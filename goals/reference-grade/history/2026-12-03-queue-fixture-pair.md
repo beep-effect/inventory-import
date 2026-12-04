@@ -42,3 +42,7 @@ The local publication hook was skipped at Benjamin's instruction to conserve wor
 passed on both pull requests. GitHub's timelines record `kriegcloud` adding B at 06:59:12 UTC and A at 07:00:37 UTC
 on 2026-12-04. The queue readback showed them adjacent, B at position 10 and A at position 11. A fixture that
 lands is removed through a normal cleanup pull request after the refusal is recorded.
+
+The queue built B first. Its [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47286911763)
+checks `9b656f70c6d8633db417fd945c141239291ae09a`, whose second parent is B's independently green head. That
+merge adds only B's test to its first parent. A remained next in the queue with its combined run still due.

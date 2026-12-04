@@ -158,6 +158,11 @@ verdict merges only on a `main` it may land on, a run with every job passed, tes
 through it, since the hook refuses the other way. Not checked: a merge of Benjamin's own, outside the hook. What stays
 open is said above, and closes with step 3's queue.
 
+When the gate submitted [#1046](https://github.com/beep-effect/inventory-import/pull/1046), it printed “merged” while
+GitHub still showed an open pull request in the queue. The final PR makes the gate read the pull request after
+submission. It reports a merge only when GitHub confirms the merge commit, and prints that commit instead of the
+PR head.
+
 ## Step 4, the reference point
 
 The reference point is the branch `reference`, Benjamin's choice of 2026-12-01
