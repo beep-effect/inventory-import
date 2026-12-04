@@ -30,7 +30,6 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
@@ -68,16 +67,19 @@ declare module "vitest" {
 }
 
 /**
- * The host budget file as a Vitest run reads it: its format, and how many workers each run starts. The rest of the
- * file is the check runner's. This file is loaded before any workspace package is built, so it reads the two fields
- * with `effect` alone and not with the check runner's schema; a test of the CLI decodes one file with both, so the
- * two readings cannot drift.
+ * The host budget file as a Vitest run reads it: its format, and the two widths the check runner requires of it. The
+ * rest of the file is the check runner's. This file is loaded before any workspace package is built, so it reads
+ * these fields with `effect` alone and not with the check runner's schema; a test of the CLI decodes the same files
+ * with both, good and bad, and they take or refuse each alike.
  */
 class BudgetWorkers extends S.Opaque<BudgetWorkers, { readonly brand: unique symbol }>()(
   S.Struct({
     // literal-case: the fleet host budget file's format name, written by the fleet's tool
     schema: S.Literal("fleet-host-budget/v1").pipe(S.annotateKey({ description: "The file's format" })),
     budget: S.Struct({
+      turbo_concurrency: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+        S.annotateKey({ description: "How many tasks turbo starts at once" })
+      ),
       vitest_max_workers: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
         S.annotateKey({ description: "How many workers each vitest run starts" })
       )
@@ -118,11 +120,14 @@ export const defaultMaxWorkers = (input: {
 const hostBudgetWorkers = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const named = O.filter(yield* Config.option(Config.String("BEEP_HOST_BUDGET")), (text) => path.isAbsolute(text))
-  const home = O.filter(yield* Config.option(Config.String("HOME")), Str.isNonEmpty)
+  const budgetVariable = yield* Config.option(Config.String("BEEP_HOST_BUDGET"))
+  const named = O.filter(budgetVariable, (text) => path.isAbsolute(text))
+  const homeVariable = yield* Config.option(Config.String("HOME"))
+  const home = O.filter(homeVariable, Str.isNonEmpty)
   const where = O.orElse(named, () => O.map(home, (folder) => path.join(folder, ".config", "beep", "host-budget.json")))
   if (O.isNone(where)) return O.none<number>()
-  return budgetWorkersOf(yield* fs.readFileString(where.value))
+  const contents = yield* fs.readFileString(where.value)
+  return budgetWorkersOf(contents)
 }).pipe(Effect.orElseSucceed(() => O.none<number>()))
 
 /**
@@ -136,13 +141,13 @@ const maxWorkers = await Effect.runPromise(
       Config.withDefault(false),
       Effect.orElseSucceed(() => false)
     )
-    const variable = O.filter(
-      yield* Config.option(Config.String("VITEST_MAX_WORKERS")).pipe(Effect.orElseSucceed(() => O.none<string>())),
-      Str.isNonEmpty
+    const written = yield* Config.option(Config.String("VITEST_MAX_WORKERS")).pipe(
+      Effect.orElseSucceed(() => O.none<string>())
     )
+    const variable = O.filter(written, Str.isNonEmpty)
     const budget = githubActions || O.isSome(variable) ? O.none<number>() : yield* hostBudgetWorkers
     return defaultMaxWorkers({ githubActions, variable, budget, cpus: Os.availableParallelism() })
-  }).pipe(Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))
+  }).pipe(Effect.provide([NodeFileSystem.layer, NodePath.layer]))
 )
 
 /**

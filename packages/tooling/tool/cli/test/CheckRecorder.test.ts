@@ -564,7 +564,8 @@ describe("the check recorder", () => {
               withEnvironment({})
             )
           }
-          const words = Str.split("\n")(Str.trim(yield* fs.readFileString(repo.join(repo.root, "words.txt"))))
+          const written = yield* fs.readFileString(repo.join(repo.root, "words.txt"))
+          const words = Str.split("\n")(Str.trim(written))
           expect(words).toHaveLength(3)
           expect(words[0]).toMatch(
             /^run test prove verify test:slow test:live --filter=@x\/a --continue --summarize --concurrency=/
@@ -573,7 +574,8 @@ describe("the check recorder", () => {
             /^run lint @beep\/repo-cli#cycles:check --filter=@x\/a --continue --summarize --concurrency=/
           )
           expect(words[2]).toMatch(/^run build --filter=@x\/a --continue --summarize --concurrency=/)
-          const started = A.filter(yield* linesOf(file), CheckRecordLine.guards.Started)
+          const lines = yield* linesOf(file)
+          const started = A.filter(lines, CheckRecordLine.guards.Started)
           expect(A.map(started, (line) => [line.subject, line.args])).toEqual([
             [RunSubject.cases.Root.make({ run: "tests" }), ["--filter=@x/a"]],
             [RunSubject.cases.Root.make({ run: "lint" }), ["--filter=@x/a"]],

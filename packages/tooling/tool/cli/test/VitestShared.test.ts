@@ -26,6 +26,10 @@ import { json } from "./support/tree.ts"
 /** A host with nothing set: not GitHub's runner, no `VITEST_MAX_WORKERS`, no budget file. */
 const bare = { githubActions: false, variable: O.none<string>(), budget: O.none<number>() }
 
+/** The workers the check's runner reads from a budget file's text, with its own schema. */
+const runners = (text: string): O.Option<number> =>
+  O.map(S.decodeOption(S.fromJsonString(HostBudgetFile))(text), (file) => file.budget.vitest_max_workers)
+
 describe("the worker default of a Vitest run", () => {
   it("is the host budget's workers, else four or fewer, and nothing on GitHub's runner or where VITEST_MAX_WORKERS is set", () => {
     expect(defaultMaxWorkers({ ...bare, budget: O.some(6), cpus: 48 })).toEqual(O.some(6))
@@ -43,24 +47,23 @@ describe("the worker default of a Vitest run", () => {
   })
 
   it("reads the fleet's budget file as the check's runner does, and gives nothing for a file that is not one", () => {
-    const text = json({
+    const good = json({
       schema: "fleet-host-budget/v1",
       budget: { turbo_concurrency: 4, vitest_max_workers: 3 },
       host: { cpus: 64 }
     })
-    const runners = O.map(
-      S.decodeOption(S.fromJsonString(HostBudgetFile))(text),
-      (file) => file.budget.vitest_max_workers
-    )
-    expect(runners).toEqual(O.some(3))
-    expect(budgetWorkersOf(text)).toEqual(runners)
-    expect(budgetWorkersOf("{ not json")).toEqual(O.none())
-    expect(budgetWorkersOf(json({ schema: "fleet-host-budget/v2", budget: { vitest_max_workers: 3 } }))).toEqual(
-      O.none()
-    )
-    expect(budgetWorkersOf(json({ schema: "fleet-host-budget/v1", budget: { vitest_max_workers: 0 } }))).toEqual(
-      O.none()
-    )
+    expect(runners(good)).toEqual(O.some(3))
+    expect(budgetWorkersOf(good)).toEqual(O.some(3))
+    const bad = [
+      "{ not json",
+      json({ schema: "fleet-host-budget/v2", budget: { turbo_concurrency: 4, vitest_max_workers: 3 } }),
+      json({ schema: "fleet-host-budget/v1", budget: { turbo_concurrency: 4, vitest_max_workers: 0 } }),
+      json({ schema: "fleet-host-budget/v1", budget: { vitest_max_workers: 8 } }),
+      json({ schema: "fleet-host-budget/v1", budget: { turbo_concurrency: 0, vitest_max_workers: 8 } })
+    ]
+    // Each bad file is refused by both readings, so a bare run and the runner never disagree on a file.
+    expect(A.map(bad, runners)).toEqual(A.map(bad, () => O.none()))
+    expect(A.map(bad, budgetWorkersOf)).toEqual(A.map(bad, () => O.none()))
   })
 })
 
@@ -87,13 +90,16 @@ layer(here)("on this repository", (it) => {
               A.filter(entries, (entry) => !entry.directory && /^vitest(\.[a-z]+)?\.config\.ts$/.test(entry.name))
             ),
             Effect.flatMap((entries) =>
-              Effect.forEach(entries, (entry) =>
-                Effect.map(repo.text(entry.path), (text) => ({
-                  path: repo.relative(repo.root)(entry.path),
-                  name: entry.name,
-                  text,
-                  dir: workspace.dir
-                }))
+              Effect.forEach(
+                entries,
+                (entry) =>
+                  Effect.map(repo.text(entry.path), (text) => ({
+                    path: repo.relative(repo.root)(entry.path),
+                    name: entry.name,
+                    text,
+                    dir: workspace.dir
+                  })),
+                { concurrency: 1 }
               )
             )
           ),
