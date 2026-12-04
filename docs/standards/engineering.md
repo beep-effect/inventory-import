@@ -147,11 +147,36 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   is gone, or older than two hours, is removed by the next reader), and a run that starts beside others takes its part
   of turbo's width times vitest's, so two runs on that 12-CPU host start two tasks with two workers each and four
   start two with one. A width is never raised, a run whose caller named turbo's width is taken as it is, and a run
-  already going keeps the widths it started with. Four runs each as wide as the host kept its CPU pressure above 75%
+  already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
+  `BEEP_VITEST_CEILING`: maxima, applied after the sharing, so a run gets the lower of its ceiling and its part, and
+  the environment, the budget file and the sharing may lower one and never raise it. A caller's `--concurrency` is still
+  an exact width, which nothing divides; it is CI's. `check laws` is one run whose two turbo runs split its part. The
+  pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
+  clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
+  `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file
+  `BEEP_HOST_BUDGET` names, and its widths are ceilings, never exact. None of the four variables is in a `turbo.json`
+  list, so none reaches a task or a hash. Four runs each as wide as the host kept its CPU pressure above 75%
   under a 10-CPU quota (2026-12-03). `VITEST_MAX_WORKERS` is let through by turbo and not hashed (`passThroughEnv` in
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
   `HostBudget.schema.ts` holds the rule.
+  Every such run also leaves a record, on a workstation and on GitHub's runner alike: `bun run check`, `check:changed`, `check run`, `check laws`,
+  `check packages`, `check types`, `check proofs`, `ci preflight` and the pre-push hook (the push and each of its
+  steps) append a `Started` and an `Ended` line to `~/.cache/beep/check-records/<host>.ndjson` (`XDG_CACHE_HOME` in
+  place of `~/.cache` when it is set; past 8 MiB the file moves to an archive beside it, three kept). A record holds
+  what ran, the worktree and commit, start and end, each width and where it came from, the other runs beside it, the
+  CPU seconds of the run's process and every descendant it reaped (a descendant left running past its parent is not
+  counted), the most memory the tree held at one sample (sampled from `/proc` every 2 s, so a peak between two samples is missed; "not measured" with the reason where there is none, never a zero), the
+  least memory the host had available, turbo's tasks and replays, and how the run ended, and the run prints it in one
+  line at its end. `bun run beep check history` lists the records (`--summary` gives medians by kind and label), and
+  `bun run beep check baseline` repeats a case of the check-footprint baseline under a label (`--dry` starts nothing).
+  Recording never changes a check: a record that cannot be written is one sentence on standard error and the run's
+  exit, output and widths are as before. A check job on GitHub's runner records too, and its log ends with the one
+  `Recorded` line (wall time, CPU seconds, peak memory); `BEEP_CHECK_RECORD=0` turns recording off,
+  `BEEP_CHECK_LABEL` labels runs, and a hook step's own check never records itself (`BEEP_CHECK_RECORDED_BY`, or
+  `BEEP_CHECK_RECORD=0` when the push is not recorded); no `BEEP_` name is in the global `env` or any task's `env` of
+  a `turbo.json`, so none changes a cache key (`passThroughEnv` may let one through, unhashed;
+  `packages/tooling/tool/cli/test/TurboCache.test.ts`). The CLI's own tests run with `BEEP_CHECK_RECORD=0`.
 - **No test re-asserts what the types or another test already prove.** Check: each test names the rule it protects.
 
 ## Documentation
