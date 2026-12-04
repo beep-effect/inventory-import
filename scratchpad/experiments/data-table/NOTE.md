@@ -419,11 +419,12 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - A column's own format (`Override.format`): Qty on hand and Reorder point are a custom unit read from the row's UoM,
   and their hand-written cells are gone. "3,911 BX" is checked row by row against the old cell's text, on both samples.
 - Format choices (`table/FormatChoice.ts`, `FormatChoice.rules.ts`): each rule a column's type admits, with the
-  parameters its table declares (PROVISIONAL PF2). A blank sibling gives no text, so the rule prints the value alone,
-  and an instant's fixed zone falls back to the reader's (PROVISIONAL PF1, `siblingText` in
-  `core/ValueFormat/ValueFormat.behavior.ts`). Items declares Unit cost in USD and the quantities in their UoM;
-  Every type declares one of each parametric rule, so every number format, every preset and a yes or no's words are
-  reachable. The view keeps the chosen id (`ColumnView.format`); the address writes
+  parameters its table declares (PF2, decided:
+  `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`). A
+  blank sibling gives no text, so the rule prints the value alone, and an instant's fixed zone falls back to the
+  reader's (PROVISIONAL PF1, `siblingText` in `core/ValueFormat/ValueFormat.behavior.ts`). Items declares Unit cost in
+  USD and the quantities in their UoM; Every type declares one of each parametric rule, so every number format, every
+  preset and a yes or no's words are reachable. The view keeps the chosen id (`ColumnView.format`); the address writes
   `format=<column>.<id>` only where it differs from the opened view, and refuses a column or an id it does not know.
 - The heading menu's Format entry, after Asc, Desc and Hide: Default, then each choice beside the column's first shown
   value drawn in it. The screen works the previews out, so no row reaches the heading.
@@ -468,9 +469,11 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   arithmetic; since the review the policy refuses that before it is worked out).
 - The arithmetic (`table/Calculate.rules.ts`), pure: blanks skipped; decimals and longs summed exactly, whole numbers
   bounded as safe integers, a decimal by its stated precision, floats and doubles as a double in the order the rows are
-  held (PROVISIONAL PT6); an average rounded once, half to even, two decimals past the values (PT3); the median of an
-  even count the exact mean of the middle two, of days the earlier (PT2); a list's distinct values by element (PT4);
-  Mixed units for every calculation of a quantity when its rows holding a value hold more than one unit (PT1).
+  held (PROVISIONAL PT6); an average rounded once, half to even, two decimals past the values (PT3; for a column whose
+  type states its decimals, PT8 below); the median of an even count the exact mean of the middle two, of days the
+  earlier (PT2); a list's distinct values by element (PT4); Mixed units for every calculation of a quantity when its
+  rows holding a value hold more than one unit (PT1, decided:
+  `decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`).
 - A source's summary (`TableSource.summary`, `table/Summary.rules.ts`): the rows the query's filter and search keep,
   in held order; each calculation held first to the port's metrics policy (a refused one is `MetricNotAllowed`, said
   in words); coverage for each shown column when it is on. The summary atom is a function of the view
@@ -516,8 +519,9 @@ every calculation of every column in four slices with them.
 - A phone cannot choose a calculation: the block after the cards only reads what was chosen (rule 5 asks for the block;
   a menu for each of fifteen columns in it would be a list of its own).
 - The average of unit costs shows six decimals; since the review it reads in dollars with every digit ("$132.774201",
-  PT8, asked). In a narrow column the calculation's name is left out whole (the menu's name and the hover say it)
-  before the number gives way.
+  PT8); since Benjamin's answer it is rounded to a cost's own decimals and drawn as money, "$132.7742"
+  (`decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md`). In a narrow column the calculation's name
+  is left out whole (the menu's name and the hover say it) before the number gives way.
 - Display-only columns (Every type's Blanks) have no calculation.
 
 ## Build 2 step C, "Groups and relative dates"
@@ -532,11 +536,12 @@ every calculation of every column in four slices with them.
   (`table/Group.rules.ts`, `groups`): every scalar type groups, a list and a group of fields never do (decision
   no-grouping-by-a-list-column). The kit now reads each type's groupings from the policy; one matrix test holds the
   thirteen rows to it (`table/Group.matrix.test.ts`).
-- The tree (`groupTree`), pure: at each level a group for each value (and each unit beside it, PROVISIONAL PG1), Not
-  set for the blank ones, in the column's own order (a code by the words shown) with Not set last; each group's count
-  and the totals row's calculations over its rows (`totalOf` again, over the group's rows in held order); at the last
-  level the keys of its rows. A source's summary carries the groups (`TableSummary.groups`); a grouping a column does
-  not allow is refused as `GroupingNotAllowed`, said in words ("Rows are not grouped by Tags.").
+- The tree (`groupTree`), pure: at each level a group for each value (and each unit beside it, PG1, decided:
+  `decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`), Not set for the blank ones, in the column's own
+  order (a code by the words shown) with Not set last; each group's count and the totals row's calculations over its
+  rows (`totalOf` again, over the group's rows in held order); at the last level the keys of its rows. A source's
+  summary carries the groups (`TableSummary.groups`); a grouping a column does not allow is refused as
+  `GroupingNotAllowed`, said in words ("Rows are not grouped by Tags.").
 - The address: `group=<column>,<column>` and `closed=<path>,<path>` (each path a quoted list of its keys, Not set an
   empty text). A column it does not know, one that may not group, or one named twice is refused with why.
 - On screen: a Group menu after Sort and Filter (View stays last), made from the sort menu's parts (a field list, the
@@ -621,7 +626,8 @@ sample; its group counts and subtotals are also written into `DataTable.groups.t
 - Distinct under a column that reads a unit counts value-and-unit pairs through the same equality grouping uses
   (PG1, now one rule in `Calculate.rules.ts`): Qty on hand's Distinct is 130, as its groups are.
 - A group heading names its unit whatever format is chosen ("0 BX", "0 EA" under Number).
-- An average of money reads in dollars with every digit ("$132.774201", PROVISIONAL PT8, `kit/ExperimentKit.data.ts`).
+- An average of money reads in dollars with every digit ("$132.774201", PT8, `kit/ExperimentKit.data.ts`; since decided
+  otherwise, see "Benjamin's four answers").
 - A float total is held at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PROVISIONAL PT9,
   `floatTotal` in `table/Calculate.rules.ts`).
 - Millions and Billions keep two significant digits where one decimal would read a value as 0 ("0.0025M"); a format
@@ -742,7 +748,7 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   (`DerivedTable.binding.ts`: the six plain-label headings get no Format and no Group by), `formatCount`
   (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts) and `groupIconAlone`
   (`primitives/GroupMenu.rules.ts`, read by the Group menu and by the toolbar's stand-in while the menu loads).
-  `namingUnit` in `table/FormatChoice.rules.ts` says it rests on PG1.
+  `namingUnit` in `table/FormatChoice.rules.ts` says it rests on PG1 (since decided, and named by its decision's path).
 - A chosen calculation always shows its name, in quiet small text on its own line above the value; the value is lined
   up with its column below. The totals row is one line high while nothing is chosen and two once anything is, every
   cell's words on the lower line, and the scroll region keeps rows clear of it (`scroll-pb-14`). A group row's subtotals
@@ -850,3 +856,48 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
 - Today's tab, "sanding" typed in its search: 5 rows, the header still "155 items" (kept, above).
 - Not seen: the dark theme and 390 wide; no colour or layout changed.
 
+## Benjamin's four answers
+
+Benjamin answered four of the questions this build asked, by dialog on 2026-12-04. Each rule names its decision by
+path where it is built; none is provisional now.
+
+### Decided
+
+- PT1, Mixed units: Sum, Average, Min, Max and the median read "Mixed units" when the rows holding a value hold more
+  than one unit of the column's own definition, whatever format draws it
+  (`decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`; `likeWithLike` in `table/Calculate.rules.ts`).
+  Built as he chose; nothing changed but the comment.
+- PT8 and the money part of PT3, an average of money: the average of a column whose type states the most decimals its
+  values may hold is rounded once, half to even, to those decimals, and drawn through the column's own cell or chosen
+  format (`decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md`). He chose against what was built
+  ("$132.774201"). The decimals are read from the value type's own schema, never restated: `ValueType.decimals` in
+  `table/ValueType.ts` is the last number of decimals the schema's guard admits (a cost's, from `UnitCost`), the adapter
+  states it as the column's `Decimal` scale (`table/Classify.rules.ts`), and `averageOf` in `table/Calculate.rules.ts`
+  rounds to it. The money cell (`Cell.MoneyTotal` in `kit/ExperimentKit.data.ts`) now draws only a total no cost holds,
+  such as a median between two costs with a fifth decimal. Every other average keeps PT3, still provisional.
+- PG1, a quantity grouped with its unit: 10 EA and 10 BX are two groups and two values to Distinct
+  (`decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`; `sameInItsUnit` in `table/Calculate.rules.ts`,
+  read by `table/Group.rules.ts` and `namingUnit` in `table/FormatChoice.rules.ts`). Built as he chose.
+- PF2, the Format menu: each rule a column's data type admits, with the parameters its table declares, and no editor
+  (`explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`;
+  `formatChoicesFor` in `table/FormatChoice.rules.ts`). Built as he chose.
+
+### Checked
+
+- A throwaway oracle (session scratchpad, never committed) worked out the average Unit cost with Python's Decimal,
+  quantized half to even to 4 decimals: all 155 rows 132.7742 (exact 132.77420064...), Supplies 26.4157, Finished
+  goods 429.9904, UoM BX 16.0883, and each group of Category then UoM. `DataTable.totals.test.ts` and
+  `DataTable.groups.test.ts` hold those numbers; `table/Calculate.test.ts` holds a stated scale's half-to-even ties
+  (0.125 to 0.12, 0.135 to 0.14) and `table/Metadata.test.ts` that the cost's stated decimals are the most `UnitCost`
+  admits.
+
+### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build2-answers-*`)
+
+- Derived, Unit cost > Calculate > Average, no filter: the address reads `?total=unitCost.Avg` and the totals row
+  "Average" over "$132.7742".
+- Category quick filter, supplies ticked (`category=in.Supplies`, "37 of 155 items"): "Average" over "$26.4157".
+- No filter, Group > Add grouping, Category, then a second grouping, UoM (`group=category,uom`): components $19.1293
+  (BX $19.4758, EA $18.8478), finished-goods $429.9904 (EA $429.9904), packaging $7.3454 (BX $6.9117, EA $8.126),
+  raw-materials $218.9271 (KG $190.4475, M $256.90), supplies $26.4157 (BX $25.4069, EA $27.0309, L $26.9038); the
+  totals row "Average $132.7742". Each as the oracle says, in dollars with at least two decimals, as the cells above.
+- Not seen: the dark theme and 390 wide (no colour or layout changed), and a chosen format on Unit cost with Average.

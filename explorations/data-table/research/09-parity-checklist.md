@@ -159,7 +159,7 @@ Fixed after the review of build 2, seen at 1440x900 light and dark and 390x844 o
 | --- | --- | --- | --- |
 | R1 | A total's calculation name | Same, plus | Read whole or not drawn, never "S…"; the trigger's name ("Calculation under Unit cost: Sum") and hover say it. Seen: "$20,580.0011" under Unit cost with no name, "Sum Mixed units" under Qty on hand. |
 | R2 | A total that cannot be a number | Same, plus | "Out of range" (above or below) replaces "Too large to show"; a list column offers only Count, Filled and Distinct, and a source refuses Sum or Average of one as not allowed. Seen: the Array menu. |
-| R3 | Totals of money and of floats | Same, plus | An average of unit costs reads "$132.774201" (PROVISIONAL PT8); a float total at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PROVISIONAL PT9). Seen. |
+| R3 | Totals of money and of floats | Same, plus | An average of unit costs read "$132.774201" (PT8, since decided otherwise: M1); a float total at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PROVISIONAL PT9). Seen. |
 | R4 | Distinct beside groups | Same, plus | Distinct under Qty on hand counts value-and-unit pairs, as its groups do (PG1): 130 and 130 groups. Seen. |
 | R5 | Facets under a relative range | Same | A range is ANDed outside the chips, so a facet still counts what ticking it shows. Seen with two chips and `within=createdAt.ThisYear`: the same counts as with no range. |
 | R6 | A cell's text on hover | Same | Every plain-text cell carries its text as a title, as today's do. Seen on the first row against Today's tab. |
@@ -201,3 +201,14 @@ Seen at 1440x900 light on 2026-12-04.
 | T3 | Reset filters and the View search | Same | Reset leaves the focus where the browser puts it, and View's search matches the column id, as today's components do. Kept. |
 | T4 | Today's tab header | Changed | Counts the rows the reference table holds, not what its own search leaves ("155 items" above 5 rows for "sanding"): `ListTable` gives no shown count. A difference of the reference tab only. Seen. |
 
+## Rows Benjamin's four answers change
+
+Four questions this build asked were answered by dialog on 2026-12-04; each rule now names its decision by path. Seen
+at 1440x900 light on 2026-12-04.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| M1 | An average of money (changes R3) | Same, plus | Rounded half to even to the most decimals a cost may hold, read from `UnitCost`'s own schema, and drawn as money as the cells above: "$132.7742" over all 155 rows, "$26.4157" under Supplies, and each Category then UoM subtotal ("$19.1293", "$8.126", "$256.90", ...), all as the oracle. Decided: `decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md`. Other averages keep PT3, still provisional. Seen. |
+| M2 | Mixed units (changes B3) | Same, plus | Sum, Average, Min, Max and the median of a quantity read "Mixed units" when its rows holding a value hold more than one unit, whatever format draws it. Decided: `decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`. Only its comment changed; not looked at again. |
+| M3 | Groups and Distinct of a quantity (changes R4) | Same, plus | A group is one quantity in one unit, and Distinct counts the same way: 130 and 130 groups. Decided: `decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`. Only its comment changed; not looked at again. |
+| M4 | A column's Format choices (changes A4) | Same, plus | Every rule the column's type admits, with the parameters its table declares, and no editor. Decided: `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`. Only its comment changed; not looked at again. |
