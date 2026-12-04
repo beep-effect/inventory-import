@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { mkdir, readdir, readFile } from "node:fs/promises"
+import { mkdir, readFile, readdir } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 
 import { expect, it } from "@effect/vitest"
@@ -40,7 +40,7 @@ it("loads the JSON-LD of every generated page as a connected graph with no blank
   const graph = new Store()
   for (const file of pages) {
     const html = await readFile(`${dist}/${file}`, "utf8")
-    const scripts = A.fromIterable(html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g))
+    const scripts = A.fromIterable(Str.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)(html))
     expect(scripts, file).toHaveLength(1)
     const script = scripts[0]
     expect(script?.[1], file).toContain('type="application/ld+json"')
