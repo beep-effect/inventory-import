@@ -72,36 +72,47 @@ The layers, bottom up:
 - After the review of slice 1: the category is drawn in the catalog's words, as the Items page draws it
   ("raw-materials"), by a property override, since `Category` carried no identifier a value type could match (main
   has since named it `@inventory/catalog-contract/Category`; the override stays). The
-  quantity carries its unit through an override that receives the row (provisional, asked of Benjamin). A list of
-  groups (vendors) or a value type below the top level is said as a column problem, `NestedNotDrawn`, until it is
-  decided how a nested value reads (provisional, asked of Benjamin); vendors is not on the screen.
+  quantity carries its unit through an override that receives the row (since decided:
+  `explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md`). A list of groups (vendors) or a
+  value type below the top level is said as a column problem, `NestedNotDrawn` (since decided:
+  `explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`; how it is drawn
+  is not, see "Still provisional"); vendors is not on the screen.
 - Seen on screen after the review, at 1440x900 and 390x844: row 1 "Fiberglass Crate | XRR-0266 | packaging | BX |
   3,911 BX | $4.58 | No | fragile | 2024-01-03"; the note "Not shown / Stocking is not shown: it holds one of 3
   different shapes."; the sample switch two ghost buttons, the chosen one pressed and muted; the title, the switch
   and the table start at 36 px (16 px at 390); no red cell; no console error.
 
-## Provisional choices
+## Choices of slice 1
 
-Each sits in one named place, so a different answer is a small change.
+Each sits in one named place, so a different answer is a small change. Those a decision has since settled name it;
+the ones still open are listed once, under "Still provisional" at the end.
 
 - P1, the calendar day's brand: a local `Day` in `core/Value/Value.model.ts`, and `DateValue` is `Day`. The bridge
   from the catalog's `IsoDate` is `receivedDayType` in `kit/CatalogValueTypes.data.ts`. Since main's IsoDate decodes
   to midnight UTC on the written day (a `DateTime.Utc`), the bridge is a reading: see "main's day as an instant".
+  Decided: `explorations/data-table/decisions/2026-12-04-the-day-brand-stays-local-until-graduation.md`.
 - P2, Integer: a safe integer held as a JavaScript number, the constant `IntegerRange` in
-  `core/Value/Value.model.ts`.
+  `core/Value/Value.model.ts`. Decided: `explorations/data-table/decisions/2026-12-04-integer-is-a-safe-integer.md`.
 - P3, the object type's primary key and title: required in the adapter's options and typed by the row's names,
-  `DeriveOptions` in `table/Metadata.ts`.
+  `DeriveOptions` in `table/Metadata.ts`. Decided:
+  `explorations/data-table/decisions/2026-12-04-key-and-title-in-the-derive-options.md`.
 - P4, two value types of one identity: the first wins and the second is a problem (`ValueTypes.add` in
   `table/ValueType.ts`, used by `Kit.byValueType` in `table/Kit.ts`); the experiment kit is tested to have none.
+  Decided: `explorations/data-table/decisions/2026-12-04-a-value-types-identity-is-checked-at-run-time.md`.
 - The object type's display name is the last part of the row's identifier (`<package>/<Name>`) in sentence case,
   "Stored item", while its API name keeps the whole identifier (`Metadata.fromSchema` in `table/Metadata.ts`).
+  Decided: `explorations/data-table/decisions/2026-12-04-the-object-types-name-is-the-whole-identifier.md`.
 - A column's default label is the field's name in sentence case (`defaultLabel` in `table/Label.rules.ts`); an
-  override relabels it ("SKU", "Unit").
-- A day is shown as written, year-month-day (`DateCell` in `primitives/Cell.component.tsx`).
+  override relabels it ("SKU", "Unit"). Still open.
+- A day is shown as written, year-month-day (`DateCell` in `primitives/Cell.component.tsx`). Decided:
+  `decisions/2026-12-04-a-day-in-a-table-reads-as-written.md`.
 - An override's cell receives the row (`OverrideCellProps` in `table/Resolve.ts`); a value type's and the floor's
-  cells do not.
-- A nested value the floor cannot draw as its own is a column problem, `NestedNotDrawn` (`table/Resolve.ts`).
-- A missing required value reads "Missing, and it is required" (`cellWords.missing`).
+  cells do not. Decided: `explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md`.
+- A nested value the floor cannot draw as its own is a column problem, `NestedNotDrawn` (`table/Resolve.ts`). Decided:
+  `explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`; how such a
+  value is drawn is still open.
+- A missing required value reads "Missing, and it is required" (`cellWords.missing`). Settled by no decision; its
+  code carries no marker.
 
 ## Slice 2, "Asked"
 
@@ -177,17 +188,20 @@ Screenshots in `.scratch/shots/slice2-*.png`.
 - Not seen on screen: a refused query's note (the popup reads every value first, so the screen cannot send one; the
   sentences are tested), the clean sample under a query, the dark theme, Lighthouse.
 
-### Provisional choices of slice 2
+### Choices of slice 2
 
-Each sits in one named place.
+Each sits in one named place. Those a decision has since settled name it; the ones still open are listed once,
+under "Still provisional" at the end.
 
-- R5 a blank is also an empty text or an empty list: `isBlank` in `table/Order.rules.ts`.
-- R6 "is not" and "is none of" keep blank rows (two-valued Not): `table/Evaluate.rules.ts`.
-- R12 lists and groups of fields cannot be sorted: `orderable` in `core/Ordering/Ordering.policy.ts`.
-- R13 the text leaves fold case and accents; equality on text is exact: `fold` in `table/Search.rules.ts`.
+- R5 a blank is also an empty text or an empty list: `isBlank` in `table/Order.rules.ts`. Still open.
+- R6 "is not" and "is none of" keep blank rows (two-valued Not): `table/Evaluate.rules.ts`. Decided:
+  `decisions/2026-12-04-is-not-keeps-a-row-with-a-blank.md`.
+- R12 lists and groups of fields cannot be sorted: `orderable` in `core/Ordering/Ordering.policy.ts`. Still open.
+- R13 the text leaves fold case and accents; equality on text is exact: `fold` in `table/Search.rules.ts`. Still open.
 - R15 the search reads the named text and list-of-text columns in the owner's words: `searchColumnsOf` in
-  `table/Search.rules.ts`.
-- R16 one join for the whole bar: `withChips` in `table/QueryEdit.rules.ts`.
+  `table/Search.rules.ts`. Decided: `decisions/2026-12-04-search-reads-the-text-columns-as-shown.md`.
+- R16 one join for the whole bar: `withChips` in `table/QueryEdit.rules.ts`. Decided:
+  `decisions/2026-12-04-chips-join-by-one-switch.md`.
 - R18 replaced: a code sorts by the words shown (decision `2026-12-04-a-code-sorts-by-the-words-shown`), `orderFor`
   and `codeWordsOf` in `table/Order.rules.ts`.
 - R19 a heading's sort replaces the sort unless the column is in it: `sortOnly` in `table/QueryEdit.rules.ts`.
@@ -196,10 +210,13 @@ Each sits in one named place.
 - R29 the text conditions are not offered on a property that lists its values (Category and Unit open on "is any
   of"): `offersText` in `table/QueryEdit.rules.ts`.
 - R30 a value that is not its column's own is blank to the whole interpreter (comparisons, the sort and "is not
-  set"): `isBlankFor` in `table/Order.rules.ts`.
+  set"): `isBlankFor` in `table/Order.rules.ts`. Still open.
 - `aria-sort` sits on the first sort key's heading only (one per table, as ARIA asks); the others say their place in
   words: `MenuHead` in `primitives/HeaderMenu.component.tsx`.
 - A range needs both ends ("Type both ends of the range."): `conditionOfDraft` in `table/QueryEdit.rules.ts`.
+
+R19, R20, R21, R29, the `aria-sort` rule and the range's two ends are settled by no decision, and their code carries
+no marker.
 
 ### After review
 
@@ -304,7 +321,8 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   RTN-7687, YTY-5462, KVV-6957), Q8 (the join set to or: 66). All agree.
 - The sort menu with two keys, the filter menu with two rows, the slider open and the calendar open: the same class
   strings on both tabs (compared element by element). The slider's bounds read 0 to 4426 on both.
-- The calendar's range wrote "2026-12-04 - 2026-12-11" on its button (ruling 8's provisional label); Clear removed it.
+- The calendar's range wrote "2026-12-04 - 2026-12-11" on its button (ruling 8's label, listed under "Still
+  provisional"); Clear removed it.
 
 ### Differences left, each explained
 
@@ -377,10 +395,13 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   in its frame under its heading. The header line counts the shown table's rows in its noun ("40 rows").
 - Added reads the day and who, the full time in its title; an empty text reads "Not set"; a Float reads in its fewest
   digits, and a typed number against it is read in single precision.
-- A day picked against a Timestamp keeps the instants on that day (`table/DayOnInstant.rules.ts`; PROVISIONAL: the
-  reader's zone) and reads back as the day. "Has all of" with one value reads back.
+- A day picked against a Timestamp keeps the instants on that day (`table/DayOnInstant.rules.ts`, in the reader's
+  zone: see "Still provisional") and reads back as the day. "Has all of" with one value reads back.
 - Facets: under "any", a value counts the rows ticking it shows (the others, or the facet's own choice with it); under
-  "all", the rows the other filters leave (PROVISIONAL, asked). Slider bounds under "any" span the searched rows.
+  "all", the rows the other filters leave (both since decided:
+  `decisions/2026-12-04-a-facet-counts-what-ticking-it-shows.md` and
+  `decisions/2026-12-04-a-facet-counts-the-rows-the-other-filters-leave.md`). Slider bounds under "any" span the
+  searched rows.
 - The filter menu keeps the query's join, and is made again for each table, so Every type's filter no longer writes
   into the Items address. Every type's Array lists its elements.
 - The address refuses a sort key that is not a sortable column, a `where` naming another column, a value that is not
@@ -422,7 +443,7 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   parameters its table declares (PF2, decided:
   `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`). A
   blank sibling gives no text, so the rule prints the value alone, and an instant's fixed zone falls back to the
-  reader's (PROVISIONAL PF1, `siblingText` in `core/ValueFormat/ValueFormat.behavior.ts`). Items declares Unit cost in
+  reader's (PF1, the port's rule and not asked, `siblingText` in `core/ValueFormat/ValueFormat.behavior.ts`). Items declares Unit cost in
   USD and the quantities in their UoM; Every type declares one of each parametric rule, so every number format, every
   preset and a yes or no's words are reachable. The view keeps the chosen id (`ColumnView.format`); the address writes
   `format=<column>.<id>` only where it differs from the opened view, and refuses a column or an id it does not know.
@@ -462,7 +483,8 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 
 - The port's metrics gain Filled (the rows holding a value) and the percentile, taken as the median
   (`core/Aggregation`). The policy rows: every type counts Filled and Distinct; numbers add Sum, Average, Min, Max and
-  the median; a day Min, Max and the median; an instant Min and Max, no median (PROVISIONAL PT7). The kit reads each
+  the median; a day Min, Max and the median; an instant Min and Max, no median (PT7, read from the port's percentile
+  policy and not asked). The kit reads each
   type's calculations from the policy, never a list of its own.
 - The totals row as data (`table/Totals.ts`): a calculation per column, kept in the view (`ColumnView.total`) and the
   coverage switch (`TableView.coverage`); a summary request, and what comes back: a count, a value held exactly with
@@ -470,9 +492,12 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   arithmetic; since the review the policy refuses that before it is worked out).
 - The arithmetic (`table/Calculate.rules.ts`), pure: blanks skipped; decimals and longs summed exactly, whole numbers
   bounded as safe integers, a decimal by its stated precision, floats and doubles as a double in the order the rows are
-  held (PROVISIONAL PT6); an average rounded once, half to even, two decimals past the values (PT3; for a column whose
-  type states its decimals, PT8 below); the median of an even count the exact mean of the middle two, of days the
-  earlier (PT2, decided: `decisions/2026-12-04-the-median-of-an-even-count.md`); a list's distinct values by element (PT4); Mixed units for every calculation of a quantity when its
+  held (PT6: the port gives a Sum a Numeric result; not asked); an average rounded once, half to even, two decimals
+  past the values (PT3, decided: `decisions/2026-12-04-an-average-of-whole-numbers-shows-two-decimals.md`; for a
+  column whose type states its decimals, PT8 below); the median of an even count the exact mean of the middle two, of
+  days the earlier (PT2, decided: `decisions/2026-12-04-the-median-of-an-even-count.md`); a list's distinct values by
+  element (PT4, decided: `decisions/2026-12-04-distinct-of-a-list-counts-its-elements.md`); Mixed units for every
+  calculation of a quantity when its
   rows holding a value hold more than one unit (PT1, decided:
   `decisions/2026-12-04-every-value-calculation-reads-mixed-units.md`).
 - A source's summary (`TableSource.summary`, `table/Summary.rules.ts`): the rows the query's filter and search keep,
@@ -486,7 +511,7 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   the column's calculations), its trigger saying "Calculate" only on hover or focus. A result reads its calculation's
   name, muted, then the value in the column's format (the chosen one, else its own), every digit kept: a number rule
   with no cap of its own shows as many decimals as the value holds (`everyDigit`). Counts are plain whole counts
-  (PROVISIONAL PT5). A total of another data type than its column (a sum of bytes, an average) is drawn by that type's
+  (PT5: a count is a number of rows, not a value of the column; not asked). A total of another data type than its column (a sum of bytes, an average) is drawn by that type's
   floor; a value its column's value type refuses (an average of unit costs with six decimals) by the decimal floor.
 - The coverage line: View > Coverage adds a second heading row, "110 of 155" under each column, small and muted.
 - On a phone the totals read as one block after the cards: the row count, then each chosen calculation. The block
@@ -557,8 +582,8 @@ every calculation of every column in four slices with them.
   layout.
 - Relative date ranges as data (`table/RelativeRange.ts`): `Last7Days`, `Last30Days`, `ThisMonth`, `ThisYear`, kept on
   the query as `within` (a column and its range), never as days. `TableSource.held` reads today from the clock when the
-  query runs, in the reader's zone (the zone rule of `DayOnInstant.rules.ts`, PROVISIONAL), and writes each range into
-  the filter as its days (`resolveWithin`): a day column on or after the first and on or before the last, an instant
+  query runs, in the reader's zone (the zone rule of `DayOnInstant.rules.ts`, under "Still provisional"), and writes
+  each range into the filter as its days (`resolveWithin`): a day column on or after the first and on or before the last, an instant
   column as the instants of those days. Which days a choice covers is PR1 (`rangeDays`), decided as built:
   `decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`.
 - The address keeps `within=firstReceivedOn.Last30Days`; a column that holds no days or a range it does not know is
@@ -630,8 +655,8 @@ sample; its group counts and subtotals are also written into `DataTable.groups.t
 - A group heading names its unit whatever format is chosen ("0 BX", "0 EA" under Number).
 - An average of money reads in dollars with every digit ("$132.774201", PT8, `kit/ExperimentKit.data.ts`; since decided
   otherwise, see "Benjamin's four answers").
-- A float total is held at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PROVISIONAL PT9,
-  `floatTotal` in `table/Calculate.rules.ts`).
+- A float total is held at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PT9, decided:
+  `decisions/2026-12-04-a-float-total-shows-the-digits-its-type-keeps.md`; `floatTotal` in `table/Calculate.rules.ts`).
 - Millions and Billions keep two significant digits where one decimal would read a value as 0 ("0.0025M"); a format
   choice whose rule is the column's own is not listed beside Default (Qty on hand no longer lists "With its unit").
 - "Relative to today" reads "Relative to today, within a day", so its preview of an older day reading as a date is said.
@@ -749,7 +774,8 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
 - PH1, PT5 and PC1 were each one named rule carrying its PROVISIONAL comment: `headingHasMenu`
   (`DerivedTable.binding.ts`: the six plain-label headings get no Format and no Group by; since replaced by
   `headingEntries`, see "Decided, the second round"), `formatCount`
-  (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts; still PROVISIONAL) and
+  (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts; since read as a count of
+  rows, not a value of the column, and not asked, no longer PROVISIONAL) and
   `groupIconAlone` (`primitives/GroupMenu.rules.ts`, read by the Group menu and by the toolbar's stand-in while the
   menu loads; since decided as built, and its comment names the decision's path, no longer PROVISIONAL).
   `namingUnit` in `table/FormatChoice.rules.ts` says it rests on PG1 (since decided, and named by its decision's path).
@@ -810,7 +836,10 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   Items data alone: no day there is within a day of today, so "Relative to today, within a day" reads as Date on First
   received and Discontinued, and as Date and time on Added, in all 155 rows.
 - "Relative to today, within a day" is listed whatever the column holds and comes last among the presets on a day and
-  an instant alike, before the patterns (PROVISIONAL PF3, `relativeLast` in `table/FormatChoice.rules.ts`). Its preview
+  an instant alike, before the patterns (PF3, `relativeLast` in `table/FormatChoice.rules.ts`: listed wherever the type
+  admits it, as
+  `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md` lists
+  every admitted rule; not asked). Its preview
   still shows that it falls back to the date.
 - The calendar's days on a column of instants are tested against the filter menu's own row (`rowFrom`, `queryOfRows`)
   on Every type's instant, and against the rows whose local day the platform's clock puts there
@@ -821,14 +850,16 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   read, the filter menu's value box keyed by field and operator, its one-value list controlled) have no test: they were
   seen on screen.
 - Every effectful test runs `Effect.fnUntraced`, never `Effect.gen` inside an arrow. The IsoDate bridge and
-  `Kit.byValueType` point to PROVISIONAL P1 and P4 ("this rests on ...") instead of opening as the rule.
+  `Kit.byValueType` point to P1 and P4 ("this rests on ...") instead of opening as the rule; both are since decided,
+  and each comment names its decision's path.
 
-### Provisional readings of this pass
+### Readings of this pass
 
 - PF1, a blank sibling (`siblingText`, `core/ValueFormat/ValueFormat.behavior.ts`): the value printed alone, an
-  instant's fixed zone falling back to the reader's. Asked.
+  instant's fixed zone falling back to the reader's. Read from the port's rule, and not asked.
 - PF3, the relative choice (`relativeLast`, `table/FormatChoice.rules.ts`): listed always, last among the presets.
-  Asked.
+  Read from `explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md`,
+  and not asked.
 
 ### Kept as they are
 
@@ -878,7 +909,8 @@ path where it is built; none is provisional now.
   `table/ValueType.ts` is the last number of decimals the schema's guard admits (a cost's, from `UnitCost`), the adapter
   states it as the column's `Decimal` scale (`table/Classify.rules.ts`), and `averageOf` in `table/Calculate.rules.ts`
   rounds to it. The money cell (`Cell.MoneyTotal` in `kit/ExperimentKit.data.ts`) now draws only a total no cost holds,
-  such as a median between two costs with a fifth decimal. Every other average keeps PT3, still provisional.
+  such as a median between two costs with a fifth decimal. Every other average keeps PT3, since decided as built
+  (`decisions/2026-12-04-an-average-of-whole-numbers-shows-two-decimals.md`).
 - PG1, a quantity grouped with its unit: 10 EA and 10 BX are two groups and two values to Distinct
   (`decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`; `sameInItsUnit` in `table/Calculate.rules.ts`,
   read by `table/Group.rules.ts` and `namingUnit` in `table/FormatChoice.rules.ts`). Built as he chose.
@@ -925,12 +957,14 @@ Benjamin answered four more by dialog. One went against what was built; three co
   (`decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`; `rangeDays`). Built as he chose.
 - PT2, the median of an even count: the mean of the middle two, of days the earlier
   (`decisions/2026-12-04-the-median-of-an-even-count.md`; `medianOf`). Built as he chose. An instant still has no
-  median (PT7, read from the port's policy, still provisional).
+  median (PT7, read from the port's percentile policy, and not asked).
 
 ### What each plain heading lists, on Items
 
 - Active and Lot tracked: Group by alone. Items declares no yes-or-no words, and a Boolean's one format rule needs
   them (decision a-column-lists-every-admitted-format-with-declared-parameters), so neither has a Format entry yet.
+  Since decided: Items declares one more pair for each, "Active / Inactive" and "Lot tracked / Not tracked"
+  (`decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md`), so both now list Format too.
 - Discontinued: Format (Default, Date, Month and year, Relative to today, within a day) and Group by.
 - Tags, Dimensions and Vendors: neither (a list and two groups of fields have no formats and may not group), so each
   stays today's plain label.
@@ -948,6 +982,8 @@ Benjamin answered four more by dialog. One went against what was built; three co
   29.8 into Qty on hand, 8.5 into the rest), 14 px, weight 400, the same colour, 9 px from the top. The one
   difference: on Derived the arrow (16 px and a 6 px gap) leaves Active 37 px for its 39 px label and Lot tracked
   61 px for its 70 px, so both are cut ("Acti…", "Lot trac…"); on Today's they read whole. Reorder point is cut on both.
+  Since decided: the two columns open 22 px wider, 98 and 122 px, so both labels read whole beside the arrow
+  (`decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md`).
 - The "Today's" tab draws these six through `ListTable`, which gives each a menu with Hide and no arrow; the real Items
   page (`ItemColumns.rules.ts`) heads them with a plain string, as the decision describes.
 - 1440x900 dark: Active's menu (Group by) and Discontinued's Format submenu, Date ticked. 390x844 light and dark: the
@@ -976,3 +1012,40 @@ changed:
   exported, so another drawing cannot reach the table without editing the package.
 
 The tab keeps saying in its note above the table that it is a held list, not the Items page.
+
+## Still provisional
+
+Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04. No
+decision settles what each assumes; each is one named place, so an answer is a small change.
+
+- R5, what a blank is (`isBlank`, `table/Order.rules.ts`): a missing key, null, `None`, an empty text or an empty list.
+  Not asked. The decisions on blanks say what a blank does (sorts last, kept by "is not", skipped by a calculation);
+  only the calculation's counts a row with no tags among them.
+- R11, the order of a yes or no (`booleanOrder`, `table/Order.rules.ts`): No before Yes. Not asked.
+- R12, which types sort (`orderable`, `core/Ordering/Ordering.policy.ts`): every scalar type; a list or a group of
+  fields never. Not asked; `decisions/2026-12-04-no-grouping-by-a-list-column.md` decides grouping only.
+- R13, how far text folds (`fold`, `table/Search.rules.ts`, and the text leaves in `table/Evaluate.rules.ts`): case and
+  accents ignored, ß and ø kept as themselves; equality on text exact. Not asked yet: one of the packet's open
+  questions, put to Benjamin when its step is reached. The text leaves' orderings use the sort's collator, as
+  `decisions/2026-12-04-text-sorts-in-the-persons-language.md` compares text.
+- R30, a value that is not its column's own (`isBlankFor`, `table/Order.rules.ts`): blank to the whole interpreter, a
+  mismatch in its cell. Said in slice 2 to be asked of Benjamin; no decision answers it, and the packet's open
+  questions do not list it.
+- The zone a picked day is read in against instants (`localInstant` and `todayOf`, `table/DayOnInstant.rules.ts`; the
+  relative ranges read today through it): the reader's, in the browser's zone, as today's filter. Not asked yet: one
+  of the packet's open questions.
+- The calendar filter's label for a day (`daysLabel`, `primitives/RangeFilter.rules.ts`): as written, year-month-day,
+  as the cells show it (ruling 8). Not asked yet: one of the packet's open questions;
+  `decisions/2026-12-04-a-day-in-a-table-reads-as-written.md` decides the cell only.
+- A column's default label (`defaultLabel`, `table/Label.rules.ts`): the field's name in sentence case, relabelled by
+  an override. Deferred by the brief, asked when its step is reached.
+- A condition naming several properties, under a facet (`withoutProperty`, `table/Facet.rules.ts`): only a condition
+  every leaf of which names the property is the facet's own choice and is left out of its count; a mixed one stays
+  among the others. Not asked; the two facet decisions do not say.
+- How a nested value is drawn (`ColumnProblem.NestedNotDrawn`, `table/Resolve.ts`): as a count, or as "not shown",
+  until the cells' step. That the column is reported is decided
+  (`explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`); the drawing
+  is not. Not asked.
+
+Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
+of slice 2"), and a missing required value's words (see "Choices of slice 1").
