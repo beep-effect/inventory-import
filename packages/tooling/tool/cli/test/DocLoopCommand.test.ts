@@ -77,9 +77,8 @@ const abrupt = Effect.fn("DocLoopTest.abrupt")(function* (
   at: "BeforeCheckout" | "BeforeRename"
 ): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
-  const program = `import { interruptDocLoop } from ${json(crashHarness)}; import * as Effect from "effect/Effect"; await Effect.runPromise(interruptDocLoop(${json({ cwd: repo.root, at })}));`
   const stopped = yield* Effect.result(
-    repo.run("bun", ["--eval", program], { cwd: new URL("..", import.meta.url).pathname })
+    repo.run("bun", [crashHarness, repo.root, at], { cwd: new URL("..", import.meta.url).pathname })
   )
   if (Result.isFailure(stopped)) expect(stopped.failure.message).toContain("SIGKILL")
   else expect(stopped.success.code, stopped.success.stderr + stopped.success.stdout).toBe(137)

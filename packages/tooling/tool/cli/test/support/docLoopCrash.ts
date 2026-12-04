@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -32,7 +33,7 @@ const cli = Command.runWith(Command.make("docs").pipe(Command.withSubcommands([d
  *
  * @category programs
  */
-export const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeCheckout" | "BeforeRename" }) =>
+const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeCheckout" | "BeforeRename" }) =>
   Effect.scoped(
     Effect.gen(function* () {
       const platform = yield* Layer.build(NodeServices.layer)
@@ -70,7 +71,7 @@ export const interruptDocLoop = (input: { readonly cwd: string; readonly at: "Be
           if (
             input.at === "BeforeCheckout" &&
             command === "git" &&
-            A.head(args).pipe((head) => head._tag === "Some" && head.value === "switch") &&
+            O.contains("switch")(A.head(args)) &&
             A.contains(args, "--create")
           ) {
             return repo
@@ -95,3 +96,12 @@ export const interruptDocLoop = (input: { readonly cwd: string; readonly at: "Be
       )
     })
   )
+
+if (import.meta.main) {
+  const [, , cwd, at] = process.argv
+  if (cwd && (at === "BeforeCheckout" || at === "BeforeRename")) {
+    await Effect.runPromise(interruptDocLoop({ cwd, at }))
+  } else {
+    process.exitCode = 2
+  }
+}
