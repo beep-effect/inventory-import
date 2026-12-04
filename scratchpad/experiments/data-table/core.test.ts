@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { Aggregation, DataType, Filter, Identifier, ObjectType, Ordering, Property } from "./index.ts"
+import { Aggregation, DataType, Filter, Identifier, ObjectType, Ordering, Property, Value } from "./index.ts"
 
 const name = Identifier.PropertyApiName.make("name")
 const quantity = Identifier.PropertyApiName.make("quantity")
@@ -158,4 +160,46 @@ A.forEach(examples, ({ type, encoded }) => {
       expect(roundTripped).toEqual(encoded)
     })
   )
+})
+
+describe("the codecs the table reads", () => {
+  it("decodes a date to the same day string and refuses a day that never happened", () => {
+    expect(S.decodeOption(Value.DateValue)("2024-06-19")).toEqual(O.some("2024-06-19"))
+    expect(O.isNone(S.decodeOption(Value.DateValue)("2023-02-30"))).toBe(true)
+  })
+
+  it("holds an integer to a safe integer, not to 32 bits", () => {
+    expect(S.decodeOption(Value.IntegerValue)(2 ** 40)).toEqual(O.some(2 ** 40))
+    expect(O.isNone(S.decodeOption(Value.IntegerValue)(1.5))).toBe(true)
+  })
+
+  it("holds each guard to its own tag", () => {
+    const instant = DateTime.makeUnsafe("2024-06-19T12:00:00.000Z")
+    expect([Value.isValue.Integer(2 ** 40), Value.isValue.Integer(1.5)]).toEqual([true, false])
+    expect([Value.isValue.Byte(127), Value.isValue.Byte(128)]).toEqual([true, false])
+    expect([Value.isValue.Date("2024-06-19"), Value.isValue.Date("SHH-9574")]).toEqual([true, false])
+    expect([Value.isValue.Timestamp(instant), Value.isValue.Timestamp("2024-06-19T12:00:00.000Z")]).toEqual([
+      true,
+      false
+    ])
+    expect([Value.isValue.Long(BigInt(1)), Value.isValue.Long(1)]).toEqual([true, false])
+    expect([Value.isValue.Decimal(BigDecimal.fromStringUnsafe("1.005")), Value.isValue.Decimal("1.005")]).toEqual([
+      true,
+      false
+    ])
+    expect([Value.isValue.Array([1, 2]), Value.isValue.Array("12")]).toEqual([true, false])
+    expect([
+      Value.isValue.Struct({ length: 1 }),
+      Value.isValue.Struct([]),
+      Value.isValue.Struct(BigDecimal.fromStringUnsafe("1")),
+      Value.isValue.Struct(instant),
+      Value.isValue.Struct(O.some(1))
+    ]).toEqual([true, false, false, false, false])
+  })
+
+  it("gives a property Required and no options unless it says otherwise", () => {
+    const definition = Property.PropertyDefinition.make({ dataType: string })
+    expect([definition.presence, O.isNone(definition.options)]).toEqual(["Required", true])
+    expect(Property.StructFieldType.make({ apiName: field.apiName, dataType: integer }).presence).toBe("Required")
+  })
 })

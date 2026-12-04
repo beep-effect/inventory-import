@@ -27,11 +27,12 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggrega
 // Property type -> metrics
 // -----------------------------------------------------------------------------
 
-const distinctCounts: ReadonlyArray<PropertyMetricKind> = ["ExactDistinct"]
+// Each row keeps its literals (`as const`), so a type can read which metrics and groupings a tag allows.
+const distinctCounts = ["ExactDistinct"] as const
 
-const temporalMetrics: ReadonlyArray<PropertyMetricKind> = ["Min", "Max", "ExactDistinct"]
+const temporalMetrics = ["Min", "Max", "ExactDistinct"] as const
 
-const numericMetrics: ReadonlyArray<PropertyMetricKind> = ["Sum", "Avg", "Min", "Max", "ExactDistinct"]
+const numericMetrics = ["Sum", "Avg", "Min", "Max", "ExactDistinct"] as const
 
 /**
  * The metrics that can be computed from a property of each type.
@@ -48,7 +49,7 @@ const numericMetrics: ReadonlyArray<PropertyMetricKind> = ["Sum", "Avg", "Min", 
  * @category policies
  * @since 0.0.0
  */
-export const allowedMetrics: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<PropertyMetricKind> } = {
+export const allowedMetrics = {
   Boolean: distinctCounts,
   Byte: numericMetrics,
   Short: numericMetrics,
@@ -62,7 +63,15 @@ export const allowedMetrics: { readonly [Kind in PropertyTypeKind]: ReadonlyArra
   Timestamp: temporalMetrics,
   Array: distinctCounts,
   Struct: distinctCounts
-}
+} as const satisfies { readonly [Kind in PropertyTypeKind]: ReadonlyArray<PropertyMetricKind> }
+
+/**
+ * The metrics a tag allows, as a type: read from {@link allowedMetrics}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type MetricOf<T extends PropertyTypeKind> = (typeof allowedMetrics)[T][number]
 
 /**
  * The metrics that can be computed from a property of the given type, looking through arrays to their elements.
@@ -94,9 +103,9 @@ export const metricsFor = (type: PropertyType): ReadonlyArray<PropertyMetricKind
 // Property type -> groupings
 // -----------------------------------------------------------------------------
 
-const noGroupings = A.empty<GroupByKind>()
+const noGroupings = [] as const
 
-const exactOnly: ReadonlyArray<GroupByKind> = ["Exact"]
+const exactOnly = ["Exact"] as const
 
 /**
  * The ways objects can be grouped by a property of each type.
@@ -104,7 +113,7 @@ const exactOnly: ReadonlyArray<GroupByKind> = ["Exact"]
  * @category policies
  * @since 0.0.0
  */
-export const allowedGroupings: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<GroupByKind> } = {
+export const allowedGroupings = {
   Boolean: exactOnly,
   Byte: exactOnly,
   Short: exactOnly,
@@ -118,7 +127,15 @@ export const allowedGroupings: { readonly [Kind in PropertyTypeKind]: ReadonlyAr
   Timestamp: exactOnly,
   Array: noGroupings,
   Struct: noGroupings
-}
+} as const satisfies { readonly [Kind in PropertyTypeKind]: ReadonlyArray<GroupByKind> }
+
+/**
+ * The groupings a tag allows, as a type: read from {@link allowedGroupings}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type GroupingOf<T extends PropertyTypeKind> = (typeof allowedGroupings)[T][number]
 
 /**
  * The ways objects can be grouped by a property of the given type, looking through arrays to their elements.

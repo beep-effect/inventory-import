@@ -254,10 +254,11 @@ export declare namespace LogicalOperator {
 // Property type -> operators
 // -----------------------------------------------------------------------------
 
-const identityOperators: ReadonlyArray<PropertyOperator> = ["Eq", "In", "IsNull"]
-const orderedOperators: ReadonlyArray<PropertyOperator> = A.appendAll(identityOperators, ["Lt", "Gt", "Lte", "Gte"])
-const arrayOperators: ReadonlyArray<PropertyOperator> = ["Contains", "IsNull"]
-const structOperators: ReadonlyArray<PropertyOperator> = ["IsNull"]
+// Each row keeps its literals (`as const`), so a type can read which operators a tag allows (`OperatorOf`).
+const identityOperators = ["Eq", "In", "IsNull"] as const
+const orderedOperators = [...identityOperators, "Lt", "Gt", "Lte", "Gte"] as const
+const arrayOperators = ["Contains", "IsNull"] as const
+const structOperators = ["IsNull"] as const
 
 /**
  * The operators each property type admits, keyed by type tag.
@@ -268,19 +269,20 @@ const structOperators: ReadonlyArray<PropertyOperator> = ["IsNull"]
  * import * as A from "effect/Array"
  * import { allowedOperators } from "./index.ts"
  *
+ * const allows = (operators: ReadonlyArray<string>, operator: string) => A.contains(operators, operator)
  * const verdicts = [
- *   A.contains(allowedOperators.Short, "Gte"),
- *   A.contains(allowedOperators.Boolean, "Gte"),
- *   A.contains(allowedOperators.String, "Regex"),
+ *   allows(allowedOperators.Short, "Gte"),
+ *   allows(allowedOperators.Boolean, "Gte"),
+ *   allows(allowedOperators.String, "Regex"),
  *   allowedOperators.Struct,
  * ]
- * verdicts // => [true, false, true, ["IsNull"]]
+ * verdicts // => [true, false, false, ["IsNull"]]
  * ```
  *
  * @category policies
  * @since 0.0.0
  */
-export const allowedOperators: { readonly [K in PropertyTypeKind]: ReadonlyArray<PropertyOperator> } = {
+export const allowedOperators = {
   Boolean: identityOperators,
   Byte: orderedOperators,
   Short: orderedOperators,
@@ -295,7 +297,15 @@ export const allowedOperators: { readonly [K in PropertyTypeKind]: ReadonlyArray
 
   Array: arrayOperators,
   Struct: structOperators
-}
+} as const satisfies { readonly [K in PropertyTypeKind]: ReadonlyArray<PropertyOperator> }
+
+/**
+ * The operators a tag allows, as a type: read from {@link allowedOperators}, so the two never disagree.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type OperatorOf<T extends PropertyTypeKind> = (typeof allowedOperators)[T][number]
 
 /**
  * The operators a property of the given type admits, looking through arrays to their elements.

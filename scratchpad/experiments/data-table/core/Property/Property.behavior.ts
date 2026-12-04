@@ -11,6 +11,20 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import {
+  BooleanType,
+  ByteType,
+  DateType,
+  DecimalType,
+  DoubleType,
+  FloatType,
+  IntegerType,
+  LongType,
+  ShortType,
+  StringType,
+  TimestampType
+} from "../DataType/DataType.model.ts"
+import { SharedValueKind } from "../DataType/DataType.values.ts"
 import type { PropertyApiName, StructFieldApiName } from "../Identifier/Identifier.model.ts"
 import { sharedCodec } from "../Value/Value.behavior.ts"
 import { ScalarValue } from "../Value/Value.model.ts"
@@ -38,6 +52,35 @@ import { PropertySelector, PropertyType } from "./Property.model.ts"
  * @since 0.0.0
  */
 export const leafCodec = sharedCodec
+
+/**
+ * The property type of one scalar tag, built from the tag alone.
+ *
+ * **Example** (Build the property type a scalar tag names)
+ *
+ * ```ts import.meta.vitest name="Build the property type a scalar tag names"
+ * import { scalarPropertyType } from "./index.ts"
+ *
+ * const tags = [scalarPropertyType("Decimal").type, scalarPropertyType("Date").type]
+ * tags // => ["Decimal", "Date"]
+ * ```
+ *
+ * @category constructors
+ * @since 0.0.0
+ */
+export const scalarPropertyType: (tag: SharedValueKind) => PropertyType = SharedValueKind.match({
+  Boolean: (): PropertyType => BooleanType.make({}),
+  Byte: (): PropertyType => ByteType.make({}),
+  Short: (): PropertyType => ShortType.make({}),
+  Integer: (): PropertyType => IntegerType.make({}),
+  Long: (): PropertyType => LongType.make({}),
+  Float: (): PropertyType => FloatType.make({}),
+  Double: (): PropertyType => DoubleType.make({}),
+  Decimal: (): PropertyType => DecimalType.make({}),
+  String: (): PropertyType => StringType.make({}),
+  Date: (): PropertyType => DateType.make({}),
+  Timestamp: (): PropertyType => TimestampType.make({})
+})
 
 /**
  * The codec of one value of the given property type: wire JSON on the encoded side, domain value on the type side.
@@ -135,8 +178,8 @@ export const operandType = (type: PropertyType): PropertyType =>
  * const hired = operandCodec(ArrayType.make({ elementType: DateType.make({}) }))
  * const day = await Effect.runPromise(S.decodeEffect(hired)("2021-01-04"))
  * const wire = await Effect.runPromise(S.encodeEffect(hired)(day))
- * const facts = [badge, [day.year, day.month, day.day], wire, O.isNone(S.decodeOption(hired)("4 January"))]
- * facts // => [BigInt("9007199254740993"), [2021, 1, 4], "2021-01-04", true]
+ * const facts = [badge, day, wire, O.isNone(S.decodeOption(hired)("4 January"))]
+ * facts // => [BigInt("9007199254740993"), "2021-01-04", "2021-01-04", true]
  * ```
  *
  * @param type - The type of the property the operand is compared with.

@@ -14,7 +14,7 @@ import * as Str from "effect/String"
  * @since 0.0.0
  */
 import { $ScratchpadId } from "@beep/identity/packages"
-import { daysInMonth, LocalDateFromString } from "@beep/schema/LocalDate"
+import { CalendarDay, daysInMonth } from "@beep/schema/LocalDate"
 
 const $I = $ScratchpadId.create("experiments/data-table/core/Value/Value.model")
 
@@ -213,27 +213,29 @@ export declare namespace ShortValue {
   export type Encoded = typeof ShortValue.Encoded
 }
 
-const Int32 = S.Int.check(S.isInt32())
+// PROVISIONAL P2: a safe integer held as a JavaScript number. The port's 32-bit range is dropped, so the table's
+// Integer is any whole number JavaScript holds exactly. A 32-bit or bigint answer changes this one constant.
+const IntegerRange = S.Int
 
 /**
- * Value of an `integer` property: a signed 32-bit integer.
+ * Value of an `integer` property: a safe integer held as a JavaScript number.
  *
- * **Example** (Reject a value outside the 32-bit range)
+ * **Example** (Hold a safe integer and refuse a fraction)
  *
- * ```ts import.meta.vitest name="Reject a value outside the 32-bit range"
+ * ```ts import.meta.vitest name="Hold a safe integer and refuse a fraction"
  * import * as S from "effect/Schema"
  * import { IntegerValue } from "./index.ts"
  *
  * const isInteger = S.is(IntegerValue)
- * const verdicts = [isInteger(238940), isInteger(2147483648), isInteger(1.5)]
- * verdicts // => [true, false, false]
+ * const verdicts = [isInteger(238940), isInteger(2 ** 40), isInteger(1.5)]
+ * verdicts // => [true, true, false]
  * ```
  *
  * @category codecs
  * @since 0.0.0
  */
-export const IntegerValue = acceptingNumericString(Int32).pipe(
-  $I.annoteSchema("IntegerValue", { description: "Value of an integer property: a signed 32-bit integer." })
+export const IntegerValue = acceptingNumericString(IntegerRange).pipe(
+  $I.annoteSchema("IntegerValue", { description: "Value of an integer property: a safe integer held as a number." })
 )
 
 /**
@@ -600,8 +602,46 @@ export declare namespace StringValue {
   export type Encoded = typeof StringValue.Encoded
 }
 
+// PROVISIONAL P1: the calendar day's brand is local to the experiment. `CalendarDay` (@beep/schema) is a plain
+// string, so a SKU could claim to be a date; the brand stops that. If the brand moves to @beep/schema, this constant
+// and the bridge in kit/CatalogValueTypes.data.ts go.
 /**
- * Value of a `date` property: a calendar date decoded from its `YYYY-MM-DD` wire form.
+ * A day on the calendar, written year-month-day: the repository's `CalendarDay` with a brand.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export const Day = CalendarDay.pipe(
+  S.brand("Day"),
+  $I.annoteSchema("Day", { description: "A day on the calendar, written year-month-day" })
+)
+
+/**
+ * Runtime type of {@link Day}.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export type Day = typeof Day.Type
+
+/**
+ * Companion namespace for {@link Day}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export declare namespace Day {
+  /**
+   * Encoded form of {@link Day}.
+   *
+   * @category type-level
+   * @since 0.0.0
+   */
+  export type Encoded = string
+}
+
+/**
+ * Value of a `date` property: a calendar day, the same `YYYY-MM-DD` string on both sides.
  *
  * **Example** (Decode a leap day and refuse one that never happened)
  *
@@ -613,25 +653,16 @@ export declare namespace StringValue {
  * const decode = S.decodeUnknownEffect(DateValue)
  * const date = await Effect.runPromise(decode("2024-02-29"))
  * const refused = await Effect.runPromise(Effect.isFailure(decode("2023-02-29")))
- * const outcome = [date.year, date.month, date.day, refused]
- * outcome // => [2024, 2, 29, true]
+ * const outcome = [date, refused]
+ * outcome // => ["2024-02-29", true]
  * ```
  *
  * @category codecs
  * @since 0.0.0
  */
-export const DateValue = LocalDateFromString.check(
-  S.makeFilter(
-    ({ year, month, day }) => day <= daysInMonth(year, month),
-    $I.annote("CalendarDayCheck", {
-      title: "Calendar day",
-      description: "A day that exists in its month and year.",
-      message: "Expected a day that exists in the given month"
-    })
-  )
-).pipe(
+export const DateValue = Day.pipe(
   $I.annoteSchema("DateValue", {
-    description: "Value of a date property: a calendar date decoded from its YYYY-MM-DD wire form."
+    description: "Value of a date property: a calendar day, written year-month-day on both sides."
   })
 )
 

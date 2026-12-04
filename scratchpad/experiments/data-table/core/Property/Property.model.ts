@@ -30,6 +30,49 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Property/Property.m
 const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.Encoded> => PropertyType)
 
 // -----------------------------------------------------------------------------
+// Presence
+// -----------------------------------------------------------------------------
+
+/**
+ * Whether a row always has a value: `Required` always does, `Optional` may lack the key, `Nullable` may hold none
+ * (a null or an `Option`).
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const Presence = LiteralKit(["Required", "Optional", "Nullable"]).pipe(
+  $I.annoteSchema("Presence", {
+    description: "Whether a row always has the value, may lack the key, or may hold none."
+  })
+)
+
+/**
+ * Runtime type of {@link Presence}.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type Presence = typeof Presence.Type
+
+/**
+ * Companion namespace for {@link Presence}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export declare namespace Presence {
+  /**
+   * Encoded form of {@link Presence}.
+   *
+   * @category type-level
+   * @since 0.0.0
+   */
+  export type Encoded = typeof Presence.Encoded
+}
+
+const requiredByDefault = Presence.pipe(S.withConstructorDefault(Effect.succeed(Presence.Enum.Required)))
+
+// -----------------------------------------------------------------------------
 // Composite property types
 // -----------------------------------------------------------------------------
 
@@ -74,7 +117,10 @@ export declare namespace ArrayType {
 export class StructFieldType extends S.Opaque<StructFieldType, { readonly brand: unique symbol }>()(
   S.Struct({
     apiName: StructFieldApiName.annotateKey({ description: "Name of the field within its struct." }),
-    dataType: suspendedPropertyType.annotateKey({ description: "Property type of the field's value." })
+    dataType: suspendedPropertyType.annotateKey({ description: "Property type of the field's value." }),
+    presence: requiredByDefault.pipe(
+      S.annotateKey({ description: "Whether a value of the struct always has the field; Required unless said." })
+    )
   }).pipe($I.annoteSchema("StructFieldType", { description: "One named field of a struct property." }))
 ) {}
 
@@ -94,6 +140,7 @@ export declare namespace StructFieldType {
   export interface Encoded {
     readonly apiName: StructFieldApiName.Encoded
     readonly dataType: PropertyType.Encoded
+    readonly presence: Presence.Encoded
   }
 }
 
@@ -244,85 +291,6 @@ export declare namespace PropertyType {
 // -----------------------------------------------------------------------------
 
 /**
- * Whether values written through a datasource or an action may be null.
- *
- * @category models
- * @since 0.0.0
- */
-export const Nullability = LiteralKit(["Nullable", "NotNullable"]).pipe(
-  $I.annoteSchema("Nullability", {
-    description: "Whether values written through a datasource or an action may be null."
-  })
-)
-
-/**
- * Runtime type of {@link Nullability}.
- *
- * @category models
- * @since 0.0.0
- */
-export type Nullability = typeof Nullability.Type
-
-/**
- * Companion namespace for {@link Nullability}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace Nullability {
-  /**
-   * Encoded form of {@link Nullability}.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export type Encoded = typeof Nullability.Encoded
-}
-
-/**
- * Constraints the platform enforces on a property's values when they are written.
- *
- * **Gotchas**
- *
- * A `notNullable` property can still read as absent for an object that is
- * missing from the datasource mapping, so instance codecs never treat this as
- * a guarantee of presence.
- *
- * @category models
- * @since 0.0.0
- */
-export class PropertyDataConstraints extends S.Opaque<PropertyDataConstraints, { readonly brand: unique symbol }>()(
-  S.Struct({
-    nullability: S.OptionFromOptionalKey(Nullability).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Whether written values may be null, when the ontology states it." })
-    )
-  }).pipe(
-    $I.annoteSchema("PropertyDataConstraints", {
-      description: "Constraints the platform enforces on a property's values when they are written."
-    })
-  )
-) {}
-
-/**
- * Companion namespace for {@link PropertyDataConstraints}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace PropertyDataConstraints {
-  /**
-   * Encoded form of {@link PropertyDataConstraints}.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export interface Encoded {
-    readonly nullability?: Nullability.Encoded
-  }
-}
-
-/**
  * A property as declared on an object type: its type plus everything that describes it.
  *
  * **Details**
@@ -340,8 +308,8 @@ export declare namespace PropertyDataConstraints {
  * const fullName = PropertyDefinition.make({
  *   dataType: StringType.make({}),
  * })
- * const summary = [fullName.dataType.type, O.isNone(fullName.description), fullName.typeClasses.length]
- * summary // => ["String", true, 0]
+ * const summary = [fullName.dataType.type, O.isNone(fullName.description), fullName.presence]
+ * summary // => ["String", true, "Required"]
  * ```
  *
  * @category models
@@ -366,9 +334,14 @@ export class PropertyDefinition extends S.Opaque<PropertyDefinition, { readonly 
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "How to render values for display." })
     ),
-    dataConstraints: S.OptionFromOptionalKey(PropertyDataConstraints).pipe(
+    presence: requiredByDefault.pipe(
+      S.annotateKey({ description: "Whether a row always has the value; Required unless said." })
+    ),
+    options: S.String.pipe(
+      S.NonEmptyArray,
+      S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Write-time constraints on the property's values." })
+      S.annotateKey({ description: "The values a literal union allows, in its order, when the property is one." })
     )
   }).pipe(
     $I.annoteSchema("PropertyDefinition", {
@@ -386,7 +359,6 @@ export class PropertyDefinition extends S.Opaque<PropertyDefinition, { readonly 
 export declare namespace PropertyDefinition {
   /**
    * Encoded form of {@link PropertyDefinition}.
-   * `typeClasses` decodes to an empty list.
    *
    * @category type-level
    * @since 0.0.0
@@ -397,7 +369,8 @@ export declare namespace PropertyDefinition {
     readonly description?: string
     readonly valueTypeApiName?: ValueTypeApiName.Encoded
     readonly valueFormatting?: ValueFormat.Encoded
-    readonly dataConstraints?: PropertyDataConstraints.Encoded
+    readonly presence: Presence.Encoded
+    readonly options?: readonly [string, ...Array<string>]
   }
 }
 
