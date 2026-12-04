@@ -15,13 +15,14 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { and, asc, eq, sql } from "drizzle-orm"
 
 import { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
@@ -35,11 +36,14 @@ import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/St
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { importDraft } from "./ImportDraft.table.ts"
+import { importSuggestion } from "./ImportSuggestion.table.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 import { suggestionRows } from "./internal/storedSuggestion.ts"
-import { wholeSuggestion } from "./internal/suggestionRows.ts"
+import { wholeSuggestionWhere } from "./internal/suggestionRows.ts"
 
 // A suggestion through its table's columns, by the contract's two mappers: a row that says no whole suggestion (a
 // column one with no position, a row's with no row) is no suggestion, and the read below never selects one.
@@ -65,36 +69,45 @@ const SuggestionColumns = suggestionRows.selected.pipe(
 export const SuggestionStoreD1 = Layer.effect(
   SuggestionStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
     const { batch } = yield* D1
-    const line = auditLine(sql)
+    const line = yield* auditLine
 
     // Each row read on its own (`suggestionFromStored`): one that says no whole suggestion is left out, never the list.
     const findAll = SqlSchema.findAll({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
       Result: S.Unknown,
-      execute: (r) => sql`SELECT id,
-                                 kind,
-                                 rowId,
-                                 rowNumber,
-                                 field,
-                                 fromValue   AS "from",
-                                 toValue     AS "to",
-                                 columnIndex AS "column",
-                                 madeBy      AS "by",
-                                 model,
-                                 confidence,
-                                 basis, basisFormat
-                          FROM importSuggestion
-                          WHERE organizationId = ${r.org}
-                            AND importId = ${r.id}
-                            AND ${wholeSuggestion(sql)}
-                          ORDER BY createdAt, id`
+      execute: (r) =>
+        query((db) =>
+          db
+            .select({
+              id: importSuggestion.id,
+              kind: importSuggestion.kind,
+              rowId: importSuggestion.rowId,
+              rowNumber: importSuggestion.rowNumber,
+              field: importSuggestion.field,
+              from: importSuggestion.fromValue,
+              to: importSuggestion.toValue,
+              column: importSuggestion.columnIndex,
+              by: importSuggestion.madeBy,
+              model: importSuggestion.model,
+              confidence: importSuggestion.confidence,
+              basis: importSuggestion.basis,
+              basisFormat: importSuggestion.basisFormat
+            })
+            .from(importSuggestion)
+            .where(
+              and(eq(importSuggestion.organizationId, r.org), eq(importSuggestion.importId, r.id), wholeSuggestionWhere)
+            )
+            .orderBy(asc(importSuggestion.createdAt), asc(importSuggestion.id))
+        )
     })
     const decodeSuggestions = decodeStoredRows({ row: suggestionRows.selected, step: "Suggestions.list" })
 
     // Written only while the import is open, and only where the row and field have no suggestion yet.
-    const insert = D1.statement({
+    // The import's own open draft is the one row selected (organizationId and id are its key), so the values are
+    // written only while it is open, as the raw `WHERE EXISTS` wrote them.
+    const insert = yield* Drizzle.statement({
       Request: S.Struct({
         org: OrganizationId,
         importId: S.String,
@@ -103,28 +116,48 @@ export const SuggestionStoreD1 = Layer.effect(
         row: SuggestionColumns
       }),
       Result: S.Array(S.Struct({ id: S.String })),
-      execute: (r) => sql`INSERT INTO importSuggestion (id, organizationId, importId, kind, rowId, rowNumber, field,
-                                                        fromValue, toValue, columnIndex, madeBy, model, confidence,
-                                                        basis, basisFormat, askedById, createdAt)
-                          SELECT ${r.row.id},
-                                 ${r.org},
-                                 ${r.importId},
-                                 ${r.row.kind},
-                                 ${r.row.rowId},
-                                 ${r.row.rowNumber},
-                                 ${r.row.field},
-                                 ${r.row.from},
-                                 ${r.row.to},
-                                 ${r.row.column},
-                                 ${r.row.by},
-                                 ${r.row.model},
-                                 ${r.row.confidence},
-                                 ${r.row.basis},
-                                 'Case',
-                                 ${r.actor},
-                                 ${r.at} WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.importId}
-                              AND status = 'Open')
-                          ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING RETURNING id`
+      build: ({ request: r, db }) =>
+        db
+          .insert(importSuggestion)
+          .select(
+            db
+              .select({
+                id: sql`${r.row.id}`.as("id"),
+                organizationId: sql`${r.org}`.as("organizationId"),
+                importId: sql`${r.importId}`.as("importId"),
+                kind: sql`${r.row.kind}`.as("kind"),
+                rowId: sql`${r.row.rowId}`.as("rowId"),
+                rowNumber: sql`${r.row.rowNumber}`.as("rowNumber"),
+                field: sql`${r.row.field}`.as("field"),
+                fromValue: sql`${r.row.from}`.as("fromValue"),
+                toValue: sql`${r.row.to}`.as("toValue"),
+                columnIndex: sql`${r.row.column}`.as("columnIndex"),
+                madeBy: sql`${r.row.by}`.as("madeBy"),
+                model: sql`${r.row.model}`.as("model"),
+                confidence: sql`${r.row.confidence}`.as("confidence"),
+                basis: sql`${r.row.basis}`.as("basis"),
+                basisFormat: sql`'Case'`.as("basisFormat"),
+                askedById: sql`${r.actor}`.as("askedById"),
+                createdAt: sql`${r.at}`.as("createdAt")
+              })
+              .from(importDraft)
+              .where(
+                and(
+                  eq(importDraft.organizationId, r.org),
+                  eq(importDraft.id, r.importId),
+                  eq(importDraft.status, "Open")
+                )
+              )
+          )
+          .onConflictDoNothing({
+            target: [
+              importSuggestion.organizationId,
+              importSuggestion.importId,
+              importSuggestion.rowId,
+              importSuggestion.field
+            ]
+          })
+          .returning({ id: importSuggestion.id })
     })
 
     const list: SuggestionStoreShape["list"] = dual(
@@ -133,7 +166,7 @@ export const SuggestionStoreD1 = Layer.effect(
         function* (
           self: ImportId,
           organizationId: OrganizationId
-        ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError | StorageUnavailable> {
+        ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | D1Error | StorageUnavailable> {
           const rows = yield* decodeSuggestions(findAll({ org: organizationId, id: self }))
           return A.getSomes(A.map(rows, suggestionFromStored))
         },
@@ -171,4 +204,4 @@ export const SuggestionStoreD1 = Layer.effect(
       store
     })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))
