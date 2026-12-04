@@ -32,6 +32,28 @@ provides `Drizzle.layer` itself, so it requires `D1Client` where it required `Sq
   - `apps/model`'s fast tests pass (110).
 - **Not checked:** the Result screen on screen. Hosted CI's journeys cover it.
 
+## ItemRowStore
+
+- **Moved:** every statement.
+  - The version lookup.
+  - The projection's writes: create (`ON CONFLICT … DO UPDATE` from `excluded`), the replaced copy, the restore mark,
+    the removal, the record of fields and version, and the projection marker.
+  - Each write is one `Drizzle.statement`, resolved once, with the organization, the event's place and the item in
+    its request. The raw store made a statement per write.
+  - The guard that the event was not written yet is a Drizzle `NOT EXISTS` select over `projectionMarker` in every
+    statement, as before.
+- **Stays raw, with a reason:**
+  - The version lookup's `item IN (SELECT value FROM json_each(?))`: one bound value for up to 500 items, which
+    keeps a piece under D1's 100 bound values.
+  - The create's and the copy's `(SELECT 1)` source.
+  - The create's `excluded.<column>` values.
+  - The restore's `(SELECT version …)` scalar subquery, wrapped in `sql` for its parentheses.
+- **Checked:**
+  - Type-checks pass.
+  - Slow tests pass: `ItemRowStore`, `ItemRowsRebuilt`, `HeldItems`, `TakeBack`, `TakeBackPreviewHosted`,
+    `ConfirmReplaceChanged` (23 tests).
+  - catalog-host's tests pass (213), and `apps/model`'s fast tests (111).
+
 ## HeldItems
 
 - **Moved:** both reads.
@@ -95,6 +117,7 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 | Store | Statement | Reason |
 | --- | --- | --- |
 | `ImportResultStore` | the distinct count of `rowNumber \|\| '.' \|\| part` | no Drizzle builder for a distinct count over an expression; an `sql` fragment inside the select |
+| `ItemRowStore` | `json_each` lookup; `(SELECT 1)` sources; `excluded.*`; the version scalar subquery | one bound value per piece; no builder for a source-less select or `excluded`; a subquery as a value needs its parentheses |
 | `HeldItems` | `ORDER BY rowid` on `itemRowCopy` | `rowid` is no declared column; the write order has no other key |
 | `SuggestionStore` | the whole-suggestion condition | a `CASE` with a fixed cap; an `sql` fragment over the table's columns |
 | `ConfirmPlanStore` | the expiry page's row-value cursor; the piece insert's `(SELECT 1)` source | a row-value comparison and a select without a table; no builder writes either |
