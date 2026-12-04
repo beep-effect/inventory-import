@@ -205,7 +205,7 @@ describe("staging an upload", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { attempts, ended } = yield* upload(() => O.some(badRequest))
       yield* settle
-      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "Save" })])
+      expect(ended).toEqual([UploadEnd.cases.Rejected.make({})])
       yield* TestClock.adjust(2_800)
       yield* settle
       expect(attempts).toEqual({ Begin: 1, Chunk: 0, Finish: 0 })
@@ -219,7 +219,7 @@ describe("staging an upload", () => {
         Stage.is.Finish(stage) ? O.some(refused) : O.none()
       )
       yield* settle
-      expect(ended).toEqual([UploadEnd.cases.Failed.make({ step: "Save" })])
+      expect(ended).toEqual([UploadEnd.cases.Rejected.make({})])
       yield* TestClock.adjust(2_800)
       yield* settle
       expect(attempts).toEqual({ Begin: 1, Chunk: 1, Finish: 1 })

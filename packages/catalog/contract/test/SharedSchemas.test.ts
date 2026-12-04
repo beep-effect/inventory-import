@@ -146,7 +146,6 @@ describe("each command's refusals, closed once", () => {
       A.map(A.fromIterable(endpoint.error), (schema) => schema.ast.annotations?.["httpApiStatus"])
     expect(statuses(ImportsApi.endpoints.putChunk)).toEqual([403, 404])
     expect(statuses(ImportsApi.endpoints.finishUpload)).toEqual([403, 404])
-    expect(statuses(ImportsApi.endpoints.match)).toEqual([403, 404, 409, 404, 409])
     expect(statuses(ImportsApi.endpoints.suggest)).toEqual([403, 404, 409])
     expect(statuses(ImportsApi.endpoints.decide)).toEqual([403, 404, 409, 400, 409])
     expect(statuses(ImportsApi.endpoints.commit)).toEqual([403, 404, 409, 409, 409, 400, 409])

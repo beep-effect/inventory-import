@@ -50,7 +50,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
       const migration = yield* Effect.promise(() => generateMigration(empty, declared))
       yield* Effect.promise(() => pool.query(A.join(migration, "\n")))
       const version = yield* Effect.promise(() => pool.query("SHOW server_version_num"))
-      expect(version.rows).toEqual([{ server_version_num: "170012" }])
+      expect(version.rows).toEqual([{ server_version_num: "190000" }])
       const db = drizzle({ client: pool, relations: schema.authRelations })
       const adapter = drizzleAdapter(db, { provider: "pg", transaction: true, camelCase: true, schema })
       const first = SecureRandom.uuidV4Unsafe()

@@ -1385,8 +1385,7 @@ describe("orderings the properties met, pinned", () => {
   })
 
   it("her save of what somebody else decided, sent unchanged, then taken from by a match: his still, and her decision made again is asked", () => {
-    // The server credits the decision to whoever changed it, not to an unchanged save after; the same against the
-    // real server is in DraftServer.test.ts.
+    // The server credits the decision to whoever changed it, not to an unchanged save after.
     const C = Command.cases
     const ordering = [
       C.Decide.make({ row: "row-101", to: "AcceptedOut" }),

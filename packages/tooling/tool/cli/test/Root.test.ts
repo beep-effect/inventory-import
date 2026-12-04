@@ -84,6 +84,7 @@ const mounted = [
   "deps",
   "docs",
   "effect-idioms",
+  "goals",
   "hook",
   "i18n",
   "infra",

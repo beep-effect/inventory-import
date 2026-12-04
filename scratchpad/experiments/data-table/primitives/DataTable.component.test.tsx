@@ -117,4 +117,41 @@ describe("today's heading, carried", () => {
     expect(formats([])).toBe('<div class="truncate">Active</div>')
     expect(formats([{ id: "Boolean.Words", words: "On or Off" }])).toContain('aria-haspopup="menu"')
   })
+
+  it("gives a plain heading the others' arrow when Format or Group by applies, and keeps it a label when neither does", () => {
+    const plain = (grouping: boolean, options: ReadonlyArray<{ readonly id: string; readonly words: string }>) =>
+      ReactDOMServer.renderToStaticMarkup(
+        <DataTableColumnHeader
+          label="Active"
+          plain
+          sorted="None"
+          canSort
+          canHide
+          onSort={() => undefined}
+          onHide={() => undefined}
+          formats={{
+            options: A.map(options, (option) => ({ ...option, preview: O.none() })),
+            chosen: O.none(),
+            defaultPreview: O.none(),
+            onChoose: () => undefined
+          }}
+          {...(grouping ? { grouping: { grouped: false, onToggle: () => undefined } } : {})}
+        />
+      )
+    const sortable = ReactDOMServer.renderToStaticMarkup(
+      <DataTableColumnHeader
+        label="Active"
+        sorted="None"
+        canSort
+        canHide
+        onSort={() => undefined}
+        onHide={() => undefined}
+      />
+    )
+    // The same trigger, classes and arrow as a heading that sorts.
+    expect(plain(true, [{ id: "Boolean.Words", words: "On or Off" }])).toBe(sortable)
+    expect(plain(false, [{ id: "Boolean.Words", words: "On or Off" }])).toContain("lucide-chevrons-up-down")
+    expect(plain(true, [])).toContain("lucide-chevrons-up-down")
+    expect(plain(false, [])).toBe('<div class="truncate">Active</div>')
+  })
 })

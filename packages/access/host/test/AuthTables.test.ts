@@ -174,6 +174,9 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
   it("names every check as the driver reads a refused one back", () => {
     A.forEach([...R.values(authTables), activity], (table: SQLiteTable) => expect(misnamedChecks(table)).toEqual([]))
     expect(A.map(getTableConfig(activity).checks, (check) => check.name)).toEqual(["activity_reference_trace"])
-    expect(A.map(getTableConfig(authTables.member).checks, (check) => check.name)).toEqual(["member_role_known"])
+    A.forEach(R.values(authTables), (table: SQLiteTable) => {
+      const { name, columns, checks } = getTableConfig(table)
+      expect(A.map(checks, (check) => check.name)).toEqual(A.map(columns, (column) => `${name}_${column.name}_encoded`))
+    })
   })
 })

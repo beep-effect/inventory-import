@@ -212,6 +212,21 @@ const groups = {
         ({ effectIdiomsCommand }) => alone(effectIdiomsCommand)(call)
       )
     ),
+  goals: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          goals: Effect.promise(() => import("./commands/Goals/Goals.command.ts")),
+          gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(loaded.gitHub.GitHubLive.pipe(Layer.provideMerge(loaded.repo.Repo.layer())))(
+          alone(loaded.goals.goalsCommand)(call)
+        )
+    ),
   // An agent's every tool call starts it: over Bun's services and a digest, with no repository loaded.
   hook: (call: Call) =>
     Effect.flatMap(

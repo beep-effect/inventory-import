@@ -106,8 +106,8 @@ export interface Property<Row, K extends ColumnName<Row>> extends PropertyReader
   readonly name: K
 }
 
-// PROVISIONAL P3: primaryKey and titleProperty are required and typed by the row's names (less the omitted ones).
-// The port's ObjectType requires both; a different answer (optional, or read from the schema) changes this interface.
+// The primary key and the title property are both required options, typed by the row's names less the omitted ones, as
+// explorations/data-table/decisions/2026-12-04-key-and-title-in-the-derive-options.md says.
 /**
  * What the adapter needs besides the row: the port's primary key and title property, and the fields left out.
  *

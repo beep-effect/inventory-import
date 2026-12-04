@@ -22,7 +22,7 @@ import { Components } from "../src/Explorer.component.ts"
 import { ExplorerRoute } from "../src/ExplorerRoute.schema.ts"
 
 const sampleClass = (key: string) =>
-  Term.make({
+  Term.cases.Class.make({
     id: key,
     key,
     iri: `urn:test:${key}`,
@@ -33,9 +33,9 @@ const sampleClass = (key: string) =>
     relations: []
   })
 const parent = sampleClass("gist:Person")
-const child = Term.make({
+const child = Term.cases.Class.make({
   ...sampleClass("inv:Person"),
-  relations: [Relation.make({ kind: "Parent", target: parent.id })]
+  relations: [Relation.cases.Parent.make({ kind: "Parent", target: parent.id })]
 })
 const taxonomy = Taxonomy.make({ version: SemVer.make({ major: 0, minor: 2, patch: 0 }), terms: [parent, child] })
 const localGraph = ExplorerRoute.Graph.href({ params: { id: child.id } })

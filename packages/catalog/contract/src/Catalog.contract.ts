@@ -18,7 +18,7 @@ import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { RequestValidation } from "@beep/locale/RequestValidation"
-import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
@@ -33,7 +33,6 @@ import {
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  MatchRejection,
   RemoveRejection,
   ReopenRejection,
   SuggestRejection,
@@ -53,7 +52,6 @@ import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
 import { $I } from "./internal/identity.ts"
-import { Field } from "./values/Field.value.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
 import { ReasonForPerson } from "./values/ReasonForPerson.value.ts"
@@ -206,30 +204,6 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(
         OpenApi.Description,
         "The file's rows as they were staged. They never change after the upload, so the screen fetches them once. Any member may read it."
-      ),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.post("match", "/:id/mapping", {
-      params: importId,
-      payload: S.Struct({
-        field: Field.annotateKey({
-          description: "The item field to fill",
-          examples: ["uom"],
-          messageMissingKey: "Say which field of the item to match."
-        }),
-        column: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-          nullAsNone({
-            description: "The file column's position, from 0, that fills the field; null for none",
-            messageMissingKey: "Say which column of the file fills the field, or null for none."
-          })
-        )
-      }),
-      success: ImportView,
-      error: MatchRejection.members
-    })
-      .annotate(OpenApi.Summary, "Point a field at a file column, or at none")
-      .annotate(
-        OpenApi.Description,
-        "Points a field at a file column, or at none (`column: null`). `column` is the column's position in the file, from 0. In the same write, every stored decision that rests on a column the match moved is taken back, whoever made it: an accept or an undone fix of a moved field, every Replace, Keep-stored and keep-one-of-two when the SKU moved, and a Replace or Keep-stored when another field's move changed how its row compares with the stored item. What it took back is kept with the import by field and kind (`ImportView.takenBack`), so every screen of the import names it, and the audit line counts it. The answer is the import as it now is. Refused with 409 once the import is confirmed, and with 409 `DraftBusy` when the import (a save, another match), or what the judgement of a Replace or Keep-stored read beside it (the stored items, the rows earlier confirms created, the stored suggestions), kept changing under every try (nothing written). Needs the editor role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("suggest", "/:id/suggest", {

@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: the remaining rules built as provisional (plain headings, the Group button, the quick ranges' days, the median of an even count, Distinct of a list, and four smaller ones), each asked of Benjamin; then the virtual scrolling list, moving and resizing columns and keyboard movement; the brief is revised and put to him again before a goal is seeded.
+next: the virtual scrolling list, moving and resizing columns and keyboard movement through cells, with the four small rules still provisional asked when their step is reached; then the brief is revised with what the experiment taught and put to Benjamin again before a goal is seeded.
 ---
 
 # Data table
@@ -54,7 +54,7 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 
 ## What is decided
 
-Forty-eight answers on 2026-12-04, each a file: 29 in this packet's `decisions/` and 19, which a person sees
+Fifty-eight answers on 2026-12-04, each a file: 30 in this packet's `decisions/` and 28, which a person sees
 directly, in the root's `decisions/` (`bun run beep docs packet explorations/data-table` lists them all).
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
@@ -98,23 +98,29 @@ directly, in the root's `decisions/` (`bun run beep docs packet explorations/dat
   money is rounded to the column's own decimals.
 - Rows are not grouped by a list column; a quantity groups by its value and unit together.
 - The median and relative date ranges come back from the port; histograms and bucketed groups stay deferred.
+- A column whose own format reads a unit lists only the formats that keep the unit.
+- A heading that today is a plain label gains a menu with Format and Group by only, and its column widens by the
+  arrow where the label would be cut. Active and Lot tracked each offer one more pair of words, declared by the
+  Items table.
+- The Group button is an icon alone until rows are grouped.
+- A quick date range counts today; This month and This year are the whole month and year.
+- The median of an even count is the mean of the middle two, and of days the earlier of the two. Distinct of a
+  list counts its elements. An average of whole numbers shows two decimals. A total of Float or Double values
+  shows the digits its type keeps.
 
 ## Open questions
 
 Built as provisional, each in one named rule of the experiment (its `NOTE.md` lists them with their places), and
-asked of Benjamin next:
+asked of Benjamin when its step is reached:
 
-- Whether the six headings today's Items shows as plain labels gain a menu for Format and Group by.
-- How the Group button sits in the toolbar (built: an icon alone until rows are grouped).
-- Which days "Last 7 days", "This month" and "This year" cover.
-- The median of an even count; whether Distinct of a list counts elements or lists.
-- The decimals of an average of whole numbers; the digits of a Float or Double total; whether a quantity offers
-  Percent; the weekday in the Date preset; whether "Relative to today" is listed where no value is near today.
-- The zone a picked day is read in against a timestamp, the calendar's label, the text fold, and a number box that
-  reads "1,000".
+- The zone a picked day is read in against a timestamp (built: the reader's, as today's).
+- The calendar filter's label for a day (built: as written, year-month-day).
+- How far the search folds text (built: case and accents; not ß or ø).
+- Whether a number box reads "1,000".
 
-Read from the port and not asked: a Timestamp has no median; a format whose sibling is blank prints the value
-alone.
+Read from the port or from an answered decision, and not asked: a Timestamp has no median; a format whose sibling
+is blank prints the value alone; the Date preset prints its weekday; "Relative to today" is listed wherever the
+type admits it; Count, Filled and Distinct read as plain whole counts.
 
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
@@ -176,3 +182,8 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   day to an instant at midnight UTC meanwhile, and the table reads it as the day written, by the schema's identity.
   Sixteen review comments on 1073 were fixed or answered. Four more answers settled the mixed-units rule, a money
   average's decimals, a quantity's groups and the Format menu's choices.
+- 2026-12-04: the second build merged as pull request 1089. Ten more answers, in three rounds: the Group button
+  as an icon until rows are grouped, a plain heading's menu, the quick ranges' days, the median of an even count;
+  Distinct of a list, an average of whole numbers, a float total's digits, no Percent on a column that reads a
+  unit; a column widened for its heading's arrow and declared words for Active and Lot tracked. Those that changed
+  the build were built on a new branch.

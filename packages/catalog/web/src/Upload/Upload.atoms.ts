@@ -71,7 +71,6 @@ import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
 import { $I } from "../internal/identity.ts"
 import * as UploadState from "./Upload.state.ts"
 import { uploadState } from "./UploadProgress.atoms.ts"
-import { rowsOf } from "./values/RowEstimate.value.ts"
 import { UploadEnd } from "./values/UploadEnd.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
@@ -227,7 +226,7 @@ const program: {
           )
           send(
             registry,
-            UploadState.Message.cases.ReadProgress.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) })
+            UploadState.Message.cases.ReadProgress.make({ fileName, rowsRead: read.rowsRead, rows: read.rows })
           )
         }),
         Head: Effect.fn("Upload.head")(function* (message): Effect.fn.Return<
@@ -584,7 +583,15 @@ const start = (input: {
     }
     // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
     const read = S.is(ReadFailed)(error) || S.is(FileMoved)(error)
-    onEnd(UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save }))
+    // The server refused the save for good (a bad request, a missing upload, a role): sending it again gets the same
+    // answer, so the file is not kept to continue. Signed out still keeps it, for after signing in.
+    const rejected =
+      !read && !S.is(NotSignedIn)(error) && !isTransient(error) && exit.cause.pipe(Cause.findErrorOption, O.isSome)
+    onEnd(
+      rejected
+        ? UploadEnd.cases.Rejected.make({})
+        : UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save })
+    )
     send(
       registry,
       UploadState.Message.cases.Failed.make({
