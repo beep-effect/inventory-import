@@ -1,19 +1,26 @@
 /**
- * The audit line of a change, as the one INSERT every access write sends beside it: written only when `guard` holds,
- * which is the same condition as the change it records, so a refused change leaves no line.
+ * The audit line of a change, as the one INSERT every access write sends beside it: written only when `guard` holds
+ * for the member's row, which is the same condition as the change it records, so a refused change leaves no line.
+ * Built with Drizzle, run in the write's own batch.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import type * as SqlClient from "effect/sql/SqlClient"
-import type * as Statement from "effect/sql/Statement"
 
-import { D1, NoRows } from "@beep/d1/D1"
+import type { SQL } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
+
+import type { Pending } from "@beep/d1/D1"
+import { NoRows } from "@beep/d1/D1"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { Activity } from "@inventory/kernel/Activity"
 import { MemberId } from "@inventory/kernel/Ids"
 
+import { activity } from "../Activity.table.ts"
+import { member } from "../Member.table.ts"
 import { $I } from "./identity.ts"
 
 /** An audit line and the member its change is about, for the guard. */
@@ -25,29 +32,46 @@ class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * The statement that writes `line` when `guard` holds for its organization and the member it is about.
+ * The statement that writes `line` from the member's row in its organization, when `guard` holds for that row (no
+ * guard: whenever the row is there). Resolved once, where the store's Layer is built.
  */
-export const auditLine = ({
+export const auditLine = Effect.fnUntraced(function* ({
   guard,
-  tag,
-  sql
+  tag
 }: {
   readonly tag: "PersonAdded" | "PersonRemoved"
-  readonly sql: SqlClient.SqlClient
-  readonly guard: (scope: { readonly org: string; readonly member: string }) => Statement.Fragment
-}) => {
-  const write = D1.statement({
+  readonly guard?: (scope: { readonly org: string; readonly member: string }) => SQL | undefined
+}): Effect.fn.Return<
+  (guarded: { readonly line: Activity; readonly member: MemberId }) => Pending<NoRows>,
+  never,
+  Drizzle
+> {
+  const write = yield* Drizzle.statement({
     Request: Guarded,
     Result: NoRows,
-    execute: ({
-      line,
-      member
-    }) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-      SELECT ${line.id}, ${line.organizationId}, ${line.actorId}, ${line.actorName}, ${tag}, '',
-        ${line.createdAt}, json_object('_tag', ${tag}, 'name', name, 'role', role)
-      FROM member
-      WHERE organizationId = ${line.organizationId} AND id = ${member} AND ${guard({ org: line.organizationId, member })}`
+    build: ({ request: { line, member: memberId }, db }) =>
+      db.insert(activity).select(
+        db
+          .select({
+            id: sql<string>`${line.id}`.as("id"),
+            organizationId: sql<string>`${line.organizationId}`.as("organizationId"),
+            actorId: sql<string>`${line.actorId}`.as("actorId"),
+            actorName: sql<string>`${line.actorName}`.as("actorName"),
+            action: sql<string>`${tag}`.as("action"),
+            detail: sql<string>`''`.as("detail"),
+            createdAt: sql<string>`${line.createdAt}`.as("createdAt"),
+            fact: sql<string>`json_object('_tag', ${tag}, 'name', ${member.name}, 'role', ${member.role})`.as("fact")
+          })
+          .from(member)
+          .where(
+            and(
+              eq(member.organizationId, line.organizationId),
+              eq(member.id, memberId),
+              guard?.({ org: line.organizationId, member: memberId })
+            )
+          )
+      )
   })
   // Made from an activity line and a member id already made, checked again, so nothing is refused here.
   return (guarded: { readonly line: Activity; readonly member: MemberId }) => write(Guarded.make(guarded))
-}
+})

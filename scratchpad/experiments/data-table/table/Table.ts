@@ -1,0 +1,159 @@
+/**
+ * The table: a metadata value, a kit, and the columns a screen names, each resolved once. Only the fields a table
+ * names are columns; a run-time table shows every property of its object type, on the same path.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as Data from "effect/Data"
+import * as O from "effect/Option"
+
+import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
+import type { Kit } from "./Kit.ts"
+import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
+import { Metadata } from "./Metadata.ts"
+import type { Override, ResolvedColumn } from "./Resolve.ts"
+import { resolve, resolveReader } from "./Resolve.ts"
+
+type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> = Names extends readonly [
+  infer Head extends string,
+  ...infer Rest extends ReadonlyArray<string>
+]
+  ? (Head extends Seen ? Head : never) | Repeated<Rest, Seen | Head>
+  : never
+
+/**
+ * The names, each one that appears twice replaced by a sentence the checker prints: "sku is named twice". A list
+ * whose length the checker cannot see (an array, not the names written out) is refused: its repeats cannot be read.
+ *
+ * @category type-level
+ */
+export type Once<Names extends ReadonlyArray<string>> = number extends Names["length"]
+  ? A.NonEmptyReadonlyArray<"the columns are named one by one, in the call">
+  : { readonly [I in keyof Names]: Names[I] extends Repeated<Names> ? `${Names[I]} is named twice` : Names[I] }
+
+/**
+ * What a table could not do as asked. Every table on a screen is tested to have none.
+ *
+ * @category models
+ */
+export type TableProblem = Data.TaggedEnum<{
+  /** A name the metadata has no property of: no column was made for it. */
+  NotAProperty: { readonly name: string }
+  /** A name given again: the first stays, and the later one is dropped. */
+  NamedTwice: { readonly name: string }
+  /** An override of a name the table does not show: nothing changed. */
+  NotAColumn: { readonly name: string }
+}>
+
+/**
+ * Constructors and matchers of {@link TableProblem}.
+ *
+ * @category constructors
+ */
+export const TableProblem = Data.taggedEnum<TableProblem>()
+
+/**
+ * A table: the metadata, the kit, and its columns resolved in the order named. A plain value. `shows` takes a name,
+ * so a table never stands in for one of more names: `column` can only refine a name the table was given.
+ *
+ * @category models
+ */
+export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
+  readonly metadata: Metadata<Row>
+  readonly kit: Kit
+  /** Whether a name is among the table's columns. */
+  readonly shows: (name: Names[number]) => boolean
+  readonly columns: ReadonlyArray<ResolvedColumn<Row>>
+  /** What the run time refused of the names: a name the metadata lacks, a name given twice, an override of none. */
+  readonly problems: ReadonlyArray<TableProblem>
+  /** Refines one named column on this screen; its cell receives `Row[K]` with absence removed, and the row. */
+  readonly column: <K extends Names[number]>(name: K, override: Override<Row, Present<Row[K]>>) => Table<Row, Names>
+}
+
+/**
+ * A table before its columns are named.
+ *
+ * @category models
+ */
+export interface TableSource<Row> {
+  /** Names the columns, in order: at least one, each once, each a name the row has. */
+  readonly columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
+    ...names: Once<Names>
+  ) => Table<Row, Names>
+}
+
+const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
+  metadata: Metadata<Row>,
+  kit: Kit,
+  named: Named<Row>
+): Table<Row, Names> => ({
+  metadata,
+  kit,
+  shows: (name) => A.some(named.columns, (column) => column.property.name === name),
+  columns: named.columns,
+  problems: named.problems,
+  column: (name, override) =>
+    A.some(named.columns, (column) => column.property.name === name)
+      ? makeTable(metadata, kit, {
+          columns: A.map(named.columns, (column) =>
+            column.property.name === name ? resolve(kit, metadata, name, override) : column
+          ),
+          problems: named.problems
+        })
+      : makeTable(metadata, kit, {
+          columns: named.columns,
+          problems: A.append(named.problems, TableProblem.NotAColumn({ name }))
+        })
+})
+
+interface Named<Row> {
+  readonly columns: ReadonlyArray<ResolvedColumn<Row>>
+  readonly problems: ReadonlyArray<TableProblem>
+}
+
+// The columns of the names, in order. A name the metadata lacks, or a name given before, makes no column and is said
+// as a problem: a column is never dropped without a word.
+const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArray<string>): Named<Row> =>
+  A.reduce(names, { columns: [], problems: [] }, (acc: Named<Row>, name): Named<Row> =>
+    A.some(acc.columns, (column) => column.property.name === name)
+      ? { columns: acc.columns, problems: A.append(acc.problems, TableProblem.NamedTwice({ name })) }
+      : O.match(
+          A.findFirst(metadata.ordered, (reader) => reader.name === name),
+          {
+            onNone: () => ({ columns: acc.columns, problems: A.append(acc.problems, TableProblem.NotAProperty({ name })) }),
+            onSome: (reader) => ({ columns: A.append(acc.columns, resolveReader(kit, reader, {})), problems: acc.problems })
+          }
+        )
+  )
+
+/**
+ * Makes tables: `of` for a known row's metadata, `fromMetadata` for an object type known only at run time.
+ *
+ * @category constructors
+ */
+export const Table = {
+  /** The one path, for a known row's metadata and a run-time one alike. */
+  of: <Row>(metadata: Metadata<Row>, kit: Kit): TableSource<Row> => ({
+    columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
+      ...names: Once<Names>
+    ): Table<Row, Names> => {
+      const listed: ReadonlyArray<string> = names
+      return makeTable<Row, Names>(metadata, kit, resolveNamed(metadata, kit, listed))
+    }
+  }),
+
+  /** A table whose columns are known only at run time: every property of the object type, in its record's order. */
+  fromMetadata: (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>> => {
+    const metadata = Metadata.fromObjectType(objectType)
+    return makeTable(
+      metadata,
+      kit,
+      resolveNamed(
+        metadata,
+        kit,
+        A.map(metadata.ordered, (reader) => reader.name)
+      )
+    )
+  }
+}
