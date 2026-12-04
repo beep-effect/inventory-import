@@ -317,9 +317,10 @@ attempt, extending the streak to ten. The [reference workflow](https://github.co
 passed and [rule suite 5578860945](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5578860945)
 recorded the promotion. The remote `reference` matched that commit.
 
-Two more commits followed in first-parent order. Both PR timelines record removal for reason `merged`.
+Three more commits followed in first-parent order. Each PR timeline records removal for reason `merged`.
 
 | Pull request | Merge queue removal (UTC) | Merge commit | Passing merge-group CI | Passing ruleset receipt | First-attempt main CI |
 | --- | --- | --- | --- | --- | --- |
 | [#1068](https://github.com/beep-effect/inventory-import/pull/1068) | 19:09:08 | `f2da8757e17cfd7627d5b165fdfabe4f6ac6ca48` | [47403830688](https://github.com/beep-effect/inventory-import/actions/runs/47403830688) | [5578858569](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5578858569) | [47405272863](https://github.com/beep-effect/inventory-import/actions/runs/47405272863) pending |
 | [#1085](https://github.com/beep-effect/inventory-import/pull/1085) | 19:14:27 | `8138ca4296d89722c2f9a8cf2ce55387b43500e4` | [47404786114](https://github.com/beep-effect/inventory-import/actions/runs/47404786114) | [5578980852](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5578980852) | [47406220062](https://github.com/beep-effect/inventory-import/actions/runs/47406220062) pending |
+| [#1084](https://github.com/beep-effect/inventory-import/pull/1084) | 19:18:31 | `d8c0328ae5bbea4ff67c24ddd1c903263720f97d` | [47405320250](https://github.com/beep-effect/inventory-import/actions/runs/47405320250) | [5579046249](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579046249) | [47406933319](https://github.com/beep-effect/inventory-import/actions/runs/47406933319) pending |
