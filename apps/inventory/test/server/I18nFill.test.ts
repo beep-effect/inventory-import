@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -29,7 +29,7 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import type { AppShape } from "../../cli/src/App.service.ts"
 import { App } from "../../cli/src/App.service.ts"
 import type { CommandFailed } from "../../cli/src/Cli.errors.ts"
-import { catalogFailure } from "../../cli/src/commands/I18n/Catalog.task.ts"
+import { catalogFailure, catalogRows } from "../../cli/src/commands/I18n/Catalog.task.ts"
 import { applyBatch, fillSpanish } from "../../cli/src/commands/I18n/Fill.task.ts"
 import { checkTranslation } from "../../cli/src/commands/I18n/Translation.rules.ts"
 import { built, planted } from "../../cli/test/support/folder.ts"
@@ -131,6 +131,7 @@ const fixture = () => {
   const row = {
     key: "book.a key",
     original,
+    sources: [],
     name: "a key",
     english,
     sourceHash: sourceHashOf(english),
@@ -170,10 +171,16 @@ const es = {
   Current: modelEntry({ text: "Ya está al día", sourceHash: "${sourceHashOf("Already current")}", model: "human/previous", on: "2026-12-01", reviewed: true }),
   Stale: modelEntry({ text: "Texto anterior", sourceHash: "${sourceHashOf("Old text")}", model: "human/previous", on: "2026-12-01", reviewed: true })
 } satisfies Record<string, unknown>
-export const book = { cases: {}, en: { Current: "Already current", Stale: "New text", Missing: "Read {$name}" }, es, "es-MX": {} }
+const en = { Current: "Already current", Stale: "New text", Missing: "Read {$name}" }
+export const book = { cases: {}, en, es, "es-MX": {} }
 `
 
-const namedCatalog = Effect.fnUntraced(function* (): Effect.fn.Return<
+const namedBookFixture = { catalog: catalogPath, sources: { [catalogPath]: catalogSource } }
+
+const namedCatalog = Effect.fnUntraced(function* (input: {
+  readonly catalog: string
+  readonly sources: Readonly<Record<string, string>>
+}): Effect.fn.Return<
   { readonly path: string; readonly app: Layer.Layer<App, never, NodeServices.NodeServices> },
   never,
   FileSystem.FileSystem | Path.Path | Scope.Scope
@@ -184,19 +191,17 @@ const namedCatalog = Effect.fnUntraced(function* (): Effect.fn.Return<
   yield* planted({
     root,
     tree: {
-      [catalogPath]: catalogSource,
+      ...input.sources,
       "packages/ontology/generated/inventory.owl.ttl": "",
       "packages/ontology/generated/inventory.skos.ttl": ""
     }
   })
-  const modules = yield* path.fromFileUrl(new URL("../../../../node_modules", import.meta.url)).pipe(Effect.orDie)
-  yield* fs.symlink(modules, path.join(root, "node_modules")).pipe(Effect.orDie)
-  const capture: AppShape["capture"] = () => Effect.succeed({ stdout: catalogPath + "\0", stderr: "", code: 0 })
+  const capture: AppShape["capture"] = () => Effect.succeed({ stdout: input.catalog + "\0", stderr: "", code: 0 })
   const app = Layer.effect(
     App,
     Effect.map(App, (app) => App.of({ ...app, capture }))
   ).pipe(Layer.provide(App.inFolder(path.join(root, "apps/inventory"))))
-  return { path: path.join(root, catalogPath), app }
+  return { path: path.join(root, input.catalog), app }
 })
 
 const scripted = (text: string) =>
@@ -208,6 +213,66 @@ const scripted = (text: string) =>
 
 layer(NodeServices.layer)("filling a named Spanish table", (it) => {
   it.effect(
+    "rejects an untracked catalog with computed English without running its module",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      NodeServices.NodeServices | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-catalog-discovery-" })
+      const folder = path.join(root, "apps/inventory")
+      const marker = path.join(root, "decoy-ran")
+      const decoyPath = "packages/example/src/Decoy.catalog.ts"
+      const quotedMarker = yield* S.encodeEffect(S.fromJsonString(S.String))(marker)
+      const decoy = `import { writeFileSync } from "node:fs"
+writeFileSync(${quotedMarker}, "decoy ran")
+const words = () => ({ Ready: "Ready" })
+export const book = { cases: {}, en: words(), es: {}, "es-MX": {} }
+`
+      yield* planted({ root, tree: { "apps/inventory/.keep": "", [decoyPath]: decoy } })
+      const app = App.inFolder(folder)
+      const init = yield* Effect.flatMap(App, ({ capture }) =>
+        capture({ command: "git", args: ["-C", root, "init", "--quiet"], env: {} })
+      ).pipe(built(app), Effect.orDie)
+      expect(init.code).toBe(0)
+      const result = yield* catalogRows().pipe(built(app), Effect.result)
+      assertFailure(
+        result,
+        catalogFailure({
+          path: decoyPath,
+          message: "Give the English entries of book an object of literal messages, inline or in a local constant"
+        })
+      )
+      const markerExists = yield* fs.exists(marker)
+      expect(markerExists).toBe(false)
+    })
+  )
+  it.effect(
+    "reads an edited shared field table and retains its exact source for publication",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed, NodeServices.NodeServices | Scope.Scope> {
+      const paths = yield* Path.Path
+      const catalog = "packages/catalog/contract/src/Import/RowReason.catalog.ts"
+      const field = "packages/catalog/contract/src/values/Field.value.ts"
+      const original = 'export const fieldLabels = { sku: "Item code" }'
+      const book = `import { fieldLabels } from "../values/Field.value.ts"
+import { modelEntry } from "@beep/locale/Entry"
+export const fieldBook = { cases: {}, en: fieldLabels, es: {
+  sku: modelEntry({ text: "SKU", sourceHash: "${sourceHashOf("SKU")}", model: "human/previous", on: "2026-12-01", reviewed: true })
+}, "es-MX": {} }
+`
+      const { path, app } = yield* namedCatalog({ catalog, sources: { [catalog]: book, [field]: original } })
+      const rows = yield* catalogRows().pipe(built(app))
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({
+        english: "Item code",
+        sourceHash: sourceHashOf("Item code"),
+        sources: [{ path: paths.join(paths.dirname(path), "../values/Field.value.ts"), original }]
+      })
+    })
+  )
+  it.effect(
     "writes missing and stale entries once and keeps the current reviewed entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -215,7 +280,7 @@ layer(NodeServices.layer)("filling a named Spanish table", (it) => {
       NodeServices.NodeServices | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
-      const { path, app } = yield* namedCatalog()
+      const { path, app } = yield* namedCatalog(namedBookFixture)
       const model = scripted('{"rows":[{"key":"0","text":"Texto nuevo"},{"key":"1","text":"Lea {$name}"}]}')
       const modelLayer = Effect.succeed(model.layer)
       const run = fillSpanish(modelLayer).pipe(built(app))
@@ -245,7 +310,7 @@ layer(NodeServices.layer)("filling a named Spanish table", (it) => {
       NodeServices.NodeServices | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
-      const { path, app } = yield* namedCatalog()
+      const { path, app } = yield* namedCatalog(namedBookFixture)
       const model = scripted('{"rows":[{"key":"0","text":"Texto nuevo"},{"key":"1","text":"Lea {$name :unknown}"}]}')
       const modelLayer = Effect.succeed(model.layer)
       const result = yield* fillSpanish(modelLayer).pipe(built(app), Effect.result)

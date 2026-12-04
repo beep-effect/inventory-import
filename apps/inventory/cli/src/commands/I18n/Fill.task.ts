@@ -13,6 +13,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -28,6 +29,7 @@ import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import type { MissingRow } from "./Catalog.task.ts"
 import { catalogFailure, catalogRows, readCatalogFile, setTranslation } from "./Catalog.task.ts"
+import { publishTranslations } from "./Publish.task.ts"
 import { checkTranslation } from "./Translation.rules.ts"
 
 const labels = "http://www.w3.org/2004/02/skos/core#prefLabel"
@@ -160,7 +162,7 @@ const configuredModel = Effect.fn("I18n.configuredModel")(function* (): Effect.f
 /** Fill the repository's Spanish catalogs using the model configured for the inventory application. */
 export const fillSpanish = Effect.fn("I18n.fillSpanish")(function* (
   model: Effect.Effect<Layer.Layer<OpenRouter>, CommandFailed, App | FileSystem.FileSystem> = configuredModel()
-): Effect.fn.Return<void, CommandFailed | S.SchemaError, App | FileSystem.FileSystem | Scope.Scope> {
+): Effect.fn.Return<void, CommandFailed | S.SchemaError, App | FileSystem.FileSystem | Path.Path | Scope.Scope> {
   const rows = yield* catalogRows()
   if (A.isReadonlyArrayEmpty(rows)) return yield* Console.log("Spanish is current. No files changed.")
   const terms = yield* termList()
@@ -168,14 +170,13 @@ export const fillSpanish = Effect.fn("I18n.fillSpanish")(function* (
   const layer = yield* model
   const context = yield* Layer.build(layer)
   yield* translate({ rows, terms }).pipe(Effect.provideContext(context))
-  for (const [path, row] of files) {
-    if ((yield* readCatalogFile(path)) !== row.original)
-      return yield* catalogFailure({ path, message: "This catalog changed while its translations were being prepared" })
-  }
-  const fs = yield* FileSystem.FileSystem
-  for (const [path, row] of files)
-    yield* fs
-      .writeFileString(path, row.file.getFullText())
-      .pipe(Effect.mapError(() => catalogFailure({ path, message: "Could not write the translated entries" })))
+  yield* publishTranslations({
+    files: A.map(A.fromIterable(files), ([path, row]) => ({
+      path,
+      original: row.original,
+      translated: row.file.getFullText()
+    })),
+    sources: A.dedupe(A.flatMap(rows, (row) => row.sources))
+  })
   yield* Console.log(`Filled ${rows.length} Spanish entries in ${HashMap.size(files)} files.`)
 })

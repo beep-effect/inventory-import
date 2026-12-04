@@ -38,6 +38,8 @@ worker-configuration.d.ts
 .claude/settings.local.json
 .dev.pid
 .scratch/
+# Same-filesystem copies kept by Spanish catalog publication
+.i18n-fill-*/
 # What an experiment keeps while it runs (a database, a dev server's cache): never committed
 scratchpad/**/.state/
 .taste-skill/
