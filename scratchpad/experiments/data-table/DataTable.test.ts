@@ -10,13 +10,14 @@ import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import * as Filter from "./core/Filter/index.ts"
 import { selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
-import { itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
+import { headingArrowWidth, itemsLayout, itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
@@ -110,6 +111,23 @@ describe("the experiment's table", () => {
       "Added"
     ])
     expect(A.flatMap(columns, (column) => column.problems)).toEqual([])
+  })
+
+  // decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md
+  it("lays Active and Lot tracked out at today's width plus the heading arrow's, every other column at today's", () => {
+    expect(headingArrowWidth).toBe(22)
+    const laid = A.map(itemsLayout, (column) => [column.property, O.getOrElse(column.width, () => 0)] as const)
+    expect(laid).toEqual(
+      A.map(itemsLayout, (column) => {
+        const id = column.property as keyof typeof widths
+        const today = widths[id][0]
+        return [column.property, id === "isActive" || id === "lotTracked" ? today + headingArrowWidth : today] as const
+      })
+    )
+    expect(A.filter(laid, ([property]) => property === "isActive" || property === "lotTracked")).toEqual([
+      ["isActive", 98],
+      ["lotTracked", 122]
+    ])
   })
 
   // firstReceivedOn's value type is made known without an entry of its own, so the floor's day cell draws it (through

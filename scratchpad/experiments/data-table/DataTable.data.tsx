@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { aroundTable, labels, quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
@@ -163,8 +164,22 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
 )
 
 /**
- * How today's Items table lays each column out when it opens: its width and its place in the queue to step aside
- * (`ItemColumnLayout.data.ts`), for the columns the items table names, in its order.
+ * The room a heading's arrow takes from its label: the icon (16 px, the trigger's `[&_svg]:size-4`) and the gap before
+ * it (6 px, its `gap-1.5`), in `DataTableColumnHeader`.
+ *
+ * @category data
+ */
+export const headingArrowWidth = 16 + 6
+
+// decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md: the two plain headings that gained the arrow and whose
+// label it cut at today's width ("Acti…", "Lot trac…") are widened by the arrow; every other column keeps today's.
+const widenedForTheArrow: ReadonlyArray<ColumnId> = ["isActive", "lotTracked"]
+
+const widthOf = (id: ColumnId): number => widths[id][0] + (A.contains(widenedForTheArrow, id) ? headingArrowWidth : 0)
+
+/**
+ * How the items table lays each column out when it opens: today's width (`ItemColumnLayout.data.ts`), Active and Lot
+ * tracked that plus the heading arrow's, and today's place in the queue to step aside, in the table's order.
  *
  * @category data
  */
@@ -189,7 +204,7 @@ export const itemsLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
   (id) =>
     ColumnLayout.make({
       property: PropertyApiName.make(id),
-      width: O.some(widths[id][0]),
+      width: O.some(widthOf(id)),
       stepsAside: widths[id][1],
       // As today's Items: nothing is held (`ItemsPage.screen.tsx` pins no column); Every type shows a held column.
       pin: "None"
