@@ -313,7 +313,12 @@ const diagnostic = ({ cwd, output }: { readonly cwd: string; readonly output: st
 /**
  * What the draft path says of a step that failed on the prospective merge, once it has run on untouched main: its
  * receipt when it exited 1 on both with the same diagnostic from the check's runner, and a refusal naming the step
- * otherwise (a different exit, a different diagnostic, or none to compare).
+ * otherwise.
+ *
+ * **Details**
+ *
+ * A refusal comes from a different exit, a different diagnostic, none to compare, or a step that is not `draftable`:
+ * one a draft refused before its turbo run went through the check's runner is refused still.
  *
  * @category programs
  */
@@ -327,6 +332,7 @@ export const draftVerdict = (input: {
   const mergedDiagnostic = diagnostic({ cwd: merged.cwd, output: merged.result.stderr })
   const baseDiagnostic = diagnostic({ cwd: main.cwd, output: main.result.stderr })
   if (
+    step.draftable !== true ||
     merged.result.code !== 1 ||
     main.result.code !== merged.result.code ||
     !Str.isNonEmpty(mergedDiagnostic) ||

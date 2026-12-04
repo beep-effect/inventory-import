@@ -4,6 +4,8 @@
  * process may use. The widths are chosen from these by `checkWidths` (`HostBudget.schema.ts`); the check runner is the
  * one reader, so every check that starts turbo is bounded the same way.
  *
+ * **Details**
+ *
  * It also counts the check runs on the host, so runs at the same time share its CPUs. A run is a file of its own under
  * `~/.cache/beep/host-runs/`, named `<pid>-<random>`, there from the run's start to its end. It counts while its
  * process is alive and it is under two hours old; a reader removes one that is not. Any tool on the host that bounds
@@ -46,9 +48,11 @@ import {
   HostBudgetFile,
   HostReadings,
   HostRun,
+  RunFileName,
   WidthText,
   WorkerCountText,
   hostVariables,
+  runsFolderName,
   uncountedRun
 } from "./HostBudget.schema.ts"
 
@@ -61,15 +65,15 @@ export interface HostBudgetShape {
   /**
    * What the host says about a check run's widths, read anew each time a run starts: the two width variables, the two
    * ceilings, and the budget file, looked for at `BEEP_HOST_BUDGET` when that is an absolute path (one that is not is
-   * said and passed over) and otherwise at `$HOME/.config/beep/host-budget.json`, with where it was looked for.
+   * said and passed over) and otherwise at the budget file under the home, with where it was looked for.
    */
   readonly readings: Effect.Effect<HostReadings>
   /**
    * Counts this run among the host's check runs until the scope closes, and gives how many there are, this one too,
    * and the run file that counts it. When `BEEP_HOST_RUN` names, by an absolute path, a run still going (a push), this
    * run is counted as that one and writes no file of its own; otherwise it writes `<pid>-<random>` beside that file,
-   * or in `$HOME/.cache/beep/host-runs` when the variable is not set. It is one run with no file when the runs cannot
-   * be counted.
+   * or in the runs folder under the home when the variable is not set or names no run file in a folder named
+   * `runsFolderName`. It is one run with no file when the runs cannot be counted.
    */
   readonly joined: Effect.Effect<HostRun, never, Scope.Scope>
   /**
@@ -215,13 +219,27 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
       /** The folder of the host's run files, under `$HOME`; none without a home. */
       const runsFolder = Effect.map(
         given("HOME"),
-        O.map((home) => path.join(home, ".cache", "beep", "host-runs"))
+        O.map((home) => path.join(home, ".cache", "beep", runsFolderName))
       )
 
-      /** The run file `BEEP_HOST_RUN` names, by its folder and its name, when it is an absolute path. */
-      const parentRun = Effect.map(
-        absolute(hostVariables.run),
-        O.map((file) => ({ folder: path.dirname(file), name: path.basename(file) }))
+      /**
+       * The run file `BEEP_HOST_RUN` names, by its folder and its name, when it is an absolute path to a file named as a
+       * run is in a folder named as the host's runs are. Any other value is said and passed over: the runs folder is
+       * swept of what no longer counts, so a value naming some other folder would sweep that one.
+       */
+      const parentRun = Effect.flatMap(absolute(hostVariables.run), (named) =>
+        O.match(named, {
+          onNone: () => Effect.succeed(O.none<{ readonly folder: string; readonly name: string }>()),
+          onSome: (file) => {
+            const folder = path.dirname(file)
+            const name = path.basename(file)
+            return path.basename(folder) === runsFolderName && S.is(RunFileName)(name)
+              ? Effect.succeedSome({ folder, name })
+              : Console.error(
+                  `${hostVariables.run}=${file} is not a run file in a ${runsFolderName} folder, so it is passed over.`
+                ).pipe(Effect.as(O.none<{ readonly folder: string; readonly name: string }>()))
+          }
+        })
       )
 
       /** The folder runs are counted in: the one `BEEP_HOST_RUN`'s file is in, else the one under `$HOME`. */

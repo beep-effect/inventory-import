@@ -432,7 +432,7 @@ describe("a step's first line", () => {
       "LOCAL CI two reviewers: bun run --cwd apps/inventory two-reviewers -- --expect chosen. Counted among the host's check runs as /home/u/.cache/beep/host-runs/48213-k2j9x (this push); it starts no turbo, so it has no width to share."
     )
     expect(prePushStepLine({ step: rootLaws, push: pushAt(O.none()) })).toBe(
-      "LOCAL CI root laws: bun run --silent beep check laws --shard root. Not counted among the host's check runs, so it takes the widths of a run alone, at most 10 tasks at once and 1 test worker."
+      "LOCAL CI root laws: bun run --silent beep check laws --shard root. The push is not counted among the host's check runs, so the step counts itself under the clone's home, where no other run looks, and takes the widths of a run alone, at most 10 tasks at once and 1 test worker."
     )
   })
 
@@ -627,31 +627,57 @@ describe("the draft path", () => {
     args: ["run", "--silent", "beep", "check", "run", "--", "turbo", "run", "prove", "--summarize"],
     ceilings: Ceilings.make({ turbo: 2, vitest: O.none() })
   }
-  const refused = RepoError.make({
-    path: "CI model proofs",
-    message: "Draft refused: CI model proofs did not reproduce the same exit and diagnostic on untouched main 0123abc."
-  })
+  const laws: PrePushStep = {
+    name: "CI root laws",
+    args: ["run", "--silent", "beep", "check", "laws", "--shard", "root"],
+    ceilings: Ceilings.make({ turbo: 10, vitest: O.some(1) }),
+    draftable: true
+  }
+  const refusedFor = (name: string) =>
+    RepoError.make({
+      path: name,
+      message: `Draft refused: ${name} did not reproduce the same exit and diagnostic on untouched main 0123abc.`
+    })
+  const refused = refusedFor("CI root laws")
 
-  it("keeps a step that fails the same way on main through the runner, its diagnostic the receipt", () => {
+  it.effect(
+    "lets a draft carry only the laws and packages steps, which reached it through the runner before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const plan = yield* planWith(false)
+      expect(
+        A.map(
+          A.filter(plan, (step) => step.draftable === true),
+          (step) => step.name
+        )
+      ).toEqual([
+        "CI documentation laws",
+        "CI root laws",
+        "CI packages (CLI and catalog domain)",
+        "CI packages (other workspaces)"
+      ])
+    })
+  )
+
+  it("keeps a laws step that fails the same way on main through the runner, its diagnostic the receipt", () => {
     const verdict = draftVerdict({
-      step: proofs,
+      step: laws,
       base: "0123abc",
       merged: {
         cwd: "/m",
-        result: { code: 1, stdout: "", stderr: failed({ cwd: "/m", task: "@x/review#prove", said: "x" }) }
+        result: { code: 1, stdout: "", stderr: failed({ cwd: "/m", task: "@x/review#lint", said: "x" }) }
       },
       main: {
         cwd: "/b",
-        result: { code: 1, stdout: "", stderr: failed({ cwd: "/b", task: "@x/review#prove", said: "x" }) }
+        result: { code: 1, stdout: "", stderr: failed({ cwd: "/b", task: "@x/review#lint", said: "x" }) }
       }
     })
     assertSuccess(
       verdict,
       A.join(
         [
-          "- CI model proofs exited 1 on both the prospective merge and untouched main. Each reported:",
+          "- CI root laws exited 1 on both the prospective merge and untouched main. Each reported:",
           "",
-          "    @x/review#prove (exit 1)",
+          "    @x/review#lint (exit 1)",
           "      <checkout>/packages/review/src/Model.ts:12  x"
         ],
         "\n"
@@ -659,15 +685,33 @@ describe("the draft path", () => {
     )
   })
 
+  it("refuses a step newly routed through the runner, as before, though main reproduces its failure", () => {
+    assertFailure(
+      draftVerdict({
+        step: proofs,
+        base: "0123abc",
+        merged: {
+          cwd: "/m",
+          result: { code: 1, stdout: "", stderr: failed({ cwd: "/m", task: "@x/review#prove", said: "x" }) }
+        },
+        main: {
+          cwd: "/b",
+          result: { code: 1, stdout: "", stderr: failed({ cwd: "/b", task: "@x/review#prove", said: "x" }) }
+        }
+      }),
+      refusedFor("CI model proofs")
+    )
+  })
+
   it("refuses, naming the step, a failure main does not reproduce, a different diagnostic, or none to compare", () => {
     const merged = {
       cwd: "/m",
-      result: { code: 1, stdout: "", stderr: failed({ cwd: "/m", task: "@x/review#prove", said: "x" }) }
+      result: { code: 1, stdout: "", stderr: failed({ cwd: "/m", task: "@x/review#lint", said: "x" }) }
     }
     // Main passes the step.
     assertFailure(
       draftVerdict({
-        step: proofs,
+        step: laws,
         base: "0123abc",
         merged,
         main: { cwd: "/b", result: { code: 0, stdout: "", stderr: "" } }
@@ -677,12 +721,12 @@ describe("the draft path", () => {
     // Main fails it with another diagnostic.
     assertFailure(
       draftVerdict({
-        step: proofs,
+        step: laws,
         base: "0123abc",
         merged,
         main: {
           cwd: "/b",
-          result: { code: 1, stdout: "", stderr: failed({ cwd: "/b", task: "@x/review#prove", said: "y" }) }
+          result: { code: 1, stdout: "", stderr: failed({ cwd: "/b", task: "@x/review#lint", said: "y" }) }
         }
       }),
       refused
@@ -690,7 +734,7 @@ describe("the draft path", () => {
     // A failure with no runner's summary, as a step that called turbo directly printed: refused before, and still.
     assertFailure(
       draftVerdict({
-        step: proofs,
+        step: laws,
         base: "0123abc",
         merged: { cwd: "/m", result: { code: 1, stdout: "", stderr: "turbo: 1 task failed" } },
         main: { cwd: "/b", result: { code: 1, stdout: "", stderr: "turbo: 1 task failed" } }
@@ -720,7 +764,8 @@ describe("the push's widths on this host's budget", () => {
     })
   }
   /** A step's two widths, beside `runs - 1` other check runs; check laws' root shard splits its part in two lanes. */
-  const widthsOf = (step: PrePushStep, runs: number): string => {
+  const widthsOf = (input: { readonly step: PrePushStep; readonly runs: number }): string => {
+    const { step, runs } = input
     const widths = runWidths({
       args: [],
       host: hostWith(step),
@@ -737,7 +782,7 @@ describe("the push's widths on this host's budget", () => {
       const table = A.map(plan, (step) =>
         step.ceilings === undefined && !A.contains(step.args, "turbo")
           ? [step.name, "no turbo", "no turbo"]
-          : [step.name, widthsOf(step, 1), widthsOf(step, 2)]
+          : [step.name, widthsOf({ step, runs: 1 }), widthsOf({ step, runs: 2 })]
       )
       expect(table).toEqual([
         ["CI documentation laws", "2x1", "2x1"],

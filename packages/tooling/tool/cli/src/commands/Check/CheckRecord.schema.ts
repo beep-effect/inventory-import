@@ -478,7 +478,11 @@ export declare namespace RunSubject {
  */
 export class RecordWidth extends S.Opaque<RecordWidth, { readonly brand: unique symbol }>()(
   S.Struct({
-    text: S.String.pipe(S.annotateKey({ description: "The width as the tool was given it: 4, or 50%" })),
+    text: S.String.pipe(
+      S.annotateKey({
+        description: "The width as the tool was given it, 4 or 50%; for a Ceiling, the most the tool was allowed"
+      })
+    ),
     count: Count.pipe(
       S.annotateKey({ description: "The width as a count; none for a percentage" }),
       S.OptionFromOptionalKey

@@ -14,8 +14,8 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import {
-  Ceilings,
   CeilingText,
+  Ceilings,
   CheckWidths,
   HostBudgetFile,
   HostReadings,
@@ -74,9 +74,9 @@ describe("the widths' schemas", () => {
   it.effect("Width encodes and decodes back to itself", () => new TestSchema.Asserts(Width).verifyRoundTripEffect())
 
   it.effect("a shared width written before lanes came reads as one lane", () =>
-    new TestSchema.Asserts(Width)
+    new TestSchema.Asserts(S.fromJsonString(Width))
       .decoding()
-      .succeedEffect({ _tag: "Shared", count: 2, runs: 4 }, Width.cases.Shared.make({ count: 2, runs: 4, lanes: 1 }))
+      .succeedEffect('{"_tag":"Shared","count":2,"runs":4}', Width.cases.Shared.make({ count: 2, runs: 4, lanes: 1 }))
   )
 })
 

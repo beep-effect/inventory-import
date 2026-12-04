@@ -19,7 +19,7 @@ import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { isDocLedgerTask, lawPackage, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
-import { checkRun } from "./CheckRunner.task.ts"
+import { checkRun, checkRunIn } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
 import { tierTasks } from "./CheckTier.schema.ts"
@@ -86,7 +86,7 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   const run = yield* (yield* HostBudget).joined
   const ended = yield* Effect.forEach(
     runs,
-    (group) => Effect.result(checkRun(["turbo", "run", ...group, ...args], { run, lanes: runs.length })),
+    (group) => Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length })),
     { concurrency: "unbounded" }
   )
   yield* Effect.forEach(ended, (result) => Effect.fromResult(result), { concurrency: 1, discard: true })

@@ -129,12 +129,16 @@ const ownFlag = (arg: string): boolean =>
   Str.startsWith("--summarize=")(arg)
 
 /**
- * Turbo's words for a run: the caller's words before turbo's `--` (without `--continue` and `--summarize`, which the
- * runner sets), then `--continue`, `--summarize`, the width words and the log words, then `--` and the task words when
- * the caller gave a `--`. The runner's words go before the `--`, so none reaches a task.
+ * Turbo's words for a run, the runner's own before turbo's `--` so that none reaches a task.
  *
- * @example turboWords({ args: ["run", "test:slow", "--", "--no-cache"], widthArgs: ["--concurrency=2"], logArgs: [] })
- * // ["run", "test:slow", "--continue", "--summarize", "--concurrency=2", "--", "--no-cache"]
+ * **Details**
+ *
+ * The caller's words before turbo's `--` (without `--continue` and `--summarize`, which the runner sets), then
+ * `--continue`, `--summarize`, the width words and the log words, then `--` and the task words when the caller gave a
+ * `--`. The slow tests' `run test:slow -- --no-cache` becomes `run test:slow --continue --summarize --concurrency=2 --
+ * --no-cache`.
+ *
+ * @category converting
  */
 export const turboWords = (input: {
   readonly args: ReadonlyArray<string>
@@ -154,22 +158,29 @@ export const turboWords = (input: {
 }
 
 /**
- * Runs turbo, retaining exactly its exit code even when the summary cannot be read. A turbo run is given the host's
- * widths (`HostBudget.schema.ts`, `runWidths`): `--concurrency` unless the caller gave its own, and
- * `VITEST_MAX_WORKERS` for every task unless the environment already sets it. Check runs at the same time on one host
- * share those widths, and a caller's ceilings cap them.
+ * Runs a check command in its place among the host's check runs, retaining exactly its exit code even when the
+ * summary cannot be read.
  *
- * A run counts itself among the host's (`HostBudget.joined`) unless its caller already did and says so with `place`:
- * `check laws` joins once and gives each of its turbo runs that run and how many turbo runs split its part.
+ * **Details**
+ *
+ * A turbo run is given the host's widths (`runWidths`): `--concurrency` unless the caller gave its own, and
+ * `VITEST_MAX_WORKERS` for every task unless the environment already sets it. Check runs at the same time on one host
+ * share those widths, and a caller's ceilings cap them. A run counts itself among the host's (`HostBudget.joined`)
+ * unless its caller already did and says so with `run`: `check laws` joins once and gives each of its turbo runs that
+ * run and how many turbo runs (`lanes`) split its part.
+ *
+ * @category programs
  */
-export const checkRun = Effect.fn("Check.run")(function* (
-  args: ReadonlyArray<string>,
-  place?: { readonly run?: HostRun; readonly lanes?: number }
-): Effect.fn.Return<
+export const checkRunIn = Effect.fn("Check.run")(function* (input: {
+  readonly args: ReadonlyArray<string>
+  readonly run?: HostRun
+  readonly lanes?: number
+}): Effect.fn.Return<
   void,
   RepoError | CheckRunFailed,
   Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
+  const { args } = input
   const repo = yield* Repo
   const command = A.head(args)
   if (O.isNone(command))
@@ -179,9 +190,9 @@ export const checkRun = Effect.fn("Check.run")(function* (
   const host = command.value === "turbo" ? yield* Effect.asSome(budget.readings) : O.none()
   // This run is counted among the host's until it ends, unless its caller counted it, and takes its part of the
   // widths when it is not alone.
-  const run = O.isSome(host) ? (place?.run ?? (yield* budget.joined)) : uncountedRun
+  const run = O.isSome(host) ? (input.run ?? (yield* budget.joined)) : uncountedRun
   const widths = O.map(host, (readings) =>
-    runWidths({ args: A.drop(args, 1), host: readings, run, lanes: place?.lanes ?? 1 })
+    runWidths({ args: A.drop(args, 1), host: readings, run, lanes: input.lanes ?? 1 })
   )
   if (O.isSome(widths)) yield* Console.log(widthsSentence({ widths: widths.value, run }))
   // A log of this run's own: two checks at once in one worktree never write, nor remove, each other's.
@@ -347,3 +358,12 @@ export const checkRun = Effect.fn("Check.run")(function* (
   ).pipe(Effect.catchTag("RepoError", (error) => Console.error(`Run records could not be pruned: ${error.message}`)))
   if (code !== 0) return yield* CheckRunFailed.make({ code })
 }, Effect.scoped)
+
+/**
+ * Runs a check command as a run of its own among the host's, retaining exactly its exit code even when the summary
+ * cannot be read.
+ *
+ * @see {@link checkRunIn} for a run whose caller already counted it
+ * @category programs
+ */
+export const checkRun = (args: ReadonlyArray<string>) => checkRunIn({ args })

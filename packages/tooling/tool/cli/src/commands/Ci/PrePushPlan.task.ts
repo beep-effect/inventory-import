@@ -78,17 +78,25 @@ export interface PrePushStep {
   readonly directory?: string
   /** The most the step's turbo run may start, handed on as `BEEP_TURBO_CEILING` and `BEEP_VITEST_CEILING`. */
   readonly ceilings?: Ceilings
+  /**
+   * Whether a draft push may carry this step's failure when untouched main reproduces it. Only the laws and the
+   * packages steps may: the steps that reached the draft path through the check's runner before their widths became
+   * ceilings. The others now print the runner's failure summary too, but a draft still refuses them as it did.
+   */
+  readonly draftable?: boolean
 }
 
 const root: PrePushStep = {
   name: "CI root laws",
   args: beep("check", "laws", "--shard", "root"),
-  ceilings: lawsWidth
+  ceilings: lawsWidth,
+  draftable: true
 }
 const documentation: PrePushStep = {
   name: "CI documentation laws",
   args: beep("check", "laws", "--shard", "documentation"),
-  ceilings: oneWorker
+  ceilings: oneWorker,
+  draftable: true
 }
 
 /**
@@ -128,6 +136,8 @@ export const asPush = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, 
 /**
  * A step's environment: its own variables, its ceilings, the push's host variables, the recording that measures it,
  * and the clone's home last, so nothing replaces it.
+ *
+ * @category converting
  */
 export const prePushStepEnv = (input: {
   readonly step: PrePushStep
@@ -145,7 +155,11 @@ export const prePushStepEnv = (input: {
 /** Whether a step starts turbo, and so has widths to share: one with ceilings, or one that names turbo. */
 const startsTurbo = (step: PrePushStep): boolean => step.ceilings !== undefined || A.contains(step.args, "turbo")
 
-/** The first line of a step: what it runs, where it is counted among the host's check runs, and its ceilings. */
+/**
+ * The first line of a step: what it runs, where it is counted among the host's check runs, and its ceilings.
+ *
+ * @category formatting
+ */
 export const prePushStepLine = (input: { readonly step: PrePushStep; readonly push: O.Option<PushHost> }): string => {
   const { step } = input
   const command = `LOCAL ${step.name}: bun ${A.join(step.args, " ")}.`
@@ -159,7 +173,7 @@ export const prePushStepLine = (input: { readonly step: PrePushStep; readonly pu
     {
       onNone: () =>
         turbo
-          ? `${command} Not counted among the host's check runs, so it takes the widths of a run alone${ceilings}.`
+          ? `${command} The push is not counted among the host's check runs, so the step counts itself under the clone's home, where no other run looks, and takes the widths of a run alone${ceilings}.`
           : `${command} Not counted among the host's check runs; it starts no turbo, so it has no width to share.`,
       onSome: (file) =>
         `${command} Counted among the host's check runs as ${file} (this push); ${
@@ -235,7 +249,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
             "--filter=@inventory/catalog-domain",
             ...packageOptions
           ),
-          ceilings: oneWorker
+          ceilings: oneWorker,
+          draftable: true
         },
         {
           name: "CI packages (other workspaces)",
@@ -248,7 +263,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
             "--filter=!@inventory/catalog-domain",
             ...packageOptions
           ),
-          ceilings: oneWorker
+          ceilings: oneWorker,
+          draftable: true
         }
       ]
     ],

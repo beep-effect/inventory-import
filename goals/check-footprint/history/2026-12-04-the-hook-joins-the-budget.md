@@ -9,7 +9,7 @@ date: 2026-12-04
 
 Before this step the pre-push hook took no part in the host's budget. Its steps ran with a home inside the push's
 clone, so they read no budget file and counted their runs in a folder nobody else reads. Every step named an exact
-`--concurrency`, which the runner never divides, and seven kinds of step called turbo directly, past the runner. Two
+`--concurrency`, which the runner never divides, and ten steps called turbo directly, past the runner. Two
 pushes at once each started ten root laws per lane, twenty at once, beside every check, and no check saw them.
 
 ## What changed for a push
@@ -30,13 +30,23 @@ check runs as /home/<u>/.cache/beep/host-runs/<pid>-<id> (this push); takes its 
 tasks at once and 1 test worker.`
 
 Routing prove, verify, fold, mutants, build and the reasoner through the runner adds `--continue` and the runner's
-failure summary to them. A failing push now runs their remaining tasks before it fails, and the draft path finds a
-diagnostic for those steps where it found none before. Its verdict is unchanged: a step is kept as a draft exception
-only when it exits 1 on the prospective merge and on untouched main with the same diagnostic, and a failure with no
-runner's summary is still refused.
+failure summary to them. A failing push now runs their remaining tasks before it fails. What the draft path allows is
+unchanged: a draft that was refused before is refused still. Only the laws and packages steps, which went through the
+runner before, are marked `draftable`, and only they are kept as a draft exception, when they exit 1 on the prospective
+merge and on untouched main with the same diagnostic. Catalog web, the slow halves, the model steps, the bundle, the
+reasoner and the remaining tasks now print the runner's summary too, but a draft still refuses them by name, as it did
+when they printed none. Whether a draft may carry them is a question for Benjamin, not a side effect of this step.
 
-A step's record keeps its ceilings as its widths. The step's own runner records nothing inside the push's recording
-and starts no sampler of its own, so the width it chose within them is printed in its `Check width` line, not kept.
+A step's record keeps its ceilings, and `check history` says them as maxima: `turbo at most 10 (BEEP_TURBO_CEILING),
+vitest at most 1 (BEEP_VITEST_CEILING)`. The step's own runner records nothing inside the push's recording and starts
+no sampler of its own, so the width it chose within them is printed in its `Check width` line, not kept. A step with
+no ceilings, the reasoner, is recorded as `turbo default, vitest default`, though its runner gives it the budget's
+part. `check history` also says a run alone as `alone on the host` and names the turbo runs its part was split
+between, so a lone `check laws` reads `turbo 3 (alone on the host, split between 2 turbo runs)`.
+
+`BEEP_HOST_RUN` is taken only when it names a file called `<pid>-<random>` in a folder called `host-runs`. Any other
+value is said and passed over, and the run counts itself under its own home: a reader removes every file in the runs
+folder that no longer counts, so a value naming some other folder would have emptied that folder.
 
 ## What changed for a check beside a push
 
@@ -115,7 +125,8 @@ On the host, in the lane's worktree, at 2e78f7dd1 and after:
   lines should read three tasks split between two turbo runs, and the clone's home should hold no `beep/host-runs`.
 - Two pushes at once, and a push beside `bun run check`: not run.
 - The wall time of the root laws at three tasks a lane against ten (estimated at 45 to 70 s more on an idle host), and
-  of the model steps at four workers against vitest's own default: not measured; step 1's records give both once a
-  push has run.
+  of the model steps at four workers against vitest's own default: not measured. Step 1's records give each step's wall
+  time once a push has run, but keep its ceilings, not the width it ran at: the width is read from the step's
+  `Check width` line in the push's log.
 - CI's logs: CI's widths are pinned by a test and no workflow changed; the pull request's laws and rest jobs are the
   proof.
