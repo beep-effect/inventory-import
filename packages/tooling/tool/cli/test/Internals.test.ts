@@ -129,6 +129,26 @@ describe("laws internals", () => {
   )
 
   it.effect(
+    "leaves a program alone: a package whose keys open no module has no unexported public file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/runner/package.json": json({
+            name: "@t/runner",
+            bin: { runner: "./src/bin.main.ts" },
+            exports: { "./package.json": "./package.json" }
+          }),
+          "packages/runner/src/bin.main.ts": 'import { serve } from "./Serve.ts"\nexport const main = serve\n',
+          "packages/runner/src/Serve.ts": "export const serve = 1\n",
+          "packages/runner/src/internal/identity.ts": identity
+        },
+        report(only("unexported-public"))
+      )
+      expect(said.failed).toBe(false)
+    })
+  )
+
+  it.effect(
     "each rule fails the check when selected on its own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       yield* Effect.forEach(

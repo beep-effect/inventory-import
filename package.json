@@ -11,7 +11,8 @@
     "packages/usage/*",
     "packages/drivers/*",
     "packages/foundation/*/*",
-    "packages/tooling/*/*"
+    "packages/tooling/*/*",
+    "packages/agent-briefings/*"
   ],
   "type": "module",
   "scripts": {
