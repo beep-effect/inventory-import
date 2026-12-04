@@ -5,19 +5,23 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Tracer from "effect/Tracer"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
@@ -29,12 +33,14 @@ import { active, discontinued } from "@inventory/catalog-contract/Item/values/St
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
@@ -57,6 +63,55 @@ const existing = ItemFields.make({
 })
 
 layer(stores)("D1 confirm", (it) => {
+  it.effect(
+    "records only a Review download for the open draft at the requested revision",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom
+    > {
+      const imports = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const importId = yield* startDraft
+      const draft = yield* imports.find(importId, editor.organizationId)
+      assertSome(
+        O.map(draft, ({ revision, fileName }) => ({ revision, fileName })),
+        {
+          revision: 0,
+          fileName: head.fileName
+        }
+      )
+      const line = yield* audit("Downloaded")
+      const stamp = stampFor(readerTags.english)
+      const evidence = {
+        ...stamp,
+        importId,
+        revision: 0,
+        fileName: head.fileName,
+        rows: 0,
+        csvHash: stamp.catalogHash
+      }
+
+      const issued = yield* imports.recordDownload({ audit: line, fact: ActivityFact.cases.Downloaded.make(evidence) })
+      expect(issued).toBe(false)
+      const fact = ActivityFact.cases.ReviewDownload.make(evidence)
+      const wrote = yield* imports.recordDownload({ audit: line, fact })
+      const retried = yield* imports.recordDownload({ audit: line, fact })
+      const conflicting = yield* imports.recordDownload({
+        audit: line,
+        fact: ActivityFact.cases.ReviewDownload.make({ ...evidence, rows: 1 })
+      })
+      const stale = yield* imports.recordDownload({
+        audit: line,
+        fact: ActivityFact.cases.ReviewDownload.make({ ...evidence, revision: evidence.revision + 1 })
+      })
+      expect([wrote, retried, conflicting, stale]).toEqual([true, true, false, false])
+      const receipts = yield* sql`SELECT id, action FROM activity
+        WHERE organizationId = ${line.organizationId} AND id = ${line.id}`
+      expect(receipts).toEqual([{ id: line.id, action: "ReviewDownload" }])
+    })
+  )
+
   it.effect(
     "reports all four outcomes and preserves flat change columns and historical attribution",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -214,6 +269,11 @@ layer(stores)("D1 confirm", (it) => {
         }
       ])
 
+      const history = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.none() }))
+      const recent = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.some(1) }))
+      expect(A.map(history.imports, (entry) => entry.id)).toEqual([draft, oldDraft])
+      expect([recent.imports, recent.total]).toEqual([A.take(history.imports, 1), 2])
+
       const recorded = yield* imports.changes(organizationId)
       expect(O.getOrThrow(A.findFirst(recorded, ({ change }) => change.field === "category")).change).toEqual(proposal)
       const literal = '{"_tag":"CategoryNoPeers","written":"as originally recorded"}'
@@ -256,6 +316,15 @@ layer(stores)("D1 confirm", (it) => {
       expect(outcome).toEqual(TookBack.cases.TookBack.make({}))
       const after = yield* imports.changes(organizationId)
       expect(after).toEqual(A.map(before, (row) => ({ ...row, takenBack: true })))
+
+      yield* sql`UPDATE importBatch SET confirmedAt = '0000-invalid-legacy-timestamp'
+        WHERE organizationId = ${organizationId} AND importId = ${oldDraft}`
+      const stillRecent = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.some(1) }))
+      expect([A.map(stillRecent.imports, (entry) => entry.id), stillRecent.total]).toEqual([[draft], 2])
+      const unreadable = yield* imports
+        .listPast(PastImportListQuery.make({ organizationId, limit: O.none() }))
+        .pipe(Effect.result)
+      expect(unreadable).toEqual(Result.fail(StorageUnavailable.make({ during: "Read" })))
     })
   )
   it.effect(

@@ -33,8 +33,11 @@ const visualizer = json({
       moduleParts: { "assets/index.js": "p1", "assets/tiny.js": "p5" }
     },
     b: { id: "/r/node_modules/@tanstack/react-table/build/x.js", moduleParts: { "assets/index.js": "p2" } },
-    c: { id: "/r/apps/inventory/src/web/pages/Items.screen.tsx", moduleParts: { "assets/items.js": "p3" } },
-    d: { id: "\0vite/preload-helper", moduleParts: { "assets/items.js": "p4" } }
+    c: {
+      id: "/r/apps/inventory/src/web/Activity/ActivityPage.screen.tsx",
+      moduleParts: { "assets/activity.js": "p3" }
+    },
+    d: { id: "\0vite/preload-helper", moduleParts: { "assets/activity.js": "p4" } }
   },
   nodeParts: {
     p1: { renderedLength: 4096, brotliLength: 1024 },
@@ -53,7 +56,7 @@ describe("build report", () => {
       Effect.map((ran) => {
         expect(ran.out).toEqual([
           "assets/index.js  6.0 kB (brotli 1.5 kB): effect 4.0 kB, @tanstack/react-table 2.0 kB",
-          "assets/items.js  3.0 kB (brotli 0.7 kB): src/web/pages 3.0 kB",
+          "assets/activity.js  3.0 kB (brotli 0.7 kB): src/web/Activity 3.0 kB",
           treemapLine
         ])
       })
@@ -62,17 +65,20 @@ describe("build report", () => {
 
   it.effect("keeps only the chunks whose name holds the filter, and none when no name holds it", () =>
     Effect.all(
-      [report({ tree, args: ["items"] }), report({ tree, args: ["index"] }), report({ tree, args: ["zzzz"] })],
+      [report({ tree, args: ["activity"] }), report({ tree, args: ["index"] }), report({ tree, args: ["zzzz"] })],
       { concurrency: 1 }
     ).pipe(
-      Effect.map(([items, index, none]) => {
-        expect(items.out).toEqual(["assets/items.js  3.0 kB (brotli 0.7 kB): src/web/pages 3.0 kB", treemapLine])
+      Effect.map(([activity, index, none]) => {
+        expect(activity.out).toEqual([
+          "assets/activity.js  3.0 kB (brotli 0.7 kB): src/web/Activity 3.0 kB",
+          treemapLine
+        ])
         expect(index.out).toEqual([
           "assets/index.js  6.0 kB (brotli 1.5 kB): effect 4.0 kB, @tanstack/react-table 2.0 kB",
           treemapLine
         ])
         expect(none.out).toEqual([treemapLine])
-        expect([items.err, index.err, none.err]).toEqual([[], [], []])
+        expect([activity.err, index.err, none.err]).toEqual([[], [], []])
       })
     )
   )
@@ -102,7 +108,7 @@ describe("build report's owners", () => {
   it("names a package, a scoped package, and a folder of the app", () => {
     expect(ownerOf("/r/node_modules/.bun/effect@4/node_modules/effect/dist/a.js")).toBe("effect")
     expect(ownerOf("/r/node_modules/@tanstack/react-table/build/index.js")).toBe("@tanstack/react-table")
-    expect(ownerOf("/r/apps/inventory/src/web/pages/Items.screen.tsx")).toBe("src/web/pages")
+    expect(ownerOf("/r/apps/inventory/src/web/Activity/ActivityPage.screen.tsx")).toBe("src/web/Activity")
     expect(kb(2048)).toBe("2.0 kB")
   })
 })

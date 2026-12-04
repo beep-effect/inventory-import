@@ -6,7 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { aboutClass, aboutProperty } from "@inventory/kernel/TermsPointer"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -23,6 +23,9 @@ export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly 
   S.Struct({
     // Marked with no description: a description here would change the OpenAPI document, which a mark must not.
     id: OrganizationId.pipe(S.annotateKey(aboutClass("inv:Tenant"))),
+    memberId: S.optionalKey(MemberId).pipe(
+      S.annotateKey({ description: "The signed-in account's own membership, used to clear browser progress" })
+    ),
     name: DisplayName.pipe(
       S.annotateKey({
         description: "The organization's name, for the switch",
@@ -42,6 +45,7 @@ export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly 
 export declare namespace OrganizationChoice {
   export interface Encoded {
     readonly id: OrganizationId.Encoded
+    readonly memberId?: MemberId.Encoded
     readonly name: DisplayName.Encoded
   }
 }

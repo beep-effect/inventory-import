@@ -1,6 +1,6 @@
 /**
  * What `GET /api/otlp/status` answers, written by the server (src/server/Telemetry.layer.ts) and read by the page
- * (src/web/lib/Telemetry.layer.ts) through this one schema. The browser's telemetry is not versioned with the API, so
+ * (src/web/Telemetry/Telemetry.layer.ts) through this one schema. The browser's telemetry is not versioned with the API, so
  * it lives beside `v1`, not in it.
  *
  * @packageDocumentation

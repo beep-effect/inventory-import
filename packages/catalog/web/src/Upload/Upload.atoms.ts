@@ -46,7 +46,7 @@ import { invalidate } from "@inventory/client/Api.runtime"
 import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 import { request } from "@inventory/client/Http.browser"
-import { beforeOwnSwitch, keptOfMember, memberKey, ofMember } from "@inventory/client/Member.atoms"
+import { beforeOwnSwitch, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { failureOf, isTransient, sayError } from "@inventory/client/SayError.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -69,6 +69,7 @@ import { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
 import { StagedRows } from "../Reading/values/StagedRows.value.ts"
 import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
 import * as UploadState from "./Upload.state.ts"
+import { uploadState } from "./UploadProgress.atoms.ts"
 import { rowsOf } from "./values/RowEstimate.value.ts"
 import { UploadEnd } from "./values/UploadEnd.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
@@ -131,12 +132,6 @@ const inFlight = 3
 /** A request that failed on the network or with a server error is tried three more times, waiting longer each time. */
 const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
   effect.pipe(Effect.retry({ schedule: Schedule.exponential("400 millis"), times: 3, while: isTransient }))
-
-/**
- * Where the upload of this tab stands: kept for the page, as the upload carries on across pages. What the last one said
- * (a file that could not be read, a save that failed) is that member's: in another organization nothing is said of it.
- */
-export const uploadState = keptOfMember((): UploadState.State => UploadState.initial)
 
 /** Publish the new state before carrying out its intents in order. */
 const send: {

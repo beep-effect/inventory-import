@@ -163,7 +163,8 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         sawUndone: 0,
         flags: '{"out":true}',
         madeOn: 0,
-        label: "Decide"
+        label: "Decide",
+        notice: ""
       })
     ),
   UndoRowStep: (client) =>
@@ -193,7 +194,8 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
         rows: '[["row-2","row-3"]]',
         count: 2,
-        label: "2 fixes accepted"
+        label: "2 fixes accepted",
+        notice: ""
       })
     ),
   UndoGroup: (client) => answer(client.UndoGroup({ importId, step: "g1", undo: 1, opening: 0, seen: 0 }))

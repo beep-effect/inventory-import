@@ -257,10 +257,12 @@ export const organizationName = { Prairie: "prairie", Northline: "northline" } a
 /** The session's answer for a member: their account (used in session fixtures), and the organization they act in. */
 export const signedInAs = ({
   who,
-  organization
+  organization,
+  memberships
 }: {
   readonly who: TestAccount
   readonly organization: TestOrganization
+  readonly memberships?: ReadonlyArray<OrganizationChoice>
 }): string =>
   sessionJson(
     Ready.make({
@@ -272,7 +274,7 @@ export const signedInAs = ({
         organizationId: OrganizationId.make(`org_${organizationName[organization]}`),
         organizationName: DisplayName.make(organizationName[organization])
       }),
-      organizations,
+      organizations: memberships ?? organizations,
       features
     })
   )

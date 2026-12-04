@@ -1,0 +1,33 @@
+/**
+ * The addresses supported by the signed-in workspace.
+ *
+ * @packageDocumentation
+ */
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/**
+ * The path of one of the workspace's pages
+ *
+ * **Details**
+ *
+ * The sidebar, page and loading skeleton use this path.
+ *
+ * @category models
+ */
+// literal-case: the application URL paths.
+export const AppPath = LiteralKit(["/", "/items", "/activity", "/people"]).annotate({
+  description: "The path of one of the workspace's pages"
+})
+
+export type AppPath = typeof AppPath.Type
+
+export declare namespace AppPath {
+  /**
+   * The workspace path as written in the URL.
+   *
+   * @category models
+   */
+  // literal-case: the application URL paths.
+  export type Encoded = "/" | "/items" | "/activity" | "/people"
+}

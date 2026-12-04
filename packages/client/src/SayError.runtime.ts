@@ -15,6 +15,8 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import type { WordsShape } from "@beep/locale/Words"
+
 import type { TraceId } from "@inventory/kernel/Ids"
 
 /**
@@ -38,18 +40,21 @@ export const installFailureReporting = (next: FailureReporting): void => {
 /** The way to log a failure and report a defect the app gave last, and one that does neither until it gives one. */
 export const installedReporting = (): FailureReporting => reporting
 
-let troubles: Readonly<Record<string, string>> = {}
+type TroubleSentences = Readonly<Record<string, string>>
+let troubles: (reader: WordsShape) => TroubleSentences = () => ({})
 
 /**
  * The sentences a model failure is said in, by kind (the app passes the contract's `modelSentences` at start). An
  * unknown kind reads as the `down` sentence.
  */
-export const installTroubleSentences = (sentences: Readonly<Record<string, string>>): void => {
-  troubles = sentences
+export const installTroubleSentences = (
+  sentences: TroubleSentences | ((reader: WordsShape) => TroubleSentences)
+): void => {
+  troubles = typeof sentences === "function" ? sentences : () => sentences
 }
 
 /** The sentences of a model's trouble the app gave last, by kind, and none until it gives them. */
-export const installedTroubles = (): Readonly<Record<string, string>> => troubles
+export const installedTroubles = (reader: WordsShape): TroubleSentences => troubles(reader)
 
 /** A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself. */
 export type RefusalWords = { readonly title: string; readonly sentence: string }

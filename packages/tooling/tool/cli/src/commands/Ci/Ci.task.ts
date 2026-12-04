@@ -21,6 +21,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { Email } from "@beep/schema/Email"
+
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
@@ -67,6 +69,30 @@ import {
 } from "./Ci.schema.ts"
 import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
+
+/** Registers deploy allowlist entries with the Actions runner before a plan or deploy can print them. */
+export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): Effect.fn.Return<
+  void,
+  Config.ConfigError
+> {
+  const actions = yield* Config.Boolean("GITHUB_ACTIONS").pipe(Config.withDefault(false))
+  if (!actions) return
+  const settings = yield* Config.all([
+    Config.option(Config.Redacted("PREVIEW_ACCESS")),
+    Config.option(Config.Redacted("SIGN_UP"))
+  ])
+  const validEmail = S.decodeOption(Email)
+  const addresses = A.flatMap(A.getSomes(settings), (setting) =>
+    A.flatMap(setting.pipe(Redacted.value, Str.split(/[\s,]+/)), (entry) =>
+      O.match(validEmail(entry), { onNone: () => [], onSome: (email) => [entry, Redacted.value(email)] })
+    )
+  )
+  yield* Effect.forEach(
+    A.dedupe(addresses),
+    (address) => Console.log(`::add-mask::${Str.replaceAll("%", "%25")(address)}`),
+    { concurrency: 1, discard: true }
+  )
+})
 
 /**
  * The law names with at least one ledger part in a committed tree, each part at the root or under a folder checked

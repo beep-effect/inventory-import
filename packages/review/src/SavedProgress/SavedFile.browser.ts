@@ -158,3 +158,6 @@ export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
 ): Effect.fn.Return<void, FileNotKept> {
   yield* inFiles("readwrite", (store) => store.delete(progressKey(scope)))
 })
+
+/** The saved file keys, read without loading any file contents. */
+export const savedFileKeys = inFiles("readonly", (store) => store.getAllKeys())

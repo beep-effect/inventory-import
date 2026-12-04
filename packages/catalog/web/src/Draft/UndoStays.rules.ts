@@ -9,8 +9,13 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
-import { inFileOrder, rowLabel } from "./LeftOver.rules.ts"
+import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
+
+import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
+import { inFileOrder, rowPlaceOf } from "./LeftOver.rules.ts"
 
 /** The groups in force before the undo: each one's change and its rows. */
 interface Before {
@@ -28,28 +33,42 @@ interface After {
 
 /**
  * One sentence for each row of the undone group whose own decision another person made after the group, in the file's
- * order: "Row 14 was changed by Dana Whitfield and stays", with the name recorded at that person's press. Where no name
- * was recorded (a change saved before names were kept), only the name is dropped: "Row 14 was changed and stays"
- * (Benjamin, 2026-11-30, as for the match notice).
+ * order. The message uses the name recorded when the other person decided the row. Older decisions can have no name.
+ *
+ * @category formatting
+ */
+export const staysAfterUndoFor =
+  (reader: WordsShape) =>
+  (input: {
+    readonly before: Before
+    readonly after: After
+    readonly undone: number
+    readonly me: string
+  }): ReadonlyArray<string> => {
+    const { after, undone, me } = input
+    const rows = O.match(
+      A.findFirst(input.before.groups, (group) => group.change === undone),
+      { onNone: () => [], onSome: (group) => A.flatMap(group.parts, (part) => part.rows) }
+    )
+    const changed = R.filter(after.own, (own, row) => A.contains(rows, row) && own.change > undone && own.by !== me)
+    const say = reader.say(reviewScreen)
+    const c = ReviewScreen.cases
+    return A.map(inFileOrder(changed), ([row, own]) => {
+      const place = rowPlaceOf(row)
+      const sentence = say(
+        O.match(R.get(after.namesByChange, String(own.change)), {
+          onNone: () => c.RowChangedAndStays.make({ place }),
+          onSome: (name) => c.RowChangedByAndStays.make({ place, name })
+        })
+      )
+      // A toast can name several rows. Add the separator only when combining their sentences.
+      return Str.replace(/\.$/, "")(sentence)
+    })
+  }
+
+/**
+ * Say which rows stay after a group undo, in English.
  *
  * @example staysAfterUndo({ before, after, undone: 5, me: "member-ana" }) // ["Row 14 was changed by Dana Whitfield and stays"]
  */
-export const staysAfterUndo = (input: {
-  readonly before: Before
-  readonly after: After
-  readonly undone: number
-  readonly me: string
-}): ReadonlyArray<string> => {
-  const { after, undone, me } = input
-  const rows = O.match(
-    A.findFirst(input.before.groups, (group) => group.change === undone),
-    { onNone: () => [], onSome: (group) => A.flatMap(group.parts, (part) => part.rows) }
-  )
-  const changed = R.filter(after.own, (own, row) => A.contains(rows, row) && own.change > undone && own.by !== me)
-  return A.map(inFileOrder(changed), ([row, own]) =>
-    O.match(R.get(after.namesByChange, String(own.change)), {
-      onNone: () => `${rowLabel(row)} was changed and stays`,
-      onSome: (name) => `${rowLabel(row)} was changed by ${name} and stays`
-    })
-  )
-}
+export const staysAfterUndo = staysAfterUndoFor(English.words)

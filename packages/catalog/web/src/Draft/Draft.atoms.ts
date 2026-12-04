@@ -19,6 +19,7 @@ import { kept } from "@inventory/review/Kept/Kept.atoms"
 
 import * as DraftState from "./Draft.state.ts"
 import type { MemberRef } from "./values/MemberRef.value.ts"
+import type { ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import { StoredWaiting } from "./values/StoredWaiting.value.ts"
 
 /**
@@ -65,3 +66,11 @@ export const takeBackDismissalsOf = perKey((key: string) =>
  * one's rows waiting here): counted as they are kept, and as they are found at page start.
  */
 export const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
+
+/**
+ * One tab's current command queue, including decisions storage refused to keep.
+ * @category state
+ */
+export const tabQueue = perKey((_key: string) =>
+  Atom.make<O.Option<ReadonlyArray<ReviewActEntry>>>(O.none()).pipe(Atom.keepAlive)
+)

@@ -18,6 +18,8 @@ import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -40,7 +42,6 @@ import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.v
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"

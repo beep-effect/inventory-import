@@ -62,6 +62,10 @@ const QueueText = S.String.pipe(
 )
 const decodeQueue = S.decodeOption(QueueText)
 
+/** Review acts still awaiting settlement under a stored queue key. */
+export const pendingReviewActs = (text: string): ReadonlyArray<ReviewActEntry> =>
+  O.match(O.flatten(decodeQueue(text)), { onNone: () => [], onSome: (queue) => queue })
+
 const progressPrefix = progressKey({ organizationId: "", memberId: "", screen: "" })
 const escapedScreen = (screen: string): string =>
   Str.slice(Str.length(progressPrefix))(progressKey({ organizationId: "", memberId: "", screen }))

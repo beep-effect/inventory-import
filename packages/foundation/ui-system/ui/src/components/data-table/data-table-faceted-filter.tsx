@@ -33,6 +33,13 @@ interface DataTableFacetedFilterProps<TData extends RowData, TValue> {
   title?: string
   options: ColumnSelectOption[]
   multiple?: boolean
+  readonly labels?: {
+    readonly dialog: string
+    readonly empty: string
+    readonly clear: string
+    readonly selected: (count: number) => string
+    readonly count: (count: number) => string
+  }
 }
 
 export function DataTableFacetedFilter<TData extends RowData, TValue>({
@@ -62,7 +69,8 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   title = column?.columnDef.meta?.label ?? column?.id,
   options,
   multiple = false,
-  columnFilterValue
+  columnFilterValue,
+  labels
 }: DataTableFacetedFilterContentProps<TData, TValue>) {
   const dir = useDirection()
   const selectedValues = A.isArray(columnFilterValue)
@@ -109,7 +117,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
                   <FacetedBadgeList className="min-w-0 flex-nowrap">
                     {selected.length > 2 ? (
                       <FacetedBadge>
-                        <bdi>{selected.length} selected</bdi>
+                        <bdi>{labels?.selected(selected.length) ?? `${selected.length} selected`}</bdi>
                       </FacetedBadge>
                     ) : (
                       A.map(selected, (item) => (
@@ -125,10 +133,10 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
           )}
         </Button>
       </FacetedTrigger>
-      <FacetedContent aria-label={`${title} filter`} dir={dir} className="w-auto max-w-80 min-w-50">
+      <FacetedContent aria-label={labels?.dialog ?? `${title} filter`} dir={dir} className="w-auto max-w-80 min-w-50">
         <FacetedInput placeholder={title} />
         <FacetedList className="max-h-full">
-          <FacetedEmpty>No results found.</FacetedEmpty>
+          <FacetedEmpty>{labels?.empty ?? "No results found."}</FacetedEmpty>
           <FacetedGroup className="max-h-75 scroll-py-1 overflow-x-hidden overflow-y-auto">
             {A.map(options, (option) => (
               <FacetedItem key={option.value} value={option.value}>
@@ -136,11 +144,15 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
                 <bdi className="flex-1 truncate" title={option.label}>
                   {option.label}
                 </bdi>
-                <FacetedItemIndicator>{option.count?.toLocaleString()}</FacetedItemIndicator>
+                <FacetedItemIndicator>
+                  {option.count === undefined
+                    ? undefined
+                    : (labels?.count(option.count) ?? option.count.toLocaleString())}
+                </FacetedItemIndicator>
               </FacetedItem>
             ))}
           </FacetedGroup>
-          <FacetedClear>Clear filters</FacetedClear>
+          <FacetedClear>{labels?.clear ?? "Clear filters"}</FacetedClear>
         </FacetedList>
       </FacetedContent>
     </Faceted>

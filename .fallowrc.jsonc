@@ -61,7 +61,7 @@
   "ignoreExportsUsedInFile": true,
   "circularDependencies": {
     // Decision 3: Telemetry loads Otlp with import() into its own chunk, and Otlp imports `plugIn` back. Lazy, by design.
-    "allow": [["apps/inventory/src/web/lib/Otlp.layer.ts", "apps/inventory/src/web/lib/Telemetry.layer.ts"]]
+    "allow": [["apps/inventory/src/web/Telemetry/Otlp.layer.ts", "apps/inventory/src/web/Telemetry/Telemetry.layer.ts"]]
   },
   // The TypeScript projects `--type-aware` checks (decision 9): every tsconfig that compiles files, so a symbol is
   // looked for in every project that can use it. Named, because without a list fallow asks TypeScript for each file's

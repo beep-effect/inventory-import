@@ -20,10 +20,11 @@ import { ScrollArea, ScrollBar } from "@inventory/ui/components/scroll-area"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
 import type { WorkItem } from "../Draft/values/WorkItem.value.ts"
+import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
+import { ReaderScope } from "./RegionReader.atoms.ts"
+import { useControls } from "./RegionReader.hook.ts"
 import { StripScope } from "./WorkList.atoms.ts"
 import { ListMode } from "./values/ListMode.value.ts"
-
-const whole = new Intl.NumberFormat("en-US")
 
 /** What the work list is given: the kinds with their counts, the kind on screen, and how it stands. */
 export type WorkListProps = {
@@ -40,18 +41,23 @@ export type WorkListProps = {
  * row of toggle chips above the table where there is not. The arrow keys move along it (a toggle group).
  */
 export function WorkList(props: WorkListProps) {
+  const reader = useAtomValue(ReaderScope.use())
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
   const items = A.map(props.items, (item) => (
     <ToggleGroupItem
       key={item.kind.id}
       value={item.kind.id}
-      aria-label={`${item.kind.label}: ${item.done ? "done" : `${whole.format(item.left)} left`}`}
+      aria-label={say(
+        item.done ? c.Done.make({ label: item.kind.label }) : c.Left.make({ label: item.kind.label, count: item.left })
+      )}
       className={ListMode.is.Rail(props.mode) ? "w-full justify-between" : undefined}
     >
       <span className="truncate">{item.kind.label}</span>
       {item.done ? (
         <CheckIcon aria-hidden className="text-muted-foreground" />
       ) : (
-        <span className="text-muted-foreground tabular-nums">{whole.format(item.left)}</span>
+        <span className="text-muted-foreground tabular-nums">{reader.formatters.count(item.left)}</span>
       )}
     </ToggleGroupItem>
   ))
@@ -61,7 +67,7 @@ export function WorkList(props: WorkListProps) {
   }
   if (ListMode.is.Rail(props.mode)) {
     return (
-      <nav aria-label="Problems to settle" className="flex w-44 flex-none flex-col border-r">
+      <nav aria-label={say(c.Problems.make({}))} className="flex w-44 flex-none flex-col border-r">
         <ScrollArea className="min-h-0 flex-1">
           <div className="p-2">
             <ToggleGroup
@@ -81,7 +87,7 @@ export function WorkList(props: WorkListProps) {
     )
   }
   return (
-    <Strip>
+    <Strip label={say(c.Problems.make({}))}>
       <ToggleGroup
         type="single"
         variant="outline"
@@ -100,15 +106,16 @@ export function WorkList(props: WorkListProps) {
  * One line of chips that scrolls sideways with no bar drawn: by wheel, by touch, by the arrow keys (focus brings a
  * chip into view), and by a round button over a fade at each edge that has more behind it.
  */
-function Strip(props: { readonly children: React.ReactNode }) {
+function Strip(props: { readonly label: string; readonly children: React.ReactNode }) {
   return (
     <StripScope.Provider>
-      <StripBody>{props.children}</StripBody>
+      <StripBody label={props.label}>{props.children}</StripBody>
     </StripScope.Provider>
   )
 }
 
-function StripBody(props: { readonly children: React.ReactNode }) {
+function StripBody(props: { readonly label: string; readonly children: React.ReactNode }) {
+  const say = useControls()
   const strip = useAtomValue(StripScope.use())
   const more = useAtomValue(strip.more)
   const move: {
@@ -119,7 +126,7 @@ function StripBody(props: { readonly children: React.ReactNode }) {
     O.map(element, (element) => element.scrollBy({ left: by * element.clientWidth * 0.8, behavior: "smooth" }))
   })
   return (
-    <nav ref={strip.follow} aria-label="Problems to settle" className="relative flex-none border-b">
+    <nav ref={strip.follow} aria-label={props.label} className="relative flex-none border-b">
       <ScrollArea className="w-full">
         <div className="w-max px-3 py-2">{props.children}</div>
         {/* Mounted so the line scrolls sideways; never drawn. */}
@@ -130,7 +137,7 @@ function StripBody(props: { readonly children: React.ReactNode }) {
           <Button
             variant="outline"
             size="icon-xs"
-            aria-label="Earlier problems"
+            aria-label={say(RegionControl.cases.PreviousProblems.make({}))}
             onClick={(event) => move(event.currentTarget, -1)}
           >
             <ChevronLeftIcon aria-hidden />
@@ -142,7 +149,7 @@ function StripBody(props: { readonly children: React.ReactNode }) {
           <Button
             variant="outline"
             size="icon-xs"
-            aria-label="More problems"
+            aria-label={say(RegionControl.cases.MoreProblems.make({}))}
             onClick={(event) => move(event.currentTarget, 1)}
           >
             <ChevronRightIcon aria-hidden />

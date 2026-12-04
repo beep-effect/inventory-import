@@ -26,7 +26,9 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
+import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { DraftPlace } from "@inventory/catalog-domain/Draft/values/DraftPlace.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
@@ -35,6 +37,7 @@ import { ActedWrite, DraftWrite, StagedWrite } from "@inventory/catalog-domain/D
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -123,6 +126,20 @@ layer(fixture)("D1 draft comparison", (it) => {
         flags: '{"accepted":["uom"]}',
         madeOn: 0
       })
+      const notice = O.some(ActionNotice.cases.ActionAccepted.make({ count: 1 }))
+      const recorded = DraftFact.cases.Own.make({ ...act, act: act.change, redoes: O.none(), notice })
+      const entry = DecisionStep.cases.Row.make({
+        row,
+        change: act.change,
+        step: act.step,
+        flags: act.flags,
+        label: act.label,
+        notice,
+        inForce: true,
+        undone: false,
+        undoneAt: 0,
+        redo: false
+      })
       const activity = DraftUploadActivity.make({ by: editor.id, action: "UploadedAFile", detail })
       const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 1, activity })
       const decision = DecisionRow.make({
@@ -149,9 +166,10 @@ layer(fixture)("D1 draft comparison", (it) => {
           place: InputPlace.make({ stream, seq: 2 }),
           kind: ActedWrite.make({}),
           at: DraftPlace.make({ change: 1, standing: "Open" }),
-          facts: [second],
+          facts: [second, recorded],
           decisions: [decision],
-          history: [act]
+          history: [act],
+          decisionHistory: [DecisionHistory.make({ by: editor.id, entry, under: O.none() })]
         })
       ])
       const after = yield* imports.decisions(importId, organizationId)
@@ -168,14 +186,18 @@ layer(fixture)("D1 draft comparison", (it) => {
         WHERE organizationId = ${organizationId} AND importId = ${importId} ORDER BY rowid`
       const firstJson = yield* S.encodeEffect(S.fromJsonString(DraftFact))(first)
       const secondJson = yield* S.encodeEffect(S.fromJsonString(DraftFact))(second)
+      const recordedJson = yield* S.encodeEffect(S.fromJsonString(DraftFact))(recorded)
       const actJson = yield* S.encodeEffect(S.fromJsonString(HistoryRow))(act)
       expect(journal).toEqual([
         { kind: "Fact", payload: firstJson },
         { kind: "Fact", payload: secondJson },
+        { kind: "Fact", payload: recordedJson },
         { kind: "Act", payload: actJson }
       ])
       const facts = yield* drafts.facts(importId)
-      expect(facts).toEqual([first, second])
+      expect(facts).toEqual([first, second, recorded])
+      const steps = yield* drafts.mySteps(importId, editor.id, 2, 10)
+      expect(steps).toEqual([entry])
     })
   )
 })

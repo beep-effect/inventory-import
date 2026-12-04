@@ -111,7 +111,11 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
       ): Effect.fn.Return<ReadonlyArray<OrganizationChoice>> {
         const state = yield* Ref.get(ref)
         return A.map(of(state, user), (row) =>
-          OrganizationChoice.make({ id: row.member.organizationId, name: row.member.organizationName })
+          OrganizationChoice.make({
+            id: row.member.organizationId,
+            memberId: row.member.id,
+            name: row.member.organizationName
+          })
         )
       })
       const inOrganization: MemberDirectoryShape["inOrganization"] = Effect.fn("Members.inOrganization")(function* (

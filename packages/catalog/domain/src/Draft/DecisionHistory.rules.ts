@@ -230,6 +230,7 @@ export const decisionHistoryOf = ({
     const fields = {
       step: act.step,
       label: act.label,
+      notice: act.notice,
       change,
       undone: undoneAt !== 0,
       undoneAt,

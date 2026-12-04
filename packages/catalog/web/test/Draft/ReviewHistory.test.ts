@@ -29,6 +29,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { followDraftOf, reviewLocalOf, reviewStateOf } from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { libraryClockFaked, settle, testTime } from "@inventory/client/TestWorld"
@@ -218,6 +219,10 @@ describe("the undo history kept in the browser", () => {
       const again = yield* visit(id, { ...visitStart, time })
       again.open(12, { "row-2": out, "row-3": out })
       yield* settle
+      expect(A.map(again.state().undo, (step) => step.notice)).toEqual([
+        O.some(ActionNotice.cases.ActionLeftOut.make({ count: 1 })),
+        O.some(ActionNotice.cases.ActionLeftOut.make({ count: 1 }))
+      ])
       expect(labels(again.state())).toEqual(labels(left))
       // "Undo last step" takes back the last step taken before the refresh.
       const undone = again.run({ type: "Undo" as const })

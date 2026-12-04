@@ -23,6 +23,7 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type {
@@ -35,7 +36,6 @@ import type {
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"

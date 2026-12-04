@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -208,6 +209,8 @@ type AuthOptionsInput = {
   readonly backgroundTasks: O.Option<AuthBackgroundTasks>
   /** Off only in tests that sign in many times from one address. On in `bun run dev` and in production. */
   readonly rateLimit: boolean
+  /** The host runtime for the SDK’s bounded diagnostics. */
+  readonly logContext?: Context.Context<never>
 }
 
 /**
@@ -222,11 +225,14 @@ export type AuthRulesInput = Omit<AuthOptionsInput, "database" | "secret">
 export const authOptions = (input: AuthOptionsInput) =>
   ({ ...authRules(input), database: input.database, secret: Redacted.value(input.secret) }) satisfies BetterAuthOptions
 
+const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" } as const
+
 /**
  * Everything of Better Auth's configuration but its database and its secret, from explicit security choices, omitting
  * absent third-party options.
  */
 export const authRules = (input: AuthRulesInput) => {
+  const context = input.logContext ?? Context.empty()
   const settings = input
   const address = settings.baseURL
   const addressOptions: Pick<BetterAuthOptions, "baseURL"> = R.getSomes({ baseURL: address })
@@ -248,6 +254,14 @@ export const authRules = (input: AuthRulesInput) => {
   const window = Duration.toSeconds(rateLimitWindow)
   return {
     appName: "Inventory",
+    // SDK messages can embed an email, and their arguments can hold raw driver errors.
+    logger: {
+      level: "warn",
+      log: (level) =>
+        Effect.runSyncWith(context)(Effect.logWithLevel(authLevels[level])("Better Auth reported a diagnostic"))
+    },
+    // Let our driver handle unexpected failures. Better Call otherwise prints the entire error.
+    onAPIError: { throw: true },
     user: {
       additionalFields: {
         language: {

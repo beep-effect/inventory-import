@@ -27,6 +27,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1Shape, Pending } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
+import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -47,7 +48,6 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"

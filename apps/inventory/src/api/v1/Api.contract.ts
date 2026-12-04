@@ -1,6 +1,6 @@
 /**
  * The API contract, version 1. The server implements it (src/server) and the browser calls it through a client
- * derived from this same definition (src/web/lib/Api.runtime.ts), so a renamed field is a compile error on both sides.
+ * derived from this same definition (src/web/Runtime/Api.runtime.ts), so a renamed field is a compile error on both sides.
  * Sign-in routes are never versioned: Better Auth answers /api/auth/*, beside this (@inventory/access-host/SignIn).
  *
  * @packageDocumentation
@@ -14,6 +14,8 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { RequestValidation } from "@beep/locale/RequestValidation"
+
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
 import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
@@ -22,7 +24,6 @@ import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
-import { RequestValidation } from "@inventory/kernel/RequestValidation"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"

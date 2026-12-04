@@ -1,6 +1,3 @@
 {
-  "packages/review/src/Region/ReviewRegion.component.tsx": 2,
-  "packages/review/src/Region/WorkList.component.tsx": 2,
-  "packages/review/src/Row/EditForm.component.tsx": 2,
   "packages/review/test/fixtures/fabrication.ts": 4
 }

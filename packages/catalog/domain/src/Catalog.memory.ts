@@ -28,6 +28,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import * as Span from "@beep/observability/Span"
+
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -48,7 +50,7 @@ import {
 import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
-import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
@@ -104,7 +106,7 @@ export class CatalogState extends S.Opaque<CatalogState, { readonly brand: uniqu
     replaced: S.Array(MemReplaced).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemReplaced>))),
     suggestions: S.Array(MemSuggestion).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemSuggestion>))),
     downloads: S.Array(
-      S.Struct({ id: S.String, organizationId: S.String, actorId: S.String, fact: ActivityFact.cases.Downloaded })
+      S.Struct({ id: S.String, organizationId: S.String, actorId: S.String, fact: DownloadFact })
     ).pipe(S.withConstructorDefault(Effect.sync(() => []))),
     activity: S.Array(Activity).pipe(S.withConstructorDefault(Effect.sync(A.empty<Activity>)))
   }).annotate({ identifier: "CatalogState", description: "The records held by the catalog's memory adapters." })
@@ -128,7 +130,7 @@ export declare namespace CatalogState {
       readonly id: string
       readonly organizationId: string
       readonly actorId: string
-      readonly fact: Extract<ActivityFact.Encoded, { readonly _tag: "Downloaded" }>
+      readonly fact: DownloadFact.Encoded
     }>
     readonly activity: ReadonlyArray<{
       readonly id: string
@@ -385,47 +387,45 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
-    const recordDownload: ImportStoreShape["recordDownload"] = ({ audit, fact }) =>
-      Ref.modify(ref, (state) => {
-        const current = A.some(
-          state.drafts,
-          (entry) =>
-            entry.organizationId === audit.organizationId &&
-            entry.draft.id === fact.importId &&
-            entry.draft.revision === fact.revision &&
-            !DraftStatus.is.Open(entry.draft.status)
-        )
-        if (!current) return [false, state] as const
-        const previous = A.findFirst(
-          state.downloads,
-          (line) => line.organizationId === audit.organizationId && line.id === audit.id
-        )
-        if (O.isSome(previous))
+    const sameDownload = S.toEquivalence(DownloadFact)
+    const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
+      ({ audit, fact }: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
+        Ref.modify(ref, (state) => {
+          const current = A.some(
+            state.drafts,
+            (entry) =>
+              entry.organizationId === audit.organizationId &&
+              entry.draft.id === fact.importId &&
+              entry.draft.revision === fact.revision &&
+              DraftStatus.is.Open(entry.draft.status) === DownloadFact.guards.ReviewDownload(fact)
+          )
+          if (!current) return [false, state] as const
+          const previous = A.findFirst(
+            state.downloads,
+            (line) => line.organizationId === audit.organizationId && line.id === audit.id
+          )
+          if (O.isSome(previous))
+            return [previous.value.actorId === audit.actorId && sameDownload(previous.value.fact, fact), state] as const
+          if (A.some(state.activity, (line) => line.organizationId === audit.organizationId && line.id === audit.id))
+            return [false, state] as const
           return [
-            previous.value.actorId === audit.actorId &&
-              previous.value.fact.csvHash === fact.csvHash &&
-              previous.value.fact.catalogHash === fact.catalogHash &&
-              previous.value.fact.locale === fact.locale &&
-              previous.value.fact.importId === fact.importId &&
-              previous.value.fact.revision === fact.revision,
-            state
+            true,
+            {
+              ...state,
+              activity: A.append(state.activity, audit),
+              downloads: A.append(state.downloads, {
+                id: audit.id,
+                actorId: audit.actorId,
+                organizationId: audit.organizationId,
+                fact
+              })
+            }
           ] as const
-        if (A.some(state.activity, (line) => line.organizationId === audit.organizationId && line.id === audit.id))
-          return [false, state] as const
-        return [
-          true,
-          {
-            ...state,
-            activity: A.append(state.activity, audit),
-            downloads: A.append(state.downloads, {
-              id: audit.id,
-              actorId: audit.actorId,
-              organizationId: audit.organizationId,
-              fact
-            })
-          }
-        ] as const
-      })
+        }).pipe(
+          Span.before({ "import.id": fact.importId, "import.revision": fact.revision, "import.rows": fact.rows }),
+          Span.outcome((recorded) => !recorded)
+        )
+    )
     return ImportStore.of({
       recordDownload,
       beginUpload,

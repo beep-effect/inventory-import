@@ -56,6 +56,7 @@ export const signIn = (options: {
   Layer.unwrap(
     Effect.gen(function* () {
       const settings = yield* authSettings({ production: options.production })
+      const context = yield* Effect.context()
       return BetterAuth.layer(
         BetterAuthSettings.make({
           secret: settings.secret,
@@ -81,7 +82,8 @@ export const signIn = (options: {
               })
             ),
             backgroundTasks: options.backgroundTasks,
-            rateLimit: options.rateLimit
+            rateLimit: options.rateLimit,
+            logContext: context
           })
       )
     })
