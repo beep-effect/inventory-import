@@ -14,7 +14,8 @@ import * as Filter from "../core/Filter/index.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import type { Metadata } from "./Metadata.ts"
-import type { RelativeRange } from "./RelativeRange.ts"
+import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 
 /**
@@ -54,40 +55,76 @@ export const daysOf: {
   (range: RelativeRange, today: string): RangeDays
 } = dual(2, (range: RelativeRange, today: string): RangeDays => rangeDays[range](dayAt(today)))
 
+// The filter of one column kept within its range today.
+const rangeFilter = <Row>(metadata: Metadata<Row>, today: string, { property, range }: WithinRange): Filter.ObjectFilter => {
+  const days = daysOf(range, today)
+  const type = O.map(
+    A.findFirst(metadata.ordered, (reader) => reader.name === property),
+    (reader) => reader.definition.dataType
+  )
+  return O.getOrElse(
+    O.flatMap(type, (found) =>
+      PropertyType.guards.Timestamp(found)
+        ? instantFilterOfDays(property, "Between", [days.from, days.to])
+        : PropertyType.guards.Date(found)
+          ? O.some(Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)]))
+          : O.none()
+    ),
+    // Nothing is both before and after the same day: the range keeps no row.
+    () => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])
+  )
+}
+
+/**
+ * The filter the query's relative ranges keep a row within today, every range but the one on `except` (a facet leaves
+ * its own column's range out, as it leaves out its own chips): none when no other range is chosen. It is ANDed on the
+ * outside of whatever the query's chips keep, under either join, so the chips' own tree (which the facets read) is
+ * never changed by it.
+ *
+ * @category rules
+ */
+export const withinFilter: {
+  <Row>(
+    metadata: Metadata<Row>,
+    today: string,
+    except: O.Option<PropertyApiName>
+  ): (query: TableQuery) => O.Option<Filter.ObjectFilter>
+  <Row>(query: TableQuery, metadata: Metadata<Row>, today: string, except: O.Option<PropertyApiName>): O.Option<Filter.ObjectFilter>
+} = dual(
+  4,
+  <Row>(
+    query: TableQuery,
+    metadata: Metadata<Row>,
+    today: string,
+    except: O.Option<PropertyApiName>
+  ): O.Option<Filter.ObjectFilter> => {
+    const kept = A.filter(query.within, (found) => !O.contains(except, found.property))
+    return A.isReadonlyArrayNonEmpty(kept)
+      ? O.some(Filter.every(A.map(kept, (found) => rangeFilter(metadata, today, found))))
+      : O.none()
+  }
+)
+
 /**
  * A query with each column it keeps within a relative range written into its filter as the days the range covers
  * today: a column of days as on or after the first and on or before the last, a column of instants as the instants of
  * those days in the reader's zone (`instantFilterOfDays`). Each range is ANDed with the filter, whatever its join. A
- * range on a column that is neither (the address's reader refuses one) keeps no row, never every row.
+ * range on a column that is neither (the address's reader refuses one) keeps no row, never every row. The rows and
+ * the summary read this; the facets read the chips apart from the ranges (`withinFilter`), since a facet reads the
+ * chips' own tree.
  *
  * @category rules
  */
 export const resolveWithin: {
   <Row>(metadata: Metadata<Row>, today: string): (query: TableQuery) => TableQuery
   <Row>(query: TableQuery, metadata: Metadata<Row>, today: string): TableQuery
-} = dual(3, <Row>(query: TableQuery, metadata: Metadata<Row>, today: string): TableQuery => {
-  if (A.isReadonlyArrayEmpty(query.within)) return query
-  const conditions = A.map(query.within, ({ property, range }) => {
-    const days = daysOf(range, today)
-    const type = O.map(
-      A.findFirst(metadata.ordered, (reader) => reader.name === property),
-      (reader) => reader.definition.dataType
-    )
-    return O.getOrElse(
-      O.flatMap(type, (found) =>
-        PropertyType.guards.Timestamp(found)
-          ? instantFilterOfDays(property, "Between", [days.from, days.to])
-          : PropertyType.guards.Date(found)
-            ? O.some(Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)]))
-            : O.none()
-      ),
-      // Nothing is both before and after the same day: the range keeps no row.
-      () => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])
-    )
-  })
-  return TableQuery.make({
-    ...query,
-    where: O.some(Filter.every(A.appendAll(O.toArray(query.where), conditions))),
-    within: []
-  })
-})
+} = dual(3, <Row>(query: TableQuery, metadata: Metadata<Row>, today: string): TableQuery =>
+  O.match(withinFilter(query, metadata, today, O.none()), {
+    onNone: () => query,
+    onSome: (ranges) =>
+      TableQuery.make({
+        ...query,
+        where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
+        within: []
+      })
+  }))

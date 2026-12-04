@@ -18,7 +18,10 @@ import { itemsDerived } from "./ItemsDerived.data.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { setDays, setWithin, withinChosen } from "./table/QueryEdit.rules.ts"
+import * as Filter from "./core/Filter/index.ts"
+import type { Facet } from "./table/Facet.ts"
+import { FacetRequest } from "./table/Facet.ts"
+import { addCondition, setDays, setJoin, setWithin, withinChosen } from "./table/QueryEdit.rules.ts"
 import type { RelativeRange } from "./table/RelativeRange.ts"
 import { daysOf } from "./table/RelativeRange.rules.ts"
 import { readQuery, writeQuery } from "./table/TableAddress.rules.ts"
@@ -89,6 +92,48 @@ layer(scratchItemsLayer)("the rows a relative range keeps against the oracle", (
       expect((yield* source.rows(added)).matching).toBe(155)
       const summary = yield* source.summary(added, SummaryRequest.make({ totals: [], coverage: [] }))
       expect(summary.rows).toBe(155)
+    })
+  )
+})
+
+layer(scratchItemsLayer)("the facets under a relative range", (it) => {
+  const countsOf = (facet: Facet): ReadonlyArray<readonly [unknown, number]> =>
+    facet._tag === "Values" ? [...A.map(facet.values, (found) => [found.value, found.count] as const), ["", facet.blank] as const] : []
+
+  it.effect.each(["And", "Or"] as const)(
+    "count, under %s, what the same chips count over the rows the range keeps, with two chips on two columns",
+    Effect.fnUntraced(function* (join) {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      yield* TestClock.setTime(noonOf("2025-12-06"))
+      const chips = setJoin(
+        addCondition(addCondition(TableQuery.empty, Filter.oneOf("category", ["Supplies"])), Filter.lte("quantityOnHand", 499)),
+        join
+      )
+      const ranged = setWithin(chips, PropertyApiName.make("firstReceivedOn"), O.some("ThisYear"))
+      const kept = (yield* source.rows(within("firstReceivedOn", "ThisYear"))).rows
+      const requests = [
+        FacetRequest.cases.Values.make({ property: PropertyApiName.make("category") }),
+        FacetRequest.cases.Values.make({ property: PropertyApiName.make("uom") })
+      ] as const
+      const found = yield* source.facets(ranged, requests)
+      const expected = yield* TableSource.held(kept, metadata, options).facets(chips, requests)
+      expect(A.map(found, countsOf)).toEqual(A.map(expected, countsOf))
+      // The range is kept on the outside: under "all" the category facet still leaves its own chip out.
+      expect(A.reduce(A.map(found, countsOf)[0] ?? [], 0, (sum, [, count]) => sum + count)).toBeGreaterThan(0)
+    })
+  )
+
+  it.effect(
+    "leaves a column's own range out of its own bounds, as its own chips are",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      yield* TestClock.setTime(noonOf("2025-12-06"))
+      const bounds = FacetRequest.cases.Bounds.make({ property: PropertyApiName.make("firstReceivedOn") })
+      const [ranged] = yield* source.facets(within("firstReceivedOn", "Last30Days"), [bounds])
+      const [open] = yield* source.facets(TableQuery.empty, [bounds])
+      expect(ranged).toEqual(open)
     })
   )
 })
