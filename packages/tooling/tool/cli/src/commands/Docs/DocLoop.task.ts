@@ -19,14 +19,19 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { GitHub } from "../Pr/GitHub.service.ts"
-import { outcomeLines } from "../Pr/Pr.task.ts"
 import type { SessionSources } from "../Pr/SessionSources.service.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import type { ConfirmedCommentEdit, LoopComment } from "./DocLoopFix.rules.ts"
 import { fixLoopComments, loopComments } from "./DocLoopFix.rules.ts"
 import { proposeDocFixes } from "./DocLoopFix.task.ts"
-import { docLoopBase, publishDocLoop, startDocLoopBranch } from "./DocLoopPublication.task.ts"
+import {
+  checkDocLoopWrites,
+  docLoopBase,
+  publishDocLoop,
+  resumeDocLoop,
+  startDocLoopBranch
+} from "./DocLoopPublication.task.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
 import { stalePackage } from "./DocStale.task.ts"
@@ -248,6 +253,11 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   yield* docLoopWorkstation
   const repo = yield* Repo
   const pkg = yield* packageFor(asked)
+  const proseFile = `${pkg.dir}/ledgers/docs-prose-reviewed.json`
+  const codeFile = `${pkg.dir}/ledgers/docs-reviewed.json`
+  const resumed = yield* resumeDocLoop({ pkg, allowed: [...pkg.files, proseFile, codeFile] })
+  if (O.isSome(resumed)) return resumed.value
+  yield* checkDocLoopWrites({ dir: pkg.dir, files: [proseFile, codeFile] })
   const stale = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] })
   if (stale.missing)
     return yield* refused({
@@ -255,7 +265,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
       message: `Seed the package first with beep docs stale --seed --package ${pkg.name}`
     })
 
-  const proseFile = `${pkg.dir}/ledgers/docs-prose-reviewed.json`
+  const ledgerBefore = yield* repo.text(repo.join(repo.root, codeFile))
   const prosePath = repo.join(repo.root, proseFile)
   const existed = yield* repo.exists(prosePath)
   const originalLedger = existed ? yield* repo.text(prosePath) : ""
@@ -268,7 +278,8 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
   const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
   const prose = A.flatten(proseByFile)
-  const docTargets: Array<DocReviewTarget> = []
+  const docsById = MutableHashMap.empty<string, DocReviewTarget>()
+  const chunksById = MutableHashMap.empty<string, ReadonlyArray<string>>()
   const reviewed: Array<string> = []
   for (const candidate of stale.candidates) {
     const module = R.get(sources, candidate.file)
@@ -282,17 +293,25 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
     if (O.isNone(comment))
       return yield* refused({ path: candidate.file, message: "The stale export's doc block changed before review" })
     const id = `${candidate.file}:${comment.value.start}`
-    if (!A.some(docTargets, (target) => target.id === id))
-      docTargets.push({
+    if (!MutableHashMap.has(docsById, id))
+      MutableHashMap.set(docsById, id, {
         id,
         file: candidate.file,
         line: comment.value.line,
         kind: comment.value.kind,
         text: comment.value.text,
-        code: Str.slice(candidate.range[0], candidate.range[1])(module.value.source)
+        code: ""
       })
+    const chunks = O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>)
+    const written = Str.slice(candidate.range[0], candidate.range[1])(module.value.source)
+    const covered = A.map(candidate.segments, ({ file, text }) => `${file}\n${text}`)
+    MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${candidate.file}\n${written}`, ...covered]))
     reviewed.push(candidate.id)
   }
+  const docTargets = A.map(A.fromIterable(docsById), ([id, target]) => ({
+    ...target,
+    code: A.join(O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>), "\n\n")
+  }))
   const targets = [...docTargets, ...A.filter(prose, (target) => !A.contains(already, target.id))]
   if (A.isReadonlyArrayEmpty(targets)) return [`${pkg.name}: no documentation findings to review.`]
 
@@ -341,22 +360,25 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
     }),
     { concurrency: 8, discard: true }
   )
-  for (const { file, next } of edits) yield* repo.write(repo.join(repo.root, file), next)
-  const codeLedger = yield* stalePackage({ pkg, seed: false, write: true, reviewed })
-  if (writeProse) yield* repo.write(prosePath, newLedger)
-  const files = [
-    ...A.map(edits, ({ file }) => file),
-    ...(codeLedger.written ? [stale.output] : []),
-    ...(writeProse ? [proseFile] : [])
-  ]
-  if (A.isReadonlyArrayEmpty(files))
-    return [`${pkg.name}: reviewed ${targets.length} targets without a documentation change.`]
-  const outcome = yield* publishDocLoop({
+  const sourceEdits = A.map(edits, ({ file, next }) => ({
+    file,
+    before: O.getOrElse(
+      O.map(R.get(sources, file), (module) => module.source),
+      () => ""
+    ),
+    content: next
+  }))
+  return yield* publishDocLoop({
+    pkg,
     branch,
     base,
-    files,
+    reviewed,
+    ledgerBefore,
+    edits: [
+      ...sourceEdits,
+      ...(writeProse ? [{ file: proseFile, before: existed ? originalLedger : null, content: newLedger }] : [])
+    ],
     title: `docs: review ${pkg.name}`,
     body: pullRequestBody({ pkg: pkg.name, targets: targets.length, verdicts: A.flatten(batches) })
   })
-  return outcomeLines(outcome)
 })

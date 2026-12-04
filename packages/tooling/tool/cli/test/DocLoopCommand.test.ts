@@ -22,12 +22,13 @@ import * as Command from "effect/cli/Command"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import type { RunOptions as RepoOptions } from "../src/Repo.service.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
 import { docsLoopCommand } from "../src/commands/Docs/DocLoop.command.ts"
 import { stalePackage } from "../src/commands/Docs/DocStale.task.ts"
+import { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { GitHubFixture, githubFixtureLayer, sessionFixtureLayer, withEnv } from "./support/pr.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -36,11 +37,17 @@ const second = "packages/second/src/Read.rules.ts"
 const root = Command.make("docs").pipe(Command.withSubcommands([docsLoopCommand]))
 const cli = Command.runWith(root, { version: "0.0.0" })
 const longLiteral = Str.repeat(2_500)("x")
-const original = `/** Adds one. */
-export const read = (value: number) => {
+const original = `function readImpl(value: number): number
+function readImpl(value: number) {
   const prefix = "${longLiteral}"
   return prefix.length === 2500 ? value + 1 : value
 }
+
+/** Adds one. */
+export { readImpl as read }
+
+/** The visible selections. */
+export const left = 10, right = 20
 
 // The next export is available.
 export const available = true
@@ -119,7 +126,13 @@ fixtures("docs loop through public command", (spec) => {
           const seedB = yield* stalePackage({ pkg: pkgB, seed: true, write: false, reviewed: [] }).pipe(
             Effect.provideContext(read)
           )
-          yield* repo.write(repo.join(repo.root, first), Str.replace("value + 1", "value + 2")(original))
+          yield* repo.write(
+            repo.join(repo.root, first),
+            Str.replace(
+              "right = 20",
+              "right = 21"
+            )(Str.replace("left = 10", "left = 11")(Str.replace("value + 1", "value + 2")(original)))
+          )
           yield* repo.write(repo.join(repo.root, second), Str.replace("=> 1", "=> 3")(secondOriginal))
           yield* git("add", "--all")
           yield* git("commit", "-qm", "update implementation after ledgers")
@@ -134,7 +147,13 @@ fixtures("docs loop through public command", (spec) => {
             { findingId: "addition", decision: "Confirmed", reason: "The actual implementation adds two." },
             { findingId: "prose", decision: "Refuted", reason: "The note supplies context for the following export." }
           ]
+          const aliasAt = yield* Effect.fromOption(Str.indexOf("/** Adds one. */")(source))
+          const sharedAt = yield* Effect.fromOption(Str.indexOf("/** The visible selections. */")(source))
+          const aliasId = `${first}:${aliasAt}`
+          const sharedId = `${first}:${sharedAt}`
           const mode = yield* Ref.make("Ambiguous")
+          const phase = yield* Ref.make("Ready")
+          const refusedTool = toolAnswer({ ...ok(), stderr: "forced publication failure", code: 1 })
           const calls = yield* Ref.make(0)
           const fakeSpawner = ChildProcessSpawner.make(
             Effect.fnUntraced(function* (
@@ -158,10 +177,25 @@ fixtures("docs loop through public command", (spec) => {
                     A.findFirst((target) => target.text === prose)
                   )
                   expect(O.isSome(proseTarget)).toBe(true)
+                  const code = (id: string) =>
+                    O.getOrElse(
+                      O.map(
+                        O.flatMap(
+                          supplied,
+                          A.findFirst((target) => target.id === id)
+                        ),
+                        (target) => target.code
+                      ),
+                      () => ""
+                    )
+                  expect(code(aliasId)).toContain("function readImpl(value: number): number")
+                  expect(code(aliasId)).toContain("value + 2")
+                  expect(code(sharedId)).toContain("left = 11")
+                  expect(code(sharedId)).toContain("right = 21")
                   const goodFindings = [
                     {
                       id: "addition",
-                      targetId: `${first}:0`,
+                      targetId: aliasId,
                       kind: "StaleProse",
                       evidence: "Adds one.",
                       reason: "The returned expression adds two."
@@ -190,7 +224,17 @@ fixtures("docs loop through public command", (spec) => {
           const fakeRun: Repo["Service"]["run"] = dual(
             (input) => P.isString(input[0]),
             (command: string, args: ReadonlyArray<string>, options?: RepoOptions) => {
-              if (command === "bun") return Effect.succeed(ok())
+              if (command === "bun")
+                return Ref.get(phase).pipe(Effect.map((current) => (current === "Check" ? refusedTool : ok())))
+              if (command === "git" && (A.contains(args, "commit") || A.contains(args, "push")))
+                return Ref.get(phase).pipe(
+                  Effect.flatMap((current) =>
+                    (current === "Commit" && A.contains(args, "commit")) ||
+                    (current === "Push" && A.contains(args, "push"))
+                      ? Effect.succeed(refusedTool)
+                      : repo.run(command, args, options)
+                  )
+                )
               if (command !== "codex") return repo.run(command, args, options)
               if (A.contains(args, "login")) return Effect.succeed(ok("Logged in using ChatGPT"))
               expect(options?.stdin).toContain("addition")
@@ -203,7 +247,20 @@ fixtures("docs loop through public command", (spec) => {
               })
             }
           )
+          const resumedGitHub = GitHub.of({
+            ...github.service,
+            view: Effect.fn("GitHub.view")((number) =>
+              Ref.get(phase).pipe(
+                Effect.flatMap((current) =>
+                  current === "View"
+                    ? Effect.fail(RepoError.make({ path: "fixture PR", message: "refuse after creation" }))
+                    : github.service.view(number)
+                )
+              )
+            )
+          })
           const run = cli(["loop", "@fixture/first"]).pipe(
+            Effect.provideService(GitHub, resumedGitHub),
             Effect.provideService(Repo, Repo.of({ ...repo, run: fakeRun })),
             Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
             withEnv({})
@@ -225,7 +282,60 @@ fixtures("docs loop through public command", (spec) => {
           expect(foreignContents).toBe("another agent's work\n")
           yield* repo.remove(foreign)
 
+          const ledger = repo.join(repo.root, pkgA.dir, "ledgers", "docs-reviewed.json")
+          const outside = repo.join(repo.root, "other-ledger.json")
+          const initialLedger = yield* repo.text(ledger)
+          yield* repo.write(outside, "foreign ledger contents\n")
+          yield* repo.remove(ledger)
+          yield* fs.symlink(outside, ledger)
+          const linked = yield* Effect.result(run)
+          expect(linked._tag).toBe("Failure")
+          const foreignLedger = yield* repo.text(outside)
+          expect(foreignLedger).toBe("foreign ledger contents\n")
+          const afterLink = yield* Ref.get(calls)
+          expect(afterLink).toBe(beforeDirty)
+          yield* fs.remove(ledger)
+          yield* repo.write(ledger, initialLedger)
+          yield* repo.remove(outside)
+          const ledgerDirectory = repo.dirname(ledger)
+          const outsideDirectory = repo.join(repo.root, "other-ledgers")
+          yield* fs.rename(ledgerDirectory, outsideDirectory)
+          yield* fs.symlink(outsideDirectory, ledgerDirectory)
+          const redirected = yield* Effect.result(run)
+          expect(redirected._tag).toBe("Failure")
+          const preservedLedger = yield* repo.text(repo.join(outsideDirectory, "docs-reviewed.json"))
+          expect(preservedLedger).toBe(initialLedger)
+          yield* fs.remove(ledgerDirectory)
+          yield* fs.rename(outsideDirectory, ledgerDirectory)
+
+          yield* Ref.set(phase, "Check")
+          const failedCheck = yield* Effect.result(run)
+          expect(failedCheck._tag).toBe("Failure")
+          const reviewCalls = yield* Ref.get(calls)
+          const plannedSource = yield* repo.text(repo.join(repo.root, first))
+          expect(plannedSource).toBe(Str.replace("Adds one.", "Adds two.")(source))
+          const otherEdit = plannedSource + "// Another person's words.\n"
+          yield* repo.write(repo.join(repo.root, first), otherEdit)
+          yield* Ref.set(phase, "Ready")
+          const held = yield* Effect.result(run)
+          expect(held._tag).toBe("Failure")
+          const afterHeld = yield* repo.text(repo.join(repo.root, first))
+          expect(afterHeld).toBe(otherEdit)
+          yield* repo.write(repo.join(repo.root, first), plannedSource)
+
+          for (const purpose of ["Commit", "Push", "View"]) {
+            yield* Ref.set(phase, purpose)
+            const failed = yield* Effect.result(run)
+            expect(failed._tag, purpose).toBe("Failure")
+            const afterFailure = yield* Ref.get(calls)
+            expect(afterFailure, purpose).toBe(reviewCalls)
+          }
+          const createdBeforeStamp = yield* Ref.get(github.created)
+          expect(createdBeforeStamp).toHaveLength(1)
+          yield* Ref.set(phase, "Ready")
           yield* run
+          const afterRetry = yield* Ref.get(calls)
+          expect(afterRetry).toBe(reviewCalls)
           const now = yield* repo.text(repo.join(repo.root, first))
           expect(now).toBe(Str.replace("Adds one.", "Adds two.")(source))
           const afterPublish = yield* git("status", "--porcelain")

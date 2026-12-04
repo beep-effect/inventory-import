@@ -79,6 +79,8 @@ export const bodyUpdate = (input: (typeof BodyUpdate)["~type.make.in"]) => BodyU
 export interface GitHubShape {
   /** The pull request open for `branch`, if there is one. */
   readonly openFor: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
+  /** The most recent pull request for this branch into main, including closed and merged requests. */
+  readonly latestForBranch: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
   /** The open pull requests labelled `sweep` (docs/standards/sweeps.md). */
   readonly openSweeps: Effect.Effect<ReadonlyArray<PullRequest>, RepoError>
   /** One pull request by its number. */
@@ -127,6 +129,21 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       const said = yield* gh({
         step,
         args: ["pr", "list", "--head", branch, "--state", "open", "--json", FIELDS],
+        stdin: ""
+      })
+      const found = yield* S.decodeEffect(PullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+      return A.head(found)
+    })
+
+    const latestForBranch: GitHubShape["latestForBranch"] = Effect.fn("GitHub.latestForBranch")(function* (
+      branch: string
+    ): Effect.fn.Return<O.Option<PullRequest>, RepoError> {
+      const step = `Reading the last pull request for ${branch} into main`
+      const said = yield* gh({
+        step,
+        args: ["pr", "list", "--head", branch, "--base", "main", "--state", "all", "--limit", "1", "--json", FIELDS],
         stdin: ""
       })
       const found = yield* S.decodeEffect(PullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
@@ -198,6 +215,6 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       })
     })
 
-    return GitHub.of({ openFor, openSweeps, view, create, setBody })
+    return GitHub.of({ openFor, latestForBranch, openSweeps, view, create, setBody })
   })
 )
