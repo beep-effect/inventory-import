@@ -1,6 +1,7 @@
 /**
  * The agent loop's group: only the loop's own secret opens it, and every key it touches starts with `loop/`. The
- * Worker, not the loop, names the key a candidate is kept under, and a key already kept is never overwritten.
+ * Worker, not the loop, names the key a candidate is kept under, a key already kept is never overwritten, and a
+ * candidate whose session or segment an erase removed is never kept again.
  *
  * @packageDocumentation
  */
@@ -17,7 +18,14 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import { PutResult } from "@beep/agent-record-model/CandidateStore"
 import { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
-import { ReplayCandidate, candidateKey, candidatePrefix, loopPrefix } from "@beep/agent-record-model/ReplayCandidate"
+import {
+  ReplayCandidate,
+  candidateKey,
+  candidatePrefix,
+  erasedSegmentMark,
+  erasedSessionMark,
+  loopPrefix
+} from "@beep/agent-record-model/ReplayCandidate"
 
 import type { IngestBindings } from "./bucket.ts"
 import { authorizeCredential } from "./bucket.ts"
@@ -43,6 +51,17 @@ export const loopHandlers = (env: IngestBindings) => {
       supplied: Redacted.make(authorization.value)
     })
   })
+  const marked = (key: string) =>
+    Effect.tryPromise({ try: () => bucket.head(key), catch: failed }).pipe(
+      Effect.map((object) => O.isSome(O.fromNullOr(object)))
+    )
+  const erased = Effect.fn("loop.erased")(function* (
+    candidate: ReplayCandidate
+  ): Effect.fn.Return<boolean, HttpApiError.InternalServerError> {
+    if (yield* marked(erasedSessionMark(candidate.session))) return true
+    for (const sha256 of candidate.segments) if (yield* marked(erasedSegmentMark(sha256))) return true
+    return false
+  })
   const listAll = Effect.fn("loop.listAll")(function* (
     prefix: string
   ): Effect.fn.Return<ReadonlyArray<string>, HttpApiError.InternalServerError> {
@@ -67,6 +86,7 @@ export const loopHandlers = (env: IngestBindings) => {
           request
         }): Effect.fn.Return<PutResult, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
           yield* authorize(request.headers.authorization)
+          if (yield* erased(payload)) return PutResult.Enum.Erased
           const text = yield* S.encodeEffect(CandidateJson)(payload).pipe(Effect.mapError(failed))
           const stored = yield* Effect.tryPromise({
             try: () => bucket.put(candidateKey(payload), text, { onlyIf: { etagDoesNotMatch: "*" } }),

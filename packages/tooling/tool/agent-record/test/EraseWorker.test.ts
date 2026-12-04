@@ -1,5 +1,7 @@
 /**
- * Exercise the public CLI, an emulated ingest Worker and real Parquet using only invented records.
+ * Exercise the public CLI, an emulated ingest Worker and real Parquet using only invented records. The loop's replay
+ * candidates are invented too: an erase deletes the ones cut from what it removed, and the loop's door keeps none of
+ * them again.
  *
  * @packageDocumentation
  */
@@ -23,6 +25,7 @@ import { DuckDBInstance } from "@duckdb/node-api"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { Tombstone } from "@beep/agent-record-model/Evidence"
+import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 
 import { workerScript } from "./support/Worker.fixture.ts"
 
@@ -46,6 +49,7 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const admin = fake()
       const erase = fake()
       const rebuild = fake()
+      const loop = fake()
       const worker = yield* Effect.acquireRelease(
         Effect.sync(
           () =>
@@ -76,6 +80,7 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
                   AGENT_RECORD_ADMIN: admin,
                   AGENT_RECORD_ERASE: erase,
                   AGENT_RECORD_REBUILD: rebuild,
+                  AGENT_LOOP: loop,
                   ERASE_PERSON: "operator",
                   ERASE_MACHINE: "control"
                 }
@@ -245,6 +250,49 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       )
       const earlier = yield* keys("witness/")
       assertTrue(earlier.length > 1)
+      const caseOf = (input: {
+        readonly sessionId: string
+        readonly merge: string
+        readonly bytes: Uint8Array<ArrayBuffer>
+      }) =>
+        digest(input.bytes).pipe(
+          Effect.map((sha256): ReplayCandidate.Encoded => ({
+            repository: "example/project",
+            session: { harness: "ClaudeCode", sessionId: input.sessionId },
+            merge: Str.repeat(input.merge, 40),
+            failure: { kind: "Reverted", by: Str.repeat("f", 40) },
+            segments: [sha256],
+            transcript: "PLANTED-MARKER-e5a1",
+            cutBy: "replay-cut@1"
+          }))
+        )
+      const plantCase = Effect.fnUntraced(function* (
+        row: ReplayCandidate.Encoded
+      ): Effect.fn.Return<string, S.SchemaError> {
+        const key = candidateKey(yield* S.decodeEffect(ReplayCandidate)(row))
+        const text = yield* encode(row)
+        yield* Effect.promise(() => bucket.put(key, text))
+        return key
+      })
+      const putThroughLoop = Effect.fnUntraced(function* (
+        row: ReplayCandidate.Encoded
+      ): Effect.fn.Return<unknown, S.SchemaError> {
+        const body = yield* encode(row)
+        const reply = yield* Effect.promise(() =>
+          worker.dispatchFetch(`${url}/loop/candidate`, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${loop}`, "content-type": "application/json" },
+            body
+          })
+        )
+        return yield* Effect.promise(() => reply.json())
+      })
+      const sessionCase = yield* caseOf({ sessionId: "session", merge: "1", bytes: common.bytes })
+      const secretCase = yield* caseOf({ sessionId: "keep", merge: "2", bytes: body })
+      const keptCase = yield* caseOf({ sessionId: "keep", merge: "3", bytes: keep.bytes })
+      yield* plantCase(sessionCase)
+      const secretKey = yield* plantCase(secretCase)
+      const keptKey = yield* plantCase(keptCase)
       const before = yield* keys("evidence/")
       const ambiguous = yield* spawner.exitCode(cmd(["erase", "--session", "session", "--reason", "fixture cleanup"]))
       assertTrue(ambiguous !== 0)
@@ -291,6 +339,10 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
         sender: { person: "example", machine: "one" }
       })
       strictEqual(tombstone.by.person, "operator")
+      strictEqual(tombstone.candidates, 1)
+      deepStrictEqual(yield* keys("loop/"), A.sort([secretKey, keptKey], Str.Order))
+      strictEqual(yield* putThroughLoop(sessionCase), "Erased")
+      deepStrictEqual(yield* keys("loop/"), A.sort([secretKey, keptKey], Str.Order))
       const fp = yield* digest(bytesOf(secret))
       const fingerprintCommand = cmd([
         "erase",
@@ -342,7 +394,19 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           ["session", "two", "/invented", "session.jsonl"]
         ])
       }
-      strictEqual((yield* keys("erase/tombstones/")).length, 2)
+      const tombstones = yield* keys("erase/tombstones/")
+      strictEqual(tombstones.length, 2)
+      const secretProof = A.filter(tombstones, (key) => !A.contains(proof, key))
+      const secretStored = yield* Effect.promise(() => bucket.get(secretProof[0] ?? "missing"))
+      assertTrue(secretStored !== null)
+      const secretTombstone = yield* Effect.promise(() => secretStored.text()).pipe(
+        Effect.flatMap(S.decodeEffect(S.fromJsonString(Tombstone)))
+      )
+      strictEqual(secretTombstone.candidates, 1)
+      deepStrictEqual(yield* keys("loop/"), [keptKey])
+      strictEqual(yield* putThroughLoop(secretCase), "Erased")
+      strictEqual(yield* putThroughLoop(keptCase), "AlreadyStored")
+      deepStrictEqual(yield* keys("loop/"), [keptKey])
     }),
     120_000
   )

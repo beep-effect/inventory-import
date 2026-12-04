@@ -144,13 +144,18 @@ export declare namespace ReplayCandidate {
  * **Details**
  *
  * More than one session is linked to the merge, the session's segments are not in the record that was read, a
- * segment's bytes do not match its digest, or the bytes are not text.
+ * segment's bytes do not match its digest, the bytes are not text, or an erase removed the session or one of its
+ * segments from the record.
  *
  * @category models
  */
-export const UncutReason = LiteralKit(["SeveralSessions", "SegmentsMissing", "DigestMismatch", "NotText"]).pipe(
-  $I.annotate("UncutReason", { description: "Why a failed merge's session could not be cut" })
-)
+export const UncutReason = LiteralKit([
+  "SeveralSessions",
+  "SegmentsMissing",
+  "DigestMismatch",
+  "NotText",
+  "Erased"
+]).pipe($I.annotate("UncutReason", { description: "Why a failed merge's session could not be cut" }))
 export type UncutReason = typeof UncutReason.Type
 export declare namespace UncutReason {
   /**
@@ -170,7 +175,8 @@ export const uncutWords = UncutReason.match({
   SeveralSessions: () => "more than one session is linked to the merge, so none is cut",
   SegmentsMissing: () => "the session's segments are not in the record that was read",
   DigestMismatch: () => "a segment's bytes do not match its digest",
-  NotText: () => "the session's bytes are not UTF-8 text"
+  NotText: () => "the session's bytes are not UTF-8 text",
+  Erased: () => "the session, or a segment of it, was erased from the record, so the loop may not keep it"
 })
 
 /**
@@ -214,12 +220,34 @@ export const loopPrefix = "loop/"
 export const candidatePrefix = (repository: RepositoryName): string => `${loopPrefix}candidates/${repository}/`
 
 /**
- * Where a candidate is kept: one key for each session and merge, so cutting the same case again finds it stored. The
- * harness's session id is written in URL-safe base64, since a harness may use any characters in it.
+ * The name a session's candidates are kept under, in every repository and merge: the harness's name and the
+ * harness's session id in URL-safe base64, since a harness may use any characters in it.
+ *
+ * @category getters
+ */
+export const sessionName = (session: Pick<SessionKey, "harness" | "sessionId">): string =>
+  `${harnessNames[session.harness]}-${Base64Url.encode(session.sessionId)}`
+
+/**
+ * Where a candidate is kept: one key for each session and merge, so cutting the same case again finds it stored.
  *
  * @category getters
  */
 export const candidateKey = (candidate: Pick<ReplayCandidate, "repository" | "session" | "merge">): ObjectKey =>
-  ObjectKey.make(
-    `${candidatePrefix(candidate.repository)}${candidate.merge}/${harnessNames[candidate.session.harness]}-${Base64Url.encode(candidate.session.sessionId)}.json`
-  )
+  ObjectKey.make(`${candidatePrefix(candidate.repository)}${candidate.merge}/${sessionName(candidate.session)}.json`)
+
+/**
+ * The mark an erase of a whole session leaves, which the loop's door reads before keeping a candidate of it.
+ *
+ * @category getters
+ */
+export const erasedSessionMark = (session: Pick<SessionKey, "harness" | "sessionId">): string =>
+  `erase/sessions/${sessionName(session)}`
+
+/**
+ * The mark an erase leaves for each segment it deleted, which the loop's door reads before keeping a candidate cut
+ * from it.
+ *
+ * @category getters
+ */
+export const erasedSegmentMark = (sha256: Sha256): string => `erase/segments/${sha256}`
