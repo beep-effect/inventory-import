@@ -95,7 +95,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           toServe(
             makeApp({
               ...shared,
-              auth: signIn({ database: source, production: false, backgroundTasks: O.none(), rateLimit: false })
+              auth: signIn({
+                database: source,
+                production: false,
+                backgroundTasks: O.none(),
+                signInCodes: O.none(),
+                rateLimit: false
+              })
             }).pipe(Layer.provide(settings))
           )
         ),
@@ -257,20 +263,22 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const initialModel = yield* modelRead
       expect(initialModel).toEqual(originalModel)
       const send = Effect.fnUntraced(function* (input: {
-        readonly kind: string
+        readonly method: "POST" | "PATCH"
+        readonly path: string
         readonly resource: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
         const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(input.resource)
         return yield* newSite.serve(
-          new Request(testOrigin + "/api/auth/scim/v2/" + input.kind, {
-            method: "POST",
+          new Request(testOrigin + "/api/auth/scim/v2/" + input.path, {
+            method: input.method,
             headers: { "content-type": "application/scim+json", authorization: "Bearer " + credential },
             body
           })
         )
       })
       const unbound = yield* send({
-        kind: "Users",
+        method: "POST",
+        path: "Users",
         resource: {
           schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
           externalId: "unbound-employee",
@@ -280,7 +288,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       })
       expect(unbound.status).toBe(403)
       const person = yield* send({
-        kind: "Users",
+        method: "POST",
+        path: "Users",
         resource: {
           schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
           externalId: "employee-1",
@@ -294,7 +303,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const [linked] = identity
       assert.isDefined(linked)
       const assignment = yield* send({
-        kind: "Groups",
+        method: "POST",
+        path: "Groups",
         resource: {
           schemas: ["urn:ietf:params:scim:schemas:core:2.0:Group"],
           externalId: "inventory-viewers",
@@ -305,9 +315,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(assignment.status).toBe(201)
       const pending = yield* newSite.serve(get("/api/v1/identity/me"))
       expect(pending.status).toBe(401)
-      const northline = yield* newSite.serve(
+      const northlineRequest = () =>
         new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: northlineCookie } })
-      )
+      const northline = yield* newSite.serve(northlineRequest())
       expect(northline.status).toBe(200)
       const otherActor = yield* Effect.promise(() => northline.json())
       expect(otherActor).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
@@ -346,14 +356,38 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(changed).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "viewer" })
       const modelAfter = yield* modelRead
       expect(modelAfter).toEqual(initialModel)
-      // A rerun of the offline copy cannot restore a session ended on the new store.
-      yield* Effect.promise(() => pool.query('DELETE FROM session WHERE "activeOrganizationId"=$1', ["org_northline"]))
+      // Northline has an independent D1 membership and no SCIM assignment. Characterize the pin's
+      // last-source sign-out before choosing how an organization-scoped connection should handle it.
+      expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
+      const directoryResponse = yield* send({
+        method: "PATCH",
+        path: "Users/" + linked.id,
+        resource: {
+          schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+          Operations: [{ op: "replace", path: "active", value: false }]
+        }
+      })
+      expect(directoryResponse.status).toBe(200)
+      expect(yield* Effect.promise(() => directoryResponse.json())).toMatchObject({ id: linked.id, active: false })
+      expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
+      const afterDeactivation = yield* modelRead
+      expect(Result.isFailure(afterDeactivation) && S.is(NotSignedIn)(afterDeactivation.failure)).toBe(true)
+      expect((yield* newSite.serve(northlineRequest())).status).toBe(401)
+      const remaining = yield* Effect.promise(() =>
+        pool.query<{ count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', ["usr_dana"])
+      )
+      expect(remaining.rows).toEqual([{ count: 0 }])
+      const membership = yield* Effect.promise(() =>
+        source
+          .prepare("SELECT userId, role, removedAt FROM member WHERE id=? AND organizationId=?")
+          .bind("mem_dana_northline", "org_northline")
+          .first()
+      )
+      expect(membership).toEqual({ userId: "usr_dana", role: "viewer", removedAt: null })
+      // The offline copy must not resurrect either session after the SCIM operation.
       const third = yield* upgradeTrialAccounts(pool)
       expect(third).toEqual({ users: 0, accounts: 0, sessions: 0 })
-      const ended = yield* newSite.serve(
-        new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: northlineCookie } })
-      )
-      expect(ended.status).toBe(401)
+      expect((yield* newSite.serve(northlineRequest())).status).toBe(401)
       const audit = yield* Effect.promise(() =>
         source.prepare("SELECT actorId,actorName FROM activity WHERE action='RoleChanged'").all()
       )
