@@ -39,8 +39,9 @@ const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <
 
 const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => <TitledText text={formatDecimal(props.value)} />
 
-// PROVISIONAL: a day is shown as written, year-month-day, until Benjamin says how a day reads in a table.
-const DateCell = (props: CellProps<Day>) => <TitledText text={props.value} />
+// PROVISIONAL: a day is shown as written, year-month-day, until Benjamin says how a day reads in a table. Its figures
+// line up and it sets no hover title, as today's Items day cells.
+const DateCell = (props: CellProps<Day>) => <span className="tabular-nums">{props.value}</span>
 
 const TimestampCell = (props: CellProps<DateTime.Utc>) => when(props.value)
 

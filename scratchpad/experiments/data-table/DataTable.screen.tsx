@@ -228,7 +228,8 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
 // What a cell holds, set as today's Items cells set it: numbers at the end in figures that line up, the title in
 // semibold with the whole title on hover.
 const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode => {
-  const inner = Drawn.$match(column.draw(row), {
+  const drawn = column.draw(row)
+  const inner = Drawn.$match(drawn, {
     Blank: () => <Cell.Blank />,
     Missing: () => <Cell.Missing />,
     Shown: ({ element }) => element,
@@ -238,8 +239,9 @@ const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Ro
   return alignsRight(column.property.definition.dataType) ? (
     <div className="text-end tabular-nums">{inner}</div>
   ) : column.property.name === binding.metadata.objectType.titleProperty ? (
+    // The title's words as plain text, as today's: its own cell would say them on hover a second time.
     <span className="block truncate font-semibold" title={binding.titleOf(row)}>
-      {inner}
+      {Drawn.$is("Shown")(drawn) ? binding.titleOf(row) : inner}
     </span>
   ) : (
     inner

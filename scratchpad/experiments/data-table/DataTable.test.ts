@@ -278,6 +278,8 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         O.some('<span title="No">No</span>'),
         O.some('<span title="No">No</span>')
       ])
+      // A day's figures line up and it sets no hover title, as today's Items day cells.
+      expect(O.getOrThrow(html("firstReceivedOn"))).toMatch(/^<span class="tabular-nums">\d{4}-\d{2}-\d{2}<\/span>$/)
     })
   )
   it.effect(
