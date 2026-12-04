@@ -86,9 +86,9 @@ export const conflictsMergeCommand = Command.make(
 export const conflictsInstallCommand = Command.make("install", {}, () =>
   Effect.flatMap(installDriver(), emit<Line>(identity))
 ).pipe(
-  Command.withShortDescription("Register the plan merge driver and hooks that regenerate pages before a merge commit"),
+  Command.withShortDescription("Register the merge driver, documentation hooks and Lefthook publication adapter"),
   Command.withDescription(
-    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, so a clone registers it once; it writes the same values each time, and outside a git clone it says so and writes nothing."
+    "Register the merge driver (`conflicts merge`) in this clone's git configuration, `merge.beep.name` and `merge.beep.driver`, and the pre-merge-commit and pre-commit hooks, shared by its worktrees. With Git 2.54+, a clean merge regenerates both pages. If either changes, git merge --continue includes the staged pages in the commit. After a real conflict, stage the resolution and commit normally to regenerate them. `bun install` runs it through the root's `prepare` line, which also installs the pinned Lefthook pre-push adapter. It writes the same values each time, and outside a git clone it says so and writes nothing."
   ),
   examples([{ does: "Registers the merge driver in this clone" }])
 )

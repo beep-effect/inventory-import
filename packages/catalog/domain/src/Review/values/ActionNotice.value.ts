@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
-import { absentAsNone } from "@beep/schema/Wire"
+import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 
@@ -56,12 +56,47 @@ export declare namespace ActionNotice {
     | { readonly _tag: "ActionFixesUndone"; readonly count: number }
 }
 
+const boundedNoticeText = S.String.check(S.isMaxLength(800))
+
 /**
- * A recorded action's optional notice. Historical records without it keep their saved label.
+ * The model's value when the wire carries no action notice.
+ *
+ * @category constants
+ */
+export const noActionNotice = ""
+
+/**
+ * Action data carried as one bounded string by the model, with the existing tagged object on the wire.
+ *
+ * **Details**
+ *
+ * The bound includes up to six JSON characters per value character, plus the tag and count.
  *
  * @category models
  */
-export const actionNoticeField = ActionNotice.pipe(
-  absentAsNone({ description: "The action label's message case and parameters, absent on older decisions" }),
-  S.withConstructorDefault(Effect.succeedNone)
+export const ActionNoticeText = boundedNoticeText
+  .pipe(S.decodeTo(S.fromJsonString(ActionNotice)), S.flip, S.decodeTo(boundedNoticeText))
+  .annotate({
+    description: "Action data carried as one bounded string by the model, with the existing tagged object on the wire."
+  })
+
+export type ActionNoticeText = typeof ActionNoticeText.Type
+
+export declare namespace ActionNoticeText {
+  /**
+   * The existing tagged object decoded at the transport boundary.
+   *
+   * @category models
+   */
+  export type Encoded = ActionNotice.Encoded
+}
+
+/**
+ * A notice omitted from the wire is empty in the model. Historical records keep their saved label.
+ *
+ * @category models
+ */
+export const actionNoticeField = ActionNoticeText.pipe(
+  S.annotateKey({ description: "The action label's message case and parameters, absent on older decisions" }),
+  emptyWhenLeftOut({ empty: noActionNotice, isEmpty: Str.isEmpty })
 )

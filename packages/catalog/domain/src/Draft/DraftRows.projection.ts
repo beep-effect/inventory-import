@@ -62,6 +62,7 @@ import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow } from "../Review/Review.rules.ts"
+import { ActionNoticeText } from "../Review/values/ActionNotice.value.ts"
 import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
 import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { Part } from "../Review/values/Part.value.ts"
@@ -471,6 +472,8 @@ const standingAt: {
     ).standing
 )
 
+const noticeFromEvent = S.encodeOption(ActionNoticeText)
+
 /** The facts one input adds, read from its event; `before` is what the import held before it. */
 const factsOf: {
   (before: ReadonlyArray<DraftFact>): (input: DraftRowsInput) => ReadonlyArray<DraftFact>
@@ -502,7 +505,7 @@ const factsOf: {
         act: event.change,
         step: event.step,
         label: event.label,
-        notice: event.notice,
+        notice: noticeFromEvent(event.notice),
         actor: event.actor,
         actorName: event.actorName,
         redoes: O.fromUndefinedOr(event.redoes),
@@ -532,7 +535,7 @@ const factsOf: {
         byName: event.byName,
         madeOn: event.madeOn,
         label: event.label,
-        notice: event.notice,
+        notice: noticeFromEvent(event.notice),
         patch: event.patch,
         rows: event.rows
       })

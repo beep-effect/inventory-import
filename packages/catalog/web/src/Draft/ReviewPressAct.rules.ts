@@ -19,6 +19,7 @@ import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.a
 import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { ActionNoticeText } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { Patch as ModelPatch } from "@inventory/catalog-domain/Review/values/Patch.value"
@@ -71,12 +72,13 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const rowId = yield* S.decodeEffect(RowId)(row)
       const flags = yield* S.encodeEffect(FlagsText)(toServerDecision(decision))
+      const noticeText = yield* Effect.transposeOption(O.map(notice, S.decodeEffect(ActionNoticeText)))
       const command = yield* DecideRow.Command.makeEffect({
         importId: input.importId,
         row: rowId,
         step,
         label,
-        ...R.getSomes({ notice }),
+        ...R.getSomes({ notice: noticeText }),
         opening: input.opening,
         madeOn: input.madeOn,
         sawGroup: input.sawGroup,
@@ -97,11 +99,12 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, ({ patch }) => modelPatch(patch)))
       const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, ({ rows }) => rows))
+      const noticeText = yield* Effect.transposeOption(O.map(notice, S.decodeEffect(ActionNoticeText)))
       const command = yield* DecideGroup.Command.makeEffect({
         importId: input.importId,
         step,
         label,
-        ...R.getSomes({ notice }),
+        ...R.getSomes({ notice: noticeText }),
         opening: input.opening,
         madeOn: input.madeOn,
         seen: input.seen,

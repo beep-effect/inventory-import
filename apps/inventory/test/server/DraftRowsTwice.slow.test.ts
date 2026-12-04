@@ -183,7 +183,8 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
           sawUndone: 0,
           flags,
           madeOn: 0,
-          label: `Leave out row ${row}`
+          label: `Leave out row ${row}`,
+          notice: ""
         },
         { headers }
       )
@@ -273,7 +274,8 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
           sawUndone: 0,
           flags,
           madeOn,
-          label: `Decide row ${row}`
+          label: `Decide row ${row}`,
+          notice: ""
         },
         { headers }
       )

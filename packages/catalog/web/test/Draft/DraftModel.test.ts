@@ -28,7 +28,7 @@ import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
-import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
+import { ActionNotice, ActionNoticeText } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { catalogModel } from "@inventory/catalog-web/Catalog.runtime"
 import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedReviewAct.rules"
@@ -96,7 +96,8 @@ const press = {
   sawUndone: 0,
   flags: '{"out":true}',
   madeOn: 0,
-  label: "Leave out row 2"
+  label: "Leave out row 2",
+  notice: ""
 }
 const staged = modelWorld({ importId, table, owner: ana, members: [ana, dana] })
 const review = catalogModel.queried((client, _get, atLeast) => client.ImportReview({ importId }, { atLeast }), {
@@ -288,7 +289,8 @@ it.effect(
     const firstTab = yield* world.memberAs(ana)
     const other = yield* world.memberAs(dana)
     const notice = ActionNotice.cases.ActionChanged.make({})
-    yield* firstTab.DecideRow({ ...press, notice }, { commandId: firstId }).pipe(Effect.orDie)
+    const noticeText = yield* S.decodeEffect(ActionNoticeText)(notice).pipe(Effect.orDie)
+    yield* firstTab.DecideRow({ ...press, notice: noticeText }, { commandId: firstId }).pipe(Effect.orDie)
     yield* world.drain
 
     const client = yield* world.memberAs(ana)
@@ -324,7 +326,7 @@ it.effect(
       direction: "Redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     assertTrue(S.is(DecideRow.Command)(redo.command))
-    expect(redo.command).toMatchObject({ redoes: 1, flags: press.flags, sawUndone: 1, notice })
+    expect(redo.command).toMatchObject({ redoes: 1, flags: press.flags, sawUndone: 1, notice: noticeText })
     expect(redo.command).not.toMatchObject({ step: press.step })
     yield* sendQueuedReviewAct({ client, act: redo }).pipe(Effect.orDie)
     yield* world.drain
@@ -388,12 +390,14 @@ it.effect(
       patch: '[{"kind":"LeaveOut"}]',
       rows: '[["row-2"]]',
       count: 1,
-      label: "Historical group text"
+      label: "Historical group text",
+      notice: ""
     }
     yield* client.DecideGroup(group).pipe(Effect.orDie)
     yield* world.drain
     const notice = ActionNotice.cases.ActionPutBack.make({})
-    const newer = { ...group, step: "group-2", seen: 1, patch: '[{"kind":"PutBack"}]', notice }
+    const noticeText = yield* S.decodeEffect(ActionNoticeText)(notice).pipe(Effect.orDie)
+    const newer = { ...group, step: "group-2", seen: 1, patch: '[{"kind":"PutBack"}]', notice: noticeText }
     yield* client.DecideGroup(newer).pipe(Effect.orDie)
     yield* world.drain
     const page = yield* client.MySteps({ importId }).pipe(Effect.orDie)
@@ -445,7 +449,7 @@ it.effect(
       patch: newer.patch,
       rows: newer.rows,
       count: newer.count,
-      notice
+      notice: noticeText
     })
     expect(redo.command).not.toMatchObject({ step: newer.step })
     yield* sendQueuedReviewAct({ client, act: redo }).pipe(Effect.orDie)
@@ -478,7 +482,8 @@ it.effect(
         patch: '[{"kind":"LeaveOut"}]',
         rows: '[["row-2"]]',
         count: 1,
-        label: "Leave out group"
+        label: "Leave out group",
+        notice: ""
       })
       .pipe(Effect.orDie)
     yield* world.drain

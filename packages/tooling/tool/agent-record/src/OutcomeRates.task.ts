@@ -1,0 +1,144 @@
+/**
+ * Count merge outcomes against the recorded model and effort of one evidenced Claude Code session.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { RepositoryName, TextSetting } from "@beep/agent-record-model/Common"
+import { EvidenceKind, LinkTarget } from "@beep/agent-record-model/Link"
+import type { CheckRun } from "@beep/agent-record-model/Outcome"
+import { CommitId, Conclusion } from "@beep/agent-record-model/Outcome"
+
+import type { ViewStopped } from "./AgentRecordTool.errors.ts"
+import { TransferStopped } from "./AgentRecordTool.errors.ts"
+import { coverageLine, mergeLinkEvidence } from "./MergeLinks.task.ts"
+import { mainChecks, runOutcomeReader } from "./Outcomes.task.ts"
+import { $AgentRecordId } from "./internal/identity.ts"
+
+const $I = $AgentRecordId.create("OutcomeRates")
+
+class ReworkReading extends S.Opaque<ReworkReading, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository: RepositoryName.pipe(S.annotateKey({ description: "The enrolled repository analyzed" })),
+    merge: CommitId.pipe(S.annotateKey({ description: "The first-parent commit analyzed" })),
+    through: CommitId.pipe(S.annotateKey({ description: "The main tip used to bound the observation" })),
+    mark: S.Literals(["Reworked", "NoReworkObserved", "Unknown"]).pipe(
+      S.annotateKey({ description: "The result of the thirty-day observation" })
+    )
+  }).pipe($I.annoteSchema("ReworkReading", { description: "The summary fields of the rework command's JSON result" }))
+) {}
+
+const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => {
+  if (A.some(checks, (check) => Conclusion.is.Failure(check.conclusion))) return O.some(true)
+  const successful = A.some(checks, (check) => Conclusion.is.Success(check.conclusion))
+  const finished = A.every(
+    checks,
+    (check) => Conclusion.is.Success(check.conclusion) || Conclusion.is.Skipped(check.conclusion)
+  )
+  return successful && finished ? O.some(false) : O.none()
+}
+
+const rate = (marks: ReadonlyArray<O.Option<boolean>>): string => {
+  const judged = A.getSomes(marks)
+  const hits = A.filter(judged, (hit) => hit).length
+  const percent = A.isReadonlyArrayNonEmpty(judged) ? `${((100 * hits) / judged.length).toFixed(1)}%` : "unknown"
+  return `${percent} (${hits} of ${judged.length} judged, ${marks.length - judged.length} unknown)`
+}
+
+const settingLabel = (setting: TextSetting) =>
+  TextSetting.guards.Known(setting)
+    ? S.encodeEffect(S.fromJsonString(S.String))(setting.value)
+    : Effect.succeed("unknown")
+
+/**
+ * Print coverage, then independent rework and red-main rates. Attribution requires a single recorded session with
+ * branch evidence. Unrecorded settings remain unknown.
+ *
+ * @category programs
+ */
+export const outcomeRates = Effect.fn("agents.rates")(function* (
+  input: Parameters<typeof mergeLinkEvidence>[0]
+): Effect.fn.Return<
+  void,
+  TransferStopped | ViewStopped | PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> {
+  const path = yield* Path.Path
+  const { enrolled, tip, sessions, report } = yield* mergeLinkEvidence(input)
+  yield* Console.log(coverageLine(report))
+  const claude = A.groupBy(
+    A.filter(sessions, (session) => session.session.harness === "ClaudeCode"),
+    (session) => session.session.sessionId
+  )
+  const supported = A.flatMap(report.links, (link) =>
+    link.session.harness === "ClaudeCode" &&
+    LinkTarget.guards.Merge(link.target) &&
+    A.some(link.evidence, (item) => EvidenceKind.is.GitFact(item.kind))
+      ? [{ merge: link.target.merge, sessionId: link.session.sessionId }]
+      : []
+  )
+  const attributed = A.flatMap(R.values(A.groupBy(supported, (link) => link.merge)), (links) => {
+    if (links.length !== 1) return []
+    const { merge, sessionId } = A.headNonEmpty(links)
+    return O.match(R.get(claude, sessionId), {
+      onNone: () => [],
+      onSome: (witnesses) => (witnesses.length === 1 ? [{ merge, settings: A.headNonEmpty(witnesses).settings }] : [])
+    })
+  })
+  yield* Console.log(
+    `Attribution: ${attributed.length} commits have one Claude Code session with Git evidence; ${report.total - attributed.length} have no unique attribution.`
+  )
+  const readChecks = mainChecks(enrolled)
+  const readings: Array<{
+    readonly cohort: string
+    readonly rework: O.Option<boolean>
+    readonly red: O.Option<boolean>
+  }> = []
+  for (const { merge, settings } of attributed) {
+    const raw = yield* runOutcomeReader({
+      program: "beep-cli",
+      cwd: path.resolve("."),
+      args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
+    }).pipe(Effect.option)
+    let rework = O.none<boolean>()
+    if (O.isSome(raw)) {
+      const result = yield* S.decodeEffect(S.fromJsonString(ReworkReading))(raw.value)
+      if (result.repository !== enrolled.repository || result.merge !== merge || result.through !== tip)
+        return yield* TransferStopped.make({
+          reason: "Rework evidence does not match the pinned main history. Retry the report."
+        })
+      if (result.mark !== "Unknown") rework = O.some(result.mark === "Reworked")
+    }
+    const checks = yield* readChecks(merge)
+    const model = yield* settingLabel(settings.modelAnswered)
+    const effort = yield* settingLabel(settings.effort)
+    readings.push({
+      cohort: `Model ${model} · effort ${effort}`,
+      rework,
+      red: redMain(checks)
+    })
+  }
+  const cohorts = A.groupBy(readings, (item) => item.cohort)
+  const entries = R.toEntries(cohorts)
+  for (const [cohort, rows] of A.sort(
+    entries,
+    Order.mapInput(Order.String, (entry: (typeof entries)[number]) => entry[0])
+  )) {
+    yield* Console.log(
+      `${cohort}: rework ${rate(A.map(rows, (row) => row.rework))} · red main ${rate(A.map(rows, (row) => row.red))}`
+    )
+  }
+  if (A.isReadonlyArrayEmpty(readings)) yield* Console.log("No attributed merges. Both rates are unknown (0 judged).")
+})

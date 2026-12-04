@@ -213,7 +213,8 @@ describe("a model column match", () => {
         sawUndone: 0,
         flags: '{"accepted":["sku"]}',
         madeOn: 1,
-        label: "Accept SKU"
+        label: "Accept SKU",
+        notice: ""
       })
       yield* world.drain
       yield* settle

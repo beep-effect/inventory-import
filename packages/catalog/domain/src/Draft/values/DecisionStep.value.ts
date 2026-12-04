@@ -6,17 +6,18 @@
 
 import * as S from "effect/Schema"
 
-import { ActionNotice, actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
+import type { ActionNotice } from "../../Review/values/ActionNotice.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
+import { recordedNoticeField } from "./DraftFact.value.ts"
 
 const fields = {
   step: Step.annotateKey({ description: "The step in which the decision was made" }),
   label: Label.annotateKey({ description: "The label recorded with the decision" }),
-  notice: actionNoticeField,
+  notice: recordedNoticeField,
   change: Change.annotateKey({ description: "The change that recorded the decision" }),
   inForce: S.Boolean.annotateKey({ description: "Whether the row or group still holds this decision" }),
   undone: S.Boolean.annotateKey({ description: "Whether the actor took back this decision" }),

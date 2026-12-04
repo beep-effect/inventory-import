@@ -42,3 +42,10 @@ These rules win over the upstream skill (`explorations/traits/decisions/`):
 - **A failed check is not a clean one.** If the server did not start (no `node_modules` in a new worktree before
   `bun install`, no 1Password session, no network), say "traits not checked" in the hand-back; never write that the
   files passed.
+
+## Publication and CI triage
+
+Apply [ci-claims-match-evidence](../../traits/ci-claims-match-evidence.md) when writing the PR body or handoff.
+Use the head, base and tree from the [publication receipt](../../../docs/publication.md). For a red hosted job,
+name the run and its tested base. State which task ran locally, which task came from cache, and which proof came
+from the provider. A branch-only run cannot settle a failure on the proposed merge.

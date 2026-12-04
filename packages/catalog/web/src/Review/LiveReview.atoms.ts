@@ -48,7 +48,7 @@ import { restored } from "@inventory/review/Draft/DraftStart.rules"
 import type { Act as ReviewAct } from "@inventory/review/Draft/values/Act.value"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.value"
-import { HistoryStep, decodeActionNotice } from "@inventory/review/Draft/values/HistoryStep.value"
+import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 
@@ -67,7 +67,7 @@ import {
   reviewQueueKey,
   saveReviewQueue
 } from "../Draft/ReviewActStorage.rules.ts"
-import { queueHistoryPress, readReviewHistory } from "../Draft/ReviewHistoryAct.rules.ts"
+import { queueHistoryPress, readReviewHistory, reviewNoticeFromText } from "../Draft/ReviewHistoryAct.rules.ts"
 import { queuePressOnReview } from "../Draft/ReviewPressAct.rules.ts"
 import { QueuedActRefused, attemptQueuedReviewAct } from "../Draft/SendQueuedReviewAct.rules.ts"
 import { staysAfterUndoFor } from "../Draft/UndoStays.rules.ts"
@@ -555,7 +555,7 @@ const runQueue = apiRuntime.fn<Input>()(
                   row: command.row,
                   step: commandId,
                   label: command.label,
-                  notice: decodeActionNotice(command.notice),
+                  notice: reviewNoticeFromText(command.notice),
                   decision: shown.value
                 })
               })

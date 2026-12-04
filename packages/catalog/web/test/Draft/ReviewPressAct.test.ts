@@ -16,7 +16,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
+import { ActionNotice, noActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
+import { reviewNoticeFromText } from "@inventory/catalog-web/Draft/ReviewHistoryAct.rules"
 import { queueReviewPress } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
@@ -72,7 +73,9 @@ it.effect(
       const restored = yield* S.decodeEffect(codec)(kept)
       expect(restored).toEqual(queued)
       assertTrue(S.is(DecideRow.Command)(restored.command))
-      expect(decodeActionNotice(restored.command.notice)).toEqual(O.some(notice))
+      expect(reviewNoticeFromText(restored.command.notice)).toEqual(O.some(notice))
+      const wire = yield* S.encodeEffect(DecideRow.Command)(restored.command)
+      expect(wire.notice).toEqual(notice)
     }
   })
 )
@@ -97,6 +100,11 @@ it.effect(
     })
     const queued = yield* queueReviewPress({ ...at, press })
     expect(queued.commandId).toBe(at.commandId)
+    assertTrue(S.is(DecideRow.Command)(queued.command))
+    const wire = yield* S.encodeEffect(DecideRow.Command)(queued.command)
+    expect(wire).not.toHaveProperty("notice")
+    const legacy = yield* S.decodeEffect(DecideRow.Command)(wire)
+    expect(legacy.notice).toBe(noActionNotice)
     expect(queued.command).toEqual(
       DecideRow.Command.make({
         importId: at.importId,

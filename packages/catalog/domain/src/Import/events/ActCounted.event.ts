@@ -12,7 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
-import { ActionNotice, actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
+import { ActionNoticeText, actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
 import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
@@ -65,7 +65,7 @@ export declare namespace Event {
     readonly step: string
     readonly row: string
     readonly label: string
-    readonly notice?: ActionNotice.Encoded
+    readonly notice?: ActionNoticeText.Encoded
     readonly holds: number
     readonly by: string
     readonly actor: string

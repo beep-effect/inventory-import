@@ -482,7 +482,8 @@ it.effect(
           sawUndone: 0,
           flags: row.flags,
           madeOn: 0,
-          label: row.label
+          label: row.label,
+          notice: ""
         })
         .pipe(Effect.orDie)
     const accepted = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
