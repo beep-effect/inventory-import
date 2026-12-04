@@ -7,6 +7,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { readerWording } from "@inventory/client/Reader.atoms"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +20,7 @@ import {
 } from "@inventory/ui/components/alert-dialog"
 
 import { confirmSignOut, signOutConfirmation } from "./Shell.atoms.ts"
+import { SignOutCopy, signOutBook } from "./SignOut.catalog.ts"
 
 /**
  * Shows the exact counts and lets the person keep working by staying signed in.
@@ -28,12 +30,14 @@ import { confirmSignOut, signOutConfirmation } from "./Shell.atoms.ts"
 export function SignOutConfirmation() {
   const pending = useAtomValue(signOutConfirmation)
   const confirm = useAtomSet(confirmSignOut)
+  const say = useAtomValue(readerWording).say(signOutBook)
+  const { Decisions, Files, Leave, Stay, Title } = SignOutCopy.cases
   if (O.isNone(pending)) return null
   const { decisions, files } = pending.value.unsent
   const counts = A.join(
     A.getSomes([
-      files > 0 ? O.some(`${files} ${files === 1 ? "file" : "files"} not uploaded`) : O.none(),
-      decisions > 0 ? O.some(`${decisions} ${decisions === 1 ? "decision" : "decisions"} not saved`) : O.none()
+      files > 0 ? O.some(say(Files.make({ count: files }))) : O.none(),
+      decisions > 0 ? O.some(say(Decisions.make({ count: decisions }))) : O.none()
     ]),
     ", "
   )
@@ -46,18 +50,18 @@ export function SignOutConfirmation() {
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Sign out and discard unsaved work?</AlertDialogTitle>
+          <AlertDialogTitle>{say(Title.make({}))}</AlertDialogTitle>
           <AlertDialogDescription>{counts}.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Stay signed in</AlertDialogCancel>
+          <AlertDialogCancel>{say(Stay.make({}))}</AlertDialogCancel>
           <AlertDialogAction
             onClick={(event) => {
               event.preventDefault()
               confirm(true)
             }}
           >
-            Sign out
+            {say(Leave.make({}))}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

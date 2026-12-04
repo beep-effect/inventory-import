@@ -647,7 +647,8 @@ describe("the workspace", () => {
       React.createElement(RegistryContext, { value: t.registry }, React.createElement(Probe))
     )
     const drawn = MutableRef.get(seen)
-    return React.isValidElement<{ readonly children?: React.ReactNode }>(drawn) && drawn.props.children === "WORKSPACE"
+    return React.isValidElement<{ readonly children?: React.ReactNode }>(drawn) &&
+      A.contains(React.Children.toArray(drawn.props.children), "WORKSPACE")
       ? O.some(O.fromNullOr(drawn.key))
       : O.none()
   })

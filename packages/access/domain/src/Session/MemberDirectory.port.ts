@@ -113,7 +113,7 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
         return A.map(of(state, user), (row) =>
           OrganizationChoice.make({
             id: row.member.organizationId,
-            memberId: row.member.id,
+            memberId: O.some(row.member.id),
             name: row.member.organizationName
           })
         )

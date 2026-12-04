@@ -84,8 +84,8 @@ it.layer(Logger.layer([keeping]))("a step of the grid's that is refused", (it) =
         [{ variant: "error", message: cut }]
       ])
       expect(logged.mock.calls).toStrictEqual([
-        ["WARN", copied, "GridActionFailed"],
-        ["WARN", cut, "GridActionFailed"]
+        ["WARN", copied, "@inventory/ui/GridActionFailed"],
+        ["WARN", cut, "@inventory/ui/GridActionFailed"]
       ])
     })
   )
@@ -132,7 +132,9 @@ it.layer(Logger.layer([keeping]))("a step of the grid's that is refused", (it) =
       )
       expect(thrown).toStrictEqual(Result.fail("The row was not added. Try again."))
       expect(failed).toStrictEqual(Result.fail("That name is taken."))
-      expect(logged.mock.calls).toStrictEqual([["WARN", "The row was not added. Try again.", "GridActionFailed"]])
+      expect(logged.mock.calls).toStrictEqual([
+        ["WARN", "The row was not added. Try again.", "@inventory/ui/GridActionFailed"]
+      ])
     })
   )
 })

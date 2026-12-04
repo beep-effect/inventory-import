@@ -221,8 +221,16 @@ export const openPage = (input: {
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false, signUp: "Closed" })
 const organizations = [
-  OrganizationChoice.make({ id: OrganizationId.make("org_prairie"), name: DisplayName.make("Prairie") }),
-  OrganizationChoice.make({ id: OrganizationId.make("org_northline"), name: DisplayName.make("Northline") })
+  OrganizationChoice.make({
+    memberId: O.none(),
+    id: OrganizationId.make("org_prairie"),
+    name: DisplayName.make("Prairie")
+  }),
+  OrganizationChoice.make({
+    memberId: O.none(),
+    id: OrganizationId.make("org_northline"),
+    name: DisplayName.make("Northline")
+  })
 ]
 /** A session answer as the server writes it, through the contract's own schema. */
 const sessionJson = (state: SessionState): string =>
@@ -274,7 +282,7 @@ export const signedInAs = ({
         organizationId: OrganizationId.make(`org_${organizationName[organization]}`),
         organizationName: DisplayName.make(organizationName[organization])
       }),
-      organizations: memberships ?? organizations,
+      organizations: memberships === undefined ? organizations : memberships,
       features
     })
   )

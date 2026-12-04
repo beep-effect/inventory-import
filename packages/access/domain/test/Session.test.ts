@@ -118,8 +118,8 @@ layer(accessMemory(orderedSeed))("memberships with different join times", (it) =
     "defaults to the earliest membership, honors an explicit choice and preserves the account offer",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<typeof actorOf>>, MemberDirectory> {
       const choices = [
-        { id: "org_northline", name: "Sample Supply Co. (test)" },
-        { id: "org_prairie", name: "Example Works (test)" }
+        { id: "org_northline", memberId: O.some(firstMembership.member.id), name: "Sample Supply Co. (test)" },
+        { id: "org_prairie", memberId: O.some(dana.member.id), name: "Example Works (test)" }
       ]
       const defaultUser = O.some(signedIn(danaAccount))
       const selectedUser = O.some(signedIn({ ...danaAccount, active: dana.member.organizationId }))

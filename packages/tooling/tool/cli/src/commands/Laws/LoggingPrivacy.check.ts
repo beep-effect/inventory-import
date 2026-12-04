@@ -130,11 +130,11 @@ const declaredError =
   }
 
 /** A string literal or template, or a named message with a string declaration in this file. */
-const textMessage = (tree: ReadonlyArray<Node>, argument: Node): boolean => {
+const textMessage = ({ tree, argument }: { readonly tree: ReadonlyArray<Node>; readonly argument: Node }): boolean => {
   const message = bare(argument)
   if (!isNode(message)) return false
   if (message.type === "TemplateLiteral" || O.isSome(stringValueOf(message))) return true
-  if (message.type !== "Identifier") return false
+  if (!typeIs(message, ["Identifier"])) return false
   const name = nameOf(message)
   return A.some(tree, (node) => {
     if (node.start >= message.start) return false
@@ -156,7 +156,7 @@ const payloadOffsets = (tree: ReadonlyArray<Node>): ReadonlyArray<number> => {
   return A.flatMap(calls, (node) => {
     const args = nodes(node["arguments"])
     const spread = A.some(args, (argument) => argument.type === "SpreadElement")
-    const needsMessage = !O.exists(A.head(args), (argument) => textMessage(tree, argument))
+    const needsMessage = !O.exists(A.head(args), (argument) => textMessage({ tree, argument }))
     const unsafe = A.some(
       A.drop(args, 1),
       (argument) =>

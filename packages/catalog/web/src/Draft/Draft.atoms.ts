@@ -71,6 +71,6 @@ export const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAl
  * One tab's current command queue, including decisions storage refused to keep.
  * @category constructors
  */
-export const tabQueue = perKey((_key: string) =>
+export const tabQueueOf = perKey((_key: string) =>
   Atom.make<O.Option<ReadonlyArray<ReviewActEntry>>>(O.none()).pipe(Atom.keepAlive)
 )

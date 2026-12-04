@@ -14,7 +14,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { sharedStorage } from "@beep/browser/Storage.browser"
 
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
-import { entriesToSend, tabQueue, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
+import { entriesToSend, tabQueueOf, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"
 import { pendingReviewActs, screenParts } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { storedFromText, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import { uploadInProgress } from "@inventory/catalog-web/Upload/UploadProgress.atoms"
@@ -29,7 +29,7 @@ const scopesOf = ({ actor, organizations }: SessionView): ReadonlyArray<Progress
       ...A.map(A.fromOption(actor), ({ id, organizationId }) => ({ memberId: id, organizationId, screen: "" })),
       ...A.getSomes(
         A.map(organizations, ({ id, memberId }) =>
-          O.map(O.fromUndefinedOr(memberId), (member) => ({ memberId: member, organizationId: id, screen: "" }))
+          O.map(memberId, (member) => ({ memberId: member, organizationId: id, screen: "" }))
         )
       )
     ],
@@ -78,10 +78,9 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
   const files = A.countBy(uploads, (key) => O.contains(activeUpload, key) || A.some(heldFiles, (held) => held === key))
   const commands = A.flatMap(keys, (key) =>
     O.exists(screenParts(key), ([kind, , entry]) => kind === "import" && entry === "acts")
-      ? O.match(registry.get(tabQueue(key)), {
-          onNone: () => O.match(sharedStorage.read(key), { onNone: () => [], onSome: pendingReviewActs }),
-          onSome: (queue) => queue
-        })
+      ? A.flatten(
+          A.fromOption(O.orElse(registry.get(tabQueueOf(key)), () => O.map(sharedStorage.read(key), pendingReviewActs)))
+        )
       : []
   )
   const waiting = A.reduce(

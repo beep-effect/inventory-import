@@ -55,7 +55,7 @@ import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
-import { tabQueue } from "../Draft/Draft.atoms.ts"
+import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
@@ -128,7 +128,7 @@ const queueKey = perKey((id: ImportId) =>
 const keptQueue = perKey((id: ImportId) =>
   Atom.readable((get) =>
     O.match(
-      O.flatMap(get(queueKey(id)), (key) => get(tabQueue(key))),
+      O.flatMap(get(queueKey(id)), (key) => get(tabQueueOf(key))),
       { onNone: () => empty, onSome: (queue) => queue }
     )
   )
@@ -136,7 +136,7 @@ const keptQueue = perKey((id: ImportId) =>
 
 /** The queue must be loaded under this member's tab before it can accept a press. */
 export const liveReviewReadyOf = perKey((id: ImportId) =>
-  Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueue(key)))))
+  Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueueOf(key)))))
 )
 
 /** A pending or refused act must be settled before the displayed review can be confirmed. */
@@ -384,7 +384,7 @@ const remember = ({
   readonly key: string
   readonly queue: Queue
 }): void => {
-  registry.set(tabQueue(key), O.some(queue))
+  registry.set(tabQueueOf(key), O.some(queue))
   rememberReviewWaiting({ registry, key, waiting: A.isReadonlyArrayNonEmpty(queue) })
 }
 
@@ -407,7 +407,7 @@ const setEntry = ({ queue, entry }: { readonly queue: Queue; readonly entry: Rev
   A.map(queue, (current) => (current.act.commandId === entry.act.commandId ? entry : current))
 
 const queueIn = ({ registry, key }: { readonly registry: Registry; readonly key: string }): Queue =>
-  O.match(registry.get(tabQueue(key)), { onNone: () => empty, onSome: (queue) => queue })
+  O.match(registry.get(tabQueueOf(key)), { onNone: () => empty, onSome: (queue) => queue })
 
 const takeUp = Effect.fnUntraced(function* ({
   key,
@@ -500,7 +500,7 @@ const runQueue = apiRuntime.fn<Input>()(
       if (!stillHere()) return
       yield* lock.withPermit(
         Effect.gen(function* () {
-          if (O.isSome(registry.get(tabQueue(key)))) return
+          if (O.isSome(registry.get(tabQueueOf(key)))) return
           const stored = yield* restoreReviewQueue({ key, storage: queueStorage })
           remember({ registry, key, queue: O.match(stored, { onNone: () => empty, onSome: resumeActs }) })
           yield* takeUp({ key, tab: input.tab, registry, stillHere })
@@ -624,7 +624,7 @@ const runQueue = apiRuntime.fn<Input>()(
         const next = yield* lock.withPermit(
           Effect.gen(function* () {
             const next = yield* claimReviewAct({ key, queue: queueIn({ registry, key }), storage: queueStorage })
-            O.map(next, ({ queue }) => registry.set(tabQueue(key), O.some(queue)))
+            O.map(next, ({ queue }) => registry.set(tabQueueOf(key), O.some(queue)))
             return next
           })
         )

@@ -176,7 +176,9 @@ const dana = Ready.make({
     organizationId,
     organizationName: DisplayName.make("prairie")
   }),
-  organizations: [OrganizationChoice.make({ id: organizationId, name: DisplayName.make("Prairie") })]
+  organizations: [
+    OrganizationChoice.make({ id: organizationId, memberId: O.none(), name: DisplayName.make("Prairie") })
+  ]
 })
 const nobody = SignedOut.make({ features })
 const inNoOrganization = NoOrganization.make({ email, organizations: [], features })

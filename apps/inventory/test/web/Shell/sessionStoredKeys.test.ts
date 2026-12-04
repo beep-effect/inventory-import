@@ -22,7 +22,12 @@ import { vi } from "vitest"
 
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { StoredReviewQueue } from "@inventory/catalog-web/Draft/values/StoredReviewQueue.value"
+import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
@@ -260,29 +265,26 @@ it.live(
     const waiting = progressKey({ ...own, screen: `import:${importId}:waiting:tab-one` })
     const dismissal = progressKey({ ...own, screen: `import:${importId}:takenBack` })
     const notices = progressKey({ ...own, screen: "notices:tab-one" })
-    const encoded = yield* S.encodeEffect(S.fromJsonString(S.Unknown))([
-      {
-        state: "sent",
-        act: {
-          commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
-          command: {
-            _tag: "DecideRow",
-            importId,
-            row: "row-2",
-            step: "one-row",
-            sawGroup: 0,
-            covered: false,
-            asItReads: false,
-            opening: 1,
-            saw: 3,
-            sawUndone: 0,
-            flags: '{"stored":"replace","edits":{"name":"synthetic edit"}}',
-            madeOn: 2,
-            label: "Replace"
-          }
-        }
-      }
-    ]).pipe(Effect.orDie)
+    const entry = ActSent.make({
+      act: QueuedReviewAct.make({
+        commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+        command: DecideRow.Command.make({
+          importId,
+          row: RowId.make("row-2"),
+          step: "one-row",
+          sawGroup: 0,
+          covered: false,
+          asItReads: false,
+          opening: 1,
+          saw: 3,
+          sawUndone: 0,
+          flags: '{"edits":{"name":"synthetic edit"},"stored":"Replace"}',
+          madeOn: 2,
+          label: "Replace"
+        })
+      })
+    })
+    const encoded = yield* S.encodeEffect(S.fromJsonString(StoredReviewQueue))(O.some([entry])).pipe(Effect.orDie)
     const kept = {
       [upload]: "synthetic upload",
       [queue]: encoded,
@@ -303,7 +305,7 @@ it.live(
         memberships: [
           OrganizationChoice.make({
             id: OrganizationId.make(second.organizationId),
-            memberId: MemberId.make(second.memberId),
+            memberId: O.some(MemberId.make(second.memberId)),
             name: DisplayName.make("Northline")
           })
         ]

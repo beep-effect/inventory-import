@@ -6,7 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -79,7 +79,7 @@ const askBeforeSignOut = Effect.fnUntraced(function* (input: {
   const { countUnsentProgress: read, forgetSignOutProgress } = progress.value
   const unsent = yield* read({ session: view, registry: input.get.registry })
   const run = (view: SessionView) => input.run(forgetSignOutProgress(view))
-  if (!Equal.equals(view.email, input.get.registry.get(sessionView).email)) return
+  if (!Eq.equals(view.email, input.get.registry.get(sessionView).email)) return
   if (unsent.files > 0 || unsent.decisions > 0) {
     input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, read, run }))
     return
@@ -99,9 +99,9 @@ export const confirmSignOut = Atom.fn(
     if (!confirmed || O.isNone(pending)) return
     const { account, read, run, unsent } = pending.value
     const view = get(sessionView)
-    if (!Equal.equals(account, view.email)) return
+    if (!Eq.equals(account, view.email)) return
     const now = yield* read({ session: view, registry: get.registry })
-    if (!Equal.equals(account, get.registry.get(sessionView).email)) return
+    if (!Eq.equals(account, get.registry.get(sessionView).email)) return
     if (now.files > unsent.files || now.decisions > unsent.decisions) {
       get.set(signOutConfirmation, O.some({ account, read, run, unsent: now }))
       return

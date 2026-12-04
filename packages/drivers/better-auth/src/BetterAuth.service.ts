@@ -226,7 +226,21 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               "http.request.method": request.method
             } as const
             yield* Span.note(asked)
-            const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("Handle") })
+            const response = yield* Effect.tryPromise({
+              try: () => auth.handler(request),
+              catch: failedAt("Handle")
+            }).pipe(
+              Effect.catchTag("BetterAuthError", (failure) =>
+                auth.options.onAPIError?.throw === true
+                  ? Effect.as(
+                      Effect.logError("Better Auth could not answer an /api/auth request").pipe(
+                        Effect.annotateLogs("error.type", "BetterAuthError")
+                      ),
+                      new Response(null, { status: 500, statusText: "Internal Server Error" })
+                    )
+                  : Effect.fail(failure)
+              )
+            )
             const answered = { "http.response.status_code": response.status } as const
             yield* Span.note(answered)
             // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an

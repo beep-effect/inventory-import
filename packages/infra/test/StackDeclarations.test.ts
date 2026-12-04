@@ -28,7 +28,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
 import * as Alchemy from "alchemy"
-import { formatPlanLines, LoggingCli } from "alchemy/Cli/LoggingCli"
+import { LoggingCli, formatPlanLines } from "alchemy/Cli/LoggingCli"
 import * as Output from "alchemy/Output"
 import * as Plan from "alchemy/Plan"
 import type { ProviderService } from "alchemy/Provider"
@@ -710,7 +710,11 @@ layer(
       expect(detailed).toContain("ben@example.test")
       const renderer = LoggingCli.pipe(
         Layer.provide(
-          Layer.mergeAll(Path.layer, Layer.mock(FileSystem.FileSystem, {}), Layer.mock(Terminal.Terminal, {}))
+          Layer.mergeAll(
+            Path.layer,
+            FileSystem.layerNoop({}),
+            Layer.mock(Terminal.Terminal, { "~effect/Terminal": "~effect/Terminal" })
+          )
         )
       )
       yield* Effect.scoped(
@@ -729,7 +733,8 @@ layer(
           yield* session.done("failure")
         })
       )
-      const applyOutput = A.join(yield* TestConsole.logLines, "\n")
+      const lines = yield* TestConsole.logLines
+      const applyOutput = A.join(A.filter(lines, Str.isString), "\n")
       expect(applyOutput).toContain("Access rejected ben@example.test")
       expect(applyOutput).toContain("1 failed")
     })

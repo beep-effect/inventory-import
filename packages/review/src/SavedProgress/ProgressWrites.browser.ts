@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -33,8 +33,7 @@ export const startProgressWrites = (): void => {
  * Whether this page still owns its generation of browser progress.
  * @category predicates
  */
-export const canWriteProgress = (): boolean =>
-  !retired && Equal.equals(pageGeneration, sharedStorage.read(generationKey))
+export const canWriteProgress = (): boolean => !retired && Eq.equals(pageGeneration, sharedStorage.read(generationKey))
 
 /**
  * Retires progress writes in this page and its peers before erasing the departing account's data.
