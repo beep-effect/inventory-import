@@ -176,7 +176,7 @@ export function ReviewBody(props: ReviewBodyProps) {
   const c = ReviewScreen.cases
   const notImportedColumn = (column: { readonly label: string; readonly filled: number }) =>
     say(c.UnusedColumn.make({ label: column.label, count: column.filled }))
-  const modeled = useAtomValue(modelBackedOf(view.id)) || O.isSome(view.press)
+  const modeled = useAtomValue(modelBackedOf(view.id)) || !view.legacyReview
   const [local, setLocal] = useAtom(reviewLocalOf(view.id))
   const happened = useAtomSet(draftEventsOf(view.id))
   const saveHeld = useAtomSet(saveReviewCsv, { mode: "promise" })
