@@ -404,7 +404,7 @@ const DerivedTable = <Row,>(props: {
         onSome: (key) => O.getOrElse(key.direction, () => "Asc" as const)
       }
     )
-  const filtered = O.isSome(query.where) || Str.isNonEmpty(query.search)
+  const filtered = O.isSome(query.where) || Str.isNonEmpty(query.search) || A.isReadonlyArrayNonEmpty(query.within)
   const place = (slot: Slot<Row> & { readonly offset: number }) => ({
     id: slot.id,
     width: slot.width,
@@ -559,7 +559,7 @@ const DerivedTable = <Row,>(props: {
       <NoMatch
         noneMatch={binding.words.noneMatch}
         search={query.search}
-        filtered={O.isSome(query.where)}
+        filtered={O.isSome(query.where) || A.isReadonlyArrayNonEmpty(query.within)}
         onClear={() => setQuery(setSearch(query, ""))}
       />
     )

@@ -9,6 +9,7 @@ import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
@@ -24,6 +25,7 @@ import type { SortMenuKey } from "./primitives/DataTableSortMenu.component.tsx"
 import { DataTableSortMenu } from "./primitives/DataTableSortMenu.component.tsx"
 import { FilterMenuScope } from "./primitives/FilterMenu.atoms.ts"
 import { operatorWord } from "./primitives/QueryWords.data.ts"
+import { relativeWords } from "./primitives/RelativeWords.data.ts"
 import { ConditionKind } from "./table/Condition.ts"
 import { Facet } from "./table/Facet.ts"
 import { FilterMenuRow } from "./table/FilterMenu.ts"
@@ -42,9 +44,14 @@ import {
   orderShown,
   rangeChosen,
   setDays,
+  setWithin,
   setOrderBy,
-  setRange
+  setRange,
+  withinChosen
 } from "./table/QueryEdit.rules.ts"
+import { RelativeRange } from "./table/RelativeRange.ts"
+
+const isRange = S.is(RelativeRange)
 
 const columnNamed = (table: MenuBinding, name: string): O.Option<MenuColumn> =>
   A.findFirst(table.columns, (column) => column.property.name === name)
@@ -262,10 +269,11 @@ const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: Me
       title={props.column.label}
       multiple
       value={O.map(daysChosen(query, property), (days) => ({ from: String(days.from), to: O.map(days.to, String) }))}
+      // Days picked replace a quick choice, and Clear clears both.
       onChange={(days) =>
         setQuery(
           setDays(
-            query,
+            setWithin(query, property, O.none()),
             property,
             O.flatMap(days, (chosen) =>
               O.map(operand(props.column, chosen.from), (from) => ({
@@ -276,6 +284,12 @@ const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: Me
           )
         )
       }
+      quick={{
+        label: relativeWords.group,
+        options: A.map(RelativeRange.literals, (range) => ({ value: range, label: relativeWords.ranges[range] })),
+        chosen: withinChosen(query, property),
+        onChoose: (range) => setQuery(setWithin(query, property, O.filter(range, isRange)))
+      }}
     />
   )
 }
