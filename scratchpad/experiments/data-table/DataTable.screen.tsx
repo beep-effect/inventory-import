@@ -24,6 +24,7 @@ import type * as Atom from "effect/reactivity/Atom"
 import { ArrowDownUp, CirclePlus, ListFilter, ListTree, Settings2 } from "lucide-react"
 import * as React from "react"
 
+import { skeletonColumns } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import {
   PageHeader,
@@ -35,7 +36,7 @@ import {
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
 
-import { selectedSample, shownRows } from "./DataTable.atoms.ts"
+import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { HeadingMode } from "./DerivedTable.binding.ts"
@@ -884,6 +885,7 @@ export const DataTableScreen = () => {
   const tab = useAtomValue(shownTab)
   const setTab = useAtomSet(shownTab)
   const shown = useAtomValue(shownRows)
+  const todays = useAtomValue(sampleRows)
   const fileName = sampleFileNames[sample]
   const itemsLine = AsyncResult.match(shown, {
     onInitial: () => <PageHeaderLine loading />,
@@ -941,12 +943,22 @@ export const DataTableScreen = () => {
           </div>
         </div>
         {TableTab.match(tab, {
-          Todays: () => (
-            <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-3 sm:-mx-9">
-              <TodaysMenus />
-              <TodaysTable />
-            </div>
-          ),
+          // As the Items page: its skeleton while the rows load and the failure said, never an empty table for either.
+          Todays: () =>
+            AsyncResult.match(todays, {
+              onInitial: () => (
+                <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
+                  <TableSkeleton caption="Items, today's table" columns={skeletonColumns} />
+                </div>
+              ),
+              onFailure: () => readFailed,
+              onSuccess: () => (
+                <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-3 sm:-mx-9">
+                  <TodaysMenus />
+                  <TodaysTable />
+                </div>
+              )
+            }),
           // Each table keyed by its binding: switching tabs makes every menu's state again over that table's query.
           EveryType: () =>
             Result.match(everyTypeBinding, {
