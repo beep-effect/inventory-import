@@ -15,3 +15,14 @@ The first live request exposed an incompatible top-level JSON Schema reference. 
 object-root schema used in the successful run. The source and test TypeScript projects passed their checks.
 The review and block parser suites passed 25 tests. They exercise missing or duplicate verdicts, the excerpt
 boundary, protected warnings, and the guard that prevents model calls in CI.
+
+## Stale queue audit
+
+The three complexity warnings on the step 1 queue are shared by later pull requests. The seven command-line fixtures in
+[DocStale.test.ts](../../../packages/tooling/tool/cli/test/DocStale.test.ts) passed on the landed implementation.
+
+- `historicalBaseline` follows Git history across merge parents and renames. Fixtures cover the second parent, staged and committed renames, and a comment restored to its earlier wording.
+- `readQueue` owns package ledger reads and writes. Fixtures cover explicit review acknowledgments and two simultaneous writers preserving each other's entries.
+- The per-export callback inside `readQueue` compares the saved and current code and block hashes. Fixtures distinguish a body-only change from rewritten documentation and track a type re-export under its written alias.
+
+These are advisory complexity findings. The fixtures establish behavior for those cases. Branch coverage for the three functions was not measured separately. The review found no specific incorrect queue result requiring a change.

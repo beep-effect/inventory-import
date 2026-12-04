@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -15,7 +16,7 @@ import { docGotchas } from "../src/commands/Docs/DocBlock.rules.ts"
 import { validateDocFindings, validateDocVerdicts } from "../src/commands/Docs/DocLoopReview.rules.ts"
 import type { DocReviewTarget } from "../src/commands/Docs/DocLoopReview.schema.ts"
 import { DocFinding } from "../src/commands/Docs/DocLoopReview.schema.ts"
-import { docLoopWorkstation } from "../src/commands/Docs/DocLoopReview.task.ts"
+import { docLoopWorkstation, reviewDocTargets, verifyDocFindings } from "../src/commands/Docs/DocLoopReview.task.ts"
 
 const block: DocReviewTarget = {
   id: "quantity",
@@ -210,6 +211,18 @@ describe("documentation loop verdicts", () => {
         Result.fail(expect.objectContaining({ message: expect.stringContaining("invalid report") }))
       ])
     })
+  )
+
+  it.effect("skips both provider calls when the only review target is a hazard", () =>
+    Effect.gen(function* () {
+      const input = { cwd: ".", targets: [hazard] }
+      const findings = yield* reviewDocTargets(input)
+      expect(findings).toEqual([])
+      expect(yield* verifyDocFindings({ ...input, findings })).toEqual([])
+    }).pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" })),
+      Effect.provide(NodeServices.layer)
+    )
   )
 
   it.effect("refuses model execution in CI before invoking any provider", () =>

@@ -40,6 +40,29 @@ const refusal = (message: string): RepoError => RepoError.make({ path: "docs loo
 const checkLensReport = S.decodeUnknownEffect(DocLensReport, { onExcessProperty: "error", errors: "all" })
 const checkVerdictReport = S.decodeUnknownEffect(DocVerdictReport, { onExcessProperty: "error", errors: "all" })
 
+const evidenceSpan = Effect.fn("DocLoop.evidenceSpan")(function* ({
+  finding,
+  target
+}: {
+  readonly finding: DocFinding
+  readonly target: DocReviewTarget
+}): Effect.fn.Return<Span, RepoError> {
+  const text = target.text
+  const first = Str.indexOf(finding.evidence)(text)
+  if (
+    Str.isEmpty(Str.trim(finding.evidence)) ||
+    O.isNone(first) ||
+    !O.contains(first.value)(Str.lastIndexOf(finding.evidence)(text))
+  ) {
+    return yield* refusal(`Finding "${finding.id}" must quote a unique, nonblank excerpt from "${finding.targetId}".`)
+  }
+  const span: Span = { start: first.value, end: first.value + finding.evidence.length }
+  if (target.kind === "DocBlock" && A.some(docGotchas(text), overlaps(span))) {
+    return yield* refusal(`Finding "${finding.id}" overlaps a protected Gotchas section.`)
+  }
+  return span
+})
+
 /**
  * Accepts a lens report only when all findings point at distinct, editable excerpts of known targets.
  *
@@ -65,19 +88,7 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
     const target = MutableHashMap.get(targetsById, finding.targetId)
     if (O.isNone(target)) return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
     if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
-    const text = target.value.text
-    const first = Str.indexOf(finding.evidence)(text)
-    if (
-      Str.isEmpty(Str.trim(finding.evidence)) ||
-      O.isNone(first) ||
-      !O.contains(first.value)(Str.lastIndexOf(finding.evidence)(text))
-    ) {
-      return yield* refusal(`Finding "${finding.id}" must quote a unique, nonblank excerpt from "${finding.targetId}".`)
-    }
-    const span: Span = { start: first.value, end: first.value + finding.evidence.length }
-    if (target.value.kind === "DocBlock" && A.some(docGotchas(text), overlaps(span))) {
-      return yield* refusal(`Finding "${finding.id}" overlaps a protected Gotchas section.`)
-    }
+    const span = yield* evidenceSpan({ finding, target: target.value })
     const prior = O.getOrElse(MutableHashMap.get(reviewed, finding.targetId), A.empty<Span>)
     if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)
     MutableHashMap.set(reviewed, finding.targetId, A.append(prior, span))
