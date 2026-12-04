@@ -81,7 +81,8 @@ export const categoryReviewTargets = Effect.fn("Docs.categoryReviewTargets")(fun
 > {
   const repo = yield* Repo
   const extractor = yield* DocExtractor
-  const records = A.filter(yield* extractor.fingerprintSources(pkg), (source) => source.reviewCategory)
+  const fingerprints = yield* extractor.fingerprintSources(pkg)
+  const records = A.filter(fingerprints, (source) => source.reviewCategory)
   const blocks = A.flatMap(records, (record) =>
     O.match(record.block, {
       onNone: () => [],

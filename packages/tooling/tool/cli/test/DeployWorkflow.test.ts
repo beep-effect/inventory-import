@@ -240,6 +240,7 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.SIGN_UP",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
           "vars.CLOUDFLARE_ACCOUNT_ID",
+          "vars.DOCS_PUBLIC_HOSTNAME",
           "vars.TELEMETRY_COLLECTOR_URL",
           "vars.TELEMETRY_TRACE_SAMPLING_RATE"
         ],
@@ -588,7 +589,13 @@ layer(here)("the deploy workflow", (it) => {
       expect(each(jobs, (job) => job.env ?? {})).toEqual({
         preview: { ...account, ...password, PREVIEW_ACCESS: "${{ secrets.PREVIEW_ACCESS }}", ...stage },
         cleanup: { ...account, ...stage },
-        staging: { ...account, ...password, SIGN_UP: "${{ secrets.SIGN_UP }}", ...telemetry },
+        staging: {
+          ...account,
+          ...password,
+          SIGN_UP: "${{ secrets.SIGN_UP }}",
+          ...telemetry,
+          DOCS_PUBLIC_HOSTNAME: "${{ vars.DOCS_PUBLIC_HOSTNAME }}"
+        },
         "release-tag": {},
         production: {
           ...account,

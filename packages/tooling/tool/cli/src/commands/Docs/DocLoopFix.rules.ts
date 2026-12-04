@@ -55,7 +55,11 @@ const protectedLine =
   /^\/\/\s*(?:\/|(?:hazard|decision|literal-case):|[@#]|(?:oxlint|eslint|biome|prettier|istanbul|c8|v8)[\s:-])/i
 const gotchasLine = /\*\*Gotchas[^\r\n]*\*\*/i
 const preservedSections = (text: string) => [
-  ...A.map(docGotchas(text), ({ start, end }) => Str.slice(start, end)(text)),
+  // The next tag or closing delimiter contributes its line prefix to the range.
+  // Compare the warning through its last content line, including all internal spacing.
+  ...A.map(docGotchas(text), ({ start, end }) =>
+    Str.replace(/(?:\r?\n[\t ]*\*?[\t ]*)+$/, "")(Str.slice(start, end)(text))
+  ),
   ...A.filter(Str.split("\n")(text), (line) => /^\s*\*?\s*decision:/.test(line))
 ]
 
