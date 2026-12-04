@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
@@ -246,6 +247,9 @@ const allNamesLongestFirst: ReadonlyArray<readonly [ConditionOperator, string]> 
 
 const scalarText = (value: ScalarValue): string => (P.isString(value) ? value : String(value))
 
+// A data type's name with its article, as the refusal says it: "an Integer", "an Array", "a Decimal".
+const aKind = (kind: PropertyTypeKind): string => (/^[AEIOU]/.test(kind) ? `an ${kind}` : `a ${kind}`)
+
 const conditionText = (condition: Condition): string =>
   Condition.match(condition, {
     None: ({ operator }) => operatorNames[operator],
@@ -278,7 +282,7 @@ const conditionOfText = (
   const codes = column.property.definition.options
   const read = (typed: string): Result.Result<ScalarValue, string> =>
     Result.flatMap(
-      Result.mapError(operandOf(column, typed), (kind) => `${column.property.name}: "${typed}" is not a ${kind}`),
+      Result.mapError(operandOf(column, typed), (kind) => `${column.property.name}: "${typed}" is not ${aKind(kind)}`),
       (value) =>
         O.match(codes, {
           onNone: () => Result.succeed(value),

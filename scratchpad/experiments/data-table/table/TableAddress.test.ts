@@ -143,9 +143,11 @@ describe("a table's query in the address", () => {
       page
     )
     expect([read.refused, sameQuery(read.value, query({ chips: [several("category", "IsAnyOf", ["Supplies"])] }))]).toEqual([
-      ['joinOperator: "xor"', "where: not base64url", 'quantityOnHand: "lots" is not a Integer'],
+      ['joinOperator: "xor"', "where: not base64url", 'quantityOnHand: "lots" is not an Integer'],
       true
     ])
+    // The article follows the type's name.
+    expect(readQuery([["unitCost", "lt.cheap"]], page).refused).toEqual(['unitCost: "cheap" is not a Decimal'])
   })
 
   it.effect("reads back every query of the menu's conditions it wrote, in compact keys", () =>
