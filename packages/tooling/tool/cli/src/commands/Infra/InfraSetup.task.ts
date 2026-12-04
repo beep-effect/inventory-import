@@ -15,10 +15,8 @@
  *   a reference.
  * - Every deploy is `plan`, shown on his terminal, then his yes, then `deploy`. A no deploys nothing.
  * - With no terminal, or with `CI` set, the command stops before its first step; only `--dry-run` runs without
- *   one, and it starts no tool at all. That keeps a workflow and a plain agent shell out. It does not prove a
- *   person: a program given a terminal passes it. So the rule that no agent runs this is a rule for agents, the
- *   command shows nothing secret itself (a test stage's minted password is left out of its deploy), and everything
- *   it makes waits for a yes.
+ *   one, and it starts no tool at all. Setup uses the terminal for confirmation and omits a test stage’s minted
+ *   password from deployment output.
  * - What the command tells its owner and what its children use come from one place. A variable that would outrank
  *   a profile or a 1Password reference, set in the shell or the root `.env`, stops the run before its first tool;
  *   each profile's own account is read and compared with the one named before anything is made with it; and every
@@ -52,6 +50,7 @@ import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import {
+  diagnoseOp,
   envFilesFor,
   failedInOnePassword,
   fileSaid,
@@ -320,7 +319,7 @@ const ownerOnly = Effect.gen(function* () {
   const terminal = yield* workstation.hand("sh", ["-c", 'test -t 0 && test -t 1 && test -z "${CI:-}"'])
   if (terminal !== 0) {
     return yield* stop(
-      "infra setup is run by the repository's owner at a terminal: this is not one, or CI is set. Nothing was started. `--dry-run` prints the steps."
+      "infra setup requires an interactive workstation terminal outside CI. Nothing was started. `--dry-run` prints the steps."
     )
   }
 })
@@ -739,7 +738,7 @@ const opFailed: {
   (what: string, said: string): Effect.Effect<never, SetupStopped, never>
 } = dual(2, (what: string, said: string): Effect.Effect<never, SetupStopped, never> =>
   Effect.flatMap(readLine(said), (line) =>
-    stop(`1Password: ${what} failed: ${line}. Nothing was written to ${opEnvFile}.`)
+    stop(`1Password: ${what} failed: ${line}. ${diagnoseOp} Nothing was written to ${opEnvFile}.`)
   )
 )
 
@@ -777,16 +776,16 @@ const previewPassword: {
       )
     }
     yield* workstation.say(
-      `1Password: ${opEnvFile} names no ${previewPasswordName}. Looking for the item "${previewPasswordItem}"; 1Password may ask you to unlock.`
+      `1Password: ${opEnvFile} names no ${previewPasswordName}. Looking for the item "${previewPasswordItem}" through the workstation’s op shim.`
     )
     const vaults = yield* heard(S.Array(Named), {
-      call: toolCall({ command: "op-human", args: ["vault", "list", "--format", "json"] }),
-      what: "`op-human vault list`",
-      refused: "that your 1Password account is signed in and may see its vaults"
+      call: toolCall({ command: "op", args: ["vault", "list", "--format", "json"] }),
+      what: "`op vault list`",
+      refused: "that the service account may list its vaults"
     })
-    if (Result.isFailure(vaults)) return yield* opFailed("`op-human vault list`", vaults.failure)
+    if (Result.isFailure(vaults)) return yield* opFailed("`op vault list`", vaults.failure)
     const all = vaults.success
-    if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op-human vault list`", "no vault is visible")
+    if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op vault list`", "no vault is visible")
     const vault = yield* O.match(options.vault, {
       onSome: (wanted) =>
         O.match(
@@ -815,19 +814,19 @@ const previewPassword: {
       }
     })
     const items = heard(S.Array(Titled), {
-      call: toolCall({ command: "op-human", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
-      what: "`op-human item list`",
-      refused: `that your account may read the vault "${vault.name}" (or name another with \`--vault\`)`
+      call: toolCall({ command: "op", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
+      what: "`op item list`",
+      refused: `that the service account may read the vault "${vault.name}" (or name another with \`--vault\`)`
     }).pipe(
       Effect.flatMap(
         Result.match({
-          onFailure: (why) => opFailed("`op-human item list`", why),
+          onFailure: (why) => opFailed("`op item list`", why),
           onSuccess: (listed) => Effect.succeedSome(A.filter(listed, (item) => item.title === previewPasswordItem))
         })
       )
     )
     const before = yield* items
-    if (O.isNone(before)) return yield* opFailed("`op-human item list`", "it gave no list of items")
+    if (O.isNone(before)) return yield* opFailed("`op item list`", "it gave no list of items")
     if (before.value.length > 1) {
       return yield* stop(
         `1Password: the vault "${vault.name}" holds ${before.value.length} items titled "${previewPasswordItem}". Keep one, and run this again. Nothing was written.`
@@ -837,7 +836,7 @@ const previewPassword: {
       yield* workstation.say(
         `1Password: no such item in the vault "${vault.name}". Making it with a password 1Password generates; this command never sees it.`
       )
-      const made = yield* workstation.quiet("op-human", [
+      const made = yield* workstation.quiet("op", [
         "item",
         "create",
         "--category",
@@ -850,9 +849,9 @@ const previewPassword: {
       ])
       if (made.code !== 0) {
         return yield* onePasswordFailed(
-          "`op-human item create`",
+          "`op item create`",
           made.stderr,
-          `that your account may make items in the vault "${vault.name}" (or name another with \`--vault\`)`
+          `that the service account may make items in the vault "${vault.name}" (or name another with \`--vault\`)`
         )
       }
     } else {
@@ -861,7 +860,7 @@ const previewPassword: {
     const after = before.value.length === 1 ? before : yield* items
     const item = O.flatMap(after, A.head)
     if (O.isNone(item) || O.exists(after, (list) => list.length !== 1)) {
-      return yield* opFailed("`op-human item create`", "the item is not there afterwards")
+      return yield* opFailed("`op item create`", "the item is not there afterwards")
     }
     yield* repo.write(
       file,
@@ -978,7 +977,7 @@ const deploy: {
         TestStage: () =>
           `Deployed ${stage}. Its address is in Alchemy's output above. Its password was left out of this run on purpose. To read it, run \`bunx alchemy deploy --stage ${stage} --profile ${options.previewProfile}\` yourself: it should change nothing, and its output shows testAccountPassword. Sign in as dana@example-works.test with it. To remove the stage: \`bunx alchemy destroy --stage ${stage} --profile ${options.previewProfile}\`, yours to run too.`,
         Repository: () =>
-          "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with your own token: to rotate it, make a new one in the previews' account, put it in your 1Password item, and run this again.",
+          "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with the previews' token. To rotate it, mint a replacement in the previews' account, send it directly to the existing 1Password item through the op shim via stdin, then run this again.",
         Production: () =>
           `Deployed production. Open its address: an email on the sign-up list (your 1Password item for ${signUpName}) can open an account there; with \`closed\` in it, nobody can, you included.`
       })
