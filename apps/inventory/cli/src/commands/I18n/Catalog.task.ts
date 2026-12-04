@@ -7,13 +7,14 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { ObjectLiteralExpression, SourceFile } from "ts-morph"
-import { Node, Project, VariableDeclarationKind } from "ts-morph"
+import { Node, Project, SyntaxKind, VariableDeclarationKind } from "ts-morph"
 
 import { Entry, sourceHashOf } from "@beep/locale/Entry"
 
@@ -43,6 +44,7 @@ export interface MissingRow {
   readonly book: string
   readonly name: string
   readonly original: string
+  readonly sources: ReadonlyArray<{ readonly path: string; readonly original: string }>
   readonly file: SourceFile
   readonly spanish: ObjectLiteralExpression
 }
@@ -53,6 +55,122 @@ const unwrapped = (node: Node | undefined): Node | undefined => {
   return node
 }
 
+const propertyValue: {
+  (name: string): (object: ObjectLiteralExpression) => Node | undefined
+  (object: ObjectLiteralExpression, name: string): Node | undefined
+} = dual(2, (object: ObjectLiteralExpression, name: string): Node | undefined => {
+  const property = object.getProperty(name)
+  if (Node.isShorthandPropertyAssignment(property)) return property.getNameNode()
+  if (Node.isPropertyAssignment(property)) return unwrapped(property.getInitializer())
+  return undefined
+})
+
+const localConstant: {
+  (name: string): (source: SourceFile) => Node | undefined
+  (source: SourceFile, name: string): Node | undefined
+} = dual(2, (source: SourceFile, name: string): Node | undefined => {
+  const local = source.getVariableDeclaration(name)
+  if (local?.getVariableStatement()?.getDeclarationKind() === VariableDeclarationKind.Const)
+    return unwrapped(local.getInitializer())
+  return undefined
+})
+
+const localTable: {
+  (binding: Node | undefined): (source: SourceFile) => Node | undefined
+  (source: SourceFile, binding: Node | undefined): Node | undefined
+} = dual(2, (source: SourceFile, binding: Node | undefined): Node | undefined =>
+  Node.isIdentifier(binding) ? localConstant(source, binding.getText()) : binding
+)
+
+const propertyName = (key: Node): string | undefined => {
+  if (Node.isStringLiteral(key)) return key.getLiteralValue()
+  if (Node.isIdentifier(key)) return key.getText()
+  return undefined
+}
+
+type ReadProperty = (value: Node | undefined) => Effect.Effect<unknown, CommandFailed>
+interface ObjectReader {
+  readonly read: ReadProperty
+  readonly unsupported: CommandFailed
+}
+
+const readObject: {
+  (
+    reader: ObjectReader
+  ): (object: ObjectLiteralExpression) => Effect.Effect<Readonly<Record<string, unknown>>, CommandFailed>
+  (
+    object: ObjectLiteralExpression,
+    reader: ObjectReader
+  ): Effect.Effect<Readonly<Record<string, unknown>>, CommandFailed>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    object: ObjectLiteralExpression,
+    { read, unsupported }: ObjectReader
+  ): Effect.fn.Return<Readonly<Record<string, unknown>>, CommandFailed> {
+    const entries: Record<string, unknown> = {}
+    for (const property of object.getProperties()) {
+      if (!Node.isPropertyAssignment(property)) return yield* unsupported
+      const name = propertyName(property.getNameNode())
+      if (name === undefined || name === "__proto__" || R.has(entries, name)) return yield* unsupported
+      const value = yield* read(unwrapped(property.getInitializer()))
+      entries[name] = value
+    }
+    return entries
+  })
+)
+
+const readLiteral: {
+  (unsupported: CommandFailed): (value: Node | undefined) => Effect.Effect<unknown, CommandFailed>
+  (value: Node | undefined, unsupported: CommandFailed): Effect.Effect<unknown, CommandFailed>
+} = dual(2, (value: Node | undefined, unsupported: CommandFailed): Effect.Effect<unknown, CommandFailed> => {
+  if (Node.isStringLiteral(value) || Node.isNoSubstitutionTemplateLiteral(value))
+    return Effect.succeed(value.getLiteralValue())
+  if (value?.getKind() === SyntaxKind.TrueKeyword) return Effect.succeed(true)
+  if (value?.getKind() === SyntaxKind.FalseKeyword) return Effect.succeed(false)
+  if (Node.isObjectLiteralExpression(value)) return readObject(value, { read: readLiteral(unsupported), unsupported })
+  return Effect.fail(unsupported)
+})
+
+interface SpanishReader {
+  readonly imported: boolean
+  readonly unsupported: CommandFailed
+}
+
+const readSpanishEntry: {
+  (reader: SpanishReader): ReadProperty
+  (value: Node | undefined, reader: SpanishReader): Effect.Effect<unknown, CommandFailed>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    value: Node | undefined,
+    { imported, unsupported }: SpanishReader
+  ): Effect.fn.Return<unknown, CommandFailed> {
+    if (!Node.isCallExpression(value)) return yield* readLiteral(value, unsupported)
+    const constructor = value.getExpression()
+    const [data, ...rest] = value.getArguments()
+    if (
+      !imported ||
+      !Node.isIdentifier(constructor) ||
+      constructor.getText() !== "modelEntry" ||
+      !Node.isObjectLiteralExpression(data) ||
+      !A.isReadonlyArrayEmpty(rest)
+    )
+      return yield* unsupported
+    const { text, sourceHash, reviewed, model, on } = yield* readObject(data, {
+      read: readLiteral(unsupported),
+      unsupported
+    })
+    return { text, sourceHash, reviewed, made: { _tag: "Model", model, on } }
+  })
+)
+
+const fieldBooks: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "packages/catalog/contract/src/Import/RowReason.catalog.ts": { fieldBook: "fieldLabels" },
+  "packages/catalog/contract/src/Import/ProposalEvidence.catalog.ts": { fieldInSentence: "fieldWords" }
+}
+const fieldPath = "packages/catalog/contract/src/values/Field.value.ts"
+
 const bookObjects = (source: SourceFile) =>
   A.flatMap(source.getVariableDeclarations(), (declaration) => {
     const value = unwrapped(declaration.getInitializer())
@@ -62,21 +180,14 @@ const bookObjects = (source: SourceFile) =>
       value.getProperty("en") === undefined
     )
       return []
-    const es = value.getProperty("es")
-    const binding = Node.isShorthandPropertyAssignment(es)
-      ? es.getNameNode()
-      : Node.isPropertyAssignment(es)
-        ? unwrapped(es.getInitializer())
-        : undefined
-    const local = Node.isIdentifier(binding) ? source.getVariableDeclaration(binding.getText()) : undefined
-    const spanish =
-      local?.getVariableStatement()?.getDeclarationKind() === VariableDeclarationKind.Const
-        ? unwrapped(local.getInitializer())
-        : binding
-    return [{ book: declaration.getName(), spanish }]
+    return [{ book: declaration.getName(), value, declaration }]
   })
 
-/** Read only the message books in repository source. A book with computed English is read through its exported value. */
+/**
+ * Read catalog messages and provenance from source declarations without loading any discovered module.
+ *
+ * @category utilities
+ */
 export const catalogRows = Effect.fn("I18n.catalogRows")(function* (): Effect.fn.Return<
   ReadonlyArray<MissingRow>,
   CommandFailed,
@@ -109,31 +220,73 @@ export const catalogRows = Effect.fn("I18n.catalogRows")(function* (): Effect.fn
   for (const path of files) {
     const absolute = app.file("..", "..", path)
     const original = yield* readCatalogFile(absolute)
-    const file = project.createSourceFile(absolute, original)
+    const file = project.getSourceFile(absolute) ?? project.createSourceFile(absolute, original)
     const books = bookObjects(file)
     if (A.isReadonlyArrayEmpty(books)) continue
-    const module: Record<string, unknown> = yield* Effect.tryPromise({
-      try: () => import(absolute + "?catalog=" + sourceHashOf(original)),
-      catch: () => catalogFailure({ path, message: "Could not load the module containing this catalog" })
+    const imported = A.some(file.getImportDeclarations(), (declaration) => {
+      const from = declaration.getModuleSpecifierValue()
+      return (
+        (from === "@beep/locale/Entry" || from === "./Entry.schema.ts") &&
+        A.some(
+          declaration.getNamedImports(),
+          (binding) => binding.getName() === "modelEntry" && binding.getAliasNode() === undefined
+        )
+      )
     })
-    for (const { book, spanish } of books) {
+    for (const { book, value, declaration } of books) {
+      if (
+        !declaration.isExported() ||
+        declaration.getVariableStatement()?.getDeclarationKind() !== VariableDeclarationKind.Const
+      )
+        return yield* catalogFailure({ path, message: `Declare the book ${book} as an exported constant` })
+      const spanish = localTable(file, propertyValue(value, "es"))
       if (!Node.isObjectLiteralExpression(spanish))
         return yield* catalogFailure({
           path,
           message: `Give the Spanish entries of ${book} an object literal or a local constant object literal`
         })
-      const current = yield* decodeBook(module[book]).pipe(
-        Effect.mapError((error) =>
-          catalogFailure({
-            path,
-            message: `Export the book ${book} with its English and Spanish entries: ${error.message}`
-          })
+      const englishBinding = propertyValue(value, "en")
+      let english = localTable(file, englishBinding)
+      const sources: Array<{ readonly path: string; readonly original: string }> = []
+      // The field names are shared with non-catalog screens. Read that explicit source binding as data as well.
+      const fieldBinding = fieldBooks[path]?.[book]
+      if (
+        fieldBinding !== undefined &&
+        Node.isIdentifier(englishBinding) &&
+        englishBinding.getText() === fieldBinding &&
+        A.some(
+          file.getImportDeclaration("../values/Field.value.ts")?.getNamedImports() ?? [],
+          (binding) => binding.getName() === fieldBinding && binding.getAliasNode() === undefined
         )
+      ) {
+        const fieldSourcePath = app.file("..", "..", fieldPath)
+        const fieldSource = yield* readCatalogFile(fieldSourcePath)
+        const fieldFile =
+          project.getSourceFile(fieldSourcePath) ?? project.createSourceFile(fieldSourcePath, fieldSource)
+        english = localConstant(fieldFile, fieldBinding)
+        sources.push({ path: fieldSourcePath, original: fieldSource })
+      }
+      const unsupportedEnglish = catalogFailure({
+        path,
+        message: `Give the English entries of ${book} an object of literal messages, inline or in a local constant`
+      })
+      if (!Node.isObjectLiteralExpression(english)) return yield* unsupportedEnglish
+      const unsupportedSpanish = catalogFailure({
+        path,
+        message: `Give the Spanish entries of ${book} literal provenance or modelEntry calls with literal arguments`
+      })
+      const en = yield* readObject(english, { read: readLiteral(unsupportedEnglish), unsupported: unsupportedEnglish })
+      const es = yield* readObject(spanish, {
+        read: readSpanishEntry({ imported, unsupported: unsupportedSpanish }),
+        unsupported: unsupportedSpanish
+      })
+      const current = yield* decodeBook({ en, es }).pipe(
+        Effect.mapError((error) => catalogFailure({ path, message: `Invalid entries for ${book}: ${error.message}` }))
       )
       for (const [name, english] of R.toEntries(current.en)) {
         const sourceHash = sourceHashOf(english)
         if (current.es[name]?.sourceHash === sourceHash) continue
-        rows.push({ key: `${path}#${book}.${name}`, name, english, sourceHash, book, original, file, spanish })
+        rows.push({ key: `${path}#${book}.${name}`, name, english, sourceHash, book, original, sources, file, spanish })
       }
     }
   }
