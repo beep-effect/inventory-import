@@ -262,8 +262,8 @@ export class ValueTypes {
   /** No value types: every field is typed by its structure alone. */
   static readonly empty: ValueTypes = new ValueTypes(HashMap.empty(), [])
 
-  // PROVISIONAL P4: the first identity wins. A second value type with the same identity, or one with no identity, is
-  // a problem and never replaces the first. A different answer (refuse at compile time, last wins) changes `add`.
+  // The first value type of an identity wins, and a later one of that identity, or one with none, is listed as a problem
+  // at run time, as explorations/data-table/decisions/2026-12-04-a-value-types-identity-is-checked-at-run-time.md says.
   /** Adds one value type; `taken` says whether it was added or listed as a problem. */
   static readonly add: {
     (

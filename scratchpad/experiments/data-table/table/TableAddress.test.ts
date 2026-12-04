@@ -318,6 +318,23 @@ describe("a table's view in the address", () => {
     expect(read.value).toEqual(choose(base, "unitCost", O.some("Number.Currency.Compact")))
   })
 
+  // explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md
+  it("refuses a choice a column that reads a unit no longer lists, as any choice it does not offer", () => {
+    const read = readView([["format", "quantityOnHand.Number.Ratio.Percentage,reorderPoint.Number.Ratio.BasisPoints"]], options)
+    expect(read.refused).toEqual([
+      'format: "quantityOnHand.Number.Ratio.Percentage" is not a format of quantityOnHand',
+      'format: "reorderPoint.Number.Ratio.BasisPoints" is not a format of reorderPoint'
+    ])
+    expect(read.value).toEqual(base)
+  })
+
+  // decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md
+  it("keeps Active's and Lot tracked's declared words in the address and reads them back", () => {
+    const chosen = choose(choose(base, "isActive", O.some("Boolean.Words")), "lotTracked", O.some("Boolean.Words"))
+    expect(writeView(chosen, options)).toEqual([["format", "isActive.Boolean.Words,lotTracked.Boolean.Words"]])
+    expect(readView(writeView(chosen, options), options)).toEqual({ value: chosen, refused: [] })
+  })
+
   it("reads a link written before formats as it read then", () => {
     const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["pin", "name.start"]]
     expect(readView(old, options)).toEqual(readView(old, { prefix: "", base }))

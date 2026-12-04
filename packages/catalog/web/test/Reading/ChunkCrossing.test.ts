@@ -24,6 +24,7 @@ import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.v
 import { ReaderProgress } from "@inventory/catalog-web/Reading/values/ReaderProgress.value"
 import { StagedRows } from "@inventory/catalog-web/Reading/values/StagedRows.value"
 import { ReaderWorkbook, WorkbookDetails } from "@inventory/catalog-web/Reading/values/WorkbookDetails.value"
+import { RowEstimate } from "@inventory/catalog-web/Upload/values/RowEstimate.value"
 
 // Row 2 of an Excel file whose date cell shows a formatted day, and row 3 of plain cells.
 const rows: ReadonlyArray<StagedRow> = [
@@ -164,5 +165,34 @@ describe("the reader wire's schemas", () => {
       "A failure of the reader worker, every reason with its stack, for the page's log"
     )
     expect(S.resolveAnnotations(StagedRows)?.description).toBe("One chunk of staged rows on the reader wire")
+  })
+})
+
+// The worker sends a flag beside its total; the page keeps one of three cases, so a count with no total, or a
+// negative count, never reaches the screen as "unknown".
+describe("the reader's progress at receipt", () => {
+  const rowsOfProgress = (encoded: unknown) =>
+    O.map(S.decodeUnknownOption(ReaderProgress)(encoded), (progress) => progress.rows)
+
+  it("decodes to nothing yet, an estimate or a count", () => {
+    deepStrictEqual(
+      rowsOfProgress({ rowsRead: 0, rowsAbout: null, exact: false }),
+      O.some(RowEstimate.cases.Unknown.make({}))
+    )
+    deepStrictEqual(
+      rowsOfProgress({ rowsRead: 9, rowsAbout: 23, exact: false }),
+      O.some(RowEstimate.cases.About.make({ n: 23 }))
+    )
+    deepStrictEqual(
+      rowsOfProgress({ rowsRead: 40, rowsAbout: 40, exact: true }),
+      O.some(RowEstimate.cases.Counted.make({ n: 40 }))
+    )
+  })
+
+  it("refuses a count with no total, a count past its total and a negative count", () => {
+    deepStrictEqual(rowsOfProgress({ rowsRead: 3, rowsAbout: null, exact: true }), O.none())
+    deepStrictEqual(rowsOfProgress({ rowsRead: 41, rowsAbout: 40, exact: true }), O.none())
+    deepStrictEqual(rowsOfProgress({ rowsRead: -1, rowsAbout: 40, exact: false }), O.none())
+    deepStrictEqual(rowsOfProgress({ rowsRead: 1, rowsAbout: -40, exact: false }), O.none())
   })
 })
