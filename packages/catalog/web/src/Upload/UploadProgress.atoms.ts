@@ -11,12 +11,12 @@ import * as UploadState from "./Upload.state.ts"
 
 /**
  * The latest upload state, scoped to the member who started it.
- * @category atoms
+ * @category constants
  */
 export const uploadState = keptOfMember((): UploadState.State => UploadState.initial)
 
 /**
  * Whether this tab has a file on its way, even before IndexedDB has committed it.
- * @category atoms
+ * @category constants
  */
 export const uploadInProgress = Atom.map(uploadState, UploadState.isBusy)

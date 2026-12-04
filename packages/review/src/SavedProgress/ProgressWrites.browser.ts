@@ -24,7 +24,7 @@ export const canWriteProgress = (): boolean => !retired && Equal.equals(atPageSt
 
 /**
  * Retires progress writes in this page and its peers before erasing the departing account's data.
- * @category operations
+ * @category programs
  */
 export const retireProgressWrites = (): O.Option<void> => {
   retired = true

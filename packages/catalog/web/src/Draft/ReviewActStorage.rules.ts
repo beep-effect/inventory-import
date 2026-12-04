@@ -63,7 +63,11 @@ const QueueText = S.String.pipe(
 )
 const decodeQueue = S.decodeOption(QueueText)
 
-/** Review acts still awaiting settlement under a stored queue key. */
+/**
+ * Review acts still awaiting settlement under a stored queue key.
+ *
+ * @category converting
+ */
 export const pendingReviewActs = (text: string): ReadonlyArray<ReviewActEntry> =>
   O.match(O.flatten(decodeQueue(text)), { onNone: () => [], onSome: (queue) => queue })
 

@@ -70,7 +70,11 @@ import {
 import { CiGitHub, CommentEdit, IssueRef, LabelQuery, NewComment, NewIssue } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
-/** Registers deploy allowlist entries with the Actions runner before a plan or deploy can print them. */
+/**
+ * Registers deploy allowlist entries with the Actions runner before a plan or deploy can print them.
+ *
+ * @category programs
+ */
 export const maskDeployEmails = Effect.fn("Ci.maskDeployEmails")(function* (): Effect.fn.Return<
   void,
   Config.ConfigError

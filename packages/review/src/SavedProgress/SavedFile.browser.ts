@@ -172,12 +172,16 @@ export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
   yield* inFiles("readwrite", (store) => (canWriteProgress() ? store.delete(key) : store.get(key)))
 })
 
-/** The saved file keys, read without loading any file contents. */
+/**
+ * The saved file keys, read without loading any file contents.
+ *
+ * @category programs
+ */
 export const savedFileKeys = inFiles("readonly", (store) => store.getAllKeys())
 
 /**
  * Erases a departing account's file after the page has retired its normal progress writes.
- * @category operations
+ * @category programs
  */
 export const eraseSignedOutFile = (scope: ProgressScope): Effect.Effect<void, FileNotKept> =>
   inFiles("readwrite", (store) => store.delete(progressKey(scope)))

@@ -44,13 +44,21 @@ const keptFor = (scopes: ReadonlyArray<ProgressScope>): ReadonlyArray<string> =>
   })
 }
 
-/** Counts of uploads and review decisions that may be lost when a member signs out. */
+/**
+ * Counts of uploads and review decisions that may be lost when a member signs out.
+ *
+ * @category models
+ */
 export interface UnsentProgress {
   readonly files: number
   readonly decisions: number
 }
 
-/** Files still kept for upload and review commands still awaiting settlement in the browser. */
+/**
+ * Files still kept for upload and review commands still awaiting settlement in the browser.
+ *
+ * @category programs
+ */
 export const countUnsentProgress = Effect.fnUntraced(function* (input: {
   readonly session: SessionView
   readonly registry: AtomRegistry.AtomRegistry
@@ -101,7 +109,11 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
   return { files, decisions: A.length(A.dedupeWith(commands, (a, b) => a.act.commandId === b.act.commandId)) + waiting }
 })
 
-/** Erases this member's own progress from local storage and IndexedDB. */
+/**
+ * Erases this member's own progress from local storage and IndexedDB.
+ *
+ * @category programs
+ */
 export const forgetSignOutProgress = Effect.fnUntraced(function* (session: SessionView): Effect.fn.Return<void> {
   const retired = yield* Effect.sync(retireProgressWrites)
   if (O.isNone(retired)) yield* Effect.logWarning("The browser could not retire saved progress in other tabs")

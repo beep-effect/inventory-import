@@ -20,7 +20,11 @@ import {
 
 import { confirmSignOut, signOutConfirmation } from "./Shell.atoms.ts"
 
-/** Shows the exact counts and lets the person keep working by staying signed in. */
+/**
+ * Shows the exact counts and lets the person keep working by staying signed in.
+ *
+ * @category constructors
+ */
 export function SignOutConfirmation() {
   const pending = useAtomValue(signOutConfirmation)
   const confirm = useAtomSet(confirmSignOut)

@@ -228,6 +228,8 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
 /**
  * Signs out, then a full reload: nothing the previous person saw stays in memory for the next one. A refusal is said in
  * the app's sentence for its code.
+ *
+ * @category programs
  */
 export const signOutAfter = (
   forgetProgress: Effect.Effect<void>
@@ -240,7 +242,11 @@ export const signOutAfter = (
     )
   )
 
-/** Signs out when the caller has no app progress to clear. */
+/**
+ * Signs out when the caller has no app progress to clear.
+ *
+ * @category programs
+ */
 export const signOut = signOutAfter(Effect.void)
 
 /**

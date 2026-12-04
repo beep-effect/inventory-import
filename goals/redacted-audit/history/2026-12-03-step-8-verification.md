@@ -7,7 +7,10 @@ date: 2026-12-03
 
 An independent reader counted the frozen ledger's 264 verdicts. It has 33 redact, 55 guard, 137 leave and 39 fix.
 The census and prior frozen decision record match the base tree. The reader also ran the Access OpenAPI and browser
-session and telemetry suites and reported gaps before the final candidate.
+session and telemetry suites and reported gaps before the final candidate. After the identity merge, the reader
+reran the vendor hash check (73 files) and Email tests (2), Better Auth client (13), the two planted SF-2 breach
+tests, and both the private-path and logging-privacy suites (8 together). The tree-wide private-path check and all
+four logging-privacy checks passed.
 
 | Step | Evidence |
 | --- | --- |

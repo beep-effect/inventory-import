@@ -53,7 +53,11 @@ interface SignOutRequest {
   readonly run: (view: SessionView) => Effect.Effect<void>
 }
 
-/** The current confirmation and the action waiting for the person's decision. */
+/**
+ * The current confirmation and the action waiting for the person's decision.
+ *
+ * @category constants
+ */
 export const signOutConfirmation = Atom.make<O.Option<SignOutRequest>>(O.none())
 
 const askBeforeSignOut = Effect.fnUntraced(function* (input: {
@@ -70,7 +74,11 @@ const askBeforeSignOut = Effect.fnUntraced(function* (input: {
   yield* input.run(view)
 })
 
-/** The person chose whether to proceed. Ask again if more work has accumulated since the dialog opened. */
+/**
+ * The person chose whether to proceed. Ask again if more work has accumulated since the dialog opened.
+ *
+ * @category programs
+ */
 export const confirmSignOut = Atom.fn(
   Effect.fnUntraced(function* (confirmed: boolean, get: Atom.FnContext): Effect.fn.Return<void> {
     const pending = get(signOutConfirmation)
