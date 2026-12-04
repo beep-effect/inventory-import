@@ -42,6 +42,30 @@ type Failure = Config.ConfigError | PlatformError.PlatformError | S.SchemaError 
 const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
 const stopped = (reason: string) => () => RebuildStopped.make({ reason })
 
+const uploadWitnessTables = Effect.fn("agents.uploadWitnessTables")(function* (input: {
+  readonly client: Effect.Success<ReturnType<typeof remote>>["rebuild"]
+  readonly data: string
+  readonly generation: string
+}): Effect.fn.Return<void, PlatformError.PlatformError | RebuildStopped, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { client, data, generation } = input
+  for (const table of GenerationTable.literals) {
+    const root = path.join(data, "tables", table)
+    if (!(yield* fs.exists(root))) continue
+    for (const day of yield* fs.readDirectory(root)) {
+      for (const part of yield* fs.readDirectory(path.join(root, day))) {
+        const payload = yield* fs.readFile(path.join(root, day, part))
+        yield* client
+          .partition({ query: { generation, table, partition: `${day}/${part}` }, payload })
+          .pipe(
+            Effect.mapError(stopped("Could not write a Witness partition. The previous generation is still current."))
+          )
+      }
+    }
+  }
+})
+
 /** Use the stamped object key for each sender and publish a compare-and-swap generation pointer. */
 export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(input: {
   readonly url: string
@@ -109,20 +133,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
         )
       )
   })
-  for (const table of GenerationTable.literals) {
-    const root = path.join(data, "tables", table)
-    if (!(yield* fs.exists(root))) continue
-    for (const day of yield* fs.readDirectory(root)) {
-      for (const part of yield* fs.readDirectory(path.join(root, day))) {
-        const payload = yield* fs.readFile(path.join(root, day, part))
-        yield* client
-          .partition({ query: { generation, table, partition: `${day}/${part}` }, payload })
-          .pipe(
-            Effect.mapError(stopped("Could not write a Witness partition. The previous generation is still current."))
-          )
-      }
-    }
-  }
+  yield* uploadWitnessTables({ client, data, generation })
   if (build !== undefined)
     yield* build({
       data,
