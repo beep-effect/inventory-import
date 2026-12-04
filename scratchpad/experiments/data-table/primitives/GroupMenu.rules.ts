@@ -11,7 +11,6 @@ import * as A from "effect/Array"
  *
  * @category rules
  */
-// PROVISIONAL PC1 (asked of Benjamin: where Group belongs when the toolbar's row is full): until the rows are grouped,
-// Group is its icon alone, named to a screen reader and on hover, so today's toolbar keeps its one line and nothing
-// below it moves; grouped, it widens to its name and the count of its columns.
+// Group is its icon alone until the rows are grouped, then its name and the count of its columns, as
+// decisions/2026-12-04-group-is-an-icon-until-rows-are-grouped.md says.
 export const groupIconAlone = (groupBy: ReadonlyArray<string>): boolean => !A.isReadonlyArrayNonEmpty(groupBy)

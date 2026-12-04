@@ -245,10 +245,11 @@ const ordered = (column: TotalColumn, values: ReadonlyArray<unknown>): ReadonlyA
     onSome: (scalar) => A.sort(values, scalar.order)
   })
 
-// PROVISIONAL PT2 (asked of Benjamin: the median of an even count): the middle value of an odd count; of an even count,
-// for whole numbers, longs and decimals the exact mean of the middle two (half of a sum has at most one more decimal,
-// so it is exact: 1 and 2 give 1.5), for floats and doubles a / 2 + b / 2 as a double (no overflow), for days the
-// earlier of the middle two. A whole-number median is drawn as a decimal, since it may carry .5.
+// The median of an even count is the mean of the middle two, and of days the earlier, as
+// decisions/2026-12-04-the-median-of-an-even-count.md says.
+// The mean is exact for whole numbers, longs and decimals (half of a sum has at most one more decimal: 1 and 2 give
+// 1.5) and a / 2 + b / 2 as a double for floats and doubles (no overflow); a whole-number median is drawn as a decimal,
+// since it may carry .5.
 const medianOf = (column: TotalColumn, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   const tag = column.type.type
   const sorted = ordered(column, values)
@@ -371,7 +372,7 @@ const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number
  * Count is the rows; Filled the rows holding a value, of the rows; Distinct the different values (a list's elements,
  * PT4). Sum, Average, Min, Max and the median read only the rows with a value: none reads "Not set"; more than one unit
  * reads "Mixed units" (PT1). A sum is exact for its data type and refused beyond its range (PT6); an average is rounded
- * once, to the decimals its column's type states, else as PT3 says; the median is exact (PT2).
+ * once, to the decimals its column's type states, else as PT3 says; the median is exact.
  *
  * **Gotchas**
  *

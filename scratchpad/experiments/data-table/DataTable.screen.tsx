@@ -554,7 +554,7 @@ const DerivedTable = <Row,>(props: {
         {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
         <React.Suspense
           fallback={
-            // Drawn as the menu draws it: its icon alone while nothing is grouped (PC1, `groupIconAlone`).
+            // Drawn as the menu draws it: its icon alone while nothing is grouped (`groupIconAlone`).
             groupIconAlone(view.groupBy) ? (
               <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
                 <ListTree className="text-muted-foreground" />

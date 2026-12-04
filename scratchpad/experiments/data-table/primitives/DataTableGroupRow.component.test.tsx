@@ -139,8 +139,7 @@ describe("a group's row, its button and its heading", () => {
         <DataTableGroupMenu columns={[{ id: "category", label: "Category" }]} keys={[]} onChange={() => undefined} />
       </TooltipProvider>
     )
-    // PROVISIONAL PC1: ungrouped, Group is its icon alone, named to a screen reader and on hover, so the toolbar keeps
-    // its one line.
+    // Ungrouped, Group is its icon alone, as decisions/2026-12-04-group-is-an-icon-until-rows-are-grouped.md says.
     expect(html).toContain('aria-label="Group"')
     expect(html).toContain("size-9")
     expect(html).not.toContain("</svg>Group")
