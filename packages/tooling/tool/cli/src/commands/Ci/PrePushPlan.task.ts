@@ -157,7 +157,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
             ...packageOptions
           ),
           env: oneWorker
-        }
+        },
+        { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
       ]
     ],
     [
