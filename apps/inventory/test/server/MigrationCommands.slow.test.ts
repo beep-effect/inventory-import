@@ -41,6 +41,7 @@ const fixture = Effect.gen(function* () {
   const sources = yield* fs.glob(tableSources, { root: workspace })
   for (const file of [
     ...sources,
+    "packages/access/host/src/internal",
     ...A.map(
       ["cli/src", "src/build", "src/internal/identity.ts", "package.json", "migrations", "drizzle.config.ts"],
       (f) => path.join(inventory, f)
@@ -79,7 +80,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         const folders = A.sort(names, Str.Order)
         {
           using db = new DatabaseSync(file)
-          for (const folder of folders) {
+          // Count rows in the pre-enforcement schema, as the staging and production audits did.
+          for (const folder of A.filter(folders, (name) => name < "20261204185712_auth_checks")) {
             const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
             db.exec(migration)
           }
@@ -125,7 +127,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
       > {
         const { run, fs, app } = yield* fixture
         const name = "20261203181724_0016_pascal_case_literals"
-        const file = app.file("migrations", name, "migration.sql")
+        const latest = A.last(A.sort(yield* fs.readDirectory(app.file("migrations")), Str.Order))
+        const file = app.file("migrations", O.getOrThrow(latest), "migration.sql")
         const original = yield* fs.readFileString(file)
         for (const [addition, reason] of [
           ["DROP TABLE itemSearch;", "itemSearch"],
@@ -141,7 +144,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           expect(result.code).toBe(1)
         }
         yield* fs.writeFileString(file, original)
-        const fkFile = file
+        const fkFile = app.file("migrations", name, "migration.sql")
         const fk = yield* fs.readFileString(fkFile)
         yield* fs.writeFileString(fkFile, Str.replace("DEFERRABLE INITIALLY DEFERRED", "")(fk))
         expect((yield* run("make-migrations", "--check")).stderr).toContain("DEFERRABLE INITIALLY DEFERRED")
@@ -179,6 +182,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         expect(invalid.code).toBe(1)
         expect(invalid.stderr).toContain("name")
         yield* fs.writeFileString(user, Str.replace('image: text("image")', 'photo: text("photo")')(source))
+        const rows = path.join(root, "packages/access/host/src/internal/authRows.ts")
+        yield* fs.writeFileString(rows, Str.replaceAll("image:", "photo:")(yield* fs.readFileString(rows)))
         const rename = yield* run("make-migrations", "--name", "rename_photo")
         expect(rename.stderr).toContain("--name rename_photo --custom")
         const custom = yield* run("make-migrations", "--name", "rename_photo", "--custom")
@@ -221,7 +226,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         expect(changed.stderr).toContain("user")
         expect(changed.stderr).toContain("notNull")
         yield* fs.writeFileString(file, text)
-        const migration = app.file("migrations", "20261201022556_0014_import_batch_rows", "migration.sql")
+        const migration = app.file("migrations", O.getOrThrow(A.last(A.sort(names, Str.Order))), "migration.sql")
         const sql = yield* fs.readFileString(migration)
         yield* fs.writeFileString(migration, sql + '\nALTER TABLE "user" ADD COLUMN unexpected TEXT;\n')
         const drift = yield* run("make-migrations", "--check")
