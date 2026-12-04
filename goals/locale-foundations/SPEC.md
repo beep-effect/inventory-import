@@ -62,10 +62,10 @@ the file's locale are the later goals of the brief's Map.
 - [x] A person's language is stored on the user, the organization's default on the organization, and the order
       person, organization, `Accept-Language` is shown by a test of the middleware; the user menu has the switch and
       `html lang` follows it.
-- [ ] `bun run beep i18n fill --locale es` writes missing and stale entries, refuses an answer that does not parse,
+- [x] `bun run beep i18n fill --locale es` writes missing and stale entries, refuses an answer that does not parse,
       whose variables differ from the English or that misses a listed term, and marks each entry as made by the model
       and unreviewed; run twice, the second run writes nothing.
-- [ ] A report in the goal's `history/` sets our Spanish and General Translation's side by side for the Review
+- [x] A report in the goal's `history/` sets our Spanish and General Translation's side by side for the Review
       step's rows, for Benjamin to read.
 - [ ] Seen on screen, from the sample file on a fresh database: the Review step with the language set to Spanish,
       and with `en-XA`; the pull request says what was read, and lists any English left on the step.

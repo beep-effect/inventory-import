@@ -77,6 +77,7 @@ const mounted = [
   "docs",
   "effect-idioms",
   "hook",
+  "i18n",
   "infra",
   "laws",
   "lint",

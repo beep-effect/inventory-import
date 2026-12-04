@@ -9,6 +9,7 @@ import * as Str from "effect/String"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import { modelEntry } from "@beep/locale/Entry"
 
 import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -52,7 +53,12 @@ const ActFailureText = S.TaggedUnion({
   },
   GroupUndo: { sentence: Sentence }
 })
-const actFailureText = {
+/**
+ * Messages shown when an action on a draft fails.
+ *
+ * @category constants
+ */
+export const actFailureText = {
   cases: ActFailureText,
   en: {
     Title: "The review decision was not saved",
@@ -81,7 +87,162 @@ const actFailureText = {
     GroupDecision: "{$label}. {$sentence}",
     GroupUndo: "Undo group decision. {$sentence}"
   },
-  es: {},
+  es: {
+    Title: modelEntry({
+      text: "No se guardó la decisión de revisión",
+      sourceHash: "8133fed57ed5af6b2ec2af26982ef6ae17e1e235bccaff7ded96082d1f8fdf54",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NotPermitted: modelEntry({
+      text: "Pide a un administrador de tu organización el rol {$role}.",
+      sourceHash: "b8c693dda190f5798c08783f0b775225ad41dda4de85142f02a995e2018dacbf",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NotOpen: modelEntry({
+      text: "Esta importación ya no está abierta para revisión.",
+      sourceHash: "9a2fa61d49c14f18574e6006b88aaf991febf7723e2abd18411db68d03c1f216",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ConfirmedSince: modelEntry({
+      text: "Esta importación se confirmó mientras la revisabas. Vuelve a abrirla para ver lo que se guardó.",
+      sourceHash: "733399668c4f397e4af6e93a5bea0a49a088d19844d635818b61094e07d76b28",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    GroupedSince: modelEntry({
+      text: "Desde la última vez que vio la revisión, llegó una decisión de grupo. Revise la decisión de grupo actual.",
+      sourceHash: "581120d1d227cf20e9a9fb50c58e5d13d3bfa419c3206d5546001512fcac029b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DecidedSince: modelEntry({
+      text: "Alguien decidió esta fila mientras usted la revisaba. Revise su decisión antes de elegir de nuevo.",
+      sourceHash: "c62c41fd5dbe30a05a23714f135ea18b8ab00b7c73b967699eda909daf274de2",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    PutBackSince: modelEntry({
+      text: "Se restauró una decisión anterior para esta fila. Revise su decisión actual.",
+      sourceHash: "74e22ca711d7c5e95f1c33744e7879001637b0e234aa0639861381e9a57318ea",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NoLongerThere: modelEntry({
+      text: "La decisión que vio fue revocada. Revise la fila antes de decidir de nuevo.",
+      sourceHash: "b2de8c6d32e6601d110bca4b72d40bf90b1368e055e067c3cea5aa06f3bab740",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MatchedSince: modelEntry({
+      text: "Una columna volvió a emparejarse desde la última vez que la vio. Revise la revisión actualizada antes de decidir.",
+      sourceHash: "f036d081c101bddbabab1f1118bb46840949193f0f390cceacd5b3bc9a4ea55a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    UndoneSince: modelEntry({
+      text: "La decisión de esta fila se deshizo mientras usted la revisaba. Revise su decisión actual.",
+      sourceHash: "be598e70c3d3d9429d3197c06a35dada17f3db82f461ae4f40ac678f8eed0d99",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NotYourStep: modelEntry({
+      text: "Solo puede deshacer sus propios pasos que sigan vigentes. Si otra persona tomó este paso, debe deshacerlo.",
+      sourceHash: "7e8717088748e059babbcc306524c83131bc338d0a7f491be502a7ca2119329b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    OtherAuthor: modelEntry({
+      text: "Otra persona tomó este paso. Solo puede deshacer sus propios pasos.",
+      sourceHash: "ee60a2e54b6ff5ca3866a8bdb6e07b37da0f441bf760a079126fc1e21536b1a3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    GroupedAfter: modelEntry({
+      text: "Una decisión de grupo posterior sigue vigente. Primero debe deshacerse.",
+      sourceHash: "95dd08dbfacdbad9ae01f9ad65325a5af82384687c029349b6aeb06f3ed4ca66",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    DecidedBeforeTheConfirm: modelEntry({
+      text: "Esta decisión se incluyó en una confirmación. Revierta la importación para deshacer lo escrito.",
+      sourceHash: "99156da53877598028da7d12c2a9f9376d8b9adf2e7caca5b4ba7f2da3c3e139",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    HistoryEnds: modelEntry({
+      text: "No hay una decisión anterior que restaurar para esta fila.",
+      sourceHash: "647fb53bcfadfa54b734bc411c3cf0766b33419e547d68826bfaebf461df525d",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    NotWhatWasUnder: modelEntry({
+      text: "La decisión que se iba a restaurar ha cambiado. Revise la fila antes de intentarlo de nuevo.",
+      sourceHash: "2ef0b0b8c646aa79cf6d9db0f6d6bd5d755a01adce1f88c9f56fd36a7f47d06b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    StepTaken: modelEntry({
+      text: "Este paso ya registró una decisión de grupo. Revise el grupo actual antes de decidir de nuevo.",
+      sourceHash: "c6e82691b19cb5d5f2fd1548e8d4989518ce532f6ebe74fdce71b8709ce7d0d3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    ReviewMovedOn: modelEntry({
+      text: "La revisión ha cambiado. Revise las decisiones actuales antes de intentarlo de nuevo.",
+      sourceHash: "bc4f178ac9fdc965ca720231cc25b51997b8159cc4b70e9b16feeac9232df8cb",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    RowDecision: modelEntry({
+      text: "Fila {$row}. {$sentence}",
+      sourceHash: "a316f16777e762b24eb864b97af59c4869ff412142612e20895dff658487ad86",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    RowUndo: modelEntry({
+      text: "Deshacer en la fila {$row}. {$sentence}",
+      sourceHash: "60d97ae0cedd950a509601d064658c254913c9635c038d4f1ff83e6d838e5c8a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    GroupDecision: modelEntry({
+      text: "{$label}. {$sentence}",
+      sourceHash: "19a40c4d0d711f01f83dba9cd958875a18c47244606bd7771a9b7ca1cee0c9ed",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    GroupUndo: modelEntry({
+      text: "Deshacer decisión de grupo. {$sentence}",
+      sourceHash: "65229e4ac013aa82ad373c06009cda736c48182c54136da352a196046890d59c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
   "es-MX": {},
   parameters: { row: ({ value }) => Str.slice(value, 4) }
 } satisfies Book<typeof ActFailureText>
