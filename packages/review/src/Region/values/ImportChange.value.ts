@@ -1,6 +1,5 @@
 /**
- * `ImportChange`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ImportChange`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -16,14 +15,12 @@ import { AppliedHow, appliedFix } from "../../Draft/values/AppliedHow.value.ts"
 import { CellMark } from "../../Draft/values/CellMark.value.ts"
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
 import { MarkSource } from "../../Draft/values/MarkSource.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Confidence } from "./Confidence.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** Where an imported value came from: a fix's source, or the person. */
 export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(
-  $I.annoteSchema("ChangeSource", { description: "Where an imported value came from: a fix's source, or the person" })
+  $I.annotate("ChangeSource", { description: "Where an imported value came from: a fix's source, or the person" })
 )
 
 /** The decoded value of `ChangeSource`. */
@@ -35,7 +32,7 @@ export declare namespace ChangeSource {
 
 /** Who put a changed value in force: the person, or a rule by itself. */
 export const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
-  $I.annoteSchema("ChangeDecider", { description: "Who put a changed value in force: the person, or a rule" })
+  $I.annotate("ChangeDecider", { description: "Who put a changed value in force: the person, or a rule" })
 )
 
 /** The decoded value of `ChangeDecider`. */
@@ -47,7 +44,7 @@ export declare namespace ChangeDecider {
 
 /** How a changed value came into force. */
 export const ChangeHow = LiteralKit(["AcceptedProposal", "Typed", "AppliedByRule"]).pipe(
-  $I.annoteSchema("ChangeHow", { description: "How a changed value came into force" })
+  $I.annotate("ChangeHow", { description: "How a changed value came into force" })
 )
 
 /** The decoded value of `ChangeHow`. */
@@ -105,7 +102,7 @@ export const ImportChange = ChangeHow.toTaggedUnion("how")({
     decidedBy: ChangeDecider.pick(["Rule"]).pipe(S.annotateKey({ description: "A rule put it in force by itself" }))
   }
 }).pipe(
-  $I.annoteSchema("ImportChange", {
+  $I.annotate("ImportChange", {
     description: "One changed value of an imported row, with who is behind it"
   })
 )

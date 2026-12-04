@@ -53,6 +53,8 @@ import {
   getFilterVariant
 } from "@inventory/ui/components/data-table/data-table-utils"
 
+import { $I } from "../../internal/identity.ts"
+
 const DEFAULT_PAGE_SIZE = 10
 
 const DATA_TABLE_KEYS = ["page", "perPage", "sort", "joinOperator", "search"] as const
@@ -250,7 +252,11 @@ class ConfigInputKey extends S.Opaque<ConfigInputKey, { readonly brand: unique s
     pageSizeOptions: S.Finite.pipe(S.Array, S.optionalKey),
     defaultJoinOperator: S.optionalKey(JoinOperators),
     enableGlobalFilter: S.optionalKey(S.Boolean)
-  }).annotate({ description: "A data table's config input and its columns' configs, as its key holds them." })
+  }).pipe(
+    $I.annotate("ConfigInputKey", {
+      description: "A data table's config input and its columns' configs, as its key holds them."
+    })
+  )
 ) {}
 
 const decodeConfigInputKey = S.decodeResult(S.fromJsonString(ConfigInputKey))

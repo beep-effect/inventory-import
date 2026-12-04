@@ -10,22 +10,20 @@
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Pr/Reverts.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * One change the base made to a file, and the copy the file had before it.
  *
  * @category schemas
  */
-export class EarlierCopy extends S.Class<EarlierCopy, { readonly brand: unique symbol }>($I`EarlierCopy`)(
+export class EarlierCopy extends S.Class<EarlierCopy, { readonly brand: unique symbol }>($I.id("EarlierCopy"))(
   {
     commit: S.String.pipe(S.annotateKey({ description: "The commit of the base that changed the file" })),
     subject: S.String.pipe(S.annotateKey({ description: "That commit's subject line" })),
     before: S.String.pipe(S.annotateKey({ description: "The file's blob before that commit, in its first parent" }))
   },
-  $I.annote("EarlierCopy", { description: "A change the base made to a file, and the file's copy before it" })
+  { description: "A change the base made to a file, and the file's copy before it" }
 ) {}
 
 /** `EarlierCopy` as it is written. */
@@ -43,7 +41,7 @@ export declare namespace EarlierCopy {
  *
  * @category schemas
  */
-export class FileHistory extends S.Class<FileHistory, { readonly brand: unique symbol }>($I`FileHistory`)(
+export class FileHistory extends S.Class<FileHistory, { readonly brand: unique symbol }>($I.id("FileHistory"))(
   {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
     head: S.Option(S.String).pipe(
@@ -54,7 +52,7 @@ export class FileHistory extends S.Class<FileHistory, { readonly brand: unique s
     ),
     earlier: S.Array(EarlierCopy).pipe(S.annotateKey({ description: "The base's recent changes to it, newest first" }))
   },
-  $I.annote("FileHistory", { description: "A file a branch changes, with the copies the base had of it" })
+  { description: "A file a branch changes, with the copies the base had of it" }
 ) {}
 
 /** `FileHistory` as it is written. */
@@ -72,13 +70,13 @@ export declare namespace FileHistory {
  *
  * @category schemas
  */
-export class RevertedFile extends S.Class<RevertedFile, { readonly brand: unique symbol }>($I`RevertedFile`)(
+export class RevertedFile extends S.Class<RevertedFile, { readonly brand: unique symbol }>($I.id("RevertedFile"))(
   {
     file: S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
     commit: S.String.pipe(S.annotateKey({ description: "The base's commit whose change the branch undoes" })),
     subject: S.String.pipe(S.annotateKey({ description: "That commit's subject line" }))
   },
-  $I.annote("RevertedFile", { description: "A file a branch puts back to its copy before a change of its base" })
+  { description: "A file a branch puts back to its copy before a change of its base" }
 ) {}
 
 /** `RevertedFile` as it is written. */

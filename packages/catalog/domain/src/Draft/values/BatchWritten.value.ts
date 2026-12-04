@@ -15,6 +15,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 
 import { ItemWriteTotals } from "../../Import/values/ItemWriteTotals.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
@@ -27,10 +28,11 @@ import { InputPlace } from "./InputPlace.value.ts"
  *
  * @category models
  */
-export const BatchPlanKind = LiteralKit(["Confirm", "Story"]).annotate({
-  identifier: "BatchPlanKind",
-  description: "Whether the written items' plan is a confirm's, staged under its id, or a story's own"
-})
+export const BatchPlanKind = LiteralKit(["Confirm", "Story"]).pipe(
+  $I.annotate("BatchPlanKind", {
+    description: "Whether the written items' plan is a confirm's, staged under its id, or a story's own"
+  })
+)
 export type BatchPlanKind = typeof BatchPlanKind.Type
 export declare namespace BatchPlanKind {
   /**
@@ -54,7 +56,7 @@ export class ConfirmedPlan extends S.Opaque<ConfirmedPlan, { readonly brand: uni
   S.Struct({
     kind: S.tag("Confirm"),
     id: ConfirmId.pipe(S.annotateKey({ description: "The confirm's command id: the key its plan was staged under" }))
-  }).annotate({ identifier: "ConfirmedPlan", description: "A confirm's plan, staged under its command id" })
+  }).pipe($I.annotate("ConfirmedPlan", { description: "A confirm's plan, staged under its command id" }))
 ) {}
 export declare namespace ConfirmedPlan {
   /**
@@ -81,7 +83,7 @@ export class StoryPlan extends S.Opaque<StoryPlan, { readonly brand: unique symb
   S.Struct({
     kind: S.tag("Story"),
     id: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The story's own id for the plan" }))
-  }).annotate({ identifier: "StoryPlan", description: "A plan a story wrote under its own id, never staged" })
+  }).pipe($I.annotate("StoryPlan", { description: "A plan a story wrote under its own id, never staged" }))
 ) {}
 export declare namespace StoryPlan {
   /**
@@ -101,6 +103,9 @@ export declare namespace StoryPlan {
  * @category models
  */
 export const BatchPlan = BatchPlanKind.mapMembers(() => Tuple.make(ConfirmedPlan, StoryPlan)).pipe(
+  $I.annotate("BatchPlan", {
+    description: "Whose plan an `ItemsWritten` names, read with the union's own `match` and `guards`."
+  }),
   S.toTaggedUnion("kind")
 )
 export type BatchPlan = typeof BatchPlan.Type
@@ -134,7 +139,9 @@ export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: uniqu
     done: ItemWriteTotals.annotateKey({
       description: "What the saga reports it did, as `ItemsWritten` carries it: created, replaced, skipped"
     })
-  }).annotate({ description: "A confirm's items written: its outcomes, values, counts and line" })
+  }).pipe(
+    $I.annotate("BatchWritten", { description: "A confirm's items written: its outcomes, values, counts and line" })
+  )
 ) {
   /**
    * Whose plan an event's plan id is: a confirm's when it reads as a `ConfirmId`, the key a confirm's plan is staged

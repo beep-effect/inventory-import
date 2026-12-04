@@ -1,6 +1,6 @@
 /**
  * The scenarios of the identity exploration that need more than Effect, written with the three verbs of
- * `@beep/identity-next`'s composer: a `LiteralKit` named by `annotate`, and the `@alchemy.run/domain` blocks that take
+ * `@beep/identity`'s composer: a `LiteralKit` named by `annotate`, and the `@alchemy.run/domain` blocks that take
  * a record from `named`, each keeping its literal name.
  *
  * @packageDocumentation

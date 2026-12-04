@@ -18,9 +18,7 @@ import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/valu
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
 import { testAccountPassword } from "./TestAccounts.config.ts"
-import { $AccessHostId } from "./internal/identity.ts"
-
-const $I = $AccessHostId.create("AuthConfig")
+import { $I } from "./internal/identity.ts"
 
 const emptyUrl = ""
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
@@ -31,7 +29,7 @@ const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
       encode: (url): "" | URL => O.match(url, { onNone: () => emptyUrl, onSome: (value) => value })
     })
   ),
-  $I.annoteSchema("OptionalPublicUrl", { description: "The public sign-in origin, or none for an empty setting" })
+  $I.annotate("OptionalPublicUrl", { description: "The public sign-in origin, or none for an empty setting" })
 )
 
 /**
@@ -43,12 +41,11 @@ const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
  */
 export const StagePassword = S.String.check(
   S.makeFilter((password: string) => password !== testAccountPassword, {
-    identifier: "StagePassword",
     title: "Not the repository's password",
     description: "A stage's own password for its test accounts, never the one written in the repository",
     expected: "a password other than the one written in the repository"
   })
-).pipe($I.annoteSchema("StagePassword", { description: "A deployed stage's own password for its test accounts" }))
+).pipe($I.annotate("StagePassword", { description: "A deployed stage's own password for its test accounts" }))
 /** The decoded value of `StagePassword`. */
 export type StagePassword = typeof StagePassword.Type
 /** The encoded value of `StagePassword`, written out: the password as the setting holds it. */
@@ -57,12 +54,11 @@ export declare namespace StagePassword {
 }
 
 const nonBlankCheck = S.isPattern(/\S/, {
-  identifier: "NonBlankSecret",
   title: "Nonblank secret",
   description: "A secret with at least one non-whitespace character"
 })
 const NonBlankSecret = S.String.check(nonBlankCheck).pipe(
-  $I.annoteSchema("NonBlankSecret", { description: "A secret with at least one non-whitespace character" })
+  $I.annotate("NonBlankSecret", { description: "A secret with at least one non-whitespace character" })
 )
 
 const optionalSecret = ({
@@ -86,13 +82,13 @@ const optionalSecret = ({
 }
 
 const SigningSecret = optionalSecret({ value: S.String, nonBlank: NonBlankSecret }).pipe(
-  $I.annoteSchema("SigningSecret", { description: "The cookie signing secret, or none for a blank setting" })
+  $I.annotate("SigningSecret", { description: "The cookie signing secret, or none for a blank setting" })
 )
 
 const OptionalStagePassword = optionalSecret({
   value: StagePassword,
   nonBlank: StagePassword.check(nonBlankCheck)
-}).pipe($I.annoteSchema("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
+}).pipe($I.annotate("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
 
 /** Codecs for the optional origin and redacted secrets read from the environment. */
 export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword }

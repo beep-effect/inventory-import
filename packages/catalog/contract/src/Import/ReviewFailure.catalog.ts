@@ -10,11 +10,18 @@ import * as S from "effect/Schema"
 import type { Book } from "@beep/locale/Catalog"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
 import { fieldLabels, fields } from "../values/Field.value.ts"
 import { englishWords } from "./RowReason.catalog.ts"
 import { ReviewFailure } from "./values/ReviewFailure.value.ts"
 
-const Detail = S.TaggedUnion({ More: { count: S.Natural }, Columns: { first: S.String, last: S.String }, Column: {} })
+const Detail = S.TaggedUnion({
+  More: { count: S.Natural },
+  Columns: { first: S.String, last: S.String },
+  Column: {}
+}).pipe(
+  $I.annotate("Detail", { description: "The columns or the number of remaining failures named in a review message." })
+)
 /**
  * Phrases for the columns and additional issues named in a review failure.
  *

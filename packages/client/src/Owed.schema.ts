@@ -8,6 +8,7 @@ import type * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
 import { Commit } from "./Receipt.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 /** A receipt queued for the page's member. */
 export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(
@@ -18,7 +19,7 @@ export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(
     }),
     receipt: Commit,
     at: S.DateTimeUtc.annotateKey({ description: "When the command answered" })
-  }).annotate({ description: "A committed write kept for the reads that may need to wait for it" })
+  }).pipe($I.annotate("Owed", { description: "A committed write kept for the reads that may need to wait for it" }))
 ) {}
 
 export declare namespace Owed {

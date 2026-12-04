@@ -31,13 +31,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { isCoveredBy } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -52,8 +51,6 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Waits.rules")
 
 /** The ledger's file, from the root. */
 export const waitsLedger = ledgerShard("waits")
@@ -106,7 +103,7 @@ export const WaitsFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("WaitsFinding", {
+  $I.annotate("WaitsFinding", {
     description: "No test waits in real time and no source reads the wall clock, or a refusal and each place"
   })
 )

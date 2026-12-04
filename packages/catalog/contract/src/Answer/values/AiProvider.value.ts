@@ -6,10 +6,14 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The model provider the server can reach. A union of one, so the wire keeps naming it. */
-export const AiProvider = LiteralKit(["OpenRouter"]).annotate({
-  description: "The model provider: OpenRouter (OPENROUTER_API_KEY)."
-})
+export const AiProvider = LiteralKit(["OpenRouter"]).pipe(
+  $I.annotate("AiProvider", {
+    description: "The model provider: OpenRouter (OPENROUTER_API_KEY)."
+  })
+)
 /** One of the `AiProvider` names. */
 export type AiProvider = typeof AiProvider.Type
 /** The encoded value of `AiProvider`, written out. */

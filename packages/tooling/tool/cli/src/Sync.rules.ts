@@ -13,12 +13,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "./Cli.errors.ts"
 import type { RepoShape } from "./Repo.service.ts"
-
-const $I = $RepoCliId.create("Sync.rules")
+import { $I } from "./internal/identity.ts"
 
 /** The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`). */
 export const printWidth = 120
@@ -96,7 +93,7 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
     value: S.String.pipe(S.annotateKey({ description: "The characters between the quotes" })),
     start: S.Int.pipe(S.annotateKey({ description: "The first offset inside the opening quote" })),
     end: S.Int.pipe(S.annotateKey({ description: "The exclusive end offset at the closing quote" }))
-  }).pipe($I.annoteSchema("Found", { description: "A quoted string and its span in the file" }))
+  }).pipe($I.annotate("Found", { description: "A quoted string and its span in the file" }))
 ) {}
 
 /** A string with every character a regular expression reads as its own taken literally. */
@@ -129,7 +126,7 @@ class FoundBlock extends S.Opaque<FoundBlock, { readonly brand: unique symbol }>
     indent: S.String.pipe(S.annotateKey({ description: "Leading whitespace on the opening line" })),
     before: S.Int.pipe(S.annotateKey({ description: "Characters preceding the opening bracket on its line" })),
     after: S.Int.pipe(S.annotateKey({ description: "Characters following the closing bracket on its line" }))
-  }).pipe($I.annoteSchema("FoundBlock", { description: "A block span with the surrounding line layout" }))
+  }).pipe($I.annotate("FoundBlock", { description: "A block span with the surrounding line layout" }))
 ) {}
 
 export type { Found, FoundBlock }
@@ -331,7 +328,7 @@ export const LocalPath = S.String.check(
       !/^[a-z][a-z0-9+.-]*:/i.test(value) && (Str.startsWith(".")(value) || Str.startsWith("node_modules/")(value)),
     { expected: "a path on this disk: starting . or node_modules/, with no scheme" }
   )
-).pipe($I.annoteSchema("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }))
+).pipe($I.annotate("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }))
 
 /** The decoded value of `LocalPath`. */
 export type LocalPath = typeof LocalPath.Type

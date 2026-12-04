@@ -32,6 +32,8 @@ import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { categoryFromWord, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * The text of an empty cell, and of a cell its row ends before: a row of a CSV may stop short of the last column, and
  * what it leaves out reads as empty, as a spreadsheet shows it. It is also the text of a value an item leaves out.
@@ -338,7 +340,7 @@ class VendorCell extends S.Opaque<VendorCell, { readonly brand: unique symbol }>
     unit_cost: S.OptionFromOptionalKey(S.Union([NumericVendorCost, S.String])),
     lead_time_days: S.Finite.pipe(S.NullOr, S.OptionFromOptionalKey),
     is_preferred: S.OptionFromOptionalKey(S.Boolean)
-  })
+  }).pipe($I.annotate("VendorCell", { description: "The optional vendor fields read from a spreadsheet cell." }))
 ) {}
 const VendorJson = S.String.pipe(
   S.decodeTo(S.fromJsonString(S.Unknown), {

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 import { ChangedItem } from "./ChangedItem.value.ts"
 
@@ -27,7 +28,6 @@ export const listsWithinTheirTotals = S.makeFilter(
     readonly keptCount: number
   }) => A.length(state.changed) <= state.changedCount && A.length(state.kept) <= state.keptCount,
   {
-    identifier: "ListsWithinTheirTotals",
     title: "Lists within their totals",
     description: "The changed and kept items named are no more than their counts.",
     expected: "no more changed items named than changedCount, and no more kept items than keptCount"
@@ -64,7 +64,7 @@ export class TakeBackState extends S.Opaque<TakeBackState, { readonly brand: uni
     keptCount: S.Natural.annotateKey({ description: "How many items earlier take-backs kept, in all" })
   })
     .check(listsWithinTheirTotals)
-    .annotate({ identifier: "TakeBackState", description: "What taking the import back would do now" })
+    .pipe($I.annotate("TakeBackState", { description: "What taking the import back would do now" }))
 ) {}
 /** `TakeBackState` on the wire. */
 export declare namespace TakeBackState {

@@ -11,6 +11,8 @@ import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 
+import { $I } from "../../internal/identity.ts"
+
 const count = S.Natural.check(S.isLessThanOrEqualTo(maxStagedRows)).annotateKey({
   description: "The number of rows reported by the action, bounded by the largest staged import"
 })
@@ -34,7 +36,11 @@ export const ActionNotice = S.TaggedUnion({
   ActionFixUndone: {},
   ActionProposalRejected: {},
   ActionFixesUndone: { count }
-}).annotate({ description: "The message case and plain parameters recorded with a new row or group decision." })
+}).pipe(
+  $I.annotate("ActionNotice", {
+    description: "The message case and plain parameters recorded with a new row or group decision."
+  })
+)
 
 export type ActionNotice = typeof ActionNotice.Type
 
@@ -74,11 +80,14 @@ export const noActionNotice = ""
  *
  * @category models
  */
-export const ActionNoticeText = boundedNoticeText
-  .pipe(S.decodeTo(S.fromJsonString(ActionNotice)), S.flip, S.decodeTo(boundedNoticeText))
-  .annotate({
+export const ActionNoticeText = boundedNoticeText.pipe(
+  S.decodeTo(S.fromJsonString(ActionNotice)),
+  S.flip,
+  S.decodeTo(boundedNoticeText),
+  $I.annotate("ActionNoticeText", {
     description: "Action data carried as one bounded string by the model, with the existing tagged object on the wire."
   })
+)
 
 export type ActionNoticeText = typeof ActionNoticeText.Type
 
@@ -98,5 +107,19 @@ export declare namespace ActionNoticeText {
  */
 export const actionNoticeField = ActionNoticeText.pipe(
   S.annotateKey({ description: "The action label's message case and parameters, absent on older decisions" }),
-  emptyWhenLeftOut({ empty: noActionNotice, isEmpty: Str.isEmpty })
+  emptyWhenLeftOut({ empty: noActionNotice, isEmpty: Str.isEmpty }),
+  $I.annotate("ActionNoticeField", {
+    description: "A notice omitted from the wire is empty in the model. Historical records keep their saved label."
+  })
 )
+
+export type actionNoticeField = typeof actionNoticeField.Type
+
+export declare namespace actionNoticeField {
+  /**
+   * The tagged notice object when a decision includes its label.
+   *
+   * @category models
+   */
+  export type Encoded = ActionNoticeText.Encoded
+}

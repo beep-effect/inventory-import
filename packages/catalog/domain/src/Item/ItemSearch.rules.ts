@@ -18,6 +18,8 @@ import {
   likeBytes,
   maxSearchWords
 } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
+
+import { $I } from "../internal/identity.ts"
 const edges = /^[,;]+|[,;]+$/g
 
 const everyWord = (text: string): ReadonlyArray<string> => {
@@ -163,7 +165,7 @@ export const WordMatch = S.TaggedUnion({
   Indexed: { word: S.String, phrase: S.String },
   Contains: { word: S.String, patterns: S.Array(S.String) },
   Close: { word: S.String, patterns: S.Array(S.String) }
-}).pipe(S.annotate({ identifier: "WordMatch", description: "How a search compares one word with stored items." }))
+}).pipe($I.annotate("WordMatch", { description: "How a search compares one word with stored items." }))
 export type WordMatch = typeof WordMatch.Type
 export declare namespace WordMatch {
   /**

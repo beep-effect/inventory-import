@@ -9,9 +9,8 @@
 import * as S from "effect/Schema"
 
 import { HelpGap } from "@beep/cli-help/HelpTree"
-import { $RepoCliId } from "@beep/identity/packages"
 
-const $I = $RepoCliId.create("commands/Docs/Help.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * One finding of the help law: a gap in a CLI's help, or the help of every CLI whole.
@@ -26,7 +25,7 @@ export const HelpFinding = S.TaggedUnion({
     clis: S.Int.pipe(S.annotateKey({ description: "How many CLIs' help was read" })),
     commands: S.Int.pipe(S.annotateKey({ description: "How many commands they hold, each root among them" }))
   }
-}).pipe($I.annoteSchema("HelpFinding", { description: "What the help law finds in the CLIs' help" }))
+}).pipe($I.annotate("HelpFinding", { description: "What the help law finds in the CLIs' help" }))
 /** The decoded value of `HelpFinding`. */
 export type HelpFinding = typeof HelpFinding.Type
 /** Each case of `HelpFinding`, and the encoded values written out. */

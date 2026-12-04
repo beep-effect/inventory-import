@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { XlsxSheetState } from "@beep/xlsx/XlsxWorkbook"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * One sheet of a workbook, as the sheet chooser lists it.
  *
@@ -27,7 +29,7 @@ export class SheetSummary extends S.Opaque<SheetSummary, { readonly brand: uniqu
       description: "veryHidden sheets are not listed by Excel's Unhide; only a macro shows them."
     }),
     rowCount: S.Natural.annotateKey({ description: "Rows with at least one non-empty cell, title rows included." })
-  }).annotate({ description: "One sheet of a workbook, as the sheet chooser lists it." })
+  }).pipe($I.annotate("SheetSummary", { description: "One sheet of a workbook, as the sheet chooser lists it." }))
 ) {}
 export declare namespace SheetSummary {
   /**

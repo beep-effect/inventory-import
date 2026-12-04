@@ -9,10 +9,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { $I } from "../internal/identity.ts"
 import { oneItemPart } from "./PlannedRow.value.ts"
 
 const isSplit = S.makeFilter((value: number) => value !== oneItemPart, {
-  identifier: "SplitPart",
   title: "Split row part",
   description: "A part number other than the one a row of one item is stored with"
 })
@@ -22,7 +22,11 @@ const isSplit = S.makeFilter((value: number) => value !== oneItemPart, {
  *
  * @category models
  */
-export const SplitPart = S.Int.check(isSplit)
+export const SplitPart = S.Int.check(isSplit).pipe(
+  $I.annotate("SplitPart", {
+    description: "The part of a row that holds several items: any number but the one a row of one item is stored with."
+  })
+)
 export type SplitPart = typeof SplitPart.Type
 export declare namespace SplitPart {
   /**

@@ -27,19 +27,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { Standing, ledgerAgainst, ledgerShard, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
 import { readLedgerScope } from "./internal/listed.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Diagnostics.rules")
 
 /** What is not read, each from the root, a folder with its closing slash. */
 export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
@@ -72,7 +69,11 @@ export const diagnosticsLedger = ledgerShard("diagnostics")
 const notRead = `${A.join(diagnosticsLeftOut, ", ")} are not read; the files in ${diagnosticsLedger} are listed`
 
 /**
- * What `laws diagnostics` finds: nothing, or a refusal and each directive; a listed file with none left.
+ * Whether a diagnostic directive was found, and each place it appears.
+ *
+ * **Details**
+ *
+ * A finding can also report a file that still has a ledger entry after its last directive was removed.
  *
  * @category schemas
  */
@@ -100,8 +101,8 @@ export const DiagnosticsFinding = S.TaggedUnion({
     said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   }
 }).pipe(
-  $I.annoteSchema("DiagnosticsFinding", {
-    description: `No ${diagnosticDirective} directive is written, or a refusal and each place one is`
+  $I.annotate("DiagnosticsFinding", {
+    description: "Whether a diagnostic directive was found, and each place it appears."
   })
 )
 

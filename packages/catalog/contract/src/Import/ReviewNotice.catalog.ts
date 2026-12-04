@@ -10,6 +10,13 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
+
+/**
+ * A notice or action shown while reviewing an import.
+ *
+ * @category models
+ */
 export const ReviewNotice = S.TaggedUnion({
   DownloadRow: {},
   DownloadReason: {},
@@ -46,7 +53,7 @@ export const ReviewNotice = S.TaggedUnion({
   Stored: { field: S.String, row: S.String },
   Twin: { field: S.String, row: S.String },
   Undo: { field: S.String, row: S.String }
-})
+}).pipe($I.annotate("ReviewNotice", { description: "A notice or action shown while reviewing an import." }))
 
 export type ReviewNotice = typeof ReviewNotice.Type
 export declare namespace ReviewNotice {

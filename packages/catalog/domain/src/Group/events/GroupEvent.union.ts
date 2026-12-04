@@ -7,6 +7,7 @@
 import * as S from "effect/Schema"
 
 import type { ActionNoticeText } from "../../Review/values/ActionNotice.value.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Change } from "../../values/Change.value.ts"
 import type { ImportKey } from "../../values/ImportKey.id.ts"
 import type { Label } from "../../values/Label.value.ts"
@@ -26,9 +27,10 @@ import * as GroupUndone from "./GroupUndone.event.ts"
  *
  * @category models
  */
-export const GroupEvent = S.Union([GroupDecided.Event, GroupUndone.Event])
-  .annotate({ description: "An event an act on a group of rows folds: the act, or its undo" })
-  .pipe(S.toTaggedUnion("_tag"))
+export const GroupEvent = S.Union([GroupDecided.Event, GroupUndone.Event]).pipe(
+  $I.annotate("GroupEvent", { description: "An event an act on a group of rows folds: the act, or its undo" }),
+  S.toTaggedUnion("_tag")
+)
 export type GroupEvent = typeof GroupEvent.Type
 export declare namespace GroupEvent {
   /**

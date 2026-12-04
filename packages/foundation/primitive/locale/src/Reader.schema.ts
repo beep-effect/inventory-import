@@ -7,9 +7,7 @@
 import * as S from "effect/Schema"
 
 import { LocaleTag } from "./LocaleTag.schema.ts"
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("Reader")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Who reads: a language and a time zone
@@ -26,7 +24,7 @@ export class Reader extends S.Opaque<Reader, { readonly brand: unique symbol }>(
     zone: S.TimeZoneNamedFromString.pipe(
       S.annotateKey({ description: "The time zone the person's dates and times are shown in" })
     )
-  }).pipe($I.annoteSchema("Reader", { description: "Who reads: a language and a time zone" }))
+  }).pipe($I.annotate("Reader", { description: "Who reads: a language and a time zone" }))
 ) {}
 export declare namespace Reader {
   export interface Encoded {

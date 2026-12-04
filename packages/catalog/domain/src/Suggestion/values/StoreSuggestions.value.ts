@@ -12,6 +12,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * New suggestions for an import, with their audit line
  *
@@ -29,7 +31,7 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
     ),
     fact: ActivityFact.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     audit: Activity.pipe(S.annotateKey({ description: '"AskedForSuggestions", written in the same batch' }))
-  }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
+  }).pipe($I.annotate("StoreSuggestions", { description: "New suggestions for an import, with their audit line" }))
 ) {}
 export declare namespace StoreSuggestions {
   /**

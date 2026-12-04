@@ -11,9 +11,8 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $AgentRecordId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
-const $I = $AgentRecordId.create("ClaudeTranscript")
 const text = S.optionalKey(S.String).pipe(
   S.decodeTo(S.optionalKey(S.NonEmptyString), {
     decode: SchemaGetter.transformOptional(O.filter(Str.isNonEmpty)),
@@ -27,11 +26,11 @@ class RecordedUsage extends S.Opaque<RecordedUsage, { readonly brand: unique sym
     output_tokens: S.Natural,
     cache_read_input_tokens: S.Natural,
     cache_creation_input_tokens: S.Natural
-  }).pipe($I.annoteSchema("RecordedUsage", { description: "The token counters on a Claude Code reply" }))
+  }).pipe($I.annotate("RecordedUsage", { description: "The token counters on a Claude Code reply" }))
 ) {}
 class ToolInput extends S.Opaque<ToolInput, { readonly brand: unique symbol }>()(
   S.Struct({ skill: text, subagent_type: text }).pipe(
-    $I.annoteSchema("ToolInput", { description: "The recorded skill or agent type" })
+    $I.annotate("ToolInput", { description: "The recorded skill or agent type" })
   )
 ) {}
 class ContentBlock extends S.Opaque<ContentBlock, { readonly brand: unique symbol }>()(
@@ -42,7 +41,7 @@ class ContentBlock extends S.Opaque<ContentBlock, { readonly brand: unique symbo
     name: text,
     is_error: flag,
     input: S.optionalKey(ToolInput)
-  }).pipe($I.annoteSchema("ContentBlock", { description: "A message block with tool use and result identifiers" }))
+  }).pipe($I.annotate("ContentBlock", { description: "A message block with tool use and result identifiers" }))
 ) {}
 class Message extends S.Opaque<Message, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -50,11 +49,11 @@ class Message extends S.Opaque<Message, { readonly brand: unique symbol }>()(
     model: text,
     usage: S.optionalKey(S.Unknown),
     content: S.optionalKey(S.Union([S.String, S.Array(ContentBlock)]))
-  }).pipe($I.annoteSchema("Message", { description: "The recorded model and message blocks" }))
+  }).pipe($I.annotate("Message", { description: "The recorded model and message blocks" }))
 ) {}
 class SpawnResult extends S.Opaque<SpawnResult, { readonly brand: unique symbol }>()(
   S.Struct({ agentId: S.NonEmptyString }).pipe(
-    $I.annoteSchema("SpawnResult", { description: "A tool result that names its child" })
+    $I.annotate("SpawnResult", { description: "A tool result that names its child" })
   )
 ) {}
 class ChildProgress extends S.Opaque<ChildProgress, { readonly brand: unique symbol }>()(
@@ -64,7 +63,7 @@ class ChildProgress extends S.Opaque<ChildProgress, { readonly brand: unique sym
     agentId: S.NonEmptyString,
     agentType: text,
     cached: flag
-  }).pipe($I.annoteSchema("ChildProgress", { description: "An identified child in a tool progress update" }))
+  }).pipe($I.annotate("ChildProgress", { description: "An identified child in a tool progress update" }))
 ) {}
 class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -73,7 +72,7 @@ class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbo
     parentToolUseID: S.NonEmptyString,
     timestamp: S.DateTimeUtcFromString,
     data: ChildProgress
-  }).pipe($I.annoteSchema("ProgressLine", { description: "Child activity tied to its parent tool call" }))
+  }).pipe($I.annotate("ProgressLine", { description: "Child activity tied to its parent tool call" }))
 ) {}
 const decodeProgress = S.decodeOption(S.fromJsonString(ProgressLine))
 /** Read a child update separately from the conversation's turns. */
@@ -97,7 +96,7 @@ class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique s
     route: text,
     message: S.optionalKey(Message),
     toolUseResult: S.optionalKey(S.Unknown)
-  }).pipe($I.annoteSchema("TranscriptLine", { description: "One dated record of a Claude Code transcript" }))
+  }).pipe($I.annotate("TranscriptLine", { description: "One dated record of a Claude Code transcript" }))
 ) {}
 /** The sender the harness recorded on a transcript line. */
 export const roleOf = (line: TranscriptLine) =>

@@ -49,7 +49,6 @@ Models often write Effect 3 from memory. This repo uses Effect 4.2. Before using
 this repo, check it in `node_modules/effect/src/` or the guides in `node_modules/effect/ai-docs/src/`.
 
 Import `$I` from the package's `src/internal/identity.ts` ([Identity](standards/identity.md)).
-A package not yet swept still uses the old composer.
 
 - Services: `class X extends Context.Service<X, Shape>()($I.id("X")) { static readonly layer =
   Layer.effect(X, ...) }`.

@@ -26,6 +26,7 @@ import {
 } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { stringify } from "@inventory/ui/Json.rules"
 
+import { $I } from "../internal/identity.ts"
 import { DimensionsDraft } from "./values/DimensionsDraft.value.ts"
 import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
 
@@ -83,7 +84,9 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
     width: RecoveredText,
     height: RecoveredText,
     unit: RecoveredUnit
-  }).annotate({ description: "Loose JSON fields recovered into dimensions form values" })
+  }).pipe(
+    $I.annotate("RecoveredDimensions", { description: "Loose JSON fields recovered into dimensions form values" })
+  )
 ) {}
 
 /**
@@ -131,7 +134,7 @@ class RecoveredVendor extends S.Opaque<RecoveredVendor, { readonly brand: unique
     unit_cost: RecoveredCost,
     lead_time_days: RecoveredText,
     is_preferred: RecoveredPreferred
-  }).annotate({ description: "Loose JSON fields recovered into vendor form values" })
+  }).pipe($I.annotate("RecoveredVendor", { description: "Loose JSON fields recovered into vendor form values" }))
 ) {}
 
 const vendorDraft = (value: Readonly<Record<string, unknown>>): VendorDraft =>

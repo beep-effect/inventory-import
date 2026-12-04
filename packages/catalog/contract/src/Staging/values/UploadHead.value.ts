@@ -11,6 +11,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import { columnLetters } from "@beep/xlsx/XlsxAddress"
 
+import { $I } from "../../internal/identity.ts"
 import { StagedColumn } from "../../values/StagedColumn.value.ts"
 import { StagedHead } from "./StagedHead.value.ts"
 import { StagedNote } from "./StagedNote.value.ts"
@@ -37,9 +38,9 @@ const onePerPlace = (columns: ReadonlyArray<StagedColumn>): boolean =>
 
 // Columns each at their own place, with Excel's letter for it. Drawn columns are made so: one a place, its letter set.
 const ColumnsOnePerPlace = S.declare(
-  (input: unknown): input is ReadonlyArray<StagedColumn> => isColumns(input) && onePerPlace(input),
-  {
-    identifier: "ColumnsOnePerPlace",
+  (input: unknown): input is ReadonlyArray<StagedColumn> => isColumns(input) && onePerPlace(input)
+).pipe(
+  $I.annotate("ColumnsOnePerPlace", {
     title: "One column a place",
     description: "No two columns share a place, and each column's letter is the one Excel gives its place",
     expected: "columns each at their own place, with the letter Excel gives that place",
@@ -53,14 +54,13 @@ const ColumnsOnePerPlace = S.declare(
         ),
         encode: SchemaGetter.forbiddenEncoding
       })
-  }
+  })
 )
 
 /** True when each note names a row of the file once. */
 const eachNoteNamesARowOnce = S.makeFilter(
   (head: HeadParts) => A.every(head.notes, (note) => A.dedupe(note.rows).length === note.rows.length),
   {
-    identifier: "EachNoteNamesARowOnce",
     title: "A row once a note",
     description: "Each note names a row of the file once",
     expected: "notes that each name a row once"
@@ -68,10 +68,13 @@ const eachNoteNamesARowOnce = S.makeFilter(
 )
 
 /**
- * A staged file without its rows as an upload sends it: a `StagedHead` with at most `maxNotes` notes, each column at
- * its own place with Excel's letter for it, and each note naming a row once. These are checked where a head is
- * written, not where one is read, so a file stored before them still opens (Benjamin, 2026-12-01: "Check new, read old
- * leniently").
+ * A staged file without its rows as an upload sends it: at most 1000 notes, each column at its own place with its
+ * letter, each note naming a row once
+ *
+ * **Details**
+ *
+ * The upload checks the note limit, column positions, Excel letters and note row numbers as it writes the head.
+ * Reading a stored `StagedHead` still accepts files written before these checks.
  */
 export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -84,10 +87,12 @@ export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique sy
       .annotateKey({ description: `What the reader did, skipped or noticed: at most ${maxNotes} notes` })
   })
     .check(eachNoteNamesARowOnce)
-    .annotate({
-      identifier: "UploadHead",
-      description: `A staged file without its rows as an upload sends it: at most ${maxNotes} notes, each column at its own place with its letter, each note naming a row once`
-    })
+    .pipe(
+      $I.annotate("UploadHead", {
+        description:
+          "A staged file without its rows as an upload sends it: at most 1000 notes, each column at its own place with its letter, each note naming a row once"
+      })
+    )
 ) {}
 /** `UploadHead` on the wire. */
 export declare namespace UploadHead {

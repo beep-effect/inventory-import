@@ -13,10 +13,8 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $XlsxId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { DAYS_1904, partsOf, serialOf } from "./internal/serial.ts"
-
-const $I = $XlsxId.create("XlsxSerial")
 
 /**
  * Which day a workbook counts from: 1900 (serial 1 is 1 January 1900, and serial 60 is 29 February 1900, a day that
@@ -25,7 +23,7 @@ const $I = $XlsxId.create("XlsxSerial")
  * @category schemas
  */
 export const XlsxDateSystem = LiteralKit(["Date1900", "Date1904"]).pipe(
-  $I.annoteSchema("XlsxDateSystem", { description: "The day a workbook's date serials count from" })
+  $I.annotate("XlsxDateSystem", { description: "The day a workbook's date serials count from" })
 )
 
 /**
@@ -71,7 +69,7 @@ export const maxSerialOf = (system: XlsxDateSystem): number =>
  * @category schemas
  */
 export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_SERIAL })).pipe(
-  $I.annoteSchema("XlsxSerial", { description: "A date or time as a count of days; the fraction is the time of day" })
+  $I.annotate("XlsxSerial", { description: "A date or time as a count of days; the fraction is the time of day" })
 )
 
 /**
@@ -116,7 +114,7 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
     hour: field(0, 23, "The hour, from 0"),
     minute: field(0, 59, "The minute"),
     second: field(0, 59, "The whole second")
-  }).pipe($I.annoteSchema("XlsxCalendar", { description: "The calendar fields a sheet shows for a serial" }))
+  }).pipe($I.annotate("XlsxCalendar", { description: "The calendar fields a sheet shows for a serial" }))
 ) {
   /** The calendar fields of a serial in a date system. */
   static readonly fromSerial: {

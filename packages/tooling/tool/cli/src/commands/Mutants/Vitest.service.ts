@@ -15,13 +15,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { VitestReport } from "./Mutants.schema.ts"
-
-const $I = $RepoCliId.create("commands/Mutants/Vitest.service")
 
 /** Where vitest is, from the root: the repository's own, which `bun install` puts there. */
 export const vitestEntry = "node_modules/vitest/vitest.mjs"
@@ -38,7 +35,7 @@ class VitestRun extends S.Opaque<VitestRun, { readonly brand: unique symbol }>()
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeed(O.none<string>()))
     )
-  }).pipe($I.annoteSchema("VitestRun", { description: "The tests and settings of a run in a copy" }))
+  }).pipe($I.annotate("VitestRun", { description: "The tests and settings of a run in a copy" }))
 ) {}
 
 const runEvidence = {
@@ -52,7 +49,7 @@ const VitestAnswer = S.TaggedUnion({
     ...runEvidence,
     exit: S.Int.pipe(S.annotateKey({ description: "The exit code, which can be nonzero even if all tests passed" }))
   }
-}).pipe($I.annoteSchema("VitestAnswer", { description: "Whether Vitest timed out or completed, with its evidence" }))
+}).pipe($I.annotate("VitestAnswer", { description: "Whether Vitest timed out or completed, with its evidence" }))
 
 type VitestAnswer = typeof VitestAnswer.Type
 export type { VitestRun, VitestAnswer }
@@ -70,7 +67,7 @@ export interface VitestShape {
  *
  * @category services
  */
-export class Vitest extends Context.Service<Vitest, VitestShape>()($I`Vitest`) {
+export class Vitest extends Context.Service<Vitest, VitestShape>()($I.id("Vitest")) {
   /**
    * The repository's vitest, started with node in the copy as its root: its own module cache there, its JSON report in
    * `result.json` and what its default reporter and the tests printed in `vitest.log`, written as they print it, both

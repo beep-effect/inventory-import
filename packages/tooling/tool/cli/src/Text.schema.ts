@@ -20,13 +20,11 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError, Undecodable } from "./Cli.errors.ts"
 import { blankComments, dropTrailingCommas } from "./Sync.rules.ts"
-
-const $I = $RepoCliId.create("Text.schema")
+import { $I } from "./internal/identity.ts"
 
 /** The entries of a text, split on `separator`, with the empty ones dropped. */
 const entriesOf =
@@ -49,7 +47,7 @@ const endedBy =
  * @category schemas
  */
 export const ToolLine = S.Trim.pipe(
-  $I.annoteSchema("ToolLine", { description: "One line a tool printed, without the white space around it" })
+  $I.annotate("ToolLine", { description: "One line a tool printed, without the white space around it" })
 )
 
 /** The decoded value of `ToolLine`. */
@@ -71,7 +69,7 @@ export const NulEntries = S.String.pipe(
     decode: SchemaGetter.transform(entriesOf("\0")),
     encode: SchemaGetter.transform(endedBy("\0"))
   }),
-  $I.annoteSchema("NulEntries", { description: "The entries of a tool's answer, each ended by a NUL" })
+  $I.annotate("NulEntries", { description: "The entries of a tool's answer, each ended by a NUL" })
 )
 
 /** The decoded value of `NulEntries`. */
@@ -93,7 +91,7 @@ export const ToolLines = S.String.pipe(
     decode: SchemaGetter.transform(entriesOf("\n")),
     encode: SchemaGetter.transform(endedBy("\n"))
   }),
-  $I.annoteSchema("ToolLines", { description: "The lines of a tool's answer that hold something" })
+  $I.annotate("ToolLines", { description: "The lines of a tool's answer that hold something" })
 )
 
 /** The decoded value of `ToolLines`. */
@@ -169,7 +167,7 @@ export const CollapsedLine = S.String.pipe(
     decode: SchemaGetter.transform(collapsedLine),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annoteSchema("CollapsedLine", { description: "A text on one line, each run of white space one space" })
+  $I.annotate("CollapsedLine", { description: "A text on one line, each run of white space one space" })
 )
 
 /** The decoded value of `CollapsedLine`. */
@@ -187,7 +185,7 @@ export declare namespace CollapsedLine {
  */
 // literal-case: file endings, as file names write them
 export const CodeExtension = LiteralKit(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]).pipe(
-  $I.annoteSchema("CodeExtension", { description: "The extension of a TypeScript or JavaScript file" })
+  $I.annotate("CodeExtension", { description: "The extension of a TypeScript or JavaScript file" })
 )
 
 /** The decoded value of `CodeExtension`. */
@@ -218,7 +216,7 @@ export class RepoPathParts extends S.Opaque<RepoPathParts, { readonly brand: uni
     test: S.Boolean.pipe(
       S.annotateKey({ description: "Whether it is a test: in a test folder, or a .test or .spec file" })
     )
-  }).pipe($I.annoteSchema("RepoPathParts", { description: "A repository path taken apart" }))
+  }).pipe($I.annotate("RepoPathParts", { description: "A repository path taken apart" }))
 ) {}
 
 /** The encoded value of `RepoPathParts`, written out. */
@@ -276,7 +274,7 @@ export const RepoPath = S.String.pipe(
     decode: SchemaGetter.transform(partsOf),
     encode: SchemaGetter.transform(({ path }: RepoPathParts.Encoded) => path)
   }),
-  $I.annoteSchema("RepoPath", { description: "A path from the repository's root, taken apart" })
+  $I.annotate("RepoPath", { description: "A path from the repository's root, taken apart" })
 )
 
 /** The decoded value of `RepoPath`. */
@@ -305,7 +303,7 @@ export const FolderPath = S.String.pipe(
     decode: SchemaGetter.transform((folder: string) => (Str.endsWith("/")(folder) ? folder : `${folder}/`)),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annoteSchema("FolderPath", { description: "A folder from the repository's root, with its closing slash" })
+  $I.annotate("FolderPath", { description: "A folder from the repository's root, with its closing slash" })
 )
 
 /** The decoded value of `FolderPath`. */
@@ -331,7 +329,7 @@ export const readFolderPath = readerOf({ codec: FolderPath, name: "FolderPath" }
  */
 export const CodeFile = S.String.check(
   S.isPattern(/\.[cm]?[jt]sx?$/, { expected: "a TypeScript or JavaScript file" })
-).pipe($I.annoteSchema("CodeFile", { description: "A TypeScript or JavaScript file, by its name" }))
+).pipe($I.annotate("CodeFile", { description: "A TypeScript or JavaScript file, by its name" }))
 
 /** The decoded value of `CodeFile`. */
 export type CodeFile = typeof CodeFile.Type
@@ -347,7 +345,7 @@ export declare namespace CodeFile {
  * @category schemas
  */
 export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expected: "a TypeScript file" })).pipe(
-  $I.annoteSchema("TypeScriptFile", { description: "A TypeScript file, by its name" })
+  $I.annotate("TypeScriptFile", { description: "A TypeScript file, by its name" })
 )
 
 /** The decoded value of `TypeScriptFile`. */
@@ -366,7 +364,7 @@ export declare namespace TypeScriptFile {
  * @category schemas
  */
 export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test's file" })).pipe(
-  $I.annoteSchema("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" })
+  $I.annotate("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" })
 )
 
 /** The decoded value of `TestFile`. */
@@ -384,7 +382,7 @@ export declare namespace TestFile {
  */
 export const ConfigFile = S.String.check(
   S.isPattern(/(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/, { expected: "a tool's configuration file" })
-).pipe($I.annoteSchema("ConfigFile", { description: "A tool's configuration file, by its name" }))
+).pipe($I.annotate("ConfigFile", { description: "A tool's configuration file, by its name" }))
 
 /** The decoded value of `ConfigFile`. */
 export type ConfigFile = typeof ConfigFile.Type
@@ -405,7 +403,7 @@ export const InsideCheckout = S.String.check(
   S.makeFilter((path: string) => !Str.startsWith("..")(path) && !Str.startsWith("/")(path), {
     expected: "a path inside the checkout"
   })
-).pipe($I.annoteSchema("InsideCheckout", { description: "A path relative to a checkout that stays inside it" }))
+).pipe($I.annotate("InsideCheckout", { description: "A path relative to a checkout that stays inside it" }))
 
 /** The decoded value of `InsideCheckout`. */
 export type InsideCheckout = typeof InsideCheckout.Type
@@ -428,7 +426,7 @@ export const PathCover = S.TaggedUnion({
   File: {
     path: S.String.pipe(S.annotateKey({ description: "The file's whole path, from the root" }))
   }
-}).pipe($I.annoteSchema("PathCover", { description: "A folder with every file under it, or one file" }))
+}).pipe($I.annotate("PathCover", { description: "A folder with every file under it, or one file" }))
 
 /** The decoded value of `PathCover`. */
 export type PathCover = typeof PathCover.Type
@@ -467,7 +465,7 @@ export const CoverPath = S.String.pipe(
     ),
     encode: SchemaGetter.transform(PathCover.match({ Folder: ({ prefix }) => prefix, File: ({ path }) => path }))
   }),
-  $I.annoteSchema("CoverPath", { description: "A written path, read for the folder or file it covers" })
+  $I.annotate("CoverPath", { description: "A written path, read for the folder or file it covers" })
 )
 
 /** The decoded value of `CoverPath`. */
@@ -515,7 +513,7 @@ export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
  * @category schemas
  */
 export const JsoncText = jsoncOf(S.Unknown).pipe(
-  $I.annoteSchema("JsoncText", { description: "JSON that may hold comments and trailing commas" })
+  $I.annotate("JsoncText", { description: "JSON that may hold comments and trailing commas" })
 )
 
 /**
@@ -590,7 +588,7 @@ export const Frontmatter = S.String.pipe(
         )}---\n`
     )
   }),
-  $I.annoteSchema("Frontmatter", { description: "The fields of a Markdown file's frontmatter" })
+  $I.annotate("Frontmatter", { description: "The fields of a Markdown file's frontmatter" })
 )
 
 /** The decoded value of `Frontmatter`. */
@@ -621,7 +619,7 @@ export const MarkdownTableRow = S.String.check(
     decode: SchemaGetter.transform(cellsOf),
     encode: SchemaGetter.transform((cells: ReadonlyArray<string>) => `| ${A.join(cells, " | ")} |`)
   }),
-  $I.annoteSchema("MarkdownTableRow", { description: "The cells of one row of a Markdown table" })
+  $I.annotate("MarkdownTableRow", { description: "The cells of one row of a Markdown table" })
 )
 
 /** The decoded value of `MarkdownTableRow`. */

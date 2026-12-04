@@ -10,10 +10,9 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Scratch/Scratch.templates")
+import { $I } from "../../internal/identity.ts"
 
 // literal-case: typed on the command line (`beep scratch new --template`) and written to an experiment note
 const TemplateKit = LiteralKit(["probe", "service", "screen", "verify", "served"])
@@ -25,7 +24,7 @@ const TemplateKit = LiteralKit(["probe", "service", "screen", "verify", "served"
  *
  * @category schemas
  */
-export const Template = TemplateKit.pipe($I.annoteSchema("Template", { description: "What an experiment starts from" }))
+export const Template = TemplateKit.pipe($I.annotate("Template", { description: "What an experiment starts from" }))
 
 /** The templates' names, for a sentence that lists them. */
 export const templates = TemplateKit.literals
@@ -64,7 +63,7 @@ class TemplateFile extends S.Opaque<TemplateFile, { readonly brand: unique symbo
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The path inside the experiment folder" })),
     text: S.String.pipe(S.annotateKey({ description: "The exact text to write" }))
-  }).pipe($I.annoteSchema("TemplateFile", { description: "A file rendered from an experiment template" }))
+  }).pipe($I.annotate("TemplateFile", { description: "A file rendered from an experiment template" }))
 ) {}
 
 export type { TemplateFile }

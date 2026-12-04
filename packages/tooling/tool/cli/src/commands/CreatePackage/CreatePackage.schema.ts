@@ -13,14 +13,12 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ContextLayer, Family, FamilyName, UiSystemLayer } from "../../Repo.schema.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
-
-const $I = $RepoCliId.create("commands/CreatePackage/CreatePackage.schema")
 
 /** The families and layers a workspace's `beep` block names, which the command offers and refuses by. */
 export { ContextLayer, Family, FamilyName, UiSystemLayer }
@@ -32,7 +30,7 @@ export { ContextLayer, Family, FamilyName, UiSystemLayer }
  */
 // literal-case: typed on the command line (`create-package --layer`) and written to package.json beep.layer
 export const LayerName = LiteralKit(["contract", "domain", "host", "web", "review", "library"]).pipe(
-  $I.annoteSchema("LayerName", { description: "A layer of a context or of a ui-system package" })
+  $I.annotate("LayerName", { description: "A layer of a context or of a ui-system package" })
 )
 /** The decoded value of `LayerName`. */
 export type LayerName = typeof LayerName.Type
@@ -50,7 +48,7 @@ export declare namespace LayerName {
  */
 // literal-case: typed on the command line (`create-package --kind`), written to package.json beep.kind and a folder name
 export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "testing", "typing"]).pipe(
-  $I.annoteSchema("FoundationKind", {
+  $I.annotate("FoundationKind", {
     description: "What a foundation package is: browser, modeling, primitive, testing or typing"
   })
 )
@@ -69,7 +67,7 @@ export declare namespace FoundationKind {
  * @category schemas
  */
 export const PackageRuns = LiteralKit(["Node", "Browser", "Screens"]).pipe(
-  $I.annoteSchema("PackageRuns", {
+  $I.annotate("PackageRuns", {
     description: "Where a package's code runs: node, browser (no screens) or screens"
   })
 )
@@ -87,7 +85,7 @@ export declare namespace PackageRuns {
  * @category schemas
  */
 export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40)).pipe(
-  $I.annoteSchema("PackageName", { description: "A package's or a context's name: pricing, stock-count" })
+  $I.annotate("PackageName", { description: "A package's or a context's name: pricing, stock-count" })
 )
 /** The decoded value of `PackageName`. */
 export type PackageName = typeof PackageName.Type
@@ -130,7 +128,7 @@ export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: u
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
-  }).pipe($I.annoteSchema("PackageRequest", { description: "The flags of one create-package run" }))
+  }).pipe($I.annotate("PackageRequest", { description: "The flags of one create-package run" }))
 ) {}
 /** The encoded value of `PackageRequest`, written out. */
 export declare namespace PackageRequest {
@@ -165,7 +163,7 @@ export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: u
     context: PackageName.pipe(S.annotateKey({ description: "The context's name" })),
     layer: ContextLayer.pipe(S.annotateKey({ description: "Which of its four layers" })),
     module: firstModule
-  }).pipe($I.annoteSchema("ContextPackage", { description: "One layer of a context" }))
+  }).pipe($I.annotate("ContextPackage", { description: "One layer of a context" }))
 ) {}
 /** The encoded value of `ContextPackage`, written out. */
 export declare namespace ContextPackage {
@@ -185,7 +183,7 @@ export declare namespace ContextPackage {
 export class DriversPackage extends S.Opaque<DriversPackage, { readonly brand: unique symbol }>()(
   // literal-case: the beep.family words people write in each package.json
   S.Struct({ family: S.tag("drivers"), name }).pipe(
-    $I.annoteSchema("DriversPackage", { description: "A driver of an outside service" })
+    $I.annotate("DriversPackage", { description: "A driver of an outside service" })
   )
 ) {}
 /** The encoded value of `DriversPackage`, written out. */
@@ -207,7 +205,7 @@ export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly br
     family: S.tag("foundation"),
     name,
     kind: FoundationKind.pipe(S.annotateKey({ description: "The folder of its kind under packages/foundation" }))
-  }).pipe($I.annoteSchema("FoundationPackage", { description: "A product-neutral library" }))
+  }).pipe($I.annotate("FoundationPackage", { description: "A product-neutral library" }))
 ) {}
 /** The encoded value of `FoundationPackage`, written out. */
 export declare namespace FoundationPackage {
@@ -226,7 +224,7 @@ export declare namespace FoundationPackage {
 export class ToolingPackage extends S.Opaque<ToolingPackage, { readonly brand: unique symbol }>()(
   // literal-case: the beep.family words people write in each package.json
   S.Struct({ family: S.tag("tooling"), name }).pipe(
-    $I.annoteSchema("ToolingPackage", { description: "A tool of the repository" })
+    $I.annotate("ToolingPackage", { description: "A tool of the repository" })
   )
 ) {}
 /** The encoded value of `ToolingPackage`, written out. */
@@ -249,7 +247,7 @@ export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand:
     name,
     layer: UiSystemLayer.pipe(S.annotateKey({ description: "A review kit or a library" })),
     module: firstModule
-  }).pipe($I.annoteSchema("UiSystemPackage", { description: "A package of the design system" }))
+  }).pipe($I.annotate("UiSystemPackage", { description: "A package of the design system" }))
 ) {}
 /** The encoded value of `UiSystemPackage`, written out. */
 export declare namespace UiSystemPackage {
@@ -270,7 +268,7 @@ export const PackageTarget = Family.mapMembers(() =>
   Tuple.make(ContextPackage, DriversPackage, FoundationPackage, ToolingPackage, UiSystemPackage)
 ).pipe(
   S.toTaggedUnion("family"),
-  $I.annoteSchema("PackageTarget", { description: "The package a run makes, by its family" })
+  $I.annotate("PackageTarget", { description: "The package a run makes, by its family" })
 )
 /** The decoded value of `PackageTarget`. */
 export type PackageTarget = typeof PackageTarget.Type
@@ -329,7 +327,7 @@ export class BeepMeta extends S.Opaque<BeepMeta, { readonly brand: unique symbol
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("BeepMeta", { description: "What kind of package this is, for the laws" }))
+  }).pipe($I.annotate("BeepMeta", { description: "What kind of package this is, for the laws" }))
 ) {}
 /** The encoded value of `BeepMeta`, written out. */
 export declare namespace BeepMeta {
@@ -367,7 +365,7 @@ export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique 
       S.withConstructorDefault(Effect.succeedNone)
     ),
     beep: BeepMeta.pipe(S.annotateKey({ description: "What kind of package it is" }))
-  }).pipe($I.annoteSchema("PackageJson", { description: "A new package's package.json" }))
+  }).pipe($I.annotate("PackageJson", { description: "A new package's package.json" }))
 ) {}
 /** The encoded value of `PackageJson`, written out. */
 export declare namespace PackageJson {
@@ -394,7 +392,7 @@ export declare namespace PackageJson {
  * @category schemas
  */
 export const PackageJsonText = S.fromJsonString(PackageJson, { space: 2 }).pipe(
-  $I.annoteSchema("PackageJsonText", { description: "A new package's package.json as its text" })
+  $I.annotate("PackageJsonText", { description: "A new package's package.json as its text" })
 )
 /** The decoded value of `PackageJsonText`. */
 export type PackageJsonText = typeof PackageJsonText.Type
@@ -432,7 +430,7 @@ export const CreatePackageFinding = S.TaggedUnion({
   InstallFailed: { output: S.String.pipe(S.annotateKey({ description: "What bun said, its last lines" })) },
   Next: { text }
 }).pipe(
-  $I.annoteSchema("CreatePackageFinding", {
+  $I.annotate("CreatePackageFinding", {
     description: "What create-package made or would make, what it registered, and what is left to a person"
   })
 )

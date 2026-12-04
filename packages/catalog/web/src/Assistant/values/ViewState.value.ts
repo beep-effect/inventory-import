@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Sort } from "./Sort.value.ts"
 import { ViewFilter } from "./ViewFilter.value.ts"
 
@@ -16,7 +17,7 @@ export class ViewState extends S.Opaque<ViewState, { readonly brand: unique symb
     filters: S.Array(ViewFilter),
     visibility: S.Record(S.String, S.Boolean),
     search: S.String
-  }).annotate({ description: "The sorting, filters, visibility and search of the table" })
+  }).pipe($I.annotate("ViewState", { description: "The sorting, filters, visibility and search of the table" }))
 ) {}
 export declare namespace ViewState {
   export interface Encoded {

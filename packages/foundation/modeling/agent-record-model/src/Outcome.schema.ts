@@ -12,9 +12,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepositoryName } from "./Common.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("Outcome")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A commit, as its full 40-digit hex id.
@@ -23,7 +21,7 @@ const $I = $AgentRecordModelId.create("Outcome")
  */
 export const CommitId = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit as 40 lower-case hex digits" })
-).pipe(S.brand("CommitId"), $I.annoteSchema("CommitId", { description: "A commit, as its full hex id" }))
+).pipe(S.brand("CommitId"), $I.annotate("CommitId", { description: "A commit, as its full hex id" }))
 export type CommitId = typeof CommitId.Type
 export declare namespace CommitId {
   export type Encoded = string
@@ -35,7 +33,7 @@ export declare namespace CommitId {
  * @category models
  */
 export const Conclusion = LiteralKit(["Success", "Failure", "Cancelled", "Skipped", "Unknown"]).pipe(
-  $I.annoteSchema("Conclusion", { description: "How a check run ended" })
+  $I.annotate("Conclusion", { description: "How a check run ended" })
 )
 export type Conclusion = typeof Conclusion.Type
 export declare namespace Conclusion {
@@ -51,7 +49,7 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
   S.Struct({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The check's name" })),
     conclusion: Conclusion.pipe(S.annotateKey({ description: "How it ended" }))
-  }).pipe($I.annoteSchema("CheckRun", { description: "One check run" }))
+  }).pipe($I.annotate("CheckRun", { description: "One check run" }))
 ) {}
 
 /** `CheckRun` on the wire. */
@@ -62,8 +60,8 @@ export declare namespace CheckRun {
   }
 }
 
-const OutcomeKind = LiteralKit(["Merge", "Rework", "Revert", "Unit"]).pipe(
-  $I.annoteSchema("OutcomeKind", { description: "Which outcome a row records" })
+const OutcomeKind = LiteralKit(["Merge", "Rework", "Revert", "Unit", "Decision"]).pipe(
+  $I.annotate("OutcomeKind", { description: "Which outcome a row records" })
 )
 
 const repository = RepositoryName.pipe(S.annotateKey({ description: "The repository" }))
@@ -85,7 +83,7 @@ export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
       S.OptionFromOptionalKey
     ),
     checks: S.Array(CheckRun).pipe(S.annotateKey({ description: "Its check runs" }))
-  }).pipe($I.annoteSchema("Merge", { description: "A merge to the main line" }))
+  }).pipe($I.annotate("Merge", { description: "A merge to the main line" }))
 ) {}
 
 /** `Merge` on the wire. */
@@ -113,7 +111,7 @@ export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>(
     by: CommitId.pipe(S.annotateKey({ description: "The commit that rewrote them" })),
     lines: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "How many lines" })),
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When they were rewritten" }))
-  }).pipe($I.annoteSchema("Rework", { description: "Lines a merge added that a later commit rewrote" }))
+  }).pipe($I.annotate("Rework", { description: "Lines a merge added that a later commit rewrote" }))
 ) {}
 
 /** `Rework` on the wire. */
@@ -139,7 +137,7 @@ export class Revert extends S.Opaque<Revert, { readonly brand: unique symbol }>(
     repository,
     merge,
     by: CommitId.pipe(S.annotateKey({ description: "The commit that reverted it" }))
-  }).pipe($I.annoteSchema("Revert", { description: "A merge undone by a revert" }))
+  }).pipe($I.annotate("Revert", { description: "A merge undone by a revert" }))
 ) {}
 
 /** `Revert` on the wire. */
@@ -172,7 +170,7 @@ export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique sy
       S.annotateKey({ description: "The id of the unit it belongs to, when it belongs to one" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("UnitOfWork", { description: "A unit of work the repository declares" }))
+  }).pipe($I.annotate("UnitOfWork", { description: "A unit of work the repository declares" }))
 ) {}
 
 /** `UnitOfWork` on the wire. */
@@ -188,15 +186,64 @@ export declare namespace UnitOfWork {
 }
 
 /**
+ * Whether the recorded answer followed the recommendation
+ *
+ * @category models
+ */
+export const Agreement = LiteralKit(["Agree", "Against", "Unknown"]).pipe(
+  $I.annotate("Agreement", { description: "Whether the recorded answer followed the recommendation" })
+)
+
+export type Agreement = typeof Agreement.Type
+
+export declare namespace Agreement {
+  /**
+   * The encoded decision agreement.
+   *
+   * @category models
+   */
+  export type Encoded = "Agree" | "Against" | "Unknown"
+}
+
+/**
+ * Agreement for one decision in a committed tree
+ *
+ * @category models
+ */
+export class DecisionOutcome extends S.Opaque<DecisionOutcome, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag(OutcomeKind.Enum.Decision),
+    repository,
+    through: CommitId.pipe(S.annotateKey({ description: "The main commit whose decision files were read" })),
+    decision: S.NonEmptyString.pipe(S.annotateKey({ description: "The repository-relative decision file" })),
+    agreement: Agreement.pipe(S.annotateKey({ description: "Whether the answer followed the recorded recommendation" }))
+  }).pipe($I.annotate("DecisionOutcome", { description: "Agreement for one decision in a committed tree" }))
+) {}
+
+export declare namespace DecisionOutcome {
+  /**
+   * A decision outcome on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: "Decision"
+    readonly repository: string
+    readonly through: string
+    readonly decision: string
+    readonly agreement: Agreement.Encoded
+  }
+}
+
+/**
  * A row of the Outcome layer.
  *
  * @category models
  */
-export const Outcome = OutcomeKind.mapMembers(() => Tuple.make(Merge, Rework, Revert, UnitOfWork)).pipe(
-  S.toTaggedUnion("kind"),
-  $I.annoteSchema("Outcome", { description: "A row of the Outcome layer" })
-)
+export const Outcome = OutcomeKind.mapMembers(() =>
+  Tuple.make(Merge, Rework, Revert, UnitOfWork, DecisionOutcome)
+).pipe(S.toTaggedUnion("kind"), $I.annotate("Outcome", { description: "A row of the Outcome layer" }))
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
-  export type Encoded = Merge.Encoded | Rework.Encoded | Revert.Encoded | UnitOfWork.Encoded
+  export type Encoded = Merge.Encoded | Rework.Encoded | Revert.Encoded | UnitOfWork.Encoded | DecisionOutcome.Encoded
 }

@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { FilterVariant } from "@inventory/catalog-contract/Item/values/FilterVariant.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /** A table filter, in the table's own shape. */
 export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -21,7 +23,7 @@ export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique sy
     variant: FilterVariant.pipe(S.withConstructorDefault(Effect.succeed("text" as const))),
     operator: FilterOperator.annotateKey({ description: "The comparison applied by the table" }),
     filterId: S.String.annotateKey({ description: "The table filter instance identifier" })
-  }).annotate({ description: "A table filter captured for the assistant and its undo patches" })
+  }).pipe($I.annotate("ViewFilter", { description: "A table filter captured for the assistant and its undo patches" }))
 ) {}
 export declare namespace ViewFilter {
   export interface Encoded {

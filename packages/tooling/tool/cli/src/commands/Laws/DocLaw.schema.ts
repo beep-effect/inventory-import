@@ -6,11 +6,8 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../internal/identity.ts"
 import { DocSource, DocTwin } from "../Docs/DocModel.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/DocLaw.schema")
 
 /** A finding names its file, its character offset and the repair its reader can make. */
 export class DocPlace extends S.Opaque<DocPlace, { readonly brand: unique symbol }>()(
@@ -19,7 +16,7 @@ export class DocPlace extends S.Opaque<DocPlace, { readonly brand: unique symbol
     offset: S.Natural.pipe(S.annotateKey({ description: "The character offset in the file" })),
     message: S.String.pipe(S.annotateKey({ description: "What the block must say or change" })),
     key: S.String.pipe(S.annotateKey({ description: "The ledger key, with the tag for a forbidden tag" }))
-  }).pipe($I.annoteSchema("DocPlace", { description: "A documentation law finding in its source file" }))
+  }).pipe($I.annotate("DocPlace", { description: "A documentation law finding in its source file" }))
 ) {}
 
 export declare namespace DocPlace {
@@ -41,7 +38,7 @@ export class DocPackageFindings extends S.Opaque<DocPackageFindings, { readonly 
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "All source files the law read" })),
     places: DocPlace.pipe(S.toEncoded, S.Array, S.annotateKey({ description: "The places that break the law" }))
-  }).pipe($I.annoteSchema("DocPackageFindings", { description: "Cached documentation law findings for one package" }))
+  }).pipe($I.annotate("DocPackageFindings", { description: "Cached documentation law findings for one package" }))
 ) {}
 
 /** The files and findings written to the cache. */
@@ -67,7 +64,7 @@ export const DocLinkTargets = S.Array(
       S.annotateKey({ description: "The declarations folded into this record" })
     )
   })
-).pipe($I.annoteSchema("DocLinkTargets", { description: "The records a package provides as link targets" }))
+).pipe($I.annotate("DocLinkTargets", { description: "The records a package provides as link targets" }))
 
 export type DocLinkTargets = typeof DocLinkTargets.Type
 export declare namespace DocLinkTargets {

@@ -84,6 +84,8 @@ A file the package does not export (`src/**/internal/`, and in a UI package any 
 and so is an app's `src`, which exports nothing; `apps/model` alone keeps the keys another workspace reads
 ([internals.md](internals.md) PS-1). `bun run beep laws imports --write` writes the name.
 
+Modules import the package composer by relative path from `src/internal/identity.ts`.
+
 Check: `bun run beep laws imports`
 
 ## IM-5. Inside a package, a relative path

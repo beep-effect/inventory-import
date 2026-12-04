@@ -8,8 +8,16 @@ import * as S from "effect/Schema"
 
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { Count } from "./Count.value.ts"
 import { UnitCost } from "./UnitCost.value.ts"
+
+const LeadDaysCount = Count.pipe(
+  $I.annotate("LeadDaysCount", {
+    description: "Days from order to delivery; null when not given",
+    examples: [54]
+  })
+)
 
 /** One vendor an item can be bought from. At most three per item, at most one of them preferred. */
 export class Vendor extends S.Opaque<Vendor, { readonly brand: unique symbol }>()(
@@ -31,10 +39,7 @@ export class Vendor extends S.Opaque<Vendor, { readonly brand: unique symbol }>(
       description: "What one unit costs from this vendor, in US dollars, read from the digits (the file's `unit_cost`)",
       messageMissingKey: "Give the vendor's unit cost."
     }),
-    leadTimeDays: Count.annotate({
-      description: "Days from order to delivery; null when not given",
-      examples: [54]
-    }).pipe(
+    leadTimeDays: LeadDaysCount.pipe(
       nullAsNone({
         description: "How many days the vendor takes to deliver (the file's `lead_time_days`); null when not given"
       })
@@ -46,7 +51,7 @@ export class Vendor extends S.Opaque<Vendor, { readonly brand: unique symbol }>(
       description:
         "Whether this is the vendor the item is usually bought from: at most one per item (the file's `is_preferred`)"
     })
-  }).annotate({ identifier: "Vendor", description: "One vendor an item can be bought from" })
+  }).pipe($I.annotate("Vendor", { description: "One vendor an item can be bought from" }))
 ) {}
 
 /** The encoded value of `Vendor`, written out. */

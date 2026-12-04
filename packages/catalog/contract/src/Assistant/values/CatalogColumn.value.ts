@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ColumnId } from "./ColumnId.value.ts"
 import { ColumnType } from "./ColumnType.value.ts"
 import { ViewOperator } from "./ViewOperator.value.ts"
@@ -30,7 +31,6 @@ export const offersWhatItsTypeAllows = S.makeFilter(
   (column: { readonly type: ColumnType; readonly operators: ReadonlyArray<ViewOperator> }) =>
     A.every(column.operators, (operator) => A.contains(operatorsFor[column.type], operator)),
   {
-    identifier: "OffersWhatItsTypeAllows",
     title: "Comparisons its type allows",
     description: "A column's comparisons are among those its type allows (`operatorsFor`).",
     expected:
@@ -43,7 +43,6 @@ export const valuesOnlyOnSelect = S.makeFilter(
   (column: { readonly type: ColumnType; readonly values: ReadonlyArray<string> }) =>
     ColumnType.is.Select(column.type) || A.isReadonlyArrayEmpty(column.values),
   {
-    identifier: "ValuesOnlyOnSelect",
     title: "Values only on a select column",
     description: "Only a select column lists the values it can hold; any other column's list is empty.",
     expected: "an empty values list on a text, number or boolean column"
@@ -68,7 +67,7 @@ export class CatalogColumn extends S.Opaque<CatalogColumn, { readonly brand: uni
       .annotateKey({ description: "For a select column, every value it can hold; empty otherwise" })
   })
     .check(offersWhatItsTypeAllows, valuesOnlyOnSelect)
-    .annotate({ identifier: "CatalogColumn", description: "One column of a table as the assistant may use it" })
+    .pipe($I.annotate("CatalogColumn", { description: "One column of a table as the assistant may use it" }))
 ) {}
 
 /** The encoded value of `CatalogColumn`, written out. */

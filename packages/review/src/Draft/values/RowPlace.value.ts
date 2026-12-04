@@ -10,9 +10,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewDecision")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Where a row stands by the person's own word: open (nothing said), kept over the rows that share its key, or left
@@ -21,7 +19,7 @@ const $I = $ReviewId.create("ReviewDecision")
  * @category schemas
  */
 export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
-  $I.annoteSchema("RowPlaceKind", { description: "open, kept over its rivals, or left out" })
+  $I.annotate("RowPlaceKind", { description: "open, kept over its rivals, or left out" })
 )
 
 /**
@@ -40,12 +38,12 @@ export declare namespace RowPlaceKind {
 }
 
 class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Open") }).pipe($I.annoteSchema("Open", { description: "The person has not placed the row" }))
+  S.Struct({ kind: S.tag("Open") }).pipe($I.annotate("Open", { description: "The person has not placed the row" }))
 ) {}
 
 class Kept extends S.Opaque<Kept, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Kept") }).pipe(
-    $I.annoteSchema("Kept", { description: "Kept over the other rows that share its key" })
+    $I.annotate("Kept", { description: "Kept over the other rows that share its key" })
   )
 ) {}
 
@@ -55,7 +53,7 @@ class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
     wasKept: S.Boolean.pipe(
       S.annotateKey({ description: "True when the row had been kept before it was left out: putting it back keeps it" })
     )
-  }).pipe($I.annoteSchema("LeftOut", { description: "Left out by the person" }))
+  }).pipe($I.annotate("LeftOut", { description: "Left out by the person" }))
 ) {}
 
 /**
@@ -65,7 +63,7 @@ class LeftOut extends S.Opaque<LeftOut, { readonly brand: unique symbol }>()(
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, LeftOut)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("RowPlace", { description: "Where a row stands by the person's own word" })
+  $I.annotate("RowPlace", { description: "Where a row stands by the person's own word" })
 )
 
 /**

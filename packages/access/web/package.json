@@ -37,7 +37,6 @@
     "@beep/better-auth": "workspace:*",
     "@beep/browser": "workspace:*",
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
     "@effect/atom-react": "catalog:",

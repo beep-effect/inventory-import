@@ -9,11 +9,13 @@ import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Which answer of a row's line the person picked: what the server holds, or one of the sides, named by its decision. */
 export const Keep = S.TaggedUnion({
   Theirs: {},
   Side: { decision: S.Option(DecisionValue) }
-}).annotate({ description: "Which of a row’s competing decisions the person chose" })
+}).pipe($I.annotate("Keep", { description: "Which of a row’s competing decisions the person chose" }))
 export type Keep = typeof Keep.Type
 export declare namespace Keep {
   export type Theirs = Extract<Keep, { readonly _tag: "Theirs" }>

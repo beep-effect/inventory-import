@@ -1,10 +1,14 @@
 /**
- * The package's identity composer, from the same root as every @beep package: `@beep/infra/...`.
+ * The identity composer for `@beep/infra`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/infra`. */
-export const $InfraId = $I.compose("infra").$InfraId
+/**
+ * Names the declarations in `@beep/infra`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/infra")

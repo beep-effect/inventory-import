@@ -15,6 +15,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
+import { $I } from "../internal/identity.ts"
 import { IdText } from "../values/IdText.value.ts"
 
 /**
@@ -26,7 +27,9 @@ import { IdText } from "../values/IdText.value.ts"
 export const dayMs = Duration.toMillis(Duration.days(1))
 
 /** The UTC day as a whole number of days since 1970-01-01. */
-export const UtcDay = S.Int
+export const UtcDay = S.Int.pipe(
+  $I.annotate("UtcDay", { description: "The UTC day as a whole number of days since 1970-01-01." })
+)
 /** The decoded UTC epoch day. */
 export type UtcDay = typeof UtcDay.Type
 /** The UTC epoch day on the wire. */
@@ -44,7 +47,9 @@ const Status = LiteralKit(["Fresh", "Counting"]).annotate({ description: "Whethe
  * @since 0.0.0
  */
 export class Fresh extends S.Opaque<Fresh, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag(Status.Enum.Fresh) }).annotate({ description: "An allowance no call was taken from yet" })
+  S.Struct({ status: S.tag(Status.Enum.Fresh) }).pipe(
+    $I.annotate("Fresh", { description: "An allowance no call was taken from yet" })
+  )
 ) {}
 /**
  * `Fresh` on the wire.
@@ -72,7 +77,11 @@ export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol
     organizationId: IdText.pipe(S.annotateKey({ description: "The organization this allowance is" })),
     day: UtcDay.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
     taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day has taken" }))
-  }).annotate({ description: "The day of an allowance's last call and how many calls that day has taken" })
+  }).pipe(
+    $I.annotate("Counting", {
+      description: "The day of an allowance's last call and how many calls that day has taken"
+    })
+  )
 ) {}
 /**
  * `Counting` on the wire.
@@ -98,9 +107,12 @@ export declare namespace Counting {
  * @category models
  * @since 0.0.0
  */
-export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting))
-  .annotate({ description: "One organization's model calls: none yet, or the day of the last and how many it took" })
-  .pipe(S.toTaggedUnion("status"))
+export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting)).pipe(
+  $I.annotate("State", {
+    description: "One organization's model calls: none yet, or the day of the last and how many it took"
+  }),
+  S.toTaggedUnion("status")
+)
 /**
  * The decoded value of `State`: `Fresh` or `Counting`, told apart by `status`.
  *

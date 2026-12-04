@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Text, ViewChange } from "./ViewChange.value.ts"
 
 /** The most changes one request can make. */
@@ -23,7 +24,11 @@ export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique 
       description:
         "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
     })
-  }).annotate({ description: "The changes to make to the table's view, and what was asked that they cannot do" })
+  }).pipe(
+    $I.annotate("ViewCommand", {
+      description: "The changes to make to the table's view, and what was asked that they cannot do"
+    })
+  )
 ) {}
 /** `ViewCommand` on the wire. */
 export declare namespace ViewCommand {

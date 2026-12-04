@@ -8,9 +8,7 @@
 
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A caller's text with at least one character that is not a space.
@@ -18,7 +16,7 @@ const $I = $ReviewId.create("ReviewRegion")
  * @category schemas
  */
 export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
-  $I.annoteSchema("SaidText", { description: "A caller's text with at least one character that is not a space" })
+  $I.annotate("SaidText", { description: "A caller's text with at least one character that is not a space" })
 )
 
 /**

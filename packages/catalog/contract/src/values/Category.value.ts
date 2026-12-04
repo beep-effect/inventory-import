@@ -9,11 +9,15 @@ import type * as O from "effect/Option"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /** A category from the list (`categories`). */
-export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).annotate({
-  description: "The category an item is filed under",
-  examples: ["Packaging"]
-})
+export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
+  $I.annotate("Category", {
+    description: "The category an item is filed under",
+    examples: ["Packaging"]
+  })
+)
 
 /** The categories an item may be filed under: the list the category column is checked against. */
 export const categories = Category.literals

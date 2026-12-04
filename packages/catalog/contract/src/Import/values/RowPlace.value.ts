@@ -10,11 +10,14 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Where a row stands by the person's own word. */
-export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).annotate({
-  identifier: "RowPlaceKind",
-  description: "open: nothing said. Kept: kept over the rows that share its SKU. LeftOut: left out"
-})
+export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
+  $I.annotate("RowPlaceKind", {
+    description: "open: nothing said. Kept: kept over the rows that share its SKU. LeftOut: left out"
+  })
+)
 /** The decoded value of `RowPlaceKind`. */
 export type RowPlaceKind = typeof RowPlaceKind.Type
 /** The encoded value of `RowPlaceKind`, written out. */
@@ -23,17 +26,19 @@ export declare namespace RowPlaceKind {
 }
 
 class PlaceOpen extends S.Opaque<PlaceOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Open") }).annotate({
-    identifier: "PlaceOpen",
-    description: "The person has not placed the row"
-  })
+  S.Struct({ kind: S.tag("Open") }).pipe(
+    $I.annotate("PlaceOpen", {
+      description: "The person has not placed the row"
+    })
+  )
 ) {}
 
 class PlaceKept extends S.Opaque<PlaceKept, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Kept") }).annotate({
-    identifier: "PlaceKept",
-    description: "Kept over the other rows that share its SKU"
-  })
+  S.Struct({ kind: S.tag("Kept") }).pipe(
+    $I.annotate("PlaceKept", {
+      description: "Kept over the other rows that share its SKU"
+    })
+  )
 ) {}
 
 class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbol }>()(
@@ -42,7 +47,7 @@ class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbo
     wasKept: S.Boolean.pipe(
       S.annotateKey({ description: "True when the row had been kept before it was left out: putting it back keeps it" })
     )
-  }).annotate({ identifier: "PlaceLeftOut", description: "Left out by the person" })
+  }).pipe($I.annotate("PlaceLeftOut", { description: "Left out by the person" }))
 ) {}
 
 /**
@@ -51,11 +56,22 @@ class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbo
  * import.
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, PlaceKept, PlaceLeftOut)).pipe(
-  S.annotate({ identifier: "RowPlace", description: "Where a row stands by the person's own word" }),
+  $I.annotate("RowPlace", { description: "Where a row stands by the person's own word" }),
   S.toTaggedUnion("kind")
 )
 /** The decoded value of `RowPlace`. */
 export type RowPlace = typeof RowPlace.Type
+export declare namespace RowPlace {
+  /**
+   * The cases of `RowPlace` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly kind: "Open" }
+    | { readonly kind: "Kept" }
+    | { readonly kind: "LeftOut"; readonly wasKept: boolean }
+}
 
 // A place as it is stored, told by its case's own encoded schema.
 const isKeptStored = S.is(S.toEncoded(PlaceKept))

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import * as UploadState from "./Upload.state.ts"
 import { RowEstimate } from "./values/RowEstimate.value.ts"
 
@@ -21,7 +22,11 @@ class UploadProgress extends S.Opaque<UploadProgress, { readonly brand: unique s
       S.annotateKey({ description: "The total, while the reader knows it" }),
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).annotate({ description: "Canonical progress for the upload's bar, including its indeterminate starting state" })
+  }).pipe(
+    $I.annotate("UploadProgress", {
+      description: "Canonical progress for the upload's bar, including its indeterminate starting state"
+    })
+  )
 ) {}
 
 /**

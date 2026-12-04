@@ -7,6 +7,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(
@@ -29,7 +31,11 @@ export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique 
       S.annotateKey({ description: "The file marks this vendor preferred" }),
       S.withConstructorDefault(Effect.succeed(false))
     )
-  }).annotate({ description: "A vendor recovered into its complete form, even when its file cell was cut short" })
+  }).pipe(
+    $I.annotate("VendorDraft", {
+      description: "A vendor recovered into its complete form, even when its file cell was cut short"
+    })
+  )
 ) {}
 export declare namespace VendorDraft {
   export interface Encoded {

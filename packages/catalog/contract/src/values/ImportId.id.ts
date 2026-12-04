@@ -7,12 +7,21 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { Uuid } from "./Uuid.value.ts"
 
 /** An import: the id its upload was given, kept once the upload has finished. */
 export const ImportId = Uuid.pipe(
   S.brand("ImportId"),
-  S.annotate({ identifier: "ImportId", description: "An import's id: the id its upload was given" })
+  $I.annotate("ImportId", { description: "An import's id: the id its upload was given" })
 )
 /** The decoded value of `ImportId`. */
 export type ImportId = typeof ImportId.Type
+export declare namespace ImportId {
+  /**
+   * The import ID encoded as UUID text.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}

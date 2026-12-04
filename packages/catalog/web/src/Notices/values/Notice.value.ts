@@ -13,6 +13,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Stored timestamps used to allow fractional milliseconds. ECMAScript dates span 100 million days either side of epoch. */
 const noticeTime = S.Finite.check(S.isBetween({ minimum: -8.64e15, maximum: 8.64e15 })).pipe(
   S.decodeTo(S.DateTimeUtcFromMillis, SchemaTransformation.transform({ decode: Math.trunc, encode: identity }))
@@ -49,7 +51,9 @@ export const Notice = S.TaggedUnion({
     ),
     at: noticeTime
   }
-}).annotate({ description: "What a tab says of the person's unsaved decisions, until it is dismissed" })
+}).pipe(
+  $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" })
+)
 /** The decoded value of `Notice`. */
 export type Notice = typeof Notice.Type
 export declare namespace Notice {

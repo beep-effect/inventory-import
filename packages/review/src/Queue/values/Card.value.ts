@@ -8,7 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 
 /** The card on screen: what names its decision, and whether it has just taken another card's place. */
 export class Card extends S.Opaque<Card, { readonly brand: unique symbol }>()(
@@ -18,11 +18,7 @@ export class Card extends S.Opaque<Card, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
-  }).pipe(
-    $ReviewId
-      .create("ReviewQueue")
-      .annoteSchema("Card", { description: "The queue card currently shown, or its empty starting state" })
-  )
+  }).pipe($I.annotate("Card", { description: "The queue card currently shown, or its empty starting state" }))
 ) {}
 /** `Card` as it is encoded. */
 export declare namespace Card {

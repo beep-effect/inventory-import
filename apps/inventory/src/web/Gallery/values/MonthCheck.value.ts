@@ -7,6 +7,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * The complete monthly stock comparison requested by the review
  *
@@ -26,7 +28,7 @@ export class MonthCheck extends S.Opaque<MonthCheck, { readonly brand: unique sy
       S.annotateKey({ description: "New stock cell, otherwise the row's stock cell, empty when both are absent" }),
       S.withConstructorDefault(Effect.succeed(""))
     )
-  }).annotate({ description: "The complete monthly stock comparison requested by the review" })
+  }).pipe($I.annotate("MonthCheck", { description: "The complete monthly stock comparison requested by the review" }))
 ) {}
 
 export declare namespace MonthCheck {

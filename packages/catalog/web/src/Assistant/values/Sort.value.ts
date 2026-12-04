@@ -6,9 +6,13 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /** One sort as captured by an undo patch. */
 export class Sort extends S.Opaque<Sort, { readonly brand: unique symbol }>()(
-  S.Struct({ id: S.String, desc: S.Boolean }).annotate({ description: "One column in the table sort order" })
+  S.Struct({ id: S.String, desc: S.Boolean }).pipe(
+    $I.annotate("Sort", { description: "One column in the table sort order" })
+  )
 ) {}
 export declare namespace Sort {
   export interface Encoded {

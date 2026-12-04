@@ -9,9 +9,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { XlsxFatal, XlsxWarning, describeFinding } from "./XlsxDiagnostic.schema.ts"
-import { $XlsxId } from "./internal/identity.ts"
-
-const $I = $XlsxId.create("XlsxError")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Why a workbook could not be read: the finding that stopped the read, and what was read past before it.
@@ -19,7 +17,7 @@ const $I = $XlsxId.create("XlsxError")
  * @category errors
  */
 export class XlsxParseError extends S.TaggedError<XlsxParseError, { readonly brand: unique symbol }>(
-  $I`XlsxParseError`
+  $I.id("XlsxParseError")
 )(
   "XlsxParseError",
   {
@@ -30,7 +28,7 @@ export class XlsxParseError extends S.TaggedError<XlsxParseError, { readonly bra
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   },
-  $I.annoteError<XlsxParseError>("XlsxParseError", { description: "Why a workbook could not be read" })
+  { description: "Why a workbook could not be read" }
 ) {
   /** The finding, in words. */
   override get message(): string {
@@ -54,11 +52,11 @@ export declare namespace XlsxParseError {
  * @category errors
  */
 export class XlsxStringifyError extends S.TaggedError<XlsxStringifyError, { readonly brand: unique symbol }>(
-  $I`XlsxStringifyError`
+  $I.id("XlsxStringifyError")
 )(
   "XlsxStringifyError",
   { reason: S.String.pipe(S.annotateKey({ description: "What could not be written" })) },
-  $I.annoteError<XlsxStringifyError>("XlsxStringifyError", { description: "Why a workbook could not be written" })
+  { description: "Why a workbook could not be written" }
 ) {
   /** The reason, in words. */
   override get message(): string {

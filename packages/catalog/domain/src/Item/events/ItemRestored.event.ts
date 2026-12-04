@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ItemState from "../Item.state.ts"
 import { Fields, Version } from "../ItemText.schema.ts"
@@ -29,7 +30,7 @@ export class Event extends Domain.Event(
     fields: Fields.pipe(S.annotateKey({ description: "The record put back, as one text" })),
     version: Version.pipe(S.annotateKey({ description: "The version put back: the one the replace found" }))
   },
-  { description: "A take-back put back the record an import's replace had put aside" }
+  $I.named("ItemRestored", { description: "A take-back put back the record an import's replace had put aside" })
 ) {}
 
 /**

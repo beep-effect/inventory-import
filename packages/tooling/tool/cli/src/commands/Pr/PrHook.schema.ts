@@ -4,9 +4,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Pr/PrHook.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A `PreToolUse` payload for a Bash call, as far as the hook reads it: the command, and the folder it starts in.
@@ -23,9 +21,7 @@ export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique 
     cwd: S.OptionFromOptionalKey(S.String).pipe(
       S.annotateKey({ description: "The folder the command starts in, when Claude Code gives it" })
     )
-  }).pipe(
-    $I.annoteSchema("PrHookInput", { description: "A PreToolUse payload for a Bash call: its command and folder" })
-  )
+  }).pipe($I.annotate("PrHookInput", { description: "A PreToolUse payload for a Bash call: its command and folder" }))
 ) {}
 
 /**
@@ -51,7 +47,7 @@ export const KeptRef = S.TaggedUnion({
   Main: {},
   ReleaseBranch: { branch: S.String.pipe(S.annotateKey({ description: "The release branch, release/…" })) },
   Tag: { name: S.String.pipe(S.annotateKey({ description: "The tag's name" })) }
-}).pipe($I.annoteSchema("KeptRef", { description: "A ref kept for Benjamin: main, a release branch or a tag" }))
+}).pipe($I.annotate("KeptRef", { description: "A ref kept for Benjamin: main, a release branch or a tag" }))
 
 /** A ref kept for Benjamin. */
 export type KeptRef = typeof KeptRef.Type

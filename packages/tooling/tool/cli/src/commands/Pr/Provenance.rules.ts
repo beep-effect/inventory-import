@@ -20,9 +20,9 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import {
   Footer,
   NamedPlace,
@@ -37,8 +37,6 @@ import {
   harnessWords,
   roleWords
 } from "./Provenance.schema.ts"
-
-const $I = $RepoCliId.create("commands/Pr/Provenance.rules")
 
 /** The line that opens the footer. */
 export const START_MARKER = "<!-- pr-provenance:start -->"
@@ -192,7 +190,7 @@ class FooterPlace extends S.Opaque<FooterPlace, { readonly brand: unique symbol 
     before: S.String.pipe(S.annotateKey({ description: "Body text before the start marker" })),
     twin: S.Option(S.String).pipe(S.annotateKey({ description: "The JSON twin when found" })),
     after: S.String.pipe(S.annotateKey({ description: "Body text after the end marker" }))
-  }).pipe($I.annoteSchema("FooterPlace", { description: "The parts of a pull request body around its footer" }))
+  }).pipe($I.annotate("FooterPlace", { description: "The parts of a pull request body around its footer" }))
 ) {}
 
 /** Every offset at which `marker` stands alone on its line. */
@@ -310,7 +308,7 @@ class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbo
     role: Role.pipe(S.annotateKey({ description: "The acting session’s role" })),
     titles: S.Boolean.pipe(S.annotateKey({ description: "Whether titles are published" })),
     now: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the stamp was made" }))
-  }).pipe($I.annoteSchema("StampContext", { description: "The session and branch context of a provenance stamp" }))
+  }).pipe($I.annotate("StampContext", { description: "The session and branch context of a provenance stamp" }))
 ) {}
 
 /** A line with its titles taken out, for a clone that publishes none. */
@@ -367,7 +365,7 @@ export const merged: {
 
 /** What the live body's footer was when a stamp read it. */
 const TwinState = LiteralKit(["None", "Read", "Unreadable"]).pipe(
-  $I.annoteSchema("TwinState", { description: "Whether the old body had a readable footer twin" })
+  $I.annotate("TwinState", { description: "Whether the old body had a readable footer twin" })
 )
 type TwinState = typeof TwinState.Type
 export type { FooterPlace, StampContext, StampInput, Stamped, TwinState }
@@ -385,7 +383,7 @@ class StampInput extends S.Opaque<StampInput, { readonly brand: unique symbol }>
     live: S.String.pipe(S.annotateKey({ description: "The body as it currently stands" })),
     replacement: S.Option(S.String).pipe(S.annotateKey({ description: "New body text, when replacing it" })),
     context: StampContext
-  }).pipe($I.annoteSchema("StampInput", { description: "The body and context for one stamp" }))
+  }).pipe($I.annotate("StampInput", { description: "The body and context for one stamp" }))
 ) {}
 
 /** A stamp's result: the body to write, whether it differs from the live one, and what the old footer was. */
@@ -395,7 +393,7 @@ class Stamped extends S.Opaque<Stamped, { readonly brand: unique symbol }>()(
     footer: Footer,
     changed: S.Boolean.pipe(S.annotateKey({ description: "Whether the result differs from the live body" })),
     twin: TwinState.pipe(S.annotateKey({ description: "The state of the previous footer twin" }))
-  }).pipe($I.annoteSchema("Stamped", { description: "The result of applying a provenance stamp" }))
+  }).pipe($I.annotate("Stamped", { description: "The result of applying a provenance stamp" }))
 ) {}
 
 /**

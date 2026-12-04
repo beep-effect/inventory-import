@@ -30,19 +30,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { codeFiles, committedFiles, ownListedFiles, unreadFindingCase } from "./internal/listed.ts"
 import { isPascalWord, quoted, readLiteralCase } from "./internal/literalCaseCode.ts"
 import { isVendoredUi } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/LiteralCase.rules")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
@@ -76,7 +73,7 @@ export const LiteralCaseFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("LiteralCaseFinding", {
+  $I.annotate("LiteralCaseFinding", {
     description: "Every literal member and tag is PascalCase or marked with why, or a refusal and each place"
   })
 )

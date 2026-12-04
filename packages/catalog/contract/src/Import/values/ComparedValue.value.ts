@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { Count } from "../../Item/values/Count.value.ts"
 import { UnitCost } from "../../Item/values/UnitCost.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { CaseText, storedText } from "./CellExcerpt.value.ts"
 
 /** One value a review compares between the stored item and the file. */
@@ -21,10 +22,11 @@ export const ComparedValue = S.TaggedUnion({
     unit: S.String.annotateKey({ description: "The unit paired with this side's count" })
   },
   Dollars: { amount: UnitCost.annotateKey({ description: "The exact amount in US dollars" }) }
-}).annotate({
-  identifier: "ComparedValue",
-  description: "One value a review compares between the stored item and the file"
-})
+}).pipe(
+  $I.annotate("ComparedValue", {
+    description: "One value a review compares between the stored item and the file"
+  })
+)
 export type ComparedValue = typeof ComparedValue.Type
 export declare namespace ComparedValue {
   export type Empty = Extract<ComparedValue, { readonly _tag: "Empty" }>

@@ -21,6 +21,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../internal/identity.ts"
 import { Category, categories } from "../values/Category.value.ts"
 import { maxCount } from "./values/Count.value.ts"
 import { StoredItem } from "./values/StoredItem.value.ts"
@@ -53,10 +54,11 @@ export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol
     data: S.Array(StoredItem).annotateKey({ description: "The items on this page, in the order asked for" }),
     pageCount: S.Natural.annotateKey({ description: "How many pages the same filters give at this page size" }),
     total: S.Natural.annotateKey({ description: "Items that pass the filters, on every page together" })
-  }).annotate({
-    identifier: "ItemPage",
-    description: "One page of items, and how many pages and items the same filters give in all"
-  })
+  }).pipe(
+    $I.annotate("ItemPage", {
+      description: "One page of items, and how many pages and items the same filters give in all"
+    })
+  )
 ) {}
 /** `ItemPage` on the wire. */
 export declare namespace ItemPage {
@@ -137,7 +139,7 @@ class ItemFacetsWire extends S.Opaque<ItemFacetsWire, { readonly brand: unique s
     ),
     quantityOnHand: range(quantityEnd, "The lowest and highest quantity on hand; null with no items"),
     unitCost: range(costEnd, "The lowest and highest unit cost, in dollars; null with no items")
-  })
+  }).pipe($I.annotate("ItemFacetsWire", { description: "The counts and ranges sent with a filtered item list." }))
 ) {}
 // The facets as plain values, not the wire class: what `ItemFacets` decodes to, so a store builds them as they are.
 type ItemFacetsShape = S.Struct.Type<typeof ItemFacetsWire.fields>
@@ -188,10 +190,11 @@ class FacetItem extends S.Opaque<FacetItem, { readonly brand: unique symbol }>()
     lotTracked: S.Boolean,
     quantityOnHand: quantityEnd,
     unitCost: UnitCost
-  }).annotate({
-    identifier: "FacetItem",
-    description: "The fields of one item used to count facets and set their ranges"
-  })
+  }).pipe(
+    $I.annotate("FacetItem", {
+      description: "The fields of one item used to count facets and set their ranges"
+    })
+  )
 ) {}
 const FacetItems = S.Array(FacetItem)
 
@@ -220,9 +223,9 @@ const facetsOf = (items: ReadonlyArray<FacetItem>): ItemFacetsShape => ({
 })
 
 const CountedFacets = S.declare(
-  (input: unknown): input is ItemFacetsShape => isFacetsWire(input) && describesItems(input),
-  {
-    identifier: "CountedFacets",
+  (input: unknown): input is ItemFacetsShape => isFacetsWire(input) && describesItems(input)
+).pipe(
+  $I.annotate("CountedFacets", {
     description: "Facets whose every list counts each item once and whose ranges are there exactly when items are",
     expected:
       "facets whose lists each add up to the total, and whose ranges have both ends, lowest first, when there are items",
@@ -232,7 +235,7 @@ const CountedFacets = S.declare(
         decode: SchemaGetter.transform(facetsOf),
         encode: SchemaGetter.forbiddenEncoding
       })
-  }
+  })
 )
 
 /**
@@ -241,11 +244,13 @@ const CountedFacets = S.declare(
  * the filtered ones. Every item has a category, a unit and both switches, so each list adds up to `total`; and a range
  * has both ends exactly when there are items. Facets that say otherwise are refused.
  */
-export const ItemFacets = ItemFacetsWire.pipe(S.decodeTo(CountedFacets)).annotate({
-  identifier: "ItemFacets",
-  description:
-    "What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost"
-})
+export const ItemFacets = ItemFacetsWire.pipe(
+  S.decodeTo(CountedFacets),
+  $I.annotate("ItemFacets", {
+    description:
+      "What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost"
+  })
+)
 /** The decoded value of `ItemFacets`: what the filters can offer for this organization's items. */
 export type ItemFacets = typeof ItemFacets.Type
 /** `ItemFacets` on the wire. */

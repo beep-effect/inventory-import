@@ -39,8 +39,8 @@ it("describes what the entry identifies and when its event is covered", () => {
 })
 
 it("keeps the names its schemas had before they moved, and names Keeping by its package", () => {
-  expect(S.resolveAnnotations(Sent)?.identifier).toBe("@inventory/client/Model/Sent")
-  expect(S.resolveAnnotations(PredictAt)?.identifier).toBe("@inventory/client/Model/PredictAt")
-  expect(S.resolveAnnotations(ReadFrame)?.identifier).toBe("@inventory/client/Model/ReadFrame")
-  expect(S.resolveAnnotations(Keeping)?.identifier).toBe("@inventory/client/Api/Keeping")
+  expect(S.resolveAnnotations(Sent)?.identifier).toBe("@inventory/client/Sent")
+  expect(S.resolveAnnotations(PredictAt)?.identifier).toBe("@inventory/client/PredictAt")
+  expect(S.resolveAnnotations(ReadFrame)?.identifier).toBe("@inventory/client/ReadFrame")
+  expect(S.resolveAnnotations(Keeping)?.identifier).toBe("@inventory/client/Keeping")
 })

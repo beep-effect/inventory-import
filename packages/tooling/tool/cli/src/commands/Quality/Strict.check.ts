@@ -29,16 +29,13 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf } from "../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/Quality/Strict.rules")
+import { $I } from "../../internal/identity.ts"
 
 const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
@@ -47,14 +44,14 @@ const asJson = S.encodeEffect(S.fromJsonString(S.Unknown))
  *
  * @category schemas
  */
-export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>($I`Finding`)(
+export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>($I.id("Finding"))(
   {
     file: S.String.pipe(S.annotateKey({ description: "The file, absolute" })),
     line: S.Finite.pipe(S.annotateKey({ description: "The line, from 1" })),
     column: S.Finite.pipe(S.annotateKey({ description: "The column, from 1" })),
     name: S.String.pipe(S.annotateKey({ description: "The rule that fired" }))
   },
-  $I.annote("Finding", { description: "One finding of the Effect diagnostics: where, and which rule" })
+  { description: "One finding of the Effect diagnostics: where, and which rule" }
 ) {}
 /** `Finding` on the wire. */
 export declare namespace Finding {
@@ -100,9 +97,7 @@ export const StrictFinding = S.TaggedUnion({
     total: S.Int.pipe(S.annotateKey({ description: "The count, now below the ceiling" })),
     ceilingFile: S.String.pipe(S.annotateKey({ description: "The ceiling file to lower" }))
   }
-}).pipe(
-  $I.annoteSchema("StrictFinding", { description: "The style findings counted against the ceiling, or a refusal" })
-)
+}).pipe($I.annotate("StrictFinding", { description: "The style findings counted against the ceiling, or a refusal" }))
 
 /**
  * The decoded value of `StrictFinding`.
@@ -224,7 +219,7 @@ export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.ma
 class Diagnostics extends S.Opaque<Diagnostics, { readonly brand: unique symbol }>()(
   S.Struct({
     diagnostics: S.Array(Finding).pipe(S.annotateKey({ description: "Every finding in the project" }))
-  }).pipe($I.annoteSchema("Diagnostics", { description: "The type-checker's diagnostics report" }))
+  }).pipe($I.annotate("Diagnostics", { description: "The type-checker's diagnostics report" }))
 ) {}
 
 /** At most this many characters of a tool's standard error go into a refusal. */
@@ -265,7 +260,7 @@ class StrictProject extends S.Opaque<StrictProject, { readonly brand: unique sym
       S.annotateKey({ description: "The complete local Effect plugin settings, if present" })
     ),
     parent: S.Option(S.String).pipe(S.annotateKey({ description: "The parent config, when named by a string" }))
-  }).pipe($I.annoteSchema("StrictProject", { description: "The plugin and inheritance read from a tsconfig" }))
+  }).pipe($I.annotate("StrictProject", { description: "The plugin and inheritance read from a tsconfig" }))
 ) {}
 
 const StrictProjectJson = jsoncOf(

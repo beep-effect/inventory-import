@@ -90,15 +90,13 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../../Cli.errors.ts"
 import { readRenames } from "../../../GitAnswer.schema.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/ledger")
+import { $I } from "../../../internal/identity.ts"
 
 /** Each listed file, from the root, with the number of places in it that break the rule. */
 export type Ledger = Readonly<Record<string, number>>
@@ -121,7 +119,7 @@ export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Plain").pipe(S.annotateKey({ description: "A line that is the file's number alone" })),
     places: Places.pipe(S.annotateKey({ description: "The places the file holds" }))
-  }).pipe($I.annoteSchema("PlainLine", { description: "A ledger line that is the file's number of places" }))
+  }).pipe($I.annotate("Plain", { description: "A ledger line that is the file's number of places" }))
 ) {}
 export declare namespace Plain {
   export interface Encoded {
@@ -142,7 +140,7 @@ export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }
     places: Places.pipe(S.annotateKey({ description: "The places the file holds now, as a plain line's number" })),
     from: FromPaths.pipe(S.annotateKey({ description: "The files on main whose places this file holds now" }))
   }).pipe(
-    $I.annoteSchema("Carried", {
+    $I.annotate("Carried", {
       description: "A ledger line carried from files main lists, held with them to what main held them at"
     })
   )
@@ -164,7 +162,7 @@ export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: u
   S.Struct({
     places: Places.pipe(S.annotateKey({ description: "The places the file holds now" })),
     from: FromPaths.pipe(S.annotateKey({ description: "The files on main whose places this file holds now" }))
-  }).pipe($I.annoteSchema("CarriedWritten", { description: "A carried ledger line as its part writes it" }))
+  }).pipe($I.annotate("CarriedWritten", { description: "A carried ledger line as its part writes it" }))
 ) {}
 export declare namespace CarriedWritten {
   export interface Encoded {
@@ -204,7 +202,7 @@ export const LedgerLine = LedgerLineKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("LedgerLine", {
+  $I.annotate("LedgerLine", {
     description: "A file's number of places, or its places with the files they came from"
   })
 )
@@ -230,7 +228,7 @@ export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique 
     reads: S.NonEmptyArray(
       S.NonEmptyString.pipe(S.annotateKey({ description: "One rule of the law, by the name its code gives it" }))
     ).pipe(S.annotateKey({ description: "The rules the ledger counts, in the law's order" }))
-  }).pipe($I.annoteSchema("LedgerReads", { description: "Which rules of its law a ledger was written for" }))
+  }).pipe($I.annotate("LedgerReads", { description: "Which rules of its law a ledger was written for" }))
 ) {}
 export declare namespace LedgerReads {
   export interface Encoded {
@@ -268,7 +266,7 @@ export const ReadsStanding = S.TaggedUnion({
     said: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "What the marker says against the law" }))
   }
 }).pipe(
-  $I.annoteSchema("ReadsStanding", {
+  $I.annotate("ReadsStanding", {
     description: "Whether a ledger was written for the rules its law reads, may rise for a new one, or is refused"
   })
 )
@@ -478,7 +476,7 @@ export const Standing = S.TaggedUnion({
   },
   Clean: {}
 }).pipe(
-  $I.annoteSchema("Standing", {
+  $I.annotate("Standing", {
     description: "How a listed file stands against its number: as it is, gained a place, lost one, or clean"
   })
 )
@@ -591,7 +589,7 @@ export const LedgerShard = S.String.check(
     ),
     encode: SchemaGetter.transform(ledgerShard)
   }),
-  $I.annoteSchema("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" })
+  $I.annotate("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" })
 )
 
 /** The decoded value of `LedgerShard`. */
@@ -613,7 +611,7 @@ export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand:
       S.annotateKey({ description: "The folder the ledgers folder is in, from the root; none for the root's" })
     ),
     name: S.String.pipe(S.annotateKey({ description: "The part's file name, such as block-files.json" }))
-  }).pipe($I.annoteSchema("LedgerPartParts", { description: "A committed ledger part, taken apart" }))
+  }).pipe($I.annotate("LedgerPartParts", { description: "A committed ledger part, taken apart" }))
 ) {}
 
 /** The encoded value of `LedgerPartParts`, written out. */
@@ -649,7 +647,7 @@ export const LedgerPart = S.String.check(
       O.match(folder, { onNone: () => `ledgers/${name}`, onSome: (head) => `${head}/ledgers/${name}` })
     )
   }),
-  $I.annoteSchema("LedgerPart", { description: "A committed ledger part's path, taken apart" })
+  $I.annotate("LedgerPart", { description: "A committed ledger part's path, taken apart" })
 )
 
 /** The decoded value of `LedgerPart`. */
@@ -1095,7 +1093,7 @@ const AtBase = S.TaggedUnion({
     commit: S.String.pipe(S.annotateKey({ description: "The base commit used for comparison" }))
   }
 }).pipe(
-  $RepoCliId.create("commands/Laws/internal/ledger").annoteSchema("AtBase", {
+  $I.annotate("AtBase", {
     description: "The result of looking up a ledger and rename information at the comparison base"
   })
 )

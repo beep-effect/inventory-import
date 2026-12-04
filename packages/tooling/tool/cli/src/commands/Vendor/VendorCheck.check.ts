@@ -21,19 +21,16 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { emptyExamplesFile } from "../Docs/Examples.task.ts"
 import { encodedTestFile } from "../Laws/Encoded.check.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
-
-const $I = $RepoCliId.create("commands/Vendor/VendorCheck.rules")
 
 /**
  * What `vendor check` finds: every file matching its record (and each file patched on purpose), or each problem and
@@ -76,9 +73,7 @@ export const VendorCheckFinding = S.TaggedUnion({
   },
   ExportsDiffer: { where: S.String.pipe(S.annotateKey({ description: "The package's folder, from the root" })) },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
-}).pipe(
-  $I.annoteSchema("VendorCheckFinding", { description: "The kit matching its record, or each way a file does not" })
-)
+}).pipe($I.annotate("VendorCheckFinding", { description: "The kit matching its record, or each way a file does not" }))
 
 /**
  * The decoded value of `VendorCheckFinding`.

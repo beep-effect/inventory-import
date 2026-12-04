@@ -15,7 +15,6 @@ can pipe every function that acts on a value.
 In the examples, `Effect` is `effect/Effect`, `Layer` is `effect/Layer`, `Context` is `effect/Context`, and `dual`
 comes from `effect/Function`.
 
-A package not yet swept still uses the old composer.
 
 ## SH-1. A service's shape is a named interface, and its layers name each member
 

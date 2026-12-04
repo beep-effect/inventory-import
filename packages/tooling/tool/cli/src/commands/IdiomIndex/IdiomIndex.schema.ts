@@ -8,10 +8,9 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/IdiomIndex/IdiomIndex.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Where a generated index lives: the repository root and the folder under it.
@@ -25,7 +24,7 @@ export class IdiomIndexDirectory extends S.Opaque<IdiomIndexDirectory, { readonl
       S.annotateKey({ description: "The index folder, relative to the root, as reports and errors name it" })
     )
   }).pipe(
-    $I.annoteSchema("IdiomIndexDirectory", {
+    $I.annotate("IdiomIndexDirectory", {
       description: "A generated idiom index folder: the repository root and the folder under it."
     })
   )
@@ -54,7 +53,7 @@ export class IdiomIndexFile extends S.Opaque<IdiomIndexFile, { readonly brand: u
     entries: S.Natural.pipe(S.annotateKey({ description: "How many index rows the file holds" })),
     content: S.String.pipe(S.annotateKey({ description: "The file's full text" }))
   }).pipe(
-    $I.annoteSchema("IdiomIndexFile", {
+    $I.annotate("IdiomIndexFile", {
       description:
         "One generated file of an idiom index folder: its name, how many index rows it holds and its full text."
     })
@@ -80,7 +79,7 @@ export declare namespace IdiomIndexFile {
  * @category schemas
  */
 export const IdiomIndexDriftChange = LiteralKit(["Missing", "Changed", "Extra"]).pipe(
-  $I.annoteSchema("IdiomIndexDriftChange", {
+  $I.annotate("IdiomIndexDriftChange", {
     description:
       "How a committed idiom index file differs from the generated one: missing, changed, or extra (committed but no longer generated)."
   })
@@ -109,7 +108,7 @@ export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand:
       S.annotateKey({ description: "How the file differs from the generated version" })
     )
   }).pipe(
-    $I.annoteSchema("IdiomIndexDrift", {
+    $I.annotate("IdiomIndexDrift", {
       description: "One difference between a committed idiom index folder and what its generator produces."
     })
   )

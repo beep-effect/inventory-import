@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What saving the column choices did: saved, already so, the import closed, or always changing
  *
@@ -16,10 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const ChoicesSaved = LiteralKit(["Saved", "Same", "Closed", "Busy"]).annotate({
-  identifier: "ChoicesSaved",
-  description: "What saving the column choices did: saved, already so, the import closed, or always changing"
-})
+export const ChoicesSaved = LiteralKit(["Saved", "Same", "Closed", "Busy"]).pipe(
+  $I.annotate("ChoicesSaved", {
+    description: "What saving the column choices did: saved, already so, the import closed, or always changing"
+  })
+)
 export type ChoicesSaved = typeof ChoicesSaved.Type
 export declare namespace ChoicesSaved {
   /**

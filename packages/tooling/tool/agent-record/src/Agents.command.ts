@@ -42,6 +42,7 @@ import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { sharedRebuild } from "./SharedRebuild.task.ts"
+import { makeT3CodeReader } from "./T3CodeReader.service.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
 import { viewCommand } from "./View.command.ts"
 
@@ -96,6 +97,10 @@ export const agentsCaptureCommand = Command.make(
     projects: Flag.String("projects").pipe(
       Flag.withDescription("Claude Code's projects folder, an absolute path (default ~/.claude/projects)"),
       Flag.optional
+    ),
+    t3Database: Flag.String("t3-database").pipe(
+      Flag.withDescription("Also capture enrolled T3 Code projects from this absolute statev2.sqlite path"),
+      Flag.optional
     )
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
@@ -110,7 +115,23 @@ export const agentsCaptureCommand = Command.make(
   > {
     const where = yield* folders(args)
     const enrollment = yield* readEnrollment(where.enrollment)
-    const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+    const path = yield* Path.Path
+    if (O.exists(args.t3Database, (file) => !path.isAbsolute(file)))
+      return yield* CaptureStopped.make({ reason: "Give an absolute --t3-database path." })
+    const claude = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+    const reader = O.match(args.t3Database, {
+      onNone: () => claude,
+      onSome: (database) => {
+        const t3 = makeT3CodeReader({ database, enrollment })
+        const readerFor = (source: { readonly harness: string }) => (source.harness === "T3Code" ? t3 : claude)
+        return {
+          sources: (current: Parameters<typeof claude.sources>[0]) =>
+            Effect.map(Effect.all([claude.sources(current), t3.sources(current)], { concurrency: 1 }), A.flatten),
+          files: (source: Parameters<typeof claude.files>[0]) => readerFor(source).files(source),
+          read: (request: Parameters<typeof claude.read>[0]) => readerFor(request.source).read(request)
+        }
+      }
+    })
     const secrets = yield* machineSecrets
     const summary = yield* capture({ enrollment, data: where.data }).pipe(
       Effect.provideService(SourceReader, reader),
@@ -121,7 +142,7 @@ export const agentsCaptureCommand = Command.make(
   })
 ).pipe(
   Command.withDescription(
-    "Capture the enrolled repositories' Claude Code sessions, sub-agent and workflow files included, into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
+    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code events into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
   ),
   examples([
     { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },

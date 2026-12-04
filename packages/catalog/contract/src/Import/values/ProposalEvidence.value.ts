@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { CaseText, CellExcerpt, storedText } from "./CellExcerpt.value.ts"
@@ -31,16 +32,16 @@ const dates = positive.pipe(key({ description: "The number of dates that admit o
 const nonEmptyCell = S.Union([S.NonEmptyString, CellExcerpt])
 const countMatchesNames = S.makeFilter(
   ({ count, names }: { readonly count: number; readonly names: ReadonlyArray<CaseText> }) => count === names.length,
-  { identifier: "preferredChoiceCount", description: "The preferred vendor count agrees with the list of names" }
+  { description: "The preferred vendor count agrees with the list of names" }
 )
 const isPeerCount = S.makeFilter(
   ({ agree, peers }: { readonly agree: number; readonly peers: number }) => agree <= peers,
-  { identifier: "categoryPeerCount", description: "Only peers can agree with the proposed category" }
+  { description: "Only peers can agree with the proposed category" }
 )
 const filledFitsRows = ({ filled, rows }: { readonly filled: number; readonly rows: number }): boolean => filled <= rows
 const costsFitFilled = S.makeFilter(
   ({ costs, filled }: { readonly costs: number; readonly filled: number }) => costs <= filled,
-  { identifier: "filledCostCount", description: "A cost written with a point belongs to a filled cell" }
+  { description: "A cost written with a point belongs to a filled cell" }
 )
 
 /** File facts behind a proposal, or the original wording of a stored suggestion. */
@@ -128,7 +129,6 @@ export const ProposalEvidence = S.Union([
   }).check(isPeerCount),
   S.TaggedStruct("ColumnEvidence", { fieldLabel, heading, filled, rows }).check(
     S.makeFilter(filledFitsRows, {
-      identifier: "columnEvidenceFilled",
       description: "The number of filled cells cannot exceed the number of source rows"
     })
   ),
@@ -142,7 +142,6 @@ export const ProposalEvidence = S.Union([
     ).pipe(key({ description: "Sample values under the suggested heading" }))
   }).check(
     S.makeFilter(({ examples, filled, rows }) => examples.length <= filled && filledFitsRows({ filled, rows }), {
-      identifier: "columnExamplesFilled",
       description: "Examples come from filled cells, and the filled cells come from source rows"
     })
   ),
@@ -150,7 +149,7 @@ export const ProposalEvidence = S.Union([
     text: S.String.pipe(key({ description: "The original stored wording, including blank bases" }))
   })
 ]).pipe(
-  S.annotate({ identifier: "ProposalEvidence", description: "Evidence and alternative readings for a proposal" }),
+  $I.annotate("ProposalEvidence", { description: "Evidence and alternative readings for a proposal" }),
   S.toTaggedUnion("_tag")
 )
 export type ProposalEvidence = typeof ProposalEvidence.Type

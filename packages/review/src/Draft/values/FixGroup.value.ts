@@ -1,6 +1,5 @@
 /**
- * `FixGroup`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `FixGroup`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -15,13 +14,11 @@ import { Confidence } from "../../Region/values/Confidence.value.ts"
 import { Fix } from "../../Region/values/Fix.value.ts"
 import { FixSource } from "../../Region/values/FixSource.value.ts"
 import { Why } from "../../Region/values/Why.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { ColumnKey } from "./ColumnKey.value.ts"
 import { GroupHeading } from "./GroupHeading.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { Variant } from "./Variant.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 const FixGroupData = S.Struct({
   id: S.String.pipe(S.annotateKey({ description: "The group's id" })),
@@ -40,7 +37,7 @@ const FixGroupData = S.Struct({
   ),
   rowIds: S.Array(RowKey).pipe(S.annotateKey({ description: "The rows waiting on the change" })),
   why: Why
-}).pipe($I.annoteSchema("FixGroup", { description: "Rows waiting on the same change: one accept settles them all." }))
+}).pipe($I.annotate("FixGroupData", { description: "Rows waiting on the same change: one accept settles them all." }))
 
 /** What a group adds to its fix: its id, how its heading names the change, the file's spellings and its rows. */
 type GroupParts = Pick<FixGroup, "id" | "heading" | "variants" | "rowIds">
@@ -60,8 +57,17 @@ const groupFromFix: {
   })
 )
 
-/** Rows waiting on the same change: one accept settles them all. Built from its fix with `FixGroup.fromFix`. */
-export const FixGroup = FixGroupData.pipe(withStatics(() => ({ fromFix: groupFromFix })))
+/**
+ * Rows waiting on the same change: one accept settles them all.
+ *
+ * **Details**
+ *
+ * Build a group from its fix with `FixGroup.fromFix`.
+ */
+export const FixGroup = FixGroupData.pipe(
+  $I.annotate("FixGroup", { description: "Rows waiting on the same change: one accept settles them all." }),
+  withStatics(() => ({ fromFix: groupFromFix }))
+)
 
 /** The decoded value of `FixGroup`. */
 export type FixGroup = typeof FixGroup.Type

@@ -7,10 +7,9 @@
  * @packageDocumentation
  */
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Check/CheckTier.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, CI's `rest` job) or
@@ -20,7 +19,7 @@ const $I = $RepoCliId.create("commands/Check/CheckTier.schema")
  */
 // literal-case: typed on the command line (`beep check run --tier loop|ci|full`, the root package.json scripts)
 export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
-  $I.annoteSchema("CheckTier", { description: "A tier of the check: loop, ci or full" })
+  $I.annotate("CheckTier", { description: "A tier of the check: loop, ci or full" })
 )
 
 /**

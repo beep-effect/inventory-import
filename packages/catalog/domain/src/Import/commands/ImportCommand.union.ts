@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import type { Change } from "../../values/Change.value.ts"
 import type { ImportKey } from "../../values/ImportKey.id.ts"
 import type { Columns } from "../values/Columns.value.ts"
@@ -58,9 +59,7 @@ export const ImportCommand = S.Union([
   MarkItemsTakenBack.Command,
   ReopenImport.Command,
   RemoveImport.Command
-])
-  .annotate({ description: "A command the import itself decides" })
-  .pipe(S.toTaggedUnion("_tag"))
+]).pipe($I.annotate("ImportCommand", { description: "A command the import itself decides" }), S.toTaggedUnion("_tag"))
 export type ImportCommand = typeof ImportCommand.Type
 export declare namespace ImportCommand {
   /**

@@ -22,6 +22,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { $I } from "../../src/internal/identity.ts"
 import { CommandFailed, ToolUnstarted } from "./Cli.errors.ts"
 
 /** A tool to run: the program, its arguments, and the variables it gets beside the process's own. */
@@ -215,7 +216,7 @@ const make = Effect.fnUntraced(function* (
  *
  * @category services
  */
-export class App extends Context.Service<App, AppShape>()("@inventory/app/cli/src/App.service/App") {
+export class App extends Context.Service<App, AppShape>()($I.id("App")) {
   /** The app around this file: two folders up from `cli/src`. */
   static readonly layer = Layer.effect(App, Effect.flatMap(here, make))
 

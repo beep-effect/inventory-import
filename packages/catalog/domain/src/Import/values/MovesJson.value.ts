@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Moves recorded by a match, stored as JSON text.
  *
@@ -18,10 +20,11 @@ import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove
  *
  * @category models
  */
-export const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString).annotate({
-  identifier: "MovesJson",
-  description: "Moves recorded by a match, stored as JSON text."
-})
+export const MovesJson = ColumnMove.pipe(
+  S.Array,
+  S.fromJsonString,
+  $I.annotate("MovesJson", { description: "Moves recorded by a match, stored as JSON text." })
+)
 export type MovesJson = typeof MovesJson.Type
 export declare namespace MovesJson {
   /**

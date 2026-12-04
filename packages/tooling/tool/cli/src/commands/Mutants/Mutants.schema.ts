@@ -15,12 +15,10 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoFile } from "../../Sync.schema.ts"
-
-const $I = $RepoCliId.create("commands/Mutants/Mutants.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Where a package keeps its mutants, from the package's folder.
@@ -36,7 +34,7 @@ export const mutantsFile = "mutants/mutants.json"
  * @category schemas
  */
 export const MutantKind = LiteralKit(["Check", "Field", "Nothing"]).pipe(
-  $I.annoteSchema("MutantKind", { description: "A check removed, a field given a wrong value, or an act made empty" })
+  $I.annotate("MutantKind", { description: "A check removed, a field given a wrong value, or an act made empty" })
 )
 export type MutantKind = typeof MutantKind.Type
 
@@ -58,7 +56,7 @@ export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
  * @category schemas
  */
 export const Holder = LiteralKit(["Rule", "Story"]).pipe(
-  $I.annoteSchema("Holder", { description: "A rule violated in the proof, or a story that fails" })
+  $I.annotate("Holder", { description: "A rule violated in the proof, or a story that fails" })
 )
 export type Holder = typeof Holder.Type
 
@@ -77,7 +75,7 @@ export const holderWords: (holder: Holder) => string = Holder.match({ Rule: () =
  * @category schemas
  */
 export const MutantKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)).pipe(
-  $I.annoteSchema("MutantKey", { description: "A mutant's name: letters, digits, - and _, so never a path" })
+  $I.annotate("MutantKey", { description: "A mutant's name: letters, digits, - and _, so never a path" })
 )
 
 /**
@@ -99,7 +97,7 @@ export declare namespace MutantKey {
  * @category schemas
  */
 export const PackageFile = RepoFile.pipe(
-  $I.annoteSchema("PackageFile", {
+  $I.annotate("PackageFile", {
     description: "A file from the package's folder: relative, with no . or .. segment, so it stays inside a copy"
   })
 )
@@ -121,7 +119,7 @@ export declare namespace PackageFile {
  *
  * @category schemas
  */
-export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($I`Mutant`)(
+export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($I.id("Mutant"))(
   {
     key: MutantKey.pipe(S.annotateKey({ description: "Its name, unique in the package" })),
     target: S.NonEmptyString.pipe(
@@ -151,7 +149,7 @@ export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($
     ),
     trialStories: S.Array(S.String).pipe(S.annotateKey({ description: "The stories seen failing in that run" }))
   },
-  $I.annote("Mutant", { description: "One change to a model's source that its proof or its stories must notice" })
+  { description: "One change to a model's source that its proof or its stories must notice" }
 ) {}
 
 /** `Mutant` as it is written. */
@@ -177,12 +175,12 @@ export declare namespace Mutant {
  *
  * @category schemas
  */
-export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique symbol }>($I`SampleEntry`)(
+export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique symbol }>($I.id("SampleEntry"))(
   {
     key: S.NonEmptyString.pipe(S.annotateKey({ description: "The mutant's key" })),
     why: S.NonEmptyString.pipe(S.annotateKey({ description: "What it stands for in the sample" }))
   },
-  $I.annote("SampleEntry", { description: "One mutant `--sample` runs, with its reason" })
+  { description: "One mutant `--sample` runs, with its reason" }
 ) {}
 
 /** `SampleEntry` as it is written. */
@@ -199,7 +197,7 @@ export declare namespace SampleEntry {
  *
  * @category schemas
  */
-export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique symbol }>($I`MutantsFile`)(
+export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique symbol }>($I.id("MutantsFile"))(
   {
     stories: S.Array(PackageFile).pipe(
       S.annotateKey({ description: "The test files of examples run beside each mutant's proof, from the package" })
@@ -207,7 +205,7 @@ export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique s
     sample: S.Array(SampleEntry).pipe(S.annotateKey({ description: "The fast mutants `--sample` runs" })),
     mutants: S.Array(Mutant).pipe(S.annotateKey({ description: "Every mutant of the package" }))
   },
-  $I.annote("MutantsFile", { description: "A domain package's mutants, its story files and its sample" })
+  { description: "A domain package's mutants, its story files and its sample" }
 ) {}
 
 /** `MutantsFile` as it is written. */
@@ -233,7 +231,7 @@ const text = (description: string) =>
  */
 // literal-case: vitest's JSON reporter writes these test statuses
 export const TestStatus = LiteralKit(["passed", "failed", "skipped", "pending", "todo", "disabled"]).pipe(
-  $I.annoteSchema("TestStatus", { description: "How one test of a vitest run ended" })
+  $I.annotate("TestStatus", { description: "How one test of a vitest run ended" })
 )
 export type TestStatus = typeof TestStatus.Type
 
@@ -248,7 +246,7 @@ export declare namespace TestStatus {
  * @category schemas
  */
 export const FileStatus = TestStatus.pick(["passed", "failed"]).pipe(
-  $I.annoteSchema("FileStatus", { description: "How one test file of a vitest run ended" })
+  $I.annotate("FileStatus", { description: "How one test file of a vitest run ended" })
 )
 export type FileStatus = typeof FileStatus.Type
 
@@ -262,7 +260,7 @@ export declare namespace FileStatus {
  *
  * @category schemas
  */
-export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol }>($I`TestCase`)(
+export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol }>($I.id("TestCase"))(
   {
     title: text("The test's own title"),
     fullName: text("Its title under its describe blocks"),
@@ -276,7 +274,7 @@ export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol 
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   },
-  $I.annote("TestCase", { description: "One test of a vitest run" })
+  { description: "One test of a vitest run" }
 ) {}
 
 /** `TestCase` as it is written: a title or a failure left out reads as none. */
@@ -294,7 +292,7 @@ export declare namespace TestCase {
  *
  * @category schemas
  */
-export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol }>($I`TestFile`)(
+export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol }>($I.id("MutantTestFile"))(
   {
     name: S.String.pipe(S.annotateKey({ description: "The file's absolute path" })),
     status: FileStatus.pipe(S.annotateKey({ description: "How it ended" })),
@@ -305,7 +303,7 @@ export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol 
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   },
-  $I.annote("TestFile", { description: "One test file of a vitest run" })
+  { description: "One test file of a vitest run" }
 ) {}
 
 /** `TestFile` as it is written: a message or tests left out read as none. */
@@ -323,7 +321,7 @@ export declare namespace TestFile {
  *
  * @category schemas
  */
-export class VitestReport extends S.Class<VitestReport, { readonly brand: unique symbol }>($I`VitestReport`)(
+export class VitestReport extends S.Class<VitestReport, { readonly brand: unique symbol }>($I.id("VitestReport"))(
   {
     testResults: S.Array(TestFile).pipe(
       S.annotateKey({ description: "Every file the run took" }),
@@ -331,7 +329,7 @@ export class VitestReport extends S.Class<VitestReport, { readonly brand: unique
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   },
-  $I.annote("VitestReport", { description: "What vitest's JSON reporter writes, the files and their tests" })
+  { description: "What vitest's JSON reporter writes, the files and their tests" }
 ) {}
 
 /** `VitestReport` as it is written: files left out read as none. */
@@ -375,7 +373,7 @@ export const Trial = S.TaggedUnion({
   TimedOut: { key, took, notes },
   NotApplied: { key, reason: S.String.pipe(S.annotateKey({ description: "Why its change cannot be made" })) },
   NoResult: { key, took, notes }
-}).pipe($I.annoteSchema("Trial", { description: "What one run of a mutant, or of the unchanged copy, found" }))
+}).pipe($I.annotate("Trial", { description: "What one run of a mutant, or of the unchanged copy, found" }))
 
 /**
  * The decoded value of `Trial`.
@@ -465,7 +463,7 @@ export declare namespace Trial {
 }
 
 const PassThrough = LiteralKit(["Neither", "TimedOut", "NotApplied", "NoResult"]).pipe(
-  $I.annoteSchema("PassThrough", { description: "A trial classification that also serves as its verdict" })
+  $I.annotate("PassThrough", { description: "A trial classification that also serves as its verdict" })
 )
 
 /** The trial cases whose verdict is the same as their classification. */
@@ -483,7 +481,7 @@ export const passThroughTrial = {
  * @category schemas
  */
 export const Verdict = LiteralKit(["Same", "Weaker", "Improvement", ...PassThrough.literals]).pipe(
-  $I.annoteSchema("Verdict", { description: "A mutant's run compared with what its first run found" })
+  $I.annotate("MutantVerdict", { description: "A mutant's run compared with what its first run found" })
 )
 export type Verdict = typeof Verdict.Type
 
@@ -515,7 +513,7 @@ export const verdictWords: (verdict: Verdict) => string = Verdict.match({
  * @category schemas
  */
 export const FailingVerdict = Verdict.omit(["Same", "Improvement"]).pipe(
-  $I.annoteSchema("FailingVerdict", { description: "A mutant's run that fails the whole run" })
+  $I.annotate("FailingVerdict", { description: "A mutant's run that fails the whole run" })
 )
 export type FailingVerdict = typeof FailingVerdict.Type
 
@@ -530,7 +528,7 @@ export declare namespace FailingVerdict {
  * @category schemas
  */
 export const TrialClass = LiteralKit(["Rule", "Proof", "Story", ...PassThrough.literals]).pipe(
-  $I.annoteSchema("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
+  $I.annotate("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
 )
 export type TrialClass = typeof TrialClass.Type
 
@@ -613,7 +611,7 @@ export const MutantKeys = S.String.pipe(
     decode: SchemaGetter.transform(keysIn),
     encode: SchemaGetter.transform((keys: ReadonlyArray<string>) => A.join(keys, ","))
   }),
-  $I.annoteSchema("MutantKeys", { description: "Mutant keys as a flag writes them, comma-separated" })
+  $I.annotate("MutantKeys", { description: "Mutant keys as a flag writes them, comma-separated" })
 )
 
 /** The decoded value of `MutantKeys`. */

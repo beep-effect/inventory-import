@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
@@ -35,6 +35,10 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { AllowanceTodayAnyone, Roster, UsageTest, ana, as, hal, vic } from "./session.ts"
+
+it("keeps the usage request context key", () => {
+  expect(CurrentActor.key).toBe("@inventory/usage-domain/Actor/CurrentActor")
+})
 
 /** What a test of the Apis needs: a client of each, in process, and what those clients need. */
 type ApiClients =

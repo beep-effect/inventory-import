@@ -1,12 +1,14 @@
 /**
- * The package's identity composer. beep-effect's `@beep/identity/packages` (vendored byte for byte) has no
- * `vocabulary` entry, so it is composed here from the same root and yields the same `@beep/vocabulary/...`
- * identifiers it would. It moves into `packages.ts` if `@beep/vocabulary` is promoted to beep-effect.
+ * The identity composer for `@beep/vocabulary`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/vocabulary`. */
-export const $VocabularyId = $I.compose("vocabulary").$VocabularyId
+/**
+ * Names the declarations in `@beep/vocabulary`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/vocabulary")

@@ -11,12 +11,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/Pr/CheckedOut.service")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The branch checked out in a folder.
@@ -33,7 +30,7 @@ export interface CheckedOutShape {
  *
  * @category services
  */
-export class CheckedOut extends Context.Service<CheckedOut, CheckedOutShape>()($I`CheckedOut`) {}
+export class CheckedOut extends Context.Service<CheckedOut, CheckedOutShape>()($I.id("CheckedOut")) {}
 
 /**
  * The real answer: `git -C <directory> symbolic-ref -q --short HEAD`. Any failure is no branch.

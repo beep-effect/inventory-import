@@ -12,12 +12,10 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { PrNumber } from "./Provenance.schema.ts"
-
-const $I = $RepoCliId.create("commands/Pr/PrMerge.schema")
 
 const sentence = S.String.pipe(S.annotateKey({ description: "What the gate says, in words a person acts on" }))
 const commit = (description: string) => S.String.pipe(S.annotateKey({ description }))
@@ -29,7 +27,7 @@ const runId = S.Int.pipe(S.annotateKey({ description: "The run's id on GitHub" }
  * @category schemas
  */
 export const JobState = LiteralKit(["Passed", "Red", "Running"]).pipe(
-  $I.annoteSchema("JobState", { description: "Where a job of a CI run stands" })
+  $I.annotate("JobState", { description: "Where a job of a CI run stands" })
 )
 
 /**
@@ -52,7 +50,7 @@ export class CiJob extends S.Opaque<CiJob, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The job's name, as the run shows it" })),
     state: JobState.pipe(S.annotateKey({ description: "Where it stands" }))
-  }).pipe($I.annoteSchema("CiJob", { description: "A job of a CI run" }))
+  }).pipe($I.annotate("CiJob", { description: "A job of a CI run" }))
 ) {}
 
 /** `CiJob` on the wire. */
@@ -69,7 +67,7 @@ const RunKind = LiteralKit(["None", "Found"])
 
 /** No run of CI on the pull request's head. */
 class NoRun extends S.Opaque<NoRun, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("None") }).pipe($I.annoteSchema("NoRun", { description: "No CI run on the head" }))
+  S.Struct({ kind: S.tag("None") }).pipe($I.annotate("NoRun", { description: "No CI run on the head" }))
 ) {}
 
 /** The pull request's latest run of CI on its head. */
@@ -82,7 +80,7 @@ class FoundRun extends S.Opaque<FoundRun, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The `main` the run merged the head with, when the run names it" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("FoundRun", { description: "The pull request's latest CI run on its head" }))
+  }).pipe($I.annotate("FoundRun", { description: "The pull request's latest CI run on its head" }))
 ) {}
 
 /**
@@ -92,7 +90,7 @@ class FoundRun extends S.Opaque<FoundRun, { readonly brand: unique symbol }>()(
  */
 export const PrRun = RunKind.mapMembers(() => Tuple.make(NoRun, FoundRun)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("PrRun", { description: "The pull request's own CI run on its head, or none" })
+  $I.annotate("PrRun", { description: "The pull request's own CI run on its head, or none" })
 )
 
 /**
@@ -123,7 +121,7 @@ export declare namespace PrRun {
 
 /** No finished push run of CI on `main`. */
 class NoMainRun extends S.Opaque<NoMainRun, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("None") }).pipe($I.annoteSchema("NoMainRun", { description: "No finished run of main" }))
+  S.Struct({ kind: S.tag("None") }).pipe($I.annotate("NoMainRun", { description: "No finished run of main" }))
 ) {}
 
 /** `main`'s last finished push run of CI. */
@@ -133,7 +131,7 @@ class FoundMainRun extends S.Opaque<FoundMainRun, { readonly brand: unique symbo
     runId,
     head: commit("The commit of `main` the run checked"),
     jobs
-  }).pipe($I.annoteSchema("FoundMainRun", { description: "main's last finished push run of CI" }))
+  }).pipe($I.annotate("FoundMainRun", { description: "main's last finished push run of CI" }))
 ) {}
 
 /**
@@ -143,7 +141,7 @@ class FoundMainRun extends S.Opaque<FoundMainRun, { readonly brand: unique symbo
  */
 export const MainRun = RunKind.mapMembers(() => Tuple.make(NoMainRun, FoundMainRun)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("MainRun", { description: "main's last finished push run of CI, or none" })
+  $I.annotate("MainRun", { description: "main's last finished push run of CI, or none" })
 )
 
 /**
@@ -185,7 +183,7 @@ export class MergeTarget extends S.Opaque<MergeTarget, { readonly brand: unique 
     open: S.Boolean.pipe(S.annotateKey({ description: "Whether it is open" })),
     draft: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a draft" })),
     base: S.String.pipe(S.annotateKey({ description: "The branch it merges into" }))
-  }).pipe($I.annoteSchema("MergeTarget", { description: "A pull request, as the merge gate reads it" }))
+  }).pipe($I.annotate("MergeTarget", { description: "A pull request, as the merge gate reads it" }))
 ) {}
 
 /** `MergeTarget` on the wire. */
@@ -216,7 +214,7 @@ export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique sy
     run: PrRun.pipe(S.annotateKey({ description: "Its own run of CI on its head" })),
     main: MainRun.pipe(S.annotateKey({ description: "main's last finished push run" })),
     mainNow: commit("The commit `origin/main` names now")
-  }).pipe($I.annoteSchema("MergeInput", { description: "What the gate weighs for one pull request" }))
+  }).pipe($I.annotate("MergeInput", { description: "What the gate weighs for one pull request" }))
 ) {}
 
 /** `MergeInput` on the wire. */
@@ -235,13 +233,13 @@ const VerdictKind = LiteralKit(["Merge", "Wait", "Recheck", "Refuse"])
 
 /** Merge now: the run tested the current `main`, and every job passed. */
 class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Merge"), sentence }).pipe($I.annoteSchema("Merge", { description: "Merge now" }))
+  S.Struct({ kind: S.tag("Merge"), sentence }).pipe($I.annotate("Merge", { description: "Merge now" }))
 ) {}
 
 /** The run has not finished: wait for it, then ask again. */
 class Wait extends S.Opaque<Wait, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Wait"), runId, sentence }).pipe(
-    $I.annoteSchema("Wait", { description: "The pull request's run is still running" })
+    $I.annotate("Wait", { description: "The pull request's run is still running" })
   )
 ) {}
 
@@ -255,12 +253,12 @@ class Recheck extends S.Opaque<Recheck, { readonly brand: unique symbol }>()(
     ),
     to: commit("The current `main`, which the head is merged with"),
     sentence
-  }).pipe($I.annoteSchema("Recheck", { description: "Check the head merged with the current main" }))
+  }).pipe($I.annotate("Recheck", { description: "Check the head merged with the current main" }))
 ) {}
 
 /** Not now, and why, in words a person acts on. */
 class Refuse extends S.Opaque<Refuse, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Refuse"), sentence }).pipe($I.annoteSchema("Refuse", { description: "Not now, and why" }))
+  S.Struct({ kind: S.tag("Refuse"), sentence }).pipe($I.annotate("Refuse", { description: "Not now, and why" }))
 ) {}
 
 /**
@@ -270,7 +268,7 @@ class Refuse extends S.Opaque<Refuse, { readonly brand: unique symbol }>()(
  */
 export const MergeVerdict = VerdictKind.mapMembers(() => Tuple.make(Merge, Wait, Recheck, Refuse)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("MergeVerdict", { description: "The gate's answer for one pull request" })
+  $I.annotate("MergeVerdict", { description: "The gate's answer for one pull request" })
 )
 
 /**
@@ -319,7 +317,7 @@ const RecheckKind = LiteralKit(["Passed", "Conflict", "Red"])
 
 /** The head merged with the current `main`, and every task the difference reaches passed. */
 class RecheckPassed extends S.Opaque<RecheckPassed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Passed") }).pipe($I.annoteSchema("RecheckPassed", { description: "The merged tree passed" }))
+  S.Struct({ kind: S.tag("Passed") }).pipe($I.annotate("RecheckPassed", { description: "The merged tree passed" }))
 ) {}
 
 /** The head does not merge with the current `main`: the files git could not merge. */
@@ -327,7 +325,7 @@ class RecheckConflict extends S.Opaque<RecheckConflict, { readonly brand: unique
   S.Struct({
     kind: S.tag("Conflict"),
     files: S.Array(S.String).pipe(S.annotateKey({ description: "The files git left in conflict" }))
-  }).pipe($I.annoteSchema("RecheckConflict", { description: "The head conflicts with the current main" }))
+  }).pipe($I.annotate("RecheckConflict", { description: "The head conflicts with the current main" }))
 ) {}
 
 /** A task the difference reaches failed on the merged tree. */
@@ -335,7 +333,7 @@ class RecheckRed extends S.Opaque<RecheckRed, { readonly brand: unique symbol }>
   S.Struct({
     kind: S.tag("Red"),
     code: S.Int.pipe(S.annotateKey({ description: "The check's exit code" }))
-  }).pipe($I.annoteSchema("RecheckRed", { description: "A task failed on the merged tree" }))
+  }).pipe($I.annotate("RecheckRed", { description: "A task failed on the merged tree" }))
 ) {}
 
 /**
@@ -345,7 +343,7 @@ class RecheckRed extends S.Opaque<RecheckRed, { readonly brand: unique symbol }>
  */
 export const RecheckOutcome = RecheckKind.mapMembers(() => Tuple.make(RecheckPassed, RecheckConflict, RecheckRed)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("RecheckOutcome", { description: "What the check of the merged tree found" })
+  $I.annotate("RecheckOutcome", { description: "What the check of the merged tree found" })
 )
 
 /**

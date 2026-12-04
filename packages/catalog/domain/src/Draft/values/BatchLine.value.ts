@@ -13,6 +13,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The title of a confirm's or a take-back's line in Activity
  *
@@ -22,9 +24,11 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
  *
  * @category models
  */
-export const BatchAction = LiteralKit(["ImportedItems", "TookBackAnImport"]).annotate({
-  description: "The title of a confirm's or a take-back's line in Activity"
-})
+export const BatchAction = LiteralKit(["ImportedItems", "TookBackAnImport"]).pipe(
+  $I.annotate("BatchAction", {
+    description: "The title of a confirm's or a take-back's line in Activity"
+  })
+)
 export type BatchAction = typeof BatchAction.Type
 export declare namespace BatchAction {
   /**
@@ -63,7 +67,7 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
     action: BatchAction.pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(S.annotateKey({ description: "What was done, counted from what is stored" })),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When what it says was stored" }))
-  }).annotate({ description: "One line of Activity for a confirm or a take-back" })
+  }).pipe($I.annotate("BatchLine", { description: "One line of Activity for a confirm or a take-back" }))
 ) {}
 export declare namespace BatchLine {
   /**

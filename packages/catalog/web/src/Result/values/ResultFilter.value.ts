@@ -8,10 +8,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The rows the result shows: all of them, or those of one outcome. */
-export const ResultFilter = LiteralKit(["All", ...OutcomeKind.literals]).annotate({
-  description: "The rows the result shows: all, or those of one outcome"
-})
+export const ResultFilter = LiteralKit(["All", ...OutcomeKind.literals]).pipe(
+  $I.annotate("ResultFilter", {
+    description: "The rows the result shows: all, or those of one outcome"
+  })
+)
 export type ResultFilter = typeof ResultFilter.Type
 /** The filter as it is written. */
 export declare namespace ResultFilter {

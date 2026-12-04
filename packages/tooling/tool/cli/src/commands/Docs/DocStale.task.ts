@@ -19,8 +19,7 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../internal/identity.ts"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -30,10 +29,8 @@ import { DocExtractor, historicalFingerprints } from "./DocExtract.service.ts"
 import type { FingerprintSource } from "./DocSource.rules.ts"
 import { moduleOf } from "./DocSource.rules.ts"
 
-const $I = $RepoCliId.create("commands/Docs/DocStale.task")
-
 const Fingerprint = S.String.check(S.isPattern(/^[0-9a-f]{64}:(?:[0-9a-f]{64}|-)$/)).pipe(
-  $I.annoteSchema("Fingerprint", { description: "The code digest and either the block digest or a dash" })
+  $I.annotate("Fingerprint", { description: "The code digest and either the block digest or a dash" })
 )
 
 class Ledger extends S.Opaque<Ledger, { readonly brand: unique symbol }>()(
@@ -45,7 +42,7 @@ class Ledger extends S.Opaque<Ledger, { readonly brand: unique symbol }>()(
       S.NonEmptyString.annotateKey({ description: "The documentation model's export ID" }),
       Fingerprint.annotateKey({ description: "One export's code and block fingerprints" })
     ).annotateKey({ description: "Acknowledged code and block fingerprints by export ID" })
-  }).pipe($I.annoteSchema("Ledger", { description: "One package's acknowledged documentation fingerprints" }))
+  }).pipe($I.annotate("Ledger", { description: "One package's acknowledged documentation fingerprints" }))
 ) {}
 
 const LedgerJson = S.fromJsonString(Ledger, { space: 2 })

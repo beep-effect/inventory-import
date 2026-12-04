@@ -17,6 +17,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ItemNotFound } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
@@ -34,9 +35,11 @@ import * as ItemRemoved from "../events/ItemRemoved.event.ts"
  *
  * @category models
  */
-export const Outcome = LiteralKit(["Removed", "Kept"]).annotate({
-  description: "Whether the removal took the item out, or kept the item as it is"
-})
+export const Outcome = LiteralKit(["Removed", "Kept"]).pipe(
+  $I.annotate("RemoveItemOutcome", {
+    description: "Whether the removal took the item out, or kept the item as it is"
+  })
+)
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
   /**
@@ -72,7 +75,7 @@ export class Command extends Domain.Command(
     rejects: [NotPermitted, ItemNotFound],
     reply: { outcome: Outcome }
   },
-  { description: "Remove the item an import created, unless the item changed since" }
+  $I.named("RemoveItem", { description: "Remove the item an import created, unless the item changed since" })
 ) {}
 
 /**

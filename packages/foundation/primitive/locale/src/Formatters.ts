@@ -17,9 +17,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { intlLocaleOf } from "./LocaleTag.schema.ts"
 import type { Reader } from "./Reader.schema.ts"
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("Formatters")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A currency money is shown in
@@ -28,7 +26,7 @@ const $I = $LocaleId.create("Formatters")
  */
 // literal-case: ISO currency code
 export const Currency = LiteralKit(["USD"]).pipe(
-  $I.annoteSchema("Currency", { description: "A currency money is shown in" })
+  $I.annotate("Currency", { description: "A currency money is shown in" })
 )
 export type Currency = typeof Currency.Type
 export declare namespace Currency {
@@ -42,7 +40,7 @@ export declare namespace Currency {
  */
 // literal-case: plural categories returned by Intl.PluralRules
 export const PluralCategory = LiteralKit(["zero", "one", "two", "few", "many", "other"]).pipe(
-  $I.annoteSchema("PluralCategory", { description: "The plural category a language puts a number in" })
+  $I.annotate("PluralCategory", { description: "The plural category a language puts a number in" })
 )
 export type PluralCategory = typeof PluralCategory.Type
 export declare namespace PluralCategory {

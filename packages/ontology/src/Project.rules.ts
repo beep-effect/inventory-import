@@ -30,9 +30,7 @@ import { Deprecation, GistProperty, ParentLink, RangeTarget, Vocabulary } from "
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
 import { Iri, Triple, byCodePoint, link, literal, text } from "./Graph.schema.ts"
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("Project")
+import { $I } from "./internal/identity.ts"
 
 /** The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry. */
 export const w3 = {
@@ -79,7 +77,7 @@ export class Projection extends S.Opaque<Projection, { readonly brand: unique sy
     predicates: S.Array(Iri.annotateKey({ description: "One predicate in the writing order" })).pipe(
       S.annotateKey({ description: "The order of predicates within each subject" })
     )
-  }).pipe($I.annoteSchema("Projection", { description: "The ordered statements and declarations of a Turtle file" }))
+  }).pipe($I.annotate("Projection", { description: "The ordered statements and declarations of a Turtle file" }))
 ) {
   /** Every triple of a projection, section after section. */
   static readonly triplesOf = (projection: Projection): ReadonlyArray<Triple> => A.flatten(projection.sections)
@@ -94,15 +92,6 @@ export declare namespace Projection {
   }
 }
 
-/** What a projection reads: the decoded vocabulary and the prefix its terms are written with. */
-/** Vocabulary and CURIE prefix shared by projections and the record lift. */
-export const projectFields = {
-  vocabulary: Vocabulary.annotateKey({ description: "The vocabulary whose terms are projected or lifted" }).pipe(
-    S.Opaque<Vocabulary>()
-  ),
-  prefix: S.String.pipe(S.annotateKey({ description: "The prefix of the vocabulary's CURIEs" }))
-}
-
 /** Vocabulary and CURIE prefix on the wire. */
 export declare namespace ProjectContext {
   export interface Encoded {
@@ -112,9 +101,12 @@ export declare namespace ProjectContext {
 }
 
 export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: unique symbol }>()(
-  S.Struct(projectFields).pipe(
-    $I.annoteSchema("ProjectContext", { description: "Vocabulary and prefix for a projection" })
-  )
+  S.Struct({
+    vocabulary: Vocabulary.annotateKey({ description: "The vocabulary whose terms are projected or lifted" }).pipe(
+      S.Opaque<Vocabulary>()
+    ),
+    prefix: S.String.pipe(S.annotateKey({ description: "The prefix of the vocabulary's CURIEs" }))
+  }).pipe($I.annotate("ProjectContext", { description: "Vocabulary and prefix for a projection" }))
 ) {
   /** The registry namespaces and the context's two vocabulary namespaces, by prefix. */
   static readonly prefixesOf = (context: ProjectContext): Readonly<Record<string, Iri>> => ({
@@ -123,6 +115,9 @@ export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: u
     [context.prefix]: context.vocabulary.namespace
   })
 }
+
+/** The vocabulary and prefix fields shared by projections and the record lift. */
+export const projectFields = ProjectContext.fields
 
 /** The language every label and definition is written in (decision 11). */
 const language = "en"
