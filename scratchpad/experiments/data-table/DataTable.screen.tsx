@@ -905,7 +905,16 @@ export const DataTableScreen = () => {
           <PageHeaderTitle>Data table</PageHeaderTitle>
           {TableTab.match(tab, {
             Derived: () => itemsLine,
-            Todays: () => itemsLine,
+            // Today's table keeps its own filters, which the page cannot read: the line counts the rows it holds, never
+            // the Derived tab's query.
+            Todays: () =>
+              AsyncResult.match(todays, {
+                onInitial: () => <PageHeaderLine loading />,
+                onFailure: () => <PageHeaderLine>{fileName}</PageHeaderLine>,
+                onSuccess: ({ value }) => (
+                  <PageHeaderLine>{countSentence({ matching: value.length, held: value.length }, itemsNoun)}</PageHeaderLine>
+                )
+              }),
             EveryType: () =>
               Result.match(everyTypeBinding, {
                 onFailure: () => itemsLine,
