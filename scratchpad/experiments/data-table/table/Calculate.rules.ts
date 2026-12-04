@@ -108,6 +108,26 @@ const floatKinds = ["Float", "Double"] as const
 const isWholeKind = (tag: PropertyTypeKind): boolean => A.contains<PropertyTypeKind>(wholeKinds, tag)
 const isFloatKind = (tag: PropertyTypeKind): boolean => A.contains<PropertyTypeKind>(floatKinds, tag)
 
+// PROVISIONAL PT9 (asked of Benjamin: how many digits a total of floats or doubles shows): a sum, an average or a
+// median worked out over floats is held at single precision, as the Float it is, at the 7 significant digits a float
+// keeps ("763.4", the cells' own 1.1 to 42.9 added; a median "21.45"), and drawn in the fewest digits that read back as
+// it; over doubles it is held at 15 significant digits, the digits a double always keeps, so binary noise
+// ("2.7142860000000004") is never shown. A float beyond single
+// precision's range is out of range. A different answer changes this one rule.
+const floatTotal = (
+  tag: PropertyTypeKind,
+  calculation: Calculation,
+  total: number,
+  unit: O.Option<string>
+): TotalValue => {
+  // 15 digits of the largest doubles can round past the range; those keep their own digits.
+  const rounded = Number(total.toPrecision(15))
+  const held = tag === "Float" ? Math.fround(Number(total.toPrecision(7))) : Number.isFinite(rounded) ? rounded : total
+  return Number.isFinite(total) && Number.isFinite(held)
+    ? TotalValue.cases.Value.make({ value: held, as: tag === "Float" ? "Float" : "Double", unit })
+    : TotalValue.cases.OutOfRange.make({ calculation, as: tag === "Float" ? "Float" : "Double" })
+}
+
 const longMin = -(2n ** 63n)
 const longMax = 2n ** 63n - 1n
 
@@ -143,7 +163,7 @@ const decimalFits = (type: PropertyType, value: BigDecimal.BigDecimal): boolean 
 
 // PROVISIONAL PT6 (grounded, not asked: the port's Sum gives a Numeric, not a value of the column's own type): a sum of
 // bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer), not by the
-// column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite.
+// column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as PT9 says).
 const sumOf = (
   type: PropertyType,
   values: A.NonEmptyReadonlyArray<unknown>,
@@ -156,8 +176,7 @@ const sumOf = (
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
     // Added in the order the rows are held, whatever the sort, so a sort never changes the total.
-    const total = A.reduce(numbers, 0, (sum, found) => sum + found)
-    return Number.isFinite(total) ? value(total, "Double") : outOfRange("Double")
+    return floatTotal(tag, "Sum", A.reduce(numbers, 0, (sum, found) => sum + found), unit)
   }
   const decimals = A.getSomes(A.map(values, exact))
   // A value that is not a number this arithmetic reads (a list) is never added as 0.
@@ -196,9 +215,7 @@ const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>,
     const mean = Number.isFinite(total)
       ? total / numbers.length
       : A.reduce(numbers, 0, (sum, found) => sum + found / numbers.length)
-    return Number.isFinite(mean)
-      ? TotalValue.cases.Value.make({ value: mean, as: "Double", unit })
-      : TotalValue.cases.OutOfRange.make({ calculation: "Avg", as: "Double" })
+    return floatTotal(type.type, "Avg", mean, unit)
   }
   const decimals = A.getSomes(A.map(values, exact))
   // No number to divide (a list): refused, never a division by none.
@@ -236,7 +253,9 @@ const medianOf = (column: TotalColumn, values: A.NonEmptyReadonlyArray<unknown>,
   const value = (scalar: TotalScalar, as: PropertyTypeKind) => TotalValue.cases.Value.make({ value: scalar, as, unit })
   if (tag === "Date") return isDay(lower) ? value(lower, "Date") : TotalValue.cases.NotSet.make({})
   if (isFloatKind(tag))
-    return P.isNumber(lower) && P.isNumber(upper) ? value(lower / 2 + upper / 2, "Double") : TotalValue.cases.NotSet.make({})
+    return P.isNumber(lower) && P.isNumber(upper)
+      ? floatTotal(tag, "Median", lower / 2 + upper / 2, unit)
+      : TotalValue.cases.NotSet.make({})
   return O.match(O.all([exact(lower), exact(upper)]), {
     onNone: () => TotalValue.cases.NotSet.make({}),
     onSome: ([low, high]) => {

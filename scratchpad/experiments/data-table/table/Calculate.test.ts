@@ -12,6 +12,7 @@ import {
   DateType,
   DecimalType,
   DoubleType,
+  FloatType,
   IntegerType,
   LongType,
   StringType
@@ -95,9 +96,24 @@ describe("a sum, exact for its data type", () => {
     )
   })
 
-  it("adds doubles as a double in the order held", () => {
+  it("adds doubles as a double in the order held, held at 15 significant digits (PT9)", () => {
     const sum = calculate(cells([0.1, 0.2]), column(DoubleType.make({})), "Sum")
-    expect(TotalValue.guards.Value(sum) && [sum.value, sum.as]).toEqual([0.1 + 0.2, "Double"])
+    expect(TotalValue.guards.Value(sum) && [sum.value, sum.as]).toEqual([0.3, "Double"])
+  })
+
+  it("holds a total of floats at single precision and of doubles without binary noise (PT9)", () => {
+    // 1.1 to 42.9 as floats: a double adds them to 857.9999…; held as a float the sum is 858.
+    const floats = A.map(A.range(1, 39), (step) => Math.fround(step * 1.1))
+    const valueOf = (result: TotalValue) => (TotalValue.guards.Value(result) ? [result.value, result.as] : result._tag)
+    expect(valueOf(calculate(cells(floats), column(FloatType.make({})), "Sum"))).toEqual([858, "Float"])
+    expect(valueOf(calculate(cells(A.map([1.45, 21.45], Math.fround)), column(FloatType.make({})), "Median"))).toEqual([
+      Math.fround(11.45),
+      "Float"
+    ])
+    expect(valueOf(calculate(cells([2.714286, 2.714286]), column(DoubleType.make({})), "Median"))).toEqual([2.714286, "Double"])
+    expect(calculate(cells(A.map([3e38, 3e38], Math.fround)), column(FloatType.make({})), "Sum")).toEqual(
+      TotalValue.cases.OutOfRange.make({ calculation: "Sum", as: "Float" })
+    )
   })
 })
 
