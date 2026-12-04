@@ -48,7 +48,6 @@
     "typecheck:tsc": "effect-tsgo tsc -b"
   },
   "dependencies": {
-    "@cloudflare/workers-types": "catalog:",
     "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
     "@base-ui/react": "catalog:",
     "@beep/better-auth": "workspace:*",
@@ -61,6 +60,7 @@
     "@beep/observability": "workspace:*",
     "@beep/openrouter": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@cloudflare/workers-types": "catalog:",
     "@dnd-kit/core": "catalog:",
     "@dnd-kit/modifiers": "catalog:",
     "@dnd-kit/sortable": "catalog:",
@@ -119,8 +119,8 @@
     "@better-auth/drizzle-adapter": "catalog:",
     "@better-auth/scim": "catalog:",
     "@cloudflare/vite-plugin": "^1.70.2",
-    "@distilled.cloud/cloudflare": "1.0.0-rc.23",
-    "@distilled.cloud/neon": "1.0.0-rc.23",
+    "@distilled.cloud/cloudflare": "1.0.0-rc.23-3b8fa1b",
+    "@distilled.cloud/neon": "1.0.0-rc.23-3b8fa1b",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",

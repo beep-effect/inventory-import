@@ -1,5 +1,6 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
+import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -7,6 +8,7 @@ import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -98,7 +100,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           ).pathname
         )
         .pipe(Effect.orDie)
-      expect(migration).toBe(A.join([...ddl, directorySessionView + ";"], "\n--> statement-breakpoint\n") + "\n")
+      // Drizzle follows its loader's table order. Compare every statement including duplicates, then run
+      // the checked-in file in deployment order against the empty PostgreSQL database.
+      const statements = (parts: ReadonlyArray<string>) => A.sort(A.map(parts, Str.trim), Order.String)
+      expect(statements(Str.split(migration, "\n--> statement-breakpoint\n"))).toEqual(
+        statements([...ddl, directorySessionView + ";"])
+      )
       yield* Effect.promise(() => pool.query(migration))
       const shared = {
         access: AccessLive,
@@ -261,8 +268,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const newAuth = Layer.effect(
         BetterAuth,
         Effect.gen(function* () {
-          const browser = Context.get(yield* Layer.build(browserAuth), BetterAuth)
-          const directory = Context.get(yield* Layer.build(directoryAuth), BetterAuth)
+          const browserContext = yield* Layer.build(browserAuth)
+          const browser = Context.get(browserContext, BetterAuth)
+          const directoryContext = yield* Layer.build(directoryAuth)
+          const directory = Context.get(directoryContext, BetterAuth)
           const publicOrigin: BetterAuthShape["publicOrigin"] = browser.publicOrigin
           const session: BetterAuthShape["session"] = browser.session
           const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")((request: Request) =>
@@ -458,7 +467,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           FOR EACH ROW EXECUTE FUNCTION interrupt_ack()`)
       )
       const interrupted = yield* Effect.exit(reconcile)
-      expect(Exit.isFailure(interrupted)).toBe(true)
+      assertTrue(Exit.isFailure(interrupted), "the injected acknowledgement failure must reach the consumer")
+      const failureCause = interrupted.cause
+      assertExitFailure(interrupted, failureCause)
       const removed = () =>
         Effect.promise(() => source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first())
       const tombstone = yield* removed()

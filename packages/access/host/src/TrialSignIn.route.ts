@@ -110,13 +110,14 @@ export const trialSignIn = (input: {
         })
       const authFor = (target: Parameters<typeof make>[0]) =>
         Layer.build(make(target)).pipe(
-          Effect.map((context) => Context.get(context, BetterAuth)),
-          Effect.mapError(() =>
-            BetterAuthError.make({
-              operation: BetterAuthOperation.Enum.Start,
-              cause: "Trial authentication could not start"
-            })
-          )
+          Effect.mapBoth({
+            onSuccess: (context) => Context.get(context, BetterAuth),
+            onFailure: () =>
+              BetterAuthError.make({
+                operation: BetterAuthOperation.Enum.Start,
+                cause: "Trial authentication could not start"
+              })
+          })
         )
       const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (
         headers: Headers
@@ -144,7 +145,8 @@ export const trialSignIn = (input: {
             )
           )
           yield* Effect.forEach(pending.rows, ({ id }) => applyDirectoryIntent({ pool, bindingId: id }), {
-            discard: true
+            discard: true,
+            concurrency: 1
           })
         }).pipe(Effect.provideContext(services), Effect.exit)
         return Exit.isSuccess(applied) ? response : new Response(null, { status: 503, headers: { "retry-after": "1" } })

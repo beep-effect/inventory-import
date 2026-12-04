@@ -7,8 +7,6 @@
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
-import type { SendEmail } from "@cloudflare/workers-types"
-
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 

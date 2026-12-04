@@ -626,8 +626,13 @@ export const withSignInCodes: {
    *
    * **Example** (Add email sign-in)
    *
-   * ```ts broken
-   * withSignInCodes(delivery)(rules)
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { withSignInCodes } from "@inventory/access-host/AuthOptions"
+   *
+   * const enableCodes = withSignInCodes({ deliver: () => Effect.void })
+   * typeof enableCodes
+   * // => "function"
    * ```
    */
   (delivery: SignInCodeDeliveryShape): <Rules extends AuthRules>(rules: Rules) => WithSignInCodes<Rules>
@@ -636,8 +641,19 @@ export const withSignInCodes: {
    *
    * **Example** (Add email sign-in)
    *
-   * ```ts broken
-   * withSignInCodes(rules, delivery)
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { authRules, withSignInCodes } from "@inventory/access-host/AuthOptions"
+   *
+   * const rules = authRules({
+   *   baseURL: O.none(), secureCookies: true, pwnedPasswordCheck: false,
+   *   mayCreateAccount: O.none(), passwordToVerify: O.none(), backgroundTasks: O.none(), rateLimit: true
+   * })
+   * const configured = withSignInCodes(rules, { deliver: () => Effect.void })
+   * A.some(configured.plugins, (plugin) => plugin.id === "email-otp")
+   * // => true
    * ```
    */
   <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules>

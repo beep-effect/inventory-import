@@ -42,16 +42,14 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
       const sessions = Layer.effect(
         SessionLookup,
         Effect.gen(function* () {
-          const primary = Context.get(
-            yield* Layer.build(
-              sessionsOver({
-                auth: authDatabaseOver(database),
-                directory: MemberDirectoryD1,
-                secureCookies
-              })
-            ),
-            SessionLookup
+          const primaryContext = yield* Layer.build(
+            sessionsOver({
+              auth: authDatabaseOver(database),
+              directory: MemberDirectoryD1,
+              secureCookies
+            })
           )
+          const primary = Context.get(primaryContext, SessionLookup)
           const connection = trialConnection(
             Effect.suspend(() => {
               const binding = env["AUTH_DATABASE"]
@@ -60,16 +58,14 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
                 : Effect.die(Invariant.make({ message: "The authentication trial has no PostgreSQL connection." }))
             })
           )
-          const integrated = Context.get(
-            yield* Layer.build(
-              sessionsOver({
-                auth: Drizzle(Effect.map(connection, trialDatabase), trialAdapterOptions),
-                directory: trialDirectory(connection),
-                secureCookies
-              })
-            ),
-            SessionLookup
+          const integratedContext = yield* Layer.build(
+            sessionsOver({
+              auth: Drizzle(Effect.map(connection, trialDatabase), trialAdapterOptions),
+              directory: trialDirectory(connection),
+              secureCookies
+            })
           )
+          const integrated = Context.get(integratedContext, SessionLookup)
           const current = () => (O.isSome(R.get(env, "AUTH_DATABASE")) ? integrated : primary)
           const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")((headers) =>
             current().verdictOf(headers)

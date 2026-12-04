@@ -11,9 +11,11 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
 import type { Credentials as CfCredentials } from "@distilled.cloud/cloudflare/Credentials"
@@ -50,7 +52,7 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   if (Redacted.value(adminPassword).length < 20)
     return yield* failed("Supply a private reviewer password of at least twenty characters.")
   const password = yield* Effect.tryPromise({
-    try: () => hashPassword(Redacted.value(adminPassword)),
+    try: () => adminPassword.pipe(Redacted.value, hashPassword),
     catch: () => failed("The reviewer password could not be prepared.")
   })
   const pool = yield* Effect.acquireRelease(
@@ -166,10 +168,8 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
       read("Cloudflare could not read the Worker bindings.")
     )
   const siteBindings = (yield* settings(site.value.service)).bindings ?? []
-  const model = A.findFirst(
-    A.filter(siteBindings, (binding) => binding.type === "service"),
-    (binding) => binding.name === "MODEL"
-  )
+  const modelBinding = S.Struct({ name: S.Literal("MODEL"), type: S.Literal("service"), service: S.String })
+  const model = A.head(A.filterMap(siteBindings, S.decodeUnknownOption(modelBinding)))
   if (O.isNone(model)) return yield* failed("The site has no private model service binding.")
   const modelBindings = (yield* settings(model.value.service)).bindings ?? []
   for (const bindings of [siteBindings, modelBindings]) {
@@ -280,8 +280,9 @@ export const authTrialCommand = Command.make(
       Flag.withDescription("Create the synthetic fixture after verifying the deployed stage")
     )
   },
-  ({ prepare }) => trial(prepare).pipe(Effect.provide(Layer.merge(cloudflareCredentials, neonCredentials)))
+  ({ prepare }) => trial(prepare)
 ).pipe(
+  Command.provide(Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer)),
   Command.withDescription("Verify the deployed integration hostname, both Worker bindings and the trial branch."),
   example({ words: "--prepare", does: "Verifies the stage and prepares its synthetic accounts" })
 )

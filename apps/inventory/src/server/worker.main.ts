@@ -15,7 +15,9 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -72,7 +74,11 @@ const auth = O.match(trial, {
       signInCodes: O.none()
     }),
   onSome: (connection) =>
-    env.AUTH_EMAIL && env.AUTH_EMAIL_FROM && env.AUTH_SCIM_TOKEN
+    P.isNotUndefined(env.AUTH_EMAIL) &&
+    P.isString(env.AUTH_EMAIL_FROM) &&
+    Str.isNonEmpty(env.AUTH_EMAIL_FROM) &&
+    P.isString(env.AUTH_SCIM_TOKEN) &&
+    Str.isNonEmpty(env.AUTH_SCIM_TOKEN)
       ? trialSignIn({
           connection,
           d1: env.DB,

@@ -107,6 +107,8 @@ vi.mock("@beep/better-auth/Client", () => ({
       auth.calls.push("SignOut")
       return auth.refuseSignOut ? Effect.fail(refused) : Effect.void
     }),
+    requestCode: () => Effect.void,
+    redeemCode: () => Effect.void,
     signIn: (credentials) =>
       Effect.suspend(() => {
         auth.calls.push("SignIn")
