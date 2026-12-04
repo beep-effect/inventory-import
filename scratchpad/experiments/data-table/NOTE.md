@@ -952,3 +952,27 @@ Benjamin answered four more by dialog. One went against what was built; three co
   page (`ItemColumns.rules.ts`) heads them with a plain string, as the decision describes.
 - 1440x900 dark: Active's menu (Group by) and Discontinued's Format submenu, Date ticked. 390x844 light and dark: the
   cards have no headings; the grouping chosen from the heading shows as the "No · 121 items" heading over its cards.
+
+## Decided, the third round (2026-12-04)
+
+### The "Today's" tab's six plain headings stay as `ListTable` draws them
+
+The real Items page heads Lot tracked, Active, Tags, Discontinued, Dimensions and Vendors with a plain string
+(`header: labels.isActive` and so on in `buildColumns`, `packages/catalog/web/src/Items/ItemColumns.rules.ts`), and
+passes those TanStack column definitions to `useDataTable` in its own screen (`ItemsPage.screen.tsx`). The "Today's"
+tab is `ListTable`, which cannot be given them or told to draw a plain heading from outside `packages/`, so nothing
+changed:
+
+- `ListTable` takes `ListColumn`s, not column definitions; it makes its own (`makeList` in `ListTable.runtime.ts`).
+  `ListColumn` has no field for a heading.
+- Every column that has a `value` is headed by `drawing.header`, a constant of `ListTable.component.tsx`
+  (`ListTableCellHeader`, which is `DataTableColumnHeader`), and is made with `enableHiding` true for all but the
+  first column. `DataTableColumnHeader` is a plain label only when the column can neither sort nor hide, so a column
+  with `sortable: false` still gets a menu holding Hide.
+- The one plain heading `ListColumn` can ask for is a column with no `value`: `makeList` then makes a display column,
+  which cannot be hidden from View, is not searched, gets no hover title and loses the cell's look. The real page's
+  six columns can be hidden from View, so that would trade one difference for three.
+- `ListScope` (`ListTable.atoms.ts`) takes the drawing as input, but the body that reads it, `ListBody`, is not
+  exported, so another drawing cannot reach the table without editing the package.
+
+The tab keeps saying in its note above the table that it is a held list, not the Items page.
