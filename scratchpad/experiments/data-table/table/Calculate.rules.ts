@@ -79,6 +79,9 @@ export const coverageOf: {
 // rule (a lowest of "0" beside boxes and litres compares nothing). The unit is the one the column's own format reads
 // (Qty on hand's UoM), whatever display format the person chose. A row with a value and no unit counts as a unit of
 // its own, so "10 BX" and "5" never add up to "15 BX"; when no row with a value has a unit, the number is shown bare.
+// The decision says a number shows "only when every filtered row shares one unit"; this reads it as every filtered row
+// that holds a value (a blank is skipped, decision a-calculation-skips-blank-values), so a search leaving 2 EA rows and
+// 2 BX rows whose only filled reorder points are EA sums to "704 EA", not "Mixed units". Also asked of Benjamin.
 /**
  * The one unit every cell with a value holds, or `MixedUnits` when they hold more than one (a cell with no unit counting
  * as one of its own). Count, Filled and Distinct count rows and values, never quantities, so they never ask.
