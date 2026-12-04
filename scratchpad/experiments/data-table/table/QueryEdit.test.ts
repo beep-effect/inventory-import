@@ -7,7 +7,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName, StructFieldApiName } from "../core/Identifier/Identifier.model.ts"
+import { StructFieldOfProperty } from "../core/Property/Property.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.tsx"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
@@ -171,6 +172,20 @@ describe("a condition and the port's tree", () => {
         (input) => Result.isFailure(decode(input, { onExcessProperty: "error" }))
       )
     ).toEqual([true, true, true, true, true])
+  })
+
+  // A shared address can carry a field of a group of fields beside its column: reading it as the column would drop it.
+  it("reads no list condition where one of the leaves names a field of a group of fields", () => {
+    const field = StructFieldOfProperty.make({
+      propertyApiName: name("tags"),
+      structFieldApiName: StructFieldApiName.make("unit")
+    })
+    const mixed = [Filter.contains("tags", "fragile"), Filter.contains(field, "cm")]
+    expect([
+      fromFilter(Filter.some(mixed), properties),
+      fromFilter(Filter.every(mixed), properties),
+      fromFilter(Filter.not(Filter.some(mixed)), properties)
+    ]).toEqual([O.none(), O.none(), O.none()])
   })
 
   it("reads no condition from an Or of two properties, a range over two properties or a Not of a range", () => {

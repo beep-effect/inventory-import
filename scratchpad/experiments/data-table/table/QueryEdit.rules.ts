@@ -148,16 +148,18 @@ const contained = (
   return Filter.ObjectFilter.guards.Or(filter) ? containsAll(filter.filters, 2) : O.none()
 }
 
-// At least `least` `Contains` leaves on one property, and nothing else: an `Or` needs two (one value is a bare
-// `Contains`), an `And` one ("has all of" one value is an `And` of one).
+// At least `least` `Contains` leaves on one property, each naming it, and nothing else: an `Or` needs two (one value
+// is a bare `Contains`), an `And` one ("has all of" one value is an `And` of one). A leaf on a field of a group of
+// fields names no property, so a tree that holds one is no list condition (read as one, it would be dropped).
 const containsAll = (
   filters: ReadonlyArray<ObjectFilter>,
   least: number
 ): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
   const leaves = A.filter(filters, isContains)
-  const names = A.dedupe(A.flatMap(leaves, (leaf) => O.toArray(byName(leaf))))
+  const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
+  const names = A.dedupe(named)
   const values = A.map(leaves, (leaf) => leaf.value)
-  return filters.length >= least && leaves.length === filters.length && names.length === 1
+  return filters.length >= least && leaves.length === filters.length && named.length === leaves.length && names.length === 1
     ? O.flatMap(A.head(leaves), (leaf) =>
         A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()
       )
