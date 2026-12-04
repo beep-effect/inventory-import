@@ -29,7 +29,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Reactivity from "effect/reactivity/Reactivity"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { MemberKey } from "@inventory/kernel/Member"

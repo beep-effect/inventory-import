@@ -15,7 +15,7 @@ import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as HttpClientError from "effect/http/HttpClientError"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import { request } from "./Http.browser.ts"

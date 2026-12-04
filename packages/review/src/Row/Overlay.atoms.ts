@@ -9,7 +9,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { refCallback } from "@beep/browser/Dom.browser"
+import { refCallback } from "@beep/browser/Dom"
 
 /**
  * What one overlay holds: open when nobody controls it, mounted once opened (so closing slides it away), whether a

@@ -104,6 +104,7 @@ ledger rises once for a new rule").
 | `hazards:check` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
 | `identity:check` | Checks that each declaration takes its name from its package composer |
 | `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
+| `internals:check` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check |
 | `keys:check` | No key-shaped string is in any file git would commit |
 | `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `literal-case:check` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
@@ -370,7 +371,7 @@ The repository's rules over its own source
 | `bun run beep laws hazards` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
 | `bun run beep laws identity` | Checks that each declaration takes its name from its package composer |
 | `bun run beep laws imports` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
-| `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report |
+| `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check |
 | `bun run beep laws keys` | No key-shaped string is in any file git would commit |
 | `bun run beep laws literal-aliases` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws literal-case` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |

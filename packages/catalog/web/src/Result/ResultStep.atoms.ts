@@ -10,7 +10,7 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DownloadRequest } from "@inventory/catalog-contract/Import/Press.payload"

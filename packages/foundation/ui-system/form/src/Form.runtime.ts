@@ -34,7 +34,7 @@ import type { StandardSchemaV1, ValidationLogicFn } from "@tanstack/react-form"
 import { formOptions, revalidateLogic } from "@tanstack/react-form"
 import type * as React from "react"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import type {
   Across,

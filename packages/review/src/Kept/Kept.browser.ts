@@ -13,7 +13,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 
-import { storageText } from "@beep/browser/Storage.browser"
+import { storageText } from "@beep/browser/Storage"
 
 import { $I } from "../internal/identity.ts"
 

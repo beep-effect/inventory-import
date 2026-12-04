@@ -594,12 +594,22 @@ const offeredBy = (input: {
 /** The layers that are run and not imported (docs/standards/internals.md, "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
-/** A library whose keys are all exact: the one family PS-14 binds. */
+/** Whether a key opens a module: the manifest's own key opens no code anything imports. */
+const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
+  key !== "./package.json" && A.isReadonlyArrayNonEmpty(targetsOf(value))
+
+/**
+ * A library whose keys are all exact: the one family PS-14 binds. A package whose keys open no module is a program
+ * whatever its layer (a host with a `bin`): nothing is imported from it.
+ */
 const exactLibrary = (pkg: PackageRead): boolean =>
   !pkg.ui &&
   !O.exists(pkg.layer, (layer) => A.contains(programLayers, layer)) &&
-  O.exists(pkg.exports, (exports) =>
-    A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
+  O.exists(
+    pkg.exports,
+    (exports) =>
+      A.some(R.toEntries(exports), opensModule) &&
+      A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
   )
 
 /** The breaks of the rules read from one file. */
