@@ -43,3 +43,12 @@ Its timeline records removal for reason `merged`. The merge commit
 [merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47288161627) passed.
 The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47289676365) was still in
 progress when this provenance was verified.
+
+## Cancelled pushes
+
+The next two push runs, [47289742789](https://github.com/beep-effect/inventory-import/actions/runs/47289742789)
+and [47289905814](https://github.com/beep-effect/inventory-import/actions/runs/47289905814), ended cancelled.
+The spec requires twenty push runs in a row to pass. The cancellations break that sequence even if the
+earlier third push passes. The next candidate is
+[47289954868](https://github.com/beep-effect/inventory-import/actions/runs/47289954868), on
+`d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`.

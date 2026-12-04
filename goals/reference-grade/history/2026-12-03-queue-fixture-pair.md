@@ -59,4 +59,9 @@ GitHub retired that group branch while A remained in the queue. It rebuilt B at
 [passed merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47288169326).
 It then built A at `b5a784fe80d47afb860db4d283a4c4bae42ef5f4` on that exact B commit.
 Both fixtures are present in the rebuilt tree. The [combined run](https://github.com/beep-effect/inventory-import/actions/runs/47289678086)
-is pending.
+again failed the two intended assertions in its
+[catalog-domain job](https://github.com/beep-effect/inventory-import/actions/runs/47289678086/job/144894796223).
+
+B subsequently merged at `d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`. Its timeline records removal
+from the queue for reason `merged`. A remained open at the front of the queue, waiting for the rebuilt
+combined run. Cleanup of B's file waits for the refusal receipt for A.
