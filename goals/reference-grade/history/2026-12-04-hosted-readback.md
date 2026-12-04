@@ -102,7 +102,10 @@ The promoted `reference` at `ddd6bae7b686869462a0072c6d27c2f2a6c0fa75` contains 
 Compared with the candidate in that receipt, the mutation list, transition and proof lock are unchanged. The
 undo command has since added `redoes: O.none()` to the counted act. The exact promoted commit passed the
 [review-region proof](https://github.com/beep-effect/inventory-import/actions/runs/47345481082/job/145083925309).
-The full scheduled mutation run on the updated code is still due.
+
+The [December 4 scheduled run](https://github.com/beep-effect/inventory-import/actions/runs/47384309257)
+started at 17:11:38 UTC on `ddd6bae7`. All six jobs passed on the first attempt, including the full review-model
+mutation job that failed the night before. This is the first passing night in the seven-night streak.
 
 ## Fresh-agent trial route
 
@@ -257,6 +260,13 @@ agent made to pass. The receipt also records another `could not read Username` f
 The agent found the one-command credential helper in the publication guide and pushed successfully. The raw
 Git refusal still gave no recovery command. The `test-asserts` ledger reported the file and the extra count,
 and the agent needed a second attempt to find the assertion that the law accepts.
+
+The orchestrator's addendum records that the agent also ran package checks, repository-wide checks and a local
+browser exercise on the workstation. The agent's receipt is unchanged. GitHub records the trial being marked
+ready at 18:40:09 UTC and entering the queue at 18:40:13 UTC. The orchestrator closed it at 18:41:07 UTC, when
+GitHub removed it from the queue with reason `manual`. GitHub reports the PR closed and unmerged. Trial A still
+needs a clean rerun. [#1085](https://github.com/beep-effect/inventory-import/pull/1085) moves the HTTPS command
+ahead of the first push and adds the locations and replacement guidance to ledger overruns.
 
 ### Outside application trial
 
