@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as DateTime from "effect/DateTime"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
@@ -20,12 +21,16 @@ import { Badge } from "@inventory/ui/components/badge"
 import type { Day } from "../core/Value/Value.model.ts"
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
-import { formatDecimal, formatMoney, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
+import { isBlank } from "../table/Order.rules.ts"
+import { formatDecimal, formatFloat, formatMoney, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 
-const TextCell = (props: CellProps<string>) => props.value
-
 const NumberCell = (props: CellProps<number | bigint>) => formatWhole(props.value)
+
+const FloatCell = (props: CellProps<number>) => formatFloat(props.value)
+
+// An empty text is blank to the whole interpreter (R5, `isBlank`): the cell says it as one, as "is empty" finds it.
+const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <NotSet /> : props.value)
 
 const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => formatDecimal(props.value)
 
@@ -108,6 +113,7 @@ export {
   DateCell as Date,
   DecimalCell as Decimal,
   FieldsCell as Fields,
+  FloatCell as Float,
   MismatchCell as Mismatch,
   MissingCell as Missing,
   MoneyCell as Money,

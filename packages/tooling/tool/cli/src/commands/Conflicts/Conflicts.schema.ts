@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { CivilDay } from "../../internal/time.ts"
 
 /**
  * The kind of a file a merge conflicted in, as research 01 counts them: an append-only log, a status or standing
@@ -62,7 +63,7 @@ export const kindWords: (kind: ConflictKind) => string = ConflictKind.match({
 export class ReplayedMerge extends S.Class<ReplayedMerge, { readonly brand: unique symbol }>($I.id("ReplayedMerge"))(
   {
     commit: S.String.pipe(S.annotateKey({ description: "The merge commit" })),
-    day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as YYYY-MM-DD" })),
+    day: CivilDay.pipe(S.annotateKey({ description: "The day it was committed, as YYYY-MM-DD" })),
     files: S.Array(S.String).pipe(
       S.annotateKey({ description: "The files git's merge-tree named as conflicted, none when it merged clean" })
     )

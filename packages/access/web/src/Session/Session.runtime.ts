@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpClientError from "effect/http/HttpClientError"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 import { Shipped } from "@beep/locale/LocaleTag"
 import { timeZoneHeader } from "@beep/locale/ReaderRequest"
 

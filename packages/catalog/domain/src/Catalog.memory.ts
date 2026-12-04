@@ -16,8 +16,8 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
-import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -259,35 +259,21 @@ const passes: {
   })
 })
 
-/** Where an item that leaves a sorted value out goes: before every value, as SQLite orders an empty column first. */
-const sortsFirst = { count: -1, day: "" } as const
-
-const sortKey: {
-  (item: StoredItem, column: ItemSort["id"]): string | number
-  (column: ItemSort["id"]): (item: StoredItem) => string | number
-} = dual(2, (item: StoredItem, column: ItemSort["id"]): string | number =>
-  ItemSortColumn.match(column, {
-    name: () => Str.toLowerCase(item.name),
-    sku: () => item.sku,
-    category: () => item.category,
-    uom: () => item.uom,
-    unitCost: () => Number(costDigits(item.unitCost)),
-    quantityOnHand: () => item.quantityOnHand,
-    reorderPoint: () => O.match(item.reorderPoint, { onNone: () => sortsFirst.count, onSome: identity }),
-    firstReceivedOn: () => O.match(item.firstReceivedOn, { onNone: () => sortsFirst.day, onSome: identity }),
-    createdAt: () => DateTime.toEpochMillis(item.createdAt)
-  })
-)
+const sortOrder = ItemSortColumn.match({
+  name: () => Order.mapInput(Order.String, (item: StoredItem) => Str.toLowerCase(item.name)),
+  sku: () => Order.mapInput(Order.String, (item: StoredItem) => item.sku),
+  category: () => Order.mapInput(Order.String, (item: StoredItem) => item.category),
+  uom: () => Order.mapInput(Order.String, (item: StoredItem) => item.uom),
+  unitCost: () => Order.mapInput(Order.Number, (item: StoredItem) => Number(costDigits(item.unitCost))),
+  quantityOnHand: () => Order.mapInput(Order.Number, (item: StoredItem) => item.quantityOnHand),
+  reorderPoint: () => Order.mapInput(O.makeOrder(Order.Number), (item: StoredItem) => item.reorderPoint),
+  firstReceivedOn: () => Order.mapInput(O.makeOrder(DateTime.Order), (item: StoredItem) => item.firstReceivedOn),
+  createdAt: () => Order.mapInput(DateTime.Order, (item: StoredItem) => item.createdAt)
+})
 
 const compareBy = (sorting: ReadonlyArray<ItemSort>): Order.Order<StoredItem> =>
   Order.combineAll([
-    ...A.map(sorting, (sort): Order.Order<StoredItem> => (a, b) => {
-      const left = sortKey(a, sort.id)
-      const right = sortKey(b, sort.id)
-      if (left === right) return 0
-      const up = left < right ? -1 : 1
-      return sort.desc ? (up === -1 ? 1 : -1) : up
-    }),
+    ...A.map(sorting, (sort) => (sort.desc ? Order.flip(sortOrder(sort.id)) : sortOrder(sort.id))),
     Order.mapInput(Order.String, (item: StoredItem) => item.sku)
   ])
 
@@ -305,7 +291,10 @@ const pageOf: {
     )
   const searched = A.filter(items, (item) => A.every(words, (word) => Str.includes(word)(haystack(item))))
   const narrowed = A.filter(searched, (item) => {
-    const verdicts = A.getSomes(A.map(query.filters, (filter) => passes(item, filter)))
+    const verdicts = A.filterMap(
+      query.filters,
+      Filter.fromPredicateOption((filter) => passes(item, filter))
+    )
     if (A.isReadonlyArrayEmpty(verdicts)) return true
     return query.joinOperator === "and" ? A.every(verdicts, (ok) => ok) : A.some(verdicts, (ok) => ok)
   })
@@ -609,8 +598,9 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
             ...state,
             suggestions: [
               ...state.suggestions,
-              ...A.getSomes(
-                A.map(made, (suggestion) =>
+              ...A.filterMap(
+                made,
+                Filter.fromPredicateOption((suggestion) =>
                   O.map(suggestionFromStored(suggestionToStored(suggestion)), (stored) =>
                     MemSuggestion.make({ organizationId: org, importId: write.draft, suggestion: stored })
                   )

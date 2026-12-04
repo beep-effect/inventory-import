@@ -127,6 +127,8 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
   const wrong = yield* Effect.forEach(
     entries,
     Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, RepoError> {
+      // A wildcard key with a null target opens nothing: it denies a folder, as `"./internal/*": null` does.
+      if (Str.includes("*")(key) && P.isNull(target)) return A.empty<ExportsFinding>()
       if (Str.includes("*")(key) || Str.includes("*")(String(target)))
         return !P.isString(target) || intoVendored(target)
           ? A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))

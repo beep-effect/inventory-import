@@ -8,6 +8,7 @@
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -210,8 +211,9 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, D1Client.D1C
       const rows = yield* findAccounts(userIds).pipe(readRefused("Members.testAccounts"))
       const byUserId = A.groupBy(rows, (row) => row.userId)
       // In the order asked for, each with its memberships, earliest first.
-      return A.getSomes(
-        A.map(userIds, (userId) =>
+      return A.filterMap(
+        userIds,
+        Filter.fromPredicateOption((userId) =>
           O.map(R.get(byUserId, userId), (mine) => {
             const first = A.headNonEmpty(mine)
             return TestAccount.make({

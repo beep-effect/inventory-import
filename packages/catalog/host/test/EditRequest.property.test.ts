@@ -44,7 +44,13 @@ it.effect("round-trips the editable columns", () => asserts.verifyRoundTripEffec
 it.effect.each([
   { stocking: active, lotTracked: false, activeBit: 1, lotBit: 0, date: null },
   { stocking: inactive, lotTracked: true, activeBit: 0, lotBit: 1, date: null },
-  { stocking: discontinued("2026-10-15"), lotTracked: false, activeBit: 0, lotBit: 0, date: "2026-10-15" }
+  {
+    stocking: discontinued(DateTime.makeUnsafe("2026-10-15")),
+    lotTracked: false,
+    activeBit: 0,
+    lotBit: 0,
+    date: "2026-10-15"
+  }
 ] as const)(
   "binds a $stocking.kind item with all editable columns",
   ({ stocking, lotTracked, activeBit, lotBit, date }) =>
@@ -57,7 +63,7 @@ it.effect.each([
           description: O.some(columns.description),
           unitCost: BigDecimal.fromStringUnsafe(columns.unitCost),
           reorderPoint: O.some(columns.reorderPoint),
-          firstReceivedOn: O.some(columns.firstReceivedOn),
+          firstReceivedOn: O.some(DateTime.makeUnsafe(columns.firstReceivedOn)),
           revision: 3,
           stocking,
           lotTracked

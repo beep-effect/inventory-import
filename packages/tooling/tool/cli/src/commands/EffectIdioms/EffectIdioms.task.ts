@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -98,8 +99,8 @@ export const classifyEffectModules: {
         Effect.succeed(
           EffectModuleIndex.make({
             effectVersion: installed.effectVersion,
-            modules: A.getSomes(A.map(installed.modules, entryOf(tables))),
-            excluded: A.getSomes(A.map(installed.modules, exclusionOf(tables)))
+            modules: A.filterMap(installed.modules, Filter.fromPredicateOption(entryOf(tables))),
+            excluded: A.filterMap(installed.modules, Filter.fromPredicateOption(exclusionOf(tables)))
           })
         ),
       onNonEmpty: (problems) =>

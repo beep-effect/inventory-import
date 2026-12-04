@@ -32,6 +32,18 @@ provides `Drizzle.layer` itself, so it requires `D1Client` where it required `Sq
   - `apps/model`'s fast tests pass (110).
 - **Not checked:** the Result screen on screen. Hosted CI's journeys cover it.
 
+## HeldItems
+
+- **Moved:** both reads.
+  - The created rows of an import from `itemRow`.
+  - The copies of an import not put back from `itemRowCopy`.
+- **Stays raw, with a reason:** the copies' `ORDER BY rowid`, the order they were written in. No column declares
+  SQLite's `rowid`, so it is an `sql` fragment in `orderBy`.
+- **Checked:**
+  - `catalog-host`, `apps/model` and `apps/inventory` type-check.
+  - Slow tests pass: `HeldItems`, `TakeBack`, `ItemRowsRebuilt`, `TakeBackPreviewHosted` (13 tests).
+  - `apps/model`'s fast tests pass.
+
 ## ItemRowStore
 
 - **Moved:** every statement.
@@ -59,4 +71,5 @@ provides `Drizzle.layer` itself, so it requires `D1Client` where it required `Sq
 | Store | Statement | Reason |
 | --- | --- | --- |
 | `ImportResultStore` | the distinct count of `rowNumber \|\| '.' \|\| part` | no Drizzle builder for a distinct count over an expression; an `sql` fragment inside the select |
+| `HeldItems` | `ORDER BY rowid` on `itemRowCopy` | `rowid` is no declared column; the write order has no other key |
 | `ItemRowStore` | `json_each` lookup; `(SELECT 1)` sources; `excluded.*`; the version scalar subquery | one bound value per piece; no builder for a source-less select or `excluded`; a subquery as a value needs its parentheses |

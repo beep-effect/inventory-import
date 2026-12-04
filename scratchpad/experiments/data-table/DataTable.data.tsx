@@ -1,0 +1,314 @@
+/**
+ * The screen's table: the scratch query's row derived into metadata through the experiment kit's value types, today's
+ * Items columns that the row can name (13 of 15) with today's headings and widths, and what the adapter says of the one
+ * field the table leaves out.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import { aroundTable, labels, quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+import { day, when } from "@inventory/ui/Dates.rules"
+import { NotSet } from "@inventory/ui/NotSet.component"
+import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
+
+import type { HeadingMode } from "./DerivedTable.binding.ts"
+import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
+import { experimentKit } from "./kit/ExperimentKit.data.ts"
+import * as Cell from "./primitives/Cell.component.tsx"
+import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
+import type { ItemRow } from "./source/ItemsSource.service.ts"
+import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
+import type { ConditionKind } from "./table/Condition.ts"
+import { Metadata } from "./table/Metadata.ts"
+import type { CodeWords } from "./table/Order.rules.ts"
+import { codeWordsOf } from "./table/Order.rules.ts"
+import type { SearchColumn } from "./table/Search.rules.ts"
+import { searchColumnsOf } from "./table/Search.rules.ts"
+import { Table as DataTable } from "./table/Table.ts"
+import { ColumnLayout } from "./table/TableView.ts"
+import type { UntypedField } from "./table/UntypedField.schema.ts"
+
+/**
+ * The file each sample was read from, as the screen names it.
+ *
+ * @category data
+ */
+export const sampleFileNames = {
+  [ItemSample.Enum.Messy]: "items_messy.csv",
+  [ItemSample.Enum.Clean]: "items_clean.csv"
+} as const satisfies { readonly [K in ItemSample]: string }
+
+/**
+ * The scratch query's row as metadata: the catalog's `StoredItem`, its id the key and its name the title, `stocking`
+ * left out by name (a union of three shapes, which no column shows).
+ *
+ * @category data
+ */
+export const itemsMetadata = Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, {
+  primaryKey: "id",
+  titleProperty: "name",
+  omit: ["stocking"]
+})
+
+/**
+ * The items table: today's Items columns in today's order and words (`ItemColumnLayout.data.ts`), each the row can
+ * name. Two of today's fifteen cannot be named: Active and Discontinued are read from `stocking`, a union of three
+ * shapes the adapter refuses (it is left out by name, below, and a field left out is never read), so neither has a
+ * property to draw. Whether they may be drawn from the row is asked of Benjamin. The SKU is drawn as a
+ * code, the category in the catalog's words, the quantity and the reorder point with the row's unit, the tags as
+ * today's comma line, the dimensions and the vendors in today's words, and Added as the day with who added it.
+ *
+ * @category data
+ */
+export const itemsTable = Result.map(itemsMetadata, (metadata) =>
+  DataTable.of(metadata, experimentKit)
+    .columns(
+      "name",
+      "sku",
+      "category",
+      "uom",
+      "unitCost",
+      "quantityOnHand",
+      "reorderPoint",
+      "lotTracked",
+      "tags",
+      "firstReceivedOn",
+      "dimensions",
+      "vendors",
+      "createdAt"
+    )
+    .column("name", { label: labels.name })
+    .column("sku", { label: labels.sku, cell: Cell.Code })
+    .column("category", {
+      label: labels.category,
+      cell: ({ value }) => categoryWords[value],
+      words: (value) => categoryWords[value]
+    })
+    .column("uom", { label: labels.uom })
+    .column("unitCost", { label: labels.unitCost })
+    .column("quantityOnHand", {
+      label: labels.quantityOnHand,
+      cell: ({ value, row }) => `${formatWhole(value)} ${row.uom}`
+    })
+    .column("reorderPoint", { label: labels.reorderPoint, cell: ({ value, row }) => `${formatWhole(value)} ${row.uom}` })
+    .column("lotTracked", { label: labels.lotTracked })
+    .column("tags", {
+      label: labels.tags,
+      cell: ({ value }) =>
+        A.isReadonlyArrayEmpty(value) ? (
+          <NotSet />
+        ) : (
+          <span className="block truncate" title={A.join(value, ", ")}>
+            {A.join(value, ", ")}
+          </span>
+        )
+    })
+    .column("firstReceivedOn", { label: labels.firstReceivedOn })
+    .column("dimensions", {
+      label: labels.dimensions,
+      cell: ({ value }) => <span className="tabular-nums">{dimensionsText(value)}</span>
+    })
+    .column("vendors", {
+      label: labels.vendors,
+      cell: ({ value }) =>
+        A.isReadonlyArrayEmpty(value) ? (
+          <NotSet />
+        ) : (
+          <span
+            className="block truncate"
+            title={A.join(
+              A.map(value, (vendor) => vendor.vendorName),
+              ", "
+            )}
+          >
+            {vendorsText(A.map(value, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred })))}
+          </span>
+        )
+    })
+    .column("createdAt", {
+      label: labels.createdAt,
+      // As today's Added: the day in words and who, the full time on hover.
+      cell: ({ value, row }) => (
+        <span title={`${when(value)} · ${row.createdBy}`}>
+          {day(value, DateTime.nowUnsafe())} · {row.createdBy}
+        </span>
+      )
+    })
+)
+
+/**
+ * How today's Items table lays each column out when it opens: its width and its place in the queue to step aside
+ * (`ItemColumnLayout.data.ts`), for the columns the items table names, in its order.
+ *
+ * @category data
+ */
+export const itemsLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
+  [
+    "name",
+    "sku",
+    "category",
+    "uom",
+    "unitCost",
+    "quantityOnHand",
+    "reorderPoint",
+    "lotTracked",
+    "tags",
+    "firstReceivedOn",
+    "dimensions",
+    "vendors",
+    "createdAt"
+  ] as const,
+  (id) =>
+    ColumnLayout.make({
+      property: PropertyApiName.make(id),
+      width: O.some(widths[id][0]),
+      stepsAside: widths[id][1],
+      // As today's Items: nothing is held (`ItemsPage.screen.tsx` pins no column); Every type shows a held column.
+      pin: "None"
+    })
+)
+
+/**
+ * What today's Items table cannot use of the page beside its columns: the page's gutters and the frame's border.
+ *
+ * @category data
+ */
+export const itemsAround = aroundTable
+
+/**
+ * The quick filters in the toolbar, as today's Items table has them: Category and UoM.
+ *
+ * @category data
+ */
+export const itemsQuickFacets = A.map(quickFilters, (id) => PropertyApiName.make(id))
+
+/**
+ * How each heading is drawn, as today's Items table draws it: a sort menu (its label at the end for a column of
+ * numbers), or its label alone for a column today's table does not sort from its heading.
+ *
+ * @category data
+ */
+export const itemsHeadings: Readonly<Record<string, HeadingMode>> = {
+  name: "Menu",
+  sku: "Menu",
+  category: "Menu",
+  uom: "Menu",
+  unitCost: "MenuEnd",
+  quantityOnHand: "MenuEnd",
+  reorderPoint: "MenuEnd",
+  lotTracked: "Label",
+  tags: "Label",
+  firstReceivedOn: "Menu",
+  dimensions: "Label",
+  vendors: "Label",
+  createdAt: "Menu"
+}
+
+/**
+ * The order today's Items opens on, said on the SKU heading (`ItemsTable.data.ts`, `defaultSorting`): SKU ascending.
+ * Reset sorting goes back to it; a search with no order chosen sets it aside.
+ *
+ * @category data
+ */
+export const itemsDefaultOrder: ReadonlyArray<PropertyOrdering> = [
+  PropertyOrdering.make({ property: PropertyApiName.make("sku"), direction: O.some("Asc") })
+]
+
+/**
+ * Today's Items table keeps its name column shown: it has no Hide and is not in the View list.
+ *
+ * @category data
+ */
+export const itemsAlwaysShown: ReadonlyArray<PropertyApiName> = [PropertyApiName.make("name")]
+
+/**
+ * The fields the items table left out by name, and why: what the adapter refuses of the same row with nothing left
+ * out. The note under the table says them as what happened. Empty when every field was typed.
+ *
+ * @category data
+ */
+export const leftOut: ReadonlyArray<UntypedField> = Result.match(
+  Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, { primaryKey: "id", titleProperty: "name" }),
+  { onSuccess: (): ReadonlyArray<UntypedField> => [], onFailure: (fields) => fields }
+)
+
+/**
+ * The skeleton's columns while rows load: the items table's headings, numbers on the right.
+ *
+ * @category data
+ */
+export const skeletonColumns: TableSkeletonProps["columns"] = Result.match(itemsTable, {
+  onFailure: (): TableSkeletonProps["columns"] => [],
+  onSuccess: (table) =>
+    A.map(table.columns, (column) =>
+      alignsRight(column.property.definition.dataType)
+        ? { label: O.some(column.label), align: "right" }
+        : { label: O.some(column.label) }
+    )
+})
+
+/**
+ * The columns the items table's search box reads: the name, the SKU, the category in the catalog's words, the unit and
+ * the tags (PROVISIONAL, `searchColumnsOf`). None when the table failed, which the tests say.
+ *
+ * @category data
+ */
+export const itemsSearch: ReadonlyArray<SearchColumn<ItemRow>> = Result.match(itemsTable, {
+  onFailure: (): ReadonlyArray<SearchColumn<ItemRow>> => [],
+  onSuccess: searchColumnsOf
+})
+
+/**
+ * The owner's words the sort reads for the items table's columns of codes: the category, ordered as it reads
+ * ("raw-materials"), not as it is stored (decision a-code-sorts-by-the-words-shown).
+ *
+ * @category data
+ */
+export const itemsWords: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
+  onFailure: (): ReadonlyArray<CodeWords> => [],
+  onSuccess: codeWordsOf
+})
+
+/**
+ * The columns today's Items filter menu offers, in its order (`ItemsTable.data.ts`, each with a `variant`); the menu
+ * offers the experiment's other columns after them.
+ */
+export const itemsFilterOrder: ReadonlyArray<string> = [
+  "name",
+  "sku",
+  "category",
+  "uom",
+  "unitCost",
+  "quantityOnHand",
+  "lotTracked"
+]
+
+/**
+ * The columns today's Items reads as a list of values (`variant: "select"`) where their own type would read
+ * otherwise: the unit is text and lot tracking a yes or no, and today's lists each column's values.
+ */
+export const itemsFilterKinds: Readonly<Record<string, ConditionKind>> = {
+  uom: "Select",
+  lotTracked: "Select"
+}
+
+/** The columns the strip gives today's slider (numbers) or calendar (days). */
+export const itemsRangeFilters: ReadonlyArray<string> = ["quantityOnHand", "unitCost", "firstReceivedOn"]
+
+/** The columns the menus list the values of, with their counts. */
+export const itemsListedFacets: ReadonlyArray<PropertyApiName> = A.map(
+  ["category", "uom", "lotTracked", "tags"],
+  (id) => PropertyApiName.make(id)
+)
+
+/** The number columns whose lowest and highest value the sliders show. */
+export const itemsBoundedFacets: ReadonlyArray<PropertyApiName> = A.map(["quantityOnHand", "unitCost"], (id) =>
+  PropertyApiName.make(id)
+)

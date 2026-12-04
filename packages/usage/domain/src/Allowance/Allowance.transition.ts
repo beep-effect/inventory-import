@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 
 import type { Transition as AggregateTransition } from "@alchemy.run/domain/Aggregate"
@@ -33,7 +34,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
   || !AllowanceState.guards.Counting(after)
-  || after.day !== before.day
+  || !DateTime.Equivalence(after.day, before.day)
   || after.taken === before.taken + 1
 
 /**
@@ -44,7 +45,7 @@ export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
  */
 export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(after)
-  || (AllowanceState.guards.Counting(before) && before.day === after.day)
+  || (AllowanceState.guards.Counting(before) && DateTime.Equivalence(before.day, after.day))
   || after.taken === 1
 
 /**
@@ -54,7 +55,9 @@ export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const ADayChangesOnlyForward: Rule = ({ before, after }) =>
-  !AllowanceState.guards.Counting(before) || !AllowanceState.guards.Counting(after) || after.day >= before.day
+  !AllowanceState.guards.Counting(before)
+  || !AllowanceState.guards.Counting(after)
+  || DateTime.isGreaterThanOrEqualTo(after.day, before.day)
 
 /**
  * An allowance never changes organization.

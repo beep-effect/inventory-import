@@ -37,6 +37,7 @@ export declare namespace HintablePath {
 
 /** The richer values a name can suggest. */
 export const SchemaIdiomKind = LiteralKit([
+  "CalendarDay",
   "Instant",
   "Duration",
   "ByteSize",
@@ -47,7 +48,7 @@ export const SchemaIdiomKind = LiteralKit([
 ]).pipe(
   $I.annotate("SchemaIdiomKind", {
     description:
-      "Kind of richer value a schema field's name reads as: an instant, a duration, a byte size, a URL, a network address, a port or a version."
+      "Kind of richer value a schema field's name reads as: a calendar day, an instant, a duration, a byte size, a URL, a network address, a port or a version."
   })
 )
 
@@ -58,7 +59,15 @@ export type SchemaIdiomKind = typeof SchemaIdiomKind.Type
 
 /** `SchemaIdiomKind` as it is written. */
 export declare namespace SchemaIdiomKind {
-  export type Encoded = "Instant" | "Duration" | "ByteSize" | "Url" | "NetworkAddress" | "Port" | "Version"
+  export type Encoded =
+    | "CalendarDay"
+    | "Instant"
+    | "Duration"
+    | "ByteSize"
+    | "Url"
+    | "NetworkAddress"
+    | "Port"
+    | "Version"
 }
 
 /**
@@ -69,6 +78,7 @@ export declare namespace SchemaIdiomKind {
  * @category models
  */
 export const schemaIdiomKindKey: (kind: SchemaIdiomKind) => string = SchemaIdiomKind.match({
+  CalendarDay: () => "calendar-day",
   Instant: () => "instant",
   Duration: () => "duration",
   ByteSize: () => "byte-size",

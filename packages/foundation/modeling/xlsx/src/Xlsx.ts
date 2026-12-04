@@ -8,7 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { constUndefined, dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableList from "effect/MutableList"
@@ -397,12 +397,13 @@ const fromRecords: {
   const rows = A.map(records, (record, index) =>
     XlsxRow.make({
       number: index + 2,
-      cells: A.getSomes(
-        A.map(headings, (heading, column) =>
-          O.map(
+      cells: A.filterMap(headings, (heading, column) =>
+        Result.map(
+          Result.fromOption(
             O.filter(R.get(record, heading), (value) => !XlsxValue.guards.Blank(value)),
-            (value) => XlsxCell.make({ column, value })
-          )
+            constUndefined
+          ),
+          (value) => XlsxCell.make({ column, value })
         )
       )
     })

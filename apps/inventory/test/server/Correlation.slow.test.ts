@@ -15,6 +15,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -37,11 +38,9 @@ const recording = recordingTracer()
 
 /** The flow each span named `name` carries, oldest first; a span that carries none is left out. */
 const flowsOf = (name: string): ReadonlyArray<unknown> =>
-  A.getSomes(
-    A.map(
-      A.filter(recording.spans(), (span) => span.name === name),
-      (span) => R.get(R.fromEntries(span.attributes), "domain.correlation_id")
-    )
+  A.filterMap(
+    A.filter(recording.spans(), (span) => span.name === name),
+    Filter.fromPredicateOption((span) => R.get(R.fromEntries(span.attributes), "domain.correlation_id"))
   )
 
 /** The request's span, as the Worker's router opens it: one of kind `server`, named for the route. */

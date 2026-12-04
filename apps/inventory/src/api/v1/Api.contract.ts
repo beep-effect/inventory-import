@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as HttpApi from "effect/http-api/HttpApi"
@@ -123,10 +124,22 @@ export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }
   S.Struct({
     model: S.String.annotateKey({ description: "The model that answered." }),
     reply: S.String.annotateKey({ description: "What the model said back to the test prompt" }),
-    millis: S.Int.annotateKey({
+    millis: S.Natural.annotateKey({
       description: "How long the whole call took, retries and fallbacks included.",
       examples: [840]
-    }).pipe(S.decodeTo(S.Duration, SchemaTransformation.durationFromMillis)),
+    }).pipe(
+      S.decodeTo(
+        S.Duration.check(
+          S.makeFilter((elapsed) => Duration.isFinite(elapsed) && !Duration.isNegative(elapsed), {
+            description: "A finite nonnegative elapsed time"
+          })
+        ),
+        SchemaTransformation.transform({
+          decode: Duration.millis,
+          encode: (elapsed) => Number(Duration.toNanosUnsafe(elapsed) / 1_000_000n)
+        })
+      )
+    ),
     answeredBy: AnsweredBy
   }).pipe(
     $I.annotate("AiCheck", {

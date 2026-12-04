@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -27,8 +28,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { sharedStorage, storageText } from "@beep/browser/Storage.browser"
-import { browserLocks } from "@beep/browser/Window.browser"
+import { sharedStorage, storageText } from "@beep/browser/Storage"
+import { browserLocks } from "@beep/browser/Window"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -508,8 +509,9 @@ export const entriesOfThisTab = (input: {
   const { actor, registry, tab } = input
   const own = progressKey({ organizationId: actor.organizationId, memberId: actor.id, screen: "" })
   // Every key this tab writes names the screen "import:<id>:waiting:<tab>", whatever the member and the import.
-  return A.getSomes(
-    A.map(keys.value, (key) =>
+  return A.filterMap(
+    keys.value,
+    Filter.fromPredicateOption((key) =>
       O.flatMap(screenParts(key), ([kind, id, entry, owner, ...rest]) =>
         kind === "import" && entry === "waiting" && owner === tab && A.isReadonlyArrayEmpty(rest) && S.is(ImportId)(id)
           ? O.some({

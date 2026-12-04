@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -193,7 +194,10 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* ():
   const said = A.flatMap(judged, (one) => one.said)
   const stopped = A.some(said, (finding) => !PatchesCarryFinding.guards.Carried(finding))
   if (stopped) return A.filter(said, (finding) => !PatchesCarryFinding.guards.Carried(finding))
-  const moving = A.flatMap(judged, (one) => O.toArray(O.map(one.move, (move) => ({ set: one.set, move }))))
+  const moving = A.filterMap(
+    judged,
+    Filter.fromPredicateOption((one) => O.map(one.move, (move) => ({ set: one.set, move })))
+  )
   if (A.isReadonlyArrayEmpty(moving)) return A.of<PatchesCarryFinding>(cases.Nothing.make({}))
 
   yield* Effect.forEach(

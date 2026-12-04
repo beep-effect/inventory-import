@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Regex from "effect/RegExp"
@@ -43,8 +44,9 @@ export const searchTerms = ({ terms, query }: { readonly terms: ReadonlyArray<Te
     const literal = Regex.escape(needle)
     const exact = new Regex.RegExp(`^${literal}$`, "iu")
     const partial = new Regex.RegExp(literal, "iu")
-    const matches = A.getSomes(
-      A.map(A.sort(terms, TermOrder.byLabel), (term) => {
+    const matches = A.filterMap(
+      A.sort(terms, TermOrder.byLabel),
+      Filter.fromPredicateOption((term) => {
         const exactMatch = matchingText({ term, query: exact })
         return exactMatch.pipe(
           O.orElse(() => matchingText({ term, query: partial })),

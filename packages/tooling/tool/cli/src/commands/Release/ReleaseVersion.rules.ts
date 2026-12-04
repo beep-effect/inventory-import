@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -18,6 +19,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { CivilDay } from "../../internal/time.ts"
 
 /** The file that holds the app's version. */
 export const versionFile = "apps/inventory/package.json"
@@ -174,7 +176,7 @@ const subjectOf = (subject: string): Subject =>
 class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     tag: S.String.pipe(S.annotateKey({ description: "The release tag" })),
-    date: S.String.pipe(S.annotateKey({ description: "The date printed beside the release tag" })),
+    date: CivilDay.pipe(S.annotateKey({ description: "The date printed beside the release tag" })),
     subjects: S.Array(S.String).pipe(S.annotateKey({ description: "Commit subjects included in the release" })),
     changed: S.Array(S.String).pipe(
       S.annotateKey({ description: "Commits picked from main with changes" }),
@@ -188,7 +190,7 @@ class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbo
  * The release notes from the subjects of the commits since the last release, grouped by their conventional type. A
  * subject that has none is listed under "Other"; a merge's subject is left out (its commits are listed).
  *
- * @example notesOf({ tag: "v0.7.0", date: "2026-11-22", subjects: ["feat: a staging stage", "fix(ui): the key"] })
+ * @example notesOf({ tag: "v0.7.0", date: DateTime.makeUnsafe("2026-11-22"), subjects: ["feat: a staging stage", "fix(ui): the key"] })
  * // "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
  */
 export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string => {
@@ -223,7 +225,7 @@ export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string
         "\n"
       )}\n`
     : ""
-  return `## ${input.tag} — ${input.date}\n\n${body}${picked}`
+  return `## ${input.tag} — ${DateTime.formatIsoDateUtc(input.date)}\n\n${body}${picked}`
 }
 
 /** The lines of git's answer, none for an empty one. */

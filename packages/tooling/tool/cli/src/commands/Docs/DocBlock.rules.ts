@@ -859,14 +859,12 @@ export const readScopedBlock = ({
     )
   }
   const read = descriptionOf(withoutTagBlank)
-  const sectionAfterTag = A.getSomes(
-    A.map(A.drop(written, firstTag + 1), (line, index) =>
-      isHeadingLine(O.some(line.text)) && !A.some(code, ([start, end]) => start <= line.range[0] && line.range[0] < end)
-        ? O.some(
-            problem(firstTag + 1 + index)("section-after-tag")("JSDoc sections and examples must appear before tags")
-          )
-        : O.none()
-    )
+  const sectionAfterTag = A.filterMap(A.drop(written, firstTag + 1), (line, index) =>
+    isHeadingLine(O.some(line.text)) && !A.some(code, ([start, end]) => start <= line.range[0] && line.range[0] < end)
+      ? Result.succeed(
+          problem(firstTag + 1 + index)("section-after-tag")("JSDoc sections and examples must appear before tags")
+        )
+      : Result.failVoid
   )
   const looseFences = A.map(
     A.filter(fences, (fence) => !A.contains(read.exampleFences, fence.line)),

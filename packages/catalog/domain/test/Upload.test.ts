@@ -30,12 +30,7 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
-import {
-  abandonedAfterMinutes,
-  chunkProblem,
-  savedRows,
-  uploadChunks
-} from "@inventory/catalog-domain/Staging/Upload.rules"
+import { abandonedAfter, chunkProblem, savedRows, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -324,7 +319,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: t
       } = dual(2, (member: Member, id: typeof first.id): Put =>
         imports.putChunk({ params: { id }, payload: originalPiece }).pipe(as(member))
       )
-      yield* TestClock.adjust(`${abandonedAfterMinutes} minutes`)
+      yield* TestClock.adjust(abandonedAfter)
       yield* begin(marcus, "cutoff-pending")
       const atCutoff = yield* put(marcus, first.id).pipe(Effect.flatMap(Effect.fromResult))
       expect(atCutoff).toEqual({ seq: 0, rows: 1 })

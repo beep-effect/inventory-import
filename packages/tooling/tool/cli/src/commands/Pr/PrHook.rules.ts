@@ -17,6 +17,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -227,4 +228,4 @@ const refusalOf = (words: Words): O.Option<string> => {
  * @category rules
  */
 export const refusalFor = (command: string): O.Option<string> =>
-  A.head(A.getSomes(A.map(simpleCommands(command), refusalOf)))
+  A.head(A.filterMap(simpleCommands(command), Filter.fromPredicateOption(refusalOf)))

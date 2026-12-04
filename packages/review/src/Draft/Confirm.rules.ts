@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -163,7 +164,10 @@ export function result(input: {
   const held: Array<HeldRow> = []
   for (const view of input.views) {
     if (RowView.guards.Ready(view)) {
-      const changes = A.getSomes(A.map(R.toEntries(view.marks), ([column, mark]) => changeFromMark(column, mark)))
+      const changes = A.filterMap(
+        R.toEntries(view.marks),
+        Filter.fromPredicateOption(([column, mark]) => changeFromMark(column, mark))
+      )
       ready.push(
         ReadyRow.make({
           id: view.row.id,

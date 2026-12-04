@@ -24,7 +24,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { FieldApi, FormApi } from "@tanstack/react-form"
 import { vi } from "vitest"
 
-import { focusReturned } from "@beep/browser/Focus.browser"
+import { focusReturned } from "@beep/browser/Focus"
 
 import type { DimensionsDraft } from "@inventory/catalog-web/Review/values/DimensionsDraft.value"
 import { VendorDraft } from "@inventory/catalog-web/Review/values/VendorDraft.value"

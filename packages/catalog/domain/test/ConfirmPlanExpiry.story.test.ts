@@ -7,8 +7,8 @@
 import { expect, it } from "@effect/vitest"
 import { assertFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -164,8 +164,12 @@ it.effect(
       })
       .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
     expect(afterRemoval.reply.outcome).toEqual(kept.reply.outcome)
-    const now = yield* Clock.currentTimeMillis
-    const page = ConfirmPlanExpiryPage.make({ before: now + 1, after: O.none(), take: 1 })
+    const now = yield* DateTime.now
+    const page = ConfirmPlanExpiryPage.make({
+      before: DateTime.add(now, { milliseconds: 1 }),
+      after: O.none(),
+      take: 1
+    })
     const candidates = yield* plans.expired(page)
     const candidate = yield* Effect.fromOption(A.head(candidates)).pipe(Effect.orDie)
     const retained = yield* sweepConfirmPlan(candidate).pipe(Effect.provideContext(model), Effect.orDie)
@@ -223,8 +227,10 @@ it.effect(
       replacements: []
     })
     yield* plans.stage({ organizationId, plan })
-    const now = yield* Clock.currentTimeMillis
-    const page = yield* plans.expired(ConfirmPlanExpiryPage.make({ before: now + 1, after: O.none(), take: 10 }))
+    const now = yield* DateTime.now
+    const page = yield* plans.expired(
+      ConfirmPlanExpiryPage.make({ before: DateTime.add(now, { milliseconds: 1 }), after: O.none(), take: 10 })
+    )
     const candidate = yield* A.head(page).pipe(Effect.fromOption, Effect.orDie)
     const sweep = sweepConfirmPlan(candidate).pipe(Effect.provideContext(model))
     const ambiguous = yield* Effect.result(sweep)

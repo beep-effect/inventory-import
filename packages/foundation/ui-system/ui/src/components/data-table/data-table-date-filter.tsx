@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Column, RowData } from "@tanstack/react-table"
@@ -178,7 +179,9 @@ function parseAsDate(timestamp: number | string | undefined): Date | undefined {
     return undefined
   const numericTimestamp = typeof timestamp === "string" ? Number(timestamp) : timestamp
   // An invalid time (NaN included) is None, as `new Date` gave an Invalid Date.
-  return O.getOrUndefined(O.map(DateTime.make(numericTimestamp), DateTime.toDateUtc))
+  return O.getOrUndefined(
+    O.map(S.decodeOption(S.DateTimeUtcFromMillis)(Math.trunc(numericTimestamp)), DateTime.toDateUtc)
+  )
 }
 
 function getIsDateRange(value: DateSelection): value is DateRange {

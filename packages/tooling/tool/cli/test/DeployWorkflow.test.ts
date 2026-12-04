@@ -18,6 +18,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -330,8 +331,9 @@ layer(here)("the deploy workflow", (it) => {
       })
       // The stage a preview's two jobs name is the pull request's, and nothing else sets a stage.
       const stages = (job: Job) =>
-        A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
-          A.fromOption(R.get(settings, "STAGE"))
+        A.filterMap(
+          [job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})],
+          Filter.fromPredicateOption((settings) => R.get(settings, "STAGE"))
         )
       expect(each(jobs, stages)).toEqual({
         preview: ["pr-${{ github.event.pull_request.number }}"],
