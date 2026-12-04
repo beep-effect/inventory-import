@@ -21,8 +21,11 @@ import {
   CpuUsage,
   MemoryUsage,
   RecordId,
+  RecordWidth,
   RunOutcome,
   RunSubject,
+  TurboCounts,
+  TurboNote,
   historyRuns,
   recordWidthOf
 } from "../src/commands/Check/CheckRecord.schema.ts"
@@ -92,27 +95,40 @@ describe("a width in a record", () => {
   })
 
   it("decodes a line written today after the widths gain a case and keys this reader does not know", () => {
+    // The line as written today, then the keys a later step adds: a width's source and keys this reader does not know,
+    // and a key of the line itself.
+    const note = TurboNote.make({
+      words: ["check", "lint"],
+      turbo: O.some(
+        RecordWidth.make({
+          text: "3",
+          count: O.some(3),
+          source: "Lanes",
+          variable: O.none(),
+          runs: O.none(),
+          lanes: O.some(2),
+          threads: O.some(4)
+        })
+      ),
+      vitest: O.none(),
+      runs: O.some(2),
+      counts: O.some(TurboCounts.make({ attempted: 795, cached: 311, failed: 0 }))
+    })
+    const written = Result.getOrThrow(
+      S.encodeResult(CheckRecordLine.cases.Ended)(
+        CheckRecordLine.cases.Ended.make({ ...endedOf("mabc123-xyz"), turbo: [note] })
+      )
+    )
     const line = json({
-      _tag: "Ended",
-      v: 1,
-      id: "mabc123-xyz",
-      at: 1_796_000_060_000,
-      outcome: { _tag: "Failed", code: 1 },
-      cpu: { _tag: "Measured", time: 1_840_000 },
-      memory: { _tag: "NotMeasured", reason: "there is no /proc on this host" },
-      besideMost: 1,
-      turbo: [
-        {
-          words: ["check", "lint"],
-          turbo: { text: "3", count: 3, source: "Lanes", lanes: 2, threads: 4, perLane: "a later key" },
-          runs: 2,
-          counts: { attempted: 795, cached: 311, failed: 0 }
-        }
-      ],
+      ...written,
+      turbo: A.map(written.turbo, (kept) => ({
+        ...kept,
+        turbo: { ...kept.turbo, perLane: "a later key" }
+      })),
       laterKey: { anything: true }
     })
     const decoded = decodeLine(line)
-    expect(O.map(decoded, (read) => read._tag)).toEqual(O.some("Ended"))
+    expect(O.map(decoded, CheckRecordLine.guards.Ended)).toEqual(O.some(true))
     const width = O.flatMap(O.filter(decoded, CheckRecordLine.guards.Ended), (ended) =>
       O.flatMap(A.head(ended.turbo), (note) => note.turbo)
     )
@@ -125,7 +141,7 @@ describe("a width in a record", () => {
     expect(decodeLine("{ not json")).toEqual(O.none())
     const written = Result.getOrThrow(S.encodeResult(CheckRecordLine)(endedOf("a-b")))
     expect(decodeLine(json({ ...written, v: 2 }))).toEqual(O.none())
-    expect(O.isSome(decodeLine(json(written)))).toBe(true)
+    expect(decodeLine(json(written))).toEqual(O.some(endedOf("a-b")))
   })
 })
 

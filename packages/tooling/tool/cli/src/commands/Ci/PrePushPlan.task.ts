@@ -9,6 +9,7 @@ import type * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -16,6 +17,8 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
+import { recordedByVariable } from "../Check/CheckRecord.schema.ts"
+import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { tierTasks } from "../Check/CheckTier.schema.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
@@ -303,6 +306,12 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem
+  // The recording that measures this step's whole tree, when there is one: its child records nothing of its own.
+  const recording = yield* CurrentRecording
+  const recordedBy = O.match(recording, {
+    onNone: () => ({}),
+    onSome: ({ id }) => ({ [recordedByVariable]: id })
+  })
   const home = `${cwd}/.scratch/preflight-home`
   yield* fs.makeDirectory(home, { recursive: true })
   yield* Console.log(`LOCAL ${step.name}: bun ${A.join(step.args, " ")}`)
@@ -310,7 +319,7 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
     cwd: step.directory === undefined ? cwd : `${cwd}/${step.directory}`,
     command: "bun",
     args: step.args,
-    env: { ...step.env, HOME: home },
+    env: { ...step.env, ...recordedBy, HOME: home },
     live: !capture
   })
   if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)

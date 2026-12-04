@@ -219,7 +219,7 @@ layer(NodeServices.layer)("the process table", (it) => {
       const host = yield* table.host
       expect(Result.map(self, (stat) => stat.pid)).toEqual(Result.succeed(process.pid))
       expect(A.some(stats, (stat) => stat.pid === process.pid)).toBe(true)
-      expect(O.isSome(host)).toBe(true)
+      expect(O.getOrThrow(host).totalKib).toBeGreaterThan(0)
     })
   )
 })

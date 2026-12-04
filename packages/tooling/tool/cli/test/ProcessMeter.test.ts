@@ -20,14 +20,18 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { MeterReading } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CpuUsage, MemoryUsage } from "../src/commands/Check/CheckRecord.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
+import type { ProcMemory, ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
+import { procMemoryOf, procStatOf } from "../src/commands/Check/ProcessTable.schema.ts"
+import type { ProcessTableShape } from "../src/commands/Check/ProcessTable.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import type { FixtureProcess } from "./support/proc.ts"
-import { meminfoText, procFiles, writeProc } from "./support/proc.ts"
+import { meminfoText, procFiles, statLine, statusText, writeProc } from "./support/proc.ts"
 import { testHost } from "./support/tree.ts"
 
 /** This process in the fixture. */
@@ -232,27 +236,48 @@ layer(NodeServices.layer)("the meter", (it) => {
   )
 })
 
-/** The meter sampling on its own, every 10 ms, for 200 ms of the real clock. */
-const sampledAlone = Effect.fnUntraced(function* (): Effect.fn.Return<
-  void,
-  PlatformError,
-  FileSystem.FileSystem | Path.Path | Scope.Scope
-> {
-  const { meter } = yield* meterOver({ every: Duration.millis(10), present: true })
-  const window = yield* meter.open
-  yield* Effect.sleep(Duration.millis(200))
-  const reading = yield* window.end
-  const memory = O.getOrThrow(measured(reading))
-  expect(memory.samples).toBeGreaterThanOrEqual(5)
-  expect(memory.every).toEqual(Duration.millis(10))
+/** A process table held in memory: this process alone, so a sample does no I/O and the test clock alone drives it. */
+const tableInMemory = Layer.sync(ProcessTable, () => {
+  const pid = 100
+  const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
+  const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
+  const stats: ProcessTableShape["stats"] = Effect.succeed([own])
+  const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
+    _pid: number
+  ): Effect.fn.Return<O.Option<ProcStat>> {
+    return yield* Effect.succeedSome(own)
+  })
+  const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
+    _pid: number
+  ): Effect.fn.Return<O.Option<ProcMemory>> {
+    return yield* Effect.succeedSome(held)
+  })
+  const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
+    _pid: number
+  ): Effect.fn.Return<O.Option<string>> {
+    return yield* Effect.succeedNone
+  })
+  const host: ProcessTableShape["host"] = Effect.succeedNone
+  const self: ProcessTableShape["self"] = Effect.succeed(own)
+  return ProcessTable.of({ stats, stat, memory, commandLine, host, self })
 })
 
 describe("the meter's sampler", () => {
-  it.live(
+  it.effect(
     "samples on its own every interval while a window is open",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, Scope.Scope> {
-      const platform = yield* Layer.build(NodeServices.layer)
-      yield* sampledAlone().pipe(Effect.provideContext(platform))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const built = yield* Layer.build(
+        ProcessMeter.layerEvery(Duration.millis(10)).pipe(
+          Layer.provide(Layer.mergeAll(tableInMemory, HostBudget.layerOf(testHost)))
+        )
+      )
+      const meter = Context.get(built, ProcessMeter)
+      const window = yield* meter.open
+      yield* TestClock.adjust(Duration.millis(100))
+      const reading = yield* window.end
+      const memory = O.getOrThrow(measured(reading))
+      expect(memory.samples).toBeGreaterThanOrEqual(5)
+      expect(memory.every).toEqual(Duration.millis(10))
     })
   )
 })

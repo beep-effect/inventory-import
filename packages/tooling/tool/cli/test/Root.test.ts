@@ -30,6 +30,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
@@ -56,7 +57,9 @@ const services = Layer.mergeAll(
   AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
   Deflate.layer,
   RefusingProxy.layer,
-  HostBudget.layer
+  HostBudget.layer,
+  // The recorder that records nothing: a test writes no line to the host's records.
+  CheckRecorder.layerNone
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -126,6 +129,7 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest
@@ -157,6 +161,7 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest

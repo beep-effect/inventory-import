@@ -59,6 +59,14 @@ class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol }>()(
   })
 ) {}
 
+/** A turbo.json as far as which variables enter a hash: the mode, the global `env`, and each task's `env`. */
+class EnvFile extends S.Opaque<EnvFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    global: S.Struct({ envMode: S.String.pipe(S.OptionFromOptionalKey), env: Globs }).pipe(S.OptionFromOptionalKey),
+    tasks: S.Record(S.String, S.Struct({ env: Globs }))
+  })
+) {}
+
 /** Every turbo.json: the root's, and each workspace's that has one. */
 const turboFiles = Effect.gen(function* () {
   const repo = yield* Repo
@@ -86,6 +94,42 @@ const turboFiles = Effect.gen(function* () {
 const secretFiles = ["!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
 
 layer(here)("turbo's results, shared between machines", (it) => {
+  it.effect(
+    "no BEEP_ variable enters a hash: the mode is strict, and none is in the global env or a task's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const files = yield* turboFiles
+      const read = yield* Effect.forEach(
+        files,
+        Effect.fnUntraced(function* ({
+          file
+        }): Effect.fn.Return<{ readonly file: string; readonly env: EnvFile }, RepoError> {
+          const source = yield* repo.text(repo.join(repo.root, file))
+          const env = yield* decodeJsonc(EnvFile)(file, source)
+          return { file, env }
+        }),
+        { concurrency: 1 }
+      )
+      const root = A.findFirst(read, (one) => one.file === "turbo.json").pipe(O.getOrThrow).env
+      expect(O.flatMap(root.global, (global) => global.envMode)).toEqual(O.some("strict"))
+      // The recorder's variables (BEEP_CHECK_RECORDED_BY, BEEP_CHECK_LABEL, BEEP_CHECK_RECORD) change no cache key.
+      const hashed = A.flatMap(read, ({ file, env }) => [
+        ...A.map(
+          env.global.pipe(
+            O.flatMap((global) => global.env),
+            O.toArray,
+            A.flatten
+          ),
+          (name) => `${file} global ${name}`
+        ),
+        ...A.flatMap(R.toEntries(env.tasks), ([task, entry]) =>
+          A.map(entry.env.pipe(O.toArray, A.flatten), (name) => `${file} ${task} ${name}`)
+        )
+      ])
+      expect(A.filter(hashed, Str.includes(" BEEP_"))).toEqual([])
+    })
+  )
+
   it.effect(
     "resolves links after every model producer and hashes the compiler's input fingerprint after discovery",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {

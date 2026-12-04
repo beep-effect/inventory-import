@@ -1,7 +1,7 @@
 /**
  * A rule run on a small repository written to a real temporary folder (decision T8): the files a test names, a root
- * package.json with workspaces unless the test writes its own, the Repo service pointed at one of its folders, and a
- * fixed host for a check's widths (`testHost`).
+ * package.json with workspaces unless the test writes its own, the Repo service pointed at one of its folders, a
+ * fixed host for a check's widths (`testHost`), and a recorder of check runs that records nothing.
  * A test builds its repository per case, so its services are built here, for that case, and not once per file.
  *
  * @packageDocumentation
@@ -27,6 +27,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
 import { Stream } from "../../src/Report.schema.ts"
+import { CheckRecorder } from "../../src/commands/Check/CheckRecorder.service.ts"
 import { HostReadings } from "../../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../../src/commands/Check/HostBudget.service.ts"
 
@@ -58,7 +59,7 @@ type Rule<A, E, R> = Effect.Effect<A, E, R>
 export type TreeResult<A, E, R> = Effect.Effect<
   A,
   E | RepoError,
-  Exclude<Exclude<R, Repo | HostBudget | NodeServices.NodeServices>, Scope.Scope>
+  Exclude<Exclude<R, Repo | HostBudget | CheckRecorder | NodeServices.NodeServices>, Scope.Scope>
 >
 
 /**
@@ -74,7 +75,11 @@ export const inTree: {
     tree: Tree,
     rule: Rule<A, E, R>,
     cwd = "."
-  ): Effect.fn.Return<A, E | RepoError, Scope.Scope | Exclude<R, Repo | HostBudget | NodeServices.NodeServices>> {
+  ): Effect.fn.Return<
+    A,
+    E | RepoError,
+    Scope.Scope | Exclude<R, Repo | HostBudget | CheckRecorder | NodeServices.NodeServices>
+  > {
     const platform = yield* Layer.build(NodeServices.layer)
     const fs = Context.get(platform, FileSystem.FileSystem)
     const path = Context.get(platform, Path.Path)
@@ -92,7 +97,9 @@ export const inTree: {
       Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto))
     ).pipe(Effect.provideContext(platform))
     const host = yield* Layer.build(HostBudget.layerOf(testHost))
-    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host))
+    // A command that records runs as it is and prints no record line: the recorder's own tests give it a folder.
+    const recorder = yield* Layer.build(CheckRecorder.layerNone)
+    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host, recorder))
   }, Effect.scoped)
 )
 

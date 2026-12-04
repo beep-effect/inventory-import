@@ -6,27 +6,67 @@
  * **Details**
  *
  * The one thing not to break: recording never changes the check. Its value, failure, interruption, exit code and
- * output are what they would be without it; a record that cannot be written is said in one sentence on standard error
- * and passed over. On GitHub's runner it records nothing and starts no sampler, decided in one place.
+ * output are what they would be without it, but for the one line the run prints when it ends; a record that cannot
+ * be written is said in one sentence on standard error and passed over. On GitHub's runner it records nothing and
+ * starts no sampler, decided in one place (`recordsHere`).
  *
- * The contract only: the layers are declared here and built with the recorder's implementation.
+ * Each line is appended whole, in one write to a file opened for appending, so two runs that end at once never
+ * interleave their lines. The file is under the cache home: `XDG_CACHE_HOME` when it is set, `$HOME/.cache` when
+ * not, so a hook step's child, whose `HOME` is a folder of its clone but whose `XDG_CACHE_HOME` is the host's, still
+ * reaches the host's file. Past `recordLimit` the file is moved to an archive beside it before the next `Ended` line,
+ * and only the newest `archivesKept` archives stay.
  *
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
-import type * as FileSystem from "effect/FileSystem"
-import type * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import type * as Path from "effect/Path"
+import * as Os from "node:os"
+import * as Process from "node:process"
 
-import type { Repo } from "../../Repo.service.ts"
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as Cause from "effect/Cause"
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
+import * as Random from "effect/Random"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+
+import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
-import type { CheckRecordLine, RecordId, RunStart, TurboNote } from "./CheckRecord.schema.ts"
-import type { HostBudget } from "./HostBudget.service.ts"
-import type { ProcessMeter } from "./ProcessMeter.service.ts"
-import type { ProcessTable } from "./ProcessTable.service.ts"
+import type { RunStart, TurboNote } from "./CheckRecord.schema.ts"
+import {
+  CheckRecordLine,
+  CheckRecordText,
+  RecordId,
+  RunLabel,
+  RunOutcome,
+  archivesKept,
+  labelVariable,
+  recordLimit,
+  recordVariable,
+  recordedByVariable,
+  runSentence
+} from "./CheckRecord.schema.ts"
+import { CheckRunFailed } from "./CheckSummary.schema.ts"
+import { HostBudget } from "./HostBudget.service.ts"
+import type { MeterWindow } from "./ProcessMeter.service.ts"
+import { ProcessMeter } from "./ProcessMeter.service.ts"
+import { ProcessTable } from "./ProcessTable.service.ts"
 
 /**
  * The run being recorded in this fiber, which the check runner tells of each turbo run it makes.
@@ -63,7 +103,43 @@ export interface CheckRecorderShape {
    * measuring this tree, or when `BEEP_CHECK_RECORD` is `0`.
    */
   readonly recorded: {
+    /**
+     * Data-last: the start first, for a pipe.
+     *
+     * **Example** (Recording a run in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import { RunStart, RunSubject } from "./CheckRecord.schema.ts"
+     * import type { CheckRecorderShape } from "./CheckRecorder.service.ts"
+     * import { CheckRecorder } from "./CheckRecorder.service.ts"
+     *
+     * const start = RunStart.make({ subject: RunSubject.cases.Types.make({}), args: [], where: O.none() })
+     * const twice = (recorder: CheckRecorderShape) => Effect.succeed(2).pipe(recorder.recorded(start))
+     * Effect.service(CheckRecorder).pipe(Effect.flatMap(twice), Effect.provide(CheckRecorder.layerNone), Effect.runSync)
+     * // => 2
+     * ```
+     */
     (start: RunStart): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+    /**
+     * Data-first: the run and its start.
+     *
+     * **Example** (Recording one run)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import { RunStart, RunSubject } from "./CheckRecord.schema.ts"
+     * import type { CheckRecorderShape } from "./CheckRecorder.service.ts"
+     * import { CheckRecorder } from "./CheckRecorder.service.ts"
+     *
+     * const start = RunStart.make({ subject: RunSubject.cases.Types.make({}), args: [], where: O.none() })
+     * const thrice = (recorder: CheckRecorderShape) => recorder.recorded(Effect.succeed(3), start)
+     * Effect.service(CheckRecorder).pipe(Effect.flatMap(thrice), Effect.provide(CheckRecorder.layerNone), Effect.runSync)
+     * // => 3
+     * ```
+     */
     <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R>
   }
   /** Every line of this host's file and its archives, oldest first, how many could not be read, and the file. */
@@ -74,6 +150,281 @@ export interface CheckRecorderShape {
   }>
 }
 
+/** What the recorder reads from the environment each time a run starts. */
+interface RecorderEnvironment {
+  readonly githubActions: O.Option<string>
+  readonly recordedBy: O.Option<string>
+  readonly record: O.Option<string>
+  readonly label: O.Option<string>
+  readonly ci: O.Option<string>
+  readonly cacheHome: O.Option<string>
+  readonly home: O.Option<string>
+}
+
+/** A variable's value when it is set and not empty; none when it is not, or cannot be read. */
+const variable = (name: string) =>
+  Config.String(name).pipe(
+    Config.option,
+    Effect.map(O.filter(Str.isNonEmpty)),
+    Effect.orElseSucceed(() => O.none<string>())
+  )
+
+/** The environment a run starts in, as far as the recorder reads it. */
+const environment: Effect.Effect<RecorderEnvironment> = Effect.all(
+  {
+    githubActions: variable("GITHUB_ACTIONS"),
+    recordedBy: variable(recordedByVariable),
+    record: variable(recordVariable),
+    label: variable(labelVariable),
+    ci: variable("CI"),
+    cacheHome: variable("XDG_CACHE_HOME"),
+    home: variable("HOME")
+  },
+  { concurrency: 1 }
+)
+
+/**
+ * Whether this host records runs: every host but GitHub's runner. Whether CI records is not decided yet, so a run
+ * there writes nothing and starts no sampler; turning it on is this one function.
+ */
+const recordsHere = (env: RecorderEnvironment): boolean => !O.contains(env.githubActions, "true")
+
+/** Whether a run starting in `env` is recorded: off on CI, inside a recording that measures it, or turned off. */
+const recordsRun = (env: RecorderEnvironment): boolean =>
+  recordsHere(env) && O.isNone(env.recordedBy) && !O.contains(env.record, "0")
+
+/** A sentence for whatever a recorder step failed with. */
+const causeText = (cause: Cause.Cause<unknown>): string =>
+  O.match(Cause.findErrorOption(cause), {
+    onNone: () =>
+      cause.pipe(
+        Cause.pretty,
+        Str.split("\n"),
+        A.head,
+        O.getOrElse(() => "an unknown failure")
+      ),
+    onSome: (error) =>
+      P.hasProperty(error, "message") && P.isString(error.message) && Str.isNonEmpty(error.message)
+        ? error.message
+        : Formatter.format(error)
+  })
+
+/** How a run ended, from its exit: a check's failure keeps its exit code. */
+const outcomeOf = <A, E>(exit: Exit.Exit<A, E>): RunOutcome =>
+  Exit.match(exit, {
+    onSuccess: () => RunOutcome.cases.Passed.make({}),
+    onFailure: (cause) =>
+      O.match(Cause.findErrorOption(cause), {
+        onSome: (error) =>
+          S.is(CheckRunFailed)(error)
+            ? RunOutcome.cases.Failed.make({ code: error.code })
+            : RunOutcome.cases.Stopped.make({ message: causeText(cause) }),
+        onNone: () =>
+          Cause.hasInterruptsOnly(cause)
+            ? RunOutcome.cases.Interrupted.make({})
+            : RunOutcome.cases.Stopped.make({ message: causeText(cause) })
+      })
+  })
+
+/** Says once, on standard error, that the run was not recorded and why; the run goes on as it is. */
+const notRecorded = (what: string) => (cause: Cause.Cause<unknown>) =>
+  Console.error(`${what} was not recorded: ${causeText(cause)}.`)
+
+/** Archives of a host's file, by name: `<host>.<base-36 millis>-<base-36 random>.ndjson`. */
+const archivePattern = (host: string) =>
+  new RegExp(`^${Str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")(host)}\\.[0-9a-z]+-[0-9a-z]+\\.ndjson$`)
+
+/** The recorder over a folder (or the cache home's), a host's name and a file's limit. */
+const recorderAt = Effect.fnUntraced(function* (input: {
+  readonly folder: O.Option<string>
+  readonly host: string
+  readonly limit: ByteSize.ByteSize
+}): Effect.fn.Return<
+  CheckRecorderShape,
+  never,
+  FileSystem.FileSystem | Path.Path | Repo | HostBudget | ProcessMeter | ProcessTable
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const repo = yield* Repo
+  const budget = yield* HostBudget
+  const meter = yield* ProcessMeter
+  const table = yield* ProcessTable
+  const fileName = `${input.host}.ndjson`
+  const isArchive = (name: string) => archivePattern(input.host).test(name)
+
+  /** The folder the host's records go in: the given one, or `<cache home>/beep/check-records`. */
+  const folderOf = (env: RecorderEnvironment): O.Option<string> =>
+    O.orElse(input.folder, () =>
+      O.map(
+        O.orElse(
+          O.filter(env.cacheHome, (home) => path.isAbsolute(home)),
+          () => O.map(env.home, (home) => path.join(home, ".cache"))
+        ),
+        (cache) => path.join(cache, "beep", "check-records")
+      )
+    )
+
+  /** Appends one line whole: one write to a file opened for appending, so another run's line never cuts into it. */
+  const append = Effect.fnUntraced(function* (line: {
+    readonly folder: string
+    readonly line: CheckRecordLine
+  }): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError> {
+    const text = yield* S.encodeEffect(CheckRecordText)(line.line)
+    yield* fs.makeDirectory(line.folder, { recursive: true })
+    yield* fs.writeFileString(path.join(line.folder, fileName), `${text}\n`, { flag: "a" })
+  })
+
+  /** Moves a file past its limit to an archive, and removes the archives past the newest `archivesKept`. */
+  const rotate = Effect.fnUntraced(function* (folder: string): Effect.fn.Return<void, PlatformError.PlatformError> {
+    const file = path.join(folder, fileName)
+    const info = yield* Effect.option(fs.stat(file))
+    if (O.isNone(info) || !ByteSize.isGreaterThan(info.value.size, input.limit)) return
+    const now = yield* DateTime.now
+    const random = yield* Random.nextIntBetween(0, 2_147_483_647)
+    const archive = `${input.host}.${DateTime.toEpochMillis(now).toString(36)}-${random.toString(36)}.ndjson`
+    yield* fs.rename(file, path.join(folder, archive))
+    const names = yield* fs.readDirectory(folder)
+    const archives = A.sort(A.filter(names, isArchive), Order.flip(Order.String))
+    yield* Effect.forEach(A.drop(archives, archivesKept), (name) => fs.remove(path.join(folder, name)), {
+      concurrency: 1,
+      discard: true
+    })
+  })
+
+  /** The run's `Started` line: what, where, when, and the host beside it. */
+  const startedLine = Effect.fnUntraced(function* (run: {
+    readonly start: RunStart
+    readonly env: RecorderEnvironment
+  }): Effect.fn.Return<CheckRecordLine.Started> {
+    const { start, env } = run
+    const now = yield* DateTime.now
+    const random = yield* Random.nextIntBetween(0, 2_147_483_647)
+    const id = RecordId.make(`${DateTime.toEpochMillis(now).toString(36)}-${random.toString(36)}`)
+    const own = yield* Effect.option(table.self)
+    const label = O.flatMap(env.label, (text) => S.decodeOption(RunLabel)(text))
+    if (O.isSome(env.label) && O.isNone(label))
+      yield* Console.error(
+        `${labelVariable}=${env.label.value} is not a label (lower-case letters, digits and dashes, at most 64), so the run is recorded without one.`
+      )
+    const where = yield* O.match(start.where, {
+      onSome: (given) => Effect.succeed(given),
+      onNone: () =>
+        repo.run("git", ["rev-parse", "HEAD"]).pipe(
+          Effect.map((answer) => ({
+            worktree: repo.root,
+            commit: answer.code === 0 ? O.some(Str.trim(answer.stdout)) : O.none<string>()
+          })),
+          Effect.orElseSucceed(() => ({ worktree: repo.root, commit: O.none<string>() }))
+        )
+    })
+    const load = yield* meter.host
+    const beside = yield* budget.others
+    return CheckRecordLine.cases.Started.make({
+      v: 1,
+      id,
+      pid: O.match(own, { onNone: () => Process.pid, onSome: (stat) => stat.pid }),
+      startTicks: O.map(own, (stat) => stat.startTicks),
+      host: input.host,
+      ci: O.contains(env.ci, "true"),
+      label,
+      subject: start.subject,
+      worktree: where.worktree,
+      commit: where.commit,
+      args: start.args,
+      at: now,
+      beside,
+      load
+    })
+  })
+
+  /** Ends a recorded run: closes its window, appends `Ended` (moving a full file aside first) and prints its line. */
+  const endRun = Effect.fnUntraced(function* <A, E>(run: {
+    readonly folder: string
+    readonly started: CheckRecordLine.Started
+    readonly window: MeterWindow
+    readonly notes: Ref.Ref<ReadonlyArray<TurboNote>>
+    readonly exit: Exit.Exit<A, E>
+  }): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError> {
+    const reading = yield* run.window.end
+    const ended = CheckRecordLine.cases.Ended.make({
+      v: 1,
+      id: run.started.id,
+      at: yield* DateTime.now,
+      outcome: outcomeOf(run.exit),
+      cpu: reading.cpu,
+      memory: reading.memory,
+      host: reading.host,
+      besideMost: reading.besideMost,
+      turbo: yield* Ref.get(run.notes)
+    })
+    yield* rotate(run.folder)
+    yield* append({ folder: run.folder, line: ended })
+    yield* Console.log(runSentence({ started: run.started, ended }))
+  })
+
+  /** One run, recorded: everything but `self` itself runs uninterrupted, so an interrupted run still writes `Ended`. */
+  const recordedRun = Effect.fnUntraced(function* <A, E, R>(run: {
+    readonly self: Effect.Effect<A, E, R>
+    readonly start: RunStart
+    readonly restore: <AX, EX, RX>(effect: Effect.Effect<AX, EX, RX>) => Effect.Effect<AX, EX, RX>
+  }): Effect.fn.Return<A, E, R> {
+    const { self, start, restore } = run
+    const env = yield* environment
+    if (!recordsRun(env)) return yield* restore(self)
+    const folder = folderOf(env)
+    if (O.isNone(folder)) {
+      yield* Console.error("This run was not recorded: there is no HOME to keep its record under.")
+      return yield* restore(self)
+    }
+    const begun = yield* startedLine({ start, env }).pipe(
+      Effect.tap((started) => append({ folder: folder.value, line: started })),
+      Effect.asSome,
+      Effect.catchCause((cause) => Effect.as(notRecorded("This run")(cause), O.none<CheckRecordLine.Started>()))
+    )
+    if (O.isNone(begun)) return yield* restore(self)
+    const started = begun.value
+    const notes = yield* Ref.make<ReadonlyArray<TurboNote>>(A.empty())
+    const scope = yield* Scope.make()
+    const window = yield* meter.open.pipe(Scope.provide(scope))
+    const recording: Recording = { id: started.id, note: (note) => Ref.update(notes, A.append(note)) }
+    const exit = yield* Effect.exit(restore(Effect.provideService(self, CurrentRecording, O.some(recording))))
+    yield* endRun({ folder: folder.value, started, window, notes, exit }).pipe(
+      Effect.catchCause(notRecorded(`The end of run ${started.id}`)),
+      Effect.ensuring(Scope.close(scope, Exit.void))
+    )
+    return yield* exit
+  })
+
+  const recorded: CheckRecorderShape["recorded"] = dual(
+    2,
+    <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R> =>
+      Effect.uninterruptibleMask((restore) => recordedRun({ self, start, restore }))
+  )
+
+  const lines: CheckRecorderShape["lines"] = Effect.gen(function* () {
+    const env = yield* environment
+    const folder = O.getOrElse(folderOf(env), () => path.join(".cache", "beep", "check-records"))
+    const file = path.join(folder, fileName)
+    const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => A.empty<string>()))
+    const archives = A.sort(A.filter(names, isArchive), Order.String)
+    const files = [...archives, ...(A.contains(names, fileName) ? [fileName] : [])]
+    const texts = yield* Effect.forEach(
+      files,
+      (name) => fs.readFileString(path.join(folder, name)).pipe(Effect.orElseSucceed(() => "")),
+      { concurrency: 1 }
+    )
+    const written = A.filter(
+      A.flatMap(texts, (text) => Str.split("\n")(text)),
+      (line) => Str.isNonEmpty(Str.trim(line))
+    )
+    const decoded = A.map(written, (line) => S.decodeOption(CheckRecordText)(line))
+    return { lines: A.getSomes(decoded), unread: A.filter(decoded, O.isNone).length, file }
+  })
+
+  return { recorded, lines }
+})
+
 /**
  * Records check runs on the host they run on.
  *
@@ -81,27 +432,147 @@ export interface CheckRecorderShape {
  */
 export class CheckRecorder extends Context.Service<CheckRecorder, CheckRecorderShape>()($I.id("CheckRecorder")) {
   /**
-   * The real host: `$HOME/.cache/beep/check-records/<hostname>.ndjson`.
+   * The real host: `<cache home>/beep/check-records/<hostname>.ndjson`, the cache home being `XDG_CACHE_HOME` or
+   * `$HOME/.cache`.
    *
    * @category layers
    */
-  declare static readonly layer: Layer.Layer<
+  static readonly layer: Layer.Layer<
     CheckRecorder,
     never,
     FileSystem.FileSystem | Path.Path | Repo | HostBudget | ProcessMeter | ProcessTable
-  >
+  > = Layer.effect(
+    CheckRecorder,
+    Effect.map(recorderAt({ folder: O.none(), host: Os.hostname(), limit: recordLimit }), CheckRecorder.of)
+  )
 
   /**
-   * Records into `folder` and nowhere else, under a fixed host name and file limit: for a test.
+   * Records into `folder` and nowhere else, under a fixed host name and, when given, a smaller file limit: for a test.
    *
    * @category layers
    */
-  declare static readonly layerAt: (input: {
+  static readonly layerAt = (input: {
     readonly folder: string
     readonly host: string
-  }) => Layer.Layer<
+    readonly limit?: ByteSize.ByteSize
+  }): Layer.Layer<
     CheckRecorder,
     never,
     FileSystem.FileSystem | Path.Path | Repo | HostBudget | ProcessMeter | ProcessTable
-  >
+  > =>
+    Layer.effect(
+      CheckRecorder,
+      Effect.map(
+        recorderAt({ folder: O.some(input.folder), host: input.host, limit: input.limit ?? recordLimit }),
+        CheckRecorder.of
+      )
+    )
+
+  /**
+   * Records nothing: every run goes as it is and prints no line, and there are no lines to read. For a test of a
+   * command that records, so its output is the same on every machine and nothing is written outside its folder.
+   *
+   * @category layers
+   */
+  static readonly layerNone: Layer.Layer<CheckRecorder> = Layer.sync(CheckRecorder, () => {
+    const recorded: CheckRecorderShape["recorded"] = dual(
+      2,
+      <A, E, R>(self: Effect.Effect<A, E, R>, _start: RunStart): Effect.Effect<A, E, R> => self
+    )
+    const lines: CheckRecorderShape["lines"] = Effect.succeed({ lines: [], unread: 0, file: "" })
+    return CheckRecorder.of({ recorded, lines })
+  })
 }
+
+/**
+ * Runs `self` as one recorded run, by the recorder the command is given: what each recorded check command wraps its
+ * work in.
+ *
+ * @category combinators
+ */
+export const recordedAs: {
+  /**
+   * Data-last: the start first, for a pipe.
+   *
+   * **Example** (Recording a command's work in a pipe)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { RunStart, RunSubject } from "./CheckRecord.schema.ts"
+   * import { CheckRecorder, recordedAs } from "./CheckRecorder.service.ts"
+   *
+   * const start = RunStart.make({ subject: RunSubject.cases.Packages.make({}), args: [], where: O.none() })
+   * Effect.runSync(Effect.provide(Effect.succeed(4).pipe(recordedAs(start)), CheckRecorder.layerNone))
+   * // => 4
+   * ```
+   */
+  (start: RunStart): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R | CheckRecorder>
+  /**
+   * Data-first: the work and its start.
+   *
+   * **Example** (Recording a command's work)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { RunStart, RunSubject } from "./CheckRecord.schema.ts"
+   * import { CheckRecorder, recordedAs } from "./CheckRecorder.service.ts"
+   *
+   * const start = RunStart.make({ subject: RunSubject.cases.Packages.make({}), args: [], where: O.none() })
+   * Effect.runSync(Effect.provide(recordedAs(Effect.succeed(5), start), CheckRecorder.layerNone))
+   * // => 5
+   * ```
+   */
+  <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R | CheckRecorder>
+} = dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R | CheckRecorder> =>
+  Effect.flatMap(Effect.service(CheckRecorder), (recorder) => recorder.recorded(self, start))
+)
+
+/**
+ * Runs `self` as one recorded run when a recorder is given, and as it is when none is: for a program some callers
+ * run without one (the pre-push check, which `pr ready` also runs).
+ *
+ * @category combinators
+ */
+export const recordedWhenGiven: {
+  /**
+   * Data-last: the start first, for a pipe.
+   *
+   * **Example** (Running unrecorded when no recorder is given)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { RunStart, RunSubject } from "./CheckRecord.schema.ts"
+   * import { recordedWhenGiven } from "./CheckRecorder.service.ts"
+   *
+   * const start = RunStart.make({ subject: RunSubject.cases.Proofs.make({ nightly: false }), args: [], where: O.none() })
+   * Effect.runSync(Effect.succeed(6).pipe(recordedWhenGiven(start)))
+   * // => 6
+   * ```
+   */
+  (start: RunStart): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  /**
+   * Data-first: the program and its start.
+   *
+   * **Example** (Running a program with no recorder)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { RunStart, RunSubject } from "./CheckRecord.schema.ts"
+   * import { recordedWhenGiven } from "./CheckRecorder.service.ts"
+   *
+   * const start = RunStart.make({ subject: RunSubject.cases.Proofs.make({ nightly: false }), args: [], where: O.none() })
+   * Effect.runSync(recordedWhenGiven(Effect.succeed(7), start))
+   * // => 7
+   * ```
+   */
+  <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R>
+} = dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R> =>
+  Effect.flatMap(
+    Effect.serviceOption(CheckRecorder),
+    O.match({ onNone: () => self, onSome: (recorder) => recorder.recorded(self, start) })
+  )
+)

@@ -18,10 +18,11 @@
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
-import type * as DateTime from "effect/DateTime"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -1464,6 +1465,111 @@ export declare namespace RunStart {
       readonly commit?: string
     }
   }
+}
+
+/** How many task words a note keeps before it counts the rest. */
+const noteWordsKept = 12
+
+/**
+ * The task words of a turbo command as a note keeps them: the words after `turbo run` up to `--` that are not flags,
+ * at most twelve, then one word counting the rest; a command that is not `turbo run` keeps its words that are not
+ * flags. A line stays small however many tasks a run names.
+ *
+ * **Example** (The task words of a turbo run)
+ *
+ * ```ts
+ * import { noteWords } from "./CheckRecord.schema.ts"
+ *
+ * noteWords(["x", "turbo", "run", "check", "lint", "--filter=a"])
+ * // => ["check", "lint"]
+ * ```
+ *
+ * @category getters
+ */
+export const noteWords = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const turbo = A.findFirstIndex(
+    args,
+    (word, index) => word === "turbo" && A.get(args, index + 1).pipe(O.contains("run"))
+  )
+  const after = O.match(turbo, { onNone: () => args, onSome: (index) => A.drop(args, index + 2) })
+  const before = O.match(
+    A.findFirstIndex(after, (word) => word === "--"),
+    { onNone: () => after, onSome: (index) => A.take(after, index) }
+  )
+  const words = A.filter(before, (word) => !Str.startsWith("-")(word))
+  return words.length > noteWordsKept
+    ? [...A.take(words, noteWordsKept), `and ${words.length - noteWordsKept} more`]
+    : words
+}
+
+/** A whole number with a comma between each three digits: 1840 is "1,840". */
+const grouped = (whole: number): string => Str.replace(/\B(?=(\d{3})+(?!\d))/g, ",")(`${Math.round(whole)}`)
+
+/** Seconds as a record's sentence says them: one decimal under ten, whole and grouped above. */
+const secondsText = (time: Duration.Duration): string => {
+  const seconds = Duration.toSeconds(time)
+  return seconds < 10 ? `${Math.round(seconds * 10) / 10} s` : `${grouped(seconds)} s`
+}
+
+/** A size as a record's sentence says it: 9.4 GiB. */
+const sizeText = (size: ByteSize.ByteSize): string => ByteSize.format(size, { precision: 1 })
+
+/** A run's time on the clock as a sentence says it: whole seconds, or milliseconds under one. */
+const wallText = (input: { readonly from: DateTime.Utc; readonly to: DateTime.Utc }): string => {
+  const millis = Math.max(0, DateTime.toEpochMillis(input.to) - DateTime.toEpochMillis(input.from))
+  return millis < 1000 ? `${millis} ms` : Duration.format(Duration.millis(Math.round(millis / 1000) * 1000))
+}
+
+/** What a run is called at the head of its sentence: a push's step and the push by name, the rest by id. */
+const sentenceHead = (started: CheckRecordLine.Started): string =>
+  RunSubject.match(started.subject, {
+    Tier: () => `Recorded ${started.id}`,
+    Changed: () => `Recorded ${started.id}`,
+    Laws: () => `Recorded ${started.id}`,
+    Packages: () => `Recorded ${started.id}`,
+    Types: () => `Recorded ${started.id}`,
+    Proofs: () => `Recorded ${started.id}`,
+    Command: () => `Recorded ${started.id}`,
+    Push: ({ destination }) => `RECORD push ${destination} (${started.id})`,
+    PushStep: ({ step }) => `RECORD ${step} (${started.id})`
+  })
+
+/**
+ * The one line a run prints when it ends: its time on the clock, the CPU of its tree, the most memory the tree held
+ * and in how many processes, and the least memory the host had available; what was not measured is said with why.
+ *
+ * **Details**
+ *
+ * A run that passed reads, for instance, "Recorded mi4x-1a2b: 5m 21s, 1,840 s of CPU, at most 9.4 GiB private (14.1
+ * GiB resident) in 63 processes; the host had 61.2 GiB available at least. bun run beep check history lists it."
+ *
+ * @category getters
+ */
+export const runSentence = (run: {
+  readonly started: CheckRecordLine.Started
+  readonly ended: CheckRecordLine.Ended
+}): string => {
+  const { started, ended } = run
+  const cpu = CpuUsage.match(ended.cpu, {
+    Measured: ({ time }) => `${secondsText(time)} of CPU`,
+    NotMeasured: ({ reason }) => `CPU not measured (${reason})`
+  })
+  const memory = MemoryUsage.match(ended.memory, {
+    Measured: ({ peakAnon, peakResident, processesMost }) =>
+      `at most ${sizeText(peakAnon)} private (${sizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`,
+    NotMeasured: ({ reason }) => `memory not measured (${reason})`
+  })
+  const host = O.match(ended.host, {
+    onNone: () => "",
+    onSome: (span) => `; the host had ${sizeText(span.leastAvailable)} available at least`
+  })
+  const outcome = RunOutcome.match(ended.outcome, {
+    Passed: () => "",
+    Failed: ({ code }) => `, failed with exit ${code}`,
+    Stopped: () => ", stopped",
+    Interrupted: () => ", interrupted"
+  })
+  return `${sentenceHead(started)}: ${wallText({ from: started.at, to: ended.at })}${outcome}, ${cpu}, ${memory}${host}. bun run beep check history lists it.`
 }
 
 /**
