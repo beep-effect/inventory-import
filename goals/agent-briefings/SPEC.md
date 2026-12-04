@@ -2,7 +2,7 @@
 type: Goal
 title: "agent-briefings"
 description: "An MCP server on the agent's machine that serves prebuilt briefings and read-only SQL over the rebuilt tables, a record of which briefings a session read, and a command that exports one session into a viewer started when wanted."
-status: active
+status: done
 from: explorations/agent-metrics
 ---
 
@@ -71,6 +71,8 @@ its own session. A sign-in service, a consent screen and a viewer that stays up 
       after the command ends.
 - [x] Step 5: `.mcp.json` and each other harness configuration in the repository that takes an MCP server (such
       as `.codex/config.toml`) start the server, and a session of each lists its tools.
+
+[Closure evidence](history/2026-12-04-closure.md) records the landed commits and scope of verification.
 
 ## Open, Benjamin's
 
