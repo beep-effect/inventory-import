@@ -46,6 +46,7 @@ import {
   reverseSortKey,
   setDays,
   setFacet,
+  tickedChoice,
   setJoin,
   setOrderBy,
   setRange,
@@ -400,6 +401,23 @@ describe("the quick facets", () => {
       "Or"
     ])
     expect(conditionsOf(setFacet(changed, category, FacetChoice.make({ values: [], blank: false })))).toEqual([underFiveHundred, lotTracked])
+  })
+
+  // The keys the quick filter's list gives back after a tick: each value listed and ticked, "Not set" by its own key.
+  it("keeps a chosen value the list does not show when another is ticked, and drops only the one unticked", () => {
+    const chosen = FacetChoice.make({ values: ["Supplies", "Packaging"], blank: false })
+    // Packaging is held by no row now, so the list shows only Supplies and Components; the person ticks Components.
+    expect(tickedChoice(chosen, ["Supplies", "Components"], ["Supplies", "Packaging", "Components"], "\u0000")).toEqual(
+      FacetChoice.make({ values: ["Supplies", "Packaging", "Components"], blank: false })
+    )
+    // The list not read yet: ticking "Not set" keeps both values chosen.
+    expect(tickedChoice(chosen, [], ["Supplies", "Packaging", "\u0000"], "\u0000")).toEqual(
+      FacetChoice.make({ values: ["Supplies", "Packaging"], blank: true })
+    )
+    // Unticking Supplies drops it alone.
+    expect(tickedChoice(chosen, ["Supplies", "Components"], ["Packaging"], "\u0000")).toEqual(
+      FacetChoice.make({ values: ["Packaging"], blank: false })
+    )
   })
 
   it("leaves a condition on the property it did not write alone, and does not read it as ticked", () => {

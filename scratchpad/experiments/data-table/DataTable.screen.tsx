@@ -75,7 +75,7 @@ import { TodaysTable } from "./reference/TodaysTable.component.tsx"
 import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import { Facet, FacetChoice } from "./table/Facet.ts"
+import { Facet } from "./table/Facet.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { withFormat } from "./table/FormatChoice.rules.ts"
 import type { GroupPath } from "./table/Group.ts"
@@ -90,6 +90,7 @@ import {
   setFacet,
   setSearch,
   sortFirst,
+  tickedChoice,
   withOrderShown
 } from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
@@ -197,17 +198,18 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
       })
     : ordered
   const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
+  // A value chosen that the list does not show stays chosen: only the one unticked goes (`tickedChoice`).
   const onChange = (keys: ReadonlyArray<string>) =>
     setQuery(
       setFacet(
         query,
         props.property,
-        FacetChoice.make({
-          values: A.filterMap(values, (entry) =>
-            A.contains(keys, String(entry.value)) ? Result.succeed(entry.value) : Result.failVoid
-          ),
-          blank: A.contains(keys, notSetKey)
-        })
+        tickedChoice(
+          chosen,
+          A.map(values, (entry) => entry.value),
+          keys,
+          notSetKey
+        )
       )
     )
   return (

@@ -391,6 +391,33 @@ export const facetChosen: {
 )
 
 /**
+ * What a quick facet has ticked after a tick in its list, given the keys the list gives back (each value by its text,
+ * "Not set" by `notSetKey`): every value chosen or listed whose key is still ticked, the chosen ones first. A value
+ * chosen that the list does not show (held by no row now, past the list's length, or the list not read yet) stays
+ * chosen until it is unticked; only the value unticked goes.
+ *
+ * @category rules
+ */
+export const tickedChoice: {
+  (
+    listed: ReadonlyArray<ScalarValue>,
+    keys: ReadonlyArray<string>,
+    notSetKey: string
+  ): (chosen: FacetChoice) => FacetChoice
+  (chosen: FacetChoice, listed: ReadonlyArray<ScalarValue>, keys: ReadonlyArray<string>, notSetKey: string): FacetChoice
+} = dual(
+  4,
+  (chosen: FacetChoice, listed: ReadonlyArray<ScalarValue>, keys: ReadonlyArray<string>, notSetKey: string): FacetChoice =>
+    FacetChoice.make({
+      values: A.filter(
+        A.dedupeWith(A.appendAll(chosen.values, listed), (one, other) => String(one) === String(other)),
+        (value) => A.contains(keys, String(value))
+      ),
+      blank: A.contains(keys, notSetKey)
+    })
+)
+
+/**
  * The condition a quick facet writes for a choice: the values ticked as an `In`, "Not set" as an `IsNull`, both as an
  * `Or` of the two; none when nothing is ticked.
  *
