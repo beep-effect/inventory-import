@@ -34,7 +34,7 @@ a release Benjamin cuts, after his count in step 11.
 
 ## Benjamin's steps
 
-- Step 11: done. He approved the one export on 2026-12-04; no rule had a row against it, so no question was left.
+- Step 11: approve the one read-only export of production's database, and answer each rule that has rows against it.
 - Step 5: send the upstream note to beep-effect, if he wants it sent.
 - Every release that carries a migration of step 12.
 
@@ -56,5 +56,5 @@ a release Benjamin cuts, after his count in step 11.
 - **The bundle sizes** for `better-auth/minimal` were measured by one explorer and not re-measured.
 - **That `PRAGMA foreign_keys=OFF` does nothing inside D1's migration batch** was reproduced on SQLite inside a
   transaction, not on D1.
-- **Production's rows.** Counted on 2026-12-04 (steps 10 and 11): no rule has a row against it on staging or
-  production.
+- **Production's rows.** Staging was counted on 2026-12-04 (step 10: no rule has a row against it); production is
+  step 11's.
