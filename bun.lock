@@ -702,6 +702,11 @@
     "packages/foundation/testing/test-throw": {
       "name": "@beep/test-throw",
       "version": "0.0.0",
+      "devDependencies": {
+        "@types/node": "catalog:",
+        "effect": "catalog:",
+        "vitest": "catalog:",
+      },
     },
     "packages/foundation/typing/unsafe-assert": {
       "name": "@beep/unsafe-assert",
