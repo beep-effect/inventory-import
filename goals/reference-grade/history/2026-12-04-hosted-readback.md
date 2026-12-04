@@ -179,5 +179,8 @@ belong to this trial branch.
 The agent reported using `bun run beep create-package warehouse-bin --family context --layer contract`.
 The commit contains the new `@inventory/warehouse-bin-contract` package, its generated workspace registration,
 and the context's entry in the architecture guide. The draft reports one passing package test and 695 passing
-changed-scope tasks on the worker. The hosted verdict and the agent's full receipt were pending when the draft
-was read.
+changed-scope tasks on the worker. GitHub reported this head as conflicting against
+`ea0d37bdaaf9986bb25890eef98dfcf1d0343fa0`, with no merge commit and no checks scheduled. The three-way diff
+isolated the conflict to the end of the root `tsconfig.json` references. [#1041](https://github.com/beep-effect/inventory-import/pull/1041)
+added the `test-throw` project at the same position where the trial added `warehouse-bin`. This was observed
+outside the trial session. The agent's own receipt remained pending.
