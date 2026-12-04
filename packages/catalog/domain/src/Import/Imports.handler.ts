@@ -421,7 +421,8 @@ export const importsEndpoints = Effect.gen(function* () {
         Effect.flatMap((written) => {
           if (!written)
             return Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
-          const line = Effect.logInfo(activityActionWord(failedAction[failure.kind]))
+          const message: string = activityActionWord(failedAction[failure.kind])
+          const line = Effect.logInfo(message)
           return O.match(reference, {
             onNone: () => line,
             onSome: (id) => line.pipe(Effect.annotateLogs("reference", id))

@@ -64,6 +64,7 @@ schema `effect/Schema` ships, never kept as the string or number it arrived as.
 | a decimal amount | `S.BigDecimalFromString` |
 | bytes in text | `S.Uint8ArrayFromBase64`, `S.Uint8ArrayFromBase64Url`, `S.Uint8ArrayFromHex`; text in text: `S.StringFromBase64`, `S.StringFromBase64Url`, `S.StringFromHex`, `S.StringFromUriComponent` |
 | a secret | `S.Redacted`, `S.RedactedFromValue` (settings: `Config.Redacted`) |
+| an email | the boundary’s named schema over `Email` from `@beep/schema/Email` |
 | a URL, query parameters | `S.URLFromString`, `S.URL`, `S.UrlParams`, `S.URLSearchParams` |
 | JSON | `S.fromJsonString(schema)`, `S.Json`, `S.JsonObject`, `S.JsonArray` |
 | a version | `S.SemVerFromString`, `S.SemVerRangeFromString` |

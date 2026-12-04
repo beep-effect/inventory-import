@@ -212,6 +212,7 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
       "app.storage.during": string(attributes["app.storage.during"]),
       "app.not_signed_in.cause": string(attributes["app.not_signed_in.cause"])
     })
+    const message: string = refusedLine(shortName(error.name), requestOf(fiber.context))
     const line = Cause.hasDies(cause)
       ? cause.pipe(
           Cause.pretty,
@@ -219,7 +220,7 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
           // The reference the person was shown (`RequestReference`): with it a report finds this line.
           logAnnotations({ ...details, ...referenceOf(fiber.context), "error.kind": "defect" })
         )
-      : Effect.logWithLevel(severity)(refusedLine(shortName(error.name), requestOf(fiber.context))).pipe(
+      : Effect.logWithLevel(severity)(message).pipe(
           logAnnotations({ ...details, "error.kind": "failure", "error.type": error.name }),
           // Counted as it is said, by the same short name the line carries.
           Effect.andThen(Meter.put(refusals, { "error.type": shortName(error.name) }, 1))

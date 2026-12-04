@@ -32,6 +32,17 @@ const unbounded = Effect.logWarning("Refused", Report.make({ reason: "synthetic"
     ).toEqual([1, 2, 6])
   })
 
+  it("requires a string as the log message", () => {
+    expect(
+      findings(logPayloadsSpec)(`const refused = (failure: unknown) => Effect.logWarning(failure)
+const whole = { private: "synthetic" }
+Effect.logWarning(whole)
+const said = "Refused"
+Effect.logWarning(said)
+const report = (message: string) => Effect.logError(message)`)
+    ).toEqual([1, 3])
+  })
+
   it("refuses unregistered and unresolved annotation keys", () => {
     expect(
       findings(logKeysSpec)(`Effect.annotateLogs("error.type", "ReadFailed")

@@ -18,7 +18,8 @@ import { entriesToSend, tabQueue, waitingAtOf } from "@inventory/catalog-web/Dra
 import { pendingReviewActs, screenParts } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
 import { storedFromText, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import { uploadInProgress } from "@inventory/catalog-web/Upload/UploadProgress.atoms"
-import { dropFile, savedFileKeys } from "@inventory/review/SavedProgress/SavedFile.browser"
+import { retireProgressWrites } from "@inventory/review/SavedProgress/ProgressWrites.browser"
+import { eraseSignedOutFile, savedFileKeys } from "@inventory/review/SavedProgress/SavedFile.browser"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
@@ -102,11 +103,13 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
 
 /** Erases this member's own progress from local storage and IndexedDB. */
 export const forgetSignOutProgress = Effect.fnUntraced(function* (session: SessionView): Effect.fn.Return<void> {
+  const retired = yield* Effect.sync(retireProgressWrites)
+  if (O.isNone(retired)) yield* Effect.logWarning("The browser could not retire saved progress in other tabs")
   const scopes = scopesOf(session)
   yield* Effect.forEach(
     scopes,
     (scope) =>
-      dropFile({ ...scope, screen: "upload" }).pipe(
+      eraseSignedOutFile({ ...scope, screen: "upload" }).pipe(
         Effect.catchTag("FileNotKept", () => Effect.logWarning("The browser could not erase a kept upload"))
       ),
     { concurrency: 1, discard: true }

@@ -12,6 +12,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -20,14 +21,18 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Terminal from "effect/Terminal"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Neon from "@alchemy.run/neon"
 import * as Alchemy from "alchemy"
-import { formatPlanLines } from "alchemy/Cli/LoggingCli"
+import { formatPlanLines, LoggingCli } from "alchemy/Cli/LoggingCli"
 import * as Output from "alchemy/Output"
 import * as Plan from "alchemy/Plan"
+import type { ProviderService } from "alchemy/Provider"
+import { Cli } from "alchemy/Report"
 import type { State } from "alchemy/State"
 
 import { github } from "@beep/infra/GitHub"
@@ -57,7 +62,9 @@ const randomProvider = Context.Service<Alchemy.Provider<Alchemy.Random>, { reado
   Alchemy.Random.Type
 )
 
-const workerProvider = Alchemy.Provider(Cloudflare.Worker.Type)
+const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, ProviderService>()(
+  Cloudflare.Worker.Type
+)
 
 const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: Readonly<Record<string, string>> }) =>
   Layer.mergeAll(
@@ -77,6 +84,7 @@ const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env
     Layer.succeed(GitHub.Providers, collections),
     Layer.mock(randomProvider, { Type: Alchemy.Random.Type }),
     Layer.mock(workerProvider, {}),
+    TestConsole.layer,
     Path.layer,
     ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
     Alchemy.inMemoryState()
@@ -664,11 +672,15 @@ layer(
   )
 
   it.effect(
-    "the plain Alchemy plan shows the resource and hides the preview's allowed email",
+    "the plain plan omits the allowlist and the apply renderer shows the provider's failure text",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
-      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State | Effect.Services<typeof workerProvider>
+      | Effect.Services<typeof inventoryForStage>
+      | Alchemy.Stack
+      | State
+      | Effect.Services<typeof workerProvider>
+      | TestConsole.TestConsole
     > {
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
@@ -696,6 +708,30 @@ layer(
       expect(plain).toContain("Website")
       expect(plain).not.toContain("@example.test")
       expect(detailed).toContain("ben@example.test")
+      const renderer = LoggingCli.pipe(
+        Layer.provide(
+          Layer.mergeAll(Path.layer, Layer.mock(FileSystem.FileSystem, {}), Layer.mock(Terminal.Terminal, {}))
+        )
+      )
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const context = yield* Layer.build(renderer)
+          const cli = Context.get(context, Cli)
+          const session = yield* cli.startApplySession(plan)
+          yield* session.emit({
+            type: "apply.resource.status",
+            id: "Website",
+            fqn: website.FQN,
+            resourceType: website.Type,
+            status: "fail",
+            message: "Access rejected ben@example.test"
+          })
+          yield* session.done("failure")
+        })
+      )
+      const applyOutput = A.join(yield* TestConsole.logLines, "\n")
+      expect(applyOutput).toContain("Access rejected ben@example.test")
+      expect(applyOutput).toContain("1 failed")
     })
   )
 })

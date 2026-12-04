@@ -129,6 +129,26 @@ const declaredError =
     )
   }
 
+/** A string literal or template, or a named message with a string declaration in this file. */
+const textMessage = (tree: ReadonlyArray<Node>, argument: Node): boolean => {
+  const message = bare(argument)
+  if (!isNode(message)) return false
+  if (message.type === "TemplateLiteral" || O.isSome(stringValueOf(message))) return true
+  if (message.type !== "Identifier") return false
+  const name = nameOf(message)
+  return A.some(tree, (node) => {
+    if (node.start >= message.start) return false
+    if (node.type === "VariableDeclarator" && isNamed(node["id"], [name])) {
+      const initializer = bare(node["init"])
+      return isNode(initializer) && (initializer.type === "TemplateLiteral" || O.isSome(stringValueOf(initializer)))
+    }
+    if (!isNamed(node, [name])) return false
+    const annotation = node["typeAnnotation"]
+    const type = isNode(annotation) ? annotation["typeAnnotation"] : undefined
+    return isNode(type) && typeIs(type, ["TSStringKeyword"])
+  })
+}
+
 const payloadOffsets = (tree: ReadonlyArray<Node>): ReadonlyArray<number> => {
   const calls = A.filter(tree, needsLogMessage)
   if (A.isReadonlyArrayEmpty(calls)) return []
@@ -136,17 +156,14 @@ const payloadOffsets = (tree: ReadonlyArray<Node>): ReadonlyArray<number> => {
   return A.flatMap(calls, (node) => {
     const args = nodes(node["arguments"])
     const spread = A.some(args, (argument) => argument.type === "SpreadElement")
-    const objectMessage = O.exists(A.head(args), (argument) => {
-      const message = bare(argument)
-      return isNode(message) && (message.type === "ObjectExpression" || message.type === "ArrayExpression")
-    })
+    const needsMessage = !O.exists(A.head(args), (argument) => textMessage(tree, argument))
     const unsafe = A.some(
       A.drop(args, 1),
       (argument) =>
         !A.some(causes, ({ name, scope }) => isNamed(bare(argument), [name]) && inside(scope)(node)) &&
         !declaredError(tree)(argument)
     )
-    return spread || objectMessage || unsafe ? A.of(node.start) : []
+    return spread || needsMessage || unsafe ? A.of(node.start) : []
   })
 }
 

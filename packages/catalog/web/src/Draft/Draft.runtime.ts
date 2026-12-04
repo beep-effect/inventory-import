@@ -39,6 +39,7 @@ import { member } from "@inventory/client/Member.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
@@ -168,6 +169,8 @@ interface Entry {
 /** What a tab claims before taking an entry up: a lock named for that entry, so only one tab ever takes it. */
 const claimOf = (entry: Entry): string => `inventory-kept:${entry.key}`
 
+const draftStorage = progressStorage(sharedStorage)
+
 /**
  * Reads one entry from the browser's storage as it is now, erases it there at once, and hands it over: inside the
  * claim, so another tab that claims it next finds it gone (the atom's own write could land after the claim ends).
@@ -177,7 +180,7 @@ const takeEntry: {
   (key: string, take: (stored: StoredWaiting) => void): (registry: AtomRegistry.AtomRegistry) => void
 } = dual(3, (registry: AtomRegistry.AtomRegistry, key: string, take: (stored: StoredWaiting) => void): void => {
   // Read and erased as one: where the browser refuses either, it is not taken.
-  const text = sharedStorage.attempt((storage) => {
+  const text = draftStorage.attempt((storage) => {
     const found = storageText(key)(storage)
     storage.removeItem(key)
     return found

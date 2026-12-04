@@ -51,6 +51,7 @@ import type { HistoryPress } from "@inventory/review/Draft/values/HistoryStep.va
 import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
@@ -111,6 +112,7 @@ type Queue = ReadonlyArray<ReviewActEntry>
 /** An entry the model refused: held for a choice, or not saved. */
 const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved])
 const empty: Queue = []
+const queueStorage = progressStorage(sharedStorage)
 const activeRunsOf = perKey((_key: string) => Atom.make(0).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
 
@@ -388,7 +390,7 @@ const keep = Effect.fnUntraced(function* ({
   readonly queue: Queue
   readonly registry: Registry
 }): Effect.fn.Return<void, ReviewQueueNotKept | S.SchemaError> {
-  if (!(yield* saveReviewQueue({ key, queue: O.some(queue), storage: sharedStorage }))) {
+  if (!(yield* saveReviewQueue({ key, queue: O.some(queue), storage: queueStorage }))) {
     return yield* ReviewQueueNotKept.make({})
   }
   remember({ registry, key, queue })
@@ -414,13 +416,13 @@ const takeUp = Effect.fnUntraced(function* ({
   const available = browserLocks()
   if (O.isNone(available)) return
   const locks = available.value
-  for (const other of otherReviewQueues({ key, tab, storage: sharedStorage })) {
+  for (const other of otherReviewQueues({ key, tab, storage: queueStorage })) {
     yield* Effect.gen(function* () {
       // A tab reloading under the old id waits for this lock before it opens its own queue.
       if (!(yield* holdLock({ locks, name: takingOf(other.tab), options: { ifAvailable: true } }))) return
       const held = yield* heldLocks(locks)
       if (A.contains(held, lockOf(other.tab)) || !stillHere()) return
-      const found = yield* restoreReviewQueue({ key: other.key, storage: sharedStorage })
+      const found = yield* restoreReviewQueue({ key: other.key, storage: queueStorage })
       if (O.isNone(found)) return
       const own = queueIn({ registry, key })
       const adopted = A.filter(
@@ -429,7 +431,7 @@ const takeUp = Effect.fnUntraced(function* ({
       )
       // Save the command ids here first. If erasing the old entry fails, replaying either copy uses the same ids.
       yield* keep({ key, registry, queue: A.appendAll(own, adopted) })
-      sharedStorage.remove(other.key)
+      queueStorage.remove(other.key)
     }).pipe(
       Effect.scoped,
       Effect.catchTag("LockRefused", () => Effect.void)
@@ -492,7 +494,7 @@ const runQueue = apiRuntime.fn<Input>()(
       yield* lock.withPermit(
         Effect.gen(function* () {
           if (O.isSome(registry.get(tabQueue(key)))) return
-          const stored = yield* restoreReviewQueue({ key, storage: sharedStorage })
+          const stored = yield* restoreReviewQueue({ key, storage: queueStorage })
           remember({ registry, key, queue: O.match(stored, { onNone: () => empty, onSome: resumeActs }) })
           yield* takeUp({ key, tab: input.tab, registry, stillHere })
         })
@@ -614,7 +616,7 @@ const runQueue = apiRuntime.fn<Input>()(
       while (stillHere()) {
         const next = yield* lock.withPermit(
           Effect.gen(function* () {
-            const next = yield* claimReviewAct({ key, queue: queueIn({ registry, key }), storage: sharedStorage })
+            const next = yield* claimReviewAct({ key, queue: queueIn({ registry, key }), storage: queueStorage })
             O.map(next, ({ queue }) => registry.set(tabQueue(key), O.some(queue)))
             return next
           })
