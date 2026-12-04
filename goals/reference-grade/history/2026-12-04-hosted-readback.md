@@ -186,6 +186,9 @@ fetch destination and the agent reported that this command created `origin/main`
 still met Git's HTTPS username failure and the older PR command's missing-body error. It recovered with the
 one-shot credential helper and by writing the body file. The hosted verdict was pending on
 [run 47340236628](https://github.com/beep-effect/inventory-import/actions/runs/47340236628).
+[PR #1082](https://github.com/beep-effect/inventory-import/pull/1082) puts the credential helper in the first-push
+instructions and links it from the reference clone instructions. The next fresh reruns wait for a promoted
+reference containing this note and the missing-body diagnostic from #1080.
 
 ### Context-package trial
 
