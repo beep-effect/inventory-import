@@ -18,6 +18,9 @@ git clone -b reference https://github.com/beep-effect/inventory-import.git
 git fetch origin reference   # in a clone you have, to bring it up to date
 ```
 
+If you make a feature branch from this checkout and open a pull request, follow the
+[first-push instructions for a fresh HTTPS clone](publication.md#first-push-from-a-fresh-https-clone).
+
 ## What moves it
 
 After a push run of `main` passes, `.github/workflows/reference.yml` runs `bun run beep ci reference
