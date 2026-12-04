@@ -9,9 +9,9 @@
  * @category models
  * @since 0.0.0
  */
-export * from "./ValueFormat.model.ts";
+export * from "./ValueFormat.model.ts"
 /**
  * @category models
  * @since 0.0.0
  */
-export * from "./ValueFormat.values.ts";
+export * from "./ValueFormat.values.ts"

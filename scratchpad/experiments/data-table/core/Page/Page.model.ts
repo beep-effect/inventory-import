@@ -1,22 +1,16 @@
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+
 /**
  * Cursor pagination: the request a caller sends and the page of results that comes back.
- *
- * **Details**
- *
- * List endpoints of the platform page the same way. The caller asks for up to
- * {@link PageSize} items, the response carries the items plus a
- * {@link PageToken} when more exist, and the caller echoes that token to get
- * the next page. A page with no token is the last one.
  *
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages";
-import * as Effect from "effect/Effect";
-import { dual } from "effect/Function";
-import * as S from "effect/Schema";
+import { $ScratchpadId } from "@beep/identity/packages"
 
-const $I = $ScratchpadId.create("osdk/Page/Page.model");
+const $I = $ScratchpadId.create("experiments/data-table/core/Page/Page.model")
 
 // -----------------------------------------------------------------------------
 // Cursor and counters
@@ -35,7 +29,7 @@ const $I = $ScratchpadId.create("osdk/Page/Page.model");
  *
  * ```ts import.meta.vitest name="Brand a page token"
  * import * as S from "effect/Schema"
- * import { PageToken } from "@beep/scratchpad/osdk/src/Page/index"
+ * import { PageToken } from "./index.ts"
  *
  * const isToken = S.is(PageToken)
  * const verdicts = [isToken(PageToken.make("v1.000000000000000a")), isToken("")]
@@ -48,9 +42,9 @@ const $I = $ScratchpadId.create("osdk/Page/Page.model");
 export const PageToken = S.NonEmptyString.pipe(
   S.brand("PageToken"),
   $I.annoteSchema("PageToken", {
-    description: "Opaque cursor naming where the next page starts, issued by the previous response.",
+    description: "Opaque cursor naming where the next page starts, issued by the previous response."
   })
-);
+)
 
 /**
  * Runtime type of {@link PageToken}.
@@ -58,7 +52,7 @@ export const PageToken = S.NonEmptyString.pipe(
  * @category identifiers
  * @since 0.0.0
  */
-export type PageToken = typeof PageToken.Type;
+export type PageToken = typeof PageToken.Type
 
 /**
  * Companion namespace for {@link PageToken}.
@@ -68,12 +62,12 @@ export type PageToken = typeof PageToken.Type;
  */
 export declare namespace PageToken {
   /**
-   * Encoded (wire) form of {@link PageToken}: the same text, unbranded.
+   * Encoded form of {@link PageToken}.
    *
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PageToken.Encoded;
+  export type Encoded = typeof PageToken.Encoded
 }
 
 /**
@@ -88,7 +82,7 @@ export declare namespace PageToken {
  *
  * ```ts import.meta.vitest name="Reject an empty page size"
  * import * as S from "effect/Schema"
- * import { PageSize } from "@beep/scratchpad/osdk/src/Page/index"
+ * import { PageSize } from "./index.ts"
  *
  * const isPageSize = S.is(PageSize)
  * const verdicts = [isPageSize(100), isPageSize(0), isPageSize(2.5)]
@@ -105,14 +99,14 @@ export const PageSize = S.Int.check(
     $I.annote("PageSizeCheck", {
       title: "Page Size",
       description: "A page size of at least one item.",
-      message: "Expected a page size of at least one item",
+      message: "Expected a page size of at least one item"
     })
   )
 ).pipe(
   $I.annoteSchema("PageSize", {
-    description: "Largest number of items a caller is willing to receive in one page.",
+    description: "Largest number of items a caller is willing to receive in one page."
   })
-);
+)
 
 /**
  * Runtime type of {@link PageSize}.
@@ -120,7 +114,7 @@ export const PageSize = S.Int.check(
  * @category models
  * @since 0.0.0
  */
-export type PageSize = typeof PageSize.Type;
+export type PageSize = typeof PageSize.Type
 
 /**
  * Companion namespace for {@link PageSize}.
@@ -130,12 +124,12 @@ export type PageSize = typeof PageSize.Type;
  */
 export declare namespace PageSize {
   /**
-   * Encoded (wire) form of {@link PageSize}.
+   * Encoded form of {@link PageSize}.
    *
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof PageSize.Encoded;
+  export type Encoded = typeof PageSize.Encoded
 }
 
 /**
@@ -152,7 +146,7 @@ export declare namespace PageSize {
  * ```ts import.meta.vitest name="Decode a total count"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { TotalCount } from "@beep/scratchpad/osdk/src/Page/index"
+ * import { TotalCount } from "./index.ts"
  *
  * const count = await Effect.runPromise(S.decodeEffect(TotalCount)("9007199254740993"))
  * const wire = await Effect.runPromise(S.encodeEffect(TotalCount)(count))
@@ -165,7 +159,7 @@ export declare namespace PageSize {
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { TotalCount } from "@beep/scratchpad/osdk/src/Page/index"
+ * import { TotalCount } from "./index.ts"
  *
  * const decode = S.decodeOption(TotalCount)
  * const accepted = A.map(["0", "42", "-1", "1.5", "many"], (wire) => O.isSome(decode(wire)))
@@ -182,14 +176,14 @@ export const TotalCount = S.BigIntFromString.check(
     $I.annote("TotalCountCheck", {
       title: "Total Count",
       description: "A count of items that is zero or more.",
-      message: "Expected a total count of zero or more",
+      message: "Expected a total count of zero or more"
     })
   )
 ).pipe(
   $I.annoteSchema("TotalCount", {
-    description: "Number of items across every page of a listing, carried on the wire as a decimal string.",
+    description: "Number of items across every page of a listing, carried on the wire as a decimal string."
   })
-);
+)
 
 /**
  * Runtime type of {@link TotalCount}.
@@ -197,7 +191,7 @@ export const TotalCount = S.BigIntFromString.check(
  * @category codecs
  * @since 0.0.0
  */
-export type TotalCount = typeof TotalCount.Type;
+export type TotalCount = typeof TotalCount.Type
 
 /**
  * Companion namespace for {@link TotalCount}.
@@ -207,12 +201,12 @@ export type TotalCount = typeof TotalCount.Type;
  */
 export declare namespace TotalCount {
   /**
-   * Encoded (wire) form of {@link TotalCount}: the value as the platform carries it.
+   * Encoded form of {@link TotalCount}.
    *
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof TotalCount.Encoded;
+  export type Encoded = typeof TotalCount.Encoded
 }
 
 // -----------------------------------------------------------------------------
@@ -235,7 +229,7 @@ export declare namespace TotalCount {
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { PageRequest } from "@beep/scratchpad/osdk/src/Page/index"
+ * import { PageRequest } from "./index.ts"
  *
  * const first = PageRequest.make({ pageSize: O.some(50) })
  * const wire = await Effect.runPromise(S.encodeEffect(PageRequest)(first))
@@ -254,10 +248,10 @@ export class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique 
     pageToken: S.OptionFromOptionalKey(PageToken).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Cursor from the previous response, absent on the first request." })
-    ),
+    )
   }).pipe(
     $I.annoteSchema("PageRequest", {
-      description: "Paging arguments a caller sends with a list request.",
+      description: "Paging arguments a caller sends with a list request."
     })
   )
 ) {}
@@ -270,14 +264,14 @@ export class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique 
  */
 export declare namespace PageRequest {
   /**
-   * Encoded (wire) form of {@link PageRequest}.
+   * Encoded form of {@link PageRequest}.
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly pageSize?: PageSize.Encoded;
-    readonly pageToken?: PageToken.Encoded;
+    readonly pageSize?: PageSize.Encoded
+    readonly pageToken?: PageToken.Encoded
   }
 }
 
@@ -286,7 +280,7 @@ export declare namespace PageRequest {
 // -----------------------------------------------------------------------------
 
 const pageImpl = <const Identifier extends string, Item extends S.Constraint>(identifier: Identifier, item: Item) => {
-  const schemaIdentifier: string = identifier;
+  const schemaIdentifier: string = identifier
   return S.Struct({
     data: S.Array(item).annotateKey({ description: "Items of this page, in the order the endpoint returned them." }),
     nextPageToken: S.OptionFromOptionalKey(PageToken).pipe(
@@ -296,13 +290,13 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(id
     totalCount: S.OptionFromOptionalKey(TotalCount).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Number of items across every page, when the endpoint reports it." })
-    ),
+    )
   }).pipe(
     $I.annoteSchema(schemaIdentifier, {
-      description: "One page of a listing: its items, the cursor of the next page and the overall count.",
+      description: "One page of a listing: its items, the cursor of the next page and the overall count."
     })
-  );
-};
+  )
+}
 
 /**
  * Builds the schema of one page of a listing whose items are decoded by `item`.
@@ -329,7 +323,7 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(id
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { Page } from "@beep/scratchpad/osdk/src/Page/index"
+ * import { Page } from "./index.ts"
  *
  * const NamePage = Page("NamePage", S.NonEmptyString)
  * const page = await Effect.runPromise(
@@ -345,7 +339,7 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(id
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { Page } from "@beep/scratchpad/osdk/src/Page/index"
+ * import { Page } from "./index.ts"
  *
  * const pageOfNames = Page(S.NonEmptyString)
  * const NamePage = pageOfNames("NamePage")
@@ -365,9 +359,9 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(id
 export const Page: {
   <Item extends S.Constraint>(
     item: Item
-  ): <const Identifier extends string>(identifier: Identifier) => ReturnType<typeof pageImpl<Identifier, Item>>;
+  ): <const Identifier extends string>(identifier: Identifier) => ReturnType<typeof pageImpl<Identifier, Item>>
   <const Identifier extends string, Item extends S.Constraint>(
     identifier: Identifier,
     item: Item
-  ): ReturnType<typeof pageImpl<Identifier, Item>>;
-} = dual(2, pageImpl);
+  ): ReturnType<typeof pageImpl<Identifier, Item>>
+} = dual(2, pageImpl)

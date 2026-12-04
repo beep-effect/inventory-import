@@ -9,14 +9,14 @@
  * @category constructors
  * @since 0.0.0
  */
-export * from "./Filter.behavior.ts";
+export * from "./Filter.behavior.ts"
 /**
  * @category models
  * @since 0.0.0
  */
-export * from "./Filter.model.ts";
+export * from "./Filter.model.ts"
 /**
  * @category policies
  * @since 0.0.0
  */
-export * from "./Filter.policy.ts";
+export * from "./Filter.policy.ts"

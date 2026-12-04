@@ -9,9 +9,9 @@
  * @category projections
  * @since 0.0.0
  */
-export * from "./ValueType.behavior.ts";
+export * from "./ValueType.behavior.ts"
 /**
  * @category models
  * @since 0.0.0
  */
-export * from "./ValueType.model.ts";
+export * from "./ValueType.model.ts"

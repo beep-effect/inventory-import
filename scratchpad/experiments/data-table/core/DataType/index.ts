@@ -9,9 +9,9 @@
  * @category models
  * @since 0.0.0
  */
-export * from "./DataType.model.ts";
+export * from "./DataType.model.ts"
 /**
  * @category models
  * @since 0.0.0
  */
-export * from "./DataType.values.ts";
+export * from "./DataType.values.ts"

@@ -9,14 +9,14 @@
  * @category constructors
  * @since 0.0.0
  */
-export * from "./Aggregation.behavior.ts";
+export * from "./Aggregation.behavior.ts"
 /**
  * @category models
  * @since 0.0.0
  */
-export * from "./Aggregation.model.ts";
+export * from "./Aggregation.model.ts"
 /**
  * @category policies
  * @since 0.0.0
  */
-export * from "./Aggregation.policy.ts";
+export * from "./Aggregation.policy.ts"

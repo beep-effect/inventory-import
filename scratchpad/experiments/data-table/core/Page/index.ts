@@ -9,4 +9,4 @@
  * @category models
  * @since 0.0.0
  */
-export * from "./Page.model.ts";
+export * from "./Page.model.ts"

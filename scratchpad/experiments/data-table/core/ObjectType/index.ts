@@ -10,9 +10,8 @@
  * @category models
  * @since 0.0.0
  */
-export * from "./ObjectType.model.ts";
+export * from "./ObjectType.model.ts"
 /**
  * @category validation
  * @since 0.0.0
  */
-export * from "./ObjectType.policy.ts";

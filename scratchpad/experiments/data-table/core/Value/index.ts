@@ -10,9 +10,9 @@
  * @category projections
  * @since 0.0.0
  */
-export * from "./Value.behavior.ts";
+export * from "./Value.behavior.ts"
 /**
  * @category codecs
  * @since 0.0.0
  */
-export * from "./Value.model.ts";
+export * from "./Value.model.ts"

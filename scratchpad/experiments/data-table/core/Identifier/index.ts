@@ -9,4 +9,4 @@
  * @category identifiers
  * @since 0.0.0
  */
-export * from "./Identifier.model.ts";
+export * from "./Identifier.model.ts"

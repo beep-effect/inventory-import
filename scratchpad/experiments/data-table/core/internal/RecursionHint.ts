@@ -1,13 +1,14 @@
+import * as S from "effect/Schema"
+
 /**
  * Arbitrary-only size hint for arrays that sit on a recursive schema cycle.
  *
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages";
-import * as S from "effect/Schema";
+import { $ScratchpadId } from "@beep/identity/packages"
 
-const $I = $ScratchpadId.create("osdk/internal/RecursionHint");
+const $I = $ScratchpadId.create("experiments/data-table/core/internal/RecursionHint")
 
 /**
  * Caps derived arbitraries of a recursive child array at two elements without constraining decoding.
@@ -21,7 +22,7 @@ const $I = $ScratchpadId.create("osdk/internal/RecursionHint");
  *
  * ```ts import.meta.vitest name="Bound generation without bounding decoding"
  * import * as S from "effect/Schema"
- * import { RecursiveArraySizeHint } from "@beep/scratchpad/osdk/src/internal/RecursionHint"
+ * import { RecursiveArraySizeHint } from "./RecursionHint.ts"
  *
  * const Children = S.Array(S.String).check(RecursiveArraySizeHint)
  * const acceptsLongArrays = S.is(Children)(["a", "b", "c", "d"])
@@ -36,6 +37,6 @@ export const RecursiveArraySizeHint = S.makeFilter<ReadonlyArray<unknown>>(
   $I.annote("RecursiveArraySizeHint", {
     title: "Recursive array size hint",
     description: "Caps derived arbitrary child arrays at two elements without constraining decoded values.",
-    arbitraryConstraint: { maxLength: 2 },
+    arbitraryConstraint: { maxLength: 2 }
   })
-);
+)

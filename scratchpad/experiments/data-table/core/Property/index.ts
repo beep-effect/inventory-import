@@ -10,14 +10,13 @@
  * @category codecs
  * @since 0.0.0
  */
-export * from "./Property.addressing.ts";
 /**
  * @category projections
  * @since 0.0.0
  */
-export * from "./Property.behavior.ts";
+export * from "./Property.behavior.ts"
 /**
  * @category models
  * @since 0.0.0
  */
-export * from "./Property.model.ts";
+export * from "./Property.model.ts"

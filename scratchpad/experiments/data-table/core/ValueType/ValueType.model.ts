@@ -1,30 +1,20 @@
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 /**
  * Value types: named, versioned, reusable constrained base types that properties reference by API name.
- *
- * **Details**
- *
- * A property that says `valueTypeApiName: "emailAddress"` inherits a base type
- * and a list of constraints that were declared once. OSDK surfaces only the
- * name. The wire carries the whole definition in three parts, and this module
- * keeps them apart: the base type ({@link ValueTypeFieldType}, a recursive union
- * of 18 tags), the constraints ({@link ValueTypeConstraint}, a union of 9 that
- * recurses through its array case) and the record that names and versions the
- * pair ({@link OntologyValueType}).
  *
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages";
-import { LiteralKit } from "@beep/schema/LiteralKit";
-import { MappedLiteralKit } from "@beep/schema/MappedLiteralKit";
-import * as A from "@beep/utils/Array";
+import { $ScratchpadId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as A from "@beep/utils/Array"
+import * as O from "@beep/utils/Option"
 import * as R from "@beep/utils/Record"
-import * as Effect from "effect/Effect";
-import * as O from "@beep/utils/Option";
-import * as S from "effect/Schema";
-import * as Tuple from "effect/Tuple";
+
 import {
-  BinaryType,
   BooleanType,
   ByteType,
   DateType,
@@ -34,22 +24,20 @@ import {
   LongType,
   ShortType,
   StringType,
-  TimestampType,
-  UnsupportedType,
-} from "../DataType/DataType.model.ts";
-import { ValueTypeKind } from "../DataType/DataType.values.ts";
-import { PropertyApiName, ValueTypeApiName, ValueTypeRid } from "../Identifier/Identifier.model.ts";
-import { RecursiveArraySizeHint } from "../internal/RecursionHint.ts";
-import { ScalarValue } from "../Value/Value.model.ts";
+  TimestampType
+} from "../DataType/DataType.model.ts"
+import { ValueTypeKind } from "../DataType/DataType.values.ts"
+import { PropertyApiName, ValueTypeApiName } from "../Identifier/Identifier.model.ts"
+import { ScalarValue } from "../Value/Value.model.ts"
+import { RecursiveArraySizeHint } from "../internal/RecursionHint.ts"
 
+const $I = $ScratchpadId.create("experiments/data-table/core/ValueType/ValueType.model")
 
-const $I = $ScratchpadId.create("osdk/ValueType/ValueType.model");
-
-const suspendedFieldType = S.suspend((): S.Codec<ValueTypeFieldType, ValueTypeFieldType.Encoded> => ValueTypeFieldType);
+const suspendedFieldType = S.suspend((): S.Codec<ValueTypeFieldType, ValueTypeFieldType.Encoded> => ValueTypeFieldType)
 
 const suspendedConstraint = S.suspend(
   (): S.Codec<ValueTypeConstraint, ValueTypeConstraint.Encoded> => ValueTypeConstraint
-);
+)
 
 // -----------------------------------------------------------------------------
 // Names and versions
@@ -58,17 +46,11 @@ const suspendedConstraint = S.suspend(
 /**
  * Name of a field inside a struct base type.
  *
- * **Details**
- *
- * This is the platform's dataset-level field name, which the wire keeps
- * distinct from the ontology's struct field API name. A struct value type and
- * a query struct both use it.
- *
  * **Example** (Brand a struct field name)
  *
  * ```ts import.meta.vitest name="Brand a struct field name"
  * import * as S from "effect/Schema"
- * import { StructFieldName } from "@beep/scratchpad/osdk/src/ValueType/index"
+ * import { StructFieldName } from "./index.ts"
  *
  * const isFieldName = S.is(StructFieldName)
  * const verdicts = [isFieldName("street"), isFieldName("")]
@@ -81,9 +63,9 @@ const suspendedConstraint = S.suspend(
 export const StructFieldName = S.NonEmptyString.pipe(
   S.brand("StructFieldName"),
   $I.annoteSchema("StructFieldName", {
-    description: "Name of a field inside a struct base type, as the platform's dataset layer spells it.",
+    description: "Name of a field inside a struct base type, as the platform's dataset layer spells it."
   })
-);
+)
 
 /**
  * Runtime type of {@link StructFieldName}.
@@ -91,7 +73,7 @@ export const StructFieldName = S.NonEmptyString.pipe(
  * @category identifiers
  * @since 0.0.0
  */
-export type StructFieldName = typeof StructFieldName.Type;
+export type StructFieldName = typeof StructFieldName.Type
 
 /**
  * Companion namespace for {@link StructFieldName}.
@@ -101,12 +83,12 @@ export type StructFieldName = typeof StructFieldName.Type;
  */
 export declare namespace StructFieldName {
   /**
-   * Encoded (wire) form of {@link StructFieldName}: the field name as plain, unbranded text.
+   * Encoded form of {@link StructFieldName}.
    *
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof StructFieldName.Encoded;
+  export type Encoded = typeof StructFieldName.Encoded
 }
 
 /**
@@ -121,7 +103,7 @@ export declare namespace StructFieldName {
  *
  * ```ts import.meta.vitest name="Brand a value type version"
  * import * as S from "effect/Schema"
- * import { ValueTypeVersion } from "@beep/scratchpad/osdk/src/ValueType/index"
+ * import { ValueTypeVersion } from "./index.ts"
  *
  * const isVersion = S.is(ValueTypeVersion)
  * const verdicts = [isVersion("1.0.0"), isVersion("draft"), isVersion("")]
@@ -134,9 +116,9 @@ export declare namespace StructFieldName {
 export const ValueTypeVersion = S.NonEmptyString.pipe(
   S.brand("ValueTypeVersion"),
   $I.annoteSchema("ValueTypeVersion", {
-    description: "Version label of a value type; a semantic version by authoring convention only.",
+    description: "Version label of a value type; a semantic version by authoring convention only."
   })
-);
+)
 
 /**
  * Runtime type of {@link ValueTypeVersion}.
@@ -144,7 +126,7 @@ export const ValueTypeVersion = S.NonEmptyString.pipe(
  * @category identifiers
  * @since 0.0.0
  */
-export type ValueTypeVersion = typeof ValueTypeVersion.Type;
+export type ValueTypeVersion = typeof ValueTypeVersion.Type
 
 /**
  * Companion namespace for {@link ValueTypeVersion}.
@@ -154,67 +136,13 @@ export type ValueTypeVersion = typeof ValueTypeVersion.Type;
  */
 export declare namespace ValueTypeVersion {
   /**
-   * Encoded (wire) form of {@link ValueTypeVersion}: the version label as plain, unbranded text.
+   * Encoded form of {@link ValueTypeVersion}.
    *
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ValueTypeVersion.Encoded;
+  export type Encoded = typeof ValueTypeVersion.Encoded
 }
-
-/**
- * Whether a value type is in normal use or scheduled for removal.
- *
- * **Example** (Decode the wire status into its literal)
- *
- * ```ts import.meta.vitest name="Decode the wire status into its literal"
- * import * as Effect from "effect/Effect"
- * import * as S from "effect/Schema"
- * import { ValueTypeStatus } from "@beep/scratchpad/osdk/src/ValueType/index"
- *
- * const status = await Effect.runPromise(S.decodeUnknownEffect(ValueTypeStatus)("DEPRECATED"))
- * status // => "deprecated"
- * ```
- *
- * @category models
- * @since 0.0.0
- */
-export const ValueTypeStatus = MappedLiteralKit([
-  ["ACTIVE", "active"],
-  ["DEPRECATED", "deprecated"],
-]).pipe(
-  $I.annoteSchema("ValueTypeStatus", {
-    description: "Whether a value type is in normal use or scheduled for removal.",
-  })
-);
-
-/**
- * Runtime type of {@link ValueTypeStatus}.
- *
- * @category models
- * @since 0.0.0
- */
-export type ValueTypeStatus = typeof ValueTypeStatus.Type;
-
-/**
- * Companion namespace for {@link ValueTypeStatus}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace ValueTypeStatus {
-  /**
-   * Encoded (wire) form of {@link ValueTypeStatus}: the platform's upper-case status literal.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export type Encoded = typeof ValueTypeStatus.Encoded;
-}
-
-// -----------------------------------------------------------------------------
-// Base types declared by the value-type universe
-// -----------------------------------------------------------------------------
 
 /**
  * Base type of an arbitrary-precision decimal.
@@ -231,7 +159,7 @@ export declare namespace ValueTypeStatus {
 export class ValueTypeDecimal extends S.Opaque<ValueTypeDecimal, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("decimal") }).pipe(
     $I.annoteSchema("ValueTypeDecimal", {
-      description: "Base type of an arbitrary-precision decimal, with no precision or scale of its own.",
+      description: "Base type of an arbitrary-precision decimal, with no precision or scale of its own."
     })
   )
 ) {}
@@ -244,24 +172,18 @@ export class ValueTypeDecimal extends S.Opaque<ValueTypeDecimal, { readonly bran
  */
 export declare namespace ValueTypeDecimal {
   /**
-   * Encoded (wire) form of {@link ValueTypeDecimal}.
+   * Encoded form of {@link ValueTypeDecimal}.
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "decimal";
+    readonly type: "decimal"
   }
 }
 
 /**
  * Base type of a homogeneous list.
- *
- * **Details**
- *
- * The wire key is `subType`; here it is `elementType`, as in every other
- * universe. The wire leaves the key optional, so an array of unstated elements
- * decodes with no element type.
  *
  * @category models
  * @since 0.0.0
@@ -272,11 +194,8 @@ export class ValueTypeArray extends S.Opaque<ValueTypeArray, { readonly brand: u
     elementType: S.OptionFromOptionalKey(suspendedFieldType).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Base type of every element, when the platform states it." })
-    ),
-  }).pipe(
-    S.encodeKeys({ elementType: "subType" }),
-    $I.annoteSchema("ValueTypeArray", { description: "Base type of a homogeneous list." })
-  )
+    )
+  }).pipe($I.annoteSchema("ValueTypeArray", { description: "Base type of a homogeneous list." }))
 ) {}
 
 /**
@@ -293,62 +212,13 @@ export declare namespace ValueTypeArray {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "array";
-    readonly subType?: ValueTypeFieldType.Encoded;
-  }
-}
-
-/**
- * Base type of a dictionary from keys of one base type to values of another.
- *
- * @category models
- * @since 0.0.0
- */
-export class ValueTypeMap extends S.Opaque<ValueTypeMap, { readonly brand: unique symbol }>()(
-  S.Struct({
-    type: S.tag("map"),
-    keyType: S.OptionFromOptionalKey(suspendedFieldType).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Base type of every key, when the platform states it." })
-    ),
-    valueType: S.OptionFromOptionalKey(suspendedFieldType).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Base type of every value, when the platform states it." })
-    ),
-  }).pipe(
-    $I.annoteSchema("ValueTypeMap", {
-      description: "Base type of a dictionary from keys of one base type to values of another.",
-    })
-  )
-) {}
-
-/**
- * Companion namespace for {@link ValueTypeMap}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace ValueTypeMap {
-  /**
-   * Encoded form of {@link ValueTypeMap}, declared explicitly because the type is recursive.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export interface Encoded {
-    readonly type: "map";
-    readonly keyType?: ValueTypeFieldType.Encoded;
-    readonly valueType?: ValueTypeFieldType.Encoded;
+    readonly type: "array"
+    readonly subType?: ValueTypeFieldType.Encoded
   }
 }
 
 /**
  * One field of a struct base type: a name and the base type of its value.
- *
- * **Gotchas**
- *
- * The wire leaves both keys optional, unlike a query struct field, so a field
- * can arrive without a name or without a type and still decode.
  *
  * @category models
  * @since 0.0.0
@@ -362,10 +232,10 @@ export class ValueTypeStructField extends S.Opaque<ValueTypeStructField, { reado
     fieldType: S.OptionFromOptionalKey(suspendedFieldType).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Base type of the field's value, when the platform states it." })
-    ),
+    )
   }).pipe(
     $I.annoteSchema("ValueTypeStructField", {
-      description: "One field of a struct base type: a name and the base type of its value.",
+      description: "One field of a struct base type: a name and the base type of its value."
     })
   )
 ) {}
@@ -384,8 +254,8 @@ export declare namespace ValueTypeStructField {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly name?: string;
-    readonly fieldType?: ValueTypeFieldType.Encoded;
+    readonly name?: string
+    readonly fieldType?: ValueTypeFieldType.Encoded
   }
 }
 
@@ -400,10 +270,10 @@ export class ValueTypeStruct extends S.Opaque<ValueTypeStruct, { readonly brand:
     type: S.tag("struct"),
     fields: S.Array(ValueTypeStructField)
       .check(RecursiveArraySizeHint)
-      .annotateKey({ description: "Fields of the struct, in declaration order." }),
+      .annotateKey({ description: "Fields of the struct, in declaration order." })
   }).pipe(
     $I.annoteSchema("ValueTypeStruct", {
-      description: "Base type of a record with named, individually typed fields.",
+      description: "Base type of a record with named, individually typed fields."
     })
   )
 ) {}
@@ -422,124 +292,10 @@ export declare namespace ValueTypeStruct {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "struct";
-    readonly fields: ReadonlyArray<ValueTypeStructField.Encoded>;
+    readonly type: "struct"
+    readonly fields: ReadonlyArray<ValueTypeStructField.Encoded>
   }
 }
-
-/**
- * Base type of a value that is exactly one of several base types.
- *
- * @category models
- * @since 0.0.0
- */
-export class ValueTypeUnion extends S.Opaque<ValueTypeUnion, { readonly brand: unique symbol }>()(
-  S.Struct({
-    type: S.tag("union"),
-    memberTypes: S.Array(suspendedFieldType)
-      .check(RecursiveArraySizeHint)
-      .annotateKey({ description: "Base types a value may take, in declaration order." }),
-  }).pipe(
-    $I.annoteSchema("ValueTypeUnion", {
-      description: "Base type of a value that is exactly one of several base types.",
-    })
-  )
-) {}
-
-/**
- * Companion namespace for {@link ValueTypeUnion}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace ValueTypeUnion {
-  /**
-   * Encoded form of {@link ValueTypeUnion}, declared explicitly because the type is recursive.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export interface Encoded {
-    readonly type: "union";
-    readonly memberTypes: ReadonlyArray<ValueTypeFieldType.Encoded>;
-  }
-}
-
-/**
- * Base type of a value that may be absent.
- *
- * @category models
- * @since 0.0.0
- */
-export class ValueTypeOptional extends S.Opaque<ValueTypeOptional, { readonly brand: unique symbol }>()(
-  S.Struct({
-    type: S.tag("optional"),
-    wrappedType: S.OptionFromOptionalKey(suspendedFieldType).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Base type of the value when it is present, when the platform states it." })
-    ),
-  }).pipe($I.annoteSchema("ValueTypeOptional", { description: "Base type of a value that may be absent." }))
-) {}
-
-/**
- * Companion namespace for {@link ValueTypeOptional}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace ValueTypeOptional {
-  /**
-   * Encoded form of {@link ValueTypeOptional}, declared explicitly because the type is recursive.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export interface Encoded {
-    readonly type: "optional";
-    readonly wrappedType?: ValueTypeFieldType.Encoded;
-  }
-}
-
-/**
- * Base type that points at another value type without saying which.
- *
- * **Gotchas**
- *
- * The wire record is empty: it has no field naming the referenced value type,
- * so the target cannot be resolved from this descriptor alone.
- *
- * @category models
- * @since 0.0.0
- */
-export class ValueTypeReference extends S.Opaque<ValueTypeReference, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("reference") }).pipe(
-    $I.annoteSchema("ValueTypeReference", {
-      description: "Base type that points at another value type; the wire does not name the target.",
-    })
-  )
-) {}
-
-/**
- * Companion namespace for {@link ValueTypeReference}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace ValueTypeReference {
-  /**
-   * Encoded (wire) form of {@link ValueTypeReference}: a bare tag with no target.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export interface Encoded {
-    readonly type: "reference";
-  }
-}
-
-// -----------------------------------------------------------------------------
-// The base type union
-// -----------------------------------------------------------------------------
 
 /**
  * The base type a value type constrains: 12 scalars, 5 composites that nest freely and a reference.
@@ -555,8 +311,8 @@ export declare namespace ValueTypeReference {
  *
  * ```ts import.meta.vitest name="Tell composite base types from scalar ones"
  * import * as O from "effect/Option"
- * import { StringType } from "@beep/scratchpad/osdk/src/DataType/index"
- * import { ValueTypeArray, ValueTypeFieldType } from "@beep/scratchpad/osdk/src/ValueType/index"
+ * import { StringType } from "../DataType/index.ts"
+ * import { ValueTypeArray, ValueTypeFieldType } from "./index.ts"
  *
  * const isComposite = ValueTypeFieldType.isAnyOf(["array", "map", "struct", "union", "optional"])
  * const tags = ValueTypeArray.make({ elementType: O.some(StringType.make({})) })
@@ -580,20 +336,15 @@ export const ValueTypeFieldType = ValueTypeKind.mapMembers(() =>
     StringType,
     DateType,
     TimestampType,
-    BinaryType,
     ValueTypeArray,
-    ValueTypeMap,
-    ValueTypeStruct,
-    ValueTypeUnion,
-    ValueTypeOptional,
-    ValueTypeReference
+    ValueTypeStruct
   )
 ).pipe(
   S.toTaggedUnion("type"),
   $I.annoteSchema("ValueTypeFieldType", {
-    description: "The base type a value type constrains: scalars, composites that nest freely and a reference.",
+    description: "The base type a value type constrains: scalars, composites that nest freely and a reference."
   })
-);
+)
 
 /**
  * Runtime type of {@link ValueTypeFieldType}.
@@ -613,13 +364,8 @@ export type ValueTypeFieldType =
   | StringType
   | DateType
   | TimestampType
-  | BinaryType
   | ValueTypeArray
-  | ValueTypeMap
   | ValueTypeStruct
-  | ValueTypeUnion
-  | ValueTypeOptional
-  | ValueTypeReference;
 
 /**
  * Companion namespace for {@link ValueTypeFieldType}.
@@ -629,7 +375,7 @@ export type ValueTypeFieldType =
  */
 export declare namespace ValueTypeFieldType {
   /**
-   * Encoded (wire) form of {@link ValueTypeFieldType}, declared explicitly because the union is recursive.
+   * Encoded form of {@link ValueTypeFieldType}, declared explicitly because the union is recursive.
    *
    * @category type-level
    * @since 0.0.0
@@ -646,13 +392,8 @@ export declare namespace ValueTypeFieldType {
     | StringType.Encoded
     | DateType.Encoded
     | TimestampType.Encoded
-    | BinaryType.Encoded
     | ValueTypeArray.Encoded
-    | ValueTypeMap.Encoded
     | ValueTypeStruct.Encoded
-    | ValueTypeUnion.Encoded
-    | ValueTypeOptional.Encoded
-    | ValueTypeReference.Encoded;
 }
 
 // -----------------------------------------------------------------------------
@@ -665,30 +406,20 @@ export declare namespace ValueTypeFieldType {
  * **Example** (List the constraint kinds in wire order)
  *
  * ```ts import.meta.vitest name="List the constraint kinds in wire order"
- * import { ValueTypeConstraintKind } from "@beep/scratchpad/osdk/src/ValueType/index"
+ * import { ValueTypeConstraintKind } from "./index.ts"
  *
  * const kinds = ValueTypeConstraintKind.literals
- * kinds // => ["struct", "regex", "unsupported", "array", "length", "range", "rid", "uuid", "enum"]
+ * kinds // => ["struct", "regex", "array", "length", "range", "enum"]
  * ```
  *
  * @category models
  * @since 0.0.0
  */
-export const ValueTypeConstraintKind = LiteralKit([
-  "struct",
-  "regex",
-  "unsupported",
-  "array",
-  "length",
-  "range",
-  "rid",
-  "uuid",
-  "enum",
-]).pipe(
+export const ValueTypeConstraintKind = LiteralKit(["struct", "regex", "array", "length", "range", "enum"]).pipe(
   $I.annoteSchema("ValueTypeConstraintKind", {
-    description: "The kinds of rule a value type can place on its base type.",
+    description: "The kinds of rule a value type can place on its base type."
   })
-);
+)
 
 /**
  * Runtime type of {@link ValueTypeConstraintKind}.
@@ -696,7 +427,7 @@ export const ValueTypeConstraintKind = LiteralKit([
  * @category models
  * @since 0.0.0
  */
-export type ValueTypeConstraintKind = typeof ValueTypeConstraintKind.Type;
+export type ValueTypeConstraintKind = typeof ValueTypeConstraintKind.Type
 
 /**
  * Companion namespace for {@link ValueTypeConstraintKind}.
@@ -706,12 +437,12 @@ export type ValueTypeConstraintKind = typeof ValueTypeConstraintKind.Type;
  */
 export declare namespace ValueTypeConstraintKind {
   /**
-   * Encoded (wire) form of {@link ValueTypeConstraintKind}: the same literals as the runtime type.
+   * Encoded form of {@link ValueTypeConstraintKind}.
    *
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ValueTypeConstraintKind.Encoded;
+  export type Encoded = typeof ValueTypeConstraintKind.Encoded
 }
 
 /**
@@ -729,11 +460,11 @@ export class StructConstraint extends S.Opaque<StructConstraint, { readonly bran
   S.Struct({
     type: S.tag("struct"),
     properties: S.Record(PropertyApiName, ValueTypeApiName).annotateKey({
-      description: "Value type each named field must conform to.",
-    }),
+      description: "Value type each named field must conform to."
+    })
   }).pipe(
     $I.annoteSchema("StructConstraint", {
-      description: "Requires each named field of a struct to conform to a value type of its own.",
+      description: "Requires each named field of a struct to conform to a value type of its own."
     })
   )
 ) {}
@@ -746,14 +477,14 @@ export class StructConstraint extends S.Opaque<StructConstraint, { readonly bran
  */
 export declare namespace StructConstraint {
   /**
-   * Encoded (wire) form of {@link StructConstraint}: field names keyed to value type API names, as plain text.
+   * Encoded form of {@link StructConstraint}.
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "struct";
-    readonly properties: R.ReadonlyRecord<PropertyApiName.Encoded, ValueTypeApiName.Encoded>;
+    readonly type: "struct"
+    readonly properties: R.ReadonlyRecord<PropertyApiName.Encoded, ValueTypeApiName.Encoded>
   }
 }
 
@@ -768,11 +499,11 @@ export class RegexConstraint extends S.Opaque<RegexConstraint, { readonly brand:
     type: S.tag("regex"),
     pattern: S.String.annotateKey({ description: "Regular expression the text is tested against." }),
     partialMatch: S.Boolean.annotateKey({
-      description: "Whether a match anywhere in the text is enough; otherwise the whole text must match.",
-    }),
+      description: "Whether a match anywhere in the text is enough; otherwise the whole text must match."
+    })
   }).pipe(
     $I.annoteSchema("RegexConstraint", {
-      description: "Requires text to match a regular expression, wholly or in part.",
+      description: "Requires text to match a regular expression, wholly or in part."
     })
   )
 ) {}
@@ -785,15 +516,15 @@ export class RegexConstraint extends S.Opaque<RegexConstraint, { readonly brand:
  */
 export declare namespace RegexConstraint {
   /**
-   * Encoded (wire) form of {@link RegexConstraint}.
+   * Encoded form of {@link RegexConstraint}.
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "regex";
-    readonly pattern: string;
-    readonly partialMatch: boolean;
+    readonly type: "regex"
+    readonly pattern: string
+    readonly partialMatch: boolean
   }
 }
 
@@ -821,10 +552,10 @@ export class ArrayConstraint extends S.Opaque<ArrayConstraint, { readonly brand:
     valueConstraint: S.OptionFromOptionalKey(suspendedConstraint).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Rule every element must satisfy." })
-    ),
+    )
   }).pipe(
     $I.annoteSchema("ArrayConstraint", {
-      description: "Bounds how many elements a list holds, whether they repeat, and what each must satisfy.",
+      description: "Bounds how many elements a list holds, whether they repeat, and what each must satisfy."
     })
   )
 ) {}
@@ -843,11 +574,11 @@ export declare namespace ArrayConstraint {
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "array";
-    readonly minimumSize?: number;
-    readonly maximumSize?: number;
-    readonly uniqueValues: boolean;
-    readonly valueConstraint?: ValueTypeConstraint.Encoded;
+    readonly type: "array"
+    readonly minimumSize?: number
+    readonly maximumSize?: number
+    readonly uniqueValues: boolean
+    readonly valueConstraint?: ValueTypeConstraint.Encoded
   }
 }
 
@@ -859,7 +590,7 @@ export declare namespace ArrayConstraint {
  * ```ts import.meta.vitest name="Bound a length from one side or both"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { LengthConstraint } from "@beep/scratchpad/osdk/src/ValueType/index"
+ * import { LengthConstraint } from "./index.ts"
  *
  * const encode = S.encodeEffect(LengthConstraint)
  * const wire = await Effect.runPromise(
@@ -881,7 +612,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
     maximumLength: S.OptionFromOptionalKey(S.Natural).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Longest length a value may have, inclusive." })
-    ),
+    )
   }).pipe($I.annoteSchema("LengthConstraint", { description: "Bounds the length of a value, both ends inclusive." }))
 ) {
   /**
@@ -892,7 +623,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
    * @since 0.0.0
    */
   static atLeast(minimum: number): LengthConstraint {
-    return LengthConstraint.make({ minimumLength: O.some(minimum) });
+    return LengthConstraint.make({ minimumLength: O.some(minimum) })
   }
 
   /**
@@ -903,7 +634,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
    * @since 0.0.0
    */
   static atMost(maximum: number): LengthConstraint {
-    return LengthConstraint.make({ maximumLength: O.some(maximum) });
+    return LengthConstraint.make({ maximumLength: O.some(maximum) })
   }
 
   /**
@@ -914,7 +645,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
    * @since 0.0.0
    */
   static between(minimum: number, maximum: number): LengthConstraint {
-    return LengthConstraint.make({ minimumLength: O.some(minimum), maximumLength: O.some(maximum) });
+    return LengthConstraint.make({ minimumLength: O.some(minimum), maximumLength: O.some(maximum) })
   }
 
   /**
@@ -925,7 +656,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
    * @since 0.0.0
    */
   static exactly(length: number): LengthConstraint {
-    return LengthConstraint.between(length, length);
+    return LengthConstraint.between(length, length)
   }
 }
 
@@ -937,15 +668,15 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
  */
 export declare namespace LengthConstraint {
   /**
-   * Encoded (wire) form of {@link LengthConstraint}: each absent bound is an absent key.
+   * Encoded form of {@link LengthConstraint}.
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "length";
-    readonly minimumLength?: number;
-    readonly maximumLength?: number;
+    readonly type: "length"
+    readonly minimumLength?: number
+    readonly maximumLength?: number
   }
 }
 
@@ -965,7 +696,7 @@ export declare namespace LengthConstraint {
  * ```ts import.meta.vitest name="Bound a value from one side or both"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { ValueRangeConstraint } from "@beep/scratchpad/osdk/src/ValueType/index"
+ * import { ValueRangeConstraint } from "./index.ts"
  *
  * const encode = S.encodeEffect(ValueRangeConstraint)
  * const wire = await Effect.runPromise(
@@ -988,7 +719,7 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
     maximumValue: S.OptionFromOptionalKey(ScalarValue).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Largest value allowed, inclusive." })
-    ),
+    )
   })
     .check(
       S.makeFilter(
@@ -997,13 +728,13 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
           title: "Value Range Bound",
           description: "A range that states a smallest value, a largest value or both.",
           expected: "a range with at least one bound",
-          message: "A range constraint needs a minimum value, a maximum value or both",
+          message: "A range constraint needs a minimum value, a maximum value or both"
         })
       )
     )
     .pipe(
       $I.annoteSchema("ValueRangeConstraint", {
-        description: "Bounds a value from below, from above or both, each end inclusive.",
+        description: "Bounds a value from below, from above or both, each end inclusive."
       })
     )
 ) {
@@ -1014,7 +745,7 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
    * @since 0.0.0
    */
   static atLeast(minimum: ScalarValue): ValueRangeConstraint {
-    return ValueRangeConstraint.make({ minimumValue: O.some(minimum) });
+    return ValueRangeConstraint.make({ minimumValue: O.some(minimum) })
   }
 
   /**
@@ -1024,7 +755,7 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
    * @since 0.0.0
    */
   static atMost(maximum: ScalarValue): ValueRangeConstraint {
-    return ValueRangeConstraint.make({ maximumValue: O.some(maximum) });
+    return ValueRangeConstraint.make({ maximumValue: O.some(maximum) })
   }
 
   /**
@@ -1034,7 +765,7 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
    * @since 0.0.0
    */
   static between(minimum: ScalarValue, maximum: ScalarValue): ValueRangeConstraint {
-    return ValueRangeConstraint.make({ minimumValue: O.some(minimum), maximumValue: O.some(maximum) });
+    return ValueRangeConstraint.make({ minimumValue: O.some(minimum), maximumValue: O.some(maximum) })
   }
 }
 
@@ -1046,77 +777,15 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
  */
 export declare namespace ValueRangeConstraint {
   /**
-   * Encoded (wire) form of {@link ValueRangeConstraint}: each absent bound is an absent key.
+   * Encoded form of {@link ValueRangeConstraint}.
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "range";
-    readonly minimumValue?: ScalarValue.Encoded;
-    readonly maximumValue?: ScalarValue.Encoded;
-  }
-}
-
-/**
- * Requires text to be a well-formed resource identifier.
- *
- * @category models
- * @since 0.0.0
- */
-export class RidConstraint extends S.Opaque<RidConstraint, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("rid") }).pipe(
-    $I.annoteSchema("RidConstraint", { description: "Requires text to be a well-formed resource identifier." })
-  )
-) {}
-
-/**
- * Companion namespace for {@link RidConstraint}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace RidConstraint {
-  /**
-   * Encoded (wire) form of {@link RidConstraint}.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export interface Encoded {
-    readonly type: "rid";
-  }
-}
-
-/**
- * Requires text to be a well-formed universally unique identifier.
- *
- * @category models
- * @since 0.0.0
- */
-export class UuidConstraint extends S.Opaque<UuidConstraint, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("uuid") }).pipe(
-    $I.annoteSchema("UuidConstraint", {
-      description: "Requires text to be a well-formed universally unique identifier.",
-    })
-  )
-) {}
-
-/**
- * Companion namespace for {@link UuidConstraint}.
- *
- * @category type-level
- * @since 0.0.0
- */
-export declare namespace UuidConstraint {
-  /**
-   * Encoded (wire) form of {@link UuidConstraint}.
-   *
-   * @category type-level
-   * @since 0.0.0
-   */
-  export interface Encoded {
-    readonly type: "uuid";
+    readonly type: "range"
+    readonly minimumValue?: ScalarValue.Encoded
+    readonly maximumValue?: ScalarValue.Encoded
   }
 }
 
@@ -1139,10 +808,8 @@ export class EnumConstraint extends S.Opaque<EnumConstraint, { readonly brand: u
       S.OptionFromNullOr,
       S.Array,
       S.annotateKey({ description: "Allowed values; an absent entry means that having no value is allowed." })
-    ),
-  }).pipe(
-    $I.annoteSchema("EnumConstraint", { description: "Requires a value to be one of a fixed list of options." })
-  )
+    )
+  }).pipe($I.annoteSchema("EnumConstraint", { description: "Requires a value to be one of a fixed list of options." }))
 ) {}
 
 /**
@@ -1153,79 +820,31 @@ export class EnumConstraint extends S.Opaque<EnumConstraint, { readonly brand: u
  */
 export declare namespace EnumConstraint {
   /**
-   * Encoded (wire) form of {@link EnumConstraint}: an allowed absence travels as `null`.
+   * Encoded form of {@link EnumConstraint}.
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly type: "enum";
-    readonly options: ReadonlyArray<ScalarValue.Encoded | null>;
+    readonly type: "enum"
+    readonly options: ReadonlyArray<ScalarValue.Encoded | null>
   }
 }
 
 /**
  * A rule a value type places on values of its base type.
  *
- * **Details**
- *
- * Nine kinds, in the wire's own order. `unsupported` is the kernel's escape
- * record: it keeps a constraint this contract does not model instead of
- * failing the whole value type. Only `array` recurses, through the rule it
- * places on each element.
- *
- * **Example** (Describe a constraint with one exhaustive match)
- *
- * ```ts import.meta.vitest name="Describe a constraint with one exhaustive match"
- * import * as A from "effect/Array"
- * import * as O from "effect/Option"
- * import {
- *   ArrayConstraint,
- *   LengthConstraint,
- *   UuidConstraint,
- *   ValueTypeConstraint,
- * } from "@beep/scratchpad/osdk/src/ValueType/index"
- *
- * const describe: (constraint: ValueTypeConstraint) => string = ValueTypeConstraint.match({
- *   struct: () => "fields conform to value types",
- *   regex: ({ pattern }) => `matches ${pattern}`,
- *   unsupported: ({ unsupportedType }) => `unmodelled (${unsupportedType})`,
- *   array: ({ valueConstraint }) => `each: ${O.match(valueConstraint, { onNone: () => "any", onSome: describe })}`,
- *   length: () => "bounded length",
- *   range: () => "bounded value",
- *   rid: () => "a resource identifier",
- *   uuid: () => "a UUID",
- *   enum: ({ options }) => `one of ${options.length}`,
- * })
- * const rules = [
- *   ArrayConstraint.make({ valueConstraint: O.some(UuidConstraint.make({})) }),
- *   LengthConstraint.atMost(8),
- * ]
- * const sentences = A.map(rules, describe)
- * sentences // => ["each: a UUID", "bounded length"]
- * ```
- *
  * @category models
  * @since 0.0.0
  */
 export const ValueTypeConstraint = ValueTypeConstraintKind.mapMembers(() =>
-  Tuple.make(
-    StructConstraint,
-    RegexConstraint,
-    UnsupportedType,
-    ArrayConstraint,
-    LengthConstraint,
-    ValueRangeConstraint,
-    RidConstraint,
-    UuidConstraint,
-    EnumConstraint
-  )
+  Tuple.make(StructConstraint, RegexConstraint, ArrayConstraint, LengthConstraint, ValueRangeConstraint, EnumConstraint)
 ).pipe(
   S.toTaggedUnion("type"),
   $I.annoteSchema("ValueTypeConstraint", {
-    description: "A rule a value type places on values of its base type.",
+    description: "A rule a value type places on values of its base type."
   })
-);
+)
 
 /**
  * Runtime type of {@link ValueTypeConstraint}.
@@ -1236,13 +855,10 @@ export const ValueTypeConstraint = ValueTypeConstraintKind.mapMembers(() =>
 export type ValueTypeConstraint =
   | StructConstraint
   | RegexConstraint
-  | UnsupportedType
   | ArrayConstraint
   | LengthConstraint
   | ValueRangeConstraint
-  | RidConstraint
-  | UuidConstraint
-  | EnumConstraint;
+  | EnumConstraint
 
 /**
  * Companion namespace for {@link ValueTypeConstraint}.
@@ -1252,7 +868,7 @@ export type ValueTypeConstraint =
  */
 export declare namespace ValueTypeConstraint {
   /**
-   * Encoded (wire) form of {@link ValueTypeConstraint}, declared explicitly because the union is recursive.
+   * Encoded form of {@link ValueTypeConstraint}, declared explicitly because the union is recursive.
    *
    * @category type-level
    * @since 0.0.0
@@ -1260,13 +876,10 @@ export declare namespace ValueTypeConstraint {
   export type Encoded =
     | StructConstraint.Encoded
     | RegexConstraint.Encoded
-    | UnsupportedType.Encoded
     | ArrayConstraint.Encoded
     | LengthConstraint.Encoded
     | ValueRangeConstraint.Encoded
-    | RidConstraint.Encoded
-    | UuidConstraint.Encoded
-    | EnumConstraint.Encoded;
+    | EnumConstraint.Encoded
 }
 
 // -----------------------------------------------------------------------------
@@ -1286,19 +899,17 @@ export declare namespace ValueTypeConstraint {
  *
  * ```ts import.meta.vitest name="Declare a constrained text type"
  * import * as O from "effect/Option"
- * import { StringType } from "@beep/scratchpad/osdk/src/DataType/index"
- * import { ValueTypeApiName, ValueTypeRid } from "@beep/scratchpad/osdk/src/Identifier/index"
+ * import { StringType } from "../DataType/index.ts"
  * import {
  *   LengthConstraint,
  *   OntologyValueType,
  *   RegexConstraint,
  *   ValueTypeVersion,
- * } from "@beep/scratchpad/osdk/src/ValueType/index"
+ * } from "./index.ts"
  *
  * const emailAddress = OntologyValueType.make({
  *   apiName: ValueTypeApiName.make("emailAddress"),
  *   displayName: "Email address",
- *   rid: ValueTypeRid.make("ri.ontology.main.value-type.email-address"),
  *   fieldType: StringType.make({}),
  *   version: ValueTypeVersion.make("1.0.0"),
  *   constraints: [LengthConstraint.atMost(254), RegexConstraint.make({ pattern: "^.+@.+$", partialMatch: false })],
@@ -1318,20 +929,15 @@ export class OntologyValueType extends S.Opaque<OntologyValueType, { readonly br
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "What values of this type mean." })
     ),
-    rid: ValueTypeRid.annotateKey({ description: "Resource identifier of the value type." }),
-    status: S.OptionFromOptionalKey(ValueTypeStatus).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "Lifecycle status, when the ontology exposes it." })
-    ),
     fieldType: ValueTypeFieldType.annotateKey({ description: "Base type the constraints narrow." }),
     version: ValueTypeVersion.annotateKey({ description: "Version of this definition of the value type." }),
     constraints: S.Array(ValueTypeConstraint).pipe(
       S.withConstructorDefault(Effect.succeed(A.empty<ValueTypeConstraint>())),
       S.annotateKey({ description: "Rules a value must satisfy, all at once, to conform." })
-    ),
+    )
   }).pipe(
     $I.annoteSchema("OntologyValueType", {
-      description: "A value type as the ontology exposes it: a named, versioned base type with its constraints.",
+      description: "A value type as the ontology exposes it: a named, versioned base type with its constraints."
     })
   )
 ) {}
@@ -1344,20 +950,18 @@ export class OntologyValueType extends S.Opaque<OntologyValueType, { readonly br
  */
 export declare namespace OntologyValueType {
   /**
-   * Encoded (wire) form of {@link OntologyValueType}: an unstated description or status is an absent key, while
+   * Encoded form of {@link OntologyValueType}.
    * `constraints` is always present (its default applies only when constructing).
    *
    * @category type-level
    * @since 0.0.0
    */
   export interface Encoded {
-    readonly apiName: ValueTypeApiName.Encoded;
-    readonly displayName: string;
-    readonly description?: string;
-    readonly rid: ValueTypeRid.Encoded;
-    readonly status?: ValueTypeStatus.Encoded;
-    readonly fieldType: ValueTypeFieldType.Encoded;
-    readonly version: ValueTypeVersion.Encoded;
-    readonly constraints: ReadonlyArray<ValueTypeConstraint.Encoded>;
+    readonly apiName: ValueTypeApiName.Encoded
+    readonly displayName: string
+    readonly description?: string
+    readonly fieldType: ValueTypeFieldType.Encoded
+    readonly version: ValueTypeVersion.Encoded
+    readonly constraints: ReadonlyArray<ValueTypeConstraint.Encoded>
   }
 }
