@@ -82,7 +82,7 @@ export declare namespace StagingStageName {
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
 export const AuthIntegrationStageName = S.Literal("auth-integration").pipe(
-  $I.annoteSchema("AuthIntegrationStageName", { description: "The isolated authentication trial" })
+  $I.annoteSchema("AuthIntegrationStageName", { description: "The isolated authentication trial." })
 )
 
 /**
@@ -98,7 +98,11 @@ export type AuthIntegrationStageName = typeof AuthIntegrationStageName.Type
  * @category models
  */
 export declare namespace AuthIntegrationStageName {
-  /** The stage name passed to Alchemy. */
+  /**
+   * The stage name passed to Alchemy.
+   *
+   * @category models
+   */
   // literal-case: the stage name people supply to Alchemy's --stage option
   export type Encoded = "auth-integration"
 }
@@ -394,7 +398,7 @@ export declare namespace OnHostname {
  */
 export class IntegrationHostname extends S.Opaque<IntegrationHostname, { readonly brand: unique symbol }>()(
   S.Struct({ at: S.tag("IntegrationHostname") }).pipe(
-    $I.annoteSchema("IntegrationHostname", { description: "The trial hostname on the configured integration zone" })
+    $I.annoteSchema("IntegrationHostname", { description: "The trial hostname on the configured integration zone." })
   )
 ) {}
 
@@ -404,7 +408,11 @@ export class IntegrationHostname extends S.Opaque<IntegrationHostname, { readonl
  * @category models
  */
 export declare namespace IntegrationHostname {
-  /** The address policy recorded in the plan. */
+  /**
+   * The address policy recorded in the plan.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly at: "IntegrationHostname"
   }
@@ -834,7 +842,7 @@ export class AuthIntegrationPlan extends S.Opaque<AuthIntegrationPlan, { readonl
       S.annotateKey({ description: "Start empty before loading the trial's synthetic fixtures" })
     ),
     deployed: S.tag(true)
-  }).pipe($I.annoteSchema("AuthIntegrationPlan", { description: "The isolated provider trial" }))
+  }).pipe($I.annoteSchema("AuthIntegrationPlan", { description: "The isolated provider trial." }))
 ) {}
 
 /**
@@ -843,7 +851,11 @@ export class AuthIntegrationPlan extends S.Opaque<AuthIntegrationPlan, { readonl
  * @category models
  */
 export declare namespace AuthIntegrationPlan {
-  /** The serialized trial plan. */
+  /**
+   * The serialized trial plan.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "AuthIntegration"
     // literal-case: the stage name people supply to Alchemy's --stage option
