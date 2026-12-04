@@ -51,7 +51,7 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 
 ## What is decided
 
-Eighteen answers on 2026-12-04, in five rounds, each a file in `decisions/` (two, which a person sees directly, in
+Twenty-two answers on 2026-12-04, in six rounds, each a file in `decisions/` (two, which a person sees directly, in
 the root's `decisions/`):
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
@@ -71,6 +71,9 @@ the root's `decisions/`):
   the query compiled to SQL. The review region moves later and the data grid stays.
 - The draft brief matches, and the experiment starts at its first slice; the port reaches a branch by copying the
   experiment's folder whole, and the additions to `@beep/schema` stay his.
+- Integer is a safe integer held as a number; a row's primary key and title property are said in the adapter's
+  options; the calendar day's brand stays local to the experiment; a value type's identity is checked at run time,
+  with a test that a kit has no problems.
 
 ## Open questions
 
@@ -81,7 +84,8 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
 
 - Where blanks sort, and how text is collated.
 - Which calculation each column shows before a person chooses one.
-- Which packages and family the experiment graduates into, and whether the port's concept names are kept.
+- Which packages and family the experiment graduates into, whether the port's concept names are kept, and whether
+  the calendar day's brand moves into `@beep/schema`.
 - Where a column's label comes from and how it is said in Spanish.
 - The day a list's page links stop opening a page, and the day Items' facet counts change.
 
@@ -103,3 +107,6 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   written.
 - 2026-12-04: a fifth round answered: the draft brief matches and slice 1 starts; the experiment's folder is
   copied whole onto the slice's branch.
+- 2026-12-04: slice 1 started. The port pruned from 67,756 lines to 10,865; a scratch paged query serves the Ready
+  rows of both sample files (155 and 25). Three designs of the typed layer were written, judged by three lenses
+  and made one; four questions it raised were answered in a sixth round.
