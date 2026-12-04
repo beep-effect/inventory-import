@@ -312,6 +312,9 @@ fallback and column-order messages. The documentation-twin message will follow o
 [#1087](https://github.com/beep-effect/inventory-import/pull/1087) lands its edits to the same file.
 GitHub briefly showed #1106 ready with auto-merge enabled while the follow-up was incomplete. The watch was
 removed, auto-merge was disabled, and the PR was returned to draft. GitHub confirmed no queue entry at readback.
+All 26 hosted checks passed at `0aa916f27e82a459220e5836f03c7a9963a4b908`, including the
+[root laws](https://github.com/beep-effect/inventory-import/actions/runs/47421795090/job/145351941567). That run
+covers the two changes on the draft. The documentation-twin change is still pending.
 
 ### Outside application trial
 
