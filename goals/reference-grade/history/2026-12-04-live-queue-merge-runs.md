@@ -155,9 +155,19 @@ refused the old `@beep/browser/PageRuntime.runtime` import added to the grid tes
 group. Main now exports `@beep/browser/PageRuntime`. The orchestrator routed that correction to #1050's
 owner and removed #1050 from the queue. The
 [replacement group](https://github.com/beep-effect/inventory-import/actions/runs/47312755305) again passed the
-two-reviewer journey.
+two-reviewer journey. GitHub then rebuilt #1060 on the live main head. That
+[group](https://github.com/beep-effect/inventory-import/actions/runs/47313875295) passed the two-reviewer job
+and the model proof rollup. Its [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47313875295/job/144975816872)
+was cancelled with the same 15-minute execution-limit annotation as the #1051 push. GitHub removed the pull
+request for reason `failed_checks` at 10:34:01 UTC.
 
 [PR #1055](https://github.com/beep-effect/inventory-import/pull/1055) was removed for reason `merged` at
 10:11:43 UTC on December 4. The [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47312749577)
 passed at `99621e87e8f2c550b74a5c85481934d175c4a105`, whose first parent is the #1051 commit.
-Its [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47313609568) is pending.
+Its [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47313609568) passed,
+starting the new streak at one.
+
+[PR #1061](https://github.com/beep-effect/inventory-import/pull/1061) was removed for reason `merged` at
+10:39:43 UTC. The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47317140902)
+passed at `fae0883b41c10265067e93d41cba0850d7ed3b23`, the first-parent successor of #1055. Its
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47318016695) is pending.

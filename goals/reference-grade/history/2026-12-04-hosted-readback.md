@@ -92,3 +92,8 @@ The orchestrator recorded Benjamin's choice **Draft PR, closed after**. Each ins
 The orchestrator closes each draft unmerged after collecting its receipt. The outside trial uses the same
 reference commit as its reading copy and runs the kit's laws in the new local app. No external repository
 publication was authorized. Each trial records commands, results and any refusals it meets.
+
+The aisle-label trial published to [draft #1069](https://github.com/beep-effect/inventory-import/pull/1069).
+The trial commit `3a2b851cdc234d316d755682a74206f43345d2aa` has the pinned reference as its parent. The
+[hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47316040692) passed both required
+checks and the root laws. The delegate's record and the draft's closure are still pending.
