@@ -216,7 +216,9 @@ PR landed. The live ruleset permits up to five entries in one batch with the `AL
 On #1060's final group, [Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025840993)
 passed in 2m2s, and the [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025841242)
 that timed out in the prior group passed in 2m22s. The batch's [main push CI](https://github.com/beep-effect/inventory-import/actions/runs/47329894945)
-started at the final commit and was still running when the merges were verified. The push can add one run to the streak.
+passed at the final commit. The [build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47329894945/job/145037152574)
+and [model aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47329894945/job/145034114847)
+both passed. The five merges produced one push, bringing the streak to five.
 
 Four further queue merges produced four separate pushes. Each timeline records removal for reason `merged`.
 The merge commits are consecutive on the first-parent chain after `9294545824a5ca0275adf223ef9b683dcab09431`.
