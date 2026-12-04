@@ -184,7 +184,7 @@ const mergeRefusal = (args: Words): string => {
   const auto = A.contains(args, "--auto")
     ? "\n--auto is gone for gated merges: it merges later, on a main nobody checked. --wait waits for the run instead."
     : ""
-  return `Refused: a pull request merges through the gate, which refuses while main or the pull request's own run is red and checks its head merged with the current main first (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md).\nWrite instead:\n  bun run beep pr merge ${target} --wait${auto}`
+  return `Refused: a pull request merges through the gate, which refuses while main or the pull request's own run is red; main's merge queue checks its head merged with the current main before it lands, and the gate checks that merge first where main has no queue (explorations/ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md).\nWrite instead:\n  bun run beep pr merge ${target} --wait${auto}`
 }
 
 /** The words without `-R <repo>` or `--repo <repo>`, whose value would otherwise read as the subcommand. */

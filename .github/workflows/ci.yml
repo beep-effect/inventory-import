@@ -67,9 +67,11 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       # The main this run merged the head with (`HEAD^1`, as below), named in the next step's name: the merge gate
-      # (`bun run beep pr merge`) reads it there from the run's jobs, and checks the head merged with the current main
-      # when main has moved since (explorations/ideal-architecture/decisions/
-      # 2026-11-30-pull-requests-merge-through-a-check-at-merge.md). The name's words are `TESTED_MAIN_STEP`.
+      # (`bun run beep pr merge`) reads it there from the run's jobs; when main has moved since, the merge queue checks
+      # the head merged with the current main, or the gate does where main has no queue (explorations/
+      # ideal-architecture/decisions/2026-11-30-pull-requests-merge-through-a-check-at-merge.md and
+      # 2026-12-04-check-footprint-the-merge-queue-checks-the-merge-not-the-workstation.md). The name's words are
+      # `TESTED_MAIN_STEP`.
       - name: Which main this run tested
         id: tested
         if: github.event_name == 'pull_request'

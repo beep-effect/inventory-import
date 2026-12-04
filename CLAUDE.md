@@ -130,9 +130,10 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
 - **Never** commit a secret. Never push to `main` or a `release/*` branch, force-push, push a tag, merge a pull
   request or deploy unless Benjamin asks in that message.
 - **When Benjamin asks for a merge**, it is `bun run beep pr merge <n> --wait --head <sha>`: the gate refuses while `main` or the
-  pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that
-  run, and merges at once with `--match-head-commit`; its branch is deleted. `--auto` is gone: it merged later, on a
-  `main` nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.
+  pull request's own run is red, and submits at once with `--match-head-commit`; when `main` has moved since that run,
+  `main`'s merge queue checks the head merged with it before it lands (Benjamin, 2026-12-04; where `main` has no
+  queue, the gate checks that merge here first); its branch is deleted. `--auto` is gone: it merged later, on a `main`
+  nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.
 
 ## Rules for an import
 
