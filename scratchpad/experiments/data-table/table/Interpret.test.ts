@@ -372,6 +372,15 @@ describe("a column of codes", () => {
     expect(sortNotes("Desc", withWords("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
   })
 
+  // A code is text: words given for a column of numbers ("two", "ten") never reorder it.
+  it("sorts a column of numbers in its own order, whatever words it is given", () => {
+    const numberWords: Readonly<Record<string, string>> = { "2": "two", "10": "ten" }
+    const sayNumber = (value: unknown) => O.fromUndefinedOr(numberWords[String(value)])
+    const counts = A.map(["10", "2"], (count) => item({ name: count, big: BigInt(count) }))
+    const sorted = interpret(sortedBy("big"), counts, items, { ...itemOptions("en"), words: [{ property: "big", say: sayNumber }] })
+    expect(names(Result.getOrThrow(sorted).rows)).toEqual(["2", "10"])
+  })
+
   it("sorts by the stored code when the column gives no words", () => {
     expect(sortNotes("Asc", itemOptions("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
   })
@@ -558,7 +567,8 @@ describe("the query as data", () => {
         filters: [{ type: "ContainsText", property: { type: "Property", apiName: "name" }, value: "steel" }]
       },
       orderBy: [{ property: "name", direction: "Desc" }],
-      search: "tube"
+      search: "tube",
+      within: []
     })
     expect(Result.getOrThrow(S.decodeResult(TableQuery)(encoded))).toEqual(query)
     expect(Result.isFailure(S.decodeResult(TableQuery)({ search: Str.repeat(201)("x") }))).toBe(true)

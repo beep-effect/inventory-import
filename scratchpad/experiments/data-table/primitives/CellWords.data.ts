@@ -1,10 +1,11 @@
 /**
- * The words a cell shows: yes and no, a count of items, and what each data type holds, for a value a column could
- * not show.
+ * The words a cell shows: yes and no, a count of items, what each data type holds, for a value a column could
+ * not show, and why a format could not print a value.
  *
  * @packageDocumentation
  */
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 
 /**
  * The cells' words, each set once.
@@ -33,6 +34,17 @@ export const cellWords = {
     Timestamp: "a date and time",
     Array: "a list",
     Struct: "a group of fields"
+  },
+  /** Why a format could not print a value, said before the value as written: "Not a currency code: US$". */
+  refused: {
+    NotItsValue: "Not a value this format prints",
+    NotACurrencyCode: "Not a currency code",
+    NotAUnit: "Not a unit",
+    NotAnInteger: "Not a whole number",
+    NoLabel: "No label for",
+    NoLookup: "Cannot be looked up",
+    NotAZone: "Not a time zone",
+    BadSettings: "The format's settings do not print"
   }
 } as const satisfies {
   readonly yes: string
@@ -42,4 +54,5 @@ export const cellWords = {
   readonly notShown: string
   readonly missing: string
   readonly kinds: { readonly [T in PropertyTypeKind]: string }
+  readonly refused: { readonly [R in FormatRefusedReason]: string }
 }

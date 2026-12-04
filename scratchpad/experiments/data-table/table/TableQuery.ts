@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import { ObjectFilter } from "../core/Filter/Filter.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { $I } from "../internal/identity.ts"
+import { WithinRange } from "./RelativeRange.ts"
 
 /**
  * The words typed in a table's search box, at most 200 characters (the Items page's limit).
@@ -60,6 +61,14 @@ export class TableQuery extends S.Opaque<TableQuery, { readonly brand: unique sy
       S.withDecodingDefaultTypeKey(Effect.succeed("")),
       S.withConstructorDefault(Effect.succeed("")),
       S.annotateKey({ description: "The words of the search box; empty searches nothing." })
+    ),
+    within: S.Array(WithinRange).pipe(
+      S.withDecodingDefaultTypeKey(Effect.succeed([])),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.annotateKey({
+        description:
+          "Columns kept within a range of days relative to today, each ANDed with the filter; the days are worked out when the query runs."
+      })
     )
   }).pipe(
     $I.annotate("TableQuery", {
@@ -86,5 +95,6 @@ export declare namespace TableQuery {
     readonly where?: ObjectFilter.Encoded
     readonly orderBy?: ReadonlyArray<PropertyOrdering.Encoded>
     readonly search?: string
+    readonly within?: ReadonlyArray<WithinRange.Encoded>
   }
 }

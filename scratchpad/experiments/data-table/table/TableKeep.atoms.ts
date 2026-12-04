@@ -15,7 +15,7 @@ import { location } from "@inventory/ui/Route.atoms"
 import { addressNow, navigate } from "@inventory/ui/Route.browser"
 
 import type { AddressEntry } from "./TableAddress.ts"
-import type { AddressRead, QueryAddressOptions } from "./TableAddress.rules.ts"
+import type { AddressRead, ColumnCalculations, ColumnFormats, QueryAddressOptions } from "./TableAddress.rules.ts"
 import { ownsQueryKey, ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView } from "./TableAddress.rules.ts"
 import { TableKeep } from "./TableAddress.ts"
 import { TableQuery } from "./TableQuery.ts"
@@ -63,7 +63,8 @@ export const keptQuery: {
   (options: Omit<QueryAddressOptions, "prefix">): (keep: Atom.Atom<TableKeep>) => KeptQuery
   (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery
 } = dual(2, (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery => {
-  const local = Atom.make(TableQuery.empty)
+  // Kept while nothing reads it: a table drawn again (its tab shown again) finds what was set on it.
+  const local = Atom.keepAlive(Atom.make(TableQuery.empty))
   const read = Atom.make(
     (get): AddressRead<TableQuery> =>
       TableKeep.match(get(keep), {
@@ -86,23 +87,40 @@ export const keptQuery: {
 })
 
 /**
+ * What a view's choices are read against: each column's format catalogue, its calculations in the totals row, and the
+ * columns the rows may be grouped by.
+ *
+ * @category models
+ */
+export interface ViewChoices {
+  readonly formats: ReadonlyArray<ColumnFormats>
+  readonly totals: ReadonlyArray<ColumnCalculations>
+  readonly groupable: ReadonlyArray<string>
+}
+
+/**
  * The atoms of one table's view over the view it opens with (`base`, read once): `view`, kept where `keep` says, and
- * `refused`, what the address held that could not be read.
+ * `refused`, what the address held that could not be read. `choices` holds each column's format catalogue, by id, its
+ * calculations and the columns that may be grouped, which an address's `format`, `total` and `group` are read against.
  *
  * @category constructors
  */
 export const keptView: {
-  (base: Atom.Atom<TableView>): (keep: Atom.Atom<TableKeep>) => KeptView
-  (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>): KeptView
-} = dual(2, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>): KeptView => {
-  const local = Atom.writable(
-    (get): TableView => get.once(base),
-    (ctx, next: TableView) => ctx.setSelf(next)
+  (base: Atom.Atom<TableView>, choices: ViewChoices): (keep: Atom.Atom<TableKeep>) => KeptView
+  (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, choices: ViewChoices): KeptView
+} = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, { formats, totals, groupable }: ViewChoices): KeptView => {
+  // Kept while nothing reads it, as the query's own atom is.
+  const local = Atom.keepAlive(
+    Atom.writable(
+      (get): TableView => get.once(base),
+      (ctx, next: TableView) => ctx.setSelf(next)
+    )
   )
   const read = Atom.make(
     (get): AddressRead<TableView> =>
       TableKeep.match(get(keep), {
-        Address: ({ prefix }) => readView(entriesOf(get(location).params), { prefix, base: get.once(base) }),
+        Address: ({ prefix }) =>
+          readView(entriesOf(get(location).params), { prefix, base: get.once(base), formats, totals, groupable }),
         Local: () => ({ value: get(local), refused: [] })
       })
   )
@@ -111,7 +129,7 @@ export const keptView: {
     (ctx, next: TableView) =>
       TableKeep.match(ctx.get(keep), {
         Address: ({ prefix }) =>
-          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base) })),
+          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base), formats, totals, groupable })),
         Local: () => ctx.set(local, next)
       })
   )

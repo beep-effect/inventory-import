@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -17,14 +18,15 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import type * as Statement from "effect/sql/Statement"
+
+import { and, eq, notExists, sql } from "drizzle-orm"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -32,14 +34,18 @@ import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite, isOfOrganization, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
-import type { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { itemRow } from "./ItemRow.table.ts"
+import { itemRowCopy } from "./ItemRowCopy.table.ts"
+import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { $I } from "./internal/identity.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-type LookupError = S.SchemaError | SqlError.SqlError
+type LookupError = S.SchemaError | D1Error
 
 const projection = "ItemRows"
 
@@ -63,6 +69,22 @@ class VersionRow extends S.Opaque<VersionRow, { readonly brand: unique symbol }>
 /** The most items one read names: each piece is one bound value json_each reads, so D1's bound-parameter limit holds. */
 const mostAsked = 500
 
+class WriteAt extends S.Opaque<WriteAt, { readonly brand: unique symbol }>()(
+  S.Struct({ organizationId: S.String, place: WritePlace, item: ItemRow.fields.item }).pipe(
+    $I.annotate("WriteAt", {
+      description: "Where a write of the projection is: its organization, the event it comes from and its item"
+    })
+  )
+) {}
+declare namespace WriteAt {
+  /** `WriteAt` as a statement binds it. */
+  export interface Encoded {
+    readonly organizationId: string
+    readonly place: WritePlace.Encoded
+    readonly item: ItemRow.Encoded["item"]
+  }
+}
+
 /**
  * ItemRowStore over the D1 binding.
  *
@@ -80,17 +102,168 @@ const mostAsked = 500
  * @category layers
  * @since 0.0.0
  */
-export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClient | D1> = Layer.effect(
+export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client | D1> = Layer.effect(
   ItemRowStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
     const { batch } = yield* D1
 
     const findVersions = SqlSchema.findAll({
       Request: VersionsAsked,
       Result: VersionRow,
-      execute: ({ organizationId, items }) => sql`SELECT item, version FROM itemRow
-        WHERE organizationId = ${organizationId} AND item IN (SELECT value FROM json_each(${items}))`
+      execute: ({ organizationId, items }) =>
+        query((db) =>
+          db
+            .select({ item: itemRow.item, version: itemRow.version })
+            .from(itemRow)
+            .where(
+              and(
+                eq(itemRow.organizationId, organizationId),
+                // One bound value for a piece of up to 500 items, read back by SQLite's json_each.
+                sql`${itemRow.item} IN (SELECT value FROM json_each(${items}))`
+              )
+            )
+        )
+    })
+
+    const item = (at: WriteAt.Encoded) => and(eq(itemRow.organizationId, at.organizationId), eq(itemRow.item, at.item))
+    // Not written yet: no marker of this projection for the event. Every statement of a write is guarded by it, so an
+    // event handed twice writes once.
+    const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: WriteAt.Encoded }) =>
+      notExists(
+        db
+          .select({ one: sql`1` })
+          .from(projectionMarker)
+          .where(
+            and(
+              eq(projectionMarker.organizationId, at.organizationId),
+              eq(projectionMarker.projection, projection),
+              eq(projectionMarker.stream, at.place.stream),
+              eq(projectionMarker.seq, at.place.seq)
+            )
+          )
+      )
+
+    const record = yield* Drizzle.statement({
+      Request: S.Struct({ at: WriteAt, fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
+      Result: NoRows,
+      build: ({ request: { at, fields, version }, db }) =>
+        db
+          .update(itemRow)
+          .set({ fields, version })
+          .where(and(item(at), fresh({ db, at })))
+    })
+    const create = yield* Drizzle.statement({
+      Request: S.Struct({ at: WriteAt, row: ItemRow }),
+      Result: NoRows,
+      build: ({ request: { at, row }, db }) =>
+        db
+          .insert(itemRow)
+          .select(
+            db
+              .select({
+                organizationId: sql`${at.organizationId}`.as("organizationId"),
+                item: sql`${row.item}`.as("item"),
+                createdBy: sql`${row.createdBy}`.as("createdBy"),
+                importId: sql`${row.importId}`.as("importId"),
+                confirm: sql`${row.confirm}`.as("confirm"),
+                sourceRow: sql`${row.row}`.as("sourceRow"),
+                sourcePart: sql`${row.part}`.as("sourcePart"),
+                fields: sql`${row.fields}`.as("fields"),
+                version: sql`${row.version}`.as("version")
+              })
+              .from(sql`(SELECT 1)`)
+              .where(fresh({ db, at }))
+          )
+          .onConflictDoUpdate({
+            target: [itemRow.organizationId, itemRow.item],
+            set: {
+              createdBy: sql`excluded.createdBy`,
+              importId: sql`excluded.importId`,
+              confirm: sql`excluded.confirm`,
+              sourceRow: sql`excluded.sourceRow`,
+              sourcePart: sql`excluded.sourcePart`,
+              fields: sql`excluded.fields`,
+              version: sql`excluded.version`
+            }
+          })
+    })
+    const keepCopy = yield* Drizzle.statement({
+      Request: S.Struct({ at: WriteAt, copy: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }) }),
+      Result: NoRows,
+      build: ({ request: { at, copy }, db }) =>
+        db
+          .insert(itemRowCopy)
+          .select(
+            db
+              .select({
+                organizationId: sql`${at.organizationId}`.as("organizationId"),
+                item: sql`${at.item}`.as("item"),
+                stream: sql`${at.place.stream}`.as("stream"),
+                seq: sql`${at.place.seq}`.as("seq"),
+                importId: sql`${copy.importId}`.as("importId"),
+                confirm: sql`${copy.confirm}`.as("confirm"),
+                replacedById: sql`${copy.by}`.as("replacedById"),
+                fields: sql`${copy.fields}`.as("fields"),
+                version: sql`${copy.version}`.as("version"),
+                replacedBy: sql`${copy.replacedBy}`.as("replacedBy"),
+                restored: sql`${copy.restored}`.as("restored")
+              })
+              .from(sql`(SELECT 1)`)
+              .where(fresh({ db, at }))
+          )
+          .onConflictDoNothing({
+            target: [itemRowCopy.organizationId, itemRowCopy.item, itemRowCopy.stream, itemRowCopy.seq]
+          })
+    })
+    // The copy is marked against the version the row is on before the restore.
+    const markRestored = yield* Drizzle.statement({
+      Request: S.Struct({ at: WriteAt, importId: ItemRow.fields.importId }),
+      Result: NoRows,
+      build: ({ request: { at, importId }, db }) =>
+        db
+          .update(itemRowCopy)
+          .set({ restored: 1 })
+          .where(
+            and(
+              eq(itemRowCopy.organizationId, at.organizationId),
+              eq(itemRowCopy.item, at.item),
+              eq(itemRowCopy.importId, importId),
+              eq(itemRowCopy.restored, 0),
+              eq(
+                itemRowCopy.replacedBy,
+                sql`(${db.select({ version: itemRow.version }).from(itemRow).where(item(at))})`
+              ),
+              fresh({ db, at })
+            )
+          )
+    })
+    const remove = yield* Drizzle.statement({
+      Request: WriteAt,
+      Result: NoRows,
+      build: ({ request: at, db }) => db.delete(itemRow).where(and(item(at), fresh({ db, at })))
+    })
+    const mark = yield* Drizzle.statement({
+      Request: WriteAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        db
+          .insert(projectionMarker)
+          .values({
+            organizationId: at.organizationId,
+            projection,
+            stream: at.place.stream,
+            seq: at.place.seq,
+            importId: at.item
+          })
+          .onConflictDoNothing({
+            target: [
+              projectionMarker.organizationId,
+              projectionMarker.projection,
+              projectionMarker.stream,
+              projectionMarker.seq
+            ]
+          })
     })
 
     const statementsOf: {
@@ -99,65 +272,18 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
     } = dual(
       2,
       (write: ItemRowWrite, organizationId: string): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> => {
-        const place: WritePlace = write.place
-        const item = itemOfWrite(write)
-        const pending = (query: Statement.Statement<unknown>) =>
-          D1.statement({ Request: S.Void, Result: NoRows, execute: () => query })(undefined)
-        const fresh = sql`NOT EXISTS (SELECT 1 FROM projectionMarker WHERE organizationId = ${organizationId}
-        AND projection = ${projection} AND stream = ${place.stream} AND seq = ${place.seq})`
-        const record = D1.statement({
-          Request: S.Struct({ fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
-          Result: NoRows,
-          execute: ({ fields, version }) => sql`UPDATE itemRow SET fields = ${fields}, version = ${version}
-          WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`
-        })
+        const at = WriteAt.make({ organizationId, place: write.place, item: itemOfWrite(write) })
         const made = ItemRowWrite.match(write, {
-          Created: ({ row }) => [
-            D1.statement({
-              Request: ItemRow,
-              Result: NoRows,
-              execute: (row) => sql`INSERT INTO itemRow
-            (organizationId, item, createdBy, importId, confirm, sourceRow, sourcePart, fields, version)
-            SELECT ${organizationId}, ${row.item}, ${row.createdBy}, ${row.importId}, ${row.confirm}, ${row.row},
-              ${row.part}, ${row.fields}, ${row.version}
-            WHERE ${fresh}
-            ON CONFLICT (organizationId, item) DO UPDATE SET
-              createdBy = excluded.createdBy, importId = excluded.importId, confirm = excluded.confirm,
-              sourceRow = excluded.sourceRow, sourcePart = excluded.sourcePart, fields = excluded.fields,
-              version = excluded.version`
-            })(row)
-          ],
-          Replaced: ({ copy, fields, version }) => [
-            record({ fields, version }),
-            D1.statement({
-              Request: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }),
-              Result: NoRows,
-              execute: (copy) => sql`INSERT INTO itemRowCopy
-              (organizationId, item, stream, seq, importId, confirm, replacedById, fields, version, replacedBy, restored)
-              SELECT ${organizationId}, ${item}, ${place.stream}, ${place.seq}, ${copy.importId}, ${copy.confirm},
-                ${copy.by}, ${copy.fields}, ${copy.version}, ${copy.replacedBy}, ${copy.restored}
-              WHERE ${fresh}
-              ON CONFLICT (organizationId, item, stream, seq) DO NOTHING`
-            })(copy)
-          ],
+          Created: ({ row }) => [create({ at, row })],
+          Replaced: ({ copy, fields, version }) => [record({ at, fields, version }), keepCopy({ at, copy })],
           // The copy is marked against the version the row is on before the restore, so it goes first.
           Restored: ({ importId, fields, version }) => [
-            pending(sql`UPDATE itemRowCopy SET restored = 1
-            WHERE organizationId = ${organizationId} AND item = ${item} AND importId = ${importId} AND restored = 0
-              AND replacedBy = (SELECT version FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item})
-              AND ${fresh}`),
-            record({ fields, version })
+            markRestored({ at, importId }),
+            record({ at, fields, version })
           ],
-          Removed: () => [
-            pending(sql`DELETE FROM itemRow WHERE organizationId = ${organizationId} AND item = ${item} AND ${fresh}`)
-          ]
+          Removed: () => [remove(at)]
         })
-        return [
-          ...made,
-          pending(sql`INSERT INTO projectionMarker (organizationId, projection, stream, seq, importId)
-          VALUES (${organizationId}, ${projection}, ${place.stream}, ${place.seq}, ${item})
-          ON CONFLICT (organizationId, projection, stream, seq) DO NOTHING`)
-        ]
+        return [...made, mark(at)]
       }
     )
 
@@ -197,4 +323,4 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, SqlClient.SqlClien
 
     return ItemRowStore.of({ write, versions })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))
