@@ -17,6 +17,7 @@ as a step of its own.
 | 3 | `packages/infra`: the stage schema, `planFor` and its test | done |
 | 4 | Alchemy at one exact version; the two stacks; `deploy.yml`, not merged to `main` | done |
 | 5 | Browser pass, the documents the moves made false, and the hand-over list | done |
+| 6 | Record the [current setup and 1Password write route](history/2026-12-04-infra-setup-uses-the-op-shim.md). It replaces the setup and rotation instructions recorded below. | done |
 
 **Not done by this goal, and Benjamin's:** step 5 of the brief (his Cloudflare login and `alchemy state bootstrap`)
 and everything after it.
@@ -290,9 +291,11 @@ The steps as they were handed over; where each stands is above. Every command na
 
 ### One command for steps 2 to 6, 8, 9 and the first part of 12
 
-`bun run beep infra setup` does those steps in order from a workstation terminal outside CI. An agent can run
-setup for test stages and staging. A production release needs Benjamin’s approval. The command shows the plan and
-asks before deploying. `--dry-run` starts no tool and writes nothing; it prints the steps and the
+`bun run beep infra setup` does those steps in order, on Benjamin's workstation. It is his to run; an agent runs it
+only with `--dry-run`, which starts no tool (Benjamin's rule, written in CLAUDE.md). What enforces the rest is narrow: with no terminal, or with `CI` set, it stops before its first tool, which
+keeps a workflow and a plain agent shell out. A program that is given a terminal passes that test, so the rule for
+agents is a rule, and the command is built for the case where it is broken: it shows nothing secret itself, and
+everything it makes waits for a yes. `--dry-run` starts no tool and writes nothing; it prints the steps and the
 commands of a run (of all three sizes when none is given, with `test_<user>` when this machine's user makes no
 stage name), with the token's commands when his own file names one, and says when a run as things are would
 stop before step 1 on what op.env and op.env.local hold, in the run's own words: the run and the dry run read
@@ -342,16 +345,16 @@ What each step does, and with which tool:
   `DEPLOY_WITHOUT_MODEL_KEY` it gives, come from the file the stack will take the reference from. The previews'
   token and account id are read by the same rule, so a template line left above his real one is passed over as
   the stack passes it over. A run stops when the line taken is in `op.env`: those two are his own, the commands
-  that use them read `op.env.local` alone, and `op.env` is public. Not checked: whether `op run --env-file`
+  that use them read `op.env.local` alone, and `op.env` is public. Not checked: whether `op-human run --env-file`
   accepts a file that still holds a template line above the real one (it is never run here).
-- **1Password**, through the PATH `op` shim and its service account: if neither
+- **1Password**, through `op-human` (the 1Password CLI as its owner runs it): if neither
   `packages/infra/env/op.env` nor `op.env.local` names a `PREVIEW_TEST_ACCOUNT_PASSWORD`, it looks for the item "inventory-import
   PREVIEW_TEST_ACCOUNT_PASSWORD" in the vault (`--vault`, or asked when there are several), has 1Password make it with
   a generated password when it is not there, and writes `op://<vault id>/<item id>/password` to that file. The
   command never sees the password: the output of the one call that makes it is thrown away unread, the item is found
-  again by its title in a list of which only ids and titles are kept, and no line of `op.env` is ever printed. Store a new model key through the shim using stdin and keep its reference. While the model key's reference is
-  absent, the two production-facing deploys are given `DEPLOY_WITHOUT_MODEL_KEY=true` and the command says so
-  before the plan.
+  again by its title in a list of which only ids and titles are kept, and no line of `op.env` is ever printed. The model key's line
+  stays his to fill in; while it is empty the two production-facing deploys are given `DEPLOY_WITHOUT_MODEL_KEY=true`
+  and the command says so before the plan.
 - **Cloudflare**, through `cf`: `cf auth whoami` names the accounts, so no id is typed; when `cf` is not logged in
   it starts `cf auth login` and waits. One account is used for a test stage only after he says yes; with several he
   picks (`--preview-account`, `--production-account`, by name or id, skip the question). Production's id goes to
@@ -386,7 +389,8 @@ What each step does, and with which tool:
   `--sign-up` and the read of GitHub's `SIGN_UP` variable, which are gone.
 - **Each deploy** is `plan` on his terminal, then "Deploy ... as that plan says?", then `deploy --yes` only after a
   yes. A plan that fails, or a no, deploys nothing. No deploy is wrapped in `op run`: the stacks
-  ask 1Password for their secrets through Alchemy's SDK (below). `--yes` is there because the question was asked by this command, about the plan just
+  ask 1Password for their secrets themselves (below), so the 1Password app asks him to authorize once for the plan
+  and once for the deploy. `--yes` is there because the question was asked by this command, about the plan just
   shown; with it Alchemy also repairs drift and upgrades an older state store without asking.
 - **Secrets through Alchemy's 1Password provider** (Benjamin, 2026-11-22: "use alchemy's built in 1password"). The
   references stay where they were, in `packages/infra/env/op.env`, and no code holds one. Each stack lists one
@@ -396,13 +400,14 @@ What each step does, and with which tool:
   `@alchemy.run/1password`, which resolves them in one batch into the stack's configuration, never into the
   process's environment or a file. In a workflow (`CI` set) the entry does nothing and 1Password is not contacted:
   a job's secrets come from its GitHub environment. For this, production's profile is also connected to 1Password
-  (`alchemy profile edit --add 1Password`). For the service account, configure Alchemy's service-account method
-  and supply the token through stdin. This profile connection is separate from the PATH `op` shim. A variable already set in his shell, even to nothing, still
+  (`alchemy profile edit --add 1Password`: the desktop app and his account), and in the 1Password app, Settings,
+  Developer, "Integrate with other apps" must be on. A variable already set in his shell, even to nothing, still
   wins over the provider, as Alchemy ranks the process's environment last and keeps an empty one; the entry does
   not ask 1Password for it. That is for a stage he deploys by hand: `infra setup` stops on such a variable (above).
 
-**During setup**, use the Cloudflare account the command names and `gh-cli` for Alchemy's GitHub connection.
-Read the plan before confirming. If a sign-in requires Benjamin's device approval, ask at that step. A test
+**Still his, while it runs**: approving each login in the browser (Cloudflare for `cf`, then once for each Alchemy
+profile that logs in; in Alchemy's own question, picking the account the command names, `gh-cli` for GitHub and the
+desktop app for 1Password), unlocking 1Password when it asks, reading each plan, and answering each question. A test
 stage's address is printed by Alchemy to his terminal. Its `testAccountPassword` is not: the command asks its own
 deploy to leave it out, because a terminal is not proof of a person, and tells him the step that shows it,
 `bunx alchemy deploy --stage test_<user> --profile inventory-preview` run by him, which should change nothing and
@@ -417,7 +422,7 @@ staging, need not be reachable by that login: it is reached by a token Benjamin 
 
 **The previews' account by his own token** (Benjamin, 2026-11-22: "Use my own token"; the other way was adding
 production's login as a member of the second account). He made an account-owned API token in the second account and
-kept it, with the account's id, in 1Password. Store a replacement through the PATH `op` shim via stdin. Write the two references into
+keeps it, with the account's id, in 1Password. He writes the two references himself into
 `packages/infra/env/op.env.local`, a file git ignores, so the names of his vault and item stay out of the repository
 (a name with a space takes quotes):
 
@@ -434,7 +439,7 @@ What uses them:
   Without the token the stack stops with a sentence naming the two lines.
 - **`--staging`** needs both lines and stops at once without them. **`--test-stage`** uses them when they are there:
   the stage goes to the second account with no browser login, and `cf` is asked nothing about it.
-- **Before the first step**, the command checks the token under `op run --env-file` with that file: `cf accounts
+- **Before the first step**, the command checks the token under `op-human run --env-file` that file: `cf accounts
   tokens verify`, then `get` for what it allows, against what a preview's or staging's deploy makes (Account
   Settings Read, Workers Scripts Write, D1 Write, Secrets Store Write, Workers Tail Read). It says what is missing
   and asks before going on. A token that does not verify stops it. Permissions are read, never tried: one whose name
@@ -442,18 +447,32 @@ What uses them:
 - **Then the account's workers.dev subdomain**, the question Alchemy's state store asks before anything else
   (`GET /accounts/{id}/workers/subdomain`, `resolveAccountId` in its `StateStore/State.ts` at 734c27a), which
   reports every failure as "the current credentials can't access it". cf has no command for it, so curl asks under
-  the same `op run`, the token handed to curl on its input by the shell's own `printf`, never in an argument.
+  the same `op-human run`, the token handed to curl on its input by the shell's own `printf`, never in an argument.
   Cloudflare's 10007 (no subdomain yet, as cf's own source reads it) stops the run and says to pick one in the
   dashboard under the previews' account, Workers & Pages; 10000 names the Workers Scripts permission; any other
   error is shown in Cloudflare's words. Nothing is changed in each case. The dry run lists the question, quoted as a
   shell reads it back. Without his token (a test stage by cf's login) nothing here may ask it: cf has no command
   for it and the login's token is Alchemy's. A failed `state bootstrap` then says that when Alchemy reports the
   account "can't" be accessed, the likely cause is a missing subdomain, and where he picks one.
-- **Diagnosing 1Password failures.** Setup reports the exact failed call and its error line. Run
-  `op-doctor` and address the failing line before retrying. For a refused reference, check that its vault, item
-  and field exist and that the service account has access. Setup distinguishes errors from `op run` from the
-  Cloudflare commands it starts. The Alchemy profile edit uses the terminal, so read its error above the stop.
-  A failed token check or zone query does not establish the token's status or the zone's account.
+- **Who did not answer is said, not guessed.** A call under `op-human` that fails with op's own error lines
+  (`[ERROR] …`), or any failure of an `op-human` command of its own (`vault list`, `item list`, `item create`, the
+  comparison of a profile's account), is 1Password's, and stops with op's words (they carry no value), sorted
+  by them (`onePasswordFailure`), read outside the names op quotes, since a vault, item or field may be named
+  with any of those words. An app op never reached ("error initializing client", "connecting to desktop
+  app", as in Benjamin's run) is "1Password did not answer"; an app that is locked, a CLI not signed in, or a
+  prompt dismissed or timed out ("You are not currently signed in", "authorization prompt dismissed") is
+  "1Password did not let … through". Both say where to look: the app open and unlocked, its prompt approved,
+  Settings, Developer, "Integrate with 1Password CLI", and a run from his own terminal. A reference op read and
+  could not fill ("isn't a vault", "isn't an item", "isn't a field") is "1Password refused", with where the fix
+  is: a reference naming a vault, item and field that exist, a vault his account may see or read, or one it may
+  make items in. Words that say none of these are "1Password stopped", with both places named, so a locked app is
+  never sent to references that are fine. Only the first kind's words were seen on this machine; the others are
+  op's as it prints them, not read here. A tool that failed is shown in its own words; an answer that does not decode is said as that;
+  a token that is not active is said with the status cf gave; a verify that failed says it decides nothing about
+  the token. A failed `cf zones list` is said in cf's words, not as a zone held in no account. The profile edit run under
+  `op-human` hands the terminal over, so its error is on screen above, and the stop names the app's lines and a refused reference's, and says any other line of 1Password's may be
+  either.
+  op's error format was read from its output in Benjamin's run, not from op's source.
 - **The previews' Alchemy profile** takes both values with `alchemy profile edit --add Cloudflare --method stored
   --set apiToken=env:... --set accountId=env:...`, filled by 1Password for that one command; Alchemy then keeps the
   token in its profile store on his machine.
@@ -463,11 +482,10 @@ The command never reads either reference or prints a line of the file.
 **What this token is, said plainly.** It is not a token made for the purpose. The stack would have made one with five
 permissions; this one allows whatever Benjamin gave it in the dashboard. Every preview job and every staging job
 holds it, a pull request's run uses the pull request's own copy of the workflow, and so anyone who can push a branch
-to this repository can do with the previews' account whatever the token allows. To rotate it:
+to this repository can do with the previews' account whatever the token allows. Nothing rotates it but him:
 
-1. Mint a replacement in the previews' account.
-2. Send the new value directly to the existing 1Password item through the PATH `op` shim via stdin. If that fails,
-   run `op-doctor` and address the failing line before retrying.
+1. in the second account's dashboard, Manage Account, Account API Tokens: make a new token (or roll this one);
+2. put the new value in the 1Password item the reference names;
 3. run `bun run beep infra setup --staging` again and read the plan: the `preview` and `staging` token secrets
    change, nothing else;
 4. revoke the old token in the dashboard.
@@ -484,7 +502,7 @@ that says it is production's. An account named for production that does not hold
 accounts named by flags are still asked about together. A run that would give both roles to one account stops
 (decision I4).
 
-**Original setup verification.** The command was tested with stand-ins for every tool (`test/InfraSetup.test.ts` in
+**Never run for real.** The command was tested with stand-ins for every tool (`test/InfraSetup.test.ts` in
 `packages/tooling/tool/cli`: what is started, in which order, with which arguments, and that each guard stops it)
 and with `--dry-run`. No agent ran `op-human`, `alchemy` or a login. Read from the tools' own help and source, and
 not tried: that `op-human item create --generate-password` and `item list` behave as their help says; that
@@ -536,11 +554,12 @@ cause among three.
    `bunx alchemy destroy --stage test_<user>`.
 5. **`bunx alchemy state bootstrap`** in the production account.
 6. **Two 1Password items and their references** in `packages/infra/env/op.env`, each a commented line there whose
-   vault path comes from the written item. Remove the `# ` when adding the reference:
+   vault path he fills in and whose `# ` he removes:
    - `OPENROUTER_API_KEY=op://<vault>/<item>/<field>`: production's model key. Without it steps 8 and 9 stop and
      say so; to go on without a model on purpose, add `DEPLOY_WITHOUT_MODEL_KEY=true` to both commands.
-   - `PREVIEW_TEST_ACCOUNT_PASSWORD=op://<vault>/<item>/<field>`: a Password item that setup creates through the PATH
-     `op` shim when missing. 1Password generates the password. Its reference serves every preview test account.
+   - `PREVIEW_TEST_ACCOUNT_PASSWORD=op://<vault>/<item>/<field>`: a new item, a password he generates in
+     1Password, which every preview's test accounts take. Without it step 8 stops and says so. He signs in to a
+     preview as dana@example-works.test (or any test account) with it.
 7. **Decide who may open an account in production**: the emails for `SIGN_UP`, his own first. Previews and test
    stages take none.
 8. **`gh auth login`** with rights over the repository's settings, then the repository's stack, from the
