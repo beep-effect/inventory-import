@@ -32,10 +32,69 @@ type ImportOf = { readonly organizationId: string; readonly importId: ImportKey 
  * restore `Kept`.
  *
  * @category getters
- * @since 0.0.0
  */
 export const heldIn: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Find the item created by the import)
+   *
+   * ```ts
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { heldIn } from "@inventory/catalog-domain/Item/HeldItems.memory"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const written = writeOnce(state, write)
+   * const after = heldIn({ organizationId: "org-1", importId: write.row.importId })(written)
+   *
+   * after.created[0]?.version // => "v1"
+   * after.replaced // => []
+   * ```
+   */
   (key: ImportOf): (state: ItemRowsState) => HeldByImport
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Find the item created by the import)
+   *
+   * ```ts
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { heldIn } from "@inventory/catalog-domain/Item/HeldItems.memory"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const written = writeOnce(state, write)
+   * const after = heldIn(written, { organizationId: "org-1", importId: write.row.importId })
+   *
+   * after.created[0]?.version // => "v1"
+   * after.replaced // => []
+   * ```
+   */
   (state: ItemRowsState, key: ImportOf): HeldByImport
 } = dual(2, (state: ItemRowsState, key: ImportOf): HeldByImport =>
   HeldByImport.make({
@@ -61,7 +120,6 @@ export const heldIn: {
  * `HeldItems` in memory, over the rows `ItemRows`' twin holds.
  *
  * @category layers
- * @since 0.0.0
  */
 export const HeldItemsMemory: Layer.Layer<HeldItems, never, ItemRowsMemory> = Layer.effect(
   HeldItems,

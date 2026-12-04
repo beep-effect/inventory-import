@@ -1213,8 +1213,8 @@ describe("the table assistant, over the twins", () => {
     )
   })
 
-  // The day's calls could not be counted (decision of 2026-12-01): the model is not asked, and the rules answer with
-  // the sentence that says so. The script is empty, so a model asked would answer "down" instead.
+  // The day's calls could not be counted: the model is not asked, and the rules answer with the sentence that says so.
+  // The script is empty, so a model asked would answer "down" instead.
   layer(
     withCrypto(
       Layer.merge(

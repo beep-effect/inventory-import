@@ -3,6 +3,8 @@ type: Decision
 title: "Schemas that admit states the code never builds are tightened, stored data read leniently"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/catalog/domain/src/values/SpreadsheetTable.value.ts#SpreadsheetTable
 ---
 
 **Decision:** 12 findings where a published or stored schema accepts combinations the code never builds, for example ReviewRegion.schema.ts:509: a Problem can carry a fix and choices at once, which its own description rules out. A ReviewRow can be both stored and blocked. One group act can keep and leave out the same row (:879). A catalog column can list values or operators its type cannot have, or repeat an id (CatalogColumn.value.ts:23, ColumnCatalog.value.ts:12). A table can be kind csv with an xlsx format (SpreadsheetTable.value.ts:36). A stored assistant conversation entry can mix outcomes. Nothing the person does today produces these. Tighten? Held by the package quality loop; shortlist round 5 ([shortlist](../../../goals/package-quality-loop/shortlist.md), "Bad states").

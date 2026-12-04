@@ -8,6 +8,10 @@
 import * as S from "effect/Schema"
 
 /**
+ * The rows that got each of a group's patches, as the text the group holds
+ *
+ * **Details**
+ *
  * A group's `rows` text: the rows that got each patch, in the order of `GroupPatches`, as JSON.
  *
  * @category models
@@ -17,5 +21,10 @@ export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString).annot
 })
 export type GroupRows = typeof GroupRows.Type
 export declare namespace GroupRows {
+  /**
+   * The `GroupRows` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

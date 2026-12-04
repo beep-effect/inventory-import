@@ -17,6 +17,8 @@ import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
 
 /**
+ * One act on a group of rows was recorded: its rows, what it does to each, and whose it is
+ *
  * **Details**
  *
  * It says which rows the act names and what it does to each, as which change of its import, by whom and on which
@@ -24,7 +26,6 @@ import * as GroupState from "../Group.state.ts"
  * this one back makes that one the last in force again.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "GroupDecided",
@@ -49,15 +50,15 @@ export class Event extends Domain.Event(
  *
  * **Example** (Decide an untouched group)
  *
- * ```ts broken
- * import * as ImportKey from "../../values/ImportKey.id.ts"
- * import * as GroupState from "../Group.state.ts"
- * import * as GroupDecided from "./GroupDecided.event.ts"
+ * ```ts
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+ * import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
  *
  * const decided = GroupDecided.evolve(
  *   GroupState.Untouched.make({}),
  *   GroupDecided.Event.make({
- *     importId: ImportKey.ImportKey.make("imp-1"),
+ *     importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *     organizationId: "org-1",
  *     change: 5,
  *     by: "ana",
@@ -71,14 +72,55 @@ export class Event extends Domain.Event(
  *   })
  * )
  *
- * GroupState.guards.Decided(decided) && decided.standing // => { kind: "inForce" }
+ * GroupState.guards.Decided(decided) && decided.standing.kind // => "InForce"
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Put an untouched group’s act in force)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+   * import { Event, evolve } from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+   *
+   * const before = GroupState.Untouched.make({})
+   * const event = Event.make({
+   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", change: 5, by: "ana",
+   *   step: "s-4", patch: '{"brand":"Acme"}', rows: '["row-1","row-2"]',
+   *   count: 2, madeOn: 1, label: "Fill brand", under: 0
+   * })
+   * const after = evolve(event)(before)
+   *
+   * GroupState.guards.Decided(after) && after.standing.kind // => "InForce"
+   * ```
+   */
   (e: Event): (s: GroupState.State) => GroupState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Put an untouched group’s act in force)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+   * import { Event, evolve } from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+   *
+   * const before = GroupState.Untouched.make({})
+   * const event = Event.make({
+   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", change: 5, by: "ana",
+   *   step: "s-4", patch: '{"brand":"Acme"}', rows: '["row-1","row-2"]',
+   *   count: 2, madeOn: 1, label: "Fill brand", under: 0
+   * })
+   * const after = evolve(before, event)
+   *
+   * GroupState.guards.Decided(after) && after.standing.kind // => "InForce"
+   * ```
+   */
   (s: GroupState.State, e: Event): GroupState.State
 } = dual(2, (s: GroupState.State, e: Event): GroupState.State =>
   GroupState.guards.Untouched(s)

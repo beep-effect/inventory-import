@@ -19,7 +19,7 @@ import { OptionalUrl } from "../../api/Settings.schema.ts"
  *
  * - `VITE_EFFECT_DEVTOOLS`: true or false, default false. In development, connect this runtime to the Effect DevTools
  *   panel. Off by default because with nothing listening the first call waits up to a second.
- * - `VITE_EFFECT_DEVTOOLS_URL`: the panel's WebSocket address, a URL. Unset or empty by default: ./DevTools.layer.ts then
+ * - `VITE_EFFECT_DEVTOOLS_URL`: the panel's WebSocket address, a URL. When unset or empty, `../Telemetry/DevTools.layer.ts`
  *   uses the extension's own address, so a production build holds no DevTools address at all.
  */
 const publicFlags = ConfigProvider.fromUnknown(import.meta.env)

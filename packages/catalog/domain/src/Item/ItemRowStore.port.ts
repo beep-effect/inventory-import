@@ -23,7 +23,6 @@ import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
  * What `ItemRowStore` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ItemRowStoreShape {
   /**
@@ -31,7 +30,77 @@ export interface ItemRowStoreShape {
    * item another organization's instance names is never made.
    */
   readonly write: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Read the version after a batch writes an item)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as HashMap from "effect/HashMap"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+     * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+     * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+     *
+     * const item = "org-1/BOLT"
+     * const write = ItemRowWrite.cases.Created.make({
+     *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+     *   row: ItemRow.make({
+     *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+     *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+     *   })
+     * })
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: ItemRowStoreShape = yield* ItemRowStore
+     *   yield* service.write("org-1")([write])
+     *     return yield* service.versions([item], "org-1")
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(itemRowsMemory)))
+     *
+     * HashMap.size(after) // => 1
+     * ```
+     */
     (organizationId: string): (self: ReadonlyArray<ItemRowWrite>) => Effect.Effect<void, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Read the version after a batch writes an item)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as HashMap from "effect/HashMap"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+     * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+     * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+     *
+     * const item = "org-1/BOLT"
+     * const write = ItemRowWrite.cases.Created.make({
+     *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+     *   row: ItemRow.make({
+     *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+     *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+     *   })
+     * })
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: ItemRowStoreShape = yield* ItemRowStore
+     *   yield* service.write([write], "org-1")
+     *     return yield* service.versions([item], "org-1")
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(itemRowsMemory)))
+     *
+     * HashMap.size(after) // => 1
+     * ```
+     */
     (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.Effect<void, StorageUnavailable>
   }
   /**
@@ -39,9 +108,79 @@ export interface ItemRowStoreShape {
    * there (never created, removed, or another organization's) is not in the answer.
    */
   readonly versions: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Keep item versions scoped to their organization)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as HashMap from "effect/HashMap"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+     * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+     * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+     *
+     * const item = "org-1/BOLT"
+     * const write = ItemRowWrite.cases.Created.make({
+     *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+     *   row: ItemRow.make({
+     *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+     *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+     *   })
+     * })
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: ItemRowStoreShape = yield* ItemRowStore
+     *   yield* service.write([write], "org-1")
+     *     return yield* service.versions("org-2")([item])
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(itemRowsMemory)))
+     *
+     * HashMap.size(after) // => 0
+     * ```
+     */
     (
       organizationId: string
     ): (self: ReadonlyArray<ItemInstance>) => Effect.Effect<HashMap.HashMap<ItemInstance, Version>, StorageUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Keep item versions scoped to their organization)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as HashMap from "effect/HashMap"
+     * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+     * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+     * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+     * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+     * import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+     * import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+     *
+     * const item = "org-1/BOLT"
+     * const write = ItemRowWrite.cases.Created.make({
+     *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+     *   row: ItemRow.make({
+     *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+     *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+     *   })
+     * })
+     *
+     * const program = Effect.gen(function* () {
+     *   const service: ItemRowStoreShape = yield* ItemRowStore
+     *   yield* service.write([write], "org-1")
+     *     return yield* service.versions([item], "org-2")
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(itemRowsMemory)))
+     *
+     * HashMap.size(after) // => 0
+     * ```
+     */
     (
       self: ReadonlyArray<ItemInstance>,
       organizationId: string
@@ -69,7 +208,6 @@ export interface ItemRowStoreShape {
  * nothing of it is written.
  *
  * @category services
- * @since 0.0.0
  */
 export class ItemRowStore extends Context.Service<ItemRowStore, ItemRowStoreShape>()(
   "@inventory/catalog-domain/Item/ItemRowStore.port/ItemRowStore"

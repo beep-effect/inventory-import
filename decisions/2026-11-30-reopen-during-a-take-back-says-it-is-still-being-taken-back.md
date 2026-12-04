@@ -3,6 +3,8 @@ type: Decision
 title: "Reopen pressed while a take-back is still finishing says the import is still being taken back"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/catalog/domain/test/ReopenStillTakenBack.test.ts
 ---
 
 **Decision:** after Take back, the catalog's model removes the import's items one by one. That takes about 5 to 7

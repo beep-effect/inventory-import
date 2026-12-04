@@ -7,6 +7,10 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
+ * Why this sheet was read: the only one with data, the one with the most, the person's choice, or only hidden ones had data.
+ *
+ * **Details**
+ *
  * Why the reader took the sheet it took: the only one with data, the one with the most, or the person's choice.
  *
  * @category models
@@ -22,5 +26,10 @@ export const SheetChoiceReason = LiteralKit([
 })
 export type SheetChoiceReason = typeof SheetChoiceReason.Type
 export declare namespace SheetChoiceReason {
+  /**
+   * The `SheetChoiceReason` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "OnlySheetWithData" | "MostData" | "ChosenByPerson" | "OnlyHiddenSheetsHaveData"
 }

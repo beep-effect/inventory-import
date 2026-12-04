@@ -64,6 +64,10 @@ class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique
 ) {}
 
 /**
+ * An answer or a model trouble supplied to the model twin.
+ *
+ * **Details**
+ *
  * What a twin answers one question with: a value (decoded through the question's schema), or a trouble.
  *
  * @category models
@@ -74,6 +78,11 @@ export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(Scr
 )
 export type ScriptedAnswer = typeof ScriptedAnswer.Type
 export declare namespace ScriptedAnswer {
+  /**
+   * The `ScriptedAnswer` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Answer"; readonly value: unknown }
     | { readonly kind: "Trouble"; readonly trouble: AiTrouble.Encoded; readonly retryable: boolean }
@@ -89,9 +98,67 @@ export interface AnswererShape {
   readonly status: ModelAvailability
   /** One structured answer, decoded through `schema`; a model that cannot answer is an `AiUnavailable`. */
   readonly ask: {
+    /**
+     * Data-last. Set the other arguments before supplying the input.
+     *
+     * **Example** (Decode a scripted answer with the supplied schema)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     * import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
+     *
+     * const question = ModelQuestion.make({
+     *   name: "suggest", prompt: "Which column holds SKU?", system: O.none(), maxOutputTokens: O.none()
+     * })
+     * const answerSchema = S.Struct({ column: S.Int })
+     * const scripted = Answerer.scripted({
+     *   model: "example", answers: [ScriptedAnswer.cases.Answer.make({ value: { column: 2 } })]
+     * })
+     * const program = Effect.gen(function* () {
+     *   const service: AnswererShape = yield* Answerer
+     *   return yield* service.ask(answerSchema)(question)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(scripted)))
+     *
+     * after.value.column + 1 // => 3
+     * ```
+     */
     <Sc extends AnswerSchema>(
       schema: Sc
     ): (self: ModelQuestion) => Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
+    /**
+     * Data-first. Pass the input before the other arguments.
+     *
+     * **Example** (Decode a scripted answer with the supplied schema)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     * import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
+     * import { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
+     *
+     * const question = ModelQuestion.make({
+     *   name: "suggest", prompt: "Which column holds SKU?", system: O.none(), maxOutputTokens: O.none()
+     * })
+     * const answerSchema = S.Struct({ column: S.Int })
+     * const scripted = Answerer.scripted({
+     *   model: "example", answers: [ScriptedAnswer.cases.Answer.make({ value: { column: 2 } })]
+     * })
+     * const program = Effect.gen(function* () {
+     *   const service: AnswererShape = yield* Answerer
+     *   return yield* service.ask(question, answerSchema)
+     * })
+     * const after = await Effect.runPromise(program.pipe(Effect.provide(scripted)))
+     *
+     * after.value.column + 1 // => 3
+     * ```
+     */
     <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
   }
 }

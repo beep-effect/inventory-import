@@ -14,8 +14,8 @@ const verify = ["test/**/*.verify.test.ts"]
 const explore = ["test/**/*.explore.test.ts"]
 
 // Each project keeps its own module cache: turbo starts the fast tests, the proofs and the search side by side, and
-// each would empty another's folder (../../../vitest.shared.ts says why). The one above them holds only what vitest
-// knows of the lockfile.
+// each would empty another's folder (the shared Vitest configuration says why). The one above them holds only what
+// vitest knows of the lockfile.
 const cache = (name: string) => ({ fsModuleCachePath: `node_modules/.vitest-cache/${name}` })
 
 export default defineConfig({

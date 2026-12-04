@@ -1,8 +1,7 @@
 /**
- * catalog-domain's shared schemas of schema-and-unions step 5, order 5: a row's `below` text, an act's `undoneAt` and
- * an import's confirm-plan history each read as a union and written back as the bytes stored today; an item's
- * instance and a write's mark read into their parts. Order 6: a stored part, 0 for a row of one item, read as an
- * Option.
+ * catalog-domain's shared schemas include a row's `below` text, an act's `undoneAt` and an import's confirm-plan
+ * history each read as a union and written back as the bytes stored today; an item's instance and a write's mark read
+ * into their parts. Order 6: a stored part, 0 for a row of one item, read as an Option.
  *
  * @packageDocumentation
  */

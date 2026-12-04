@@ -17,18 +17,24 @@ import * as GroupDecided from "./GroupDecided.event.ts"
 import * as GroupUndone from "./GroupUndone.event.ts"
 
 /**
+ * An event an act on a group of rows folds: the act, or its undo
+ *
  * **Details**
  *
  * The cases are told apart by `_tag`: `GroupEvent.guards.GroupDecided` and `GroupEvent.guards.GroupUndone`.
  *
  * @category models
- * @since 0.0.0
  */
 export const GroupEvent = S.Union([GroupDecided.Event, GroupUndone.Event])
   .annotate({ description: "An event an act on a group of rows folds: the act, or its undo" })
   .pipe(S.toTaggedUnion("_tag"))
 export type GroupEvent = typeof GroupEvent.Type
 export declare namespace GroupEvent {
+  /**
+   * The `GroupEvent` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "GroupDecided"

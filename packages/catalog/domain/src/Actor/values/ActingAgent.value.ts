@@ -18,6 +18,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 export const actingAgentHeader = "x-inventory-acting-agent"
 
 /**
+ * Which of the server's agents a call to the catalog's server Api is made by
+ *
+ * **Details**
+ *
  * The agents the server runs for a person and may name on a call to the catalog's server Api: `Suggestions`, the run
  * that asks for suggestions (`suggester`).
  *
@@ -29,5 +33,10 @@ export const ActingAgent = LiteralKit(["Suggestions"]).annotate({
 })
 export type ActingAgent = typeof ActingAgent.Type
 export declare namespace ActingAgent {
+  /**
+   * The `ActingAgent` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Suggestions"
 }

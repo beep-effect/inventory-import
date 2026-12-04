@@ -10,6 +10,10 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
+ * The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since
+ *
+ * **Details**
+ *
  * What a confirm's write did.
  *
  * @category models
@@ -21,6 +25,11 @@ export const ConfirmedKind = LiteralKit(["Confirmed", "Closed", "Moved", "ItemsC
 })
 export type ConfirmedKind = typeof ConfirmedKind.Type
 export declare namespace ConfirmedKind {
+  /**
+   * The `ConfirmedKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Confirmed" | "Closed" | "Moved" | "ItemsChanged"
 }
 
@@ -57,6 +66,10 @@ class ConfirmItemsChanged extends S.Opaque<ConfirmItemsChanged, { readonly brand
 ) {}
 
 /**
+ * Whether a confirm's write confirmed the import
+ *
+ * **Details**
+ *
  * Whether a confirm's write was the one that confirmed the import. Told apart with `Confirmed.match` or its `guards`:
  * the description is given before `S.toTaggedUnion`, since annotating after it rebuilds the union without them.
  *
@@ -70,6 +83,11 @@ export const Confirmed = ConfirmedKind.mapMembers(() =>
 )
 export type Confirmed = typeof Confirmed.Type
 export declare namespace Confirmed {
+  /**
+   * The `Confirmed` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Confirmed" }
     | { readonly kind: "Closed" }

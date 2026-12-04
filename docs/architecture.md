@@ -283,7 +283,7 @@ sign-in secret into `.dev.vars` the first time).
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
 - **Sign-in** (Better Auth: accounts, organizations, roles, sessions; [docs/auth.md](auth.md)). In development
   the app opens already signed in as the first test account, Dana Whitfield, admin of Example Works (test),
-  through a real session (the `developmentSignIn` atom in `src/web/Shell/SignedIn.component.tsx`); the other test accounts are
+  through a real session (the `developmentSignIn` atom in `src/web/Shell/Shell.atoms.ts`). The other test accounts are
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page

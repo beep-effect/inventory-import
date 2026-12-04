@@ -22,8 +22,7 @@ import { rowPlace } from "./Review.rules.ts"
 
 /**
  * How a file of rows that did not get in is spelled: commas, CRLF after every line, a cell quoted only when it must be,
- * and a byte-order mark so a spreadsheet reads it as UTF-8. No formula guard: every cell is the text the file had
- * (Benjamin, 2026-11-29).
+ * and a byte-order mark so a spreadsheet reads it as UTF-8. No formula guard: every cell is the text the file had.
  */
 const downloadCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formulaGuard: "None" })
 
@@ -33,10 +32,27 @@ const downloadCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, fo
  * "8 · Feb") and why. Rows whose SKU is already stored are not in it:
  * they are items, counted on screen as "Already there".
  *
+ * **Example** (Export the file’s cell with its row and reason)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import * as English from "@beep/locale/English"
+ * import { notImportedCsv } from "@inventory/catalog-domain/Review/NotImported.rules"
+ *
+ * const table = StagedTable.make({
+ *   fileName: "items.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "sku" })],
+ *   rows: [StagedRow.make({ rowNumber: 9, cells: [StagedCell.make({ text: "ZZZ-0003", shown: O.none() })] })]
+ * })
+ * notImportedCsv({ words: English.words, table, rows: [{ rowNumber: 9, label: O.none(), reason: "Name is empty." }] })
+ * // => "\uFEFFsku,Row,Why it was not imported\r\nZZZ-0003,9,Name is empty.\r\n"
+ * ```
+ *
  * @category formatting
- * @example
- * notImportedCsv({ words, table, rows: [{ rowNumber: 9, label: O.none(), reason: "No name" }] })
- * // "\uFEFFsku,name,Row,Why it was not imported\r\nZZZ-0003,,9,Name is empty.\r\n"
  */
 export const notImportedCsv = (input: {
   readonly words: WordsShape

@@ -19,12 +19,13 @@ import type * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 
 /**
+ * The import has items in force, so it is not removed
+ *
  * **Details**
  *
  * Items it created are in force, or a confirm of it was not taken back: it stays with them.
  *
  * @category errors
- * @since 0.0.0
  */
 export class HasItemsInForce extends Domain.Rejection(
   "HasItemsInForce",
@@ -33,6 +34,8 @@ export class HasItemsInForce extends Domain.Rejection(
 ) {}
 
 /**
+ * Remove an open import with nothing in force, naming its last change
+ *
  * **Details**
  *
  * `seen` is the last change the sender's screen received.
@@ -43,7 +46,6 @@ export class HasItemsInForce extends Domain.Rejection(
  * a confirmed import closes it, so it is opened again first.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "RemoveImport",
@@ -81,10 +83,51 @@ export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
  * `HasItemsInForce` when an item it created is in force or a confirm of it stands.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Remove an open import with no items in force)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.change // => 1
+   * ```
+   */
   (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Remove an open import with no items in force)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.change // => 1
+   * ```
+   */
   (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,

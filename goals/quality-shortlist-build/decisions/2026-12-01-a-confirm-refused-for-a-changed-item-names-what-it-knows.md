@@ -3,6 +3,8 @@ type: Decision
 title: "A Confirm refused for a changed item names what the server knows"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/catalog/domain/src/Confirm/ConfirmChanged.rules.ts#itemsChangedFailure
 ---
 
 **Decision:** Part 23 of [PLAN.md](../PLAN.md) builds the answer that Confirm asks again when an item it would replace

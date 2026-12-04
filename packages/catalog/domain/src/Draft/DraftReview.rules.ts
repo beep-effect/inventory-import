@@ -109,7 +109,6 @@ const nothingReviewed = Review.make({
  * the review of no file's count when the store holds none.
  *
  * @category getters
- * @since 0.0.0
  */
 export const needsAtStartOf = (table: O.Option<StagedTable>): number =>
   O.match(table, {

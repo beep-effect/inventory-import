@@ -9,6 +9,10 @@ import * as S from "effect/Schema"
 import { XlsxSheetState } from "@beep/xlsx/XlsxWorkbook"
 
 /**
+ * One sheet of a workbook, as the sheet chooser lists it.
+ *
+ * **Details**
+ *
  * A sheet of a workbook, for the sheet chooser.
  *
  * @category models
@@ -26,6 +30,11 @@ export class SheetSummary extends S.Opaque<SheetSummary, { readonly brand: uniqu
   }).annotate({ description: "One sheet of a workbook, as the sheet chooser lists it." })
 ) {}
 export declare namespace SheetSummary {
+  /**
+   * The `SheetSummary` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly position: number

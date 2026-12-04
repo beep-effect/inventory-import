@@ -21,8 +21,11 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { Parser } from "commonmark"
 import { ts } from "ts-morph"
 
 import type { DocExample, DocSections, DocTags } from "./DocModel.schema.ts"
@@ -127,8 +130,8 @@ const isHeadingLine = (line: O.Option<string>): boolean =>
     )
   })
 
-// A misplaced category can touch a Markdown block without a separating blank line.
-const isCategoryBoundary = (text: string): boolean =>
+// A misplaced tag can touch a Markdown block without a separating blank line.
+const isTagBoundary = (text: string): boolean =>
   isHeadingLine(O.some(text)) ||
   O.isSome(fenceMarker(text)) ||
   /^(?:[-+*]|\d{1,9}[.)])(?:\s|$)/.test(text) ||
@@ -159,6 +162,7 @@ const nonEmpty = (text: string): string | null => (Str.isEmpty(Str.trim(text)) ?
 
 interface BlockLine {
   readonly text: string
+  readonly markdown: string
   readonly range: BlockProblem["range"]
 }
 
@@ -167,10 +171,12 @@ const rawLines = (raw: string): ReadonlyArray<BlockLine> => {
   const body = Str.replace(/\*\/$/, "")(Str.slice(opening)(raw))
   const lines = A.map(A.fromIterable(Str.matchAll(/([^\r\n]*)(\r\n|\r|\n|$)/g)(body)), (match): BlockLine => {
     const written = match[1] ?? ""
-    const prefix = /^[ \t]*\* ?/.exec(written)?.[0].length ?? 0
-    const start = opening + (match.index ?? 0) + prefix
-    const text = Str.trimEnd(Str.slice(prefix)(written))
-    return { text, range: [start, start + text.length] }
+    const offset = match.index ?? 0
+    const prefix = offset === 0 ? 0 : (/^[ \t]*\* ?/.exec(written)?.[0].length ?? 0)
+    const start = opening + offset + prefix
+    const markdown = Str.slice(prefix)(written)
+    const text = Str.trimEnd(markdown)
+    return { text, markdown, range: [start, start + text.length] }
   })
   // The terminal empty match represents a line only if the body ends at a line break.
   const hasFinalBlank = /[\r\n]$/.test(body)
@@ -207,62 +213,85 @@ const tagsOf = ({
   raw,
   lines,
   code,
-  doc
+  doc,
+  preserveMarkdown
 }: {
   readonly raw: string
   readonly lines: ReadonlyArray<BlockLine>
   readonly code: ReadonlyArray<BlockProblem["range"]>
   readonly doc: ts.JSDoc
+  readonly preserveMarkdown?: boolean
 }): ReadonlyArray<BlockTag> => {
   let tags = A.empty<BlockTag>()
+  const nodes = A.empty<ts.JSDocTag>()
   const visit = (node: ts.Node): void => {
-    if (isDocTag(node)) {
-      const start = node.pos - doc.pos
-      const end = node.tagName.end - doc.pos
-      if (!A.some(code, ([from, to]) => from <= start && start < to)) {
-        const line = A.findFirstIndex(lines, ({ range }) => range[0] <= start && start < range[1])
-        if (O.isSome(line)) {
-          const rawValue = Str.slice(end, node.end - doc.pos)(raw)
-          const [first, ...rest] = A.map(
-            A.fromIterable(Str.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)(rawValue)),
-            (match) => {
-              const offset = match.index ?? 0
-              const written = Str.trimEnd(match[1] ?? "")
-              return {
-                text: Str.trim(offset === 0 ? written : Str.replace(/^[ \t]*\* ?/, "")(written)),
-                end: end + offset + written.length
-              }
-            }
-          )
-          const parts = A.prepend(
-            A.takeWhile(
-              rest,
-              ({ text }) =>
-                !isBlank(text) && !isFenceLine(text) && (node.tagName.text !== "category" || !isCategoryBoundary(text))
-            ),
-            first ?? { text: "", end }
-          )
-          tags = A.append(tags, {
-            name: node.tagName.text,
-            value: Str.trim(
-              A.join(
-                A.map(parts, (part) => part.text),
-                "\n"
-              )
-            ),
-            line: line.value,
-            range: [start, end],
-            valueEnd: O.getOrElse(
-              O.map(A.last(parts), (part) => part.end),
-              () => end
-            )
-          })
-        }
-      }
-    }
+    if (isDocTag(node)) nodes.push(node)
     ts.forEachChild(node, visit)
   }
   visit(doc)
+  const ordered =
+    preserveMarkdown === true
+      ? A.sort(
+          nodes,
+          Order.mapInput(Order.Number, (node: ts.JSDocTag) => node.pos)
+        )
+      : nodes
+  for (const [index, node] of ordered.entries()) {
+    const start = node.pos - doc.pos
+    const end = node.tagName.end - doc.pos
+    if (!A.some(code, ([from, to]) => from <= start && start < to)) {
+      const line = A.findFirstIndex(
+        lines,
+        ({ range, text }) =>
+          range[0] <= start && start < range[1] && !(preserveMarkdown === true && isTagBoundary(Str.trim(text)))
+      )
+      if (O.isSome(line)) {
+        // A callback or typedef can own other tag nodes. Each tag gets only the text before the next tag.
+        const next = ordered[index + 1]
+        const valueLimit =
+          preserveMarkdown === true
+            ? Math.min(node.end - doc.pos, (next?.pos ?? doc.end) - doc.pos, raw.length - 2)
+            : node.end - doc.pos
+        const rawValue = Str.slice(end, valueLimit)(raw)
+        const [first, ...rest] = A.map(
+          A.fromIterable(Str.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)(rawValue)),
+          (match) => {
+            const offset = match.index ?? 0
+            const written = Str.trimEnd(match[1] ?? "")
+            return {
+              text: Str.trim(offset === 0 ? written : Str.replace(/^[ \t]*\* ?/, "")(written)),
+              end: end + offset + written.length
+            }
+          }
+        )
+        const parts = A.prepend(
+          A.takeWhile(
+            rest,
+            ({ text }) =>
+              !isBlank(text) &&
+              !isFenceLine(text) &&
+              (!(preserveMarkdown === true || node.tagName.text === "category") || !isTagBoundary(text))
+          ),
+          first ?? { text: "", end }
+        )
+        tags = A.append(tags, {
+          name: node.tagName.text,
+          value: Str.trim(
+            A.join(
+              A.map(parts, (part) => part.text),
+              "\n"
+            )
+          ),
+          line: line.value,
+          range: [start, end],
+          valueEnd: O.getOrElse(
+            O.map(A.last(parts), (part) => part.end),
+            () => end
+          )
+        })
+      }
+    }
+  }
   return tags
 }
 
@@ -614,22 +643,24 @@ const blockTags = ({
   raw,
   lines,
   code,
-  doc
+  doc,
+  preserveMarkdown
 }: {
   readonly raw: string
   readonly lines: ReadonlyArray<BlockLine>
   readonly code: ReadonlyArray<BlockProblem["range"]>
   readonly doc?: ts.JSDoc
+  readonly preserveMarkdown?: boolean
 }): ReadonlyArray<BlockTag> =>
   O.match(
     O.orElse(O.fromNullishOr(doc), () => parseDoc(raw)),
     {
       onNone: () => A.empty<BlockTag>(),
-      onSome: (doc) => tagsOf({ raw, lines, code, doc })
+      onSome: (doc) => tagsOf({ raw, lines, code, doc, ...(preserveMarkdown === true ? { preserveMarkdown } : {}) })
     }
   )
 
-const removeCategoryRange =
+const removeTagRange =
   (raw: string) =>
   (tag: BlockTag): BlockProblem["range"] => {
     const [start] = tag.range
@@ -660,7 +691,7 @@ export const rewriteCategories =
   (role: string | null) =>
   (raw: string): O.Option<string> => {
     const lines = rawLines(raw)
-    const code = A.map(fencesOf({ lines, end: raw.length }), (fence) => fence.range)
+    const code = markdownCodeRanges(lines)
     const tags = A.filter(blockTags({ raw, lines, code }), (tag) => tag.name === "category")
     if (A.isReadonlyArrayEmpty(tags)) return O.none()
     const first = tags[0]
@@ -668,7 +699,7 @@ export const rewriteCategories =
     for (const tag of A.reverse(tags)) {
       const replaced = role !== null && tag === first
       if (replaced && tag.value === role) continue
-      const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeCategoryRange(text)(tag)
+      const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeTagRange(text)(tag)
       let replacement = replaced ? `@category ${role}` : ""
       // A continuation on the closing line leaves that line's close on its own line.
       if (replaced && /^[ \t]*\*\/$/.test(Str.slice(end)(text))) {
@@ -678,6 +709,78 @@ export const rewriteCategories =
     }
     return O.some(text)
   }
+
+const allowedTag = ({ name, moduleHeader }: { readonly name: string; readonly moduleHeader: boolean }): boolean =>
+  A.contains(["see", "category", "deprecated", "default"], name) || (moduleHeader && name === "packageDocumentation")
+
+// The parser reads columns after JSDoc prefixes are removed. Map its one-based lines back to the original source.
+const markdownCodeRanges = (lines: ReadonlyArray<BlockLine>): ReadonlyArray<BlockProblem["range"]> => {
+  const markdown = A.join(
+    A.map(lines, (line) => line.markdown),
+    "\n"
+  )
+  const walk = new Parser().parse(markdown + "\n").walker()
+  const ranges = A.empty<BlockProblem["range"]>()
+  for (let step = walk.next(); step !== null; step = walk.next()) {
+    const { entering, node } = step
+    if (!entering || node.type !== "code_block") continue
+    const [[first], [last]] = node.sourcepos
+    const start = lines[first - 1]?.range[0]
+    const end = lines[last - 1]?.range[1]
+    if (start !== undefined && end !== undefined) ranges.push([start, end])
+  }
+  return ranges
+}
+
+const trimTrailingTagGap = (raw: string): string => {
+  const gap = /(?:^[ \t]*\*[ \t]*(?:\r\n|\r|\n))+(?=[ \t]*\*\/$)/m.exec(raw)
+  if (gap === null || A.some(markdownCodeRanges(rawLines(raw)), ([, end]) => end > gap.index)) return raw
+  return Str.slice(0, gap.index)(raw) + Str.slice(gap.index + gap[0].length)(raw)
+}
+
+/**
+ * Removes refused tag entries while preserving the rest of the block's source spelling.
+ *
+ * @category converting
+ */
+export const removeRefusedTags = ({
+  raw,
+  doc,
+  moduleHeader
+}: {
+  readonly raw: string
+  readonly doc: ts.JSDoc
+  readonly moduleHeader: boolean
+}): Result.Result<string, string> => {
+  if (!Str.startsWith("/**")(raw) || O.getOrElse(Str.indexOf("*/", 2)(raw), () => -1) !== raw.length - 2)
+    return Result.fail("Cannot locate both delimiters of a JSDoc block")
+  const lines = rawLines(raw)
+  const code = markdownCodeRanges(lines)
+  const ranges = A.map(
+    A.filter(
+      blockTags({ raw, lines, code, doc, preserveMarkdown: true }),
+      ({ name }) => !allowedTag({ name, moduleHeader })
+    ),
+    removeTagRange(raw)
+  )
+  let text = ""
+  let cursor = 0
+  for (const [start, end] of ranges) {
+    if (start < 3 || end < start || end > raw.length - 2 || A.some(code, ([from, to]) => start < to && from < end))
+      return Result.fail("A refused tag removal would touch a JSDoc delimiter or fence")
+    if (start < cursor && !isBlank(Str.slice(start, cursor)(raw))) return Result.fail("Refused tag removals overlap")
+    text += Str.slice(cursor, Math.max(start, cursor))(raw)
+    // Keep the closing delimiter on its own line when the final tag spanned into that line.
+    if (!/[\r\n]/.test(raw[end - 1] ?? "") && /^[ \t]*\*\/$/.test(Str.slice(end)(raw)))
+      text += /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? ""
+    cursor = Math.max(end, cursor)
+  }
+  text += Str.slice(cursor)(raw)
+  const next = A.isReadonlyArrayEmpty(ranges) ? text : trimTrailingTagGap(text)
+  return O.getOrElse(Str.indexOf("*/", 2)(next), () => -1) === next.length - 2
+    ? Result.succeed(next)
+    : Result.fail("Refused tag removals would change where a JSDoc block closes")
+}
 
 // Match line-local diagnostics to their range in the written block.
 const problemsAt =
@@ -712,7 +815,7 @@ export const readScopedBlock = ({
   const written = rawLines(raw)
   const lines = A.map(written, (line) => line.text)
   const fences = fencesOf({ lines: written, end: raw.length })
-  const code = A.map(fences, (fence) => fence.range)
+  const code = markdownCodeRanges(written)
   const tags = blockTags({ raw, lines: written, code, ...(doc === undefined ? {} : { doc }) })
   const content = O.match(A.head(tags), {
     onNone: () => lines,
@@ -808,11 +911,7 @@ export const readScopedBlock = ({
             ? []
             : [{ code: "see-purpose", message: "@see must be written as {@link X} for <purpose>", range: tag.range }]
         }
-        if (
-          A.contains(["category", "deprecated", "default"], tag.name) ||
-          (moduleHeader && tag.name === "packageDocumentation")
-        )
-          return []
+        if (allowedTag({ name: tag.name, moduleHeader })) return []
         return [
           {
             code: `forbidden-tag:@${tag.name}`,

@@ -7,6 +7,10 @@
 import * as S from "effect/Schema"
 
 /**
+ * An import's id, as the model's commands take it
+ *
+ * **Details**
+ *
  * An import's id as the model's commands take it: the text of the contract's `ImportId`, under the same brand. The
  * contract checks that an id is a UUID where a request arrives. The prover does not read that check: it tries values
  * the check refuses, and a counterexample that needs one is reported as "not proved" with no state to look at. So the
@@ -19,5 +23,10 @@ export const ImportKey = S.String.check(S.isMinLength(1), S.isMaxLength(64))
   .annotate({ description: "An import's id, as the model's commands take it" })
 export type ImportKey = typeof ImportKey.Type
 export declare namespace ImportKey {
+  /**
+   * The `ImportKey` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

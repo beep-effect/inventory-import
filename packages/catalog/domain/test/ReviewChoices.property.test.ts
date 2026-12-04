@@ -5,11 +5,10 @@
  * records are what a screen sends: the review's mapping under the stored choices, a choice of none kept as none on
  * purpose.
  *
- * The one known divergence (Benjamin, 2026-11-29, "By its heading"): a field picked by hand to the column its heading
- * already gives reads `how: "heading"` from the derived choices and `how: "person"` from today's, the column the same.
- * So the reading compared is every row, count and unused column, and each field's column, the mapping's `how` left to
- * the derivation. `at` is not compared either: today's is a draft revision, the derived one a matching number, and
- * `review` reads neither.
+ * The one known divergence: a field picked by hand to the column its heading already gives reads `how: "heading"` from
+ * the derived choices and `how: "person"` from today's, the column the same. So the reading compared is every row,
+ * count and unused column, and each field's column, the mapping's `how` left to the derivation. `at` is not compared
+ * either: today's is a draft revision, the derived one a matching number, and `review` reads neither.
  *
  * @packageDocumentation
  */

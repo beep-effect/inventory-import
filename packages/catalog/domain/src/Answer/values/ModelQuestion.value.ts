@@ -16,6 +16,10 @@ import * as S from "effect/Schema"
 export const maxModelPrompt = 100_000
 
 /**
+ * One question for the model
+ *
+ * **Details**
+ *
  * One question for the model: what it is asked, under what name it is traced, and how long its answer may be.
  *
  * @category models
@@ -37,6 +41,11 @@ export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: uni
   }).annotate({ identifier: "ModelQuestion", description: "One question for the model" })
 ) {}
 export declare namespace ModelQuestion {
+  /**
+   * The `ModelQuestion` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly prompt: string

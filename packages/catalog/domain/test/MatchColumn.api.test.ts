@@ -1,8 +1,8 @@
 /**
- * A column's match as a member's browser sends it: `MatchColumn` through the `Session` middleware and the member's
- * Api, in process on the memory host, each columns' text written by the one encoder (`test/columnTexts.ts`).
- * Said plainly: a test of each served answer, not a proof; the prover holds `MatchedSince` on the aggregate, and
- * this holds that a served call meets it.
+ * A column's match as a member's browser sends it: `MatchColumn` through the `Session` middleware and the member's Api,
+ * in process on the memory host, each columns' text written by the one encoder (`columnTexts`). Said plainly: a test of
+ * each served answer, not a proof; the prover holds `MatchedSince` on the aggregate, and this holds that a served call
+ * meets it.
  *
  * The one thing not to break: a match made on a screen one match behind is refused `MatchedSince` with the import's
  * matching, not worked out again and applied; an act made on the older matching is refused the same way; and the same

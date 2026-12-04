@@ -22,6 +22,10 @@ import * as ConfirmPlanFenced from "../events/ConfirmPlanFenced.event.ts"
 import { containsPlanBoundary, isUnrecordedPlanHistory, planToken } from "../values/ConfirmPlanHistory.value.ts"
 
 /**
+ * Keep a plan with an accepted reference, or remove the unused plan fenced by the import
+ *
+ * **Details**
+ *
  * The only two affirmative answers the sweep accepts.
  *
  * @category models
@@ -31,10 +35,19 @@ export const Outcome = S.TaggedUnion({ KeepAccepted: {}, FencedUnused: {} }).ann
 })
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The `Outcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = { readonly _tag: "KeepAccepted" } | { readonly _tag: "FencedUnused" }
 }
 
 /**
+ * Authorize deletion only if this import never accepted the plan
+ *
+ * **Details**
+ *
  * Internal command to fence an unused confirm id or keep a referenced plan.
  *
  * @category models
@@ -52,6 +65,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AuthorizeConfirmPlanExpiry"
     readonly importId: ImportKey.Encoded
@@ -67,7 +85,49 @@ type Decision = Effect.Effect<ReadonlyArray<ConfirmPlanFenced.Event>, ImportNotF
  * @category combinators
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Fence a plan the import never accepted)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "unused" })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.plan // => "unused"
+   * ```
+   */
   (command: Command): (state: ImportState.State) => Decision
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Fence a plan the import never accepted)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "unused" })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.plan // => "unused"
+   * ```
+   */
   (state: ImportState.State, command: Command): Decision
 } = dual(
   2,
@@ -92,7 +152,41 @@ export const decide: {
  * @category getters
  */
 export const reply: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Tell the caller when an unused plan was fenced)
+   *
+   * ```ts
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { reply } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import { Event } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const events = [Event.make({ plan: "unused" })]
+   * const after = reply(events)(before)
+   *
+   * after.outcome._tag // => "FencedUnused"
+   * ```
+   */
   (events: ReadonlyArray<unknown>): (state: ImportState.State) => { readonly outcome: Outcome }
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Tell the caller when an unused plan was fenced)
+   *
+   * ```ts
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { reply } from "@inventory/catalog-domain/Import/commands/AuthorizeConfirmPlanExpiry.command"
+   * import { Event } from "@inventory/catalog-domain/Import/events/ConfirmPlanFenced.event"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const events = [Event.make({ plan: "unused" })]
+   * const after = reply(before, events)
+   *
+   * after.outcome._tag // => "FencedUnused"
+   * ```
+   */
   (state: ImportState.State, events: ReadonlyArray<unknown>): { readonly outcome: Outcome }
 } = dual(2, (_state: ImportState.State, events: ReadonlyArray<unknown>) => ({
   outcome: A.some(events, S.is(ConfirmPlanFenced.Event))

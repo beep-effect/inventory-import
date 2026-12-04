@@ -9,6 +9,10 @@ import * as S from "effect/Schema"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 /**
+ * An unfinished upload, without its pieces
+ *
+ * **Details**
+ *
  * An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow.
  *
  * @category models
@@ -23,6 +27,11 @@ export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>(
   }).annotate({ description: "An unfinished upload, without its pieces" })
 ) {}
 export declare namespace Upload {
+  /**
+   * The `Upload` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly fileName: string

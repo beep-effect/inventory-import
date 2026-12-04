@@ -30,12 +30,13 @@ import { containsPlanBoundary, planToken } from "../values/ConfirmPlanHistory.va
 import { Digest } from "../values/Digest.value.ts"
 
 /**
+ * The confirm's plan was built before the import's last change
+ *
  * **Details**
  *
  * `last` is the import's last change: the handler builds the plan again from rows written up to it.
  *
  * @category errors
- * @since 0.0.0
  */
 export class PlanBehind extends Domain.Rejection(
   "PlanBehind",
@@ -44,12 +45,13 @@ export class PlanBehind extends Domain.Rejection(
 ) {}
 
 /**
+ * The confirm would do something else than its button said
+ *
  * **Details**
  *
  * The plan's digest is not the screen's: the stored items changed, with no change of this import between.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotWhatWasShown extends Domain.Rejection(
   "NotWhatWasShown",
@@ -58,12 +60,13 @@ export class NotWhatWasShown extends Domain.Rejection(
 ) {}
 
 /**
+ * The confirm's outcomes do not add up to the rows in the file
+ *
  * **Details**
  *
  * A confirm also gets it when what it would create, with what is in force already, is more than the file has rows.
  *
  * @category errors
- * @since 0.0.0
  */
 export class CountsDoNotAddUp extends Domain.Rejection(
   "CountsDoNotAddUp",
@@ -72,6 +75,10 @@ export class CountsDoNotAddUp extends Domain.Rejection(
 ) {}
 
 /**
+ * The confirm plan expired. Confirm again with a fresh plan.
+ *
+ * **Details**
+ *
  * An unused plan's old command id is fenced. A fresh press stages under a new id.
  *
  * @category errors
@@ -83,6 +90,8 @@ export class ConfirmPlanExpired extends Domain.Rejection(
 ) {}
 
 /**
+ * Confirm the import, naming the last change the screen received and what its button said
+ *
  * **Details**
  *
  * `seen`: the screen has received every change up to this number, its own acts' included. `planAt`: the handler
@@ -91,7 +100,6 @@ export class ConfirmPlanExpired extends Domain.Rejection(
  * and add up to the rows in the file.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "ConfirmImport",
@@ -159,10 +167,53 @@ export type Refusal =
  * outcomes do not add up to the rows, or when what it creates would put more items in force than the file has rows.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Confirm the two rows the review showed)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), planId: "plan-1", seen: 0, planAt: 0, shown: "same", plan: "same", created: 2, updated: 0, already: 0, notImported: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.created // => 2
+   * after[0]?.change // => 1
+   * ```
+   */
   (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Confirm the two rows the review showed)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), planId: "plan-1", seen: 0, planAt: 0, shown: "same", plan: "same", created: 2, updated: 0, already: 0, notImported: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.created // => 2
+   * after[0]?.change // => 1
+   * ```
+   */
   (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,

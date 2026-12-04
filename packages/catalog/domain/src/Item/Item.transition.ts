@@ -30,7 +30,6 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
  * A second import of the same file adds nothing: a create of a stored item leaves it as it was.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ASecondCreateChangesNothing: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.CreateItem(command)
@@ -46,7 +45,6 @@ export const ASecondCreateChangesNothing: Rule = ({ before, after, command }) =>
  * brings.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AReplaceIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.ReplaceItem(command)
@@ -61,7 +59,6 @@ export const AReplaceIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, a
  * is what a take-back of the replace puts back.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AReplaceKeepsWhatItPutAside: Rule = ({ before, events }) =>
   A.every(
@@ -75,7 +72,6 @@ export const AReplaceKeepsWhatItPutAside: Rule = ({ before, events }) =>
  * A take-back restores only an item unchanged since its replace, and puts back exactly the record and version named.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, command }) =>
   !ItemCommand.guards.RestoreItem(command)
@@ -89,7 +85,6 @@ export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, c
  * A take-back removes only an item unchanged since the create.
  *
  * @category properties
- * @since 0.0.0
  */
 export const ARemovalIsOnlyOfAnUnchangedItem: Rule = ({ before, after, command }) =>
   !ItemState.guards.Removed(after)
@@ -101,7 +96,6 @@ export const ARemovalIsOnlyOfAnUnchangedItem: Rule = ({ before, after, command }
  * removed.
  *
  * @category properties
- * @since 0.0.0
  */
 export const OnlyACreateRecordsOnAnItemNotStored: Rule = ({ before, command, events }) =>
   ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || A.isReadonlyArrayEmpty(events)
@@ -110,7 +104,6 @@ export const OnlyACreateRecordsOnAnItemNotStored: Rule = ({ before, command, eve
  * A removed item comes back only by a new create: the same file imported again after its take-back.
  *
  * @category properties
- * @since 0.0.0
  */
 export const OnlyACreateBringsBackARemovedItem: Rule = ({ before, after, command }) =>
   !ItemState.guards.Removed(before) || ItemState.guards.Removed(after) || ItemCommand.guards.CreateItem(command)
@@ -119,7 +112,6 @@ export const OnlyACreateBringsBackARemovedItem: Rule = ({ before, after, command
  * Who created a stored item never changes while it is stored.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnItemKeepsWhoCreatedIt: Rule = ({ before, after }) =>
   !ItemState.guards.Stored(before) || !ItemState.guards.Stored(after) || after.createdBy === before.createdBy
@@ -128,7 +120,6 @@ export const AnItemKeepsWhoCreatedIt: Rule = ({ before, after }) =>
  * An item never changes organization.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnItemNeverChangesOrganization: Rule = ({ before, after }) =>
   ItemState.guards.Absent(before) || ItemState.guards.Absent(after) || before.organizationId === after.organizationId
@@ -138,7 +129,6 @@ export const AnItemNeverChangesOrganization: Rule = ({ before, after }) =>
  * sent for.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AnItemIsOfTheOrganizationItsKeyNames: Rule = ({ after, command }) =>
   ItemState.guards.Absent(after) || after.organizationId === command.organizationId
@@ -147,7 +137,6 @@ export const AnItemIsOfTheOrganizationItsKeyNames: Rule = ({ after, command }) =
  * Only its own organization changes an item.
  *
  * @category properties
- * @since 0.0.0
  */
 export const OnlyItsOwnOrganizationChangesIt: Asked = Effect.fn("Item.OnlyItsOwnOrganizationChangesIt")(function* ({
   before
@@ -159,7 +148,6 @@ export const OnlyItsOwnOrganizationChangesIt: Asked = Effect.fn("Item.OnlyItsOwn
  * A viewer changes nothing.
  *
  * @category properties
- * @since 0.0.0
  */
 export const AViewerChangesNothing: Asked = Effect.fn("Item.AViewerChangesNothing")(function* (): Effect.fn.Return<
   boolean,

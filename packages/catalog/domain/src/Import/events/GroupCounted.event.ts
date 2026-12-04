@@ -15,12 +15,15 @@ import { Step } from "../../values/Step.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
+ * One act on a group of rows, or its undo, was taken: how many rows, who acted, which group is last in force
+ *
+ * **Details**
+ *
  * One act on a group of rows, or its undo, numbered by its import and recorded by the decision that also records the
  * group: how many rows it is of, and who acted. `top` is the last act on a group still in force after this one: itself
  * when it decides a group, the one that was under it when it takes one back (0 for none).
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "GroupCounted",
@@ -40,6 +43,11 @@ export class Event extends Domain.Event(
 ) {}
 
 export declare namespace Event {
+  /**
+   * The `Event` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "GroupCounted"
     readonly change: number
@@ -59,8 +67,8 @@ export declare namespace Event {
  * **Example** (Count an act on a group)
  *
  * ```ts
- * import * as GroupCounted from "./GroupCounted.event.ts"
- * import * as ImportState from "../Import.state.ts"
+ * import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 40, columns: "sku=A", changes: 1 })
  * const group = GroupCounted.Event.make({
@@ -80,10 +88,41 @@ export declare namespace Event {
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record the group in force)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 3, step: "s-3", rows: 2, label: "Fill brand", by: "ana", top: 3})
+   * const after = evolve(event)(before)
+   *
+   * ImportState.guards.Open(after) && after.topGroup // => 3
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record the group in force)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const event = Event.make({change: 3, step: "s-3", rows: 2, label: "Fill brand", by: "ana", top: 3})
+   * const after = evolve(before, event)
+   *
+   * ImportState.guards.Open(after) && after.topGroup // => 3
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)

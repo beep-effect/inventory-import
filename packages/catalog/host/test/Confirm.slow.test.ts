@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Tracer from "effect/Tracer"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -35,7 +36,7 @@ import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
 import { audit, confirm, head, startDraft } from "./support/imports.ts"
@@ -262,6 +263,15 @@ layer(stores)("D1 confirm", (it) => {
       expect(outcome).toEqual(TookBack.cases.TookBack.make({}))
       const after = yield* imports.changes(organizationId)
       expect(after).toEqual(A.map(before, (row) => ({ ...row, takenBack: true })))
+
+      yield* sql`UPDATE importBatch SET confirmedAt = '0000-invalid-legacy-timestamp'
+        WHERE organizationId = ${organizationId} AND importId = ${oldDraft}`
+      const stillRecent = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.some(1) }))
+      expect([A.map(stillRecent.imports, (entry) => entry.id), stillRecent.total]).toEqual([[draft], 2])
+      const unreadable = yield* imports
+        .listPast(PastImportListQuery.make({ organizationId, limit: O.none() }))
+        .pipe(Effect.result)
+      expect(unreadable).toEqual(Result.fail(StorageUnavailable.make({ during: "Read" })))
     })
   )
   it.effect(

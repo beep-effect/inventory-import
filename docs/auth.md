@@ -57,7 +57,7 @@ browser ── cookie inventory.session_token ──> Worker
   lets every read go and reloads the page, so nothing the previous person saw stays in memory. `SignedIn` shows
   the sign-in screen, the "create your organization" screen, or the app.
 - **Development opens signed in.** In a development build, when the session answer says nobody is signed in and
-  offers test accounts, the `developmentSignIn` atom (`src/web/Shell/SignedIn.component.tsx`) signs in as the first of them
+  offers test accounts, the `developmentSignIn` atom (`src/web/Shell/Shell.atoms.ts`) signs in as the first of them
   (Dana Whitfield) through Better Auth's `signIn.email` with the shared password: a real session cookie, no click.
   The user menu at the foot of the sidebar lists the others under "Sign in as a test account": a click signs out,
   signs in as that account and reloads. Signing out marks the tab (`sessionStorage`), so that tab then shows the

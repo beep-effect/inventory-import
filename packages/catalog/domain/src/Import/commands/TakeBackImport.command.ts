@@ -19,13 +19,14 @@ import * as ImportState from "../Import.state.ts"
 import * as ImportTakenBack from "../events/ImportTakenBack.event.ts"
 
 /**
+ * No confirm of this import stands
+ *
  * **Details**
  *
  * There is nothing to take back. An import that is neither confirmed nor open gets it, and so does one with no
  * confirm standing.
  *
  * @category errors
- * @since 0.0.0
  */
 export class NotImported extends Domain.Rejection(
   "NotImported",
@@ -34,10 +35,13 @@ export class NotImported extends Domain.Rejection(
 ) {}
 
 /**
+ * The import is still writing the items from its last confirm
+ *
+ * **Details**
+ *
  * The last standing confirm has yet to finish writing its items.
  *
  * @category errors
- * @since 0.0.0
  */
 export class ItemsStillBeingWritten extends Domain.Rejection(
   "ItemsStillBeingWritten",
@@ -46,12 +50,13 @@ export class ItemsStillBeingWritten extends Domain.Rejection(
 ) {}
 
 /**
+ * A take-back keeps more items than the import has in force
+ *
  * **Details**
  *
  * A take-back also gets it when it says it keeps more replacements than its confirms made.
  *
  * @category errors
- * @since 0.0.0
  */
 export class MoreKeptThanInForce extends Domain.Rejection(
   "MoreKeptThanInForce",
@@ -60,13 +65,14 @@ export class MoreKeptThanInForce extends Domain.Rejection(
 ) {}
 
 /**
+ * Take back everything the import has in force, keeping the items someone changed
+ *
  * **Details**
  *
  * `kept` is how many of the items its confirms created are kept, because someone changed them; `keptReplaced` is
  * the same count of the replacements they made. `seen` is the last change the sender's screen received.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "TakeBackImport",
@@ -95,9 +101,36 @@ export class Command extends Domain.Command(
  * alone the replacements an earlier take-back already walked.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Keep the item that changed since confirmation)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   * import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const closed = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const before = ItemsWritten.evolve(closed, ItemsWritten.Event.make({ plan: "plan-1", created: 2, updated: 0, skipped: [] }))
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 4, kept: 1, keptReplaced: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.removed // => 1
+   * after[0]?.kept // => 1
+   * ```
+   */
   (
     cmd: Command
   ): (
@@ -107,6 +140,34 @@ export const decide: {
     ImportNotFound | ItemsStillBeingWritten | MoreKeptThanInForce | NotImported | NotPermitted | ReviewMovedOn,
     CurrentActor
   >
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Keep the item that changed since confirmation)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   * import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const closed = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const before = ItemsWritten.evolve(closed, ItemsWritten.Event.make({ plan: "plan-1", created: 2, updated: 0, skipped: [] }))
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), seen: 4, kept: 1, keptReplaced: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.removed // => 1
+   * after[0]?.kept // => 1
+   * ```
+   */
   (
     self: ImportState.State,
     cmd: Command

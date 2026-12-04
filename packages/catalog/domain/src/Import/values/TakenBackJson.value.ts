@@ -10,10 +10,13 @@ import * as S from "effect/Schema"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 
 /**
+ * Decisions taken back by a match, stored as JSON text.
+ *
+ * **Details**
+ *
  * What the matches of the open import took back from the stored decisions, oldest first, read from its JSON text.
  *
  * @category models
- * @since 0.0.0
  */
 export const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString).annotate({
   identifier: "TakenBackJson",
@@ -21,5 +24,10 @@ export const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString).annot
 })
 export type TakenBackJson = typeof TakenBackJson.Type
 export declare namespace TakenBackJson {
+  /**
+   * The `TakenBackJson` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

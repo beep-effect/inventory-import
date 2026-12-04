@@ -1,11 +1,12 @@
 /**
- * Where `ImportBatches` writes what a confirm and a take-back did: the confirm's row, each row's outcome, the values
- * it changed, its counts and its line of Activity. Read as a namespace named `ImportBatchStore`. The one thing not to
+ * Where `ImportBatches` writes what a confirm and a take-back did: the confirm's row, each row's outcome, the values it
+ * changed, its counts and its line of Activity. Read as a namespace named `ImportBatchStore`. The one thing not to
  * break: nothing is counted before it is stored. A confirm is written as writing with no count; its outcomes, changed
- * values, counts and line are written once its items are, from what the saga that wrote them reports it did (Benjamin,
- * 2026-11-29, "No counts until written"); a take-back is written as who and when until its walk has stored what it did, and then its counts, its rows' outcomes and its line, from what the walk reports it did (Benjamin, 2026-11-30).
- * Each write carries the place of the event it came from, so a write handed twice is written once: on D1 a marker row
- * keyed by that place, every other statement conditional on its absence (decision 18).
+ * values, counts and line are written once its items are, from what the saga that wrote them reports it did; a
+ * take-back is written as who and when until its walk has stored what it did, and then its counts, its rows' outcomes
+ * and its line, from what the walk reports it did. Each write carries the place of the event it came from, so a write
+ * handed twice is written once: on D1 a marker row keyed by that place, every other statement conditional on its
+ * absence.
  *
  * @packageDocumentation
  */
@@ -25,7 +26,6 @@ import type { BatchWritten } from "./values/BatchWritten.value.ts"
  * What `ImportBatchStore` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ImportBatchStoreShape {
   /** Keeps the import's organization and file name, which its lines name. */
@@ -62,7 +62,6 @@ export interface ImportBatchStoreShape {
  * It never fails: a store that cannot read or write dies, and the host hands the batch again (decision 19).
  *
  * @category services
- * @since 0.0.0
  */
 export class ImportBatchStore extends Context.Service<ImportBatchStore, ImportBatchStoreShape>()(
   "@inventory/catalog-domain/Draft/ImportBatchStore.port/ImportBatchStore"

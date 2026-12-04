@@ -18,6 +18,10 @@ const fieldName = S.String.check(S.isPattern(new RegExp(`^(${A.join(fields, "|")
 })
 
 /**
+ * What one press did to one row
+ *
+ * **Details**
+ *
  * What one press did to one row, read from the press and never from the row's later state: an `accept` says whether
  * it also put an undone rule fix back in force (`lift`), because the rows a screen draws change with the decisions and
  * would answer that differently later. `stored` is the answer for a row whose SKU is stored with other values, which a
@@ -56,6 +60,11 @@ export const Patch = S.Union([
 ]).pipe(S.annotate({ description: "What one press did to one row" }), S.toTaggedUnion("kind"))
 export type Patch = typeof Patch.Type
 export declare namespace Patch {
+  /**
+   * The `Patch` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Accept"; readonly column: string; readonly lift: boolean }
     | { readonly kind: "Edit"; readonly column: string; readonly value: string }

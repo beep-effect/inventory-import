@@ -90,10 +90,97 @@ const ruleKind = (field: Field): ProblemKindId =>
  * likely reading to accept or reject; low, a question with the other reading in `alternatives` and nothing
  * preselected, unless the column's own rows settle it, and then the whole column is one medium proposal.
  *
+ * **Example** (Offer the canonical spelling of a unit)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ *
+ * import * as English from "@beep/locale/English"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const table = StagedTable.make({
+ *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+ *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+ * })
+ * const after = review({
+ *   table, formatters: English.formatters, choices: [], decisions: {},
+ *   storedItems: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
+ * })
+ *
+ * const unit = A.findFirst(after.rows[0]?.proposals ?? [], (proposal) => proposal.field === "uom")
+ * O.map(unit, (proposal) => proposal.to) // => O.some("BX")
+ * ```
+ *
  * @category getters
  */
 export const proposeFor: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Offer the canonical spelling of a unit)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as A from "effect/Array"
+   * import * as English from "@beep/locale/English"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+   * import { makeContext } from "./context.ts"
+   * import { proposeFor } from "./proposals.ts"
+   *
+   * const table = StagedTable.make({
+   *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+   *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+   *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+   * })
+   * const context = makeContext({
+   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   * })
+   * const row = O.getOrThrow(A.head(context.rows))
+   * const after = proposeFor(row, "uom")(context)
+   *
+   * O.isSome(after) && after.value.to // => "BX"
+   * ```
+   */
   (row: FileRow, field: Field): (ctx: Context) => O.Option<Proposal>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Offer the canonical spelling of a unit)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as A from "effect/Array"
+   * import * as English from "@beep/locale/English"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+   * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+   * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+   * import { makeContext } from "./context.ts"
+   * import { proposeFor } from "./proposals.ts"
+   *
+   * const table = StagedTable.make({
+   *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+   *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+   *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+   * })
+   * const context = makeContext({
+   *   table, formatters: English.formatters, choices: [], storedItems: [], suggestions: [], itemsOf: () => []
+   * })
+   * const row = O.getOrThrow(A.head(context.rows))
+   * const after = proposeFor(context, row, "uom")
+   *
+   * O.isSome(after) && after.value.to // => "BX"
+   * ```
+   */
   (ctx: Context, row: FileRow, field: Field): O.Option<Proposal>
 } = dual(3, (ctx: Context, row: FileRow, field: Field): O.Option<Proposal> =>
   O.orElse(proposeByRule(row, ctx, field), () => proposeStored(row, ctx, field))

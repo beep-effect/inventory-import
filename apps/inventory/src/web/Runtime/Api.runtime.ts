@@ -81,7 +81,7 @@ class ApiClient extends Context.Service<ApiClient, ApiClientShape>()(
 
 /**
  * The browser's one runtime: the API client, each model's member client and, in development when `VITE_EFFECT_DEVTOOLS=true`, Effect DevTools
- * (`./DevTools.layer.ts`). Reading a file and restoring saved progress run here too (`catalogRuntime()`, the catalog screens' binding of it),
+ * (`../Telemetry/DevTools.layer.ts`). Reading a file and restoring saved progress run here too (`catalogRuntime()`, the catalog screens' binding of it),
  * so DevTools has one connection and a Cancel anywhere interrupts the fiber it started.
  */
 export const appRuntime = ManagedRuntime.make(

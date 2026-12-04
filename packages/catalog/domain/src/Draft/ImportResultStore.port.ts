@@ -2,8 +2,7 @@
  * Where the Result step's numbers and rows are read from: what `ImportBatches` writes of a confirm, its rows' outcomes
  * and the values the form-only rules changed. Read as a namespace named `ImportResultStore`. The one thing not to
  * break: every read is of one organization's import, as the store's rows are kept, so a store never hands one
- * organization's rows to another; and nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until
- * written").
+ * organization's rows to another; and nothing is counted before it is stored.
  *
  * @packageDocumentation
  */
@@ -23,7 +22,6 @@ import type { StoredResult } from "./values/StoredResult.value.ts"
  * What `ImportResultStore` does.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ImportResultStoreShape {
   /**
@@ -54,7 +52,6 @@ export interface ImportResultStoreShape {
  * It never fails: a store that cannot read dies.
  *
  * @category services
- * @since 0.0.0
  */
 export class ImportResultStore extends Context.Service<ImportResultStore, ImportResultStoreShape>()(
   "@inventory/catalog-domain/Draft/ImportResultStore.port/ImportResultStore"

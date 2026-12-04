@@ -1,9 +1,9 @@
 /**
  * Acts on groups of rows, as stories on the model in memory: a group is one act and one change whatever its number of
- * rows (Benjamin, 2026-11-22: "One unit per group"), what it refuses, what a row's act and a confirm have to have seen
- * of it, and how groups are taken back, last first. `DecideGroup` and `UndoGroup` are taken here with every event they
- * record stated, as the table in `Review.story.test.ts` lists. The one thing not to break: a story fails on a rejection
- * no `rejected` names and on an event no `then` names, so a refused act is shown to record nothing.
+ * rows, what it refuses, what a row's act and a confirm have to have seen of it, and how groups are taken back, last
+ * first. `DecideGroup` and `UndoGroup` are taken here with every event they record stated, as the table in
+ * `Review.story.test.ts` lists. The one thing not to break: a story fails on a rejection no `rejected` names and on an
+ * event no `then` names, so a refused act is shown to record nothing.
  *
  * @packageDocumentation
  */
@@ -619,9 +619,8 @@ it.effect(
         })
       ),
       Story.then(life, groupCounted({ change: 1, rows: 12, label: "12 fixes accepted" })),
-      // Dana's screen has the group: row 14 reads as the group's accepted unit. She accepts the unit on it, which leaves
-      // it reading as it reads (Benjamin, 2026-11-22: "No change, Ana's undo applies"). Nothing is recorded, on the row
-      // or on the import.
+      // Dana's screen has the group: row 14 reads as the group's accepted unit. She accepts the unit on it, which
+      // leaves it reading as it reads. Nothing is recorded, on the row or on the import.
       Story.provide(CurrentActor, dana),
       Story.when(
         act({ row: "row-14", step: "d1", saw: 0, sawGroup: 1, covered: true, asItReads: true, flags: accepted })
@@ -651,9 +650,9 @@ it.effect(
       Story.when(act({ row: "row-14", step: "d1", saw: 0, sawGroup: 1, covered: true, flags: typedEight })),
       Story.then(row14, decided({ change: 2, by: "dana", step: "d1", flags: typedEight })),
       Story.then(life, counted({ change: 2, step: "d1", by: "dana", flags: typedEight, row: "row-14" })),
-      // Carl's screen has the group and not Dana's 8: on it, row 14 reads as left out through the group, and his
-      // press leaves it so. It is not "no change": it is refused with Dana's decision, so his screen holds it and
-      // shows both (2026-11-22: "Same: hold, show both"), and nothing is recorded.
+      // Carl's screen has the group and not Dana's 8: on it, row 14 reads as left out through the group, and his press
+      // leaves it so. It is not "no change": it is refused with Dana's decision, so his screen holds it and shows both,
+      // and nothing is recorded.
       Story.provide(CurrentActor, carl),
       Story.when(
         act({ row: "row-14", step: "c1", saw: 0, sawGroup: 1, covered: true, asItReads: true, flags: leftOut })
@@ -739,9 +738,9 @@ it.effect(
         })
       ),
       // Carl's screen has the 8 and not its undo: on it row 14 is uncovered and holds the 8, and he presses accept.
-      // That is what the row's own instance holds, and recorded it would put the accept over Ana's group. It is not
-      // "no change": it is refused saying the 8 was taken back and what the row holds again, so his screen holds the
-      // press and shows both (Benjamin, 2026-11-22: "Hold it when behind"), and nothing is recorded.
+      // That is what the row's own instance holds, and recorded it would put the accept over Ana's group. It is not "no
+      // change": it is refused saying the 8 was taken back and what the row holds again, so his screen holds the press
+      // and shows both, and nothing is recorded.
       Story.provide(CurrentActor, carl),
       Story.when(act({ row: "row-14", step: "c1", saw: 3, sawGroup: 2, covered: false, flags: accepted })),
       Story.rejected(PutBackSince.make({ by: "dana", change: 1 })),

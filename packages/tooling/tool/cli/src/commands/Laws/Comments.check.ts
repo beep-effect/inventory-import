@@ -42,7 +42,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { isDecisionFile, isNamed, slugOfFile } from "../Decisions/Decisions.rules.ts"
+import { baseName, isDecisionFile, isNamed, slugOfFile } from "../Decisions/Decisions.rules.ts"
 import { GovernsLine, governsLines } from "./Comments.schema.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { foundIn } from "./internal/budget.ts"
@@ -169,7 +169,10 @@ export const decisionPointersSpec = (decisions: ReadonlyArray<DecisionAt>): List
       inlinePointerOffsets(read.comments),
       A.getSomes(
         A.map(pointersIn(read.comments), (pointer) => {
-          const named = A.filter(decisions, (decision) => decision.slug === pointer.slug)
+          const named = A.filter(
+            decisions,
+            (decision) => decision.slug === pointer.slug || baseName(decision.file) === `${pointer.slug}.md`
+          )
           return O.match(A.head(named), {
             onNone: () => O.some(pointer.at),
             onSome: (decision) =>

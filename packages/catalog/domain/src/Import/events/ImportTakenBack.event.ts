@@ -15,19 +15,20 @@ import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
- * The import was taken back. Of the items its confirms created: how many were removed, and kept because someone
- * changed them. Of the replacements they made (a count of replacements, as the confirms said them, not of items):
- * how many were put back, and kept for the same reason. These are the counts read at the press: what the take-back's
- * walk of the items then did is `ItemsTakenBack` (Benjamin, 2026-11-30, "the take-back's numbers are what its walk did").
+ * The import was taken back: what was removed, put back and kept
  *
  * **Details**
+ *
+ * The import was taken back. Of the items its confirms created: how many were removed, and kept because someone changed
+ * them. Of the replacements they made (a count of replacements, as the confirms said them, not of items): how many were
+ * put back, and kept for the same reason. These are the counts read at the press: what the take-back's walk of the
+ * items then did is `ItemsTakenBack`.
  *
  * `since` is the change of the take-back before this one, 0 when there was none: the confirms this take-back reverses
  * are the ones made after it, and its walk reads only their replacements. It is an optional key on the wire (decision
  * 35), read as 0 on an event stored before it.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportTakenBack",
@@ -59,9 +60,9 @@ export class Event extends Domain.Event(
  * **Example** (Take back a confirmed import)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportConfirmed from "./ImportConfirmed.event.ts"
- * import * as ImportTakenBack from "./ImportTakenBack.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+ * import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
  *
  * const confirmed = ImportConfirmed.evolve(
  *   ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" }),
@@ -85,10 +86,51 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record the removal of a confirmed import’s items)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const event = Event.make({change: 5, removed: 2, kept: 0, restored: 0, keptReplaced: 0, by: "ana"})
+   * const after = evolve(event)(before)
+   *
+   * ImportState.guards.TakenBack(after) && after.removed // => 2
+   * ImportState.guards.TakenBack(after) && after.inForce // => 0
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record the removal of a confirmed import’s items)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const event = Event.make({change: 5, removed: 2, kept: 0, restored: 0, keptReplaced: 0, by: "ana"})
+   * const after = evolve(before, event)
+   *
+   * ImportState.guards.TakenBack(after) && after.removed // => 2
+   * ImportState.guards.TakenBack(after) && after.inForce // => 0
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Open(s)

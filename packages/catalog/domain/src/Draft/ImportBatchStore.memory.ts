@@ -4,6 +4,8 @@
  * to break: a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on
  * its marker row, and every write that is made leaves its mark.
  *
+ * **Details**
+ *
  * Like the D1 adapter, which reads the plan the confirm staged, it reads the plan store it is given
  * (`ConfirmPlanStore`): one database, as on D1. What the confirm's items came to is what the write reports.
  *
@@ -46,7 +48,6 @@ import type { InputPlace } from "./values/InputPlace.value.ts"
  * changed value, every line, and the place of every write already made.
  *
  * @category models
- * @since 0.0.0
  */
 export type ImportBatchesState = {
   readonly files: HashMap.HashMap<string, BatchStaged>
@@ -61,7 +62,6 @@ export type ImportBatchesState = {
  * Nothing written.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const emptyBatches: ImportBatchesState = {
   files: HashMap.empty(),
@@ -97,10 +97,53 @@ const once: {
  * An import staged, made once: its organization and file name, kept for its lines.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const stagedOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Keep the file name of a staged import)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { emptyBatches } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const after = stagedOnce(staged)(emptyBatches)
+   *
+   * HashMap.get(after.files, importId).pipe(O.map((file) => file.fileName), O.getOrUndefined) // => "bolts.csv"
+   * ```
+   */
   (write: BatchStaged): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Keep the file name of a staged import)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { emptyBatches } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const after = stagedOnce(emptyBatches, staged)
+   *
+   * HashMap.get(after.files, importId).pipe(O.map((file) => file.fileName), O.getOrUndefined) // => "bolts.csv"
+   * ```
+   */
   (state: ImportBatchesState, write: BatchStaged): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchStaged): ImportBatchesState =>
   once(state, write.place, (now) => ({ ...now, files: HashMap.set(now.files, write.importId, write) }))
@@ -110,10 +153,59 @@ export const stagedOnce: {
  * A confirm recorded, made once: its batch, as writing.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const confirmedOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record a pending batch before items are written)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { emptyBatches } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { confirmedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const after = confirmedOnce(confirmed)(emptyBatches)
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * O.isSome(batch) && O.isNone(batch.value.counts) // => true
+   * ```
+   */
   (write: BatchConfirmed): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record a pending batch before items are written)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { emptyBatches } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { confirmedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const after = confirmedOnce(emptyBatches, confirmed)
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * O.isSome(batch) && O.isNone(batch.value.counts) // => true
+   * ```
+   */
   (state: ImportBatchesState, write: BatchConfirmed): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchConfirmed): ImportBatchesState =>
   once(state, write.place, (now) =>
@@ -163,10 +255,85 @@ type WrittenFrom = { readonly write: BatchWritten; readonly plan: ConfirmPlan }
  * what the saga reports it did (`write.done`) against the confirm's plan (`plan`). A batch, or a staging, not recorded writes nothing.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const writtenOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Fill in the counts after a confirm’s writes)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { confirmedOnce, emptyBatches, stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
+   * import { ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+   * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+   * import { writtenOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const state = confirmedOnce(stagedOnce(emptyBatches, staged), confirmed)
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const write = BatchWritten.make({
+   *   place: place(3), importId, plan: BatchWritten.planOf("plan-1"), at,
+   *   done: ItemWriteTotals.make({ created: 0, updated: 0, skipped: [] })
+   * })
+   * const plan = ConfirmPlan.make({ draft: importId, rows: [row] })
+   * const after = writtenOnce({ write, plan })(state)
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * O.isSome(batch) && O.isSome(batch.value.counts) && batch.value.counts.value.already // => 1
+   * ```
+   */
   (from: WrittenFrom): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Fill in the counts after a confirm’s writes)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { confirmedOnce, emptyBatches, stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+   * import { PlannedAlready } from "@inventory/catalog-domain/values/PlannedRow.value"
+   * import { ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+   * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+   * import { writtenOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const state = confirmedOnce(stagedOnce(emptyBatches, staged), confirmed)
+   * const row = PlannedAlready.make({ rowNumber: 8, part: 2, sku: "BOLT-8", name: "Steel bolt", reason: "The stored item already matches." })
+   * const write = BatchWritten.make({
+   *   place: place(3), importId, plan: BatchWritten.planOf("plan-1"), at,
+   *   done: ItemWriteTotals.make({ created: 0, updated: 0, skipped: [] })
+   * })
+   * const plan = ConfirmPlan.make({ draft: importId, rows: [row] })
+   * const after = writtenOnce(state, { write, plan })
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * O.isSome(batch) && O.isSome(batch.value.counts) && batch.value.counts.value.already // => 1
+   * ```
+   */
   (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, from: WrittenFrom): ImportBatchesState => {
   const { write, plan } = from
@@ -220,10 +387,69 @@ export const writtenOnce: {
  * A take-back recorded, made once: every confirm of the import in force marked taken back, with no count.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const tookBackOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Attach the take-back change to the batch)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { confirmedOnce, emptyBatches, stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
+   * import { tookBackOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const state = confirmedOnce(stagedOnce(emptyBatches, staged), confirmed)
+   * const takeBack = BatchTookBack.make({ place: place(3), importId, takeBack: "undo-1", change: 5, by: "ana", byName: "Ana", at })
+   * const after = tookBackOnce(takeBack)(state)
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * O.isSome(batch) && O.isSome(batch.value.takeBack) && batch.value.takeBack.value.change // => 5
+   * ```
+   */
   (write: BatchTookBack): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Attach the take-back change to the batch)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { confirmedOnce, emptyBatches, stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
+   * import { tookBackOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const state = confirmedOnce(stagedOnce(emptyBatches, staged), confirmed)
+   * const takeBack = BatchTookBack.make({ place: place(3), importId, takeBack: "undo-1", change: 5, by: "ana", byName: "Ana", at })
+   * const after = tookBackOnce(state, takeBack)
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * O.isSome(batch) && O.isSome(batch.value.takeBack) && batch.value.takeBack.value.change // => 5
+   * ```
+   */
   (state: ImportBatchesState, write: BatchTookBack): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchTookBack): ImportBatchesState =>
   once(state, write.place, (now) => ({
@@ -261,10 +487,87 @@ export const tookBackOnce: {
  * reason. A row created or updated with no reason is taken back. A row an earlier take-back kept keeps its reason.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const walkedOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record the number of items removed by a take-back walk)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { confirmedOnce, emptyBatches, stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
+   * import { BatchWalked } from "@inventory/catalog-domain/Draft/values/BatchWalked.value"
+   * import { tookBackOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
+   * import { walkedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const state = confirmedOnce(stagedOnce(emptyBatches, staged), confirmed)
+   * const takeBack = BatchTookBack.make({ place: place(3), importId, takeBack: "undo-1", change: 5, by: "ana", byName: "Ana", at })
+   * const reversed = tookBackOnce(state, takeBack)
+   * const walked = BatchWalked.make({
+   *   place: place(4), importId, change: 5, by: "ana", byName: "Ana", at,
+   *   walk: TakeBackWalk.make({ removed: 1, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+   * })
+   * const after = walkedOnce(walked)(reversed)
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * const takeBackCounts = O.flatMap(batch, (one) => O.flatMap(one.takeBack, (undo) => undo.counts))
+   * O.isSome(takeBackCounts) && takeBackCounts.value.removed // => 1
+   * ```
+   */
   (write: BatchWalked): (state: ImportBatchesState) => ImportBatchesState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record the number of items removed by a take-back walk)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as HashMap from "effect/HashMap"
+   * import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { BatchStaged } from "@inventory/catalog-domain/Draft/values/BatchStaged.value"
+   * import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
+   * import { confirmedOnce, emptyBatches, stagedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { BatchTookBack } from "@inventory/catalog-domain/Draft/values/BatchTookBack.value"
+   * import { BatchWalked } from "@inventory/catalog-domain/Draft/values/BatchWalked.value"
+   * import { tookBackOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   * import { TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
+   * import { walkedOnce } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
+   *
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const place = (seq: number) => InputPlace.make({ stream: `Import/${importId}`, seq })
+   * const at = DateTime.makeUnsafe(0)
+   * const staged = BatchStaged.make({ place: place(1), importId, organizationId: "org-1", fileName: "bolts.csv" })
+   * const confirmed = BatchConfirmed.make({ place: place(2), importId, organizationId: "org-1", plan: "plan-1", by: "ana", byName: "Ana", at })
+   * const state = confirmedOnce(stagedOnce(emptyBatches, staged), confirmed)
+   * const takeBack = BatchTookBack.make({ place: place(3), importId, takeBack: "undo-1", change: 5, by: "ana", byName: "Ana", at })
+   * const reversed = tookBackOnce(state, takeBack)
+   * const walked = BatchWalked.make({
+   *   place: place(4), importId, change: 5, by: "ana", byName: "Ana", at,
+   *   walk: TakeBackWalk.make({ removed: 1, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+   * })
+   * const after = walkedOnce(reversed, walked)
+   *
+   * const batch = HashMap.get(after.batches, "plan-1")
+   * const takeBackCounts = O.flatMap(batch, (one) => O.flatMap(one.takeBack, (undo) => undo.counts))
+   * O.isSome(takeBackCounts) && takeBackCounts.value.removed // => 1
+   * ```
+   */
   (state: ImportBatchesState, write: BatchWalked): ImportBatchesState
 } = dual(2, (state: ImportBatchesState, write: BatchWalked): ImportBatchesState =>
   once(state, write.place, (now) => {
@@ -324,7 +627,6 @@ export const walkedOnce: {
  * What `ImportBatchesMemory` holds: the state the twin keeps, as one `Ref`.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ImportBatchesMemoryShape {
   /** The batches, outcomes, values, lines and marks, as the last write left them. */
@@ -335,7 +637,6 @@ export interface ImportBatchesMemoryShape {
  * The state the twin keeps. A test reads it to see what `ImportBatches` stored.
  *
  * @category services
- * @since 0.0.0
  */
 export class ImportBatchesMemory extends Context.Service<ImportBatchesMemory, ImportBatchesMemoryShape>()(
   "@inventory/catalog-domain/Draft/ImportBatchStore.memory/ImportBatchesMemory"
@@ -354,7 +655,6 @@ export class ImportBatchesMemory extends Context.Service<ImportBatchesMemory, Im
  * `ImportBatchStore` in memory, over a plan store.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, ImportBatchesMemory | ConfirmPlanStore> =
   Layer.effect(
@@ -413,7 +713,6 @@ export const ImportBatchStoreMemory: Layer.Layer<ImportBatchStore, never, Import
  * the plan store the same build gives it.
  *
  * @category layers
- * @since 0.0.0
  */
 export const importBatchesMemory: Layer.Layer<ImportBatchStore | ImportBatchesMemory, never, ConfirmPlanStore> =
   ImportBatchStoreMemory.pipe(Layer.provideMerge(ImportBatchesMemory.layer))

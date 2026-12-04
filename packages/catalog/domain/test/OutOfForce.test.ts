@@ -1,9 +1,9 @@
 /**
- * The reader of what a match put out of force (`outOfForce` in `Import/Rematch.rules.ts`), over the columns at each
- * matching and every decision with the matching it was made on. One case for each kind of part (an accept, an undone
- * fix, a Replace, a Keep-stored, a keep of one of two, and a group's patch), then the cases of `StaleDecisions.test.ts`
- * and `MatchTakeBacks.test.ts` that are about what a match takes back, read again by matching. Not carried: the tries
- * of one optimistic write (`heldToTries`, `answeredAcrossTries`, `stillAsRead`, `DraftBusy`), an import matched before
+ * The reader of what a match put out of force (`outOfForce` in `Rematch`), over the columns at each matching and every
+ * decision with the matching it was made on. One case for each kind of part (an accept, an undone fix, a Replace, a
+ * Keep-stored, a keep of one of two, and a group's patch), then the cases of `StaleDecisions.test.ts` and
+ * `MatchTakeBacks.test.ts` that are about what a match takes back, read again by matching. Not carried: the tries of
+ * one optimistic write (`heldToTries`, `answeredAcrossTries`, `stillAsRead`, `DraftBusy`), an import matched before
  * moves were kept (every matching's columns are on the import's events), a row a save names on no revision (every
  * decision has its matching), a `madeOn` key beside a save, the save's and the confirm's refusals, and the draft's own
  * list of take-backs: those are the D1 write's, and stay with it until it goes.
@@ -298,7 +298,7 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
   })
 
   it("a group's patch: the parts on a moved field out of force on each of its rows and named; the rest stands", () => {
-    // Out of force, named (Benjamin, 2026-11-29).
+    // Out of force, named.
     const found = read({
       columnsAt: cost,
       groups: [

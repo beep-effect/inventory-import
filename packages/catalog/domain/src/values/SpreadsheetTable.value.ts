@@ -17,6 +17,10 @@ import { Row } from "../Reading/values/Row.value.ts"
 import { WorkbookFormat } from "../Reading/values/WorkbookFormat.value.ts"
 
 /**
+ * The file's format, from its contents rather than its name: csv or xlsx.
+ *
+ * **Details**
+ *
  * The two formats the importer reads. `.xls` (Excel 97-2003) is refused with a way out (`fileProblem.oldExcel`).
  *
  * @category models
@@ -26,10 +30,19 @@ export const FileKind = LiteralKit(["Csv", "Xlsx"]).annotate({
 })
 export type FileKind = typeof FileKind.Type
 export declare namespace FileKind {
+  /**
+   * The `FileKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Csv" | "Xlsx"
 }
 
 /**
+ * An uploaded file read into one table, whatever its format: columns, rows and notes.
+ *
+ * **Details**
+ *
  * An uploaded file read into one table: the shape the rest of the app imports from, whatever the format.
  * `rows.length` plus the blank rows, title rows and second-table rows named in `notes` accounts for every row.
  *
@@ -46,9 +59,9 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
     notes: S.Array(Note)
   })
     // A csv table read as a workbook, or the other way round, is never built: staging takes the kind from one field and
-    // the sheet from the other, so the two are made to agree (decisions/2026-12-01-schemas-admitting-impossible-states-
-    // tightened-stored-data-read-leniently.md in explorations/ideal-architecture). Nothing stores this table, so there
-    // is no older value to read leniently: staging stores the `StagedTable` made from it.
+    // the sheet from the other, so the two are made to agree. Nothing stores this table, so there is no older value to
+    // read leniently: staging stores the `StagedTable` made from it.
+    // decision: 2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently
     .check(
       S.makeFilter(
         ({ kind, format }) =>
@@ -63,6 +76,11 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
     .annotate({ description: "An uploaded file read into one table, whatever its format: columns, rows and notes." })
 ) {}
 export declare namespace SpreadsheetTable {
+  /**
+   * The `SpreadsheetTable` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fileName: string
     readonly kind: FileKind.Encoded

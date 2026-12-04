@@ -88,9 +88,9 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("confirmed", "/confirmed", {
-      success: S.Array(PastImport).annotate({
-        description: "Every confirmed import of this organization, last confirmed first"
-      })
+      success: PastImport.annotateKey({ description: "One import confirmed at least once" })
+        .pipe(S.Opaque<PastImport>(), S.Array)
+        .annotate({ description: "Every confirmed import of this organization, last confirmed first" })
     }).annotate(OpenApi.Summary, "The complete confirmed-import history for Activity"),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("changes", "/changes", {

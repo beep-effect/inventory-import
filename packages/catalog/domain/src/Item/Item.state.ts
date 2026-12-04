@@ -12,25 +12,32 @@ import * as S from "effect/Schema"
 import { Fields, Version } from "./ItemText.schema.ts"
 
 /**
+ * An item no import created yet
+ *
  * @category models
- * @since 0.0.0
  */
 export class Absent extends S.Opaque<Absent, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("Absent") }).annotate({ description: "An item no import created yet" })
 ) {}
 export declare namespace Absent {
+  /**
+   * The `Absent` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Absent"
   }
 }
 
 /**
+ * A stored item: its record and the version that made it
+ *
  * **Details**
  *
  * `createdBy` is a member's id, never a name: the record is kept for ever.
  *
  * @category models
- * @since 0.0.0
  */
 export class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -42,6 +49,11 @@ export class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>(
   }).annotate({ description: "A stored item: its record and the version that made it" })
 ) {}
 export declare namespace Stored {
+  /**
+   * The `Stored` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Stored"
     readonly organizationId: string
@@ -52,12 +64,13 @@ export declare namespace Stored {
 }
 
 /**
+ * An item a take-back removed
+ *
  * **Details**
  *
  * A take-back removed it. Only a new create brings it back.
  *
  * @category models
- * @since 0.0.0
  */
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -66,6 +79,11 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
   }).annotate({ description: "An item a take-back removed" })
 ) {}
 export declare namespace Removed {
+  /**
+   * The `Removed` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Removed"
     readonly organizationId: string
@@ -73,12 +91,13 @@ export declare namespace Removed {
 }
 
 /**
+ * What one item of one organization holds
+ *
  * **Details**
  *
  * An item is not there yet, stored with its record and version, or removed by a take-back.
  *
  * @category models
- * @since 0.0.0
  */
 export const State = S.Union([Absent, Stored, Removed]).pipe(
   S.annotate({ description: "What one item of one organization holds" }),
@@ -86,26 +105,28 @@ export const State = S.Union([Absent, Stored, Removed]).pipe(
 )
 export type State = typeof State.Type
 export declare namespace State {
+  /**
+   * The `State` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Absent.Encoded | Stored.Encoded | Removed.Encoded
 }
 /**
  * The guards of `State`, one per case: the file read as a namespace reads as the state does.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const guards = State.guards
 /**
  * The schemas of `State`'s cases, by status.
  *
  * @category models
- * @since 0.0.0
  */
 export const cases = State.cases
 /**
  * Whether a state is any of the cases named.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const isAnyOf = State.isAnyOf

@@ -36,6 +36,8 @@ import { DecidedBeforeTheConfirm, GroupedAfter, NotYourStep, openReview } from "
 import { replyToGroup } from "../ReviewReply.rules.ts"
 
 /**
+ * Take back the sender's own act on a group of rows, while it is the last group in force
+ *
  * **Details**
  *
  * `step` names the group; `undo` is the change that recorded it; `opening` is how many times the import had been
@@ -43,7 +45,6 @@ import { replyToGroup } from "../ReviewReply.rules.ts"
  * group's act says.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "UndoGroup",
@@ -71,6 +72,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UndoGroup"
     readonly importId: ImportKey.Encoded
@@ -117,10 +123,75 @@ export type Refusal = ReviewRefusal | DecidedBeforeTheConfirm | GroupedAfter | N
  * under this one as the last in force.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Refuse undo for a group with no decision)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { Command, decide } from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const groupId = "s-1"
+   * const groupStream = `Group/${groupId}`
+   * const group = { id: groupId, stream: groupStream, state: GroupState.Untouched.make({}), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(groupStream, event)
+   * }
+   * const command = Command.make({ importId, step: groupId, undo: 1, opening: 0, seen: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, group }).pipe(Effect.flip), CurrentActor, actor))
+   *
+   * after._tag // => "NotYourStep"
+   * ```
+   */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Refuse undo for a group with no decision)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { Command, decide } from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const groupId = "s-1"
+   * const groupStream = `Group/${groupId}`
+   * const group = { id: groupId, stream: groupStream, state: GroupState.Untouched.make({}), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(groupStream, event)
+   * }
+   * const command = Command.make({ importId, step: groupId, undo: 1, opening: 0, seen: 0 })
+   * const after = Effect.runSync(Effect.provideService(decide({ life, group }, command).pipe(Effect.flip), CurrentActor, actor))
+   *
+   * after._tag // => "NotYourStep"
+   * ```
+   */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
@@ -176,6 +247,5 @@ export const decide: {
  * so this is the one place a sender reads that nothing was recorded.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply = replyToGroup

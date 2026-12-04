@@ -26,10 +26,58 @@ const organizationIdOf = S.decodeOption(OrganizationId)
  * @category programs
  */
 export const memberNow: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Find the current member through the session lookup)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { Member } from "@inventory/kernel/Member"
+   * import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+   * import { memberNow } from "./memberNow.ts"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+   * const sessions: SessionLookupShape = {
+   *   verdictOf: () => Effect.die("This read uses the member record"),
+   *   memberNow: (member) => Effect.succeed(member.id === actor.id ? O.some(actor) : O.none())
+   * }
+   * const after = Effect.runSync(memberNow({ id: actor.id, organizationId })(sessions))
+   *
+   * O.isSome(after) && after.value.name // => "Ana"
+   * ```
+   */
   (member: {
     readonly id: string
     readonly organizationId: string
   }): (sessions: SessionLookupShape) => Effect.Effect<O.Option<Member>, StorageUnavailable>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Find the current member through the session lookup)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { Member } from "@inventory/kernel/Member"
+   * import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+   * import { memberNow } from "./memberNow.ts"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
+   * const sessions: SessionLookupShape = {
+   *   verdictOf: () => Effect.die("This read uses the member record"),
+   *   memberNow: (member) => Effect.succeed(member.id === actor.id ? O.some(actor) : O.none())
+   * }
+   * const after = Effect.runSync(memberNow(sessions, { id: actor.id, organizationId }))
+   *
+   * O.isSome(after) && after.value.name // => "Ana"
+   * ```
+   */
   (
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }

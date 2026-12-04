@@ -16,18 +16,24 @@ import * as RowDecided from "./RowDecided.event.ts"
 import * as StepUndone from "./StepUndone.event.ts"
 
 /**
+ * An event a row folds: a decision, or its undo
+ *
  * **Details**
  *
  * The cases are told apart by `_tag`: `RowEvent.guards.RowDecided` and `RowEvent.guards.StepUndone`.
  *
  * @category models
- * @since 0.0.0
  */
 export const RowEvent = S.Union([RowDecided.Event, StepUndone.Event])
   .annotate({ description: "An event a row folds: a decision, or its undo" })
   .pipe(S.toTaggedUnion("_tag"))
 export type RowEvent = typeof RowEvent.Type
 export declare namespace RowEvent {
+  /**
+   * The `RowEvent` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "RowDecided"

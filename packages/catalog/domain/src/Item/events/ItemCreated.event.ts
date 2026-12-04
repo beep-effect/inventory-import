@@ -14,16 +14,17 @@ import * as ItemState from "../Item.state.ts"
 import { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 
 /**
- * An import's confirm created the item: whose it is, who confirmed, where in which file it came from, its record and
- * the version this create is.
+ * An import's confirm created the item
  *
  * **Details**
+ *
+ * An import's confirm created the item: whose it is, who confirmed, where in which file it came from, its record and
+ * the version this create is.
  *
  * `importId`, `confirm`, `row` and `part` are the item's origin, which the table keeps so a result can tell "created
  * by this import" from "was there". `createdBy` is a member's id, never a name.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ItemCreated",
@@ -49,10 +50,43 @@ export class Event extends Domain.Event(
  * one reaches it.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Give a new item its first version)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Event, evolve } from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const before = ItemState.Absent.make({})
+   * const event = Event.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", createdBy: "ana", confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = evolve(event)(before)
+   *
+   * ItemState.guards.Stored(after) && after.version // => "v1"
+   * ```
+   */
   (e: Event): (s: ItemState.State) => ItemState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Give a new item its first version)
+   *
+   * ```ts
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Event, evolve } from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const before = ItemState.Absent.make({})
+   * const event = Event.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", createdBy: "ana", confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = evolve(before, event)
+   *
+   * ItemState.guards.Stored(after) && after.version // => "v1"
+   * ```
+   */
   (s: ItemState.State, e: Event): ItemState.State
 } = dual(2, (_: ItemState.State, e: Event): ItemState.State =>
   ItemState.Stored.make({

@@ -19,10 +19,13 @@ const plan = S.String.check(S.isMinLength(1)).pipe(
 )
 
 /**
+ * A confirm recorded: written as writing, with no count
+ *
+ * **Details**
+ *
  * `ImportConfirmed` as the store writes it: the confirm, as writing, with no count.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchConfirmed extends S.Opaque<BatchConfirmed, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -40,6 +43,11 @@ export class BatchConfirmed extends S.Opaque<BatchConfirmed, { readonly brand: u
   }).annotate({ description: "A confirm recorded: written as writing, with no count" })
 ) {}
 export declare namespace BatchConfirmed {
+  /**
+   * The `BatchConfirmed` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: InputPlace.Encoded
     readonly importId: string

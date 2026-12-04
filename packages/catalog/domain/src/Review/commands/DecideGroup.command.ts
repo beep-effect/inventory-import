@@ -41,12 +41,13 @@ import { GroupPatches } from "../values/GroupPatches.value.ts"
 import { GroupRows } from "../values/GroupRows.value.ts"
 
 /**
+ * A group was already decided under this step
+ *
  * **Details**
  *
  * A step decides one group, once.
  *
  * @category errors
- * @since 0.0.0
  */
 export class StepTaken extends Domain.Rejection(
   "StepTaken",
@@ -55,6 +56,8 @@ export class StepTaken extends Domain.Rejection(
 ) {}
 
 /**
+ * Decide a group of rows as one act, from a screen that has every change of the import
+ *
  * **Details**
  *
  * `seen`: the screen has received every change of the import up to this number. `opening`: how many times the import
@@ -62,7 +65,6 @@ export class StepTaken extends Domain.Rejection(
  * rows, and what the act does to each; `count`: how many rows that is.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "DecideGroup",
@@ -92,6 +94,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DecideGroup"
     readonly importId: string
@@ -141,10 +148,77 @@ export type Refusal = ReviewRefusal | MatchedSince | ReviewMovedOn | StepTaken
  * group in force as `under`.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record both the group decision and the import change)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { Command, decide } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const groupId = "s-1"
+   * const groupStream = `Group/${groupId}`
+   * const group = { id: groupId, stream: groupStream, state: GroupState.Untouched.make({}), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(groupStream, event)
+   * }
+   * const command = Command.make({ importId, step: groupId, opening: 0, seen: 0, madeOn: 0, patch: '{"brand":"Acme"}', rows: '["row-2","row-3"]', count: 2, label: "Fill brand" })
+   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, group }), CurrentActor, actor))
+   *
+   * after[0]?.event._tag // => "GroupDecided"
+   * after[1]?.event._tag // => "GroupCounted"
+   * ```
+   */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record both the group decision and the import change)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import { Command, decide } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const lifeStream = `Life/${importId}`
+   * const life = { id: importId, stream: lifeStream, state: before, version: 1,
+   *   record: <E>(event: E) => Decision.recorded(lifeStream, event)
+   * }
+   * const groupId = "s-1"
+   * const groupStream = `Group/${groupId}`
+   * const group = { id: groupId, stream: groupStream, state: GroupState.Untouched.make({}), version: 0,
+   *   record: <E>(event: E) => Decision.recorded(groupStream, event)
+   * }
+   * const command = Command.make({ importId, step: groupId, opening: 0, seen: 0, madeOn: 0, patch: '{"brand":"Acme"}', rows: '["row-2","row-3"]', count: 2, label: "Fill brand" })
+   * const after = Effect.runSync(Effect.provideService(decide({ life, group }, command), CurrentActor, actor))
+   *
+   * after[0]?.event._tag // => "GroupDecided"
+   * after[1]?.event._tag // => "GroupCounted"
+   * ```
+   */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
@@ -201,6 +275,5 @@ export const decide: {
  * so this is the one place a sender reads that nothing was recorded.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply = replyToGroup

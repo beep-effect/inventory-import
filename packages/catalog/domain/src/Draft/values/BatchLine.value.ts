@@ -14,24 +14,35 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 /**
+ * The title of a confirm's or a take-back's line in Activity
+ *
+ * **Details**
+ *
  * The titles of the lines `ImportBatches` writes.
  *
  * @category models
- * @since 0.0.0
  */
 export const BatchAction = LiteralKit(["ImportedItems", "TookBackAnImport"]).annotate({
   description: "The title of a confirm's or a take-back's line in Activity"
 })
 export type BatchAction = typeof BatchAction.Type
 export declare namespace BatchAction {
+  /**
+   * The `BatchAction` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "ImportedItems" | "TookBackAnImport"
 }
 
 /**
+ * One line of Activity for a confirm or a take-back
+ *
+ * **Details**
+ *
  * One line of Activity a confirm or a take-back writes: today's `activity` row.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -55,6 +66,11 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
   }).annotate({ description: "One line of Activity for a confirm or a take-back" })
 ) {}
 export declare namespace BatchLine {
+  /**
+   * The `BatchLine` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fact?: Extract<ActivityFact.Encoded, { readonly _tag: "Imported" | "TookBack" }>
     readonly id: string
