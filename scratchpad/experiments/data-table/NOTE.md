@@ -68,7 +68,8 @@ The layers, bottom up:
   review's spelling). RTN-7687's quantity cell is empty in the file and the screen shows 0, which is what the review
   stored.
 - After the review of slice 1: the category is drawn in the catalog's words, as the Items page draws it
-  ("raw-materials"), by a property override, since `Category` carries no identifier a value type could match. The
+  ("raw-materials"), by a property override, since `Category` carried no identifier a value type could match (main
+  has since named it `@inventory/catalog-contract/Category`; the override stays). The
   quantity carries its unit through an override that receives the row (provisional, asked of Benjamin). A list of
   groups (vendors) or a value type below the top level is said as a column problem, `NestedNotDrawn`, until it is
   decided how a nested value reads (provisional, asked of Benjamin); vendors is not on the screen.
@@ -89,6 +90,8 @@ Each sits in one named place, so a different answer is a small change.
   `DeriveOptions` in `table/Metadata.ts`.
 - P4, two value types of one identity: the first wins and the second is a problem (`ValueTypes.add` in
   `table/ValueType.ts`, used by `Kit.byValueType` in `table/Kit.ts`); the experiment kit is tested to have none.
+- The object type's display name is the last part of the row's identifier (`<package>/<Name>`) in sentence case,
+  "Stored item", while its API name keeps the whole identifier (`Metadata.fromSchema` in `table/Metadata.ts`).
 - A column's default label is the field's name in sentence case (`defaultLabel` in `table/Label.rules.ts`); an
   override relabels it ("SKU", "Unit").
 - A day is shown as written, year-month-day (`DateCell` in `primitives/Cell.component.tsx`).
