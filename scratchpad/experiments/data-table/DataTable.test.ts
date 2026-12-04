@@ -1,12 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { counted, said } from "./DataTable.atoms.ts"
+
+import { selectedSample } from "./DataTable.atoms.ts"
+import { ItemSample } from "./source/ScratchItems.query.ts"
 
 describe("data-table", () => {
-  it("says what was counted", () => {
+  it("starts with the messy sample and lets the screen select the clean one", () => {
     const registry = AtomRegistry.make()
-    expect(registry.get(said)).toBe("0 items counted")
-    registry.set(counted, 1)
-    expect(registry.get(said)).toBe("1 item counted")
+    expect(registry.get(selectedSample)).toBe(ItemSample.Enum.Messy)
+    registry.set(selectedSample, ItemSample.Enum.Clean)
+    expect(registry.get(selectedSample)).toBe(ItemSample.Enum.Clean)
+    registry.dispose()
   })
 })
