@@ -86,6 +86,22 @@ export interface SourceReading {
   readonly module: ModuleParts
   readonly apis: ReadonlyArray<DocApi.Encoded>
   readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
+  readonly fingerprintSources: ReadonlyArray<FingerprintSource>
+}
+
+/**
+ * The source of one documented export's code and block hashes.
+ *
+ * @category models
+ */
+export interface FingerprintSource {
+  readonly id: string
+  readonly alias: O.Option<string>
+  readonly file: string
+  readonly code: string
+  readonly block: O.Option<{ readonly text: string; readonly range: DocRange.Encoded }>
+  readonly range: DocRange.Encoded
+  readonly line: number
 }
 
 /**
@@ -111,6 +127,8 @@ export const unresolvedLink: DocLink.Encoded["resolution"] = DocLinkResolution.c
 
 // A block read, with its links tied to their declarations.
 interface Block {
+  readonly raw: string
+  readonly range: DocRange.Encoded
   readonly reading: ReturnType<typeof readScopedBlock>
   readonly see: ReadonlyArray<DocSeeTag.Encoded>
   readonly links: ReadonlyArray<DocLink.Encoded>
@@ -421,7 +439,7 @@ const blockOf =
         )
       )
     }))
-    return { block: { reading, see, links: inline }, diagnostics }
+    return { block: { raw, range: [doc.pos, doc.end], reading, see, links: inline }, diagnostics }
   }
 
 // A value's signature: each call signature of its type as a `declare function` line, as the checker prints it.
@@ -602,6 +620,7 @@ interface Root {
   readonly docHost: ts.Node
   readonly rangeNode: ts.Node
   readonly membersHost: ts.Node
+  readonly codePrefix?: string
   /** The declaration its facets are read from: itself, or the one a name passed on names. */
   readonly declaration: O.Option<ts.Node>
   /** A `const` or a class can hold twins; a type alias or an interface can be one. */
@@ -746,6 +765,27 @@ const mergeTwins = (input: {
   )
 }
 
+// Include the tree's structure as well as its literal tokens. Comments and spacing leave it alone, but a
+// newline that changes automatic semicolon insertion changes the tree, and spaces in a literal stay meaningful.
+const codeText = (node: ts.Node): string => {
+  const parts = A.empty<string>()
+  const source = node.getSourceFile()
+  const visit = (child: ts.Node): void => {
+    if (ts.isJSDoc(child) || child.getWidth(source) === 0) return
+    const children = child.getChildren(source)
+    if (A.isReadonlyArrayEmpty(children)) {
+      const token = child.getText(source)
+      parts.push(`${child.kind}:${token.length}:${token}`)
+      return
+    }
+    parts.push(`${child.kind}(`)
+    A.forEach(children, visit)
+    parts.push(")")
+  }
+  visit(node)
+  return A.join(parts, "")
+}
+
 /**
  * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
  * project's type-checker.
@@ -755,11 +795,31 @@ const mergeTwins = (input: {
 export const readSource = (input: {
   readonly context: SourceContext
   readonly sourceFile: ts.SourceFile
+  readonly captureFingerprints?: boolean
 }): SourceReading => {
   const { context, sourceFile } = input
   const link: LinkContext = { context, sourceFile }
   const make = recordOf(context)
   let apis = A.empty<DocApi.Encoded>()
+  const fingerprintSources = MutableHashMap.empty<string, FingerprintSource>()
+  const capture = (site: {
+    readonly api: DocApi.Encoded
+    readonly block: O.Option<Block>
+    readonly code: ReadonlyArray<ts.Node>
+    readonly prefix?: string
+    readonly alias?: boolean
+  }): void => {
+    if (input.captureFingerprints !== true || MutableHashMap.has(fingerprintSources, site.api.id)) return
+    MutableHashMap.set(fingerprintSources, site.api.id, {
+      id: site.api.id,
+      alias: site.alias === true ? O.some(site.api.apiName) : O.none(),
+      file: context.file,
+      code: A.join([site.prefix ?? "", ...A.map(site.code, codeText)], "\u0000"),
+      block: O.map(site.block, ({ raw, range }) => ({ text: Str.replaceAll("\r\n", "\n")(raw), range })),
+      range: site.api.source.range,
+      line: sourceFile.getLineAndCharacterOfPosition(site.api.source.range[0]).line + 1
+    })
+  }
   let diagnostics = A.empty<DocDiagnostic.Encoded>()
   const blocks = MutableHashMap.empty<number, Block>()
   const read = (doc: O.Option<ts.JSDoc>): O.Option<Block> =>
@@ -931,27 +991,48 @@ export const readSource = (input: {
       const range = rangeOf(root.rangeNode)
       const block = O.orElse(read(declarationDoc(root.docHost)), () => statementBlock)
       const lead = O.getOrNull(O.flatMap(block, (read) => O.fromNullishOr(read.reading.description.lead)))
-      apis = A.append(
-        apis,
-        make({
-          scope: parentApiName === null ? "RootDeclaration" : "NamespaceDeclaration",
-          bucket: root.bucket,
-          apiName,
-          localName: root.name,
-          signature: root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
-          parentApiName,
-          namespacePath,
-          memberPath: [],
-          sourcePath,
-          range,
-          block,
-          facets: O.match(root.declaration, {
-            onNone: () => noFacets,
-            onSome: (declaration) =>
-              facets({ nameNode: root.nameNode, declaration, dual: O.some({ name: root.name, range, lead }) })
-          })
+      const api = make({
+        scope: parentApiName === null ? "RootDeclaration" : "NamespaceDeclaration",
+        bucket: root.bucket,
+        apiName,
+        localName: root.name,
+        signature: root.bucket === "Value" ? signature({ name: root.name, node: root.nameNode }) : null,
+        parentApiName,
+        namespacePath,
+        memberPath: [],
+        sourcePath,
+        range,
+        block,
+        facets: O.match(root.declaration, {
+          onNone: () => noFacets,
+          onSome: (declaration) =>
+            facets({ nameNode: root.nameNode, declaration, dual: O.some({ name: root.name, range, lead }) })
         })
-      )
+      })
+      apis = A.append(apis, api)
+      if (input.captureFingerprints === true) {
+        const declaration = O.getOrElse(root.declaration, () => root.docHost)
+        const local = declaration.getSourceFile() === sourceFile
+        const overloads =
+          local && ts.isFunctionDeclaration(declaration) && declaration.name !== undefined
+            ? A.filter(
+                context.checker.getSymbolAtLocation(declaration.name)?.getDeclarations() ?? [],
+                (node) => ts.isFunctionDeclaration(node) && node.getSourceFile() === sourceFile
+              )
+            : []
+        const code = A.isReadonlyArrayEmpty(overloads)
+          ? local && declaration !== root.rangeNode
+            ? [root.rangeNode, declaration]
+            : [root.rangeNode]
+          : declaration === root.rangeNode
+            ? overloads
+            : [root.rangeNode, ...overloads]
+        const prefix =
+          ts.isVariableDeclaration(declaration) && ts.isVariableDeclarationList(declaration.parent)
+            ? `${declaration.parent.flags & ts.NodeFlags.BlockScoped}`
+            : ""
+        capture({ api, block, code, prefix: root.codePrefix ?? prefix, alias: root.codePrefix !== undefined })
+      }
       trackTwin(root)({ binding: apiName, sourcePath })
       addMembers({
         members: declarationMembers(root.membersHost),
@@ -970,23 +1051,23 @@ export const readSource = (input: {
     if (!ts.isIdentifier(namespace.node.name)) return
     const namespacePath = A.append(namespace.outer, namespace.node.name.text)
     const apiName = A.join(namespacePath, ".")
-    apis = A.append(
-      apis,
-      make({
-        scope: "Namespace",
-        bucket: null,
-        apiName,
-        localName: namespace.node.name.text,
-        signature: null,
-        parentApiName: A.isReadonlyArrayEmpty(namespace.outer) ? null : A.join(namespace.outer, "."),
-        namespacePath,
-        memberPath: [],
-        sourcePath: namespace.sourcePath,
-        range: rangeOf(namespace.node),
-        block: read(declarationDoc(namespace.node)),
-        facets: { ...noFacets, form: O.some("Namespace") }
-      })
-    )
+    const block = read(declarationDoc(namespace.node))
+    const api = make({
+      scope: "Namespace",
+      bucket: null,
+      apiName,
+      localName: namespace.node.name.text,
+      signature: null,
+      parentApiName: A.isReadonlyArrayEmpty(namespace.outer) ? null : A.join(namespace.outer, "."),
+      namespacePath,
+      memberPath: [],
+      sourcePath: namespace.sourcePath,
+      range: rangeOf(namespace.node),
+      block,
+      facets: { ...noFacets, form: O.some("Namespace") }
+    })
+    apis = A.append(apis, api)
+    capture({ api, block, code: [namespace.node] })
     twinCandidates = A.append(twinCandidates, {
       index: apis.length - 1,
       name: namespace.node.name.text,
@@ -1042,23 +1123,23 @@ export const readSource = (input: {
       const clause = statement.exportClause
       if (clause === undefined) return
       if (ts.isNamespaceExport(clause)) {
-        apis = A.append(
-          apis,
-          make({
-            scope: "Namespace",
-            bucket: null,
-            apiName: clause.name.text,
-            localName: clause.name.text,
-            signature: statement.getText(),
-            parentApiName: null,
-            namespacePath: [clause.name.text],
-            memberPath: [],
-            sourcePath: ["namespaces", namespaceIndex],
-            range: rangeOf(statement),
-            block: read(declarationDoc(statement)),
-            facets: { ...noFacets, form: O.some("Namespace") }
-          })
-        )
+        const block = read(declarationDoc(statement))
+        const api = make({
+          scope: "Namespace",
+          bucket: null,
+          apiName: clause.name.text,
+          localName: clause.name.text,
+          signature: statement.getText(),
+          parentApiName: null,
+          namespacePath: [clause.name.text],
+          memberPath: [],
+          sourcePath: ["namespaces", namespaceIndex],
+          range: rangeOf(statement),
+          block,
+          facets: { ...noFacets, form: O.some("Namespace") }
+        })
+        apis = A.append(apis, api)
+        capture({ api, block, code: [statement] })
         namespaceIndex += 1
         return
       }
@@ -1080,6 +1161,7 @@ export const readSource = (input: {
           docHost: specifier,
           rangeNode: specifier,
           membersHost: specifier,
+          codePrefix: `${statement.isTypeOnly}:${statement.moduleSpecifier?.getText() ?? ""}`,
           declaration: O.flatMap(target, declarationOf),
           twin: "None"
         })
@@ -1111,9 +1193,14 @@ export const readSource = (input: {
     checker: context.checker,
     readSignature
   })
+  const merged = mergeTwins({ apis, holders, twinCandidates, checker: context.checker })
   return {
     module: { ...moduleParts, signatureLinks },
-    apis: mergeTwins({ apis, holders, twinCandidates, checker: context.checker }),
+    apis: merged,
+    fingerprintSources:
+      input.captureFingerprints === true
+        ? A.getSomes(A.map(merged, (api) => MutableHashMap.get(fingerprintSources, api.id)))
+        : [],
     diagnostics: [...diagnostics, ...memberDiagnostics]
   }
 }
