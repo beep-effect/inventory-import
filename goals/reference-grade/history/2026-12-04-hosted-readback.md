@@ -212,7 +212,18 @@ branch and independent receipt were left intact.
 
 ### Outside application trial
 
-The orchestrator started the fresh `create-beep-app` trial at about 12:50 UTC, with a detached reading copy at
-`167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. The trial's named change is a `receiving-notes` context in its new
-application. The approved validation route is the app's checks and the kit's laws on the worker. The new app
-has no hosted CI, and the trial has no publication authorization. Its independent receipt is pending.
+The fresh `create-beep-app` trial used a detached reading copy at
+`167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. Its brief asked for the `receiving-notes` context's contract layer
+in the new app. The agent added HTTP schemas and fourteen tests and committed the change at
+`c2592447a6e547415e29f08f8c3cbbb4b4ed09ff`, on `receiving-notes-contract`. The app's `main` still points to the
+scaffold and `git remote -v` is empty. The contract has no host handlers or screen.
+
+The saved logs record 267 tests passing in `bun run check`, 315 passing in `bun run check:full`, a successful
+`bun run build` and a passing `bun run format:check`. The trial app's committed script maps `format:check` to
+`oxfmt --check`. The Laws section of `docs/map.md` at the pinned reference lists exactly one row with reach
+`kit`, `format`. This meets the kit-law criterion for the named outside change. The agent's receipt also names
+the reference-only laws and package checks it could not run in the app. The app has no hosted run by design.
+
+The schema-sync refusal named the Effect decode and encode replacements, and the agent applied them. The
+`yieldInCallArgument` advisory named the location. The agent moved the yielded expression into a variable,
+and the next advisory scan had no findings in the new files. That advisory command returned success both times.
