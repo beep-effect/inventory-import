@@ -58,7 +58,7 @@ import { Proposal } from "../values/Proposal.value.ts"
 import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
 
-// literal-case: the unit text a file writes for an item counted one by one, compared in lower case.
+// literal-case: the unit text a file writes for an item counted one by one, as the file writes it.
 const unitOfStock = "unit of stock"
 // The unit of the list that "unit of stock" is proposed as: Each.
 const each: Uom = "EA"
@@ -521,7 +521,7 @@ const proposeByRule: {
   // "unit of stock" names no unit of the list, and an item counted one by one is counted in Each: proposed for the
   // person to accept or reject, never in force on its own, with a pick of another unit still open beside it.
   const uomProposal = (): O.Option<Proposal> =>
-    Str.toLowerCase(trimmed) === unitOfStock
+    trimmed === unitOfStock
       ? O.some(
           proposal({
             field,
