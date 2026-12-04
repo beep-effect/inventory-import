@@ -128,7 +128,7 @@ export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly br
   }).pipe(
     $I.annoteSchema("EffectModuleEntry", {
       description:
-        "One row of the Effect module index: an installed module, the needs it answers, and the @beep/* workspace package that is the repo's chosen home for that need, when one is."
+        "One row of the Effect module index: an installed module, the needs it answers, and the `@beep/*` workspace package that is the repo's chosen home for that need, when one is."
     })
   )
 ) {}
@@ -202,7 +202,7 @@ export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { r
   }).pipe(
     $I.annoteSchema("EffectInstalledModules", {
       description:
-        "Every public leaf module of the installed effect package and one entry per installed @effect/* catalog package, sorted by specifier, before any need is assigned."
+        "Every public leaf module of the installed effect package and one entry per installed `@effect/*` catalog package, sorted by specifier, before any need is assigned."
     })
   )
 ) {}
@@ -237,7 +237,7 @@ export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly 
   }).pipe(
     $I.annoteSchema("EffectModuleTables", {
       description:
-        "The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the @beep/* overlay of a listed module."
+        "The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the `@beep/*` overlay of a listed module."
     })
   )
 ) {}

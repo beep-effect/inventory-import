@@ -121,7 +121,11 @@ export declare namespace Entry {
   }
 }
 
-/** An entry produced by the fill command, including the reviewer's current decision. */
+/**
+ * An entry produced by the fill command, including the reviewer's current decision.
+ *
+ * @category constructors
+ */
 export const modelEntry = (input: {
   readonly text: string
   readonly sourceHash: string

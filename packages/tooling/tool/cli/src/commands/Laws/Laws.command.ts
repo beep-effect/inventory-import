@@ -651,11 +651,41 @@ const docLawFlags = {
   )
 }
 
+/**
+ * Each annotated schema or block leads with its description.
+ *
+ * @category programs
+ */
+export const docAnnotationLeadsCommand = Command.make(
+  "doc-annotation-leads",
+  docLawFlags,
+  documentationLaw("doc-annotation-leads")
+).pipe(
+  Command.withShortDescription("Each annotated schema or block leads with its description"),
+  Command.withDescription("Checks that each annotated schema or block leads with its description, against the ledger"),
+  example({ does: "Checks the workspace against the doc-annotation-leads ledger" })
+)
+
 /** Every export record has a doc block with a lead. */
 export const docBlocksCommand = Command.make("doc-blocks", docLawFlags, documentationLaw("doc-blocks")).pipe(
   Command.withShortDescription("Every export record has a doc block with a lead"),
   Command.withDescription("Every export record has a doc block with a lead, against the ledger of existing places"),
   example({ does: "Checks the workspace against the doc-blocks ledger" })
+)
+
+/**
+ * Each export has one category and agrees with its generated role.
+ *
+ * @category programs
+ */
+export const docCategoriesCommand = Command.make(
+  "doc-categories",
+  docLawFlags,
+  documentationLaw("doc-categories")
+).pipe(
+  Command.withShortDescription("Each export has one category and agrees with its generated role"),
+  Command.withDescription("Checks written and generated roles and twins with additional prose against their ledgers"),
+  example({ does: "Checks the workspace against the documentation category ledgers" })
 )
 
 /** Each doc block orders its sections and gives each example one titled TypeScript fence. */
@@ -1286,7 +1316,9 @@ export const lawsCommand = Command.make("laws").pipe(
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
     directionLawCommand.pipe(withReach("own")),
+    docAnnotationLeadsCommand.pipe(withReach("offered to beep-effect")),
     docBlocksCommand.pipe(withReach("offered to beep-effect")),
+    docCategoriesCommand.pipe(withReach("offered to beep-effect")),
     docLayoutCommand.pipe(withReach("offered to beep-effect")),
     docLedgersCommand.pipe(withReach("offered to beep-effect")),
     docLinksCommand.pipe(withReach("offered to beep-effect")),

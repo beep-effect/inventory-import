@@ -261,12 +261,21 @@ copied tests included, with no override.
   each `@see` says why to follow it (`doc-links:check`). A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads:check`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
-  command. Turbo caches each package's findings. The shared `doc-ledgers:check` task checks all five ledgers
+  command. Turbo caches each package's findings. The shared `doc-ledgers:check` task checks every documentation ledger
   against those findings and Git history on every run, so a carried allowance accounts for all the packages using
   it. A tag allowance follows its source on a Git rename and keeps the same tag on a carry. Each law lists its
   cached findings with `--list` and writes its initial ledger from the same findings with `--write` when the
   readable main tip has no shard for it.
 
+- **Documentation categories** (`bun run beep laws doc-categories`). Each export, including a namespace
+  export, carries one of the thirteen roles. The law counts missing, duplicate, out-of-list and differing
+  tags separately. Members belong to their owners, and folded twins share a record with the value. The
+  fixer copies the first documented twin's block to an undocumented value and removes only twin blocks
+  whose words already appear in the retained block. Additional twin prose stays in place and counts in
+  the twin-words ledger. Preview the category edits with `bun run beep docs fix categories`.
+- **Documentation leads** (`bun run beep laws doc-annotation-leads`). A schema or domain block with an
+  annotation description uses it as the lead of its block. Wrapping may differ and punctuation must
+  match. Preview the edits with `bun run beep docs fix leads`.
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
 - **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
   collections [file…]`): in every code file git would commit, scripts, `.mjs` and the vendored kit included, as a value

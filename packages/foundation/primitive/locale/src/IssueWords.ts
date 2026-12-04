@@ -34,7 +34,11 @@ const FormIssue = S.TaggedUnion({
   MaximumLength: { bound: S.Natural },
   Expected: { expected: S.String }
 })
-/** Messages for individual field validation errors. */
+/**
+ * Messages for individual field validation errors.
+ *
+ * @category constants
+ */
 export const formIssues = {
   cases: FormIssue,
   en: {

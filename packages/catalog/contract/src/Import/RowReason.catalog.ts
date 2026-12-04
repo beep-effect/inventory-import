@@ -69,7 +69,11 @@ export const english = {
   UnreadableValue: "A value could not be read."
 } satisfies Catalog<typeof RowReason>
 
-/** Names of inventory fields used in row explanations. */
+/**
+ * Names of inventory fields used in row explanations.
+ *
+ * @category constants
+ */
 export const fieldBook = {
   cases: Field,
   en: fieldLabels satisfies Catalog<typeof Field>,
@@ -183,7 +187,11 @@ export const fieldBook = {
   "es-MX": {}
 } satisfies Book<typeof Field>
 
-/** Values displayed when comparing a file cell with an existing item. */
+/**
+ * Values displayed when comparing a file cell with an existing item.
+ *
+ * @category constants
+ */
 export const comparisonBook = {
   cases: ComparedValue,
   en: {
@@ -257,7 +265,11 @@ const Detail = S.TaggedUnion({
   Difference: { field: Field, stored: S.String, file: S.String }
 }).annotate({ description: "One part of a row reason" })
 
-/** Phrases for omitted problems and cell excerpts in row reasons. */
+/**
+ * Phrases for omitted problems and cell excerpts in row reasons.
+ *
+ * @category constants
+ */
 export const details = {
   cases: Detail,
   en: {

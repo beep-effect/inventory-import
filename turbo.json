@@ -154,14 +154,32 @@
       "outputs": []
     },
     "dev": { "dependsOn": ["@beep/repo-cli#patches:installed"], "cache": false, "persistent": true },
+    "doc-annotation-leads:check": {
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-annotation-leads.json"]
+    },
     "doc-blocks:check": {
       "dependsOn": ["docs:model"],
       "inputs": ["package.json"],
       "outputs": [".data/docs/doc-blocks.json"]
     },
-    // Each package produces its five finding artifacts before the workspace compares them with the ledgers.
+    "doc-categories:check": {
+      "dependsOn": ["docs:model"],
+      "inputs": ["package.json"],
+      "outputs": [".data/docs/doc-categories.json"]
+    },
+    // Each package produces its finding artifacts before the workspace compares them with the ledgers.
     "doc-findings": {
-      "dependsOn": ["doc-blocks:check", "doc-layout:check", "doc-links:check", "doc-overloads:check", "doc-tags:check"]
+      "dependsOn": [
+        "doc-annotation-leads:check",
+        "doc-blocks:check",
+        "doc-categories:check",
+        "doc-layout:check",
+        "doc-links:check",
+        "doc-overloads:check",
+        "doc-tags:check"
+      ]
     },
     "doc-inputs": {
       "dependsOn": ["@beep/repo-cli#doc-workspace-inputs"],

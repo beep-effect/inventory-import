@@ -54,7 +54,11 @@ const RequestIssueText = S.TaggedUnion({
   SetAndClear: { row: S.String.annotateKey({ description: "The item in both decision lists" }) },
   More: {}
 })
-/** Labels, row locations and explanations used to present a rejected request. */
+/**
+ * Labels, row locations and explanations used to present a rejected request.
+ *
+ * @category constants
+ */
 export const requestIssueText = {
   cases: RequestIssueText,
   en: {

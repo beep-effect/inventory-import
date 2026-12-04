@@ -53,7 +53,11 @@ const ActFailureText = S.TaggedUnion({
   },
   GroupUndo: { sentence: Sentence }
 })
-/** Messages shown when an action on a draft fails. */
+/**
+ * Messages shown when an action on a draft fails.
+ *
+ * @category constants
+ */
 export const actFailureText = {
   cases: ActFailureText,
   en: {

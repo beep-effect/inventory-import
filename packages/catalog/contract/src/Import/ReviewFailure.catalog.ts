@@ -15,7 +15,11 @@ import { englishWords } from "./RowReason.catalog.ts"
 import { ReviewFailure } from "./values/ReviewFailure.value.ts"
 
 const Detail = S.TaggedUnion({ More: { count: S.Natural }, Columns: { first: S.String, last: S.String }, Column: {} })
-/** Phrases for the columns and additional issues named in a review failure. */
+/**
+ * Phrases for the columns and additional issues named in a review failure.
+ *
+ * @category constants
+ */
 export const details = {
   cases: Detail,
   en: {

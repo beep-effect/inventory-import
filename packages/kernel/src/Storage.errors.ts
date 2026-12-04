@@ -57,6 +57,8 @@ export declare namespace StorageStep {
  * storageSentence("Write")
  * // => "Nothing was saved. Try again in a moment."
  * ```
+ *
+ * @category constants
  */
 export const storageSteps = {
   cases: StorageStep,

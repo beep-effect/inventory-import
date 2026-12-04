@@ -23,7 +23,11 @@ const Quantity = S.TaggedUnion({
   Dates: { count: S.Natural },
   Peers: { count: S.Natural }
 })
-/** Plural phrases for row counts and agreement in suggestion evidence. */
+/**
+ * Plural phrases for row counts and agreement in suggestion evidence.
+ *
+ * @category constants
+ */
 export const quantities = {
   cases: Quantity,
   en: {
