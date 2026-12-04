@@ -191,4 +191,13 @@ The draft later advanced to `4285de7f05374e362c3c5e70acdefba2c9375896`, a merge 
 with `main` at `d18ce411766e163864fabb3ba74f20627c879539`. The merged `tsconfig.json` retains both projects.
 GitHub's comparison against that main commit shows the same fourteen trial files, and
 [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47336329711) started on the reconciled
-head. The agent's own receipt and the hosted verdict remained pending.
+head. The agent's own receipt confirms it found the conflict, resolved the generated references, and reached
+697 of 697 changed-scope tasks on the reconciled head. The hosted verdict remained pending.
+
+The receipt repeated the baseline-fetch and HTTPS failures from Trials A and B. It also recorded a missing Bun
+runtime dependency before the first dry run, a partial-clone object-fetch failure during the merge, and an
+unreadable PR body file after the original command was refused. The documentation law's advice also pointed at
+upstream edits during the unresolved merge, which passed once both merge parents were committed.
+[PR #1080](https://github.com/beep-effect/inventory-import/pull/1080) addresses the fresh-clone and merge recovery
+in the guides and adds a missing-body hint to the PR command. Its published head is
+`d3fe749ebb0476d6b5aa187100620c2a72c1b3d6`. The trial branch and independent receipt were left intact.
