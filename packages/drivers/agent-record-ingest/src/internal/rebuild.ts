@@ -39,6 +39,16 @@ export const rebuildHandlers = (env: IngestBindings) => {
     })
   })
   const bucket = env.EVIDENCE
+  const storeOnce = Effect.fn("rebuild.storeOnce")(function* (
+    key: string,
+    body: string | Uint8Array
+  ): Effect.fn.Return<void, HttpApiError.InternalServerError | HttpApiError.Conflict> {
+    const stored = yield* Effect.tryPromise({
+      try: () => bucket.put(key, body, { onlyIf: { etagDoesNotMatch: "*" } }),
+      catch: failed
+    })
+    if (O.isNone(O.fromNullOr(stored))) return yield* HttpApiError.Conflict.make({})
+  })
   // Capture the ETag before any dependent write. The returned effect advances only that version.
   const prepareAdvance = Effect.fn("rebuild.prepareAdvance")(function* (input: {
     readonly key: string
@@ -159,43 +169,18 @@ export const rebuildHandlers = (env: IngestBindings) => {
         authorize(request.headers.authorization).pipe(
           Effect.andThen(S.encodeEffect(S.fromJsonString(Briefing))(payload)),
           Effect.mapError((error) => (error._tag === "SchemaError" ? failed() : error)),
-          Effect.flatMap((body) =>
-            Effect.tryPromise({
-              try: () =>
-                bucket.put(briefingKey({ ...query, ...payload }), body, {
-                  onlyIf: { etagDoesNotMatch: "*" }
-                }),
-              catch: failed
-            })
-          ),
-          Effect.flatMap((stored) =>
-            O.isNone(O.fromNullOr(stored)) ? Effect.fail(HttpApiError.Conflict.make({})) : Effect.void
-          )
+          Effect.flatMap((body) => storeOnce(briefingKey({ ...query, ...payload }), body))
         )
       )
-      .handle("partition", ({ query, payload, request }) =>
-        authorize(request.headers.authorization).pipe(
-          Effect.andThen(
-            Effect.tryPromise({
-              try: () =>
-                bucket.put(
-                  `${O.match(O.fromUndefinedOr(query.repository), {
-                    onNone: () => `witness/${query.generation}/`,
-                    onSome: (repository) => witnessRepositoryPrefix({ generation: query.generation, repository })
-                  })}${query.table}/${query.partition}`,
-                  payload,
-                  {
-                    onlyIf: { etagDoesNotMatch: "*" }
-                  }
-                ),
-              catch: failed
-            })
-          ),
-          Effect.flatMap((stored) =>
-            O.isNone(O.fromNullOr(stored)) ? Effect.fail(HttpApiError.Conflict.make({})) : Effect.void
-          )
+      .handle("partition", ({ query, payload, request }) => {
+        const prefix = O.match(O.fromUndefinedOr(query.repository), {
+          onNone: () => `witness/${query.generation}/`,
+          onSome: (repository) => witnessRepositoryPrefix({ generation: query.generation, repository })
+        })
+        return authorize(request.headers.authorization).pipe(
+          Effect.andThen(storeOnce(`${prefix}${query.table}/${query.partition}`, payload))
         )
-      )
+      })
       .handle(
         "publish",
         Effect.fnUntraced(function* ({

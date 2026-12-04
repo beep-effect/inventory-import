@@ -211,24 +211,38 @@ const rebuildCommand = Command.make(
   })
 )
 
+const rebuildMachineFlags = {
+  enrollment: Flag.String("enrollment").pipe(
+    Flag.withDescription("The rebuild machine's enrollment file"),
+    Flag.optional
+  ),
+  worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
+}
+
+const rebuildMachine = Effect.fn("agents.rebuildMachine")(function* (args: {
+  readonly enrollment: O.Option<string>
+  readonly worker: O.Option<string>
+}): Effect.fn.Return<
+  { readonly file: string; readonly enrollment: LocalEnrollment; readonly url: string },
+  Config.ConfigError | EnrollmentUnreadable | TransferStopped,
+  FileSystem.FileSystem | Path.Path
+> {
+  const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
+  const enrollment = yield* readEnrollment(where.enrollment)
+  const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+  const url = yield* urlOf(origin)
+  return { file: where.enrollment, enrollment, url }
+})
+
 const outcomesCommand = Command.make(
   "outcomes",
-  {
-    enrollment: Flag.String("enrollment").pipe(
-      Flag.withDescription("The rebuild machine's enrollment file"),
-      Flag.optional
-    ),
-    worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
-  },
+  rebuildMachineFlags,
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
     Config.ConfigError | PlatformError.PlatformError | S.SchemaError | TransferStopped | EnrollmentUnreadable,
     FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
   > {
-    const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
-    const enrollment = yield* readEnrollment(where.enrollment)
-    const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
-    const url = yield* urlOf(origin)
+    const { enrollment, url } = yield* rebuildMachine(args)
     const summary = yield* sweep({ enrollment, url })
     yield* Console.log(summary)
   })
@@ -247,23 +261,13 @@ const mergeReportArgs = {
 
 const buildBriefingsCommand = Command.make(
   "build-briefings",
-  {
-    enrollment: Flag.String("enrollment").pipe(
-      Flag.withDescription("The rebuild machine's enrollment file"),
-      Flag.optional
-    ),
-    worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
-  },
+  rebuildMachineFlags,
   Effect.fnUntraced(function* (args) {
-    const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
-    const enrollment = yield* readEnrollment(where.enrollment)
-    const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
-    const url = yield* urlOf(origin)
+    const { file, enrollment, url } = yield* rebuildMachine(args)
     const publication = yield* publishSharedRebuild(url, ({ data, unread, publish }) =>
       Effect.forEach(
         enrollment.repositories,
-        ({ repository }) =>
-          buildRepositoryBriefings({ file: where.enrollment, data, enrollment, repository, unread, publish }),
+        ({ repository }) => buildRepositoryBriefings({ file, data, enrollment, repository, unread, publish }),
         { concurrency: 1, discard: true }
       )
     )
