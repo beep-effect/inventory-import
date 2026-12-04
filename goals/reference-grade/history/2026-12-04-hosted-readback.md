@@ -179,6 +179,14 @@ of that command also named its missing body file. The agent then wrote the body 
 did not exercise the new proposal in a browser. The exact text match and the choice of `OtherRowsSay` as evidence
 belong to this trial branch.
 
+The fresh [rerun draft #1081](https://github.com/beep-effect/inventory-import/pull/1081) contains
+`6b852eb361fdca51f33638ecedba6c22561ec6fa` directly on the promoted `edd33243649bcffce6c8a7b784b61c98e263997e`.
+The agent reported five focused tests and 499 of 499 changed-scope tasks. `check:changed` printed the explicit
+fetch destination and the agent reported that this command created `origin/main` on the first try. The agent
+still met Git's HTTPS username failure and the older PR command's missing-body error. It recovered with the
+one-shot credential helper and by writing the body file. The hosted verdict was pending on
+[run 47340236628](https://github.com/beep-effect/inventory-import/actions/runs/47340236628).
+
 ### Context-package trial
 
 [Draft #1079](https://github.com/beep-effect/inventory-import/pull/1079) contains one commit,
