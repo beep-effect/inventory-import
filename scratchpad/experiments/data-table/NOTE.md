@@ -460,12 +460,13 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   type's calculations from the policy, never a list of its own.
 - The totals row as data (`table/Totals.ts`): a calculation per column, kept in the view (`ColumnView.total`) and the
   coverage switch (`TableView.coverage`); a summary request, and what comes back: a count, a value held exactly with
-  the data type it is drawn as and its unit, Not set, Mixed units, or Too large to show.
+  the data type it is drawn as and its unit, Not set, Mixed units, Out of range, or Not numbers (a list column asked for
+  arithmetic; since the review the policy refuses that before it is worked out).
 - The arithmetic (`table/Calculate.rules.ts`), pure: blanks skipped; decimals and longs summed exactly, whole numbers
   bounded as safe integers, a decimal by its stated precision, floats and doubles as a double in the order the rows are
   held (PROVISIONAL PT6); an average rounded once, half to even, two decimals past the values (PT3); the median of an
   even count the exact mean of the middle two, of days the earlier (PT2); a list's distinct values by element (PT4);
-  Mixed units for every calculation of a quantity when its rows hold more than one unit (PT1).
+  Mixed units for every calculation of a quantity when its rows holding a value hold more than one unit (PT1).
 - A source's summary (`TableSource.summary`, `table/Summary.rules.ts`): the rows the query's filter and search keep,
   in held order; each calculation held first to the port's metrics policy (a refused one is `MetricNotAllowed`, said
   in words); coverage for each shown column when it is on. The summary atom is a function of the view
@@ -510,8 +511,9 @@ every calculation of every column in four slices with them.
 
 - A phone cannot choose a calculation: the block after the cards only reads what was chosen (rule 5 asks for the block;
   a menu for each of fifteen columns in it would be a list of its own).
-- The average of unit costs shows six decimals, so it is drawn as a plain decimal without "$" when its digits pass
-  four (PT3, asked). In a narrow column the calculation's name gives way ("Aver…") before the number does.
+- The average of unit costs shows six decimals; since the review it reads in dollars with every digit ("$132.774201",
+  PT8, asked). In a narrow column the calculation's name is left out whole (the menu's name and the hover say it)
+  before the number gives way.
 - Display-only columns (Every type's Blanks) have no calculation.
 
 ## Build 2 step C, "Groups and relative dates"
@@ -563,7 +565,7 @@ sample; its group counts and subtotals are also written into `DataTable.groups.t
 
 - Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and cell text as build B's screenshot, and a
   Group button between Filter and View. The added button makes the toolbar wrap at 1440: the search is alone on its row
-  and the table starts 44 px lower (see below).
+  and the table starts 44 px lower (fixed after the review: see "Build 2 review fixes").
 - Group > Add grouping (listed Name first; the field list offers SKU, Category, UoM, Unit cost, Qty on hand, Reorder
   point, Active, Lot tracked, First received, Discontinued, Added; no Tags, Dimensions or Vendors), changed to
   Category, then UoM: `?group=category%2Cuom`. With Unit cost Sum and Qty on hand Sum chosen, the group rows read, as
@@ -587,10 +589,78 @@ sample; its group counts and subtotals are also written into `DataTable.groups.t
 
 ### Differences left, each explained
 
-- The Group button makes the toolbar one button too wide for one row at 1440: the search moves to its own row, as it
-  does today on a narrower page. Asked (the ruled place for the control against the bar).
+- Fixed after the review: until the rows are grouped Group is its icon alone, and the toolbar keeps its one row
+  (PROVISIONAL PC1, asked). Once grouped it widens to "Group 2" and the row wraps as it did before.
 - A phone can open and close groups but shows no subtotals on the headings; the totals block after the cards reads the
-  whole.
+  whole, each total at the end of its line.
 - A relative range is not listed in the Filter menu: it is the calendar's, and it is ANDed with the filter whatever the
-  join.
+  join, outside the chips, so a facet still leaves out its own chips and counts the "any" join's alternatives.
 - While a new summary is on its way the groups shown are the last ones; a row the new query added shows once it comes.
+
+## Build 2 review fixes
+
+### What changed
+
+- Facets under a relative range: the ranges are a filter of their own, ANDed outside the chips
+  (`withinFilter` in `table/RelativeRange.rules.ts`, `Held.within` in `table/Facet.rules.ts`), so a facet leaves out
+  its own chips under "all" and counts the "any" join's alternatives as it does with no range; a column's own range is
+  left out of its own calendar bounds.
+- A source holds each calculation to the policy row of the column's own type (`allowedMetrics[type]` in
+  `table/Summary.rules.ts`): a list admits only Filled and Distinct; Sum or Average of a list is `MetricNotAllowed`.
+  A sum or average that finds no number reads "Not numbers", never 0 and never a thrown error. An average of floats
+  divides first when the sum would overflow. A refusal of range reads "Out of range" (above or below).
+- The address: `show=` stays after a heading's action when the view only shows columns it opened hidden; a second
+  format or a second total for one column is refused by name; a column named as one of the address's own keys
+  (`within`, `group`, `total`...) is a table problem, `NameIsAKey`.
+- Every type declares on each number column every parameter its policy row admits (currency, unit, standard unit,
+  affix, duration, and labels on the four whole types), and the format matrix derives each row from the policy.
+- Distinct under a column that reads a unit counts value-and-unit pairs through the same equality grouping uses
+  (PG1, now one rule in `Calculate.rules.ts`): Qty on hand's Distinct is 130, as its groups are.
+- A group heading names its unit whatever format is chosen ("0 BX", "0 EA" under Number).
+- An average of money reads in dollars with every digit ("$132.774201", PROVISIONAL PT8, `kit/ExperimentKit.data.ts`).
+- A float total is held at 7 significant digits, a double at 15 ("763.4", "21.45", "2.714286"; PROVISIONAL PT9,
+  `floatTotal` in `table/Calculate.rules.ts`).
+- Millions and Billions keep two significant digits where one decimal would read a value as 0 ("0.0025M"); a format
+  choice whose rule is the column's own is not listed beside Default (Qty on hand no longer lists "With its unit").
+- "Relative to today" reads "Relative to today, within a day", so its preview of an older day reading as a date is said.
+- Every plain-text cell carries its text on hover, as today's do (Category, UoM, Unit cost, Qty on hand, Active, Lot
+  tracked and every format's printed text).
+- A total's calculation name is read whole or not drawn ("S…" is gone); the trigger's name and hover say it.
+- A group row's first-column subtotal is never cut: the button's value gives way ("compon… · 29 items 29 of 29").
+- The phone's totals block puts each total at the end of its line, in figures that line up.
+- Group is its icon alone, named on hover and to a screen reader, until the rows are grouped (PROVISIONAL PC1,
+  `primitives/DataTableGroupMenu.component.tsx`), so with nothing chosen the toolbar is one row again.
+
+### The order of the work
+
+Ruling 1 orders each part as schema, then contract, then implementation. It was not kept in three places of build 2:
+`FormatInput` and `FormatRefused` came in the same commit as the printer that reads them (7667da6b4); the totals
+arithmetic (44f36bcab) came before the `TableSource.summary` contract, which came with its implementation
+(d604b1f0f); and "groups as data" (c84ad4739) already held `groupTree`. Nothing is rewritten on this scratch branch;
+the next part keeps the order.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/build2-fix-*`)
+
+- 1440x900 light and dark, Derived, nothing chosen: the search and every button on one row (y=134), Group a 36 px
+  icon between Filter and View whose hover reads "Group"; the table's heading at y=185. Group > Add grouping: the
+  popover stays open, the button widens to "Group 1", `?group=name`.
+- 390x844 light: Sort, Filter, Group and View on one line, the cards starting where build A's did.
+- `?total=name.Filled,unitCost.Sum,quantityOnHand.Sum&group=category,uom`, light and dark: "compon… · 29 items 29 of
+  29", "BX · 13 items 13 of 13"; the totals row "Filled 155 of 155", "$20,580.0011" with no name (its hover and the
+  menu's name "Calculation under Unit cost: Sum"), "Sum Mixed units".
+- The same address at 390x844, light and dark, at the end: "155 items", then "Name · Filled 155 of 155", "Unit cost ·
+  Sum $20,580.0011", "Qty on hand · Sum Mixed units", each figure at the line's end (x=374, as the cards' numbers).
+- Ticked Category supplies and UoM EA: Category's facet reads components 16, finished-goods 26, packaging 10,
+  raw-materials 0, supplies 11; UoM BX 13, EA 11, KG 0, L 13, M 0. Adding `within=createdAt.ThisYear` (every row was
+  added in 2026) leaves each count the same; `createdAt.Last7Days` reads "0 of 155 items".
+- `?total=unitCost.Avg`: "Average $132.774201". `?total=unitCost.Avg,unitCost.Sum`: the line "total: "unitCost.Sum" is
+  a second calculation of unitCost." `?show=firstReceivedOn`, then Name > Desc: the address keeps `show=` and First
+  received stays shown.
+- Qty on hand > Format: Default 2,455 BX, Number 2,455, Thousands 2.5K, Millions 0.0025M, Billions 0.0000025B,
+  Percent, Per mille, Basis points; no "With its unit". Format Number, then Group by: "0 BX · 6 items", "0 EA · 11
+  items", "0 KG", "0 L", "0 M". `?total=quantityOnHand.ExactDistinct&group=quantityOnHand`: "Distinct 130", 130 groups.
+- Every type: Float Sum "763.4", Float Median "21.45", Double Median "2.714286"; the Array menu lists None, Count,
+  Filled, Distinct. Date > Format lists "Relative to today, within a day". Float > Format lists fifteen choices, each
+  parameter one included (its first value is 0, so each preview reads 0).
+- First row's cells: hover titles "components", "BX", "$26.99", "2,455 BX", "Yes", as Today's tab carries them; SKU
+  and a "Not set" carry none on either tab.
