@@ -249,7 +249,8 @@ The trial branch and independent receipt were left intact.
 The item-field agent published [draft #1083](https://github.com/beep-effect/inventory-import/pull/1083) at
 `693fba90a4033ce2e782044732c5c5a3065e2152`. GitHub reports one parent, the pinned reference
 `cc269e819dc4275111dbc1e927761992893231ce`. Its
-[hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47349263853) began on that head.
+[hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47349263853) passed on that head,
+including the [Check, test and build aggregate](https://github.com/beep-effect/inventory-import/actions/runs/47349263853/job/145101633459).
 
 ### Outside application trial
 
