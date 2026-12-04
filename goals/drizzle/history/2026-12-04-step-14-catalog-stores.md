@@ -43,6 +43,7 @@ provides `Drizzle.layer` itself, so it requires `D1Client` where it required `Sq
   - `catalog-host`, `apps/model` and `apps/inventory` type-check.
   - Slow tests pass: `HeldItems`, `TakeBack`, `ItemRowsRebuilt`, `TakeBackPreviewHosted` (13 tests).
   - `apps/model`'s fast tests pass.
+
 ## SuggestionStore and AssistantLog
 
 Only these two stores use catalog's `internal/auditLine.ts`, so they moved together.
