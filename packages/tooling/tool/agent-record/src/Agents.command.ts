@@ -25,6 +25,7 @@ import type * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { CandidateStore } from "@beep/agent-record-model/CandidateStore"
 import { Harness } from "@beep/agent-record-model/Common"
 import { Redactor } from "@beep/agent-record-model/Redactor"
@@ -45,13 +46,13 @@ import { eraseCommand } from "./Erase.command.ts"
 import { makeGrokReader } from "./GrokReader.service.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { workerStore } from "./LoopStore.service.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
-import { cutLines, replayCandidates } from "./ReplayCut.task.ts"
-import { workerStore } from "./LoopStore.service.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
+import { cutLines, replayCandidates } from "./ReplayCut.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { publishSharedRebuild, sharedRebuild } from "./SharedRebuild.task.ts"
 import { makeT3CodeReader } from "./T3CodeReader.service.ts"
@@ -354,7 +355,17 @@ const replayCandidatesCommand = Command.make(
       Flag.optional
     )
   },
-  Effect.fnUntraced(function* (args) {
+  Effect.fnUntraced(function* (args): Effect.fn.Return<
+    void,
+    | Config.ConfigError
+    | EnrollmentUnreadable
+    | TransferStopped
+    | ViewStopped
+    | PlatformError.PlatformError
+    | S.SchemaError
+    | CandidateStoreFailed,
+    FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
+  > {
     const input = yield* mergeReportInput(args)
     const origin =
       O.getOrUndefined(args.worker) ?? input.enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))

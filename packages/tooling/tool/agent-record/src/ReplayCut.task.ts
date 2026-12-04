@@ -296,7 +296,11 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
     if (O.isSome(revert)) {
       judged++
       failed.push(
-        FailedMerge.make({ merge, failure: Reverted.make({ kind: "Reverted", by: revert.value }), sessions: linkedSessions })
+        FailedMerge.make({
+          merge,
+          failure: Reverted.make({ kind: "Reverted", by: revert.value }),
+          sessions: linkedSessions
+        })
       )
       continue
     }
@@ -315,15 +319,17 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
     judged++
     const rewrites = reading.value.rewrites
     if (reading.value.mark !== "Reworked" || !A.isReadonlyArrayNonEmpty(rewrites)) continue
-    failed.push(FailedMerge.make({
-      merge,
-      failure: Reworked.make({
-        kind: "Reworked",
-        by: A.dedupe(A.map(rewrites, (row) => row.by)),
-        lines: A.reduce(rewrites, 0, (total, row) => total + row.lines)
-      }),
-      sessions: linkedSessions
-    }))
+    failed.push(
+      FailedMerge.make({
+        merge,
+        failure: Reworked.make({
+          kind: "Reworked",
+          by: A.dedupe(A.map(rewrites, (row) => row.by)),
+          lines: A.reduce(rewrites, 0, (total, row) => total + row.lines)
+        }),
+        sessions: linkedSessions
+      })
+    )
   }
   const read = yield* localSegments(input.data)
   const cut = yield* cutFailedMerges({ repository: enrolled.repository, failed, read })
