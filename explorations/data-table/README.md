@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: the virtual scrolling list, moving and resizing columns and keyboard movement through cells, with the four small rules still provisional asked when their step is reached; then the brief is revised with what the experiment taught and put to Benjamin again before a goal is seeded.
+next: the build is held while compute is constrained (Benjamin, 2026-12-04) and resumes on his word, in this order: the handling slice (moving, pinning and resizing a column are built and unverified; keyboard movement and long lists are not started), the three answers not yet built (type icons from View, the Yes group first, a picked day in words on its filter), the definition as a schema (report 10), editing in a cell (report 11); then the brief is revised and put to Benjamin again before a goal is seeded.
 ---
 
 # Data table
@@ -51,10 +51,12 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 | [07 Parity with today's table](research/07-parity-with-todays-table.md) | Today's table is 13 tablecn compositions in dt/ over shadcn parts that never touch TanStack. Each composition can be carried over with a narrow prop contract fed by tableQuery, the resolved columns and a view atom, smallest first: faceted filter, column header, frame, view options, toolbar, number and day filters, sort menu, filter menu, cards. The page footer and the engine files are dropped. |
 | [08 What each data type drives](research/08-what-each-data-type-drives.md) | The port's policy gives each of the 13 types its operators, order, metrics, groupings and decoded value, but has no table of which value formats a type admits. The experiment computes no metric, has no grouping, draws no ValueFormat rule (its formatters are fixed to en-US), and offers fewer filter conditions than the policy allows on every type but Boolean. |
 | [09 The parity checklist](research/09-parity-checklist.md) | The rework plan's 70 rows and the critique's 12, against the experiment as built, with the rows the second build added (formats, totals, groups, relative ranges, the catalog's day as an instant). With nothing chosen the derived Items table reads as today's in all 155 rows and 15 columns. Still missing: a number box with its unit and a text box as quick filters, the unit line under a label, keyboard movement through cells, and the held lists' cells and search rule, which wait for their goal. |
+| [10 The definition as a schema](research/10-the-definition-as-a-schema.md) | A design, read from source and not run: one `TableDefinition` value holds a table's columns, labels, drawing, format parameters and how it opens; a cell and a derivation are named in a registry; one check holds a definition against a row's metadata and returns every problem by column; the builder emits a definition and a reader makes one from annotations on a row schema. Nothing is stored. |
+| [11 Editing in a cell](research/11-editing-in-a-cell.md) | A design, read from source and not run: a column edits only when its table says so; a cell is one machine of five states; a save is sent at the revision its editor opened on, so a change by someone else is always shown; undo walks back only along this visit's own writes; the source gains a write service beside its read side, mapped onto Items' save field by field. |
 
 ## What is decided
 
-Fifty-eight answers on 2026-12-04, each a file: 30 in this packet's `decisions/` and 28, which a person sees
+Ninety-three answers on 2026-12-04, each a file: 39 in this packet's `decisions/` and 54, which a person sees
 directly, in the root's `decisions/` (`bun run beep docs packet explorations/data-table` lists them all).
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
@@ -107,16 +109,42 @@ directly, in the root's `decisions/` (`bun run beep docs packet explorations/dat
 - The median of an even count is the mean of the middle two, and of days the earlier of the two. Distinct of a
   list counts its elements. An average of whole numbers shows two decimals. A total of Float or Double values
   shows the digits its type keeps.
+- A heading's type icon is off until switched on from View. Grouped by a yes or no, the Yes group comes first;
+  sorted, No comes first. A picked day reads in words, in the reader's language, on its filter, and is read against
+  a timestamp in the reader's own zone.
+- A blank is a missing value, an empty text or an empty list. Text matches with capitals and accents ignored and no
+  further. A list column does not sort. A value that is not its column's own is said in its cell and read as blank.
+  A number box reads plain digits only.
+- A table's definition is a schema, with the builder kept on top and a reader of annotations on a view's row
+  schema; how a table opens is part of it; nothing is stored in the experiment. A derived value comes from the
+  view's row, and a table adds one only by a registered name. A named cell declares the other fields it reads. A
+  category's words and a set of dimensions' text are said by the catalog, as value types. A field's title is shown
+  as written.
+- The new table edits a value in its cell, as its own slice: this replaces "nothing that writes" as far as editing
+  goes. Five data types edit first; on Items the eight columns its form already edits, by a person with the editor
+  role. Editing starts with Enter, F2 or a double-click; an edit is saved when its cell is confirmed; focus stays
+  on the cell; Tab at a row's end stays, then leaves the grid. A saved edit is undone while its record is
+  unchanged since, from a line under the toolbar that names the record. An edit to a record changed meanwhile is
+  refused with both values shown; a record that is gone says so. A row with a save out opens no other editor; an
+  edited row holds its place while focus is in it. A UoM edit says what the quantities will read. Typed text is
+  trimmed only where its column says. Nothing edits on a phone's card, and Items keeps its edit icon and form. The
+  editors are the DataGrid's, carried over and corrected; the experiment's rows live in one store that only the
+  write service changes.
 
 ## Open questions
 
 Built as provisional, each in one named rule of the experiment (its `NOTE.md` lists them with their places), and
 asked of Benjamin when its step is reached:
 
-- The zone a picked day is read in against a timestamp (built: the reader's, as today's).
-- The calendar filter's label for a day (built: as written, year-month-day).
-- How far the search folds text (built: case and accents; not ß or ø).
-- Whether a number box reads "1,000".
+- A column's default label, where neither a title nor an override gives one (built: the field's name in sentence
+  case).
+- A facet condition that names several properties (built: only a condition every part of which names the property
+  is the facet's own choice).
+- How a nested value is drawn (built: reported as a column problem; the drawing waits for the cells' step).
+- Whether an edit can be undone when its old value was not of its column's type (designed: no, and the line says
+  so).
+- The handling slice's own provisional rules (what a plain heading and a list column gain for moving and pinning,
+  the resize step, the row count above which rows are drawn only near the viewport).
 
 Read from the port or from an answered decision, and not asked: a Timestamp has no median; a format whose sibling
 is blank prints the value alone; the Date preset prints its weekday; "Relative to today" is listed wherever the
@@ -187,3 +215,13 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   Distinct of a list, an average of whole numbers, a float total's digits, no Percent on a column that reads a
   unit; a column widened for its heading's arrow and declared words for Active and Lot tracked. Those that changed
   the build were built on a new branch.
+- 2026-12-04: that branch merged as pull request 1098, with every provisional mark reconciled against the
+  decisions. Eight more answers settled rules built as provisional (type icons, a yes or no's order, what a blank
+  is, a picked day's zone and its words on a filter, how far text folds, a list's sort, a value not its column's
+  own). The handling slice started (moving, pinning and resizing a column, in the address).
+- 2026-12-04: Benjamin asked for inline editing and for a table's definition to be data. Seven answers set both
+  (the editing slice with how it saves, undoes, refuses and starts; the definition as a schema; a derived value
+  named or from the view's row). He then limited compute: no local tests, servers or browsers, hosted CI the
+  check; hosted CI reads nothing in the scratchpad, so he held the build with the handling slice part built and
+  unverified, and chose designs on paper. Reports 10 and 11 were each drafted, attacked by two sceptics and
+  revised, read from source and not run. Twenty more answers, in five rounds, settled the questions they raised.

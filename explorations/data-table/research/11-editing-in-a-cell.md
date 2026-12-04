@@ -1029,6 +1029,26 @@ handling build's bar), and is one commit. Slice 5's keyboard steps come first; t
 
 ## 10. Questions for Benjamin
 
+Since answered, on 2026-12-04, each as the recommended option, in the root's `decisions/` unless a path is given;
+the questions are kept below as they were put. Who edits (`the-editor-role-edits-a-cell`); which Items columns
+(`eight-items-columns-edit-in-a-cell`); the held rows
+([one store](../decisions/2026-12-04-one-store-written-only-by-the-write-service.md)); a row with a save out
+(`a-row-with-a-save-out-opens-no-other-editor`); the editors
+([the DataGrid's, carried over](../decisions/2026-12-04-the-editors-are-the-datagrids-carried-over.md)); a UoM edit
+(`a-cell-edit-of-uom-says-what-the-quantities-will-read`); a row after an edit
+(`an-edited-row-holds-its-place-while-focus-is-in-it`); which data types
+(`five-data-types-edit-in-the-first-editing-slice`); focus after Enter
+(`focus-stays-on-a-cell-after-enter-saves`); Tab at a row's end
+(`tab-at-a-rows-last-cell-stays-then-leaves-the-grid`); Items' form
+(`items-keeps-its-edit-icon-and-form-when-cells-edit`); a record that is gone
+(`a-save-to-a-record-that-is-gone-says-so`); the line after a save
+(`the-line-after-a-save-sits-under-the-toolbar-and-names-the-record`); a number box
+(`a-number-box-reads-plain-digits-only`); trimming (`typed-text-is-trimmed-only-where-its-column-says`); a phone's
+card (`nothing-edits-in-place-on-a-phones-card`). Two were read from decisions already answered and not asked: Tab
+does not open the next editor (`editing-a-cell-starts-with-enter-f2-or-a-double-click`), and a viewer sees no sign
+of editing (`the-editor-role-edits-a-cell`). One is still open: whether an edit is undone when its old value was not
+of its column's type.
+
 Most consequential first; four a round. Each answer is one named rule or one file, so a different answer is a small
 change, said under each option.
 

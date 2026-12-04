@@ -1022,6 +1022,14 @@ How it meets `@alchemy.run/domain` (research 05):
 
 ## 9. Questions for Benjamin
 
+Since answered, on 2026-12-04, each as the recommended option; the questions are kept below as they were put.
+How a table opens is part of its definition
+([decision](../decisions/2026-12-04-how-a-table-opens-is-part-of-its-definition.md)); a named cell declares the
+fields it reads ([decision](../decisions/2026-12-04-a-named-cell-declares-the-fields-it-reads.md)); a category's
+words and a set of dimensions' text are value types of the catalog
+([decision](../decisions/2026-12-04-categories-and-dimensions-read-as-the-catalog-says.md)); a field's title is
+shown as written ([decision](../decisions/2026-12-04-a-fields-title-is-shown-as-written.md)).
+
 One round, most consequential first. Each design part above holds under the recommended answer and says what changes
 under the others.
 
