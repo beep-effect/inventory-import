@@ -161,11 +161,12 @@ describe("the push keepalive", () => {
   it.effect(
     "outside a git clone the install says so and writes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
-      // Git answers that this is no clone, whatever folder the test runs in, and any further call fails the test.
+      // Git answers that this is no clone, whatever folder the test runs in. Any further call is answered with a
+      // failure, so the install would say more than the one line expected below.
       const noClone = repoRunLayer((_, args) =>
         A.getUnsafe(args, 0) === "rev-parse"
           ? answer({ code: 128, stderr: "fatal: not a git repository\n" })
-          : Effect.die(`the install ran git ${A.join(args, " ")} outside a clone`)
+          : answer({ code: 1, stderr: `the install ran git ${A.join(args, " ")} outside a clone\n` })
       )
       const said = yield* inTree({}, provided(noClone)(installDriver()))
       expect(lines(said)).toEqual(["out: conflicts install: not a git clone, nothing registered"])
@@ -190,7 +191,7 @@ describe("the push keepalive", () => {
         if (A.getUnsafe(args, 0) === "config" && A.getUnsafe(args, 1) === "--get")
           return answer({ code: 3, stderr: "error: invalid config file\n" })
         if (A.getUnsafe(args, 0) === "config" && A.getUnsafe(args, 2) === "core.sshCommand")
-          return Effect.die("the install wrote core.sshCommand after a failed read")
+          return answer({ code: 1, stderr: "the install wrote core.sshCommand after a failed read\n" })
         return answer({ code: 0, stderr: "" })
       })
       const said = yield* inTree({}, provided(failingRead)(installDriver()))

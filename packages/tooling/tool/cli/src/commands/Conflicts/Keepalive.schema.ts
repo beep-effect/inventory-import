@@ -163,6 +163,6 @@ export const keepaliveClause: (step: KeepaliveStep) => O.Option<string> = Keepal
   AlreadySet: () => O.none(),
   LeaveOther: ({ found }) =>
     O.some(
-      `${keepaliveKey} left as it is (${found === "" ? "empty" : found}): for OpenSSH, add ${keepaliveOptions} to it for the keepalive a push needs while its hook runs`
+      `${keepaliveKey} left as it is (${Str.isEmpty(found) ? "empty" : found}): for OpenSSH, add ${keepaliveOptions} to it for the keepalive a push needs while its hook runs`
     )
 })
