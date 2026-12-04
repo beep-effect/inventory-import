@@ -8,17 +8,19 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 import * as ReactDOMServer from "react-dom/server"
 
 import * as Filter from "./core/Filter/index.ts"
 import { selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
-import { itemsTable, leftOut } from "./DataTable.data.tsx"
+import { itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
+import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import type { Without } from "./table/Metadata.ts"
+import { Drawn } from "./table/Kit.ts"
+import type { ItemRow } from "./source/ItemsSource.service.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { TableQuery } from "./table/TableQuery.ts"
 
@@ -65,7 +67,7 @@ describe("data-table", () => {
 
 // The columns of the items table; none when it failed, which the first test below then says.
 const columns = Result.match(itemsTable, {
-  onFailure: (): ReadonlyArray<ResolvedColumn<Without<StoredItem, "stocking">>> => [],
+  onFailure: (): ReadonlyArray<ResolvedColumn<ItemRow>> => [],
   onSuccess: (table) => table.columns
 })
 
@@ -84,9 +86,11 @@ describe("the experiment's table", () => {
       "Unit cost",
       "Qty on hand",
       "Reorder point",
+      "Active",
       "Lot tracked",
       "Tags",
       "First received",
+      "Discontinued",
       "Dimensions",
       "Vendors",
       "Added"
@@ -105,9 +109,11 @@ describe("the experiment's table", () => {
       ["unitCost", "ValueType"],
       ["quantityOnHand", "Property"],
       ["reorderPoint", "Property"],
+      ["isActive", "DataType"],
       ["lotTracked", "DataType"],
       ["tags", "Property"],
       ["firstReceivedOn", "DataType"],
+      ["discontinuedOn", "DataType"],
       ["dimensions", "Property"],
       ["vendors", "Property"],
       ["createdAt", "Property"]
@@ -121,7 +127,9 @@ describe("the experiment's table", () => {
       "Integer",
       "Integer",
       "Boolean",
+      "Boolean",
       "Array",
+      "Date",
       "Date",
       "Struct",
       "Array",
@@ -154,10 +162,11 @@ describe("the experiment's table", () => {
     ]).toEqual([O.some("raw-materials"), O.none(), O.none(), O.none(), O.none()])
   })
 
-  it("names stocking as the one field it left out, and why", () => {
-    expect(leftOut).toHaveLength(1)
-    expect(leftOut[0]?.path).toEqual(["stocking"])
-    expect(leftOut[0]?.reason).toMatchObject({ _tag: "MixedUnion", members: 3 })
+  it("refuses stocking with why, and leaves nothing out that is not shown: Active and Discontinued read it", () => {
+    expect(refusedFields).toHaveLength(1)
+    expect(refusedFields[0]?.path).toEqual(["stocking"])
+    expect(refusedFields[0]?.reason).toMatchObject({ _tag: "MixedUnion", members: 3 })
+    expect(leftOut).toEqual([])
   })
 })
 
@@ -170,7 +179,8 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
       const counts = yield* Effect.forEach(ItemSample.literals, (sample) =>
-        Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (rows) => {
+        Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) => {
+          const rows = A.map(stored, itemsDerived.row)
           const drawn = A.flatMap(rows, (row) =>
             A.map(columns, (column) => ({ name: column.property.name, tag: column.draw(row)._tag }))
           )
@@ -191,20 +201,21 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         {
           sample: "Messy",
           rows: 155,
-          Shown: 1773,
-          Blank: 242,
+          // 155 rows of 15 columns: Active shown on each, Discontinued on the 9 discontinued items.
+          Shown: 1937,
+          Blank: 388,
           Missing: 0,
           Mismatch: 0,
-          blankColumns: ["dimensions", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
+          blankColumns: ["dimensions", "discontinuedOn", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
         },
         {
           sample: "Clean",
           rows: 25,
-          Shown: 287,
-          Blank: 38,
+          Shown: 312,
+          Blank: 63,
           Missing: 0,
           Mismatch: 0,
-          blankColumns: ["dimensions", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
+          blankColumns: ["dimensions", "discontinuedOn", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
         }
       ])
     })
@@ -214,7 +225,8 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     "draws the first messy row's category in the catalog's words and its quantity with its unit",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
-      const rows = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+      const stored = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+      const rows = A.map(stored, itemsDerived.row)
       const text = (name: string) =>
         O.flatMap(A.head(rows), (row) =>
           O.flatMap(
@@ -230,6 +242,42 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         O.some("packaging"),
         O.some("3,911 BX")
       ])
+    })
+  )
+  it.effect(
+    "reads Active and Discontinued as today's cells read the stored stocking, row by row",
+    Effect.fnUntraced(function* () {
+      const api = yield* ScratchItemsApi.clientInProcess
+      const text = (name: string, row: ItemRow): string =>
+        O.match(
+          A.findFirst(columns, (column) => column.property.name === name),
+          {
+            onNone: () => "no column",
+            onSome: (column) =>
+              Drawn.$match(column.draw(row), {
+                Blank: () => "Not set",
+                Missing: () => "Missing",
+                Mismatch: () => "Mismatch",
+                Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element)
+              })
+          }
+        )
+      const compared = yield* Effect.forEach(ItemSample.literals, (sample) =>
+        Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) =>
+          A.map(stored, (item) => {
+            const row = itemsDerived.row(item)
+            return {
+              active: [text("isActive", row), isActive(item.stocking) ? "Yes" : "No"],
+              discontinued: [text("discontinuedOn", row), O.getOrElse(discontinuedOn(item.stocking), () => "Not set")]
+            }
+          })
+        ),
+        { concurrency: 1 }
+      )
+      const all = A.flatten(compared)
+      expect(A.filter(all, (row) => row.active[0] !== row.active[1])).toEqual([])
+      expect(A.filter(all, (row) => row.discontinued[0] !== row.discontinued[1])).toEqual([])
+      expect(A.map(compared, (rows) => rows.length)).toEqual([155, 25])
     })
   )
 })

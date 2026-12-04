@@ -22,6 +22,7 @@ import type { Presence } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { classify, symbolKey } from "./Classify.rules.ts"
+import type { Derived as DerivedProperties } from "./Derived.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
 import type { ValueTypes } from "./ValueType.ts"
@@ -297,6 +298,34 @@ export class Metadata<Row> {
           )
         )
       })
+    )
+  }
+
+  /**
+   * The metadata with a table's derived properties added after its stored ones: each a property of its declared data
+   * type and presence, read from the row by its name, as a stored one is (decision a-table-may-add-a-derived-property).
+   * The rows are given their values where they are held (`Derived.row`). A derived name that is already a field of the
+   * row does not compile.
+   */
+  static withDerived<Row, Source, const Properties extends { readonly [name: string]: PropertySpec }>(
+    metadata: Metadata<Row>,
+    derived: DerivedProperties<Source, Properties> &
+      ([Extract<keyof Properties, ColumnName<Row>>] extends [never]
+        ? unknown
+        : { readonly nameTaken: Extract<keyof Properties, ColumnName<Row>> })
+  ): Metadata<Row & RowOf<Properties>> {
+    const added = R.fromEntries(
+      A.map(
+        R.toEntries(derived.properties),
+        ([name, property]) =>
+          [
+            PropertyApiName.make(name),
+            PropertyDefinition.make({ dataType: scalarPropertyType(property.dataType), presence: property.presence })
+          ] as const
+      )
+    )
+    return Metadata.unsafeOf<Row & RowOf<Properties>>(
+      ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } })
     )
   }
 

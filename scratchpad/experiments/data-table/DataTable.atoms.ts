@@ -22,6 +22,7 @@ import {
   itemsTable,
   itemsWords
 } from "./DataTable.data.tsx"
+import { itemsDerived } from "./ItemsDerived.data.ts"
 import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -45,6 +46,17 @@ export const sampleRows = runtime.atom((get) => {
 })
 
 /**
+ * The selected sample's items as the items table reads them: each stored item with Active and Discontinued derived
+ * from its stocking, computed once here.
+ */
+export const itemRows = runtime.atom(
+  Effect.fnUntraced(function* (get) {
+    const rows = yield* get.result(sampleRows)
+    return A.map(rows, itemsDerived.row)
+  })
+)
+
+/**
  * Where the items table keeps its query and view: in its own atoms here and in the tests; the page sets the address,
  * with no prefix, as today's Items page keeps them (`web.main.tsx`).
  */
@@ -66,7 +78,7 @@ export const readerLocale = Atom.map(readerLanguage, intlLocaleOf)
 // The selected sample's rows held under the items source, through the tag only.
 const heldSource = runtime.atom(
   Effect.fnUntraced(function* (get) {
-    const rows = yield* get.result(sampleRows)
+    const rows = yield* get.result(itemRows)
     const locale = get(readerLocale)
     const metadata = yield* Effect.fromResult(
       Result.mapError(itemsMetadata, (fields) => ItemsMetadataRefused.make({ fields }))

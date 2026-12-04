@@ -245,7 +245,7 @@ describe("a table's view in the address", () => {
     const hidden = hideColumn(base, name("sku"))
     expect([writeView(base, options), writeView(hidden, options)]).toEqual([
       [],
-      [["hide", "sku,reorderPoint,lotTracked,tags,firstReceivedOn,dimensions,createdAt"]]
+      [["hide", "sku,reorderPoint,lotTracked,tags,firstReceivedOn,discontinuedOn,dimensions,createdAt"]]
     ])
   })
 
@@ -253,7 +253,7 @@ describe("a table's view in the address", () => {
     const shown = TableView.make({
       columns: A.map(base.columns, (column) => ColumnView.make({ ...column, hidden: false }))
     })
-    expect(writeView(shown, options)).toEqual([["show", "reorderPoint,lotTracked,tags,firstReceivedOn,dimensions,createdAt"]])
+    expect(writeView(shown, options)).toEqual([["show", "reorderPoint,lotTracked,tags,firstReceivedOn,discontinuedOn,dimensions,createdAt"]])
     expect(readView(writeView(shown, options), options).value).toEqual(shown)
   })
 

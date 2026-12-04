@@ -1,0 +1,37 @@
+/**
+ * The items table's derived properties: Active (a yes or no) and Discontinued (a day, or Not set), the two facts
+ * today's Items reads from the stored item's `stocking`, a union of three shapes the adapter refuses to type. Decision
+ * a-table-may-add-a-derived-property.
+ *
+ * @packageDocumentation
+ */
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+
+import { Day } from "./core/Value/Value.model.ts"
+import { Derived } from "./table/Derived.ts"
+
+// The stocking's day is the catalog's IsoDate, a year-month-day, so it always reads as a day; one that did not would
+// read as Not set rather than as another value.
+const asDay = S.decodeOption(Day)
+
+/**
+ * Active and Discontinued, computed from the stored item's stocking, as today's `ItemCellActive` and
+ * `ItemCellDiscontinued` read them.
+ *
+ * @category data
+ */
+export const itemsDerived = Derived.of<StoredItem>()(
+  {
+    isActive: { dataType: "Boolean", presence: "Required" },
+    discontinuedOn: { dataType: "Date", presence: "Optional" }
+  },
+  {
+    isActive: (item) => isActive(item.stocking),
+    discontinuedOn: (item) => O.flatMap(discontinuedOn(item.stocking), asDay)
+  },
+  ["stocking"]
+)

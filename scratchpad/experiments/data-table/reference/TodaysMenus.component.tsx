@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import type { ColumnDef } from "@tanstack/react-table"
 import { createColumnHelper } from "@tanstack/react-table"
 
+import type { StoredItem as ItemRow } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
@@ -24,7 +25,6 @@ import { DataTableSliderFilter } from "@inventory/ui/components/data-table/data-
 import { DataTableSortMenu } from "@inventory/ui/components/data-table/data-table-sort-menu"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { todaysRows } from "./TodaysTable.atoms.ts"
 
 // Today's Items config (`ItemsTable.data.ts`), its sort left empty as the experiment's query starts.

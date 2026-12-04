@@ -1,7 +1,7 @@
 /**
- * The screen's table: the scratch query's row derived into metadata through the experiment kit's value types, today's
- * Items columns that the row can name (13 of 15) with today's headings and widths, and what the adapter says of the one
- * field the table leaves out.
+ * The screen's table: the scratch query's row derived into metadata through the experiment kit's value types, with
+ * Active and Discontinued derived from the stocking it leaves out, today's fifteen Items columns with today's headings
+ * and widths, and what the adapter says of a field the table leaves out that nothing shows.
  *
  * @packageDocumentation
  */
@@ -17,6 +17,7 @@ import { day, when } from "@inventory/ui/Dates.rules"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
 import type { HeadingMode } from "./DerivedTable.binding.ts"
+import { itemsDerived } from "./ItemsDerived.data.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
@@ -26,6 +27,7 @@ import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import { Metadata } from "./table/Metadata.ts"
+import { readByDerived } from "./table/Derived.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
@@ -46,22 +48,23 @@ export const sampleFileNames = {
 
 /**
  * The scratch query's row as metadata: the catalog's `StoredItem`, its id the key and its name the title, `stocking`
- * left out by name (a union of three shapes, which no column shows).
+ * left out by name (a union of three shapes, which no column shows as it is stored), and Active and Discontinued
+ * derived from it (`itemsDerived`).
  *
  * @category data
  */
-export const itemsMetadata = Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, {
-  primaryKey: "id",
-  titleProperty: "name",
-  omit: ["stocking"]
-})
+export const itemsMetadata = Result.map(
+  Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, {
+    primaryKey: "id",
+    titleProperty: "name",
+    omit: ["stocking"]
+  }),
+  (metadata) => Metadata.withDerived(metadata, itemsDerived)
+)
 
 /**
- * The items table: today's Items columns in today's order and words (`ItemColumnLayout.data.ts`), each the row can
- * name. Two of today's fifteen cannot be named: Active and Discontinued are read from `stocking`, a union of three
- * shapes the adapter refuses (it is left out by name, below, and a field left out is never read), so neither has a
- * property to draw. Whether they may be drawn from the row is asked of Benjamin. The SKU is drawn as a
- * code, the category in the catalog's words, the quantity and the reorder point with the row's unit, the tags as
+ * The items table: today's fifteen Items columns in today's order and words (`ItemColumnLayout.data.ts`), Active and
+ * Discontinued as derived properties (a yes or no, a day). The SKU is drawn as a code, the category in the catalog's words, the quantity and the reorder point with the row's unit, the tags as
  * today's comma line, the dimensions and the vendors in today's words, and Added as the day with who added it.
  *
  * @category data
@@ -76,9 +79,11 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
       "unitCost",
       "quantityOnHand",
       "reorderPoint",
+      "isActive",
       "lotTracked",
       "tags",
       "firstReceivedOn",
+      "discontinuedOn",
       "dimensions",
       "vendors",
       "createdAt"
@@ -97,6 +102,7 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
       cell: ({ value, row }) => `${formatWhole(value)} ${row.uom}`
     })
     .column("reorderPoint", { label: labels.reorderPoint, cell: ({ value, row }) => `${formatWhole(value)} ${row.uom}` })
+    .column("isActive", { label: labels.isActive })
     .column("lotTracked", { label: labels.lotTracked })
     .column("tags", {
       label: labels.tags,
@@ -108,6 +114,7 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
       )
     })
     .column("firstReceivedOn", { label: labels.firstReceivedOn })
+    .column("discontinuedOn", { label: labels.discontinuedOn })
     .column("dimensions", {
       label: labels.dimensions,
       cell: ({ value }) => <span className="tabular-nums">{dimensionsText(value)}</span>
@@ -152,9 +159,11 @@ export const itemsLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
     "unitCost",
     "quantityOnHand",
     "reorderPoint",
+    "isActive",
     "lotTracked",
     "tags",
     "firstReceivedOn",
+    "discontinuedOn",
     "dimensions",
     "vendors",
     "createdAt"
@@ -197,9 +206,11 @@ export const itemsHeadings: Readonly<Record<string, HeadingMode>> = {
   unitCost: "MenuEnd",
   quantityOnHand: "MenuEnd",
   reorderPoint: "MenuEnd",
+  isActive: "Label",
   lotTracked: "Label",
   tags: "Label",
   firstReceivedOn: "Menu",
+  discontinuedOn: "Label",
   dimensions: "Label",
   vendors: "Label",
   createdAt: "Menu"
@@ -223,14 +234,24 @@ export const itemsDefaultOrder: ReadonlyArray<PropertyOrdering> = [
 export const itemsAlwaysShown: ReadonlyArray<PropertyApiName> = [PropertyApiName.make("name")]
 
 /**
- * The fields the items table left out by name, and why: what the adapter refuses of the same row with nothing left
- * out. The note under the table says them as what happened. Empty when every field was typed.
+ * What the adapter refuses of the same row with nothing left out: stocking, a union of three shapes.
  *
  * @category data
  */
-export const leftOut: ReadonlyArray<UntypedField> = Result.match(
+export const refusedFields: ReadonlyArray<UntypedField> = Result.match(
   Metadata.fromQuery(ScratchItems, experimentKit.valueTypes, { primaryKey: "id", titleProperty: "name" }),
   { onSuccess: (): ReadonlyArray<UntypedField> => [], onFailure: (fields) => fields }
+)
+
+/**
+ * The fields the items table left out by name that no derived property reads, and why. The note under the table says
+ * them as what happened; empty (no note) now that Active and Discontinued show what stocking holds.
+ *
+ * @category data
+ */
+export const leftOut: ReadonlyArray<UntypedField> = A.filter(
+  refusedFields,
+  (field) => !readByDerived(itemsDerived, field.path)
 )
 
 /**
@@ -272,10 +293,11 @@ export const itemsWords: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
 
 /**
  * The columns today's Items reads as a list of values (`variant: "select"`) where their own type would read
- * otherwise: the unit is text and lot tracking a yes or no, and today's lists each column's values.
+ * otherwise: the unit is text, Active and lot tracking a yes or no, and today's lists each column's values.
  */
 export const itemsFilterKinds: Readonly<Record<string, ConditionKind>> = {
   uom: "Select",
+  isActive: "Select",
   lotTracked: "Select"
 }
 
@@ -284,7 +306,7 @@ export const itemsRangeFilters: ReadonlyArray<string> = ["quantityOnHand", "unit
 
 /** The columns the menus list the values of, with their counts. */
 export const itemsListedFacets: ReadonlyArray<PropertyApiName> = A.map(
-  ["category", "uom", "lotTracked", "tags"],
+  ["category", "uom", "isActive", "lotTracked", "tags"],
   (id) => PropertyApiName.make(id)
 )
 

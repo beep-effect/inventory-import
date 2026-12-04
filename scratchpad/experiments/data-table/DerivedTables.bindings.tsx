@@ -10,7 +10,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
-import { facetsShown, sampleRows, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
+import { facetsShown, itemRows, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
 import {
   itemsAlwaysShown,
   itemsAround,
@@ -58,7 +58,7 @@ export const itemsBinding = Result.map(
     view: tableView,
     refused: itemsRefused,
     shown: shownRows,
-    all: sampleRows,
+    all: itemRows,
     facets: facetsShown,
     quickFacets: itemsQuickFacets,
     headings: itemsHeadings,

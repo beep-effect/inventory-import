@@ -5,6 +5,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
+import { itemsDerived } from "../ItemsDerived.data.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
@@ -21,7 +22,7 @@ const metadata = Result.getOrThrow(itemsMetadata)
 const options = { locale: "en", search: itemsSearch, words: itemsWords }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
 )
 
 // The held source provided under the items tag, the way the screen's atom provides it.
