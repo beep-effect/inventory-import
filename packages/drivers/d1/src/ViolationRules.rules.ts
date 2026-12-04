@@ -6,14 +6,16 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 
-import type { SQLiteTable } from "drizzle-orm/sqlite-core"
-import { SQLiteDialect, getTableConfig } from "drizzle-orm/sqlite-core"
+import type { SQL } from "drizzle-orm"
+import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
+import { SQLiteDialect, check, getTableConfig } from "drizzle-orm/sqlite-core"
 
-import { derived } from "./DrizzleCheck.rules.ts"
+import { allOf, derived } from "./DrizzleCheck.rules.ts"
 
 /**
  * A candidate CHECK on a named table. Its SQL comes exclusively from the repository's declarations.
@@ -27,6 +29,34 @@ export interface ViolationRule {
 }
 
 /**
+ * The named predicates derived from each stored field, including all cases of a union row.
+ *
+ * @category rules
+ */
+export const encodedRules = (source: {
+  readonly table: string
+  readonly columns: ReadonlyArray<AnySQLiteColumn>
+  readonly row: S.Top
+}): ReadonlyArray<Result.Result<{ readonly name: string; readonly value: SQL }, string>> => {
+  const ast = S.toEncoded(source.row).ast
+  const cases = SchemaAST.isUnion(ast) ? ast.types : [ast]
+  return A.map(source.columns, (column) => {
+    const members = A.flatMap(cases, (member) =>
+      SchemaAST.isObjects(member)
+        ? A.map(
+            A.filter(member.propertySignatures, (p) => p.name === column.name),
+            (p) => S.make<S.Top>(p.type)
+          )
+        : []
+    )
+    if (members.length !== cases.length) return Result.fail(`Missing row schema for ${source.table}.${column.name}`)
+    const sql = derived({ column, schema: S.Union(members) })
+    if (O.isNone(sql)) return Result.fail(`Cannot derive the stored rule for ${source.table}.${column.name}`)
+    return Result.succeed({ name: `${source.table}_${column.name}_encoded`, value: sql.value })
+  })
+}
+
+/**
  * Include every union case when deriving a column's allowed values.
  *
  * @category rules
@@ -36,30 +66,30 @@ export const rowRules = (source: {
   readonly row: S.Top
 }): ReadonlyArray<Result.Result<ViolationRule, string>> => {
   const { name: table, columns, checks } = getTableConfig(source.table)
-  const ast = S.toEncoded(source.row).ast
-  const cases = SchemaAST.isUnion(ast) ? ast.types : [ast]
   const dialect = new SQLiteDialect()
   return [
-    ...A.map(columns, (column) => {
-      const members = A.flatMap(cases, (member) =>
-        SchemaAST.isObjects(member)
-          ? A.map(
-              A.filter(member.propertySignatures, (p) => p.name === column.name),
-              (p) => S.make<S.Top>(p.type)
-            )
-          : []
-      )
-      if (members.length !== cases.length) return Result.fail(`Missing row schema for ${table}.${column.name}`)
-      const sql = derived({ column, schema: S.Union(members) })
-      if (O.isNone(sql)) return Result.fail(`Cannot derive the stored rule for ${table}.${column.name}`)
-      return Result.succeed({
+    ...A.map(
+      encodedRules({ table, columns, row: source.row }),
+      Result.map(({ name, value }) => ({
         table,
-        name: `${table}_${column.name}_encoded`,
-        predicate: dialect.sqlToQuery(sql.value).sql
-      })
-    }),
+        name,
+        predicate: dialect.sqlToQuery(value).sql
+      }))
+    ),
     ...A.map(checks, (check) =>
       Result.succeed({ table, name: check.name, predicate: dialect.sqlToQuery(check.value).sql })
     )
   ]
 }
+
+/**
+ * Fold the audited predicates for a column into a single named constraint. Keep the
+ * individual predicate names available to the read-only violations report.
+ *
+ * @category rules
+ */
+export const columnChecks = (predicates: ReadonlyArray<{ readonly name: string; readonly value: SQL }>) =>
+  A.map(R.values(A.groupBy(predicates, ({ name }) => name.slice(0, name.lastIndexOf("_")))), (group) => {
+    const [first] = group
+    return check(first.name, group.length === 1 ? first.value : allOf(A.map(group, (rule) => rule.value)))
+  })

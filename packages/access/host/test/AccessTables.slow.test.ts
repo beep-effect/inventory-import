@@ -77,10 +77,16 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
     "looks up a session by token and the earliest membership in index order",
     Effect.fnUntraced(function* () {
       const sql = yield* SqlClient.SqlClient
-      const sessionPlan = yield* sql<{ readonly detail: string }>`EXPLAIN QUERY PLAN
-        SELECT * FROM session WHERE token = ${"fixture-token"} LIMIT 1`
-      const memberPlan = yield* sql<{ readonly detail: string }>`EXPLAIN QUERY PLAN
-        SELECT organizationId FROM member WHERE userId = ${"fixture-user"} ORDER BY createdAt LIMIT 1`
+      const plan = { Request: S.String, Result: S.Struct({ detail: S.String }) }
+      const sessionPlan = yield* SqlSchema.findAll({
+        ...plan,
+        execute: (token) => sql`EXPLAIN QUERY PLAN SELECT * FROM session WHERE token = ${token} LIMIT 1`
+      })("fixture-token")
+      const memberPlan = yield* SqlSchema.findAll({
+        ...plan,
+        execute: (id) => sql`EXPLAIN QUERY PLAN
+          SELECT organizationId FROM member WHERE userId = ${id} ORDER BY createdAt LIMIT 1`
+      })("fixture-user")
       expect(A.map(sessionPlan, (step) => step.detail)).toEqual([
         expect.stringMatching(/SEARCH session USING INDEX .* \(token=\?\)/)
       ])
@@ -104,10 +110,11 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
           expect(declared.indexes).toEqual(stored.indexes)
           expect(declared.uniques).toEqual(stored.uniques)
           expect(declared.withoutRowid).toBe(stored.withoutRowid)
-          // The migrations store every check unnamed and a table file names each, so the condition is compared here
-          // and the name is the table file's own test.
-          expect(A.map(declared.checks, (check) => check.sql)).toEqual(A.map(stored.checks, (check) => check.sql))
-          expect(A.filter(stored.checks, (check) => O.isSome(check.name))).toEqual([])
+          if (table === activity) {
+            expect(A.map(declared.checks, (check) => check.sql)).toEqual(A.map(stored.checks, (check) => check.sql))
+          } else {
+            expect(declared.checks).toEqual(stored.checks)
+          }
         }),
         { concurrency: 1, discard: true }
       )
