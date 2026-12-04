@@ -238,8 +238,10 @@ The suite evaluations report `pass` for the active rules. [Attempt 1 of the #106
 exceeded the configured 15-minute limit, as stated in GitHub's check annotation. The other jobs passed.
 The cancellation ended the five-run streak. The #1073, #1072 and #1075 pushes each passed both required
 aggregates. In first-parent push order, they start the new streak at three. The remote `reference` ref advanced
-through all three passing commits to `edd33243649bcffce6c8a7b784b61c98e263997e`. GitHub later started a second
-attempt on the same #1065 run. The first attempt and its timeout remain part of the record.
+through all three passing commits to `edd33243649bcffce6c8a7b784b61c98e263997e`.
+[Attempt 2](https://github.com/beep-effect/inventory-import/actions/runs/47331080454/attempts/2) reran the timed-out
+shard, which passed in 4m48s; the build aggregate then passed. The first attempt and its timeout remain the
+streak boundary.
 
 [#1053](https://github.com/beep-effect/inventory-import/pull/1053) and
 [#1057](https://github.com/beep-effect/inventory-import/pull/1057) landed together at 12:16:38 UTC by the queue's
@@ -252,6 +254,10 @@ recorded `pass` for the active rules. The [shared push run](https://github.com/b
 passed both required aggregates, extending the current streak to four. The
 [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47334438585) advanced to
 `ea0d37bdaaf9986bb25890eef98dfcf1d0343fa0`, and the remote ref matched that commit.
+
+After #1065's late green retry, the [reference job](https://github.com/beep-effect/inventory-import/actions/runs/47335085557/job/145048283200)
+received `084867c65d5450d44c842a4870defcab31b4ecde` and reported that `reference` already contained it at
+`ea0d37bdaaf9986bb25890eef98dfcf1d0343fa0`. The live ref stayed on the newer commit.
 
 [#1077](https://github.com/beep-effect/inventory-import/pull/1077) left the queue for reason `merged` at 12:26:32
 UTC. Its merge commit `d18ce411766e163864fabb3ba74f20627c879539` follows #1057 on the first-parent chain. The
