@@ -142,7 +142,9 @@ and [Preview](https://github.com/beep-effect/inventory-import/actions/runs/47334
 reported that the orchestrator queued the same head at 12:34:36 UTC.
 The [merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47335562965) passed and
 GitHub merged #1078 at `75d83b98a30ffb512250be4ab613dfabb51798cc`. The
-[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47336972608) started on that commit.
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47336972608) passed and the
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47339109294) advanced to that
+commit. The remote ref agreed. The orchestrator received the exact pin for the fresh item-field rerun.
 The first trial remains a finding until the repairs are part of the promoted reference and a fresh agent completes
 the rerun.
 
