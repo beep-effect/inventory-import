@@ -959,8 +959,7 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   )
   const active = flag("isActive", true)
   const lot = flag("lotTracked", false)
-  const date = (field: DateField): O.Option<O.Option<string>> =>
-    blank(field) ? O.some(O.none()) : O.map(readDate(values[field]), O.some)
+  const date = (field: DateField) => (blank(field) ? O.some(O.none()) : O.map(readDate(values[field]), O.some))
   const received = date("firstReceivedOn")
   const discontinued = date("discontinuedOn")
   const dimensions = readDimensions(values.dimensions)

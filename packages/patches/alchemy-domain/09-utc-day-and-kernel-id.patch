@@ -1,0 +1,354 @@
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
+Upstream: not yet reported
+Why: The allowance uses UTC midnights and kernel IDs. Symbolic UTC day rounding uses floor division before
+  and after the epoch. The prover reads the named UTC-midnight check with JavaScript Date's range, and the
+  exact ASCII ID pattern with its alphabet and length. Other patterns and calendar units remain unread.
+Remove-when: The dependency proves the UTC-day and ID fixture with concrete replay and no unread checks.
+Test: test/alchemy-domain/09-utc-day-and-kernel-id/UtcDayAndKernelId.test.ts
+
+diff --git a/lib/Prove/internal/Library.js b/lib/Prove/internal/Library.js
+index b701ee1..cb81efb 100644
+--- a/lib/Prove/internal/Library.js
++++ b/lib/Prove/internal/Library.js
+@@ -977,6 +977,12 @@ export const make = (host) => {
+         "effect/Effect:logError": ignored,
+         "effect/DateTime:formatIsoDate": isoDate,
+         "effect/DateTime:formatIsoDateUtc": isoDate,
++        "effect/DateTime:startOf": dual("DateTime.startOf", 2, ([self, unit], site) => {
++            const at = instant(self);
++            return at && unit?._tag === "Str" && unit.value === "day"
++                ? Effect.succeed(time({ sort: "Int", text: `(* (div ${at.text} ${DAY}) ${DAY})` }))
++                : wrongArguments(site, "DateTime.startOf (UTC day)");
++        }),
+         "effect/DateTime:toEpochMillis": ([time], site) => time?._tag === "Time"
+             ? Effect.succeed({ _tag: "Term", term: time.millis })
+             : wrongArguments(site, "DateTime.toEpochMillis"),
+diff --git a/lib/Prove/internal/Symbolic.js b/lib/Prove/internal/Symbolic.js
+index 330c3ec..c564cda 100644
+--- a/lib/Prove/internal/Symbolic.js
++++ b/lib/Prove/internal/Symbolic.js
+@@ -57,6 +57,8 @@ const checksOf = (ast) => {
+     const big = ast._tag === "BigInt";
+     const sized = ast._tag === "String" || ast._tag === "Arrays";
+     const made = {
++        idPattern: false,
++        utcMidnight: false,
+         integer: false,
+         lower: [],
+         upper: [],
+@@ -83,7 +85,21 @@ const checksOf = (ast) => {
+             const maximum = boundOf(payload.maximum, big);
+             const above = boundOf(payload.exclusiveMinimum, big);
+             const below = boundOf(payload.exclusiveMaximum, big);
++            if (representation?.id === "@inventory/usage-domain/UtcMidnight" &&
++                representationOf(ast.annotations)?.id === `${ID}DateTimeUtc`) {
++                made.utcMidnight = true;
++                continue;
++            }
+             switch (id) {
++                case "isPattern":
++                    if (ast._tag === "String" && payload.source === identifier.source && payload.flags === "") {
++                        made.idPattern = true;
++                        made.minLength = Math.max(1, made.minLength);
++                        made.maxLength = Math.min(64, made.maxLength ?? Infinity);
++                    }
++                    else
++                        miss();
++                    break;
+                 case "isInt":
+                     made.integer = true;
+                     break;
+@@ -148,10 +164,16 @@ const checksOf = (ast) => {
+     visit(ast.checks);
+     return made;
+ };
++const identifier = /^[A-Za-z0-9_-]{1,64}$/;
++const identifierAlphabet = '(re.union (re.range "A" "Z") (re.range "a" "z") (re.range "0" "9") (str.to_re "_") (str.to_re "-"))';
++const day = Duration.toMillis(Duration.days(1));
++const lastMidnight = day * 100_000_000;
++const midnightFormula = (text) => `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}) (= (mod ${text} ${day}) 0))`;
+ const literal = (sort, n) => (typeof n === "bigint" ? Smt.big(n) : sort === "Int" ? Smt.int(n) : Smt.real(n)).text;
+ /** What the checks say of a number or a string the solver holds, as formulas. */
+ const checkFormulas = (checks, sort, text) => sort === "String"
+     ? [
++        ...(checks.idPattern ? [`(str.in_re ${text} (re.* ${identifierAlphabet}))`] : []),
+         ...(checks.minLength > 0 ? [`(>= (str.len ${text}) ${checks.minLength})`] : []),
+         ...(checks.maxLength === undefined ? [] : [`(<= (str.len ${text}) ${checks.maxLength})`]),
+     ]
+@@ -178,6 +200,7 @@ const within = (checks, value) => checks.decimals.every((entry) => entry.operato
+             : BigDecimal.isLessThanOrEqualTo(value, entry.bound));
+ /** Whether a string the code wrote passes the checks. */
+ const long = (checks, length) => length >= checks.minLength && (checks.maxLength === undefined || length <= checks.maxLength);
++const stringFits = (checks, value) => long(checks, value.length) && (!checks.idPattern || identifier.test(value));
+ /** Whether a property may be left out of its object. */
+ const isOptional = (ast) => ast.context?.isOptional === true;
+ const isOption = (ast) => ast._tag === "Declaration" && representationOf(ast.annotations)?.id === `${ID}Option`;
+@@ -548,8 +571,12 @@ export const symbolic = (ast, name, run, brand) => {
+                     ? Value.none
+                     : Value.some(symbolic(ast.typeParameters[0], `${name}.value`, run));
+             switch (representationOf(ast.annotations)?.id) {
+-                case "effect/schema/DateTimeUtc":
+-                    return { _tag: "Time", millis: run.constant(name, "Int") };
++                case "effect/schema/DateTimeUtc": {
++                    const millis = run.constant(name, "Int");
++                    if (checksOf(ast).utcMidnight)
++                        run.assume(midnightFormula(millis.text));
++                    return { _tag: "Time", millis };
++                }
+                 // A duration of a whole number of milliseconds: the others are not read.
+                 case "effect/schema/Duration":
+                     return Brands.duration({ _tag: "Term", term: run.constant(name, "Int") });
+@@ -616,7 +643,7 @@ export const fits = (value, ast, run) => {
+         case "String": {
+             const checks = checksOf(ast);
+             if (value._tag === "Str")
+-                return String(long(checks, value.value.length));
++                return String(stringFits(checks, value.value));
+             return value._tag === "Term" && sort === "String"
+                 ? all(checkFormulas(checks, "String", value.term.text))
+                 : "false";
+@@ -648,6 +675,8 @@ export const fits = (value, ast, run) => {
+             }));
+         }
+         case "Declaration": {
++            if (checksOf(ast).utcMidnight)
++                return value._tag === "Time" ? midnightFormula(value.millis.text) : "false";
+             if (isDecimal(ast)) {
+                 const decimal = Brands.decimalOf(value);
+                 if (!decimal)
+@@ -786,7 +815,7 @@ export const exact = (ast, seen = new Set()) => {
+         case "Union":
+             return ast.types.every((member) => exact(member, seen));
+         case "Declaration": {
+-            if (isDecimal(ast))
++            if (isDecimal(ast) || checksOf(ast).utcMidnight)
+                 return true;
+             const held = ast.typeParameters[0];
+             return isOption(ast) && held !== undefined && exact(held, seen);
+@@ -880,7 +909,7 @@ export const decides = (value, ast, run) => {
+       case "Never":
+         return "false";
+       case "String":
+-        if (value._tag === "Str") return String(long(checks, value.value.length));
++        if (value._tag === "Str") return String(stringFits(checks, value.value));
+         return value._tag === "Term" && sort === "String"
+           ? checked(checkFormulas(checks, "String", value.term.text))
+           : "false";
+@@ -1003,10 +1032,9 @@ export const decides = (value, ast, run) => {
+             ? "true"
+             : decides(option.value, ast.typeParameters[0], run);
+         }
+-        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
+-          value._tag === "Time"
+-          ? "true"
+-          : undefined;
++        if (representationOf(ast.annotations)?.id !== `${ID}DateTimeUtc`) return undefined;
++        if (value._tag !== "Time") return "false";
++        return checks.utcMidnight ? midnightFormula(value.millis.text) : "true";
+       }
+       default:
+         return undefined;
+@@ -1020,7 +1048,8 @@ export const decides = (value, ast, run) => {
+     ast._tag === "Number" ||
+     ast._tag === "BigInt" ||
+     ast._tag === "Arrays" ||
+-    isDecimal(ast);
++    isDecimal(ast) ||
++    checks.utcMidnight;
+   const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
+   // A value of another shape is refused whatever a check the prover does not read would say.
+   return shaped === "false"
+@@ -1107,7 +1136,11 @@ const sample = (ast) => {
+             }
+             return undefined;
+         case "Declaration":
+-            return isOption(ast) ? Value.none : undefined;
++            return isOption(ast)
++                ? Value.none
++                : checksOf(ast).utcMidnight
++                    ? { _tag: "Time", millis: Smt.int(0) }
++                    : undefined;
+         default:
+             return undefined;
+     }
+diff --git a/src/Prove/internal/Library.ts b/src/Prove/internal/Library.ts
+index 62b5230..b58a442 100644
+--- a/src/Prove/internal/Library.ts
++++ b/src/Prove/internal/Library.ts
+@@ -1479,6 +1479,12 @@ export const make = (host: Host) => {
+     "effect/Effect:logError": ignored,
+     "effect/DateTime:formatIsoDate": isoDate,
+     "effect/DateTime:formatIsoDateUtc": isoDate,
++    "effect/DateTime:startOf": dual("DateTime.startOf", 2, ([self, unit], site) => {
++      const at = instant(self);
++      return at && unit?._tag === "Str" && unit.value === "day"
++        ? Effect.succeed(time({ sort: "Int", text: `(* (div ${at.text} ${DAY}) ${DAY})` }))
++        : wrongArguments(site, "DateTime.startOf (UTC day)");
++    }),
+     "effect/DateTime:toEpochMillis": ([time], site) =>
+       time?._tag === "Time"
+         ? Effect.succeed<V>({ _tag: "Term", term: time.millis })
+diff --git a/src/Prove/internal/Symbolic.ts b/src/Prove/internal/Symbolic.ts
+index 8da1040..a7292f2 100644
+--- a/src/Prove/internal/Symbolic.ts
++++ b/src/Prove/internal/Symbolic.ts
+@@ -36,6 +36,8 @@ interface Checks {
+     readonly operator: ">" | ">=" | "<" | "<=";
+     readonly bound: BigDecimal.BigDecimal;
+   }>;
++  idPattern: boolean;
++  utcMidnight: boolean;
+   /** The checks the prover does not read, each as its schema says it. */
+   readonly unread: Array<string>;
+ }
+@@ -106,6 +108,8 @@ const checksOf = (ast: SchemaAST.AST): Checks => {
+   const big = ast._tag === "BigInt";
+   const sized = ast._tag === "String" || ast._tag === "Arrays";
+   const made: Checks = {
++    idPattern: false,
++    utcMidnight: false,
+     integer: false,
+     lower: [],
+     upper: [],
+@@ -133,7 +137,21 @@ const checksOf = (ast: SchemaAST.AST): Checks => {
+       const maximum = boundOf(payload.maximum, big);
+       const above = boundOf(payload.exclusiveMinimum, big);
+       const below = boundOf(payload.exclusiveMaximum, big);
++      if (
++        representation?.id === "@inventory/usage-domain/UtcMidnight" &&
++        representationOf(ast.annotations)?.id === `${ID}DateTimeUtc`
++      ) {
++        made.utcMidnight = true;
++        continue;
++      }
+       switch (id) {
++        case "isPattern":
++          if (ast._tag === "String" && payload.source === identifier.source && payload.flags === "") {
++            made.idPattern = true;
++            made.minLength = Math.max(1, made.minLength);
++            made.maxLength = Math.min(64, made.maxLength ?? Infinity);
++          } else miss();
++          break;
+         case "isInt":
+           made.integer = true;
+           break;
+@@ -197,6 +215,13 @@ const checksOf = (ast: SchemaAST.AST): Checks => {
+   return made;
+ };
+ 
++const identifier = /^[A-Za-z0-9_-]{1,64}$/;
++const identifierAlphabet = '(re.union (re.range "A" "Z") (re.range "a" "z") (re.range "0" "9") (str.to_re "_") (str.to_re "-"))';
++const day = Duration.toMillis(Duration.days(1));
++const lastMidnight = day * 100_000_000;
++const midnightFormula = (text: string): string =>
++  `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}) (= (mod ${text} ${day}) 0))`;
++
+ const literal = (sort: Sort, n: number | bigint): string =>
+   (typeof n === "bigint" ? Smt.big(n) : sort === "Int" ? Smt.int(n) : Smt.real(n)).text;
+ 
+@@ -204,6 +229,7 @@ const literal = (sort: Sort, n: number | bigint): string =>
+ const checkFormulas = (checks: Checks, sort: Sort, text: string): ReadonlyArray<string> =>
+   sort === "String"
+     ? [
++        ...(checks.idPattern ? [`(str.in_re ${text} (re.* ${identifierAlphabet}))`] : []),
+         ...(checks.minLength > 0 ? [`(>= (str.len ${text}) ${checks.minLength})`] : []),
+         ...(checks.maxLength === undefined ? [] : [`(<= (str.len ${text}) ${checks.maxLength})`]),
+       ]
+@@ -243,6 +269,9 @@ const within = (checks: Checks, value: BigDecimal.BigDecimal): boolean =>
+ const long = (checks: Checks, length: number): boolean =>
+   length >= checks.minLength && (checks.maxLength === undefined || length <= checks.maxLength);
+ 
++const stringFits = (checks: Checks, value: string): boolean =>
++  long(checks, value.length) && (!checks.idPattern || identifier.test(value));
++
+ /** Whether a property may be left out of its object. */
+ const isOptional = (ast: SchemaAST.AST): boolean =>
+   (ast as { readonly context?: { readonly isOptional?: boolean } }).context?.isOptional === true;
+@@ -662,8 +691,11 @@ export const symbolic = (ast: SchemaAST.AST, name: string, run: Run, brand?: Bra
+           ? Value.none
+           : Value.some(symbolic(ast.typeParameters[0], `${name}.value`, run));
+       switch (representationOf(ast.annotations)?.id) {
+-        case "effect/schema/DateTimeUtc":
+-          return { _tag: "Time", millis: run.constant(name, "Int") };
++        case "effect/schema/DateTimeUtc": {
++          const millis = run.constant(name, "Int");
++          if (checksOf(ast).utcMidnight) run.assume(midnightFormula(millis.text));
++          return { _tag: "Time", millis };
++        }
+         // A duration of a whole number of milliseconds: the others are not read.
+         case "effect/schema/Duration":
+           return Brands.duration({ _tag: "Term", term: run.constant(name, "Int") });
+@@ -729,7 +761,7 @@ export const fits = (value: V, ast: SchemaAST.AST, run?: Run): string => {
+   switch (ast._tag) {
+     case "String": {
+       const checks = checksOf(ast);
+-      if (value._tag === "Str") return String(long(checks, value.value.length));
++      if (value._tag === "Str") return String(stringFits(checks, value.value));
+       return value._tag === "Term" && sort === "String"
+         ? all(checkFormulas(checks, "String", value.term.text))
+         : "false";
+@@ -758,6 +790,8 @@ export const fits = (value: V, ast: SchemaAST.AST, run?: Run): string => {
+       );
+     }
+     case "Declaration": {
++      if (checksOf(ast).utcMidnight)
++        return value._tag === "Time" ? midnightFormula(value.millis.text) : "false";
+       if (isDecimal(ast)) {
+         const decimal = Brands.decimalOf(value);
+         if (!decimal) return "false";
+@@ -896,7 +930,7 @@ export const exact = (ast: SchemaAST.AST, seen: Set<SchemaAST.AST> = new Set()):
+     case "Union":
+       return ast.types.every((member) => exact(member, seen));
+     case "Declaration": {
+-      if (isDecimal(ast)) return true;
++      if (isDecimal(ast) || checksOf(ast).utcMidnight) return true;
+       const held = ast.typeParameters[0];
+       return isOption(ast) && held !== undefined && exact(held, seen);
+     }
+@@ -996,7 +1030,7 @@ export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undef
+       case "Never":
+         return "false";
+       case "String":
+-        if (value._tag === "Str") return String(long(checks, value.value.length));
++        if (value._tag === "Str") return String(stringFits(checks, value.value));
+         return value._tag === "Term" && sort === "String"
+           ? checked(checkFormulas(checks, "String", value.term.text))
+           : "false";
+@@ -1119,10 +1153,9 @@ export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undef
+             ? "true"
+             : decides(option.value, ast.typeParameters[0], run);
+         }
+-        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
+-          value._tag === "Time"
+-          ? "true"
+-          : undefined;
++        if (representationOf(ast.annotations)?.id !== `${ID}DateTimeUtc`) return undefined;
++        if (value._tag !== "Time") return "false";
++        return checks.utcMidnight ? midnightFormula(value.millis.text) : "true";
+       }
+       default:
+         return undefined;
+@@ -1136,7 +1169,8 @@ export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undef
+     ast._tag === "Number" ||
+     ast._tag === "BigInt" ||
+     ast._tag === "Arrays" ||
+-    isDecimal(ast);
++    isDecimal(ast) ||
++    checks.utcMidnight;
+   const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
+   // A value of another shape is refused whatever a check the prover does not read would say.
+   return shaped === "false"
+@@ -1233,7 +1267,11 @@ const sample = (ast: SchemaAST.AST): V | undefined => {
+       }
+       return undefined;
+     case "Declaration":
+-      return isOption(ast) ? Value.none : undefined;
++      return isOption(ast)
++        ? Value.none
++        : checksOf(ast).utcMidnight
++          ? { _tag: "Time", millis: Smt.int(0) }
++          : undefined;
+     default:
+       return undefined;
+   }

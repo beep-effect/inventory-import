@@ -81,7 +81,7 @@ export const listDecisions = Effect.fn("Decisions.list")(function* (
           onNone: () =>
             `  ${baseName(file)}: its frontmatter does not give a date, a state (open, answered or superseded) and a title; \`bun run beep docs check\` names what is missing`,
           onSome: (decision) =>
-            `  ${decision.date}  ${Str.padEnd(10)(decision.state)}  ${decision.title}  (${baseName(file)})`
+            `  ${DateTime.formatIsoDateUtc(decision.date)}  ${Str.padEnd(10)(decision.state)}  ${decision.title}  (${baseName(file)})`
         })
       })),
     { concurrency: 1 }

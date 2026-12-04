@@ -4,12 +4,23 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 import { $I } from "../../internal/identity.ts"
+
+const PlanInstant = S.Natural.pipe(
+  S.decodeTo(S.DateTimeUtcFromMillis),
+  S.check(
+    S.makeIsBetween({ order: DateTime.Order })({
+      minimum: DateTime.makeUnsafe(0),
+      maximum: DateTime.makeUnsafe(8.64e15)
+    })
+  )
+)
 
 /**
  * A staged confirm plan's tenant, import, command, time and generation
@@ -25,7 +36,7 @@ export class ExpiringConfirmPlan extends S.Opaque<ExpiringConfirmPlan, { readonl
     organizationId: S.String.annotateKey({ description: "The organization that owns the staged plan" }),
     commandId: ConfirmId,
     importId: ImportId,
-    stagedAt: S.Natural.annotateKey({ description: "Unix milliseconds when this generation was staged" }),
+    stagedAt: PlanInstant.annotateKey({ description: "Unix milliseconds when this generation was staged" }),
     generation: S.NonEmptyString.annotateKey({ description: "The unique generation assigned by the plan store" })
   }).pipe(
     $I.annotate("ExpiringConfirmPlan", {
@@ -60,7 +71,7 @@ export declare namespace ExpiringConfirmPlan {
  */
 export class ConfirmPlanExpiryPage extends S.Opaque<ConfirmPlanExpiryPage, { readonly brand: unique symbol }>()(
   S.Struct({
-    before: S.Natural.annotateKey({ description: "Exclusive expiry cutoff in Unix milliseconds" }),
+    before: PlanInstant.annotateKey({ description: "Exclusive expiry cutoff in Unix milliseconds" }),
     after: ExpiringConfirmPlan.pipe(S.OptionFromOptionalKey),
     take: S.Int.check(S.isBetween({ minimum: 1, maximum: 250 })).annotateKey({
       description: "The maximum number of candidates to read"

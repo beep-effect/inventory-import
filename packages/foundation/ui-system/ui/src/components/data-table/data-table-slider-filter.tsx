@@ -8,6 +8,7 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -38,7 +39,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
 
-const INVALID_RING_DELAY_MS = 500
+const INVALID_RING_DELAY = Duration.millis(500)
 
 type RangeValue = [number, number]
 
@@ -122,7 +123,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
       return
     }
     if (showInvalid) return
-    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
+    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY)
   }
 
   function formatValue(value: number) {

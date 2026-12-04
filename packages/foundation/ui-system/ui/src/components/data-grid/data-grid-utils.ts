@@ -52,6 +52,7 @@ import {
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { readBrowserDateText } from "@inventory/ui/Dates.rules"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type {
   CellPosition,
@@ -82,9 +83,6 @@ const SCROLLBAR_HITBOX_SIZE = 16
 const JsonText = S.fromJsonString(S.Unknown)
 const readJson = S.decodeUnknownOption(JsonText)
 const writeJson = S.encodeUnknownOption(JsonText)
-
-// The date `new Date(text)` reads, through `Date.parse`, or `None` where it reads an invalid date.
-const readDate = (text: string): O.Option<Date> => O.map(DateTime.make(Date.parse(text)), DateTime.toDateUtc)
 
 const isNonEmptyText = (text: string | undefined): text is string => text !== undefined && Str.isNonEmpty(text)
 
@@ -240,8 +238,11 @@ export function getBooleanCellValue(value: unknown): boolean {
 
 export function getDateCellValue(value: unknown): string {
   if (typeof value === "string") return value
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return formatDateToString(value)
+  if (value instanceof Date) {
+    return O.getOrElse(
+      O.map(S.decodeOption(S.DateTimeUtcFromDate)(value), DateTime.withDateUtc(formatDateToString)),
+      () => ""
+    )
   }
   return ""
 }
@@ -364,7 +365,10 @@ export const parsePastedCellValue: {
     }),
     Match.when({ variant: "date" }, (): PastedValue => {
       if (Str.isEmpty(text)) return { value: null }
-      return O.match(readDate(text), { onNone: () => null, onSome: (date) => ({ value: date }) })
+      return O.match(readBrowserDateText(text), {
+        onNone: () => null,
+        onSome: (instant) => ({ value: DateTime.toDateUtc(instant) })
+      })
     }),
     Match.when({ variant: "select" }, (meta): PastedValue => {
       if (Str.isEmpty(text)) return { value: null }
@@ -901,8 +905,8 @@ function parseMultiSelectValues(text: string): string[] {
 
 function parseTextValue(text: string): unknown {
   if (ISO_DATE_REGEX.test(text)) {
-    const date = readDate(text)
-    if (O.isSome(date)) return date.value.toLocaleDateString()
+    const at = readBrowserDateText(text)
+    if (O.isSome(at)) return DateTime.withDateUtc(at.value, (date) => date.toLocaleDateString())
   }
 
   const firstChar = text[0]
@@ -1139,25 +1143,31 @@ export function getUrlHref(urlString: string): string {
   return `http://${trimmed}`
 }
 
-export function parseLocalDate(dateStr: unknown): Date | null {
-  if (dateStr instanceof Date) return dateStr
-  if (typeof dateStr !== "string") return null
-  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/.exec(dateStr)
-  if (match === null) return null
+function readLocalCalendar(value: unknown): O.Option<DateTime.Utc> {
+  if (value instanceof Date) return S.decodeOption(S.DateTimeUtcFromDate)(value)
+  if (!P.isString(value)) return O.none()
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/.exec(value)
+  if (match === null) return O.none()
   const [year, month, day] = A.map(A.drop(match, 1), Number)
-  if (year === undefined || year === 0 || month === undefined || month === 0 || day === undefined || day === 0) {
-    return null
+  // The calendar inherited its lower bound from the native constructor's treatment of years below 100.
+  if (year === undefined || year < 100 || month === undefined || month === 0 || day === undefined || day === 0) {
+    return O.none()
   }
-  // Local change: `new Date(year, month - 1, day)` read a year below 100 as 19xx, so the check below refused it.
-  if (year < 100) return null
-  // Local change: the same local midnight as upstream's `new Date(year, month - 1, day)`, read from its ISO text.
-  const read = readDate(`${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}T00:00:00`)
-  if (O.isNone(read)) return null
-  const date = read.value
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-    return null
-  }
-  return date
+  return O.filter(readBrowserDateText(`${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}T00:00:00`), (at) =>
+    DateTime.withDateUtc(
+      at,
+      (date) => date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    )
+  )
+}
+
+/**
+ * The native date-picker value for a valid day in the browser's local calendar.
+ *
+ * @category converting
+ */
+export function parseLocalDate(value: unknown): Date | null {
+  return O.getOrNull(O.map(readLocalCalendar(value), DateTime.toDateUtc))
 }
 
 export function formatDateToString(date: Date): string {
@@ -1173,9 +1183,10 @@ const pad: {
 } = dual(2, (value: number, length: number): string => Str.padStart(length, "0")(String(value)))
 
 export function formatDateForDisplay(dateStr: unknown): string {
-  const date = parseLocalDate(dateStr)
-  if (date === null) return typeof dateStr === "string" ? dateStr : ""
-  return date.toLocaleDateString()
+  return O.match(readLocalCalendar(dateStr), {
+    onNone: () => (P.isString(dateStr) ? dateStr : ""),
+    onSome: DateTime.withDateUtc((date) => date.toLocaleDateString())
+  })
 }
 
 export function formatFileSize(bytes: number): string {

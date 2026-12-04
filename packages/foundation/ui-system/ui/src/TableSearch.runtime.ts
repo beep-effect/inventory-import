@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
@@ -50,7 +51,7 @@ const readCommandKey = S.decodeOption(CommandKey)
 const commandK = readCommandKey("k")
 
 /** How long a typed search waits for the next keystroke before it is asked for, as the column filters wait. */
-const typingPause = 300
+const typingPause = Duration.millis(300)
 
 // Whether a key pressed here belongs to a field the person is typing in, where "/" is a character.
 const typingIn = (target: EventTarget | null) =>

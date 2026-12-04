@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -413,7 +414,8 @@ const proposeByRule: {
     // A year written with two digits is never proposed: which century it means is the person's to say.
     if (twoDigitYear(text)) return O.none()
     if (DateReadings.$is("Both")(readings)) {
-      const { dayFirst, monthFirst } = readings
+      const dayFirst = DateTime.formatIsoDateUtc(readings.dayFirst)
+      const monthFirst = DateTime.formatIsoDateUtc(readings.monthFirst)
       const { dayFirst: byDay, monthFirst: byMonth } = ctx.dateOrder[dateField]
       // The column's own rows settle the order only when they all point one way.
       if (byDay > 0 && byMonth === 0) {

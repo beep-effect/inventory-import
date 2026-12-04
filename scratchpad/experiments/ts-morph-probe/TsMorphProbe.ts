@@ -6,6 +6,7 @@
  * imported), and it counts the type-checker's errors on the file.
  */
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -278,8 +279,7 @@ const readFile = (file: SourceFile, project: Project, projectName: string, root:
 }
 
 /** Run the probe over the repository at `root`. */
-export const probe = (root: string): ProbeResult => {
-  const started = Date.now()
+const probe = (root: string): Omit<ProbeResult, "millis"> => {
   const kit = kitFiles(root)
   const packages = packageDirs(root)
   const readings: Array<FileReading> = []
@@ -327,12 +327,12 @@ export const probe = (root: string): ProbeResult => {
     files,
     kitFilesLeftOut: kit.length,
     readings,
-    failures,
-    millis: Date.now() - started
+    failures
   }
 }
 
 /** The probe as an Effect, for the test. */
 export const runProbe = Effect.fn("TsMorphProbe.runProbe")(function* (root: string) {
-  return yield* Effect.sync(() => probe(root))
+  const [elapsed, result] = yield* Effect.timed(Effect.sync(() => probe(root)))
+  return { ...result, millis: Math.trunc(Duration.toMillis(elapsed)) }
 })

@@ -150,15 +150,15 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
     Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient
 
-      /** One request, read whole within `seconds`, or the text of why there was no answer. */
+      /** One request, read whole within the supplied duration, or the text of why there was no answer. */
       const once = ({
         address,
         follow,
-        seconds
+        timeout
       }: {
         readonly address: string
         readonly follow: boolean
-        readonly seconds: number
+        readonly timeout: Duration.Duration
       }): Effect.Effect<Result.Result<Answer, string>> =>
         client.get(address).pipe(
           Effect.flatMap((response) =>
@@ -170,7 +170,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
           ),
           Effect.provideService(FetchHttpClient.RequestInit, follow ? {} : { redirect: "manual" }),
           Effect.timeoutOrElse({
-            duration: Duration.seconds(seconds),
+            duration: timeout,
             orElse: () => Effect.fail("timed out")
           }),
           Effect.map(Result.succeed),
@@ -185,7 +185,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
         readonly what: string
         readonly address: string
         readonly follow: boolean
-        readonly seconds: number
+        readonly timeout: Duration.Duration
         readonly attempt: number
       }): Effect.fn.Return<Handed, RepoError> {
         const { what, address, attempt } = request
@@ -194,7 +194,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
           attempt === tries
             ? stopped({ address, message: last })
             : Console.error(`  ${what}: ${address} answered ${said}; asking again (${attempt + 1} of ${tries})`).pipe(
-                Effect.andThen(Effect.sleep(Duration.seconds(2 * attempt))),
+                Effect.andThen(Effect.sleep(Duration.times(Duration.seconds(2), attempt))),
                 Effect.andThen(asked({ ...request, attempt: attempt + 1 }))
               )
         return yield* RegistryAnswer.$match(answerOf(outcome), {
@@ -216,7 +216,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
       const tarballAddress: AlchemyRegistryShape["tarballAddress"] = Effect.fn("AlchemyRegistry.tarballAddress")(
         function* ({ name, commit }): Effect.fn.Return<string, RepoError> {
           const address = `${registry}/${name}/${commit}`
-          const answer = yield* asked({ what: name, address, follow: false, seconds: 60, attempt: 1 })
+          const answer = yield* asked({ what: name, address, follow: false, timeout: Duration.minutes(1), attempt: 1 })
           if (RegistryAnswer.$is("Redirect")(answer)) return `${registry}${answer.location}`
           if (RegistryAnswer.$is("NotFound")(answer))
             return yield* stopped({
@@ -233,7 +233,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
         address,
         name
       }): Effect.fn.Return<Uint8Array, RepoError> {
-        const answer = yield* asked({ what: name, address, follow: true, seconds: 300, attempt: 1 })
+        const answer = yield* asked({ what: name, address, follow: true, timeout: Duration.minutes(5), attempt: 1 })
         if (RegistryAnswer.$is("Answered")(answer) && answer.status < 300) return answer.body
         return yield* stopped({ address, message: `${name}: ${address} answered ${statusText(statusOf(answer))}` })
       })

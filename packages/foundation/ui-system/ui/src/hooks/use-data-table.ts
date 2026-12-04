@@ -10,6 +10,7 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -109,7 +110,7 @@ const FiltersDraft = S.TaggedUnion({
 type FiltersDraft = typeof FiltersDraft.Type
 
 /** How long a typed filter value waits for the next keystroke before it is written, as upstream's `debounceMs`. */
-const typingPause = 300
+const typingPause = Duration.millis(300)
 
 /** The filters a person types into. A choice from a list or a switch is written at once. */
 const typedVariants: ReadonlyArray<string> = ["text", "number", "range"]

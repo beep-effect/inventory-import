@@ -1190,7 +1190,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
   const catalog = models
     .catalogClientOver(Domain.protocolInProcess(CatalogMemberApi))
     .pipe(Layer.provide(Layer.succeedContext(hosted.catalog)))
-  const count = models.usageAtoms.query((usage) => usage.AllowanceToday.get("org_prairie"), {
+  const count = models.usageAtoms.query((usage) => usage.AllowanceToday.get(ids.OrganizationId.make("org_prairie")), {
     keep: "Unwatched",
     reactivityKeys: O.none()
   })

@@ -74,6 +74,7 @@ import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/S
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
+import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
 
 /** What a hook needs of the platform: files, paths, processes and a digest. */
 type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
@@ -198,38 +199,30 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
 
 const encodeHint = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
-/** The advisory switch diagnostics for one file, encoded as Claude Code context. */
-const switchHint = Effect.fn("EditHook.switchHint")(function* (
+/** Render syntax-based idiom suggestions as one edit-hook response. */
+const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
   edited: Edited
 ): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
   const repo = yield* Repo
   const file = repo.relative(edited.file, edited.root)
   if (!readsSwitches(file)) return ""
   const source = yield* repo.text(edited.file)
-  const read = readSwitches({ file, source })
-  return yield* LawRead.$match(read, {
-    Stopped: () => Effect.succeed(""),
+  const switches = LawRead.$match(readSwitches({ file, source }), {
+    Stopped: () => A.empty<string>(),
     Read: ({ found }) =>
-      A.match(found, {
-        onEmpty: () => Effect.succeed(""),
-        onNonEmpty: (statements) =>
-          encodeHint(
-            IdiomHookOutput.make({
-              hookSpecificOutput: {
-                hookEventName: "PostToolUse",
-                additionalContext: A.join(
-                  A.map(
-                    statements,
-                    ({ line, inExample }) =>
-                      switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
-                  ),
-                  "\n"
-                )
-              }
-            })
-          )
-      })
+      A.map(
+        found,
+        ({ line, inExample }) =>
+          switchFindingSentence(SwitchFinding.cases.At.make({ place: `Line ${line}`, inExample })).text
+      )
   })
+  const advice = A.appendAll(switches, temporalIdiomHints({ file, source }))
+  if (A.isReadonlyArrayEmpty(advice)) return ""
+  return yield* encodeHint(
+    IdiomHookOutput.make({
+      hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: A.join(advice, "\n") }
+    })
+  )
 })
 
 /** A law hook's refusal from the edited file's checkout and any advisory hint from the invoking hook. */
@@ -259,7 +252,7 @@ const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
           )
     if (O.isSome(refusal)) return O.some({ refusal, hint: "" })
     if (input.hook !== "idioms") return O.none()
-    const hint = yield* switchHint(edited.value).pipe(Effect.orElseSucceed(() => ""))
+    const hint = yield* idiomAdvice(edited.value).pipe(Effect.orElseSucceed(() => ""))
     return O.some({ refusal, hint })
   },
   Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))

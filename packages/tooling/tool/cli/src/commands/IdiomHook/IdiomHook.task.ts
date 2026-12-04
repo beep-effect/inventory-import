@@ -16,8 +16,8 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -166,8 +166,10 @@ const claimStateLock = Effect.fn("IdiomHook.claimStateLock")(function* (
   if (Result.isSuccess(made)) return O.some(true)
   const info = yield* Effect.option(fs.stat(lock))
   if (O.isNone(info)) return O.none()
-  const now = yield* Clock.currentTimeMillis
-  const stale = O.exists(info.value.mtime, (since) => now - since.getTime() > Duration.toMillis(LOCK_STALE))
+  const now = yield* DateTime.now
+  const stale = O.exists(O.flatMap(info.value.mtime, S.decodeOption(S.DateTimeUtcFromDate)), (since) =>
+    Duration.isGreaterThan(DateTime.distance(since, now), LOCK_STALE)
+  )
   if (stale) {
     yield* fs
       .remove(lock, { recursive: true })

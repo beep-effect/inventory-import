@@ -52,6 +52,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`ci-claims-match-evidence`](../../.agents/traits/ci-claims-match-evidence.md) | whether a publication or CI triage claim follows from evidence for that head and base | — |
 | [`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md) | a literal or tag member that is not PascalCase, where a law cannot decide: a plain TypeScript string union, and whether a member kept as written is really a third party's | — |
 | [`match-with-the-owning-union`](../../.agents/traits/match-with-the-owning-union.md) | whether dispatch on an existing tagged union uses its own matcher when available | — |
+| [`temporal-values-stay-canonical`](../../.agents/traits/temporal-values-stay-canonical.md) | whether interpreted time values stay canonical through application logic until their consumer requires encoding | — |
 
 Rung 2 (reuse the schema `effect/Schema` ships) is not a trait: a classifier matches what the trait shows it and does
 not know what ships. `bun run beep schema-idioms lookup <wire-type>` answers that

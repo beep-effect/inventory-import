@@ -45,7 +45,7 @@ const bounding: {
 } = dual(2, (storage: Storage, bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): void => {
   const { now, of } = bound
   const prefix = progressKey({ organizationId: of.organizationId, memberId: of.id, screen: "notices:" })
-  const records: Array<{ readonly key: string; readonly at: number }> = []
+  const records: Array<{ readonly key: string; readonly at: DateTime.Utc }> = []
   for (let index = 0; index < storage.length; index += 1) {
     const key = storageKey(index)(storage)
     if (O.isNone(key) || !Str.startsWith(prefix)(key.value)) continue
@@ -53,11 +53,11 @@ const bounding: {
   }
   const newestFirst = A.sort(
     records,
-    Order.mapInput(Order.flip(Order.Number), (record: { readonly at: number }) => record.at)
+    Order.mapInput(Order.flip(DateTime.Order), (record: { readonly at: DateTime.Utc }) => record.at)
   )
-  const oldest = DateTime.toEpochMillis(DateTime.subtract(now, { days: keptFor.days }))
+  const oldest = DateTime.subtractDuration(now, keptFor.age)
   A.forEach(newestFirst, (record, n) => {
-    if (n >= keptFor.tabs || record.at < oldest) storage.removeItem(record.key)
+    if (n >= keptFor.tabs || DateTime.isLessThan(record.at, oldest)) storage.removeItem(record.key)
   })
 })
 

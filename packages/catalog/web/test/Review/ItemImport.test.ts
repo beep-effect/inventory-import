@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -253,12 +254,12 @@ describe("items_messy.csv", () => {
       expect(expectedSome9.value.quantityOnHand).toBe(1200)
       const expectedSome10 = rowOf(result, 44).item
       assertTrue(O.isSome(expectedSome10), "expected rowOf(result, 44).item")
-      expect(expectedSome10.value.firstReceivedOn).toEqual(O.some("2024-06-04"))
+      expect(expectedSome10.value.firstReceivedOn).toEqual(O.some(DateTime.makeUnsafe("2024-06-04")))
       expect([rowOf(result, 4).status, rowOf(result, 10).status]).toEqual(["Ready", "Out"])
       const expectedSome11 = rowOf(result, 45).item
       assertTrue(O.isSome(expectedSome11), "expected rowOf(result, 45).item")
       expect(expectedSome11.value).toMatchObject({
-        stocking: { kind: "Discontinued", on: "2025-06-30" }
+        stocking: { kind: "Discontinued", on: DateTime.makeUnsafe("2025-06-30") }
       })
       const expectedSome12 = rowOf(result, 184).item
       assertTrue(O.isSome(expectedSome12), "expected rowOf(result, 184).item")
@@ -308,7 +309,7 @@ describe("a row discontinued yet active", () => {
       assertTrue(O.isSome(expectedSome14), "expected notActive.item")
       expect([notActive.status, expectedSome14.value.stocking]).toEqual([
         "Ready",
-        { kind: "Discontinued", on: "2025-06-30" }
+        { kind: "Discontinued", on: DateTime.makeUnsafe("2025-06-30") }
       ])
       const noDate = rowOf(reviewOf(table, { "row-45": { edits: { discontinuedOn: "" } } }, []), 45)
       const expectedSome15 = noDate.item

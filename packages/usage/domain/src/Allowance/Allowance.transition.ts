@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 
 import type { Transition as AggregateTransition } from "@alchemy.run/domain/Aggregate"
@@ -16,7 +17,6 @@ import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 import type * as TakeCall from "./commands/TakeCall.command.ts"
 import type * as CallTaken from "./events/CallTaken.event.ts"
-import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 /** One step of an allowance: the states around a command, and the events it recorded. */
 type Transition = AggregateTransition<AllowanceState.State, TakeCall.Command, CallTaken.Event>
@@ -34,7 +34,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
   || !AllowanceState.guards.Counting(after)
-  || after.day !== before.day
+  || !DateTime.Equivalence(after.day, before.day)
   || after.taken === before.taken + 1
 
 /**
@@ -45,7 +45,7 @@ export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
  */
 export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(after)
-  || (AllowanceState.guards.Counting(before) && before.day === after.day)
+  || (AllowanceState.guards.Counting(before) && DateTime.Equivalence(before.day, after.day))
   || after.taken === 1
 
 /**
@@ -55,7 +55,9 @@ export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const ADayChangesOnlyForward: Rule = ({ before, after }) =>
-  !AllowanceState.guards.Counting(before) || !AllowanceState.guards.Counting(after) || after.day >= before.day
+  !AllowanceState.guards.Counting(before)
+  || !AllowanceState.guards.Counting(after)
+  || DateTime.isGreaterThanOrEqualTo(after.day, before.day)
 
 /**
  * An allowance never changes organization.
@@ -89,7 +91,7 @@ export const OnlyItsOwnOrganizationTakesACall: Asked = Effect.fn("Allowance.Only
  */
 export const AViewerTakesOnlyTheAssistantsCall: Asked = Effect.fn("Allowance.AViewerTakesOnlyTheAssistantsCall")(
   function* ({ command }) {
-    return (yield* CurrentActor).role !== "viewer" || ModelCallPurpose.is.View(command.purpose)
+    return (yield* CurrentActor).role !== "viewer" || command.purpose === "View"
   }
 )
 

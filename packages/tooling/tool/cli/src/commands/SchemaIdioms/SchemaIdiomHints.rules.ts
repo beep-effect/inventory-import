@@ -595,7 +595,13 @@ export const schemaIdiomHintsOfParse: {
         O.Do,
         O.bind("field", () => propertyName(property)),
         O.bind("primitive", () => primitiveOf(property.value, scope, true)),
-        O.bind("tell", ({ field, primitive }) => tellFor(field, primitive.head)),
+        O.bind("tell", ({ field, primitive }) =>
+          tellFor(field, primitive.head).pipe(
+            O.orElse(() =>
+              field === "day" ? O.flatMap(primitive.via, (name) => tellFor(name, primitive.head)) : O.none()
+            )
+          )
+        ),
         O.map(({ field, primitive, tell }) =>
           SchemaIdiomHint.make({
             line: lineAt(starts, property.key.start),

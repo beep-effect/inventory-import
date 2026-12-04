@@ -12,6 +12,7 @@
 "use client"
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as Duration from "effect/Duration"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -25,7 +26,7 @@ import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Input } from "@inventory/ui/components/input"
 
-const SEARCH_DELAY_MS = 150
+const SEARCH_DELAY = Duration.millis(150)
 
 /**
  * Whether the person has typed into one search on screen since it last opened: null until they first type, when the
@@ -146,7 +147,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   escape.draw(closeOnEscape(table))
 
   function debouncedSearch(query: string) {
-    timer.start(() => table.setSearchQuery(query), SEARCH_DELAY_MS)
+    timer.start(() => table.setSearchQuery(query), SEARCH_DELAY)
   }
 
   function onCompositionStart() {

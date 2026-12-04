@@ -5,13 +5,13 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual, identity } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { createColumnHelper } from "@tanstack/react-table"
 
@@ -66,6 +66,8 @@ export const fitting = (room: number): Partial<Record<ColumnId, boolean>> => {
   )
   return R.fromEntries(shown)
 }
+const calendarDayOrder = O.makeOrder(DateTime.Order)
+
 const col = createColumnHelper<DataTableFeatures, StoredItem>()
 // What the table assistant may use of this table: each column's heading, what it holds, and, for a list column, the
 // values the organization has. The comparisons are the ones the server answers for that kind of column.
@@ -278,6 +280,7 @@ export const buildColumns = (canImport: boolean) => {
     col.accessor("firstReceivedOn", {
       id: "firstReceivedOn",
       header: ItemCellHeader,
+      sortFn: (a, b) => calendarDayOrder(a.original.firstReceivedOn, b.original.firstReceivedOn),
       cell: ItemCellFirstReceived,
       meta: { label: labels.firstReceivedOn },
       size: widths.firstReceivedOn[0]
@@ -285,7 +288,7 @@ export const buildColumns = (canImport: boolean) => {
     col.accessor((item) => discontinuedOn(item.stocking), {
       id: "discontinuedOn",
       header: labels.discontinuedOn,
-      sortFn: (a, b, id) => O.makeOrder(Str.Order)(a.getValue<O.Option<string>>(id), b.getValue<O.Option<string>>(id)),
+      sortFn: (a, b) => calendarDayOrder(discontinuedOn(a.original.stocking), discontinuedOn(b.original.stocking)),
       cell: ItemCellDiscontinued,
       meta: { label: labels.discontinuedOn },
       size: widths.discontinuedOn[0]

@@ -192,8 +192,8 @@ const storedCosts = A.map(["0", "12.50", "0.0001", "999999999999.9999", "3"], Bi
 const storedCounts = [0, 120, 999_999_999_999]
 const storedReorders = [O.none(), O.some(0), O.some(40)]
 const storedDescriptions = [O.none(), O.some("Foam insert, pine"), O.some(Str.repeat(maxDescriptionLength + 9)("d"))]
-const storedStockings = [active, inactive, discontinued("2024-06-19")]
-const storedReceived = [O.none(), O.some("2019-03-18")]
+const storedStockings = [active, inactive, discontinued(DateTime.makeUnsafe("2024-06-19"))]
+const storedReceived = [O.none(), O.some(DateTime.makeUnsafe("2019-03-18"))]
 
 /** Stored items with every kind of value an editor opens on, one import's long description among them. */
 const items: ReadonlyArray<StoredItem> = A.flatMap(storedCosts, (unitCost) =>

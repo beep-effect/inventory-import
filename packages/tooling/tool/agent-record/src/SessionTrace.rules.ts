@@ -24,7 +24,7 @@ type OtlpSpan = OtlpTracer.ScopeSpan["spans"][number]
 type Attributes = { readonly [K in SpanKey]?: string | number }
 type Event = WitnessTurn | WitnessModelCall | WitnessToolCall
 
-const nanos = (millis: number) => (BigInt(millis) * 1_000_000n).toString()
+const nanos = (at: DateTime.Utc) => (BigInt(DateTime.toEpochMillis(at)) * 1_000_000n).toString()
 const byTurn = Order.mapInput(Num.Order, (row: Event) => row.turn)
 const turnSpanId = (turn: number) => Str.padStart((BigInt(turn) + 2n).toString(16), 16, "0")
 const firstSpanId = "0000000000000001"
@@ -57,8 +57,8 @@ export const sessionTrace = (input: {
     readonly name: string
     readonly spanId: string
     readonly parentSpanId?: string
-    readonly at: number
-    readonly through: number
+    readonly at: DateTime.Utc
+    readonly through: DateTime.Utc
     readonly attributes: Attributes
   }): OtlpSpan => ({
     traceId: input.traceId,
@@ -79,8 +79,8 @@ export const sessionTrace = (input: {
     links: [],
     status: { code: props.attributes["agent.tool.result"] === "failed" ? 2 : 0 }
   })
-  const start = DateTime.toEpochMillis(input.session.startedAt)
-  const end = A.reduce(input.events, start, (latest, row) => Math.max(latest, DateTime.toEpochMillis(row.at)))
+  const start = input.session.startedAt
+  const end = A.reduce(input.events, start, (latest, row) => DateTime.max(latest, row.at))
   const root = point({
     name: "Session",
     spanId: firstSpanId,
@@ -94,13 +94,12 @@ export const sessionTrace = (input: {
   const turns = HashSet.fromIterable(A.map(A.filter(input.events, WitnessRow.guards.turn), (event) => event.turn))
   const spans = A.map(A.sort(input.events, byTurn), (row, index) => {
     const isTurn = WitnessRow.guards.turn(row)
-    const at = DateTime.toEpochMillis(row.at)
     return point({
       name: isTurn ? "Turn" : WitnessRow.guards.modelCall(row) ? "Model call" : "Tool call",
       spanId: isTurn ? turnSpanId(row.turn) : `f${Str.padStart((index + 1).toString(16), 15, "0")}`,
       parentSpanId: isTurn || !HashSet.has(turns, row.turn) ? firstSpanId : turnSpanId(row.turn),
-      at,
-      through: at,
+      at: row.at,
+      through: row.at,
       attributes: attributesOf(row)
     })
   })

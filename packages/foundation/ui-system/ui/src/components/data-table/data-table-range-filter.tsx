@@ -8,6 +8,7 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
@@ -25,7 +26,7 @@ import {
 } from "@inventory/ui/components/data-table/data-table-utils"
 import { Input } from "@inventory/ui/components/input"
 
-const INVALID_RING_DELAY_MS = 500
+const INVALID_RING_DELAY = Duration.millis(500)
 
 interface DataTableRangeFilterProps<TData extends RowData> extends React.ComponentProps<"div"> {
   filter: ColumnFilterItem
@@ -66,7 +67,7 @@ export function DataTableRangeFilter<TData extends RowData>({
       return
     }
     if (showInvalid) return
-    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
+    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY)
   }
 
   function getInputValues(nextDrafts: readonly [string | null, string | null]): [string, string] {

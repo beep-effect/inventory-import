@@ -17,10 +17,10 @@
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
-import * as Clock from "effect/Clock"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -82,13 +82,13 @@ export const routeOf = (path: string): string => {
 }
 
 /**
- * When the collector last could not be reached, in milliseconds. Its exporters retry a batch for about three seconds
+ * When the collector last could not be reached. Its exporters retry a batch for about three seconds
  * under `waitUntil`, every request: measured on local workerd with the stack stopped, answers sent back to back
  * slowed from a median of 18 ms to 25 to 27 ms. So the first connection that fails marks a miss, and for thirty
  * seconds after it nothing is built for the collector. A number, not a connection: nothing here crosses from one
  * request's I/O to another's.
  */
-let collectorMissedAt = Number.NEGATIVE_INFINITY
+let collectorMissedAt = O.none<DateTime.Utc>()
 
 /** How long after a miss nothing is built for the collector. */
 const missBackOff = Duration.seconds(30)
@@ -97,8 +97,8 @@ const missBackOff = Duration.seconds(30)
 const collectorClient = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
   HttpClient.tapError(client, (error) =>
     error.reason instanceof HttpClientError.TransportError
-      ? Effect.map(Clock.currentTimeMillis, (now) => {
-          collectorMissedAt = now
+      ? Effect.map(DateTime.now, (now) => {
+          collectorMissedAt = O.some(now)
         })
       : Effect.void
   )
@@ -148,8 +148,10 @@ export const collector = (build: { readonly production: boolean }) =>
         // `Tracer.Tracer` is a reference: read from a context that lacks it, it is the native tracer, which exports
         // nothing. So the tracer is taken from the context that built it. Within thirty seconds of a miss, nothing.
         return Effect.fnUntraced(function* (scope: Scope.Scope): Effect.fn.Return<RequestExports> {
-          const now = yield* Clock.currentTimeMillis
-          if (now - collectorMissedAt <= Duration.toMillis(missBackOff)) {
+          const now = yield* DateTime.now
+          if (
+            O.exists(collectorMissedAt, (at) => Duration.isLessThanOrEqualTo(DateTime.distance(at, now), missBackOff))
+          ) {
             return { tracer: Tracer.nativeTracer, context: Context.empty() }
           }
           const context = yield* Layer.buildWithScope(exporters, scope)

@@ -1,11 +1,21 @@
+import { it as effectTest } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as TestClock from "effect/testing/TestClock"
 
 import { expect, it, vi } from "vitest"
+
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
 
 import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { DataChangeDetails } from "@inventory/ui/components/data-grid/data-grid-types"
@@ -116,3 +126,47 @@ it.each([31, 32])("moves the match and highlight after a committed edit across %
   expect(table.getSearchMatches()).toEqual([{ rowId: "0", columnId: "last" }])
   expect(highlights()).toEqual(O.some(["last"]))
 })
+
+effectTest.effect(
+  "merges edits under 300 milliseconds even when the wall clock moves backwards",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const clock = yield* Effect.clockWith(Effect.succeed)
+    const previous = pageRuntime()
+    const runtime = ManagedRuntime.make(Layer.succeed(Clock.Clock, clock))
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => installPageRuntime(previous)).pipe(Effect.andThen(runtime.disposeEffect))
+    )
+    installPageRuntime(runtime)
+    yield* TestClock.setTime(1000)
+
+    let first: string | undefined = "original"
+    const table = makeTable({
+      features: dataGridFeatures,
+      data: [EditRow.make({ first: "original", last: "" })],
+      columns: [{ accessorKey: "first" }],
+      enableUndoRedo: true,
+      onDataChange: dual(2, (data: EditRow[], _details: DataChangeDetails<EditRow>): void => {
+        first = data[0]?.first
+        table.setOptions((options) => ({ ...options, data }))
+      })
+    })
+
+    table.updateCells({ rowId: "0", values: { first: "one" } }, {})
+    expect(first).toBe("one")
+    yield* TestClock.adjust(Duration.millis(299))
+    table.updateCells({ rowId: "0", values: { first: "two" } }, {})
+    expect(first).toBe("two")
+    const before = runtime.runSync(Clock.monotonicTimeNanos)
+    yield* TestClock.setTime(0)
+    yield* TestClock.adjust(Duration.millis(300))
+    expect(runtime.runSync(Clock.monotonicTimeNanos) - before).toBe(300_000_000n)
+    table.updateCells({ rowId: "0", values: { first: "three" } }, {})
+    expect(first).toBe("three")
+
+    expect(table.undo()).toBe(1)
+    expect(first).toBe("two")
+    expect(table.undo()).toBe(1)
+    expect(first).toBe("original")
+    expect(table.undo()).toBe(0)
+  })
+)

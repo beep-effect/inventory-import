@@ -879,9 +879,10 @@ const startStep: {
     step.pointerInside.current = false
   }
 
+  // Cross a browser task before listening so the event opening the step stays outside this listener.
   const timerId = window.setTimeout(() => {
     ownerDocument.addEventListener("pointerdown", onPointerDown)
-  }, 0)
+  }, Duration.toMillis(Duration.zero))
 
   function onFocusIn(event: FocusEvent) {
     const target = event.target instanceof Node ? event.target : null
