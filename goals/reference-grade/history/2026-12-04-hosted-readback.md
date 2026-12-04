@@ -141,7 +141,10 @@ At `561d3779098903ceb978bbf47f7ff8de5ac8dc6b`, #1075's
 [Fallow](https://github.com/beep-effect/inventory-import/actions/runs/47329226494) and
 [Preview](https://github.com/beep-effect/inventory-import/actions/runs/47329226449) also passed at that head.
 [CodeRabbit reported a review limit](https://github.com/beep-effect/inventory-import/pull/1075#issuecomment-7410681105).
-The orchestrator received the checked head for the normal merge gate.
+The orchestrator queued the checked head. The [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47330531291)
+passed and GitHub merged it at `edd33243649bcffce6c8a7b784b61c98e263997e`. The
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47331824409) was still queued at readback,
+and `reference` had yet to advance to a commit holding this repair.
 
 ### Review-rule trial
 
