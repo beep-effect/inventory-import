@@ -8,8 +8,9 @@ libraries:
 # Data table
 
 Can a data table derive its columns and behavior from a real inventory row model? See the
-[exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", and slice 2,
-"Asked" (at the end).
+[exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", slice 2,
+"Asked", and the rework's step A, "The first look" (at the end). Slice 2's own controls named below were deleted in
+step A; its pure rules stay.
 
 ## How to run it
 
@@ -234,3 +235,43 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - Console: no error and no warning.
 - Not seen on screen: the Sort popover closed once after two "Then sort by" choices in a row in the scripted browser;
   not looked into.
+
+## Rework step A, "The first look"
+
+### What was built
+
+- Schemas and contract: `table/Facet.ts` (FacetRequest, FacetValue, Facet with a "Not set" count),
+  `table/TableView.ts` (ColumnView, TableView, ColumnLayout), the widened `ConditionOperator` and `ConditionKind`,
+  the kit's filter lists widened (Exact on numbers, text, booleans and days). `TableSource.facets(query, requests)`,
+  answered by the held source with `withoutProperty`, `facetValues` and `facetBounds` (`table/Facet.rules.ts`).
+- Today's words for every comparison, per kind of column, in today's order (`QueryWords.data.ts`, `operatorsFor`);
+  today's heading sort (`sortFirst`); quick facets (`setFacet`, `facetChosen`); Reset (`clearAll`).
+- Today's frame, heading, toolbar, quick filter, View list and search box carried into `primitives/` over the query
+  and view atoms (`tableQuery`, `tableView` in `DataTableView.atoms.ts`, `facetsShown`).
+- Today's Items columns the row can name: 13 of 15, with today's headings, widths and step-aside queue imported from
+  `@inventory/catalog-web/Items/ItemColumnLayout.data`. Active and Discontinued cannot be named: both read `stocking`,
+  the three-shape union the adapter refuses.
+- A "Today's" tab (`reference/`, deletable): the design system's `ListTable` over the same rows.
+
+### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/parity-A-*`)
+
+- Toolbar, quick filter trigger, heading triggers, body cells, the frame and the View list: the same class strings
+  on both tabs. The frame's region and a number's cell differ only as explained below.
+- Category popover: Not set 0, components 29, finished-goods 26, packaging 28, raw-materials 35, supplies 37 (the
+  facet oracle's counts). Ticking supplies: "37 of 155 items", a supplies badge, Reset. Ticking Not set alone: "0 of
+  155 items", "No items match these filters."
+- Qty on hand, Desc: the first rows read 4,869 EA, 4,808 EA, 4,779 EA; aria-sort descending; the chevron down.
+- Search "zzzq": "No items match “zzzq”. Clear the search".
+- View: the stepped-aside columns unticked; ticking Tags shows it after Qty on hand.
+
+### Differences left, each explained
+
+- The derived table opens with today's Items step-aside (7 of 13 shown at 1184 px of content); `ListTable` steps
+  none aside and scrolls sideways.
+- A number's cell is today's Items cell (`div.text-end`); `ListTable`'s is a held list's span.
+- The empty row says the Items page's words; `ListTable` says "Nothing matches … Show all".
+- `ListTable` pins its first column and shows the pager (the page footer is the ruled removal; pins come in step C).
+- Not set is always listed, first (where today's held list lists an empty text), with its count.
+- Added draws the full time and who added it; today's says a relative day (`formatDate` is not imported, ruling 8).
+- The Sort and Filter menus and the assistant are not in the toolbar yet.
+
