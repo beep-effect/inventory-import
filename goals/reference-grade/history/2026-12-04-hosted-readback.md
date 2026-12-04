@@ -98,6 +98,12 @@ The red job named five weakened undo mutants: `undo-history`, `undo-seal`, `undo
 explains why the prover missed them and records the targeted proof and hosted sample after the fix. The seven-night
 streak starts with the next green scheduled run. GitHub had published no December 4 scheduled run as of 11:12 UTC.
 
+The promoted `reference` at `ddd6bae7b686869462a0072c6d27c2f2a6c0fa75` contains the witness fix `38ca2c240`.
+Compared with the candidate in that receipt, the mutation list, transition and proof lock are unchanged. The
+undo command has since added `redoes: O.none()` to the counted act. The exact promoted commit passed the
+[review-region proof](https://github.com/beep-effect/inventory-import/actions/runs/47345481082/job/145083925309).
+The full scheduled mutation run on the updated code is still due.
+
 ## Fresh-agent trial route
 
 The orchestrator recorded Benjamin's choice **Draft PR, closed after**. Each inside trial starts from
