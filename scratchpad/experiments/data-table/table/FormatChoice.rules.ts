@@ -1,0 +1,230 @@
+/**
+ * A column's catalogue of formats: each rule its data type admits, with the parameters its table declares, and none
+ * the formats policy refuses. What the Format menu lists, and what an id in the address is read against.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { PropertyDefinition } from "../core/Property/Property.model.ts"
+import {
+  allowedDatetimePresets,
+  checkFormat,
+  DatetimeFormat,
+  DatetimeTimezone,
+  DurationFormatStyle,
+  NumberFormat,
+  NumberFormatOptions,
+  NumberRatio,
+  NumberScale,
+  ValueFormat
+} from "../core/ValueFormat/index.ts"
+import type { PropertyOrConstant } from "../core/ValueFormat/index.ts"
+import { formatWords } from "../primitives/FormatWords.data.ts"
+import type { FormatParameters } from "./FormatChoice.ts"
+import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
+import { defaultLabel } from "./Label.rules.ts"
+import type { PropertyDescription } from "./Metadata.ts"
+
+const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
+  FormatChoice.make({ id: FormatChoiceId.make(id), words, rule })
+
+// What a parameter reads as in a choice's words: the constant, or the sibling's heading.
+const sourceWords = (source: PropertyOrConstant): string =>
+  source.type === "Constant" ? source.value : defaultLabel(source.propertyApiName)
+
+const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
+
+// Every digit kept, so a plain number never rounds what it holds; a scale keeps one decimal ("3.9K").
+const everyDigit = NumberFormatOptions.make({ maximumFractionDigits: O.some(20) })
+const oneDecimal = NumberFormatOptions.make({ maximumFractionDigits: O.some(1) })
+// Money is never rounded: two decimals at least, every decimal it holds.
+const moneyDigits = NumberFormatOptions.make({ minimumFractionDigits: O.some(2), maximumFractionDigits: O.some(20) })
+
+const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> => [
+  choice("Number.Standard", formatWords.standard, inNumber(NumberFormat.cases.Standard.make({ baseFormatOptions: everyDigit }))),
+  ...A.map(NumberScale.literals, (scaleType) =>
+    choice(
+      `Number.Scale.${scaleType}`,
+      formatWords.scale[scaleType],
+      inNumber(NumberFormat.cases.Scale.make({ scaleType, baseFormatOptions: oneDecimal }))
+    )
+  ),
+  ...A.map(NumberRatio.literals, (ratioType) =>
+    choice(`Number.Ratio.${ratioType}`, formatWords.ratio[ratioType], inNumber(NumberFormat.cases.Ratio.make({ ratioType })))
+  ),
+  ...A.flatMap(O.toArray(parameters.currency), (currencyCode) => [
+    choice(
+      "Number.Currency",
+      `${formatWords.currency} (${sourceWords(currencyCode)})`,
+      inNumber(NumberFormat.cases.Currency.make({ style: "Standard", currencyCode, baseFormatOptions: moneyDigits }))
+    ),
+    choice(
+      "Number.Currency.Compact",
+      `${formatWords.currencyCompact} (${sourceWords(currencyCode)})`,
+      inNumber(NumberFormat.cases.Currency.make({ style: "Compact", currencyCode }))
+    )
+  ]),
+  ...A.map(O.toArray(parameters.unit), (unit) =>
+    choice(
+      "Number.CustomUnit",
+      `${formatWords.unit} (${sourceWords(unit)})`,
+      inNumber(NumberFormat.cases.CustomUnit.make({ unit, baseFormatOptions: everyDigit }))
+    )
+  ),
+  ...A.map(O.toArray(parameters.standardUnit), (unit) =>
+    choice(
+      "Number.StandardUnit",
+      `${formatWords.standardUnit} (${sourceWords(unit)})`,
+      inNumber(NumberFormat.cases.StandardUnit.make({ unit, baseFormatOptions: everyDigit }))
+    )
+  ),
+  ...A.map(O.toArray(parameters.affix), (decoration) =>
+    choice("Number.Affix", formatWords.affix, inNumber(NumberFormat.cases.Affix.make({ decoration, baseFormatOptions: everyDigit })))
+  ),
+  ...A.map(O.toArray(parameters.labels), (values) =>
+    choice("Number.FixedValues", formatWords.labels, inNumber(NumberFormat.cases.FixedValues.make({ values })))
+  ),
+  ...A.flatMap(O.toArray(parameters.duration), (inputUnit) => [
+    choice(
+      "Number.Duration.HumanReadable",
+      formatWords.duration,
+      inNumber(NumberFormat.cases.Duration.make({ formatStyle: DurationFormatStyle.cases.HumanReadable.make({}), inputUnit }))
+    ),
+    choice(
+      "Number.Duration.Timecode",
+      formatWords.timecode,
+      inNumber(NumberFormat.cases.Duration.make({ formatStyle: DurationFormatStyle.cases.Timecode.make({}), inputUnit }))
+    )
+  ])
+]
+
+// A day's or an instant's ways to be written: each preset its type admits, then each declared pattern.
+const datetimeFormats = (
+  type: "Date" | "Timestamp",
+  parameters: FormatParameters
+): ReadonlyArray<readonly [string, string, DatetimeFormat]> => [
+  ...A.map(
+    allowedDatetimePresets[type],
+    (preset) => [preset, formatWords.preset[preset], DatetimeFormat.cases.LocalizedFormat.make({ preset })] as const
+  ),
+  ...A.map(
+    parameters.patterns,
+    (pattern) =>
+      [`Pattern.${pattern}`, `${formatWords.pattern} ${pattern}`, DatetimeFormat.cases.StringFormat.make({ pattern })] as const
+  )
+]
+
+const dayChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
+  A.map(datetimeFormats("Date", parameters), ([id, words, format]) =>
+    choice(`Date.${id}`, words, ValueFormat.cases.Date.make({ format }))
+  )
+
+const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
+  A.flatMap(datetimeFormats("Timestamp", parameters), ([id, words, format]) => [
+    choice(
+      `Timestamp.${id}`,
+      words,
+      ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.User.make({}) })
+    ),
+    ...A.map(O.toArray(parameters.zone), (zoneId) =>
+      choice(
+        `Timestamp.${id}.Zone`,
+        `${words}, ${formatWords.inZone} ${sourceWords(zoneId)}`,
+        ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.Static.make({ zoneId }) })
+      )
+    )
+  ])
+
+const flagChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
+  A.map(O.toArray(parameters.flagWords), ({ valueIfTrue, valueIfFalse }) =>
+    choice(
+      "Boolean.Words",
+      `${valueIfTrue} ${formatWords.or} ${valueIfFalse}`,
+      ValueFormat.cases.Boolean.make({ valueIfTrue, valueIfFalse })
+    )
+  )
+
+// PROVISIONAL PF2 (asked of Benjamin: which choices a column's Format menu lists): each rule the column's data type
+// admits, with only the parameters its table declares (a currency, a unit, labels, a pattern, a zone, a yes or no's
+// words); a parametric rule with no declared parameter is not listed, and no editor lets a person type one. A text
+// column lists nothing (the port's only text rule, a known type, has no lookup here), nor a list or a group of fields.
+/**
+ * The format choices of one column: each rule its data type admits, with the parameters its table declares, kept only
+ * where the formats policy passes it (a sibling that is missing or not text is never offered).
+ *
+ * @category rules
+ */
+export const formatChoicesFor: {
+  (
+    parameters: FormatParameters,
+    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+  ): (property: PropertyDescription) => ReadonlyArray<FormatChoice>
+  (
+    property: PropertyDescription,
+    parameters: FormatParameters,
+    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+  ): ReadonlyArray<FormatChoice>
+} = dual(
+  3,
+  (
+    property: PropertyDescription,
+    parameters: FormatParameters,
+    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+  ): ReadonlyArray<FormatChoice> => {
+    const type = property.definition.dataType
+    const candidates: ReadonlyArray<FormatChoice> =
+      type.type === "Boolean"
+        ? flagChoices(parameters)
+        : type.type === "Date"
+          ? dayChoices(parameters)
+          : type.type === "Timestamp"
+            ? instantChoices(parameters)
+            : type.type === "String" || type.type === "Array" || type.type === "Struct"
+              ? []
+              : numberChoices(parameters)
+    const name = PropertyApiName.make(property.name)
+    return A.filter(candidates, (found) =>
+      A.isReadonlyArrayEmpty(checkFormat(found.rule, { name, type }, properties))
+    )
+  }
+)
+
+/**
+ * Each column's catalogue by id, as the address reads a `format` against it.
+ *
+ * @category rules
+ */
+export const columnFormats = (
+  columns: ReadonlyArray<{ readonly property: PropertyDescription; readonly formats: ReadonlyArray<FormatChoice> }>
+): ReadonlyArray<{ readonly property: string; readonly choices: ReadonlyArray<FormatChoiceId> }> =>
+  A.map(columns, (column) => ({ property: column.property.name, choices: A.map(column.formats, (found) => found.id) }))
+
+/**
+ * The choice of an id in a column's catalogue, if the column offers it.
+ *
+ * @category rules
+ */
+export const choiceOf: {
+  (id: FormatChoiceId): (choices: ReadonlyArray<FormatChoice>) => O.Option<FormatChoice>
+  (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice>
+} = dual(
+  2,
+  (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice> =>
+    A.findFirst(choices, (found) => found.id === id)
+)
+
+/**
+ * A data type's rules that a column of it can never list, with why: the reason the matrix test reads beside each
+ * kind the policy admits but the catalogue withholds.
+ *
+ * @category data
+ */
+export const withheldKinds = {
+  String: { KnownType: "no lookup of a platform identifier exists here" },
+  Array: {},
+  Struct: {}
+} as const

@@ -15,6 +15,8 @@ import { checkFormat } from "../core/ValueFormat/index.ts"
 import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
+import { FormatParameters } from "./FormatChoice.ts"
+import { formatChoicesFor } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolve, resolveReader } from "./Resolve.ts"
 
@@ -90,6 +92,19 @@ export interface TableBuilder<Row> {
   ) => Table<Row, Names>
 }
 
+const noParameters = FormatParameters.make({})
+
+// A column with its catalogue: the choices its data type admits with the parameters declared for it, read against
+// every property of the table, so a sibling that is missing or not text is never offered.
+const catalogued = <Row>(
+  metadata: Metadata<Row>,
+  column: ResolvedColumn<Row>,
+  parameters: FormatParameters
+): ResolvedColumn<Row> => ({
+  ...column,
+  formats: formatChoicesFor(column.property, parameters, metadata.objectType.properties)
+})
+
 // What an override's format breaks: a cell beside it, or the formats policy of the column's data type.
 const formatProblems = <Row, A>(
   metadata: Metadata<Row>,
@@ -133,7 +148,9 @@ const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
     A.some(named.columns, (column) => column.property.name === name)
       ? makeTable(metadata, kit, {
           columns: A.map(named.columns, (column) =>
-            column.property.name === name ? resolve(kit, metadata, name, override) : column
+            column.property.name === name
+              ? catalogued(metadata, resolve(kit, metadata, name, override), override.formats ?? noParameters)
+              : column
           ),
           problems: A.appendAll(named.problems, formatProblems(metadata, name, override))
         })
@@ -158,7 +175,10 @@ const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArr
           A.findFirst(metadata.ordered, (reader) => reader.name === name),
           {
             onNone: () => ({ columns: acc.columns, problems: A.append(acc.problems, TableProblem.NotAProperty({ name })) }),
-            onSome: (reader) => ({ columns: A.append(acc.columns, resolveReader(kit, reader, {})), problems: acc.problems })
+            onSome: (reader) => ({
+              columns: A.append(acc.columns, catalogued(metadata, resolveReader(kit, reader, {}), noParameters)),
+              problems: acc.problems
+            })
           }
         )
   )

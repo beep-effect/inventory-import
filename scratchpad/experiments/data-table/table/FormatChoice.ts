@@ -1,0 +1,178 @@
+/**
+ * A column's format choices, as data: the id a view keeps and the address writes, the choice the Format menu lists
+ * (its id, its words and the port's rule it prints by), and the parameters a table declares for a column, which say
+ * what a parametric rule may use (a currency, a unit, labels, a pattern, a zone). Decision
+ * thirteen-types-every-format-and-metric: every format the port has that applies to a type is choosable for a column.
+ *
+ * @packageDocumentation
+ */
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { Affix, DurationInputUnit, PropertyOrConstant, ValueFormat } from "../core/ValueFormat/index.ts"
+import { $I } from "../internal/identity.ts"
+
+/**
+ * The id of one format choice of a column: "Number.Scale.Thousands", "Date.DateFormatDate". A view keeps only the id;
+ * the rule is looked up in the column's catalogue when drawing, so a view never holds a rule its column does not offer.
+ *
+ * @category identifiers
+ */
+export const FormatChoiceId = S.NonEmptyString.pipe(
+  S.brand("FormatChoiceId"),
+  $I.annotate("FormatChoiceId", { description: "The id of one format choice of a column." })
+)
+
+/**
+ * Runtime type of {@link FormatChoiceId}.
+ *
+ * @category identifiers
+ */
+export type FormatChoiceId = typeof FormatChoiceId.Type
+
+/**
+ * Companion namespace for {@link FormatChoiceId}.
+ *
+ * @category type-level
+ */
+export declare namespace FormatChoiceId {
+  /**
+   * Encoded form of {@link FormatChoiceId}.
+   *
+   * @category type-level
+   */
+  export type Encoded = typeof FormatChoiceId.Encoded
+}
+
+/**
+ * The two words a yes or no is printed as.
+ *
+ * @category models
+ */
+export class FlagWords extends S.Opaque<FlagWords, { readonly brand: unique symbol }>()(
+  S.Struct({
+    valueIfTrue: S.String.annotateKey({ description: "Text printed for true." }),
+    valueIfFalse: S.String.annotateKey({ description: "Text printed for false." })
+  }).pipe($I.annotate("FlagWords", { description: "The two words a yes or no is printed as." }))
+) {}
+
+/**
+ * Companion namespace for {@link FlagWords}.
+ *
+ * @category type-level
+ */
+export declare namespace FlagWords {
+  /**
+   * Encoded form of {@link FlagWords}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly valueIfTrue: string
+    readonly valueIfFalse: string
+  }
+}
+
+/**
+ * What a table declares a column's parametric rules may use. A rule whose parameter is not declared is not offered:
+ * nothing a person types can make a unit or a currency the data does not hold (PF2).
+ *
+ * @category models
+ */
+export class FormatParameters extends S.Opaque<FormatParameters, { readonly brand: unique symbol }>()(
+  S.Struct({
+    currency: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The currency code a currency rule prints in, or the sibling naming it." })
+    ),
+    unit: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The unit a custom unit rule prints after the number, or the sibling naming it." })
+    ),
+    standardUnit: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The measurement unit Intl prints, or the sibling naming it." })
+    ),
+    affix: S.OptionFromOptionalKey(Affix).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The text printed before and after the number." })
+    ),
+    labels: S.OptionFromOptionalKey(S.Record(S.String, S.String)).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "A label for each whole number, keyed by its digits." })
+    ),
+    duration: S.OptionFromOptionalKey(DurationInputUnit).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The unit a number counts time in, when it is a duration." })
+    ),
+    flagWords: S.OptionFromOptionalKey(FlagWords).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The two words a yes or no may be printed as besides Yes and No." })
+    ),
+    patterns: S.Array(S.NonEmptyString).pipe(
+      S.withConstructorDefault(Effect.succeed([])),
+      S.annotateKey({ description: "The date patterns offered, each written as the port's pattern." })
+    ),
+    zone: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The fixed time zone an instant may be printed in, or the sibling naming it." })
+    )
+  }).pipe(
+    $I.annotate("FormatParameters", { description: "What a table declares a column's parametric rules may use." })
+  )
+) {}
+
+/**
+ * Companion namespace for {@link FormatParameters}.
+ *
+ * @category type-level
+ */
+export declare namespace FormatParameters {
+  /**
+   * Encoded form of {@link FormatParameters}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly currency?: PropertyOrConstant.Encoded
+    readonly unit?: PropertyOrConstant.Encoded
+    readonly standardUnit?: PropertyOrConstant.Encoded
+    readonly affix?: Affix.Encoded
+    readonly labels?: { readonly [key: string]: string }
+    readonly duration?: DurationInputUnit.Encoded
+    readonly flagWords?: FlagWords.Encoded
+    readonly patterns: ReadonlyArray<string>
+    readonly zone?: PropertyOrConstant.Encoded
+  }
+}
+
+/**
+ * One choice of a column's Format menu: its id, its words, and the port's rule it prints by.
+ *
+ * @category models
+ */
+export class FormatChoice extends S.Opaque<FormatChoice, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: FormatChoiceId.annotateKey({ description: "The id the view keeps and the address writes." }),
+    words: S.NonEmptyString.annotateKey({ description: "The choice as the menu says it." }),
+    rule: ValueFormat.annotateKey({ description: "The rule the column is drawn by when this choice is chosen." })
+  }).pipe($I.annotate("FormatChoice", { description: "One choice of a column's Format menu." }))
+) {}
+
+/**
+ * Companion namespace for {@link FormatChoice}.
+ *
+ * @category type-level
+ */
+export declare namespace FormatChoice {
+  /**
+   * Encoded form of {@link FormatChoice}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly words: string
+    readonly rule: ValueFormat.Encoded
+  }
+}

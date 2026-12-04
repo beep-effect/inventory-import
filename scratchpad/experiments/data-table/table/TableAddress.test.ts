@@ -16,7 +16,9 @@ import type { OneValueOperator, SeveralValueOperator } from "./Condition.ts"
 import { Condition as ConditionSchema } from "./Condition.ts"
 import { toFilter } from "./QueryEdit.rules.ts"
 import type { AddressEntry } from "./TableAddress.ts"
-import { readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
+import { FormatChoiceId } from "./FormatChoice.ts"
+import { columnFormats } from "./FormatChoice.rules.ts"
+import { ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { hideColumn, initialView } from "./TableView.rules.ts"
 import { ColumnView, TableView } from "./TableView.ts"
@@ -239,7 +241,14 @@ describe("a table's query in the address", () => {
 
 describe("a table's view in the address", () => {
   const base = initialView(itemsLayout, 1440 - 255, 74)
-  const options = { prefix: "", base }
+  const formats = columnFormats(columns)
+  const options = { prefix: "", base, formats }
+  const choose = (view: TableView, property: string, id: O.Option<string>) =>
+    TableView.make({
+      columns: A.map(view.columns, (column) =>
+        column.property === property ? ColumnView.make({ ...column, format: O.map(id, FormatChoiceId.make) }) : column
+      )
+    })
 
   it("writes nothing for the view the table opened with, and the hidden and held columns when they differ", () => {
     const hidden = hideColumn(base, name("sku"))
@@ -262,10 +271,54 @@ describe("a table's view in the address", () => {
     expect(read.refused).toEqual(['hide: no column "nope"', 'pin: "name.middle"'])
   })
 
+  it("writes a chosen format as its column and id, reads it back, and writes no key once it is cleared", () => {
+    const thousands = choose(base, "quantityOnHand", O.some("Number.Scale.Thousands"))
+    const dated = choose(thousands, "firstReceivedOn", O.some("Date.DateFormatDate"))
+    expect(writeView(dated, options)).toEqual([
+      ["format", "quantityOnHand.Number.Scale.Thousands,firstReceivedOn.Date.DateFormatDate"]
+    ])
+    expect(readView(writeView(dated, options), options)).toEqual({ value: dated, refused: [] })
+    const cleared = choose(dated, "quantityOnHand", O.none())
+    const address: ReadonlyArray<AddressEntry> = [["q", "x"], ...writeView(dated, options)]
+    const once = replaceOwned(address, ownsViewKey(""), writeView(cleared, options))
+    expect(once).toEqual([["q", "x"], ["format", "firstReceivedOn.Date.DateFormatDate"]])
+    const twice = replaceOwned(once, ownsViewKey(""), writeView(choose(cleared, "firstReceivedOn", O.none()), options))
+    expect(twice).toEqual([["q", "x"]])
+    expect(readView(twice, options).value).toEqual(base)
+  })
+
+  it("refuses a format of no column, or one its column does not offer, and reads the rest", () => {
+    const read = readView(
+      [["format", "nope.Number.Standard,sku.Number.Standard,quantityOnHand.Number.Bogus,unitCost.Number.Currency"]],
+      options
+    )
+    expect(read.refused).toEqual([
+      'format: no column "nope"',
+      'format: "sku.Number.Standard" is not a format of sku',
+      'format: "quantityOnHand.Number.Bogus" is not a format of quantityOnHand'
+    ])
+    expect(read.value).toEqual(choose(base, "unitCost", O.some("Number.Currency")))
+  })
+
+  it("reads a link written before formats as it read then", () => {
+    const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["pin", "name.start"]]
+    expect(readView(old, options)).toEqual(readView(old, { prefix: "", base }))
+  })
+
   it.effect("reads back every view it wrote", () =>
     Effect.gen(function* () {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
-      const changes = Arbitrary.schema(S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None"])]).pipe(S.Array))
+      const changes = Arbitrary.schema(
+        S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None", "Format0", "Format1", "Format5", "Default"])]).pipe(
+          S.Array
+        )
+      )
+      // The column's k-th choice, if its catalogue has one.
+      const nth = (property: string, k: number) =>
+        O.flatMap(
+          A.findFirst(formats, (column) => column.property === property),
+          (column) => A.get(column.choices, k)
+        )
       const views = Arbitrary.map(changes, (list) =>
         TableView.make({
           columns: A.map(base.columns, (column, index) =>
@@ -276,7 +329,13 @@ describe("a table's view in the address", () => {
                 ColumnView.make({
                   ...now,
                   hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
-                  pin: change === "Start" || change === "End" || change === "None" ? change : now.pin
+                  pin: change === "Start" || change === "End" || change === "None" ? change : now.pin,
+                  format:
+                    change === "Default"
+                      ? O.none()
+                      : change === "Format0" || change === "Format1" || change === "Format5"
+                        ? O.orElse(nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5), () => now.format)
+                        : now.format
                 })
             )
           )

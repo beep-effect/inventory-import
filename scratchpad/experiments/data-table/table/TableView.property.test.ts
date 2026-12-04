@@ -3,6 +3,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { FormatChoiceId } from "./FormatChoice.ts"
 import { ColumnLayout, ColumnPin, ColumnView, ColumnWidth, TableView } from "./TableView.ts"
 
 describe("a table's view as a schema", () => {
@@ -11,7 +12,8 @@ describe("a table's view as a schema", () => {
     ["ColumnWidth", ColumnWidth],
     ["ColumnView", ColumnView],
     ["TableView", TableView],
-    ["ColumnLayout", ColumnLayout]
+    ["ColumnLayout", ColumnLayout],
+    ["FormatChoiceId", FormatChoiceId]
   ] as const)("%s generates only valid values", (_name, schema) => {
     new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 50 })
   })
@@ -28,5 +30,20 @@ describe("a table's view as a schema", () => {
       Result.isFailure(decode({ columns: [] })),
       Result.isSuccess(decode({ columns: [{ property: "name" }, { property: "sku", width: 120, pin: "Start" }] }))
     ]).toEqual([true, true, true, true])
+  })
+
+  it("keeps a column's chosen format by its id, and none when not said", () => {
+    const decode = S.decodeUnknownResult(TableView)
+    const encode = S.encodeUnknownResult(TableView)
+    const chosen = decode({ columns: [{ property: "quantityOnHand", format: "Number.Scale.Thousands" }, { property: "sku" }] })
+    expect(Result.flatMap(chosen, encode)).toEqual(
+      Result.succeed({
+        columns: [
+          { property: "quantityOnHand", hidden: false, pin: "None", format: "Number.Scale.Thousands" },
+          { property: "sku", hidden: false, pin: "None" }
+        ]
+      })
+    )
+    expect(Result.isFailure(decode({ columns: [{ property: "sku", format: "" }] }))).toBe(true)
   })
 })

@@ -12,6 +12,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { $I } from "../internal/identity.ts"
+import { FormatChoiceId } from "./FormatChoice.ts"
 
 /**
  * Where a column is held when the table scrolls sideways: at the start, at the end, or nowhere.
@@ -67,8 +68,9 @@ export const ColumnWidth = S.Int.check(
 export type ColumnWidth = typeof ColumnWidth.Type
 
 /**
- * One column as the person sees it: hidden or shown, pinned or not, and its width (none: the column takes the room
- * the others leave, as a held list's column with no width does today).
+ * One column as the person sees it: hidden or shown, pinned or not, its width (none: the column takes the room
+ * the others leave, as a held list's column with no width does today), and the format chosen for it (none: Default,
+ * the column's own drawing).
  *
  * @category models
  */
@@ -87,6 +89,10 @@ export class ColumnView extends S.Opaque<ColumnView, { readonly brand: unique sy
     ),
     width: S.OptionFromOptionalKey(ColumnWidth).pipe(
       S.annotateKey({ description: "The column's width; none takes the room the others leave." }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    format: S.OptionFromOptionalKey(FormatChoiceId).pipe(
+      S.annotateKey({ description: "The format chosen for the column, by its id; none draws it as it opened." }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("ColumnView", { description: "One column as the person sees it." }))
@@ -108,6 +114,7 @@ export declare namespace ColumnView {
     readonly hidden?: boolean
     readonly pin?: ColumnPin.Encoded
     readonly width?: number
+    readonly format?: string
   }
 }
 

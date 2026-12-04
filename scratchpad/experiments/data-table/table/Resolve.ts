@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 
 import * as React from "react"
 
@@ -23,9 +24,10 @@ import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { PropertyType } from "../core/Property/Property.model.ts"
 import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
+import type { FormatChoice, FormatParameters } from "./FormatChoice.ts"
+import { drawFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.ts"
 import type { CellProps, Component, Kit } from "./Kit.ts"
 import { Drawn } from "./Kit.ts"
-import { drawFormatted, readerSettings, rowContext } from "./Formatted.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
@@ -105,6 +107,8 @@ export interface Override<Row, A> {
    * a format, never both (`TableProblem.CellAndFormat`).
    */
   readonly format?: ValueFormat
+  /** What the column's parametric format choices may use: a currency, a unit, labels, a pattern, a zone (PF2). */
+  readonly formats?: FormatParameters
   readonly without?: Removals
 }
 
@@ -152,6 +156,13 @@ export interface ResolvedColumn<Row> {
    * column's type are said as `draw` says them; the rule's refusal is `Refused`.
    */
   readonly drawAs: (row: Row, rule: ValueFormat) => Drawn
+  /** The row's value printed by a rule, for the Format menu's preview: none when blank, not its own, or refused. */
+  readonly previewAs: (row: Row, rule: ValueFormat) => O.Option<string>
+  /**
+   * The column's format choices, its catalogue, which the Format menu lists and an address's choice is read against;
+   * set by the table, which knows the column's siblings.
+   */
+  readonly formats: ReadonlyArray<FormatChoice>
   readonly filters: ReadonlyArray<FilterInput>
   readonly metrics: ReadonlyArray<PropertyMetricKind>
   readonly groupings: ReadonlyArray<GroupByKind>
@@ -268,6 +279,11 @@ export const resolveReader: {
         ? drawFormatted({ tag, value }, rule, rowContext(row, readerSettings()))
         : Drawn.Mismatch({ expected: tag })
     )
+  const previewAs = (row: Row, rule: ValueFormat): O.Option<string> =>
+    O.flatMap(
+      O.filter(reader.get(row), (value) => !isBlank(O.some(value)) && isOwn(value)),
+      (value) => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings())))
+    )
   const draw = (row: Row): Drawn =>
     cell !== undefined
       ? present(row, (value) =>
@@ -293,6 +309,8 @@ export const resolveReader: {
     draw,
     format,
     drawAs,
+    previewAs,
+    formats: [],
     filters: removing(lower.filters, override.without?.filters),
     metrics: removing(lower.metrics, override.without?.metrics),
     groupings: removing(lower.groupings, override.without?.groupings),

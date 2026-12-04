@@ -19,7 +19,7 @@ import * as React from "react"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { Day } from "../core/Value/Value.model.ts"
 import type { FormatContext, ValueFormat } from "../core/ValueFormat/index.ts"
-import { FormatInput, formatValue } from "../core/ValueFormat/index.ts"
+import { FormatInput, FormatRefused, formatValue } from "../core/ValueFormat/index.ts"
 import { shortestFloat } from "../primitives/CellFormat.rules.ts"
 import { Drawn } from "./Kit.ts"
 
@@ -127,6 +127,24 @@ export interface TypedValue {
 }
 
 /**
+ * Prints a present value of the column's own type through a rule: the text, or why it cannot (a value no rule of its
+ * kind prints is `NotItsValue`).
+ *
+ * @category formatting
+ */
+export const printFormatted: {
+  (rule: ValueFormat, context: FormatContext): (cell: TypedValue) => Result.Result<string, FormatRefused>
+  (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused>
+} = dual(
+  3,
+  (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused> =>
+    O.match(formatInputOf(cell.tag, cell.value), {
+      onNone: () => Result.fail(FormatRefused.make({ reason: "NotItsValue", text: `${cell.value}` })),
+      onSome: (input) => formatValue(input, rule, context)
+    })
+)
+
+/**
  * Draws a present value of the column's own type through a rule: the printed text, or `Refused` with why and the
  * value as written.
  *
@@ -138,12 +156,8 @@ export const drawFormatted: {
 } = dual(
   3,
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn =>
-    O.match(formatInputOf(cell.tag, cell.value), {
-      onNone: () => Drawn.Refused({ reason: "NotItsValue", text: `${cell.value}` }),
-      onSome: (input) =>
-        Result.match(formatValue(input, rule, context), {
-          onFailure: (refusal) => Drawn.Refused({ reason: refusal.reason, text: refusal.text }),
-          onSuccess: (text) => Drawn.Shown({ element: React.createElement(Printed, { text }) })
-        })
+    Result.match(printFormatted(cell, rule, context), {
+      onFailure: (refusal) => Drawn.Refused({ reason: refusal.reason, text: refusal.text }),
+      onSuccess: (text) => Drawn.Shown({ element: React.createElement(Printed, { text }) })
     })
 )

@@ -15,7 +15,7 @@ import { location } from "@inventory/ui/Route.atoms"
 import { addressNow, navigate } from "@inventory/ui/Route.browser"
 
 import type { AddressEntry } from "./TableAddress.ts"
-import type { AddressRead, QueryAddressOptions } from "./TableAddress.rules.ts"
+import type { AddressRead, ColumnFormats, QueryAddressOptions } from "./TableAddress.rules.ts"
 import { ownsQueryKey, ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView } from "./TableAddress.rules.ts"
 import { TableKeep } from "./TableAddress.ts"
 import { TableQuery } from "./TableQuery.ts"
@@ -87,14 +87,15 @@ export const keptQuery: {
 
 /**
  * The atoms of one table's view over the view it opens with (`base`, read once): `view`, kept where `keep` says, and
- * `refused`, what the address held that could not be read.
+ * `refused`, what the address held that could not be read. `formats` is each column's catalogue, by id, which an
+ * address's `format` is read against.
  *
  * @category constructors
  */
 export const keptView: {
-  (base: Atom.Atom<TableView>): (keep: Atom.Atom<TableKeep>) => KeptView
-  (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>): KeptView
-} = dual(2, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>): KeptView => {
+  (base: Atom.Atom<TableView>, formats: ReadonlyArray<ColumnFormats>): (keep: Atom.Atom<TableKeep>) => KeptView
+  (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, formats: ReadonlyArray<ColumnFormats>): KeptView
+} = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, formats: ReadonlyArray<ColumnFormats>): KeptView => {
   const local = Atom.writable(
     (get): TableView => get.once(base),
     (ctx, next: TableView) => ctx.setSelf(next)
@@ -102,7 +103,7 @@ export const keptView: {
   const read = Atom.make(
     (get): AddressRead<TableView> =>
       TableKeep.match(get(keep), {
-        Address: ({ prefix }) => readView(entriesOf(get(location).params), { prefix, base: get.once(base) }),
+        Address: ({ prefix }) => readView(entriesOf(get(location).params), { prefix, base: get.once(base), formats }),
         Local: () => ({ value: get(local), refused: [] })
       })
   )
@@ -111,7 +112,7 @@ export const keptView: {
     (ctx, next: TableView) =>
       TableKeep.match(ctx.get(keep), {
         Address: ({ prefix }) =>
-          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base) })),
+          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base), formats })),
         Local: () => ctx.set(local, next)
       })
   )

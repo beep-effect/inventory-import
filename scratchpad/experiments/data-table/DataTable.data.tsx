@@ -28,6 +28,7 @@ import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import { readByDerived } from "./table/Derived.ts"
+import { FormatParameters } from "./table/FormatChoice.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
@@ -75,10 +76,17 @@ export const itemsMetadata = Result.map(
  *
  * @category formatting
  */
+const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
+
 export const inUom: ValueFormat = ValueFormat.cases.Number.make({
-  format: NumberFormat.cases.CustomUnit.make({
-    unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
-  })
+  format: NumberFormat.cases.CustomUnit.make({ unit: uomText })
+})
+
+// What the items' parametric formats may use: a quantity's unit is its row's UoM; a unit cost is in US dollars, as
+// today's money cell writes it.
+const inItsUnit = FormatParameters.make({ unit: O.some(uomText) })
+const inDollars = FormatParameters.make({
+  currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" }))
 })
 
 export const itemsTable = Result.map(itemsMetadata, (metadata) =>
@@ -108,9 +116,9 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
       words: (value) => categoryWords[value]
     })
     .column("uom", { label: labels.uom })
-    .column("unitCost", { label: labels.unitCost })
-    .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom })
-    .column("reorderPoint", { label: labels.reorderPoint, format: inUom })
+    .column("unitCost", { label: labels.unitCost, formats: inDollars })
+    .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom, formats: inItsUnit })
+    .column("reorderPoint", { label: labels.reorderPoint, format: inUom, formats: inItsUnit })
     .column("isActive", { label: labels.isActive })
     .column("lotTracked", { label: labels.lotTracked })
     .column("tags", {

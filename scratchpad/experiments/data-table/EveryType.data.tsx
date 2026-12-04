@@ -15,8 +15,10 @@ import * as S from "effect/Schema"
 import { itemsAround } from "./DataTable.data.tsx"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Day } from "./core/Value/Value.model.ts"
+import { Affix, PropertyOrConstant } from "./core/ValueFormat/index.ts"
 import { $I } from "./internal/identity.ts"
 import { floorKit } from "./kit/ExperimentKit.data.ts"
+import { FlagWords, FormatParameters } from "./table/FormatChoice.ts"
 import { Kit } from "./table/Kit.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
@@ -172,6 +174,22 @@ export const everyTypeMetadata = Metadata.fromSchema(EveryTypeRow, everyTypeKit.
   titleProperty: "name"
 })
 
+const constant = (value: string) => O.some(PropertyOrConstant.cases.Constant.make({ value }))
+
+// Each parametric rule declared on one column, so every rule the port has for a type is reachable from some column:
+// a yes or no's words, labels, an affix, a custom and a standard unit, a currency, a duration, a pattern and a zone.
+const everyTypeFormats = {
+  flag: FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue: "On", valueIfFalse: "Off" })) }),
+  byte: FormatParameters.make({ labels: O.some({ "-128": "Lowest", "0": "Zero", "127": "Highest", "-91": "Low" }) }),
+  short: FormatParameters.make({ affix: O.some(Affix.make({ prefix: constant("#") })) }),
+  integer: FormatParameters.make({ unit: constant("pcs") }),
+  long: FormatParameters.make({ duration: O.some("Milliseconds") }),
+  double: FormatParameters.make({ standardUnit: constant("kilogram") }),
+  decimal: FormatParameters.make({ currency: constant("EUR") }),
+  day: FormatParameters.make({ patterns: ["dd/MM/yyyy"] }),
+  instant: FormatParameters.make({ patterns: ["yyyy-MM-dd HH:mm"], zone: constant("Asia/Tokyo") })
+}
+
 /**
  * The table: every field but the key, each headed by its data type.
  *
@@ -195,16 +213,16 @@ export const everyTypeTable = Result.map(everyTypeMetadata, (metadata) =>
       "size"
     )
     .column("name", { label: "String" })
-    .column("flag", { label: "Boolean" })
-    .column("byte", { label: "Byte" })
-    .column("short", { label: "Short" })
-    .column("integer", { label: "Integer" })
-    .column("long", { label: "Long" })
+    .column("flag", { label: "Boolean", formats: everyTypeFormats.flag })
+    .column("byte", { label: "Byte", formats: everyTypeFormats.byte })
+    .column("short", { label: "Short", formats: everyTypeFormats.short })
+    .column("integer", { label: "Integer", formats: everyTypeFormats.integer })
+    .column("long", { label: "Long", formats: everyTypeFormats.long })
     .column("float", { label: "Float" })
-    .column("double", { label: "Double" })
-    .column("decimal", { label: "Decimal" })
-    .column("day", { label: "Date" })
-    .column("instant", { label: "Timestamp" })
+    .column("double", { label: "Double", formats: everyTypeFormats.double })
+    .column("decimal", { label: "Decimal", formats: everyTypeFormats.decimal })
+    .column("day", { label: "Date", formats: everyTypeFormats.day })
+    .column("instant", { label: "Timestamp", formats: everyTypeFormats.instant })
     .column("tags", { label: "Array" })
     .column("size", { label: "Struct" })
 )
