@@ -558,12 +558,19 @@ describe("the check recorder", () => {
           const path = yield* Config.String("PATH")
           vi.stubEnv("PATH", `${bin}:${path}`)
           // Each command as the CLI runs it, with turbo's flags after `--`, as `bun run test -- --filter=@x/a` gives them.
-          for (const command of [checkTestsCommand, checkLintCommand, checkBuildCommand]) {
-            yield* Command.runWith(command, { version: "0.0.0" })(["--", "--filter=@x/a"]).pipe(
-              Effect.provideService(CheckRecorder, recorder),
-              withEnvironment({})
-            )
-          }
+          const given = ["--", "--filter=@x/a"]
+          yield* Command.runWith(checkTestsCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnvironment({})
+          )
+          yield* Command.runWith(checkLintCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnvironment({})
+          )
+          yield* Command.runWith(checkBuildCommand, { version: "0.0.0" })(given).pipe(
+            Effect.provideService(CheckRecorder, recorder),
+            withEnvironment({})
+          )
           const written = yield* fs.readFileString(repo.join(repo.root, "words.txt"))
           const words = Str.split("\n")(Str.trim(written))
           expect(words).toHaveLength(3)

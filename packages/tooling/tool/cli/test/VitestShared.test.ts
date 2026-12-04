@@ -82,8 +82,9 @@ layer(here)("on this repository", (it) => {
     "every workspace's Vitest config takes the shared limits, or merges a base that does",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
+      const workspaces = yield* repo.workspaces
       const configs = yield* Effect.forEach(
-        yield* repo.workspaces,
+        workspaces,
         (workspace) =>
           repo.entries(workspace.dir).pipe(
             Effect.map((entries) =>
