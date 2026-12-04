@@ -41,7 +41,9 @@ export const trialPostgres = Effect.gen(function* () {
     }),
     (pool) =>
       Effect.promise(() => pool.end()).pipe(
-        Effect.andThen(() => Effect.forEach(clientClosures, (closed) => closed.await, { discard: true }))
+        Effect.andThen(() =>
+          Effect.forEach(clientClosures, (closed) => closed.await, { concurrency: 1, discard: true })
+        )
       )
   )
 })
