@@ -1,0 +1,364 @@
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
+import { assert, expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpClient from "effect/http/HttpClient"
+
+import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
+import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
+import { drizzle } from "drizzle-orm/node-postgres"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { D1, D1Binding } from "@beep/d1/D1"
+
+import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-host/Host"
+import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { signIn } from "@inventory/access-host/SignIn"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { memberPathOf } from "@inventory/model-app/HostedModel"
+import { authDatabaseOver } from "@inventory/model-app/SignIn"
+
+import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
+import { makeApp, toServe } from "../../src/server/App.layer.ts"
+import {
+  ModelsInMemory,
+  SeededAccounts,
+  TestDatabase,
+  noNetwork,
+  settingsLayer,
+  testOrigin,
+  testSettings
+} from "./support/app.ts"
+import {
+  applyDirectoryRole,
+  directoryLink,
+  directoryRecords,
+  linkedDirectory,
+  trialDirectory
+} from "./support/scim/handoff.ts"
+import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
+import { modelTransport } from "./support/scim/model.ts"
+import { trialOptions } from "./support/scim/options.ts"
+import { trialPostgres } from "./support/scim/postgres.ts"
+import * as schema from "./support/scim/schema.ts"
+import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
+
+layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the two-store upgrade", (it) => {
+  it.effect(
+    "retains the existing cookie, stable actors and product history on a second migration",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError,
+      D1Binding | FileSystem.FileSystem | Scope.Scope
+    > {
+      const source = yield* D1Binding
+      const pool = yield* trialPostgres
+      const [empty, declared] = yield* Effect.all(
+        [
+          Effect.promise(() => generateDrizzleJson({})),
+          Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink }))
+        ],
+        { concurrency: 2 }
+      )
+      const ddl = yield* Effect.promise(() => generateMigration(empty, declared))
+      yield* Effect.promise(() => pool.query(A.join(ddl, "\n")))
+      const shared = {
+        access: AccessLive,
+        database: D1.layer({ db: source }),
+        identity: SessionIdentityLive,
+        sessions: SessionLookupLive,
+        models: ModelsInMemory,
+        production: false,
+        docs: false,
+        http: noNetwork,
+        limit: AddressLimit.open
+      }
+      const settings = settingsLayer({ ...testSettings, BETTER_AUTH_URL: testOrigin, PWNED_PASSWORD_CHECK: "false" })
+      const oldSite = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          toServe(
+            makeApp({
+              ...shared,
+              auth: signIn({ database: source, production: false, backgroundTasks: O.none(), rateLimit: false })
+            }).pipe(Layer.provide(settings))
+          )
+        ),
+        (site) => site.dispose
+      )
+      const signInDana = Effect.gen(function* () {
+        const signed = yield* oldSite.serve(
+          new Request(testOrigin + "/api/auth/sign-in/email", {
+            method: "POST",
+            headers: { "content-type": "application/json", origin: testOrigin, "sec-fetch-site": "same-origin" },
+            body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+              email: "dana@example-works.test",
+              password: testAccountPassword
+            })
+          })
+        )
+        expect(signed.status).toBe(200)
+        return A.join(
+          A.map(signed.headers.getSetCookie(), (line) => A.headNonEmpty(Str.split(line, ";"))),
+          "; "
+        )
+      })
+      const cookie = yield* signInDana
+      const northlineCookie = yield* signInDana
+      const switched = yield* oldSite.serve(
+        new Request(testOrigin + "/api/auth/organization/set-active", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: testOrigin,
+            "sec-fetch-site": "same-origin",
+            cookie: northlineCookie
+          },
+          body: '{"organizationId":"org_northline"}'
+        })
+      )
+      expect(switched.status).toBe(200)
+      const get = (route: string) => new Request(testOrigin + route, { headers: { cookie } })
+      const before = yield* oldSite.serve(get("/api/v1/identity/me"))
+      expect(before.status).toBe(200)
+      const oldActor = yield* Effect.promise(() => before.json())
+      expect(oldActor).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
+
+      yield* seedLegacyCatalog(source)
+      const readHistory = (http: HttpClient.HttpClient) =>
+        CatalogMemberApi.clientHttp("http://model" + memberPathOf("catalog") + "/mem_dana").pipe(
+          Effect.provideService(HttpClient.HttpClient, http),
+          Effect.flatMap((client) =>
+            client.MySteps(
+              { importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63") },
+              { headers: { cookie }, atLeast: [] }
+            )
+          ),
+          Effect.result
+        )
+      const oldTransport = yield* modelTransport({
+        database: shared.database,
+        settings,
+        auth: authDatabaseOver(Effect.succeed(source)),
+        directory: MemberDirectoryD1
+      })
+      const originalModel = yield* readHistory(oldTransport)
+      const originalPage = yield* Effect.fromResult(originalModel).pipe(Effect.orDie)
+      expect(originalPage.entries).toMatchObject([{ label: "Keep brackets", change: 3 }])
+      const readPages = (site: typeof oldSite) =>
+        Effect.forEach(
+          ["/api/v1/people", "/api/v1/identity/session", "/api/v1/imports/open", "/api/v1/activity"],
+          (path) =>
+            site.serve(get(path)).pipe(
+              Effect.flatMap((response) => {
+                expect(response.status, path).toBe(200)
+                return Effect.promise(() => response.json())
+              })
+            ),
+          { concurrency: 1 }
+        )
+      const legacyPages = yield* readPages(oldSite)
+      const history = yield* productRows(source)
+      expect(A.map(history, (rows) => rows.length)).toEqual([8, 2, 1, 1, 1, 1, 1, 1])
+      const first = yield* upgradeTrialAccounts(pool)
+      expect(first).toEqual({ users: 5, accounts: 5, sessions: 2 })
+      const repeat = yield* upgradeTrialAccounts(pool)
+      expect(repeat).toEqual({ users: 0, accounts: 0, sessions: 0 })
+
+      const db = drizzle({ client: pool, relations: schema.authRelations })
+      const adapterOptions = {
+        provider: "pg",
+        transaction: true,
+        camelCase: true,
+        schema: { ...schema, directoryLink }
+      } as const
+      const adapter = drizzleAdapter(db, adapterOptions)
+      const guarded = trialDirectory(pool)
+      const credential = SecureRandom.uuidV4Unsafe()
+      yield* Effect.promise(() =>
+        db.insert(directoryLink).values({
+          id: "prairie-staff-1",
+          connectionId: "prairie-directory",
+          organizationId: "org_prairie",
+          externalId: "employee-1",
+          userId: "usr_dana",
+          memberId: "mem_dana",
+          actorId: "mem_directory",
+          desiredRole: "admin",
+          revision: 0,
+          applied: 0
+        })
+      )
+      const secret = Redacted.make(testSettings.BETTER_AUTH_SECRET)
+      const newAuth = BetterAuth.layer(
+        BetterAuthSettings.make({ secret: O.some(secret), publicUrl: O.some(new URL(testOrigin)), production: false }),
+        (resolved) => {
+          const site = trialOptions({
+            database: adapter,
+            secret: resolved.secret,
+            baseURL: resolved.baseURL,
+            directory: {
+              ...linkedDirectory,
+              connections: [
+                {
+                  id: "prairie-directory",
+                  provisioningDomainId: "org_prairie",
+                  credentials: [{ type: "bearer", id: "primary", token: credential }]
+                }
+              ]
+            }
+          })
+          return { ...site, plugins: [...site.plugins, directoryRecords] }
+        }
+      )
+      const newSite = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          toServe(
+            makeApp({
+              ...shared,
+              access: (build) => accessServices(build).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))),
+              auth: newAuth
+            }).pipe(Layer.provide(settings))
+          )
+        ),
+        (site) => site.dispose
+      )
+      const after = yield* newSite.serve(get("/api/v1/identity/me"))
+      expect(after.status).toBe(200)
+      const actor = yield* Effect.promise(() => after.json())
+      expect(actor).toEqual(oldActor)
+      const restoredPages = yield* readPages(newSite)
+      expect(restoredPages).toEqual(legacyPages)
+      const afterUpgrade = yield* productRows(source)
+      expect(afterUpgrade).toEqual(history)
+
+      const newTransport = yield* modelTransport({
+        database: shared.database,
+        settings,
+        auth: Drizzle(db, adapterOptions),
+        directory: guarded
+      })
+      const modelRead = readHistory(newTransport)
+      const initialModel = yield* modelRead
+      expect(initialModel).toEqual(originalModel)
+      const send = Effect.fnUntraced(function* (input: {
+        readonly kind: string
+        readonly resource: unknown
+      }): Effect.fn.Return<Response, S.SchemaError> {
+        const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(input.resource)
+        return yield* newSite.serve(
+          new Request(testOrigin + "/api/auth/scim/v2/" + input.kind, {
+            method: "POST",
+            headers: { "content-type": "application/scim+json", authorization: "Bearer " + credential },
+            body
+          })
+        )
+      })
+      const unbound = yield* send({
+        kind: "Users",
+        resource: {
+          schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
+          externalId: "unbound-employee",
+          userName: "dana@example-works.test",
+          emails: [{ value: "dana@example-works.test", primary: true }]
+        }
+      })
+      expect(unbound.status).toBe(403)
+      const person = yield* send({
+        kind: "Users",
+        resource: {
+          schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
+          externalId: "employee-1",
+          userName: "directory-user@example.test",
+          emails: [{ value: "directory-user@example.test", primary: true }]
+        }
+      })
+      expect(person.status).toBe(201)
+      const identity = yield* Effect.promise(() => db.select().from(schema.scimUser))
+      expect(identity).toMatchObject([{ userId: "usr_dana", provisioningDomainId: "org_prairie" }])
+      const [linked] = identity
+      assert.isDefined(linked)
+      const assignment = yield* send({
+        kind: "Groups",
+        resource: {
+          schemas: ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+          externalId: "inventory-viewers",
+          displayName: "Inventory viewers",
+          members: [{ value: linked.id }]
+        }
+      })
+      expect(assignment.status).toBe(201)
+      const pending = yield* newSite.serve(get("/api/v1/identity/me"))
+      expect(pending.status).toBe(401)
+      const northline = yield* newSite.serve(
+        new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: northlineCookie } })
+      )
+      expect(northline.status).toBe(200)
+      const otherActor = yield* Effect.promise(() => northline.json())
+      expect(otherActor).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+      expect((yield* newSite.serve(get("/api/v1/imports/open"))).status).toBe(401)
+      const watermark = () =>
+        Effect.promise(() =>
+          pool.query<{ readonly revision: number; readonly applied: number }>(
+            'SELECT revision, applied FROM "directoryLink" WHERE id=$1',
+            ["prairie-staff-1"]
+          )
+        )
+      const waiting = yield* watermark()
+      const [intent] = waiting.rows
+      assert.isDefined(intent)
+      expect(intent.revision).toBeGreaterThan(intent.applied)
+      const oldRole = yield* Effect.promise(() =>
+        source.prepare("SELECT role FROM member WHERE id='mem_dana'").first<string>("role")
+      )
+      expect(oldRole).toBe("admin")
+      const blocked = yield* modelRead
+      expect(Result.isFailure(blocked) && S.is(NotSignedIn)(blocked.failure)).toBe(true)
+      const authority = yield* Layer.build(
+        Layer.merge(AccessAdaptersD1.pipe(Layer.provide(shared.database)), SecureRandom.layerWebCrypto)
+      )
+      const reconcile = applyDirectoryRole({ pool, bindingId: "prairie-staff-1" }).pipe(
+        Effect.provideContext(authority),
+        Effect.orDie
+      )
+      yield* reconcile
+      yield* reconcile
+      const complete = yield* watermark()
+      expect(complete.rows).toEqual([{ revision: intent.revision, applied: intent.revision }])
+      const resumed = yield* newSite.serve(get("/api/v1/identity/me"))
+      expect(resumed.status).toBe(200)
+      const changed = yield* Effect.promise(() => resumed.json())
+      expect(changed).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "viewer" })
+      const modelAfter = yield* modelRead
+      expect(modelAfter).toEqual(initialModel)
+      // A rerun of the offline copy cannot restore a session ended on the new store.
+      yield* Effect.promise(() => pool.query('DELETE FROM session WHERE "activeOrganizationId"=$1', ["org_northline"]))
+      const third = yield* upgradeTrialAccounts(pool)
+      expect(third).toEqual({ users: 0, accounts: 0, sessions: 0 })
+      const ended = yield* newSite.serve(
+        new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: northlineCookie } })
+      )
+      expect(ended.status).toBe(401)
+      const audit = yield* Effect.promise(() =>
+        source.prepare("SELECT actorId,actorName FROM activity WHERE action='RoleChanged'").all()
+      )
+      expect(audit.results).toEqual([{ actorId: "mem_directory", actorName: "Prairie directory" }])
+    }),
+    60000
+  )
+})

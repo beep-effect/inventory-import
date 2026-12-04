@@ -23,6 +23,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 
+import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 
@@ -100,6 +101,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
       expect(plan.schemaProblems).toEqual([])
 
       const app = makeApp({
+        access: AccessLive,
         database: TestDatabase,
         identity: SessionIdentityLive,
         sessions: SessionLookupLive,

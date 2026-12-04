@@ -19,6 +19,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { D1 } from "@beep/d1/D1"
 
+import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
@@ -52,6 +53,7 @@ const { models, settled } = O.match(O.fromUndefinedOr(env.MODEL), {
 })
 
 const app = makeApp({
+  access: AccessLive,
   database: D1.layer({ db: env.DB }),
   // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
   identity: SessionIdentityLive,

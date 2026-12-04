@@ -17,7 +17,7 @@ export const trialOptions = ({
   readonly database: Parameters<typeof authOptions>[0]["database"]
   readonly secret: Redacted.Redacted<string>
   readonly baseURL: O.Option<string>
-  readonly directory: Pick<SCIMOptions, "connections" | "projection">
+  readonly directory: Pick<SCIMOptions, "connections" | "projection" | "identity">
 }) => {
   const site = authOptions({
     database,
