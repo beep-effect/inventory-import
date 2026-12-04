@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-3b8fa1b.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4018
 Why: A command's receipt names its writes by the schema `Commit`, whose `sig` is `Schema.optional(Schema.String)`, so
   its type is `sig?: string | undefined`. A read takes them back as `atLeast`, typed `AtLeast`, whose `sig` is
