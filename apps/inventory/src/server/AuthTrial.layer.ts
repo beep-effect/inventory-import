@@ -7,7 +7,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
@@ -20,7 +19,7 @@ import { trialConnection } from "@inventory/access-host/TrialPostgres"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { emailSignInDelivery } from "./SignInCodeDelivery.layer.ts"
+import { trialMail } from "./SignInCodeDelivery.layer.ts"
 
 const hasText = S.is(S.NonEmptyString)
 
@@ -38,14 +37,11 @@ export const trialSite = ({
   readonly hyperdrive: Hyperdrive
 }) => {
   const connection = trialConnection(Effect.sync(() => hyperdrive.connectionString))
-  const delivery =
-    P.isNotUndefined(bindings.AUTH_EMAIL) && hasText(bindings.AUTH_EMAIL_FROM)
-      ? O.some(emailSignInDelivery({ binding: bindings.AUTH_EMAIL, from: bindings.AUTH_EMAIL_FROM }))
-      : O.none()
-  const ready =
-    bindings.AUTH_TRIAL_ACCESS_ONLY === "true"
-      ? P.isUndefined(bindings.AUTH_EMAIL) && P.isUndefined(bindings.AUTH_EMAIL_FROM)
-      : O.isSome(delivery)
+  const { ready, delivery } = trialMail({
+    accessOnly: bindings.AUTH_TRIAL_ACCESS_ONLY === "true",
+    binding: bindings.AUTH_EMAIL,
+    from: bindings.AUTH_EMAIL_FROM
+  })
   const auth =
     ready && hasText(bindings.AUTH_SCIM_TOKEN)
       ? trialSignIn({
