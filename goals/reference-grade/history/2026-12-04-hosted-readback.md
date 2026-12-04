@@ -185,4 +185,10 @@ changed-scope tasks on the worker. GitHub reported this head as conflicting agai
 `ea0d37bdaaf9986bb25890eef98dfcf1d0343fa0`, with no merge commit and no checks scheduled. The three-way diff
 isolated the conflict to the end of the root `tsconfig.json` references. [#1041](https://github.com/beep-effect/inventory-import/pull/1041)
 added the `test-throw` project at the same position where the trial added `warehouse-bin`. This was observed
-outside the trial session. The agent's own receipt remained pending.
+outside the trial session.
+
+The draft later advanced to `4285de7f05374e362c3c5e70acdefba2c9375896`, a merge of its original trial commit
+with `main` at `d18ce411766e163864fabb3ba74f20627c879539`. The merged `tsconfig.json` retains both projects.
+GitHub's comparison against that main commit shows the same fourteen trial files, and
+[hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47336329711) started on the reconciled
+head. The agent's own receipt and the hosted verdict remained pending.
