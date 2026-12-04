@@ -11,7 +11,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
-import { ParserVersion, RunSettings, SessionKey, WitnessSession, WitnessUnread } from "@beep/agent-record-model/Witness"
+import { ParserVersion, RunSettings, SessionKey, WitnessUnread } from "@beep/agent-record-model/Witness"
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { T3Page, t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
@@ -40,10 +40,11 @@ const readPage = (part: TranscriptPart) =>
  * @category getters
  */
 export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
-  const first = A.headNonEmpty(parts).segment
   const unread = MutableList.make<WitnessUnread>()
-  const pages = A.getSomes(
-    A.map(parts, (part) => {
+  return rebuildSessionPages(
+    parts,
+    unread,
+    (part) => {
       const page = O.filter(
         readPage(part),
         (value) =>
@@ -64,15 +65,10 @@ export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRo
           })
         )
       }
-      return O.map(page, (value) => ({ thread: value.thread, segment: part.segment }))
-    })
-  )
-  return rebuildSessionPages(pages, first, MutableList.takeAll(unread), (thread, evidence) =>
-    WitnessSession.make({
+      return page
+    },
+    (thread, evidence) => ({
       session: SessionKey.make({ harness: "T3Code", sessionId: thread.thread_id }),
-      writer: first.writer,
-      repository: first.source.repository,
-      root: first.source.root,
       file: t3ThreadFile(thread.thread_id),
       startedAt: thread.created_at,
       worktree: recorded(thread.worktree_path),

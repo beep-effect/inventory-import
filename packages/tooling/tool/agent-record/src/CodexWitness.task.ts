@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
-import { ParserVersion, RunSettings, SessionKey, WitnessSession, WitnessUnread } from "@beep/agent-record-model/Witness"
+import { ParserVersion, RunSettings, SessionKey, WitnessUnread } from "@beep/agent-record-model/Witness"
 
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { CodexPage, codexThreadOf } from "./CodexCapture.schema.ts"
@@ -45,7 +45,6 @@ const countInvalid = (text: string): number =>
  * @category getters
  */
 export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
-  const first = A.headNonEmpty(parts).segment
   const unread = MutableList.make<WitnessUnread>()
   const raw = MutableList.make<TranscriptPart>()
   const addUnread = (part: TranscriptPart) => (reason: string) =>
@@ -59,8 +58,10 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         reason
       })
     )
-  const pages = A.getSomes(
-    A.map(parts, (part) => {
+  return rebuildSessionPages(
+    parts,
+    unread,
+    (part) => {
       const text = readText(part)
       if (Str.endsWith(".codex-rollout.jsonl")(part.segment.file)) {
         if (O.isNone(text)) addUnread(part)("missing or unreadable Codex rollout, or invalid UTF-8")
@@ -81,15 +82,10 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         addUnread(part)(
           O.isNone(text) ? "segment missing, unreadable or inconsistent with its digest" : "invalid Codex history page"
         )
-      return O.map(page, ({ thread }) => ({ thread, segment: part.segment }))
-    })
-  )
-  return rebuildSessionPages(pages, first, MutableList.takeAll(unread), (thread, evidence) =>
-    WitnessSession.make({
+      return page
+    },
+    (thread, evidence) => ({
       session: SessionKey.make({ harness: "Codex", sessionId: thread.id }),
-      writer: first.writer,
-      repository: first.source.repository,
-      root: first.source.root,
       file: `${thread.id}.codex-state.json`,
       startedAt: thread.created_at_ms,
       worktree: KnownText.make({ value: thread.cwd }),

@@ -6,12 +6,14 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as MutableList from "effect/MutableList"
+import * as O from "effect/Option"
 
 import type { Sha256 } from "@beep/agent-record-model/Common"
 import { Cursor, type Segment } from "@beep/agent-record-model/Evidence"
-import type { WitnessSession, WitnessUnread } from "@beep/agent-record-model/Witness"
+import { WitnessSession, type WitnessUnread } from "@beep/agent-record-model/Witness"
 
-import type { DatedRows } from "./ClaudeWitness.task.ts"
+import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 
 const latestSessionPage = <Page extends { readonly segment: Segment }>(pages: A.NonEmptyReadonlyArray<Page>): Page =>
   A.reduce(pages, A.headNonEmpty(pages), (selected, page) =>
@@ -22,25 +24,39 @@ const latestSessionPage = <Page extends { readonly segment: Segment }>(pages: A.
       : selected
   )
 
+type PageSession = Pick<
+  WitnessSession,
+  "session" | "file" | "startedAt" | "worktree" | "branch" | "evidence" | "parsedBy" | "settings"
+>
+
 /**
  * Rebuild one session from its preferred page, retaining unread rows and the capture day when no page is usable.
  *
  * @category getters
  */
 export const rebuildSessionPages = <Thread>(
-  pages: ReadonlyArray<{ readonly thread: Thread; readonly segment: Segment }>,
-  first: Segment,
-  unread: ReadonlyArray<WitnessUnread>,
-  makeSession: (thread: Thread, evidence: A.NonEmptyReadonlyArray<Sha256>) => WitnessSession
-): DatedRows =>
-  A.match(pages, {
-    onEmpty: () => ({ day: DateTime.formatIsoDateUtc(first.capturedAt), rows: unread }),
+  parts: A.NonEmptyReadonlyArray<TranscriptPart>,
+  unread: MutableList.MutableList<WitnessUnread>,
+  readPage: (part: TranscriptPart) => O.Option<{ readonly thread: Thread }>,
+  sessionFields: (thread: Thread, evidence: A.NonEmptyReadonlyArray<Sha256>) => PageSession
+): DatedRows => {
+  const first = A.headNonEmpty(parts).segment
+  const pages = A.getSomes(
+    A.map(parts, (part) => O.map(readPage(part), ({ thread }) => ({ thread, segment: part.segment })))
+  )
+  const failures = MutableList.takeAll(unread)
+  return A.match(pages, {
+    onEmpty: () => ({ day: DateTime.formatIsoDateUtc(first.capturedAt), rows: failures }),
     onNonEmpty: (pages) => {
       const { thread } = latestSessionPage(pages)
-      const row = makeSession(
-        thread,
-        A.map(pages, (page) => page.segment.sha256)
-      )
-      return { day: DateTime.formatIsoDateUtc(row.startedAt), rows: [row, ...unread] }
+      const evidence = A.map(pages, (page) => page.segment.sha256)
+      const row = WitnessSession.make({
+        ...sessionFields(thread, evidence),
+        writer: first.writer,
+        repository: first.source.repository,
+        root: first.source.root
+      })
+      return { day: DateTime.formatIsoDateUtc(row.startedAt), rows: [row, ...failures] }
     }
   })
+}
