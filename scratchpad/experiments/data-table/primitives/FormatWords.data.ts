@@ -26,7 +26,9 @@ export const formatWords = {
   duration: "Duration",
   timecode: "Timecode",
   preset: {
-    DateFormatRelativeToNow: "Relative to today",
+    // Relative only within a day of today, as the rule writes it; an older value is written out, so its preview
+    // reads as Date does and the words say why.
+    DateFormatRelativeToNow: "Relative to today, within a day",
     DateFormatDate: "Date",
     DateFormatYearAndMonth: "Month and year",
     DateFormatDateTime: "Date and time",
