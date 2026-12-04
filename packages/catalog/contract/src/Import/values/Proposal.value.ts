@@ -185,7 +185,6 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
         encode: ({ reading, ...data }) => ({ ...data, ...proposalTraits(reading) })
       })
     ),
-    S.annotateEncoded($I.named("Proposal", { description: "The review's Proposal record." })),
     $I.annotate("Proposal", { description: "The review's Proposal record." })
   )
 ) {}
