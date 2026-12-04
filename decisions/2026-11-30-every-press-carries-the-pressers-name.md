@@ -3,6 +3,8 @@ type: Decision
 title: Every press carries the presser's name
 date: 2026-11-30
 state: answered
+governs:
+  - packages/catalog/domain/src/Actor/Actor.context.ts#Actor
 ---
 
 #407 put the presser's display name on the catalog's `Actor` as an optional value, so every command of the model

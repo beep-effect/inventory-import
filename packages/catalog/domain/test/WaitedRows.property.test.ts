@@ -1,12 +1,12 @@
 /**
- * Rows of a save that waited, over any order of what two people do (Benjamin, 2026-11-20: "Hold it, show both, ask"):
- * nothing is written unasked over what somebody else decided. Each person saves with the decisions they know the server
- * may hold (`over`), loses answers, matches columns there and back, stocks items and takes them back, confirms and
- * reopens. The run keeps who last pressed each row (a save that wrote it, changed or not) and when each screen read the
- * import. After every save, a row not named as decided otherwise was last pressed by its sender, or by somebody else in
- * a save her screen had already read when she decided it, or holds what she named as it reads or what she writes; it was
- * also stored, just before, as a decision she named, her own, or one the server held at her screen's revision. A row
- * named is left as it was. Over the in-memory twins, the store's own state read for what was stored.
+ * Rows of a save that waited, over any order of what two people do: nothing is written unasked over what somebody else
+ * decided. Each person saves with the decisions they know the server may hold (`over`), loses answers, matches columns
+ * there and back, stocks items and takes them back, confirms and reopens. The run keeps who last pressed each row (a
+ * save that wrote it, changed or not) and when each screen read the import. After every save, a row not named as
+ * decided otherwise was last pressed by its sender, or by somebody else in a save her screen had already read when she
+ * decided it, or holds what she named as it reads or what she writes; it was also stored, just before, as a decision
+ * she named, her own, or one the server held at her screen's revision. A row named is left as it was. Over the
+ * in-memory twins, the store's own state read for what was stored.
  *
  * @packageDocumentation
  */

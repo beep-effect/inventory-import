@@ -72,6 +72,10 @@ class AlreadyPictureRow extends S.Opaque<AlreadyPictureRow, { readonly brand: un
 ) {}
 
 /**
+ * One reviewed row captured for the confirm digest.
+ *
+ * **Details**
+ *
  * One reviewed row and its stored comparison, as captured for the digest.
  *
  * @category models
@@ -96,6 +100,11 @@ export declare namespace ConfirmPictureRow {
     readonly reasons: ReadonlyArray<string>
     readonly leftOutFor: RowId.Encoded | null
   }
+  /**
+   * The `ConfirmPictureRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | Row<"Ready", boolean>
     | Row<"Decision", false>
@@ -147,8 +156,8 @@ export const confirmPicture = (input: {
       sku: row.values.sku,
       name: row.values.name,
       // A row still waiting for a decision is compared too: a Replace sent with the press replaces the item the screen
-      // showed, so an edit of it on the Items page since then must change what the press names (decisions/2026-12-01-
-      // confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview.md).
+      // showed, so an edit of it on the Items page since then must change what the press names.
+      // decision: 2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview
       compared:
         row.update || ReviewedRow.guards.Already(row) || ReviewedRow.guards.Decision(row)
           ? O.map(

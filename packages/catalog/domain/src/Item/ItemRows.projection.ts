@@ -1,12 +1,12 @@
 /**
- * The stored rows of items, written from each item's own events (decision 17): its row on a create, the new record
- * and the copy of what was there on a replace, the record put back on a restore, and the row deleted on a removal.
- * Keyed by the organization the item's instance names (decision of 2026-12-03, "ItemRows is keyed by the
- * organization"), so a first import's new items reach one key, not one new key each, and the handler is given up to
- * 100 of an organization's events at once: several items, each item's events in their order. Delivery is at least
- * once, so every write carries its event's place and the store writes each place once (decision 18). It writes no audit line: an import's confirm and take-back keep
- * their one line each (decision 36), and the edit, with its own line, joins at move 4. A projection never sends a
- * command, so running it again over the history (a new `version`) acts on nothing but the store.
+ * The stored rows of items, written from each item's own events: its row on a create, the new record and the copy of
+ * what was there on a replace, the record put back on a restore, and the row deleted on a removal. Keyed by the
+ * organization the item's instance names, so a first import's new items reach one key, not one new key each, and the
+ * handler is given up to 100 of an organization's events at once: several items, each item's events in their order.
+ * Delivery is at least once, so every write carries its event's place and the store writes each place once. It writes
+ * no audit line: an import's confirm and take-back keep their one line each, and the edit, with its own line, joins at
+ * move 4. A projection never sends a command, so running it again over the history (a new `version`) acts on nothing
+ * but the store.
  *
  * @packageDocumentation
  */
@@ -36,6 +36,8 @@ import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
 import { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
+ * Every item's stored row and the copies its replaces put aside, written from the item's events
+ *
  * **Details**
  *
  * Every item's row, its replaced copies and its removal, from the item's four events, one organization at a time.
@@ -47,7 +49,6 @@ import { WritePlace } from "./values/WritePlace.value.ts"
  * its write with nothing written.
  *
  * @category models
- * @since 0.0.0
  */
 export class ItemRows extends Domain.Projection(
   "ItemRows",
@@ -64,7 +65,6 @@ export class ItemRows extends Domain.Projection(
  * One input of `ItemRows`: an item's event, the organization it is keyed by, the item it came from, and its place.
  *
  * @category models
- * @since 0.0.0
  */
 export type ItemRowsInput = Projection.InputOf<typeof ItemRows>
 
@@ -72,7 +72,6 @@ export type ItemRowsInput = Projection.InputOf<typeof ItemRows>
  * What one input writes: the event read as it says, with the item from its source and the place from the envelope.
  *
  * @category getters
- * @since 0.0.0
  */
 export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
   const item = input.source.id
@@ -127,7 +126,6 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
  * the store's rows and this projection's markers together: a replay over kept markers writes nothing.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ItemRowsLive = ItemRows.toLayer(
   Effect.gen(function* () {

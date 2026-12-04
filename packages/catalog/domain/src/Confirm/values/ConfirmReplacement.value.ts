@@ -10,6 +10,10 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 /**
+ * The row and the stored item revision it would replace
+ *
+ * **Details**
+ *
  * The row, stored item and revision that a future batch must still find before it replaces the item.
  *
  * @category models
@@ -23,6 +27,11 @@ export class ConfirmReplacement extends S.Opaque<ConfirmReplacement, { readonly 
 ) {}
 
 export declare namespace ConfirmReplacement {
+  /**
+   * The `ConfirmReplacement` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly row: RowId.Encoded
     readonly itemId: string

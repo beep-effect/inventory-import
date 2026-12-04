@@ -19,7 +19,6 @@ import { Change } from "./Change.value.ts"
  * brings is the sender's word.
  *
  * @category models
- * @since 0.0.0
  */
 export const decision = {
   change: Change.pipe(S.annotateKey({ description: "The change that recorded it; 0 for none, -1 for one let go" })),
@@ -31,6 +30,8 @@ export const decision = {
 }
 
 /**
+ * One decision as a row keeps it under the current one
+ *
  * **Details**
  *
  * A level holds the change that recorded it (0 when there is none, -1 for a level that was let go), who made it, in
@@ -45,7 +46,7 @@ export const decision = {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as Level from "./Level.value.ts"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
  *
  * const fields = {
  *   change: 3,
@@ -65,7 +66,6 @@ export const decision = {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -77,6 +77,11 @@ export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
   }).annotate({ description: "One decision as a row keeps it under the current one" })
 ) {}
 export declare namespace Level {
+  /**
+   * The `Level` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: number
     readonly by: string
@@ -95,7 +100,6 @@ export declare namespace Level {
  * No decision: what lies under a row's first one.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const noLevel: Level = Level.make({
   change: 0,
@@ -114,7 +118,6 @@ export const noLevel: Level = Level.make({
  * A level that was let go: an undo stops here and says so.
  *
  * @category constructors
- * @since 0.0.0
  */
 export const letGo: Level = Level.make({
   change: -1,
@@ -136,7 +139,7 @@ export const letGo: Level = Level.make({
  * **Example** (A size that is not its text's length)
  *
  * ```ts
- * import * as Level from "./Level.value.ts"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
  *
  * const fields = {
  *   change: 3,
@@ -157,7 +160,6 @@ export const letGo: Level = Level.make({
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const sizesAreTrue = (level: Level): boolean =>
   level.bySize === level.by.length &&
@@ -168,7 +170,7 @@ export const sizesAreTrue = (level: Level): boolean =>
 /**
  * A decision and everything below it as one text. Its numbers and the sizes of its texts come first, so two different
  * levels whose sizes are true never seal to the same text (`unseal`, in
- * packages/catalog/domain/test/Row.property.test.ts, reads one back).
+ * the row property test, reads one back).
  *
  * **Details**
  *
@@ -178,7 +180,7 @@ export const sizesAreTrue = (level: Level): boolean =>
  * **Example** (Seal a level over the rest)
  *
  * ```ts
- * import * as Level from "./Level.value.ts"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
  *
  * const kept = Level.Level.make({
  *   change: 3,
@@ -198,7 +200,6 @@ export const sizesAreTrue = (level: Level): boolean =>
  * ```
  *
  * @category converting
- * @since 0.0.0
  */
 export const seal = (sealed: { readonly level: Level; readonly below: string }): string =>
   `${sealed.level.change}:${sealed.level.madeOn}:${sealed.level.bySize}:${sealed.level.stepSize}:${sealed.level.labelSize}:${sealed.level.flagsSize}:${sealed.level.by}${sealed.level.step}${sealed.level.label}${sealed.level.flags}${sealed.below}`

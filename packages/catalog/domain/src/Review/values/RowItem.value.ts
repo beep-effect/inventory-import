@@ -12,6 +12,10 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { RowPart } from "./RowPart.value.ts"
 
 /**
+ * The review's RowItem record.
+ *
+ * **Details**
+ *
  * One item a row of the file holds: which of the row's items it is, with the file's own word for it, and its values
  * by field. A row that is one item has no part.
  *
@@ -24,6 +28,11 @@ export class RowItem extends S.Opaque<RowItem, { readonly brand: unique symbol }
   }).annotate({ identifier: "RowItem", description: "The review's RowItem record." })
 ) {}
 export declare namespace RowItem {
+  /**
+   * The `RowItem` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     /** Which of the row's several items it is; none when the row is one item. */
     readonly part: O.Option<RowPart.Encoded>

@@ -14,6 +14,10 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 /**
+ * One row's saved decision, as a store reads it back
+ *
+ * **Details**
+ *
  * One row's saved decision as a store reads it back: the decision, who made it (name and member id), the revision it
  * was saved at, and who last saved the row and on which revision. A row stored before who last saved it was kept has
  * no one: it cannot say, and is never the sender's.
@@ -32,6 +36,11 @@ export class SavedDecisionRow extends S.Opaque<SavedDecisionRow, { readonly bran
   }).annotate({ identifier: "SavedDecisionRow", description: "One row's saved decision, as a store reads it back" })
 ) {}
 export declare namespace SavedDecisionRow {
+  /**
+   * The `SavedDecisionRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly decision: RowDecision.Encoded
@@ -44,6 +53,10 @@ export declare namespace SavedDecisionRow {
 }
 
 /**
+ * The saved draft, its authors and save revisions.
+ *
+ * **Details**
+ *
  * The saved draft of a review, who last decided each row, and the revision that decision was saved at: a row decided
  * again, even to the same decision by way of another, has a later one (0 for a row saved before this was kept).
  * `authors` holds names, for the screen and the confirm's words; `deciders` holds the members' ids, which tell people
@@ -79,7 +92,14 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
   /**
    * The saved draft from its rows as a store reads them, and the count of saves when the import is stored.
    *
-   * @example StoredDecisions.fromRows({ rows: [], saves: O.none() }).saves // 0
+   * **Example** (Count no saves when the draft has no saved rows)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
+   *
+   * StoredDecisions.fromRows({ rows: [], saves: O.none() }).saves // => 0
+   * ```
    */
   static readonly fromRows = (stored: {
     readonly rows: ReadonlyArray<SavedDecisionRow>
@@ -101,6 +121,11 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
   }
 }
 export declare namespace StoredDecisions {
+  /**
+   * The `StoredDecisions` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decisions: SavedDecisions.Encoded
     readonly authors: { readonly [x: string]: string }

@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Documentation
-description: How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), each rule ending with the law that holds it or who judges it until its law is built.
+description: How a doc block, an example, a link, a dual's overloads, a schema's lead, a category and a comment are written (DOC-1 to DOC-20), with the check or reviewer responsible for each rule.
 tags: [engineering, documentation]
 status: draft
 reach: offered to beep-effect
@@ -15,11 +15,9 @@ own: a date, a name, a path or a step of some piece of work. What a syntax tree 
 The layout is Effect's, ported with its checker. The [documentation skill](../agents.md) teaches it with worked
 examples from `packages/catalog/domain`.
 
-**Most of the checks are not built yet.** Each rule ends with one closing line. `Check:` names the command that
-holds it today. `Judged:` names who reads it instead: the reviewer, until the law the prose above it names is built
-by its step of [goals/doc-standard](../../goals/doc-standard/PLAN.md); and, where no law can decide it, the
-documentation loop ([goals/doc-loop](../../goals/doc-loop/SPEC.md)), which reads it and proposes a fix as a pull
-request. Every law here leaves out the vendored kit's hashed files: they stay as their upstream writes them.
+Each rule names its check or the reviewer who judges it. The package laws check the structure of doc blocks,
+the test tier runs the examples, and the root laws check comments. Reviewers judge whether prose and examples
+teach the reader something useful. The laws exclude the vendored kit's hashed files.
 
 ## The words
 
@@ -96,7 +94,9 @@ carries `@packageDocumentation`. Every other tag is refused, among them `@exampl
 
 The tags come in any order: the law checks that each is one of the four, never their order ([decision](../../explorations/documentation/decisions/2026-12-03-the-allowed-tags-have-no-fixed-order.md)).
 
-The fixer that removes refused tags is planned for step 10.
+Preview refused tag removals with `bun run beep docs fix tags --package @inventory/catalog-domain`.
+Move any useful descriptions into **Details** and working examples into titled fences before applying the removals
+with `--write`. The fixer keeps allowed tags and existing fenced code.
 
 Check: `bun run beep laws doc-tags`
 
@@ -105,7 +105,7 @@ Check: `bun run beep laws doc-tags`
 `@since` and `@stability` are refused while no package is published or versioned: a tag with one possible value says
 nothing. The day a package is published, a command stamps both from the release, and this rule changes for it.
 
-The tag law holds this rule. The fixer of step 10 removes the tags already written.
+The tag law holds this rule. Preview removals with `bun run beep docs fix tags` and apply them with `--write`.
 
 Check: `bun run beep laws doc-tags`
 
@@ -131,6 +131,8 @@ Check: `bun run beep laws doc-layout`
 type-checks the module and its `test` task runs the example. A line `// =>` after an expression states its value.
 The test compares them, and a wrong value fails `bun run test`. An example imports each Effect module whole, from
 its own path ([effect-imports.md](effect-imports.md)), and the package's own exports by their published path.
+An example that calls an unpublished helper uses a relative import from its source file, following
+[the package test import rule](imports.md#im-4-a-test-imports-its-package-by-name).
 `imports:check` holds these imports. Because the runner copies the example into a test, `try:check` and
 `throw:check` and `switch:check` also apply.
 
@@ -325,9 +327,8 @@ A comment that rests on a decision names it as `decision: <slug>`, where `<slug>
 entries are not files. No other way of naming a decision in a comment is allowed ("decision of …", "his answer of
 …").
 
-Every decision file's name is unique across the repository, so a slug names one file. The law's check of that
-uniqueness is still to be added; the two names that are shared today (`2026-11-29-packet-home`, `2026-12-03-the-brief-matches`) are
-renamed by the step that adds that check ([decision](../../explorations/documentation/decisions/2026-12-03-decision-file-names-are-unique-across-the-repository.md)).
+`bun run beep docs check` checks that decision file names are unique across the repository. The pointer law also
+accepts the undated slugs in existing comments when they resolve to exactly one decision.
 
 Check: `bun run beep laws decision-pointers`
 

@@ -13,18 +13,24 @@ import * as ReplaceItem from "./ReplaceItem.command.ts"
 import * as RestoreItem from "./RestoreItem.command.ts"
 
 /**
+ * A command the item decides
+ *
  * **Details**
  *
  * The cases are told by `_tag`. Only the server sends them.
  *
  * @category models
- * @since 0.0.0
  */
 export const ItemCommand = S.Union([CreateItem.Command, ReplaceItem.Command, RestoreItem.Command, RemoveItem.Command])
   .annotate({ description: "A command the item decides" })
   .pipe(S.toTaggedUnion("_tag"))
 export type ItemCommand = typeof ItemCommand.Type
 export declare namespace ItemCommand {
+  /**
+   * The `ItemCommand` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "CreateItem"

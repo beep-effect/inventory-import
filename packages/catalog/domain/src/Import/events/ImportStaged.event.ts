@@ -16,10 +16,13 @@ import { ConfirmPlanHistory } from "../values/ConfirmPlanHistory.value.ts"
 import { StagedFileName } from "../values/StagedFileName.value.ts"
 
 /**
+ * A file was staged for review
+ *
+ * **Details**
+ *
  * A file was staged for review, with its name, row count and columns matched by heading.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportStaged",
@@ -44,8 +47,8 @@ export class Event extends Domain.Event(
  * **Example** (Stage a file)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportStaged from "./ImportStaged.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
  *
  * const staged = ImportStaged.Event.make({ organizationId: "org-1", fileName: "items.csv", rows: 120, columns: "sku=A", by: "member-1" })
  * const after = ImportStaged.evolve(ImportState.Unstaged.make({}), staged)
@@ -58,10 +61,43 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Open a staged file)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Unstaged.make({})
+   * const event = Event.make({organizationId: "org-1", fileName: "items.csv", rows: 2, columns: "{}", by: "ana"})
+   * const after = evolve(event)(before)
+   *
+   * after.status // => "Open"
+   * ImportState.guards.Open(after) && after.rows // => 2
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Open a staged file)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   *
+   * const before = ImportState.Unstaged.make({})
+   * const event = Event.make({organizationId: "org-1", fileName: "items.csv", rows: 2, columns: "{}", by: "ana"})
+   * const after = evolve(before, event)
+   *
+   * after.status // => "Open"
+   * ImportState.guards.Open(after) && after.rows // => 2
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (_: ImportState.State, e: Event): ImportState.State => {
   const history = ConfirmPlanHistory.make({ accepted: "", fenced: "" })

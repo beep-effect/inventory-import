@@ -55,7 +55,6 @@ type Asked = { readonly importId: string; readonly organizationId: string }
  * `ImportResultStore` over the batches' twin.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, ImportBatchesMemory> = Layer.effect(
   ImportResultStore,
@@ -153,7 +152,6 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
  * it after writing those tables gives the model `TakeBackPreviewStoreMemory` over their state.
  *
  * @category layers
- * @since 0.0.0
  */
 export const importResultsMemory: Layer.Layer<
   ImportResultStore | ImportBatchStore | ImportBatchesMemory | TakeBackPreviewStore,

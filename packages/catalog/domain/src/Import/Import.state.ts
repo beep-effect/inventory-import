@@ -103,6 +103,8 @@ declare namespace Staged {
 }
 
 /**
+ * An import no file was staged for
+ *
  * **Details**
  *
  * It is the aggregate's initial state, and the only one `StageImport` accepts.
@@ -110,7 +112,7 @@ declare namespace Staged {
  * **Example** (Start an import with no file)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const initial = ImportState.Unstaged.make({})
  *
@@ -118,7 +120,6 @@ declare namespace Staged {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class Unstaged extends S.Opaque<Unstaged, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -126,12 +127,19 @@ export class Unstaged extends S.Opaque<Unstaged, { readonly brand: unique symbol
   }).annotate({ description: "An import no file was staged for" })
 ) {}
 export declare namespace Unstaged {
+  /**
+   * The `Unstaged` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Unstaged"
   }
 }
 
 /**
+ * An import that is open for review
+ *
  * **Details**
  *
  * Staging names its organization, its rows and its columns; every count starts at zero, so `Open.make` of those
@@ -140,7 +148,7 @@ export declare namespace Unstaged {
  * **Example** (Stage an import with its counts at zero)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const staged = ImportState.Open.make({ organizationId: "org-1", rows: 120, columns: "sku=A;name=B" })
  *
@@ -151,7 +159,6 @@ export declare namespace Unstaged {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -190,6 +197,11 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
   }).annotate({ description: "An import that is open for review" })
 ) {}
 export declare namespace Open {
+  /**
+   * The `Open` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends Staged.Encoded {
     readonly status: "Open"
     readonly suggestions: number
@@ -199,13 +211,14 @@ export declare namespace Open {
 }
 
 /**
+ * An import that was confirmed: what its confirm did with each row
+ *
  * **Gotchas**
  *
  * No count has a constructor default: each is carried from the state before, so a field left out of `make` is a type
  * error, not a silent zero.
  *
  * @category models
- * @since 0.0.0
  */
 export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -218,6 +231,11 @@ export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol
   }).annotate({ description: "An import that was confirmed: what its confirm did with each row" })
 ) {}
 export declare namespace Imported {
+  /**
+   * The `Imported` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends Staged.Encoded {
     readonly status: "Imported"
     readonly created: number
@@ -228,6 +246,8 @@ export declare namespace Imported {
 }
 
 /**
+ * An import that was taken back: what was removed and what was kept
+ *
  * **Details**
  *
  * Only a take-back of a confirmed import leads here; a take-back of an open import leaves it open. Nothing stands
@@ -239,7 +259,6 @@ export declare namespace Imported {
  * error, not a silent zero.
  *
  * @category models
- * @since 0.0.0
  */
 export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -250,6 +269,11 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
   }).annotate({ description: "An import that was taken back: what was removed and what was kept" })
 ) {}
 export declare namespace TakenBack {
+  /**
+   * The `TakenBack` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends Staged.Encoded {
     readonly status: "TakenBack"
     readonly removed: number
@@ -258,6 +282,8 @@ export declare namespace TakenBack {
 }
 
 /**
+ * An import that was removed
+ *
  * **Details**
  *
  * It keeps only its organization, and no step leaves it.
@@ -265,7 +291,7 @@ export declare namespace TakenBack {
  * **Example** (Remove an import, keeping its organization)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const removed = ImportState.Removed.make({ organizationId: "org-1" })
  *
@@ -274,7 +300,6 @@ export declare namespace TakenBack {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -284,6 +309,11 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
   }).annotate({ description: "An import that was removed" })
 ) {}
 export declare namespace Removed {
+  /**
+   * The `Removed` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Removed"
     readonly planHistory?: ConfirmPlanHistory.Encoded
@@ -292,6 +322,8 @@ export declare namespace Removed {
 }
 
 /**
+ * Where one import is in its life, with its counts and the number of its last change
+ *
  * **Details**
  *
  * The cases are told by `status`. Whatever its status, a staged import that was not removed holds the number of its
@@ -300,7 +332,7 @@ export declare namespace Removed {
  * **Example** (Say where an import is)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const summary = ImportState.State.match({
  *   Unstaged: () => "no file",
@@ -315,7 +347,6 @@ export declare namespace Removed {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pipe(
   S.annotate({ description: "Where one import is in its life, with its counts and the number of its last change" }),
@@ -323,6 +354,11 @@ export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pip
 )
 export type State = typeof State.Type
 export declare namespace State {
+  /**
+   * The `State` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Unstaged.Encoded | Open.Encoded | Imported.Encoded | TakenBack.Encoded | Removed.Encoded
 }
 /**
@@ -336,7 +372,7 @@ export declare namespace State {
  * **Example** (Tell a state's case)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const s: ImportState.State = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *
@@ -349,31 +385,29 @@ export declare namespace State {
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const guards = State.guards
 /**
  * The schemas of `State`'s cases, by status.
  *
  * @category models
- * @since 0.0.0
  */
 export const cases = State.cases
 /**
  * Whether a state is any of the cases named: `ImportState.isAnyOf(["Imported", "TakenBack"])(s)`.
  *
  * @category predicates
- * @since 0.0.0
  */
 export const isAnyOf = State.isAnyOf
 
 /**
+ * Where an import is in its life, as a status
+ *
  * **Details**
  *
  * A read that shows where an import is takes its status from here, so it cannot name a status no case has.
  *
  * @category models
- * @since 0.0.0
  */
 export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).annotate({
   description: "Where an import is in its life, as a status"
@@ -383,6 +417,11 @@ export type Status = typeof Status.Type
 const statusMatchesState: Types.Equals<Status, State["status"]> = true
 void statusMatchesState
 export declare namespace Status {
+  /**
+   * The `Status` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"
 }
 
@@ -391,15 +430,14 @@ export declare namespace Status {
  *
  * **Details**
  *
- * `confirmedAt` is the number of the last confirm that stands, and 0 says none does: a change is numbered from 1
- * (Benjamin, 2026-11-25: the 0 stays, and is read by name). A reopened import still has its confirm standing; an
- * import no file was staged for, and a removed one, have none. `ImportStatus` gives it to a screen as one of its
- * `computed` readers, so no screen compares the number with 0.
+ * `confirmedAt` is the number of the last confirm that stands, and 0 says none does: a change is numbered from 1. A
+ * reopened import still has its confirm standing; an import no file was staged for, and a removed one, have none.
+ * `ImportStatus` gives it to a screen as one of its `computed` readers, so no screen compares the number with 0.
  *
  * **Example** (A confirm stands until it is taken back)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *
@@ -409,7 +447,6 @@ export declare namespace Status {
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const confirmStands = (s: State): boolean =>
   !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.confirmedAt !== 0
@@ -426,7 +463,7 @@ export const confirmStands = (s: State): boolean =>
  * **Example** (A group is in force once one is counted)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *
@@ -435,7 +472,6 @@ export const confirmStands = (s: State): boolean =>
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const hasGroupInForce = (s: State): boolean =>
   !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.topGroup !== 0
@@ -453,7 +489,7 @@ export const hasGroupInForce = (s: State): boolean =>
  * **Example** (A take-back's items are being walked until its walk is recorded)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *
@@ -463,7 +499,6 @@ export const hasGroupInForce = (s: State): boolean =>
  * ```
  *
  * @category predicates
- * @since 0.0.0
  */
 export const itemsBeingTakenBack = (s: State): boolean =>
   !State.guards.Unstaged(s) && !State.guards.Removed(s) && s.tookBackAt !== s.walkedAt
@@ -473,7 +508,6 @@ export const itemsBeingTakenBack = (s: State): boolean =>
  * already as the file says, and not imported.
  *
  * @category properties
- * @since 0.0.0
  */
 export const OutcomesAddUpToTheRows = (s: State): boolean =>
   !State.guards.Imported(s) || s.created + s.updated + s.already + s.notImported === s.rows
@@ -482,7 +516,6 @@ export const OutcomesAddUpToTheRows = (s: State): boolean =>
  * A staged import never has more items in force than its file has rows.
  *
  * @category properties
- * @since 0.0.0
  */
 export const NoMoreInForceThanRows = (s: State): boolean =>
   State.guards.Unstaged(s) || State.guards.Removed(s) || s.inForce <= s.rows
@@ -491,7 +524,6 @@ export const NoMoreInForceThanRows = (s: State): boolean =>
  * What says "taken back" has no confirm standing.
  *
  * @category properties
- * @since 0.0.0
  */
 export const NothingStandsThatWasTakenBack = (s: State): boolean => !State.guards.TakenBack(s) || s.standing === 0
 
@@ -499,6 +531,5 @@ export const NothingStandsThatWasTakenBack = (s: State): boolean => !State.guard
  * What a taken-back import has in force is what its take-back kept.
  *
  * @category properties
- * @since 0.0.0
  */
 export const WhatIsInForceThenIsWhatWasKept = (s: State): boolean => !State.guards.TakenBack(s) || s.inForce === s.kept

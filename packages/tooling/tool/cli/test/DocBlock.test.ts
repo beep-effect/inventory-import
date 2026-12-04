@@ -37,6 +37,17 @@ const sourceOf = (source: string) => {
 }
 
 describe("a doc block", () => {
+  it("reports real tags outside quoted, list and indented code blocks", () => {
+    for (const example of [
+      ["> ```text", "> @returns literal", "> ```"],
+      ["- List item", "", "  ~~~text", "  @returns literal"],
+      ["    @returns literal"]
+    ]) {
+      const findings = codes(block(["Prose.", "", ...example, "", "@since real"]))
+      expect(A.filter(findings, Str.startsWith("forbidden-tag:"))).toEqual(["forbidden-tag:@since"])
+    }
+  })
+
   it("counts each TypeScript tag outside code, even when it shares a line", () => {
     const source = A.join(
       [

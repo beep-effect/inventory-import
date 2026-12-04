@@ -1,14 +1,14 @@
 /**
- * Which rows of a save that waited are written, and which were decided otherwise since (Benjamin, 2026-11-20: "Hold it,
- * show both, ask"). A row that waited (its first save failed, it was kept across a reload, a closed tab kept it) names
- * the decisions the sender knows the server may hold of it (`SaveRequest.over`). The one thing not to break: nothing is
- * written unasked over what somebody else decided. Such a row is written only while what is stored of it is one of
- * those as named, or is the stored decision one of those became, with only what the matches since took from that very
- * decision removed. Which stored decision a match took from is read from what it recorded (the revision that decision
- * was saved at, which a match never changes and every other save does), never worked out again from the items as they
- * are now. A decision a colleague made or last saved since is never the sender's own and never what one she named
- * became, whatever it reads, only one she named as it is: a save that sends exactly what is stored changes nothing of
- * it but is his decision of the row too. Where the record does not say, the row is not written.
+ * Which rows of a save that waited are written, and which were decided otherwise since. A row that waited (its first
+ * save failed, it was kept across a reload, a closed tab kept it) names the decisions the sender knows the server may
+ * hold of it (`SaveRequest.over`). The one thing not to break: nothing is written unasked over what somebody else
+ * decided. Such a row is written only while what is stored of it is one of those as named, or is the stored decision
+ * one of those became, with only what the matches since took from that very decision removed. Which stored decision a
+ * match took from is read from what it recorded (the revision that decision was saved at, which a match never changes
+ * and every other save does), never worked out again from the items as they are now. A decision a colleague made or
+ * last saved since is never the sender's own and never what one she named became, whatever it reads, only one she named
+ * as it is: a save that sends exactly what is stored changes nothing of it but is his decision of the row too. Where
+ * the record does not say, the row is not written.
  *
  * @packageDocumentation
  */
@@ -45,8 +45,23 @@ export type Over = Readonly<Record<string, ReadonlyArray<O.Option<RowDecision>>>
  * A save's `over` for the rows it sets or clears, and only those: a key that names no row of the save says nothing about
  * any decision, and is not read.
  *
+ * **Example** (Check only the rows named by the save)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { overOfSave } from "@inventory/catalog-domain/Import/Waited.rules"
+ *
+ * const decision = decisionFromFlags({ kept: true })
+ * overOfSave({
+ *   over: { "row-2": [O.none()], "row-9": [O.none()] },
+ *   set: { "row-2": decision },
+ *   clear: []
+ * })
+ * // => { "row-2": [O.none()] }
+ * ```
+ *
  * @category getters
- * @example overOfSave({ over: { "row-2": [O.none()], "row-9": [O.none()] }, set: { "row-2": decision }, clear: [] }) // { "row-2": [O.none()] }
  */
 export const overOfSave = (save: {
   readonly over: Over
@@ -361,16 +376,47 @@ const hiddenIn: {
  * only as named or as the save leaves. Nothing here asks the file's review, so it costs the same however many
  * decisions a row names.
  *
+ * **Details**
+ *
  * The limit of the record: a match records which decision it took from (the revision it was saved at) and the field
  * and kind of each part it took, not the part itself. A Replace and a Keep-stored are one kind, so a named Keep-stored
  * and a stored Replace, the match having taken the stored choice of either, read the same: a sender who names the
  * other one is taken at her word. A client that names what its screen held and what it sent never does so.
  *
+ * **Example** (Tell an editor’s decision apart from a match’s take-back)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { takenBackOfMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
+ * import { decidedSince } from "@inventory/catalog-domain/Import/Waited.rules"
+ * import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+ *
+ * const out = decisionFromFlags({ out: true })
+ * const replace = decisionFromFlags({ stored: "Replace" })
+ * const moved = ColumnMove.make({
+ *   field: "sku", at: 3, was: O.some(0), column: O.some(1), knownFrom: O.none()
+ * })
+ * const takenBack = takenBackOfMatch({
+ *   revision: 3, by: "Lee", matched: "sku", reads: () => true, savedAt: { "row-3": 1 },
+ *   notApplied: [StaleAccept.make({ rowId: "row-3", field: "sku", kind: "Stored" })]
+ * })
+ * const since = decidedSince({
+ *   choices: [], moves: [moved], madeOn: { "row-12": 0, "row-3": 1 },
+ *   over: { "row-12": [O.none()], "row-3": [O.some(replace)] },
+ *   stored: { "row-12": out, "row-3": decisionFromFlags({}) },
+ *   savedAt: { "row-12": 4, "row-3": 1 }, deciders: { "row-12": "lee", "row-3": "ana" },
+ *   lastSavedBy: { "row-12": "lee", "row-3": "ana" }, lastSavedOn: { "row-12": 3, "row-3": 1 },
+ *   sender: "ana", takenBack, takenBackFrom: 0, left: () => O.some(replace)
+ * })
+ *
+ * A.map(since, (entry) => entry.rowId) // => ["row-12"]
+ * since[0]?.theirs // => O.some(out)
+ * ```
+ *
  * @category getters
- * @example
- * // Row 12 waits over no decision; Marcus has left it out since. Row 3's Replace went with the SKU's match: nobody's.
- * decidedSince({ choices, moves, madeOn, over: { "row-12": [O.none()], "row-3": [O.some(replace)] }, stored: { "row-12": out, "row-3": nothing }, savedAt, deciders, sender: "mem_dana", takenBack, takenBackFrom: 0, left })
- * // [{ rowId: "row-12", theirs: O.some(out) }]
  */
 export const decidedSince = (
   input: Judging & { readonly left: (rowId: string) => O.Option<RowDecision> }

@@ -1,8 +1,7 @@
 /**
- * A vendor lead time above the stored cap cannot be imported, and its reason names the column, the value and the cap
- * (decisions/2026-12-01-a-lead-time-over-the-cap-cannot-be-imported-and-the-reason-names-the-cap.md). Before, review
- * checked only a whole number of days, 0 or more, so such a row read Ready and the stored item schema refused it after
- * Confirm.
+ * A vendor lead time above the stored cap cannot be imported, and its reason names the column, the value and the cap.
+ * Before, review checked only a whole number of days, 0 or more, so such a row read Ready and the stored item schema
+ * refused it after Confirm.
  *
  * @packageDocumentation
  */

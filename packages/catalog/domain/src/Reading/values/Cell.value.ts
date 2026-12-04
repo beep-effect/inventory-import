@@ -10,6 +10,10 @@ import * as S from "effect/Schema"
 import { CellType } from "./CellType.value.ts"
 
 /**
+ * One cell as the file holds it: its type, its text with nothing coerced, and how it shows.
+ *
+ * **Details**
+ *
  * One cell, as the file holds it. A plain object at run time, not a class instance: a 50,000-row file has hundreds of
  * thousands.
  *
@@ -38,6 +42,11 @@ export class Cell extends S.Opaque<Cell, { readonly brand: unique symbol }>()(
   })
 ) {}
 export declare namespace Cell {
+  /**
+   * The `Cell` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: CellType.Encoded
     readonly text: string

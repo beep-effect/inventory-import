@@ -1,10 +1,9 @@
 /**
  * What every schema and every declaration of the review's model owes. A generator can be made from each named schema
- * and gives only values the schema accepts (docs/standards/schema-first.md, SF-7): that fails for a schema whose checks
- * no generator can meet, or whose own generator disagrees with it, and says nothing of what the bounds are, since the
+ * and gives only values the schema accepts (the schema-first standard): that fails for a schema whose checks no
+ * generator can meet, or whose own generator disagrees with it, and says nothing of what the bounds are, since the
  * generator is made from the same checks. So the bounds a rule or a comment leans on are stated once more as values
- * that must be refused. That every declaration says in
- * words what it is, is `Annotations.test.ts`.
+ * that must be refused. That every declaration says in words what it is, is `Annotations.test.ts`.
  *
  * @packageDocumentation
  */

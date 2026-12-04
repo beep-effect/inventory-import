@@ -11,10 +11,13 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import { flagsVocabulary } from "../internal/pascalReviewText.ts"
 
 /**
+ * A row's decision as flags text
+ *
+ * **Details**
+ *
  * The codec for the row's stored decision flags.
  *
  * @category models
- * @since 0.0.0
  */
 export const FlagsText = S.String.pipe(
   S.decodeTo(S.String, flagsVocabulary),
@@ -26,5 +29,10 @@ export const FlagsText = S.String.pipe(
 export type FlagsText = typeof FlagsText.Type
 
 export declare namespace FlagsText {
+  /**
+   * The `FlagsText` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

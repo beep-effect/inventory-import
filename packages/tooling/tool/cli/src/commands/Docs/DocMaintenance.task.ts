@@ -1,5 +1,5 @@
 /**
- * Plans and applies source fixes for generated categories and annotation leads.
+ * Plans and applies documentation fixes to the selected packages.
  *
  * @packageDocumentation
  */
@@ -14,6 +14,7 @@ import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
+import type { DocFixInput } from "./DocFix.rules.ts"
 import { fixSource } from "./DocFix.rules.ts"
 
 /**
@@ -45,7 +46,7 @@ const packagesFor = Effect.fn("Docs.packagesFor")(function* (
  * @category programs
  */
 export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
-  readonly kind: "categories" | "leads"
+  readonly kind: DocFixInput["kind"]
   readonly asked: O.Option<string>
   readonly write: boolean
 }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo | DocExtractor> {
@@ -65,8 +66,8 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
     let removed = 0
     let left = 0
     for (const module of model.modules) {
-      const records = byFile[module.file]
-      if (records === undefined) continue
+      const records = byFile[module.file] ?? []
+      if (kind !== "tags" && A.isReadonlyArrayEmpty(records)) continue
       const path = repo.join(repo.root, module.file)
       const source = yield* repo.text(path)
       const hash = yield* repo.sha256(new TextEncoder().encode(source))

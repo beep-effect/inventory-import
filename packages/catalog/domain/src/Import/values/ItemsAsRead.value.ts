@@ -11,7 +11,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 
 /**
- * One stored item the review compared with, at the revision it read.
+ * One stored item the review compared with, at the revision it read
  *
  * @category models
  */
@@ -25,6 +25,11 @@ export class ItemAsRead extends S.Opaque<ItemAsRead, { readonly brand: unique sy
   })
 ) {}
 export declare namespace ItemAsRead {
+  /**
+   * The `ItemAsRead` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly revision: number
@@ -32,7 +37,7 @@ export declare namespace ItemAsRead {
 }
 
 /**
- * One row of the file an earlier confirm of this import created an item from, as the review read it.
+ * One row of the file an earlier confirm of this import created an item from, as the review read it
  *
  * @category models
  */
@@ -48,6 +53,11 @@ export class CreatedAsRead extends S.Opaque<CreatedAsRead, { readonly brand: uni
   })
 ) {}
 export declare namespace CreatedAsRead {
+  /**
+   * The `CreatedAsRead` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowNumber: number
     readonly part: number
@@ -89,11 +99,30 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
 ) {}
 
 /**
+ * Whether the review was asked, and the read set its judgement depends on
+ *
+ * **Details**
+ *
  * What a judgement read from the file's review for a match, save or confirm. The store checks a performed
  * comparison against current stock, earlier confirms and suggestions before writing the judgement.
  *
+ * `ItemsAsRead.cases.performed.make({ keys, items, created, suggestions })`
+ *
+ * **Example** (Keep the item revision a comparison read)
+ *
+ * ```ts
+ * import { ItemAsRead, ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+ * import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+ *
+ * const id = ItemId.make("10000000-0000-4000-8000-000000000010")
+ * const read = ItemsAsRead.cases.Performed.make({
+ *   keys: ["BLT-0008"], items: [ItemAsRead.make({ id, revision: 1 })], created: [], suggestions: []
+ * })
+ * read.asked // => true
+ * read.items[0]?.revision // => 1
+ * ```
+ *
  * @category models
- * @example ItemsAsRead.cases.performed.make({ keys, items, created, suggestions })
  */
 export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pipe(
   S.annotate({
@@ -122,6 +151,11 @@ export declare namespace ItemsAsRead {
     readonly suggestions: ReadonlyArray<string>
   }
 
+  /**
+   * The `ItemsAsRead` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = Skipped | Performed
 }
 

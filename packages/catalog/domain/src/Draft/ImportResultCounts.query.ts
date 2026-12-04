@@ -4,18 +4,19 @@
  * confirm's receipt as `atLeast`, it waits until `ImportBatches` has handled the confirm's events, and fails
  * `ConsistencyTimeout` after 10 seconds when it has not, never answering with zeros.
  *
- * The one thing not to break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until written").
- * While the confirm's items are being written the answer is `writing`, with who and when and no count; once they are,
- * `written`, each count the rows of its outcome, adding up to the file's rows as the contract's `ImportResult` checks
- * (`addsUp`). The rows themselves are `ImportOutcomes`, paged.
+ * **Details**
+ *
+ * The one thing not to break: nothing is counted before it is stored. While the confirm's items are being written the
+ * answer is `writing`, with who and when and no count; once they are, `written`, each count the rows of its outcome,
+ * adding up to the file's rows as the contract's `ImportResult` checks (`addsUp`). The rows themselves are
+ * `ImportOutcomes`, paged.
  *
  * Who may read it: every member of the import's organization, whatever their role, while the organization's record
  * still holds them (decision 22), as `ImportReview` lets them. The handler does its own check: it reads the import's
  * organization from the import itself, never from the input, and answers anybody else `ImportNotFound`.
  *
- * Registered in `Catalog` and on `CatalogMemberApi` with `ImportBatches`, which writes tables of its own on D1
- * (decision of 2026-11-30, "Tables of its own"); the Result step still reads today's tables through `ImportView` until
- * it moves to this query, a step of its own.
+ * Registered in `Catalog` and on `CatalogMemberApi` with `ImportBatches`, which writes tables of its own on D1; the
+ * Result step still reads today's tables through `ImportView` until it moves to this query, a step of its own.
  *
  * @packageDocumentation
  */
@@ -39,15 +40,18 @@ import { ImportResultStore } from "./ImportResultStore.port.ts"
 import { ResultCounts } from "./values/ResultCounts.value.ts"
 
 /**
+ * The Result step's numbers for one import: none before a confirm, who and when while its items are written, then what each row came to, counted from what is stored
+ *
+ * **Details**
+ *
  * The Result step's numbers for one import, read back from what is stored.
  *
  * **Gotchas**
  *
- * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule
- * on this read, if Benjamin makes one, changes no client's contract.
+ * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule on
+ * this read, if added, changes no client's contract.
  *
  * @category models
- * @since 0.0.0
  */
 export class ImportResultCounts extends Domain.Query(
   "ImportResultCounts",
@@ -70,7 +74,6 @@ export class ImportResultCounts extends Domain.Query(
  * `SessionLookup`, both resolved when the Layer is built.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ImportResultCountsLive = ImportResultCounts.toLayer(
   Effect.gen(function* () {

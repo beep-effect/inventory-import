@@ -64,7 +64,11 @@ type TakeBackRows = {
   readonly changedReplaced: (kept: boolean) => ReadonlyArray<MemItem>
 }
 
-/** @category constructors */
+/**
+ * Build the in-memory operations for confirming an import and taking it back.
+ *
+ * @category constructors
+ */
 export const memoryConfirms = ({
   ref
 }: TwinParts): Pick<

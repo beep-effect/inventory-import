@@ -15,6 +15,8 @@ import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
 
 /**
+ * One act on one row, as the import counted it
+ *
  * **Details**
  *
  * One act on one row, as the import counted it: its change and step, the row, what the act was called, the decision
@@ -22,7 +24,6 @@ import { Step } from "../../values/Step.value.ts"
  * put back under its maker (`by`), and the person who pressed it as `actor`.
  *
  * @category models
- * @since 0.0.0
  */
 export class HistoryRow extends S.Opaque<HistoryRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -40,6 +41,11 @@ export class HistoryRow extends S.Opaque<HistoryRow, { readonly brand: unique sy
   }).annotate({ description: "One act on one row, as the import counted it" })
 ) {}
 export declare namespace HistoryRow {
+  /**
+   * The `HistoryRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: number
     readonly step: string

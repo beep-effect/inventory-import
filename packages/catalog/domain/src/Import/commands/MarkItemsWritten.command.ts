@@ -20,6 +20,10 @@ import * as ItemsWritten from "../events/ItemsWritten.event.ts"
 import { ItemWriteTotals } from "../values/ItemWriteTotals.value.ts"
 
 /**
+ * Record completion of the item writes for the import's confirmed plan
+ *
+ * **Details**
+ *
  * Report completion for the plan staged under the confirm's command id.
  *
  * @category models
@@ -40,6 +44,11 @@ export class Command extends Domain.Command(
 ) {}
 
 export declare namespace Command {
+  /**
+   * The `Command` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded extends ItemWriteTotals.Encoded {
     readonly _tag: "MarkItemsWritten"
     readonly importId: ImportKey.Encoded
@@ -55,7 +64,57 @@ type Decision = Effect.Effect<ReadonlyArray<ItemsWritten.Event>, ImportNotFound 
  * @category combinators
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Record completion for the accepted plan)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "plan-1", created: 2, updated: 0, skipped: [] })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after[0]?.plan // => "plan-1"
+   * ```
+   */
   (cmd: Command): (state: ImportState.State) => Decision
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Record completion for the accepted plan)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Import/commands/MarkItemsWritten.command"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), plan: "plan-1", created: 2, updated: 0, skipped: [] })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after[0]?.plan // => "plan-1"
+   * ```
+   */
   (state: ImportState.State, cmd: Command): Decision
 } = dual(
   2,

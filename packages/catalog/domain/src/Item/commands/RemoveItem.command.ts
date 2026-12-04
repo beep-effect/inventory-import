@@ -25,21 +25,31 @@ import type { ItemEvent } from "../events/ItemEvent.union.ts"
 import * as ItemRemoved from "../events/ItemRemoved.event.ts"
 
 /**
+ * Whether the removal took the item out, or kept the item as it is
+ *
+ * **Details**
+ *
  * What a removal answers: the item was removed, or it changed since the create, or is not stored, and was kept as
  * it is.
  *
  * @category models
- * @since 0.0.0
  */
 export const Outcome = LiteralKit(["Removed", "Kept"]).annotate({
   description: "Whether the removal took the item out, or kept the item as it is"
 })
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The `Outcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Removed" | "Kept"
 }
 
 /**
+ * Remove the item an import created, unless the item changed since
+ *
  * **Details**
  *
  * `after` is the version the create made: a take-back removes only an item nobody changed since. An item changed
@@ -47,7 +57,6 @@ export declare namespace Outcome {
  * the take-back names the item and still removes the others.
  *
  * @category models
- * @since 0.0.0
  */
 export class Command extends Domain.Command(
   "RemoveItem",
@@ -77,12 +86,53 @@ export class Command extends Domain.Command(
  * holds.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Keep an item edited after its import)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", after: "old-version" })
+   * const after = Effect.runSync(Effect.provideService(decide(command)(before), CurrentActor, actor))
+   *
+   * after // => []
+   * ```
+   */
   (
     cmd: Command
   ): (s: ItemState.State) => Effect.Effect<ReadonlyArray<ItemRemoved.Event>, NotPermitted | ItemNotFound, CurrentActor>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Keep an item edited after its import)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { Command, decide } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const actor = Actor.make({ organizationId: "org-1", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const command = Command.make({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"), organizationId: "org-1", sku: "BOLT", after: "old-version" })
+   * const after = Effect.runSync(Effect.provideService(decide(before, command), CurrentActor, actor))
+   *
+   * after // => []
+   * ```
+   */
   (
     s: ItemState.State,
     cmd: Command
@@ -108,10 +158,39 @@ export const decide: {
  * What the removal answers, from what it recorded: `Removed`, or `Kept` when it recorded nothing.
  *
  * @category getters
- * @since 0.0.0
  */
 export const reply: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Report a changed item as kept)
+   *
+   * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   * import { reply } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   *
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = reply([])(before)
+   *
+   * after.outcome // => "Kept"
+   * ```
+   */
   (events: ReadonlyArray<ItemEvent>): (s: ItemState.State) => { readonly outcome: Outcome }
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Report a changed item as kept)
+   *
+   * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   * import { reply } from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+   *
+   * const before = ItemState.Stored.make({ organizationId: "org-1", createdBy: "ana", fields: '{"sku":"BOLT"}', version: "v1" })
+   * const after = reply(before, [])
+   *
+   * after.outcome // => "Kept"
+   * ```
+   */
   (s: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome }
 } = dual(2, (_: ItemState.State, events: ReadonlyArray<ItemEvent>): { readonly outcome: Outcome } => ({
   outcome: A.isReadonlyArrayNonEmpty(events) ? "Removed" : "Kept"

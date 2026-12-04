@@ -15,8 +15,18 @@ import type { Cell } from "./values/Cell.value.ts"
  * structured-clone values (an Option would lose its prototype there), so a cell keeps `shown` as a key left out, and
  * code that reads the cell takes it as an Option here.
  *
+ * **Example** (Keeping the leading zeros shown in a numeric cell)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
+ * import { shownOf } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
+ *
+ * shownOf(Cell.make({ type: "Number", text: "123", shown: "00123" }))
+ * // => O.some("00123")
+ * ```
+ *
  * @category getters
- * @example shownOf({ type: "number", text: "123", shown: "00123" }) // O.some("00123")
  */
 export const shownOf = (cell: Cell): O.Option<string> => O.fromUndefinedOr(cell.shown)
 
@@ -42,7 +52,6 @@ export const maxFileBytes = { csv: 10 * 1024 * 1024, xlsx: 3 * 1024 * 1024 } as 
 /**
  * The most a workbook may unpack to. A workbook is a compressed archive, and a small one can be built to unpack
  * without end; an honest file under the size limit is far below this (50,000 rows by 15 columns unpack to 28 MB).
- * Benjamin's decision X5: "Keep 3 MiB, cap 64 MiB inflated".
  *
  * @category constants
  */

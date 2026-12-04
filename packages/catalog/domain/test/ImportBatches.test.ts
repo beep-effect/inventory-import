@@ -677,7 +677,7 @@ describe("ImportBatches, through the handler its Layer builds", () => {
       ).toEqual(
         O.some([
           ["TakenBack", ""],
-          // His words for a row a take-back kept (2026-11-30, "a row a take-back kept says why").
+          // His words for a row a take-back kept.
           ["Updated", "AAA-0002 had changed since, so it was kept"]
         ])
       )

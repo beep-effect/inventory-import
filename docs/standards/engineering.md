@@ -158,8 +158,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 
 - **A doc block on every export, written to [the documentation standard](documentation.md)**: a lead on what it is
   for, **When to use**, **Details** and **Gotchas** where they say something, titled examples that the test tier runs,
-  one `@category` of the thirteen, and no date, name, path or step in any comment. Check: the laws that standard
-  names, most of them planned; until they are built, read the exports of a changed file.
+  one `@category` of the thirteen, and no date, name, path or step in any comment. Run the checks listed beside each rule
+  and review the prose and examples on changed exports.
 
 - **`$I.annotate("Name", { description })` in every exported plain schema's pipe**, and `annotateKey` (with `messageMissingKey` where a
   person can see it) on API payload fields a person can leave out and on fields whose name is unclear. The

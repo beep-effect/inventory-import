@@ -1,8 +1,7 @@
 /**
  * The five outcome words the screens count a review's rows by, as the import's spans and its metric say them: a
- * spelling of the review's own `ReviewOutcome` (goals/schema-and-unions, step 5, after order 4), never a second
- * domain beside it. The one thing not to break: each outcome keeps its word, since the spans' attributes and the
- * metric's label are read by name.
+ * spelling of the review's own `ReviewOutcome`, never a second domain beside it. The one thing not to break: each
+ * outcome keeps its word, since the spans' attributes and the metric's label are read by name.
  *
  * @packageDocumentation
  */
@@ -44,6 +43,10 @@ export const outcomeWord: (outcome: ReviewOutcome) => OutcomeWordText = ReviewOu
 })
 
 /**
+ * A review's outcome, written as the word the spans and the metric say it by
+ *
+ * **Details**
+ *
  * An outcome word read as the review's outcome, and an outcome written as its word.
  *
  * @category models
@@ -70,5 +73,10 @@ export const OutcomeWord = OutcomeWordText.pipe(
 export type OutcomeWord = typeof OutcomeWord.Type
 
 export declare namespace OutcomeWord {
+  /**
+   * The `OutcomeWord` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "ready" | "needs_a_decision" | "cannot_import" | "left_out" | "already_there"
 }

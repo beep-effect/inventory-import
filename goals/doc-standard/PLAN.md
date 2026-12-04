@@ -21,7 +21,7 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 | 8 | Laws on comments: provenance, paths, the decision pointer with `governs`, the hazard form | nothing | done |
 | 8b | Decision file names unique across the repository: ten files renamed with their links repaired, and the freeze recognises a pure rename | 8 | done |
 | 9 | The example runner in the test tier, and the rule for a fence that needs a service | 4 | done |
-| 10 | The fixer that removes the refused tags; catalog-domain taken to zero in every ledger | 6, 7, 8, 9 | todo |
+| 10 | The fixer that removes the refused tags; catalog-domain taken to zero in every ledger | 6, 7, 8, 9 | done [step 10](history/2026-12-03-step-10-catalog-domain.md) |
 
 ## Blockers
 

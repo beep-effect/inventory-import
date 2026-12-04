@@ -10,10 +10,13 @@ import * as S from "effect/Schema"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 
 /**
+ * Moves recorded by a match, stored as JSON text.
+ *
+ * **Details**
+ *
  * Every field that began to read another column at a match, oldest first, read from its stored JSON text.
  *
  * @category models
- * @since 0.0.0
  */
 export const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString).annotate({
   identifier: "MovesJson",
@@ -21,5 +24,10 @@ export const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString).annotate({
 })
 export type MovesJson = typeof MovesJson.Type
 export declare namespace MovesJson {
+  /**
+   * The `MovesJson` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

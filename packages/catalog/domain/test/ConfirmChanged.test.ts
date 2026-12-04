@@ -1,7 +1,6 @@
 /**
  * What a Confirm refused for a changed stored item says: the one item it compares with is named as changed; with more,
- * the items it would replace are named for a look, and the sentence never claims more than the server knows
- * (goals/quality-shortlist-build/decisions/2026-12-01-a-confirm-refused-for-a-changed-item-names-what-it-knows.md).
+ * the items it would replace are named for a look, and the sentence never claims more than the server knows.
  *
  * @packageDocumentation
  */

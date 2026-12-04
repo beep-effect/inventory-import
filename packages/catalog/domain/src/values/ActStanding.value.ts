@@ -13,10 +13,13 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
+ * Whether an act still gives its rows what it decided, or was undone
+ *
+ * **Details**
+ *
  * Whether an act is in force or was undone.
  *
  * @category models
- * @since 0.0.0
  */
 export const ActStandingKind = LiteralKit(["InForce", "Undone"]).annotate({
   identifier: "ActStandingKind",
@@ -24,6 +27,11 @@ export const ActStandingKind = LiteralKit(["InForce", "Undone"]).annotate({
 })
 export type ActStandingKind = typeof ActStandingKind.Type
 export declare namespace ActStandingKind {
+  /**
+   * The `ActStandingKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "InForce" | "Undone"
 }
 
@@ -46,10 +54,9 @@ const readStanding = <const Current extends string, const Legacy extends string>
   )
 
 /**
- * An act that still gives its rows what it decided.
+ * An act that still gives its rows what it decided
  *
  * @category models
- * @since 0.0.0
  */
 export class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
   S.Struct({ kind: readStanding({ current: "InForce", legacy: "inForce" }) }).annotate({
@@ -58,16 +65,24 @@ export class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }
   })
 ) {}
 export declare namespace InForce {
+  /**
+   * The `InForce` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "InForce" | "inForce"
   }
 }
 
 /**
+ * An act that was undone, and the change that undid it
+ *
+ * **Details**
+ *
  * An act that was undone, and the change that undid it: a change is numbered from 1.
  *
  * @category models
- * @since 0.0.0
  */
 export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -78,6 +93,11 @@ export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>(
   }).annotate({ identifier: "Undone", description: "An act that was undone, and the change that undid it" })
 ) {}
 export declare namespace Undone {
+  /**
+   * The `Undone` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Undone" | "undone"
     readonly at: number
@@ -88,25 +108,30 @@ export declare namespace Undone {
  * Whether an act is in force or undone, read with the union's own `match` and `guards`.
  *
  * @category models
- * @since 0.0.0
  */
 export const ActStanding = ActStandingKind.mapMembers(() => Tuple.make(InForce, Undone)).pipe(S.toTaggedUnion("kind"))
 export type ActStanding = typeof ActStanding.Type
 export declare namespace ActStanding {
+  /**
+   * The `ActStanding` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = InForce.Encoded | Undone.Encoded
 }
 
 /**
- * An act's `undoneAt` read as its standing, and written back as the same number: 0 is in force, a change from 1 is
- * the change that undid it. A negative number is refused.
+ * An act's undoneAt read as in force (0) or undone at a change
  *
  * **Details**
  *
+ * An act's `undoneAt` read as its standing, and written back as the same number: 0 is in force, a change from 1 is
+ * the change that undid it. A negative number is refused.
+ *
  * The stored column and the state keep the number. The model's lock reads `undoneAt === 0` as written
- * (`DecideGroup.InForce`, `UndoGroup.AGroupIsTakenBackOnce`): step 9 of schema-and-unions moves those bodies here.
+ * (`DecideGroup.InForce`, `UndoGroup.AGroupIsTakenBackOnce`): moves those bodies here.
  *
  * @category models
- * @since 0.0.0
  */
 export const ActStandingFromUndoneAt = S.Union([
   S.Literal(0).pipe(
@@ -127,5 +152,10 @@ export const ActStandingFromUndoneAt = S.Union([
 })
 export type ActStandingFromUndoneAt = typeof ActStandingFromUndoneAt.Type
 export declare namespace ActStandingFromUndoneAt {
+  /**
+   * The `ActStandingFromUndoneAt` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = number
 }

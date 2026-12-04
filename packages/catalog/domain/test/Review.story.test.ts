@@ -1,5 +1,5 @@
 /**
- * The orderings that decide whether the review's model holds Benjamin's answers, as stories on the model in memory:
+ * The orderings that decide whether the review's model holds the recorded decisions, as stories on the model in memory:
  * who may act, an import that is not open, the confirm, the take-back, a match, an opening, and every depth of an
  *
  * @packageDocumentation
@@ -13,9 +13,8 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 // undo. Acts on groups of rows are in `Group.story.test.ts`. No rule of the model holds that a valid act is taken (a
-// `sometimes` rule only finds one sequence that takes it); these stories do (Benjamin, 2026-11-22: "Yes, one per
-// command"). Every command is sent and every rejection named in a story here or in `Group.story.test.ts`, and
-// `StoryCoverage.test.ts` fails on one that is not, naming it.
+// `sometimes` rule only finds one sequence that takes it); these stories do. Every command is sent and every rejection
+// named in a story here or in `Group.story.test.ts`, and `StoryCoverage.test.ts` fails on one that is not, naming it.
 //
 // The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so
 // nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
@@ -449,7 +448,7 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
 )
-// The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestion/Suggestions.handler.ts`).
+// The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestions`).
 const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 // An agent acts for the person: the suggestion is recorded as theirs and names the agent, a person's own ask names
 // none, and an agent held at viewer asks for nothing, whatever the person's role.
@@ -1791,9 +1790,9 @@ it.effect("a row whose older decisions were let go still takes a decision", () =
     ...recorded({ change: 7, by: "ana", step: "a7", flags: '{"edits":{"name":"7"}}' }, row12, "row-12")
   )
 )
-// The Result step's two reads after a confirm (Benjamin, 2026-11-29, "No counts until written"): who and when, no
-// count and no row while the confirm's items are being written. A story's plan ids were never staged, so here its
-// items are never counted; `ImportResultCounts.test.ts` and the D1 slow tests hold the counts once they are.
+// The Result step's two reads after a confirm: who and when, no count and no row while the confirm's items are being
+// written. A story's plan ids were never staged, so here its items are never counted; `ImportResultCounts.test.ts` and
+// the D1 slow tests hold the counts once they are.
 it.effect("a confirm reads as being written, with no count and no row; another organization reads no such import", () =>
   story(
     Story.given(life, staged),

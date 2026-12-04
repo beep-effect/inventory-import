@@ -7,6 +7,10 @@
 import * as S from "effect/Schema"
 
 /**
+ * The rows one act on a group names, as one text
+ *
+ * **Details**
+ *
  * The rows of one act on a group, as the one text an encoder writes for them: never empty, and bounded at a million
  * characters, a bound this model sets. It takes the ids of 50,000 items at their longest (16 characters each, quoted
  * and with a comma: 950,001), which is every row of the largest file staged when each holds one item. A group over
@@ -20,5 +24,10 @@ export const Rows = S.String.check(S.isMinLength(1), S.isMaxLength(1_000_000)).a
 })
 export type Rows = typeof Rows.Type
 export declare namespace Rows {
+  /**
+   * The `Rows` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

@@ -7,6 +7,10 @@
 import * as S from "effect/Schema"
 
 /**
+ * What an act is called on screen
+ *
+ * **Details**
+ *
  * What an act is called on screen, kept with the act for the history: at most 200 characters.
  *
  * @category models
@@ -14,6 +18,11 @@ import * as S from "effect/Schema"
 export const Label = S.String.check(S.isMaxLength(200)).annotate({ description: "What an act is called on screen" })
 export type Label = typeof Label.Type
 export declare namespace Label {
+  /**
+   * The `Label` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

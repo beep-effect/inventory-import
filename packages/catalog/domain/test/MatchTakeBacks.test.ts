@@ -1,11 +1,11 @@
 /**
- * What a match took back is named (Benjamin, 2026-11-20, group 3: "the screen names it as taken back"): the match keeps
- * it with the draft by field and kind, its answer and every later view carry it until the import is confirmed, and its
- * audit line counts it. Also, over the twins: a Replace whose row stops reading under the new column is taken back,
- * and a confirm carrying it is refused in words naming the column; a request overtaken on every try is a typed refusal
- * in the match, the save and the confirm, in words saying what kept changing; a `madeOn` key naming no row of the save
- * is not read; and an item stocked or a suggestion stored between a judgement and its write makes it be worked out
- * again, never adding a take-back. The D1 side of the same rules is in the app's Rematch and MatchAtomic slow tests.
+ * What a match took back is named: the match keeps it with the draft by field and kind, its answer and every later view
+ * carry it until the import is confirmed, and its audit line counts it. Also, over the twins: a Replace whose row stops
+ * reading under the new column is taken back, and a confirm carrying it is refused in words naming the column; a
+ * request overtaken on every try is a typed refusal in the match, the save and the confirm, in words saying what kept
+ * changing; a `madeOn` key naming no row of the save is not read; and an item stocked or a suggestion stored between a
+ * judgement and its write makes it be worked out again, never adding a take-back. The D1 side of the same rules is in
+ * the app's Rematch and MatchAtomic slow tests.
  *
  * @packageDocumentation
  */

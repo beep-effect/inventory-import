@@ -97,6 +97,10 @@ const WriteFields = S.declare(isWrite, {
 })
 
 /**
+ * One confirm of an import, as it is written
+ *
+ * **Details**
+ *
  * One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch.
  *
  * @category models
@@ -113,6 +117,11 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
     .annotate({ identifier: "ConfirmWrite", description: "One confirm of an import, as it is written" })
 ) {}
 export declare namespace ConfirmWrite {
+  /**
+   * The `ConfirmWrite` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly draft: string
     readonly fileName: string

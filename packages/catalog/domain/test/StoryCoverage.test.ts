@@ -1,7 +1,7 @@
 /**
- * Every command of the model is sent in a story and every refusal it can give is named by one (Benjamin, 2026-11-22:
- * "Yes, tests hold it, said plainly" and "Yes, one per command"). The model is the list: a command or a rejection
- * added to it with no story fails here, naming it. The one thing not to break: no list of names is written in this file.
+ * Every command of the model is sent in a story and every refusal it can give is named by one. The model is the list: a
+ * command or a rejection added to it with no story fails here, naming it. The one thing not to break: no list of names
+ * is written in this file.
  *
  * What it holds, and what it does not: that a name is written in a story file, not which story or which step. A
  * command counts once its `<Tag>.make(` is in a story file (`<Tag>.Command.make(` for a command in a file of its

@@ -1,9 +1,9 @@
 /**
- * Rows of a save that waited (Benjamin, 2026-11-20: "Hold it, show both, ask"): such a row is written only while what is
- * stored of it is one of the decisions the sender knows the server may hold, or one of those as a match since left it.
- * Anything else is somebody's decision made since: it stays, the save names it, and the save's other rows are written.
- * The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
- * the app's WaitedRows and MatchAtomic slow tests.
+ * Rows of a save that waited: such a row is written only while what is stored of it is one of the decisions the sender
+ * knows the server may hold, or one of those as a match since left it. Anything else is somebody's decision made since:
+ * it stays, the save names it, and the save's other rows are written. The comparison and the write are one thing,
+ * whatever lands in between. Over the in-memory twins; the same on D1 is in the app's WaitedRows and MatchAtomic slow
+ * tests.
  *
  * @packageDocumentation
  */

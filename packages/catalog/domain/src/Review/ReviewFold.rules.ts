@@ -33,14 +33,22 @@ import { Patch } from "./values/Patch.value.ts"
  * times, are the same text. The order of a group's patches is not touched: a row two of them name gets them in that
  * order.
  *
+ * **Example** (Keeping only the last occurrence of each row)
+ *
+ * ```ts
+ * import { rowsOf } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+ *
+ * rowsOf(["row-9", "row-12", "row-9"])
+ * // => ["row-12", "row-9"]
+ * ```
+ *
  * @category combinators
- * @example rowsOf(["row-9", "row-12", "row-9"]) // ["row-12", "row-9"]
  */
 export const rowsOf = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.dedupeAdjacent(A.sort(rows, Order.String))
 
 /**
- * A row's own decision and the change that recorded it.
+ * A row's own decision and the change that recorded it
  *
  * @category models
  */
@@ -51,6 +59,11 @@ export class Own extends S.Opaque<Own, { readonly brand: unique symbol }>()(
   }).annotate({ description: "A row's own decision and the change that recorded it" })
 ) {}
 export declare namespace Own {
+  /**
+   * The `Own` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: number
     readonly decision: RowDecision.Encoded
@@ -58,6 +71,10 @@ export declare namespace Own {
 }
 
 /**
+ * One group act, as its instance holds it
+ *
+ * **Details**
+ *
  * One group act: its number, the change that took it back (0 while in force), and its parts.
  *
  * @category models
@@ -75,6 +92,11 @@ export class GroupUnit extends S.Opaque<GroupUnit, { readonly brand: unique symb
   }).annotate({ description: "One group act, as its instance holds it" })
 ) {}
 export declare namespace GroupUnit {
+  /**
+   * The `GroupUnit` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: number
     readonly undoneAt: number
@@ -83,6 +105,10 @@ export declare namespace GroupUnit {
 }
 
 /**
+ * The review's instances of one import, as the fold reads them
+ *
+ * **Details**
+ *
  * The model's instances, decoded: each decided row's own decision, and every group act.
  *
  * @category models
@@ -102,6 +128,11 @@ export class Instances extends S.Opaque<Instances, { readonly brand: unique symb
   }).annotate({ description: "The review's instances of one import, as the fold reads them" })
 ) {}
 export declare namespace Instances {
+  /**
+   * The `Instances` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly own: { readonly [x: string]: Own.Encoded }
     readonly groups: ReadonlyArray<GroupUnit.Encoded>
@@ -127,11 +158,46 @@ const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
  * accepted or as undone, so an `accept` takes its field out of the undone ones whatever `lift` says: `lift` is for the
  * screen, which draws an undone rule fix apart from a proposal.
  *
+ * **Details**
+ *
+ * `applyPatch(O.none(), Patch.cases.Keep.make({})).place.kind` gives `"Kept"`.
+ *
  * @category combinators
- * @example applyPatch(O.none(), Patch.cases.Keep.make({})).place.kind // "kept"
  */
 export const applyPatch: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Keep a row with no earlier decision)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+   * import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const patch = Patch.cases.Keep.make({})
+   * const after = applyPatch(patch)(O.none())
+   *
+   * after.place.kind // => "Kept"
+   * ```
+   */
   (patch: Patch): (before: O.Option<RowDecision>) => RowDecision
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Keep a row with no earlier decision)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+   * import { applyPatch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const patch = Patch.cases.Keep.make({})
+   * const after = applyPatch(O.none(), patch)
+   *
+   * after.place.kind // => "Kept"
+   * ```
+   */
   (before: O.Option<RowDecision>, patch: Patch): RowDecision
 } = dual(2, (before: O.Option<RowDecision>, patch: Patch): RowDecision => {
   const d = O.match(before, { onNone: () => nothingDecided, onSome: identity })
@@ -164,7 +230,35 @@ const decidedSince: {
  * @category getters
  */
 export const patchesOver: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Choose the later argument first)
+   *
+   * ```ts
+   * import { Instances, patchesOver } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const instances = Instances.make({ own: {}, groups: [] })
+   *
+   * patchesOver("row-8")(instances)
+   * // => []
+   * ```
+   */
   (row: string): (instances: Instances) => ReadonlyArray<Patch>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read the result from both arguments)
+   *
+   * ```ts
+   * import { Instances, patchesOver } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const instances = Instances.make({ own: {}, groups: [] })
+   *
+   * patchesOver(instances, "row-8")
+   * // => []
+   * ```
+   */
   (instances: Instances, row: string): ReadonlyArray<Patch>
 } = dual(2, (instances: Instances, row: string): ReadonlyArray<Patch> =>
   A.flatMap(A.sort(instances.groups, byChange), (group: GroupUnit) =>
@@ -183,7 +277,37 @@ export const patchesOver: {
  * @category getters
  */
 export const foldRow: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Choose the later argument first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Instances, foldRow } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const instances = Instances.make({ own: {}, groups: [] })
+   *
+   * foldRow("row-8")(instances)
+   * // => O.none()
+   * ```
+   */
   (row: string): (instances: Instances) => O.Option<RowDecision>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read the result from both arguments)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Instances, foldRow } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const instances = Instances.make({ own: {}, groups: [] })
+   *
+   * foldRow(instances, "row-8")
+   * // => O.none()
+   * ```
+   */
   (instances: Instances, row: string): O.Option<RowDecision>
 } = dual(2, (instances: Instances, row: string): O.Option<RowDecision> =>
   A.reduce(
@@ -199,7 +323,35 @@ export const foldRow: {
  * @category predicates
  */
 export const coveredIn: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Choose the later argument first)
+   *
+   * ```ts
+   * import { Instances, coveredIn } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const instances = Instances.make({ own: {}, groups: [] })
+   *
+   * coveredIn("row-8")(instances)
+   * // => false
+   * ```
+   */
   (row: string): (instances: Instances) => boolean
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read the result from both arguments)
+   *
+   * ```ts
+   * import { Instances, coveredIn } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+   *
+   * const instances = Instances.make({ own: {}, groups: [] })
+   *
+   * coveredIn(instances, "row-8")
+   * // => false
+   * ```
+   */
   (instances: Instances, row: string): boolean
 } = dual(2, (instances: Instances, row: string): boolean => A.isReadonlyArrayNonEmpty(patchesOver(instances, row)))
 

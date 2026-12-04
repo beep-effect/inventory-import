@@ -3,6 +3,8 @@ type: Decision
 title: "Confirm asks again when an item it would replace changed since the preview"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/catalog/domain/src/Confirm/ConfirmDigest.rules.ts#confirmPicture
 ---
 
 **Decision:** Confirm builds its write plan from one read (`reviewOf`) and guards the commit with another (`judged`), so an item edited on the Items page between the preview and Confirm can be overwritten by "Replace by SKU" without a word. What Confirm does when an item it would replace changed since the preview. Held by the package quality loop (catalog-domain), shortlist round 1 ([shortlist](../goals/package-quality-loop/shortlist.md)).

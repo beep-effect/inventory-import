@@ -19,10 +19,13 @@ const part = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
 )
 
 /**
+ * What became of one item of the file, counted from what is stored
+ *
+ * **Details**
+ *
  * What became of one item of the file, as stored: today's `importOutcome` row.
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -39,6 +42,11 @@ export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: uniqu
   }).annotate({ description: "What became of one item of the file, counted from what is stored" })
 ) {}
 export declare namespace BatchOutcome {
+  /**
+   * The `BatchOutcome` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importId: string
     readonly rowNumber: number

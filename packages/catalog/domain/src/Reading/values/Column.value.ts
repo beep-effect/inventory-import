@@ -7,6 +7,10 @@
 import * as S from "effect/Schema"
 
 /**
+ * A column of the table: where it is in the file, its header as found, and a unique label.
+ *
+ * **Details**
+ *
  * A column of the table, named by the header row. Columns are positions; two may share a name.
  *
  * @category models
@@ -28,6 +32,11 @@ export class Column extends S.Opaque<Column, { readonly brand: unique symbol }>(
   })
 ) {}
 export declare namespace Column {
+  /**
+   * The `Column` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly letter: string

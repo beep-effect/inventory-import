@@ -11,10 +11,13 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
 /**
+ * The confirm, row and part a create wrote an item from
+ *
+ * **Details**
+ *
  * The row of a confirm a create wrote: the confirm's id, the file's row and its part (0 for a row of one item).
  *
  * @category models
- * @since 0.0.0
  */
 export class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -26,6 +29,11 @@ export class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique sy
   }).annotate({ identifier: "CreatedRow", description: "The confirm, row and part a create wrote an item from" })
 ) {}
 export declare namespace CreatedRow {
+  /**
+   * The `CreatedRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly confirm: string
     readonly row: number
@@ -40,12 +48,25 @@ const Digits = S.String.check(S.isPattern(/^(?:0|[1-9][0-9]*)$/, { expected: "a 
 )
 
 /**
+ * The version a create gives an item: confirm/row/part
+ *
+ * **Details**
+ *
  * The version a create gives an item, read as the row it was created from: `${confirm}/${row}/${part}`.
  *
- * @category models
- * @example S.encodeEffect(CreateVersion)(CreatedRow.make({ confirm: "c-1", row: 12, part: 0 })) // "c-1/12/0"
  *
- * @since 0.0.0
+ * **Example** (Encode the confirm, row and part as a version)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { CreateVersion, CreatedRow } from "@inventory/catalog-domain/Item/values/CreateVersion.value"
+ *
+ * const row = CreatedRow.make({ confirm: "c-1", row: 12, part: 0 })
+ * Effect.runSync(S.encodeEffect(CreateVersion)(row)) // => "c-1/12/0"
+ * ```
+ *
+ * @category models
  */
 export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLength(1)), "/", Digits, "/", Digits]).pipe(
   S.decodeTo(CreatedRow, {
@@ -58,5 +79,10 @@ export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLeng
 )
 export type CreateVersion = typeof CreateVersion.Type
 export declare namespace CreateVersion {
+  /**
+   * The `CreateVersion` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = `${string}/${string}/${string}`
 }

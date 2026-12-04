@@ -12,25 +12,36 @@ import * as Str from "effect/String"
 import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
 
 /**
+ * An item's instance: its organization's id and its SKU's key, with a `/` between
+ *
+ * **Details**
+ *
  * The item a write is of: its instance's id, its organization and its SKU's key with a `/` between (`itemKeyOf`).
  *
  * @category models
- * @since 0.0.0
  */
 export const ItemInstance = S.String.check(S.isMinLength(1), S.isMaxLength(129)).annotate({
   description: "An item's instance: its organization's id and its SKU's key, with a `/` between"
 })
 export type ItemInstance = typeof ItemInstance.Type
 export declare namespace ItemInstance {
+  /**
+   * The `ItemInstance` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * An item's instance read into its organization's id and its SKU's key
+ *
+ * **Details**
+ *
  * An item's instance read into its organization's id and its SKU's key, and written back as the same text
  * (`itemKeyOf`). The organization's id holds no `/`, so a SKU's key with a `/` in it still reads whole.
  *
  * @category models
- * @since 0.0.0
  */
 export const ItemInstanceId = S.TemplateLiteralParser([
   OrganizationKey.check(S.isPattern(/^[^/]+$/, { expected: "an organization's id with no /" })),
@@ -42,6 +53,11 @@ export const ItemInstanceId = S.TemplateLiteralParser([
 })
 export type ItemInstanceId = typeof ItemInstanceId.Type
 export declare namespace ItemInstanceId {
+  /**
+   * The `ItemInstanceId` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = `${string}/${string}`
 }
 
@@ -52,6 +68,5 @@ export declare namespace ItemInstanceId {
  * that a write's item is the organization's, dies on it with nothing written.
  *
  * @category getters
- * @since 0.0.0
  */
 export const organizationOfItem = (item: ItemInstance): string => A.headNonEmpty(Str.split(item, "/"))

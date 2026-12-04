@@ -14,6 +14,8 @@ import { Change } from "../../values/Change.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 
 /**
+ * One row's decision as it reads now, and whose act last shaped it
+ *
  * **Details**
  *
  * One row's decision as it reads now: its own decision, then each act on a group in force over it, without the parts a
@@ -25,7 +27,6 @@ import { RowKey } from "../../values/RowKey.id.ts"
  * `decision` carries no key annotation: annotating it rebuilds the contract's schema, which is a transformation.
  *
  * @category models
- * @since 0.0.0
  */
 export class DecisionRow extends S.Opaque<DecisionRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -36,6 +37,11 @@ export class DecisionRow extends S.Opaque<DecisionRow, { readonly brand: unique 
   }).annotate({ description: "One row's decision as it reads now, and whose act last shaped it" })
 ) {}
 export declare namespace DecisionRow {
+  /**
+   * The `DecisionRow` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly row: string
     readonly decision: RowDecisionFlags.Encoded

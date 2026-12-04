@@ -13,10 +13,13 @@ import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
+ * A confirmed or taken-back import was opened again
+ *
+ * **Details**
+ *
  * A closed import was opened again, to fix rows it did not import.
  *
  * @category models
- * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "ImportReopened",
@@ -35,9 +38,9 @@ export class Event extends Domain.Event(
  * **Example** (Reopen a confirmed import)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportConfirmed from "./ImportConfirmed.event.ts"
- * import * as ImportReopened from "./ImportReopened.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+ * import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "sku=A", suggestions: 3 })
  * const confirmed = ImportConfirmed.evolve(
@@ -55,10 +58,49 @@ export class Event extends Domain.Event(
  * ```
  *
  * @category combinators
- * @since 0.0.0
  */
 export const evolve: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Carry unwritten creates into review)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportReopened.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const event = Event.make({change: 5, by: "ana"})
+   * const after = evolve(event)(before)
+   *
+   * ImportState.guards.Open(after) && after.pendingCreates // => 2
+   * ```
+   */
   (e: Event): (s: ImportState.State) => ImportState.State
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Carry unwritten creates into review)
+   *
+   * ```ts
+   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportReopened.event"
+   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+   * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+   *
+   * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
+   * const before = ImportConfirmed.evolve(open, ImportConfirmed.Event.make({
+   *   change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"
+   * }))
+   * const event = Event.make({change: 5, by: "ana"})
+   * const after = evolve(before, event)
+   *
+   * ImportState.guards.Open(after) && after.pendingCreates // => 2
+   * ```
+   */
   (s: ImportState.State, e: Event): ImportState.State
 } = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.Imported(s) || ImportState.guards.TakenBack(s)

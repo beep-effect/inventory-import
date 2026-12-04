@@ -22,27 +22,31 @@ import * as ItemsWritten from "./ItemsWritten.event.ts"
 import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
 
 /**
+ * An event the import folds, its own or one a decision records on it
+ *
  * **Details**
  *
  * The cases are told by `_tag`: its own commands' events, and `ActCounted` and `GroupCounted`, which only a decision
  * records.
  *
- * **Example** (Say who acted)
+ * **Example** (Distinguishing the actor of an undo from the original author)
  *
- * ```ts broken
+ * ```ts
  * import * as O from "effect/Option"
- * import * as ActCounted from "./ActCounted.event.ts"
- * import { ImportEvent } from "./ImportEvent.union.ts"
- * import * as ItemsWritten from "./ItemsWritten.event.ts"
- * import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
+ * import * as S from "effect/Schema"
+ * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+ * import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+ * import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+ * import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
  *
- * const whoActed = (e: ImportEvent): string =>
- *   ImportEvent.guards.ItemsWritten(e) ? "server" : ImportEvent.guards.ActCounted(e) ? e.actor : e.by
+ * type Recorded = S.Schema.Type<(typeof Import.definition.events)[number]>
+ * const whoActed = (event: Recorded): string =>
+ *   S.is(ActCounted.Event)(event) ? event.actor : "by" in event ? event.by : "server"
  *
  * const undo = ActCounted.Event.make({
  *   change: 4,
  *   step: "press-2",
- *   row: "row-7",
+ *   row: RowId.make("row-7"),
  *   label: "Undo",
  *   holds: O.some(2),
  *   by: "member-1",
@@ -56,7 +60,6 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const ImportEvent = S.Union([
   ImportStaged.Event,
@@ -76,6 +79,11 @@ export const ImportEvent = S.Union([
   .pipe(S.toTaggedUnion("_tag"))
 export type ImportEvent = typeof ImportEvent.Type
 export declare namespace ImportEvent {
+  /**
+   * The `ImportEvent` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "ImportStaged"

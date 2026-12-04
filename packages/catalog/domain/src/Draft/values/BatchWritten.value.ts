@@ -19,10 +19,13 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
 /**
+ * Whether the written items' plan is a confirm's, staged under its id, or a story's own
+ *
+ * **Details**
+ *
  * Whose plan an `ItemsWritten` names: a confirm's, or a story's own.
  *
  * @category models
- * @since 0.0.0
  */
 export const BatchPlanKind = LiteralKit(["Confirm", "Story"]).annotate({
   identifier: "BatchPlanKind",
@@ -30,14 +33,22 @@ export const BatchPlanKind = LiteralKit(["Confirm", "Story"]).annotate({
 })
 export type BatchPlanKind = typeof BatchPlanKind.Type
 export declare namespace BatchPlanKind {
+  /**
+   * The `BatchPlanKind` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = "Confirm" | "Story"
 }
 
 /**
+ * A confirm's plan, staged under its command id
+ *
+ * **Details**
+ *
  * A confirm's plan: its command id, the key the plan was staged under.
  *
  * @category models
- * @since 0.0.0
  */
 export class ConfirmedPlan extends S.Opaque<ConfirmedPlan, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -46,6 +57,11 @@ export class ConfirmedPlan extends S.Opaque<ConfirmedPlan, { readonly brand: uni
   }).annotate({ identifier: "ConfirmedPlan", description: "A confirm's plan, staged under its command id" })
 ) {}
 export declare namespace ConfirmedPlan {
+  /**
+   * The `ConfirmedPlan` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Confirm"
     readonly id: string
@@ -53,10 +69,13 @@ export declare namespace ConfirmedPlan {
 }
 
 /**
+ * A plan a story wrote under its own id, never staged
+ *
+ * **Details**
+ *
  * A plan a story wrote under its own id: never staged, so nothing is counted from it.
  *
  * @category models
- * @since 0.0.0
  */
 export class StoryPlan extends S.Opaque<StoryPlan, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -65,6 +84,11 @@ export class StoryPlan extends S.Opaque<StoryPlan, { readonly brand: unique symb
   }).annotate({ identifier: "StoryPlan", description: "A plan a story wrote under its own id, never staged" })
 ) {}
 export declare namespace StoryPlan {
+  /**
+   * The `StoryPlan` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Story"
     readonly id: string
@@ -75,24 +99,31 @@ export declare namespace StoryPlan {
  * Whose plan an `ItemsWritten` names, read with the union's own `match` and `guards`.
  *
  * @category models
- * @since 0.0.0
  */
 export const BatchPlan = BatchPlanKind.mapMembers(() => Tuple.make(ConfirmedPlan, StoryPlan)).pipe(
   S.toTaggedUnion("kind")
 )
 export type BatchPlan = typeof BatchPlan.Type
 export declare namespace BatchPlan {
+  /**
+   * The `BatchPlan` shape as it is encoded.
+   *
+   * @category models
+   */
   export type Encoded = ConfirmedPlan.Encoded | StoryPlan.Encoded
 }
 
 const isConfirmId = S.is(ConfirmId)
 
 /**
+ * A confirm's items written: its outcomes, values, counts and line
+ *
+ * **Details**
+ *
  * `ItemsWritten` as the store writes it: every row's outcome, the changed values, the counts and the line, each from
  * what the saga reports it did (`done`).
  *
  * @category models
- * @since 0.0.0
  */
 export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -109,12 +140,25 @@ export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: uniqu
    * Whose plan an event's plan id is: a confirm's when it reads as a `ConfirmId`, the key a confirm's plan is staged
    * under, else a story's own.
    *
-   * @example BatchWritten.planOf("story-plan") // StoryPlan { id: "story-plan" }
+   * **Example** (Read a story plan id without treating it as a confirm)
+   *
+   * ```ts
+   * import { BatchWritten } from "@inventory/catalog-domain/Draft/values/BatchWritten.value"
+   *
+   * const plan = BatchWritten.planOf("story-plan")
+   * plan.kind // => "Story"
+   * plan.id // => "story-plan"
+   * ```
    */
   static readonly planOf = (id: string): BatchPlan =>
     isConfirmId(id) ? ConfirmedPlan.make({ id }) : StoryPlan.make({ id })
 }
 export declare namespace BatchWritten {
+  /**
+   * The `BatchWritten` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: InputPlace.Encoded
     readonly importId: string

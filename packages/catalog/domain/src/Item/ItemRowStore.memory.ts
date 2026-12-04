@@ -4,6 +4,8 @@
  * a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
  * row, and every write that is made leaves its mark.
  *
+ * **Details**
+ *
  * It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are today's Items table,
  * with its integer revision, and the Items page reads them from the confirm's write until move 4 moves that read.
  *
@@ -34,11 +36,14 @@ import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
 import { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
+ * The item projection's in-memory records and write marks.
+ *
+ * **Details**
+ *
  * What the item rows in memory hold: each stored item's row by its instance, every copy a replace put aside in the
  * order they were written, and the place of every write already made.
  *
  * @category models
- * @since 0.0.0
  */
 export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -48,6 +53,11 @@ export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: uni
   }).annotate({ identifier: "ItemRowsState", description: "The item projection's in-memory records and write marks." })
 ) {}
 export declare namespace ItemRowsState {
+  /**
+   * The `ItemRowsState` shape as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
     readonly copies: ReadonlyArray<ReplacedCopy.Encoded>
@@ -115,10 +125,67 @@ const applied: {
  * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
  *
  * @category combinators
- * @since 0.0.0
  */
 export const writeOnce: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Apply a create event once)
+   *
+   * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const after = writeOnce(write)(state)
+   *
+   * HashMap.size(after.rows) // => 1
+   * writeOnce(after, write) === after // => true
+   * ```
+   */
   (write: ItemRowWrite): (state: ItemRowsState) => ItemRowsState
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Apply a create event once)
+   *
+   * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const after = writeOnce(state, write)
+   *
+   * HashMap.size(after.rows) // => 1
+   * writeOnce(after, write) === after // => true
+   * ```
+   */
   (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
 } = dual(2, (state: ItemRowsState, write: ItemRowWrite): ItemRowsState => {
   // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
@@ -131,13 +198,76 @@ export const writeOnce: {
  * an item with no row of that organization is left out.
  *
  * @category getters
- * @since 0.0.0
  */
 export const versionsIn: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Read a newly created version in its organization)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const written = writeOnce(state, write)
+   * const after = versionsIn("org-1", [item])(written)
+   *
+   * const version = HashMap.get(after, item)
+   * O.isSome(version) && version.value // => "v1"
+   * ```
+   */
   (
     organizationId: string,
     items: ReadonlyArray<ItemInstance>
   ): (state: ItemRowsState) => HashMap.HashMap<ItemInstance, Version>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read a newly created version in its organization)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as HashMap from "effect/HashMap"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+   * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   *
+   * const item = "org-1/BOLT"
+   * const write = ItemRowWrite.cases.Created.make({
+   *   place: WritePlace.make({ stream: `Item/${item}`, seq: 1 }),
+   *   row: ItemRow.make({
+   *     item, organizationId: "org-1", createdBy: "ana", importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+   *     confirm: "plan-1", row: 2, part: 0, fields: '{"sku":"BOLT"}', version: "v1"
+   *   })
+   * })
+   * const state = ItemRowsState.make({})
+   * const written = writeOnce(state, write)
+   * const after = versionsIn(written, "org-1", [item])
+   *
+   * const version = HashMap.get(after, item)
+   * O.isSome(version) && version.value // => "v1"
+   * ```
+   */
   (
     state: ItemRowsState,
     organizationId: string,
@@ -166,7 +296,6 @@ export const versionsIn: {
  * What `ItemRowsMemory` holds: the state the twin keeps, as one `Ref`.
  *
  * @category services
- * @since 0.0.0
  */
 export interface ItemRowsMemoryShape {
   /** The rows, copies and marks, as the last batch left them. */
@@ -177,7 +306,6 @@ export interface ItemRowsMemoryShape {
  * The state the twin keeps. A test reads it to see what `ItemRows` stored.
  *
  * @category services
- * @since 0.0.0
  */
 export class ItemRowsMemory extends Context.Service<ItemRowsMemory, ItemRowsMemoryShape>()(
   "@inventory/catalog-domain/Item/ItemRowStore.memory/ItemRowsMemory"
@@ -197,7 +325,6 @@ export class ItemRowsMemory extends Context.Service<ItemRowsMemory, ItemRowsMemo
  * item dies with nothing made.
  *
  * @category layers
- * @since 0.0.0
  */
 export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory> = Layer.effect(
   ItemRowStore,
@@ -233,7 +360,6 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
  * `ItemRowStore` in memory with its own empty state, which a test reads through `ItemRowsMemory`.
  *
  * @category layers
- * @since 0.0.0
  */
 export const itemRowsMemory: Layer.Layer<ItemRowStore | ItemRowsMemory> = ItemRowStoreMemory.pipe(
   Layer.provideMerge(ItemRowsMemory.layer)
