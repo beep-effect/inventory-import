@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Stream from "effect/Stream"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
@@ -24,10 +23,6 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as Headers from "effect/http/Headers"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as HttpServer from "effect/http/HttpServer"
-import * as Reactivity from "effect/reactivity/Reactivity"
-import * as SqlClient from "effect/sql/SqlClient"
-import * as SqlError from "effect/sql/SqlError"
-import * as Statement from "effect/sql/Statement"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -63,31 +58,14 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { failingClient } from "./support/binding.ts"
 import { danaAccount, danaMembership } from "./support/dana.ts"
 
 /** What the database says when it is down: never on the wire, only in the log. */
 const down = new Error("D1_ERROR: the database is unavailable")
 
-/** Every statement's answer when the database is down. */
-const sqlDown = () => Effect.fail(SqlError.SqlError.make({ reason: SqlError.UnknownError.make({ cause: down }) }))
-
-/** A `SqlClient` whose every statement fails, as D1 does when it cannot be reached. */
-const failingSql = Layer.effect(
-  SqlClient.SqlClient,
-  SqlClient.make({
-    acquirer: Effect.succeed({
-      execute: sqlDown,
-      executeRaw: sqlDown,
-      executeStream: () => Stream.empty,
-      executeValues: sqlDown,
-      executeValuesUnprepared: sqlDown,
-      executeUnprepared: sqlDown
-    }),
-    compiler: Statement.makeCompilerSqlite(),
-    driver: "test",
-    spanAttributes: []
-  })
-).pipe(Layer.provide(Reactivity.layer))
+/** A `D1Client` whose every statement fails, as D1 does when it cannot be reached. */
+const failing = failingClient(down)
 
 /** A `D1` whose every statement and batch fails in SQL: nothing of a batch is stored. */
 const failingD1 = Layer.sync(D1, () => {
@@ -97,7 +75,7 @@ const failingD1 = Layer.sync(D1, () => {
 })
 
 const stores = Layer.mergeAll(PeopleStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
-  Layer.provide(Layer.merge(failingSql, failingD1))
+  Layer.provide(Layer.merge(failing, failingD1))
 )
 
 const prairie = OrganizationId.make("org_prairie")

@@ -5,14 +5,19 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { and, eq, inArray, isNull, sql } from "drizzle-orm"
+
+import type { DrizzleReads } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
@@ -27,7 +32,11 @@ import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { member } from "./Member.table.ts"
+import { organization } from "./Organization.table.ts"
+import { user } from "./User.table.ts"
 import { $AccessHostId } from "./internal/identity.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { readRefused } from "./internal/storage.ts"
 
 const $I = $AccessHostId.create("MemberDirectory")
@@ -67,33 +76,51 @@ class MemberIn extends S.Opaque<MemberIn, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * `MemberDirectory` over `member`, `organization` and `user`.
+ * `MemberDirectory` over `member`, `organization` and `user`, read through Drizzle.
  *
  * @category layers
  */
-export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.SqlClient> = Layer.effect(
+export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, D1Client.D1Client> = Layer.effect(
   MemberDirectory,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
 
     // The user's current name wins; `member.name` is the fallback for a member with no account.
-    const select = sql`
-      SELECT m.id, COALESCE(u.name, m.name) AS name, m.role, m.organizationId, o.name AS organizationName
-      FROM member m JOIN organization o ON o.id = m.organizationId LEFT JOIN "user" u ON u.id = m.userId
-    `
+    const name = sql<string>`coalesce(${user.name}, ${member.name})`
+    const members = (db: DrizzleReads) =>
+      db
+        .select({
+          id: member.id,
+          name,
+          role: member.role,
+          organizationId: member.organizationId,
+          organizationName: organization.name
+        })
+        .from(member)
+        .innerJoin(organization, eq(organization.id, member.organizationId))
+        .leftJoin(user, eq(user.id, member.userId))
 
     const findOne = SqlSchema.findOneOption({
       Request: MemberId,
       Result: Member,
-      execute: (id) => sql`${select} WHERE m.id = ${id}`
+      execute: (id) => query((db) => members(db).where(eq(member.id, id)))
     })
 
     const findMembership = SqlSchema.findOneOption({
       Request: Chosen,
       Result: Member,
-      execute: ({ organizationId, userId }) => sql`${select}
-        WHERE m.userId = ${userId} AND m.organizationId = coalesce(${organizationId}, m.organizationId)
-        ORDER BY m.createdAt, m.id LIMIT 1`
+      execute: ({ organizationId, userId }) =>
+        query((db) =>
+          members(db)
+            .where(
+              and(
+                eq(member.userId, userId),
+                eq(member.organizationId, sql`coalesce(${organizationId}, ${member.organizationId})`)
+              )
+            )
+            .orderBy(member.createdAt, member.id)
+            .limit(1)
+        )
     })
 
     // A removed member keeps their row, with `removedAt` set and no account: they are not in it any more.
@@ -101,31 +128,51 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
       Request: MemberIn,
       Result: Member,
       execute: ({ id, organizationId }) =>
-        sql`${select} WHERE m.id = ${id} AND m.organizationId = ${organizationId} AND m.removedAt IS NULL`
+        query((db) =>
+          members(db).where(and(eq(member.id, id), eq(member.organizationId, organizationId), isNull(member.removedAt)))
+        )
     })
 
     const findInOrganization = SqlSchema.findAll({
       Request: OrganizationId,
       Result: Member,
-      execute: (organizationId) => sql`${select} WHERE m.organizationId = ${organizationId} ORDER BY name`
+      execute: (organizationId) =>
+        query((db) => members(db).where(eq(member.organizationId, organizationId)).orderBy(name))
     })
 
     const findOrganizations = SqlSchema.findAll({
       Request: UserId,
       Result: OrganizationChoice,
-      execute: (userId) => sql`
-        SELECT o.id, o.name FROM member m JOIN organization o ON o.id = m.organizationId
-        WHERE m.userId = ${userId} ORDER BY m.createdAt, m.id`
+      execute: (userId) =>
+        query((db) =>
+          db
+            .select({ id: organization.id, name: organization.name })
+            .from(member)
+            .innerJoin(organization, eq(organization.id, member.organizationId))
+            .where(eq(member.userId, userId))
+            .orderBy(member.createdAt, member.id)
+        )
     })
 
     const findAccounts = SqlSchema.findAll({
       Request: S.Array(UserId),
       Result: AccountRow,
-      execute: (userIds) => sql`
-        SELECT u.id AS userId, u.email, u.name, o.name AS organizationName, m.role
-        FROM "user" u JOIN member m ON m.userId = u.id JOIN organization o ON o.id = m.organizationId
-        WHERE u.id IN ${sql.in(userIds)}
-        ORDER BY m.createdAt, m.id`
+      execute: (userIds) =>
+        query((db) =>
+          db
+            .select({
+              userId: user.id,
+              email: user.email,
+              name: user.name,
+              organizationName: organization.name,
+              role: member.role
+            })
+            .from(user)
+            .innerJoin(member, eq(member.userId, user.id))
+            .innerJoin(organization, eq(organization.id, member.organizationId))
+            .where(inArray(user.id, userIds))
+            .orderBy(member.createdAt, member.id)
+        )
     })
 
     const byId: MemberDirectoryShape["byId"] = Effect.fn("Members.findById")(function* (
@@ -182,4 +229,4 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
     })
     return MemberDirectory.of({ byId, stillIn, actorFor, inOrganization, organizationsOf, testAccounts })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))

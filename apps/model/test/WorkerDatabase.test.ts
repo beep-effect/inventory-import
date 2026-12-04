@@ -46,21 +46,17 @@ it.effect(
   "builds one deferred D1 layer and answers a Catalog read through the directory and draft store",
   Effect.fnUntraced(
     function* (): Effect.fn.Return<void, Config.ConfigError, Scope.Scope> {
+      // The member directory reads through Drizzle, which asks for its rows as arrays (`raw`) in its selection's order.
       const prepare = vi.fn((query: string) => ({
         bind: () => ({
-          all: vi.fn().mockResolvedValue({
-            results: Str.includes("FROM member")(query)
-              ? [
-                  {
-                    id: "mem_ana",
-                    name: "Ana",
-                    role: "editor",
-                    organizationId: "org_prairie",
-                    organizationName: "Prairie Hardware"
-                  }
-                ]
-              : []
-          })
+          all: vi.fn().mockResolvedValue({ results: [] }),
+          raw: vi
+            .fn()
+            .mockResolvedValue(
+              Str.includes('from "member"')(query)
+                ? [["mem_ana", "Ana", "editor", "org_prairie", "Prairie Hardware"]]
+                : []
+            )
         })
       }))
       const DB = { prepare, batch: vi.fn() }
@@ -79,7 +75,7 @@ it.effect(
         .MySteps({ importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63") }, { atLeast: [] })
         .pipe(Effect.result)
       assertFailure(read, ImportNotFound.make({ reason: NoImportThere }))
-      expect(prepare).toHaveBeenCalledWith(expect.stringContaining("FROM member"))
+      expect(prepare).toHaveBeenCalledWith(expect.stringContaining('from "member"'))
       expect(prepare).toHaveBeenCalledWith(expect.stringContaining("FROM importDraft"))
     },
     saidPerCall,
