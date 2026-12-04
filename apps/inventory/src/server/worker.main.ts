@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 const platform = {
   env,
   waitUntil,
-  afterAnswer: (work: Effect.Effect<void>) => Effect.sync(() => waitUntil(Effect.runPromise(work)))
+  afterAnswer: (work: Effect.Effect<void>) => Effect.sync(() => work.pipe(Effect.runPromise, waitUntil))
 }
 
 const site = Effect.map(
