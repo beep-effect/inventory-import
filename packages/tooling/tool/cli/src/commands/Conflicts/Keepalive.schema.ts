@@ -1,5 +1,5 @@
 /**
- * The SSH keepalive the install sets for a push, and what the install does with the SSH command the clone already has.
+ * The SSH keepalive the install sets for a push, and what the install does with an SSH command git already has.
  * A push opens its connection first and holds it open and silent while the pre-push hook runs, and a connection left
  * silent that long can be dropped after the hook has passed. The one thing not to break: a value already set is
  * never replaced.
@@ -14,7 +14,7 @@ import * as Str from "effect/String"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The key of the clone's git configuration that holds the SSH command git runs for a push.
+ * The key of git's configuration that holds the SSH command git runs for a push.
  *
  * @category constants
  */
@@ -29,20 +29,20 @@ export const keepaliveKey = "core.sshCommand"
 export const keepaliveOptions = "-o ServerAliveInterval=30 -o ServerAliveCountMax=6"
 
 /**
- * The SSH command the install writes when the clone has none: `ssh` with the keepalive's options.
+ * The SSH command the install writes when git has none: `ssh` with the keepalive's options.
  *
  * @category constants
  */
 export const keepaliveCommand = `ssh ${keepaliveOptions}`
 
 /**
- * What the install does with the clone's SSH command: write the keepalive, find it there, or leave another value
- * alone
+ * What the install does with git's SSH command: write the keepalive, find it there, or leave another value alone
  *
  * **Details**
  *
- * `Write` when the clone has no SSH command, `AlreadySet` when it has the keepalive's own, and `LeaveOther` with the
- * value it found when it has any other: that value is the person's, and the install only says what to add to it.
+ * `Write` when no configuration git reads (the clone's, the person's, the system's, or one they include) has an SSH
+ * command, `AlreadySet` when it has the keepalive's own, and `LeaveOther` with the value it found when it has any other:
+ * that value is the person's, and the install only says what to add to it.
  *
  * @category models
  */
@@ -50,18 +50,18 @@ export const KeepaliveStep = S.TaggedUnion({
   Write: {},
   AlreadySet: {},
   LeaveOther: {
-    found: S.String.pipe(S.annotateKey({ description: "The SSH command the clone already has, left as it is" }))
+    found: S.String.pipe(S.annotateKey({ description: "The SSH command git already has, left as it is" }))
   }
 }).pipe(
   $I.annotate("KeepaliveStep", {
     description:
-      "What the install does with the clone's SSH command: write the keepalive, find it there, or leave another value alone"
+      "What the install does with git's SSH command: write the keepalive, find it there, or leave another value alone"
   })
 )
 export type KeepaliveStep = typeof KeepaliveStep.Type
 export declare namespace KeepaliveStep {
   /**
-   * The clone has no SSH command, and the install writes the keepalive's.
+   * Git has no SSH command, and the install writes the keepalive's in the clone.
    *
    * @category models
    */
@@ -82,7 +82,7 @@ export declare namespace KeepaliveStep {
     }
   }
   /**
-   * The clone already has the keepalive's own SSH command, and there is nothing to do.
+   * Git already has the keepalive's own SSH command, and there is nothing to do.
    *
    * @category models
    */
@@ -103,7 +103,7 @@ export declare namespace KeepaliveStep {
     }
   }
   /**
-   * The clone has another SSH command, which the install leaves as it is.
+   * Git has another SSH command, which the install leaves as it is.
    *
    * @category models
    */
@@ -133,11 +133,11 @@ export declare namespace KeepaliveStep {
 }
 
 /**
- * The step for the clone's reading of its SSH command: none read, the keepalive's own, or another value.
+ * The step for git's reading of its SSH command: none read, the keepalive's own, or another value.
  *
  * **Details**
  *
- * The reading is the value as `git config --local --get` prints it, so the line break git ends it with and any space
+ * The reading is the value as `git config --get` prints it, so the line break git ends it with and any space
  * around it are taken off before it is compared. Any value but the keepalive's own, an empty one included, is left as
  * it is.
  *
@@ -154,7 +154,7 @@ export const keepaliveStepOf = (reading: O.Option<string>): KeepaliveStep =>
 
 /**
  * What the install's one line says of the keepalive, once the step is done: the value written, or the value left with
- * what to add to it; nothing when the keepalive was already there.
+ * what to add to it for OpenSSH; nothing when the keepalive was already there.
  *
  * @category formatting
  */
@@ -163,6 +163,6 @@ export const keepaliveClause: (step: KeepaliveStep) => O.Option<string> = Keepal
   AlreadySet: () => O.none(),
   LeaveOther: ({ found }) =>
     O.some(
-      `${keepaliveKey} left as it is (${found}): add ${keepaliveOptions} to it for the keepalive a push needs while its hook runs`
+      `${keepaliveKey} left as it is (${found === "" ? "empty" : found}): for OpenSSH, add ${keepaliveOptions} to it for the keepalive a push needs while its hook runs`
     )
 })

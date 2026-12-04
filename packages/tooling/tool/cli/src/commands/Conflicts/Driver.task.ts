@@ -2,7 +2,7 @@
  * The merge driver as git runs it, and its registration. `conflicts merge` reads the base, this side and the other
  * side git wrote out, writes the merge into this side's file, and fails when something is left in conflict, which git
  * reads as a conflict. `conflicts install` writes the driver into the clone's git configuration, and the SSH keepalive a
- * push needs where the clone has no SSH command of its own.
+ * push needs where no configuration git reads has an SSH command.
  *
  * The one thing not to break: the driver says nothing on standard output, since `git merge-tree` prints its own answer
  * there and the census reads it.
@@ -151,8 +151,9 @@ const registration: ReadonlyArray<readonly [string, string]> = [
 ]
 
 /**
- * The SSH keepalive written where the clone has no SSH command: what the install's one line says of it, and a sentence
- * for standard error when git cannot read or write the value, which never fails the install.
+ * The SSH keepalive written in the clone where no configuration git reads has an SSH command: what the install's one
+ * line says of it, and a sentence for standard error when git cannot read or write the value, which never fails the
+ * install.
  */
 const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Return<
   readonly [O.Option<string>, ReadonlyArray<Line>],
@@ -160,8 +161,9 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
   Repo
 > {
   const repo = yield* Repo
-  const reading = yield* repo.run("git", ["config", "--local", "--get", keepaliveKey])
-  // git config --get exits 1 when the key is not set; any other failure is a configuration it could not read.
+  // Every configuration git reads for a push, includes followed: a value set for the person or the system is theirs too,
+  // and one written in the clone would take its place. git config --get exits 1 when no configuration sets the key.
+  const reading = yield* repo.run("git", ["config", "--get", keepaliveKey])
   if (reading.code !== 0 && reading.code !== 1)
     return [
       O.none(),
@@ -189,11 +191,12 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
 
 /**
  * Registers the driver in this clone's git configuration, the same values each time, and the SSH keepalive a push
- * needs where the clone has no SSH command; outside a git clone it says so and writes nothing.
+ * needs where no configuration git reads has an SSH command; outside a git clone it says so and writes nothing.
  *
  * **Details**
  *
- * An SSH command the clone already has is left as it is, and the line says what to add to it. A failure to write the
+ * An SSH command already set, in the clone, for the person or for the system, is left as it is, and the line says
+ * what to add to it. A failure to write the
  * keepalive is a sentence on standard error, never a failed install.
  *
  * @category tasks

@@ -25,14 +25,17 @@ decided directly.
 ## What the install does
 
 `bun install` runs the root's `prepare` line, which ends in `bun run beep conflicts install`. Besides the merge
-driver, that command now reads `core.sshCommand` from the clone's local configuration, which every worktree of the
-clone shares:
+driver, that command now reads `core.sshCommand` from every configuration git reads for a push (the clone's, the
+person's and the system's, with the files they include), and writes only in the clone's own, which every worktree of
+the clone shares:
 
 - not set: it writes `ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6` and says so in its one line;
 - set to exactly that: nothing to do, and the line says nothing of it;
-- set to anything else: it leaves the value as it is, and the line says what to add to it for the keepalive.
+- set to anything else, in any of them: it leaves the value as it is, and the line says what to add to it for the
+  keepalive. A value set only for the person or the system is not shadowed by one written in the clone.
 
-`GIT_SSH_COMMAND` in the environment still wins over the configured value. A `git config` that cannot read or write
+`GIT_SSH_COMMAND` in the environment still wins over the configured value. A `GIT_SSH` in the environment does not:
+once the install has written `core.sshCommand`, git uses that instead. A `git config` that cannot read or write
 the value is one sentence on standard error, never a failed install; outside a git clone the install says so and
 writes nothing, as before.
 
