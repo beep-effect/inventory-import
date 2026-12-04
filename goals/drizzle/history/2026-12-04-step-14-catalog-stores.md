@@ -169,6 +169,35 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 - **Not checked here:** no suite ran locally. Hosted CI runs `ImportBatchStore`, `ImportBatchesHosted` and the
   journeys.
 
+## ImportStore, part 1: the kit and the reads
+
+`ImportStore` is built of parts in `internal/` that share one kit, and it holds about a hundred and ten raw
+statements. It moves in four pull requests, the confirm and the take-back last: the kit and the reads; the uploads,
+the removal, the failed lines and the columns; the lists; then the confirm, the take-back and
+`TakeBackPreviewStore`, when the kit drops `sql`.
+
+- **Moved:** the fourteen reads of `internal/importReads.ts`, through `Drizzle.query`.
+  - The draft's columns are one selection. The confirm stamp is a `CASE … json_object(…)`, and the flag of a staged
+    model is `draftUploadJson IS NOT NULL`, both `sql` fields over the draft's columns.
+  - The changes read joins `importChange` to `importDraft` and `importBatch`. A value taken back is
+    `takeBackId IS NOT NULL` and two correlated `NOT EXISTS`, over `item` and `importReplaced`.
+  - Items are read with `itemSelection`. `itemColumns` had no reader left and is gone.
+- **Outside the reads:**
+  - The kit gains `query` (the bound Drizzle reader) and `drizzle` (the service, for the statements the next parts
+    resolve). It requires `Drizzle`, so `ImportStoreD1` and `TakeBackPreviewStoreD1` provide `Drizzle.layer` and
+    require `D1Client`.
+  - Seven functions of the other parts name `D1Error` beside `SqlError`, since a read they call now fails with it.
+  - The app's test support lets a stand-in store need `D1Client`.
+- **Stays raw, with a reason:**
+  - `rowid` in the order of the open drafts and of the confirms: no declared column holds the write order.
+  - `skuKey IN (SELECT value FROM json_each(?))`: one bound value for a piece of keys.
+  - The confirm stamp's `CASE` and the staged flag.
+- **Checked:**
+  - `catalog-host` (source and tests), `apps/model` and `apps/inventory` (app, tests, worker) type-check.
+  - `catalog-host` lints clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
+    boundaries, comment paths, collections, hazards and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs the import slow tests and the journeys.
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
@@ -180,3 +209,4 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 | `ConfirmPlanStore` | the expiry page's row-value cursor; the piece insert's `(SELECT 1)` source | a row-value comparison and a select without a table; no builder writes either |
 | `ItemStore` | the FTS5 `MATCH` subqueries; `json_each` lists; filter and order fragments; the audit fact's `json_object` | `itemSearch` is not declared; one bound value per list; `instr`, `COLLATE NOCASE`, `CAST` and `IS NULL` ordering have no builder; all over `item`'s columns |
 | `ImportBatchStore` | the pieces' `json_each` source and `json_extract` fields; the reason-format `CASE`; `(SELECT 1)` sources; `excluded.*` | one bound value per piece of 500 rows; no builder for a JSON table source, a `CASE`, a source-less select or `excluded` |
+| `ImportStore` (reads) | `rowid` order twice; the keys' `json_each`; the confirm stamp's `CASE … json_object`; the staged flag | no declared column holds the write order; one bound value per piece; no builder for a `CASE` or `IS NOT NULL` as a value |
