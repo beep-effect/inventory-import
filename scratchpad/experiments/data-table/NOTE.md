@@ -8,7 +8,8 @@ libraries:
 # Data table
 
 Can a data table derive its columns and behavior from a real inventory row model? See the
-[exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived".
+[exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", and slice 2,
+"Asked" (at the end).
 
 ## How to run it
 
@@ -99,3 +100,98 @@ Each sits in one named place, so a different answer is a small change.
   cells do not.
 - A nested value the floor cannot draw as its own is a column problem, `NestedNotDrawn` (`table/Resolve.ts`).
 - A missing required value reads "Missing, and it is required" (`cellWords.missing`).
+
+## Slice 2, "Asked"
+
+### What was tried
+
+- The query is data: `table/TableQuery.ts` holds the port's tagged filter tree (`where`), the port's orderings
+  (`orderBy`) and a search text. The port gained three text leaves (`ContainsText`, `StartsWith`, `EndsWith`, String
+  only) and an ordering policy (`core/Ordering/Ordering.policy.ts`: lists and groups of fields cannot be sorted).
+- An interpreter of our own, pure (`table/Interpret.rules.ts` over `Evaluate`, `Order` and `Search`): it holds the
+  query to `checkFilter` and `checkOrdering`, reads every operand once with the port's `operandCodec`, and refuses
+  with every reason (`QueryRefused`). `TableSource.held` wraps it behind the `ItemsSource` tag; `shownRows` reads the
+  rows through the tag only.
+- The toolbar's edits are pure rules (`table/QueryEdit.rules.ts`); the screen sets the one atom `tableQuery` with them.
+  Chips, sort marks and the count are read from it.
+- The primitives (`primitives/`): `HeaderMenu` (a heading's menu and its filter popup), `FilterPopup` (its draft in a
+  `ScopedAtom`, `FilterPopup.atoms.ts`), `FilterBar` (chips, the all/any switch, Clear filters), `SortMenu`, `Search`,
+  `NoMatch`, `Toolbar`, `CountLine`, `RefusalNote`; every word in `QueryWords.data.ts`, every sentence in
+  `QueryWords.rules.ts`.
+
+### What was found
+
+- All 22 oracle queries (computed by hand over the 155 messy rows, outside the interpreter) agree on count, first three
+  and last SKU (`DataTable.oracle.test.ts`).
+- The sample cannot prove the collator: its names sort the same by the locale collator and by code units. The
+  interpreter's fixtures prove it (`table/Interpret.test.ts`).
+- The design system's `TableSearch` component takes a TanStack table, which this is not. Its atoms (`BoxScope` from
+  `@inventory/ui/TableSearch.atoms`) take a narrower shape, a `get`/`subscribe`/`setGlobalFilter` view of a search;
+  `Search.runtime.ts` gives the query's search that shape through the registry, and `Search.component.tsx` draws the
+  same field (about 40 lines) over the design system's box. The behaviour (300 ms pause, Enter, Escape, "/") is the
+  design system's; "Clear filters and search" empties the box too, which the box hears as a change from elsewhere.
+- A Radix dropdown item that opens a popover closes it at once: the menu gives the focus back to the heading, outside
+  the popover. The heading's popup is asked for ("Opening") and opened when the menu has closed (its
+  `onCloseAutoFocus`), in `HeaderMenu.component.tsx`.
+- With a header menu in every heading the nine columns are wider than 1440 px less the page's padding: First received
+  on sits partly under the right edge until the table is scrolled. The chevron beside each label was dropped for that.
+
+### Seen on screen, 2026-12-04
+
+Served with `bun run beep scratch serve` (5273), looked at in the headless browser at 1440x900, then 390x844.
+Screenshots in `.scratch/shots/slice2-*.png`.
+
+- Start: "155 rows" under the toolbar (search box, outline "Sort"), headings as buttons, no filled button on the page.
+- Quantity on hand, heading menu, Sort ascending: RTN-7687, YYE-9806, PVU-3982 (all 0), last XPT-5900 (4,869);
+  "Sort · 1"; the heading reads "sorted ascending, first" to a screen reader and carries `aria-sort="ascending"`.
+  Sort descending: XPT-5900 (4,869), GWV-6853 (4,808), KZW-7683 (4,779), last YVH-6686 (0 BX), as Q1.
+- Category, heading menu, Sort ascending: it replaced the quantity sort. Sort menu: "1 Category A to Z Remove";
+  "Then sort by" listed every column but Category and Tags; chose Unit cost, then clicked its "Smallest first",
+  which turned to "Largest first". Headings show ↑1 on Category and ↓2 on Unit cost; rows GQE-1239 ($38.03),
+  TLE-8163 ($36.24), PHG-5450 ($34.44), last VBM-0657 (supplies, $1.34), as Q2.
+- First received on, Sort ascending: TAP-3952 (2019-01-02), YFK-3237, EBV-7767; row 133 KUX-3681 (2025-12-06); rows
+  134 to 155 the 22 "Not set", AME-7813 first, CVZ-8180 last. Sort descending: KUX-3681, CCS-4847, ZCV-7984; row 133
+  TAP-3952; the same 22 "Not set" at the end, AME-7813 to CVZ-8180, as Q3 and Q4. Then Remove sort.
+- Category, Filter…: the popup "Category", Condition "contains" (the kit's order: text first). Chose "is any of":
+  five checkboxes raw-materials, components, finished-goods, packaging, supplies. Apply with none ticked: "Choose at
+  least one value." under them, the popup stayed. Ticked supplies, Apply: "37 of 155 rows", RTN-7687, YTY-5462,
+  ZWF-1191, last HUC-4272, chip "Category is any of supplies", as Q6.
+- Quantity on hand, Filter…, "is at most", typed 21.5, Apply: the field marked invalid, "Type a whole number.", the
+  popup stayed. Typed 499, Apply: "13 of 155 rows", RTN-7687, YTY-5462, KVV-6957, last TZX-2522, as Q7; the switch
+  "Show rows that match all / any" appeared. Clicked any: "66 of 155 rows", RTN-7687, YTY-5462, YYE-9806, last
+  HUC-4272, as Q8.
+- Edited the chip "Quantity on hand is at most 499": the popup opened with "is at most" and 499; chose "is between",
+  From 10, To 500, Apply: the chip reads "Quantity on hand is between 10 and 500" in place, the join stayed any,
+  "45 of 155 rows" (37 supplies and 8 others from 13 to 492; no oracle for this one). Removed the Category chip
+  (its x is named "Remove filter Category is any of supplies"): "12 of 155 rows", the switch gone. Clear filters.
+- Typed "steel" in Search: after the pause "11 of 155 rows", NNW-7155, LSU-7088, VBM-0657, last CJL-7383, as Q9.
+- With "steel" still searched, Name, Filter…, contains "zzz": "0 of 155 rows"; the header kept, one row across the 9
+  columns: "No rows match these filters. Clear filters and search" (first drawn as "No rows match “steel”.", which
+  hid the filter; changed to name the filters whenever one is on). Clear filters and search: "155 rows", the search
+  box empty, no chip. A search alone ("zzzq", Enter) reads "No rows match “zzzq”."; Escape brought back 155.
+- 390x844: the search box, Sort, then the chip and Clear filters wrap onto their own rows; the page does not scroll
+  sideways (scroll width 390); the table scrolls inside its frame. The popup fits the width.
+- Console: no error and no warning in the whole session (Vite's connect lines and React's DevTools note only).
+- Not seen on screen: a refused query's note (the popup reads every value first, so the screen cannot send one; the
+  sentences are tested), the clean sample under a query, the dark theme, Lighthouse.
+
+### Provisional choices of slice 2
+
+Each sits in one named place.
+
+- R5 a blank is also an empty text or an empty list: `isBlank` in `table/Order.rules.ts`.
+- R6 "is not" and "is none of" keep blank rows (two-valued Not): `table/Evaluate.rules.ts`.
+- R12 lists and groups of fields cannot be sorted: `orderable` in `core/Ordering/Ordering.policy.ts`.
+- R13 the text leaves fold case and accents; equality on text is exact: `fold` in `table/Search.rules.ts`.
+- R15 the search reads the named text and list-of-text columns in the owner's words: `searchColumnsOf` in
+  `table/Search.rules.ts`.
+- R16 one join for the whole bar: `withChips` in `table/QueryEdit.rules.ts`.
+- R18 a code sorts by its stored value: `orderFor` in `table/Order.rules.ts`.
+- R19 a heading's sort replaces the sort unless the column is in it: `sortOnly` in `table/QueryEdit.rules.ts`.
+- R20, R21 "is any of" only where the property lists its values, "is not set" only where a blank can occur:
+  `offered` in `table/QueryEdit.rules.ts`.
+- The popup's first condition is the kit's first (Category opens on "contains", not "is any of"): `draftStart` in
+  `primitives/FilterDraft.rules.ts`.
+- `aria-sort` sits on the first sort key's heading only (one per table, as ARIA asks); the others say their place in
+  words: `MenuHead` in `primitives/HeaderMenu.component.tsx`.
+- A range needs both ends ("Type both ends of the range."): `conditionOfDraft` in `table/QueryEdit.rules.ts`.
