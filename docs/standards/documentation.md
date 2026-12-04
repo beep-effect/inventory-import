@@ -220,11 +220,12 @@ Check: `bun run beep laws doc-overloads`
 
 For a schema, and for a block of the domain kit (an event, a command, a rejection, an aggregate and the rest), the
 annotation's `description` is the only summary written by hand. A fixer writes it as the lead of the doc block, so
-hover still shows it, and a law refuses a lead that has drifted from it. The doc block keeps **When to use**,
-**Details**, **Gotchas** and the examples. Every exported schema has `.annotate({ description })`, and an API field a
-person can leave out, or whose name is unclear, has `annotateKey`. Functions, types and services have a doc block
-only. The law and its fixer are planned (step 7). That the annotation is there on a schema of the API: the OpenAPI
-document has a description on each schema.
+hover still shows it, and a law refuses a lead that has drifted from it. The comparison reads each run of
+whitespace, including line breaks, as one space. Every other character must match, including a final period.
+The doc block keeps **When to use**, **Details**, **Gotchas** and the examples. Every exported schema has
+`.annotate({ description })`, and an API field a person can leave out, or whose name is unclear, has `annotateKey`.
+Functions, types and services have a doc block only. Use `bun run beep docs fix leads` to preview the edits.
+The OpenAPI document includes the description on each API schema.
 
 ```ts
 /**
@@ -243,7 +244,7 @@ export class ConfirmStillSaving extends Domain.Rejection(
 ) {}
 ```
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-annotation-leads`
 
 ## Categories
 
@@ -273,9 +274,9 @@ The line between `getters` and `converting` is on the output: text a getter answ
 input; text written, spelled or chosen from the input for code to read back is `converting`. What the function takes
 does not decide it.
 
-The closed list is planned (step 7). Whether a written value passes its test, the loop reads.
+The law checks the closed list. Whether a written value passes its test, the loop reads.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop once it runs
+Check: `bun run beep laws doc-categories`
 
 ### DOC-13. Where the declaration decides the category, the category is generated
 
@@ -283,9 +284,12 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop 
 for a `Command.make`, and `constants` for a `Metric.*`. A fixer writes these, and the law refuses a written value
 that disagrees. The rest are written by hand on functions. A property typed as a plain `(state) => boolean` is given
 the type the kit's invariants and relations take, so its category can be generated; until then its tag is written by
-hand. The law and its fixer are planned (step 7).
+hand. An undocumented value takes the first documented twin's block. The fixer removes a twin's block when its
+words already appear together in the retained block, ignoring category lines and treating each run of whitespace
+as one space. A block with additional words stays in place and counts in the package's twin-words ledger for the
+documentation loop to read. Use `bun run beep docs fix categories` to preview the edits.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run beep laws doc-categories`
 
 ## Comments
 

@@ -1,0 +1,16 @@
+{
+  "packages/access/host/src/Access.http.ts": 4,
+  "packages/access/host/src/Account.table.ts": 1,
+  "packages/access/host/src/Activity.table.ts": 1,
+  "packages/access/host/src/Auth.config.ts": 3,
+  "packages/access/host/src/Auth.relations.ts": 2,
+  "packages/access/host/src/Invitation.table.ts": 1,
+  "packages/access/host/src/Member.table.ts": 1,
+  "packages/access/host/src/Organization.table.ts": 1,
+  "packages/access/host/src/RateLimit.table.ts": 1,
+  "packages/access/host/src/Session.table.ts": 1,
+  "packages/access/host/src/User.table.ts": 1,
+  "packages/access/host/src/Verification.table.ts": 1,
+  "packages/access/host/src/ViolationRules.config.ts": 1,
+  "packages/access/host/src/internal/authRows.ts": 8
+}

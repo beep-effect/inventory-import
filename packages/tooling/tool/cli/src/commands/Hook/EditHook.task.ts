@@ -138,7 +138,7 @@ const decodeEdit = S.decodeUnknownOption(S.fromJsonString(FormatHookInput))
 /**
  * The file a payload names, when it ends as `endings` asks, is there and is in a checkout; none otherwise.
  *
- * @category use-cases
+ * @category programs
  */
 export const editedIn = Effect.fn("EditHook.editedIn")(function* (input: {
   readonly payload: string
@@ -158,7 +158,7 @@ export const editedIn = Effect.fn("EditHook.editedIn")(function* (input: {
  * The answer of the file's own checkout's program to the same payload: `hook <name>` started there, or none when
  * that checkout does not make the command.
  *
- * @category use-cases
+ * @category programs
  */
 export const askItsCheckout = Effect.fn("EditHook.askItsCheckout")(function* (input: {
   readonly hook: EditHook
@@ -265,7 +265,11 @@ const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
   Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))
 )
 
-/** The refusal text an edit hook returns for a payload, if any. */
+/**
+ * The refusal text an edit hook returns for a payload, if any.
+ *
+ * @category programs
+ */
 export const lawHookSays = (input: Parameters<typeof lawHookAnswer>[0]) =>
   Effect.map(
     lawHookAnswer(input),
@@ -298,7 +302,7 @@ const fromHere = <Value, E>(
 /**
  * A hook emits a refusal on standard error with exit 2, an advisory on standard output, or nothing.
  *
- * @category use-cases
+ * @category programs
  */
 export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
   readonly hook: LawHook
@@ -319,17 +323,17 @@ export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
 /** A variable of the environment, when it is set and not empty. */
 const variable = (name: string) => Config.option(Config.String(name)).pipe(Config.map(O.filter(Str.isNonEmpty)))
 
+// The user's id as `id -u` prints it: a whole number, the line's white space around it.
+const Uid = S.Trim.pipe(S.decodeTo(S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))))
+
 /**
  * The file that remembers the schema idiom hints a session saw, for a checkout, as the shell hook made it: in an
  * owner-only folder `beep-schema-idiom-<uid>` under `$XDG_RUNTIME_DIR` (else `$TMPDIR`, else `/tmp`), named by POSIX
  * `cksum` of the checkout's path, unless `BEEP_SCHEMA_IDIOM_STATE` names one. None when the folder cannot be made,
  * is a symbolic link or is not the user's own, and when the file is a symbolic link: its target is never written.
  *
- * @category use-cases
+ * @category programs
  */
-// The user's id as `id -u` prints it: a whole number, the line's white space around it.
-const Uid = S.Trim.pipe(S.decodeTo(S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0))))
-
 export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function* (
   root: string
 ): Effect.fn.Return<O.Option<string>, RepoError | PlatformError.PlatformError | Config.ConfigError, Repo | Platform> {
@@ -364,7 +368,7 @@ export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function*
  * What `hook schema-idiom` prints for one payload, judged from `here`: the hint line for Claude Code, or none. It
  * never fails.
  *
- * @category use-cases
+ * @category programs
  */
 export const schemaIdiomHookSays = Effect.fn("EditHook.schemaIdiomHookSays")(
   function* (input: {
@@ -397,7 +401,7 @@ export const schemaIdiomHookSays = Effect.fn("EditHook.schemaIdiomHookSays")(
 /**
  * The program of `hook schema-idiom`: the hint line on standard output, or nothing. It always ends with exit 0.
  *
- * @category use-cases
+ * @category programs
  */
 export const schemaIdiomHookSaid = Effect.fn("EditHook.schemaIdiomHookSaid")(function* (
   payload: string

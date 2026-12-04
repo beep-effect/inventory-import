@@ -8,7 +8,7 @@ from: explorations/better-auth
 
 # Authentication provider foundations
 
-Benjamin [signed the brief](../../explorations/better-auth/decisions/2026-12-03-better-auth-brief-matches.md) on 2026-12-03. Implementation has not begun.
+Benjamin [signed the brief](../../explorations/better-auth/decisions/2026-12-03-better-auth-brief-matches.md) on 2026-12-03. The [dedicated stage declarations](history/2026-12-03-dedicated-stage.md) have been exercised locally.
 
 ## Objective
 

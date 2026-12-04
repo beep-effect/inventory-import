@@ -21,9 +21,11 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
+import * as Neon from "@alchemy.run/neon"
 import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
@@ -39,10 +41,11 @@ import ModelWorker, {
   traceSamplingRate
 } from "@inventory/model-app/Worker"
 
+import { authIntegration } from "./AuthIntegration.stack.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
-import { PlanSource, StagePlan, TelemetrySource, TestPassword } from "./Stage.schema.ts"
+import { AuthIntegrationStageName, PlanSource, StagePlan, TelemetrySource, TestPassword } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
   givenTestPassword,
@@ -144,6 +147,8 @@ export const inventory = Effect.gen(function* () {
   const plan = yield* InfraStage
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
+
+  const trial = StagePlan.guards.AuthIntegration(plan) ? yield* Effect.asSome(authIntegration) : O.none()
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -271,7 +276,15 @@ export const inventory = Effect.gen(function* () {
       : O.none()
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerName, named("model")),
-    Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret, secureCookies: !dev })),
+    Effect.provideService(
+      ModelWorkerEnv,
+      modelWorkerEnv({
+        database,
+        secret: signInSecret,
+        secureCookies: !dev,
+        ...R.getSomes({ authDatabase: O.map(trial, ({ connection }) => connection) })
+      })
+    ),
     Effect.provideService(
       ModelWorkerCollector,
       O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to))
@@ -291,6 +304,7 @@ export const inventory = Effect.gen(function* () {
         logs: { enabled: true, invocationLogs: true, headSamplingRate, destinations: [to.logs] }
       })
     }),
+    ...O.match(trial, { onNone: () => ({}), onSome: ({ domain }) => ({ domain }) }),
     workersDev: plan.address.at === "WorkersDev",
     ...(plan.address.at === "Hostname" ? { domain: { name: plan.address.hostname, zoneName: plan.address.zone } } : {}),
     // One Access application of the Worker's own, made and removed with it: the address and its version previews
@@ -315,7 +329,18 @@ export const inventory = Effect.gen(function* () {
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
-      BETTER_AUTH_URL: previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL,
+      BETTER_AUTH_URL: O.match(trial, {
+        onNone: () => (previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL),
+        onSome: ({ origin }) => origin
+      }),
+      ...O.match(trial, {
+        onNone: () => ({}),
+        onSome: ({ connection, mail, sender }) => ({
+          AUTH_DATABASE: connection,
+          AUTH_EMAIL: mail,
+          AUTH_EMAIL_FROM: sender
+        })
+      }),
       BETTER_AUTH_SECRET: signInSecret,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
@@ -356,6 +381,7 @@ export const inventory = Effect.gen(function* () {
   return {
     stage: plan.stage,
     url: website.url,
+    ...O.match(trial, { onNone: () => ({}), onSome: ({ subdomain }) => ({ authSenderReady: subdomain.enabled }) }),
     model: O.isSome(modelKey) ? "a model answers" : "the rules answer",
     signUp: O.isSome(signUp) ? "the named emails" : "closed",
     telemetry: O.isSome(sendsTo) ? "traces and logs go to the collector its environment names" : "kept in Cloudflare",
@@ -372,7 +398,13 @@ export const inventory = Effect.gen(function* () {
  *
  * @category stacks
  */
-export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers())
+export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
+  Layer.provideMerge(
+    Layer.unwrap(
+      Effect.map(Alchemy.Stage, (stage) => (S.is(AuthIntegrationStageName)(stage) ? Neon.providers() : Layer.empty))
+    )
+  )
+)
 
 /**
  * The app, for one stage: `bunx alchemy deploy --stage <name>` from the repository root.

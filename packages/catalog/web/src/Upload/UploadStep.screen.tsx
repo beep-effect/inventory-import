@@ -39,9 +39,11 @@ import { wholeNumber } from "../Import/ImportWords.rules.ts"
 import { openImports as openImportsRead } from "../Import/Imports.atoms.ts"
 import { ImportStep } from "../Import/values/ImportStep.value.ts"
 import { OpenImport } from "./OpenImport.component.tsx"
-import { UploadEnd, cancelUpload, fileOverPage, startUpload, uploadProblem, uploadState } from "./Upload.atoms.ts"
+import { cancelUpload, fileOverPage, startUpload, uploadProblem, uploadState } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
 import { UploadProgress } from "./UploadProgress.component.tsx"
+import { UploadEnd } from "./values/UploadEnd.value.ts"
+import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -110,7 +112,7 @@ export function UploadStep(props: UploadStepProps) {
           Cancelled: () => clear(),
           Refused: () => clear(),
           Failed: ({ step }) => {
-            if (UploadState.UploadFailureStep.is.Read(step)) clear()
+            if (UploadFailureStep.is.Read(step)) clear()
           },
           // Kept: after the reload, Continue reads it again from this browser.
           Outdated: () => {}
@@ -166,9 +168,9 @@ export function UploadStep(props: UploadStepProps) {
   const fileInput = () => inputInPicker(picker)
   const dragging = useAtomValue(fileOverPage) && props.canImport && !busy
 
-  const failed = O.liftPredicate(UploadState.UploadState.guards.Failed)(state)
-  const outdated = UploadState.UploadState.guards.Outdated(state)
-  const refused = O.map(O.liftPredicate(UploadState.UploadState.guards.Refused)(state), (state) => state.problem)
+  const failed = O.liftPredicate(UploadState.State.guards.Failed)(state)
+  const outdated = UploadState.State.guards.Outdated(state)
+  const refused = O.map(O.liftPredicate(UploadState.State.guards.Refused)(state), (state) => state.problem)
   return (
     <div
       data-upload-step=""
@@ -371,7 +373,7 @@ export function UploadStep(props: UploadStepProps) {
               onSome: (message) => (
                 <Alert variant="destructive">
                   <AlertTitle>
-                    {O.exists(failed, (failure) => UploadState.UploadFailureStep.is.Save(failure.step))
+                    {O.exists(failed, (failure) => UploadFailureStep.is.Save(failure.step))
                       ? "The file was not saved"
                       : "The file was not read"}
                   </AlertTitle>

@@ -2,7 +2,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
@@ -22,6 +21,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { schemaIdiomsCommand } from "../src/commands/SchemaIdioms/SchemaIdioms.command.ts"
 import { SCHEMA_INDEX_DIRECTORY } from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 import { consoleMark, printedSince } from "./support/console.ts"
+import { writeStubEffect } from "./support/schemaStub.ts"
 import { json } from "./support/tree.ts"
 
 const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
@@ -92,17 +92,14 @@ const fixtureRepository = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = yield* fs.makeTempDirectoryScoped()
-  const context = yield* Layer.build(Repo.layer())
-  const repo = Context.get(context, Repo)
   yield* fs.writeFileString(path.join(root, "package.json"), json({ name: "root", workspaces: ["packages/*"] }))
-  yield* fs.makeDirectory(path.join(root, "node_modules"), { recursive: true })
-  yield* fs.symlink(path.join(repo.root, "node_modules", "effect"), path.join(root, "node_modules", "effect"))
+  yield* writeStubEffect(root, true)
   return root
 })
 
 layer(TestLayer, { timeout: "180 seconds" })((it) => {
   it.effect(
-    "summarises, writes, checks and looks up the index of the installed effect",
+    "summarises, writes, checks and looks up an index for a fixture package",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RepoError | PlatformError | CliError.CliError | CheckFailed,
@@ -120,9 +117,9 @@ layer(TestLayer, { timeout: "180 seconds" })((it) => {
       const secondWrite = yield* run(root, ["index", "--write"])
       const check = yield* run(root, ["index", "--check"])
       expect([secondWrite, check]).toEqual(["schema-idioms index: already current.", "schema-idioms index: current."])
-      const lookup = yield* run(root, ["lookup", "number"])
-      expect(lookup).toMatch(/^# effect\/Schema index: number on the wire/)
-      expect(lookup).toContain("- S.DurationFromMillis")
+      const lookup = yield* run(root, ["lookup", "string"])
+      expect(lookup).toMatch(/^# effect\/Schema index: string on the wire/)
+      expect(lookup).toContain("- S.NumberFromString")
       const directory = path.join(root, SCHEMA_INDEX_DIRECTORY)
       yield* fs.writeFileString(path.join(directory, "wire-date.md"), "# edited by hand\n")
       yield* fs.writeFileString(path.join(directory, "stale.md"), "# stale\n")

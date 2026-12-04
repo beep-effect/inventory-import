@@ -96,8 +96,6 @@
   "packages/catalog/web/src/Review/values/ReviewLocal.value.ts": 1,
   "packages/catalog/web/src/Review/values/VendorDraft.value.ts": 3,
   "packages/catalog/web/src/Upload/OpenImport.component.tsx": 1,
-  "packages/catalog/web/src/Upload/Upload.atoms.ts": 2,
-  "packages/catalog/web/src/Upload/Upload.state.ts": 35,
   "packages/catalog/web/src/Upload/UploadProgress.component.tsx": 1,
   "packages/catalog/web/src/Upload/UploadStep.screen.tsx": 1
 }

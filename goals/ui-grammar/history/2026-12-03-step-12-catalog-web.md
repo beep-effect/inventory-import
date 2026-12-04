@@ -2800,3 +2800,17 @@ In a fresh database, pressing Leave out 2 changed the count from 155/45 to 157/4
 A three-row Windows-1252 file showed the encoding warning and Café bolt. Offline, leaving that row out showed one unsaved decision and Save again. Attempting to reload raised the browser's leave warning. After reconnecting and retrying, Left out survived reload. Two sessions that entered different dimensions saw both values. Keep theirs cleared the conflict. A stale tab attempting a decision after another tab confirmed the import was told the import was no longer open. An ordinary uncontested online save refusal was not seen.
 
 After the owning tab released its lock, a second tab took up its pending row. The browser queue key moved to the second tab's ID under the same organization, member and import. The returning original tab showed the saved count but no ownership notice during the 15-second observation. On the local Alchemy stack Dana accepted two SKU proposals, changed the SKU source to Internal Notes, and read that the match took back the proposals on rows 148 and 195. The notice remained after reload. The match was chosen by Dana.
+
+### Pull request H2, the upload machine
+
+The Upload atom sends eleven messages to `UploadState.update`. It writes the returned state before running the intents in order. Saving the first time and acknowledging each piece both prefetch Review. Preparing and Cancelling mark the running upload as final. The member-scoped registry still owns the worker, its requests and cancellation. The row estimate, failure step and completion outcome each have a value file. The bar and the filename read from the new rules file.
+
+Each message has a test of its complete state and intent list. Breaking its branch in isolation failed that test and the other seventeen tests passed. The runner test observed 0, 1 and 2 acknowledged rows when it requested the Review code, even though the module loaded only once. On the main revision containing #982 the Upload and past-import suites passed 57 tests and the app session suite passed 41. The positive transient-error predicate still governs the three retries, and an HTTP 400 stops at its first response. The catalog block-files ledger went from ten places in four files to zero.
+
+### The screen check of pull request H2
+
+On a fresh local database Dana chose a 30,000-row CSV. She saw Reading change to Saving, a chunk arrive and the saved count advance. The browser requested the Review code during Saving. Cancel removed the partial upload, the server acknowledged the discard, and the file chooser returned. An empty workbook showed a refusal with guidance for choosing another file.
+
+A clean CSV with 25 data rows reached Preparing the review. Dana switched organizations while the final request was held. The upload finished in its starting organization. The notice in the destination named the file, and switching back showed the file with its Continue action. These three cases ran before H2, on the H2 machine and again on the main revision containing #982.
+
+For the manual retry check, the browser interrupted four chunk requests. The gaps between attempts were 407, 807 and 1,609 milliseconds. The page showed “The file was not saved”. Dana pressed Continue once on the retained file. The new begin, chunk and finish requests all returned 200 and the review opened with that file's name.

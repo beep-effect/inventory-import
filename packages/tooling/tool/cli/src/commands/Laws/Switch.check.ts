@@ -25,10 +25,18 @@ const $I = $RepoCliId.create("commands/Laws/Switch")
 const leftOut = [".agents/", `${scratchpadFolder}/`]
 const notRead = notReadOf(leftOut)
 
-/** Whether the switch law covers a code file given its path from the repository root. */
+/**
+ * Whether the switch law covers a code file given its path from the repository root.
+ *
+ * @category predicates
+ */
 export const readsSwitches = (file: string): boolean => !isLeftOutBy(leftOut)(file)
 
-/** Finds each switch in code and JSDoc, or identifies where the reader could not continue. */
+/**
+ * Finds each switch in code and JSDoc, or identifies where the reader could not continue.
+ *
+ * @category converting
+ */
 export const readSwitches = (input: { readonly file: string; readonly source: string }): StatementsRead<true> =>
   readStatements({
     ...input,
@@ -58,7 +66,11 @@ export const readSwitches = (input: { readonly file: string; readonly source: st
     }
   })
 
-/** What the switch law reports, including a statement's location and whether it is in a JSDoc example. */
+/**
+ * A finding from the switch statement law
+ *
+ * @category models
+ */
 export const SwitchFinding = S.TaggedUnion({
   ...statementFindings,
   At: {
@@ -70,7 +82,11 @@ export const SwitchFinding = S.TaggedUnion({
 export type SwitchFinding = typeof SwitchFinding.Type
 
 export declare namespace SwitchFinding {
-  /** The switch law findings as they are encoded. */
+  /**
+   * The switch law findings as they are encoded.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Refused" }
@@ -80,7 +96,11 @@ export declare namespace SwitchFinding {
     | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
-/** Render the switch law's findings as the command's output and errors. */
+/**
+ * Renders the switch law's findings as the command's output and errors.
+ *
+ * @category formatting
+ */
 export const switchFindingSentence: (finding: SwitchFinding) => Line = SwitchFinding.match({
   Clean: () => out(`switch:check OK  no switch statement is written (${notRead})`),
   Refused: () => err(`switch:check FAIL  a switch statement is written or a file could not be checked (${notRead})`),
@@ -96,7 +116,11 @@ export const switchFindingSentence: (finding: SwitchFinding) => Line = SwitchFin
   Unread: ({ place, why }) => err(`${place}  ${why}`)
 })
 
-/** Reject every switch statement in the code files git would commit and their JSDoc examples. */
+/**
+ * Rejects every switch statement in the code files Git would commit and their JSDoc examples.
+ *
+ * @category programs
+ */
 export const switchStatements = statementLawOf<SwitchFinding, true>({
   name: "Switch.statements",
   leftOut,

@@ -1,5 +1,5 @@
 /**
- * What the upload screen says about how far it is. The rule that would hurt most if wrong: the screen never says more
+ * How an upload advances, what it asks the runner to do, and how far the screen says it is. The rule that would hurt most if wrong: the screen never says more
  * rows are done than there are ("Saving 51,000 of 50,000 rows"), whatever the estimate did and however often a piece
  * was sent again.
  *
@@ -12,9 +12,12 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowsAbout, savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { UploadState, progressOf, rowsOf } from "@inventory/catalog-web/Upload/Upload.state"
+import { progressOf } from "@inventory/catalog-web/Upload/Upload.rules"
+import * as UploadState from "@inventory/catalog-web/Upload/Upload.state"
+import { rowsOf } from "@inventory/catalog-web/Upload/values/RowEstimate.value"
 
 const reading = ({
   rowsRead,
@@ -24,18 +27,120 @@ const reading = ({
   readonly rowsRead: number
   readonly rowsAbout: O.Option<number>
   readonly exact: boolean
-}): UploadState.Reading =>
-  UploadState.cases.Reading.make({ fileName: "items.csv", rowsRead, rows: rowsOf({ rowsAbout, exact }) })
+}): UploadState.State.Reading =>
+  UploadState.State.cases.Reading.make({ fileName: "items.csv", rowsRead, rows: rowsOf({ rowsAbout, exact }) })
 
 const saving = ({ rowsSaved, rows }: { readonly rowsSaved: number; readonly rows: number }) =>
   progressOf({
-    state: UploadState.cases.Saving.make({
+    state: UploadState.State.cases.Saving.make({
       fileName: "items.csv",
       uploadId: ImportId.make("00000000-0000-4000-8000-000000000001"),
       rowsSaved,
       rows
     })
   })
+
+describe("upload transitions", () => {
+  const fileName = "stock.csv"
+  const uploadId = ImportId.make("00000000-0000-4000-8000-000000000001")
+  const rows = 19
+  const opened = UploadState.State.cases.Reading.make({
+    fileName,
+    rowsRead: 0,
+    rows: rowsOf({ rowsAbout: O.none(), exact: false })
+  })
+  const staged = UploadState.State.cases.Saving.make({ fileName, uploadId, rowsSaved: 7, rows })
+  const preparing = UploadState.State.cases.Preparing.make({ fileName, uploadId, rows })
+  const problem = fileProblem.emptyFile({ fileName })
+  const refused = UploadState.State.cases.Refused.make({ problem })
+
+  it("Started opens the chosen file at zero with an unknown total", () => {
+    const result = UploadState.update(UploadState.initial, UploadState.Message.cases.Started.make({ fileName }))
+    expect(result).toEqual({ state: opened, intents: [] })
+  })
+
+  it("ReadProgress keeps the reader's row count and estimate", () => {
+    const estimate = rowsOf({ rowsAbout: O.some(23), exact: false })
+    const message = UploadState.Message.cases.ReadProgress.make({ fileName, rowsRead: 9, rows: estimate })
+    expect(UploadState.update(opened, message)).toEqual({
+      state: UploadState.State.cases.Reading.make({ fileName, rowsRead: 9, rows: estimate }),
+      intents: []
+    })
+  })
+
+  it("SavingStarted starts at zero saved and requests the review prefetch", () => {
+    const message = UploadState.Message.cases.SavingStarted.make({ fileName, uploadId, rows })
+    expect(UploadState.update(opened, message)).toEqual({
+      state: UploadState.State.cases.Saving.make({ fileName, uploadId, rowsSaved: 0, rows }),
+      intents: [UploadState.Intent.cases.PrefetchReview.make({})]
+    })
+  })
+
+  it("PieceSaved shows the acknowledged rows and requests the review prefetch again", () => {
+    const message = UploadState.Message.cases.PieceSaved.make({ fileName, uploadId, rowsSaved: 14, rows })
+    expect(UploadState.update(staged, message)).toEqual({
+      state: UploadState.State.cases.Saving.make({ fileName, uploadId, rowsSaved: 14, rows }),
+      intents: [UploadState.Intent.cases.PrefetchReview.make({})]
+    })
+  })
+
+  it("LastSent starts preparing the review and marks the final request", () => {
+    const message = UploadState.Message.cases.LastSent.make({ fileName, uploadId, rows })
+    expect(UploadState.update(staged, message)).toEqual({
+      state: preparing,
+      intents: [UploadState.Intent.cases.MarkLast.make({})]
+    })
+  })
+
+  it("CancelPressed marks cancellation both before and after the upload receives an ID", () => {
+    for (const { previous, id } of [
+      { previous: opened, id: O.none<ImportId>() },
+      { previous: staged, id: O.some(uploadId) }
+    ]) {
+      const message = UploadState.Message.cases.CancelPressed.make({ fileName, uploadId: id })
+      expect(UploadState.update(previous, message)).toEqual({
+        state: UploadState.State.cases.Cancelling.make({ fileName, uploadId: id }),
+        intents: [UploadState.Intent.cases.MarkLast.make({})]
+      })
+    }
+  })
+
+  it("Refused retains the original file problem", () => {
+    const message = UploadState.Message.cases.Refused.make({ problem })
+    expect(UploadState.update(opened, message)).toEqual({ state: refused, intents: [] })
+  })
+
+  it("Outdated retains the chosen file name for reload", () => {
+    const message = UploadState.Message.cases.Outdated.make({ fileName })
+    expect(UploadState.update(opened, message)).toEqual({
+      state: UploadState.State.cases.Outdated.make({ fileName }),
+      intents: []
+    })
+  })
+
+  it("Failed reports which step failed and what the person can do", () => {
+    const message = "The connection was lost. Try saving again."
+    const failure = UploadState.Message.cases.Failed.make({ fileName, step: "Save", message })
+    expect(UploadState.update(staged, failure)).toEqual({
+      state: UploadState.State.cases.Failed.make({ fileName, step: "Save", message }),
+      intents: []
+    })
+  })
+
+  it("Ended clears the upload after completion", () => {
+    expect(UploadState.update(preparing, UploadState.Message.cases.Ended.make({}))).toEqual({
+      state: UploadState.State.cases.Idle.make({}),
+      intents: []
+    })
+  })
+
+  it("Dismissed clears the file problem", () => {
+    expect(UploadState.update(refused, UploadState.Message.cases.Dismissed.make({}))).toEqual({
+      state: UploadState.State.cases.Idle.make({}),
+      intents: []
+    })
+  })
+})
 
 describe("progress", () => {
   const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 120_000 }))
