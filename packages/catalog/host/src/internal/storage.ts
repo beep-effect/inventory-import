@@ -2,7 +2,8 @@
  * The catalog's database failures as the person's refusal, `StorageUnavailable` (decision of 2026-12-01, "a storage
  * failure is one kernel refusal"), as the access context says them. Reads of versioned records decode their stored
  * rows separately, so an unreadable record can fail as a read. A malformed request the code built and a count that
- * answered no row are invariant defects. A refusal an inner read already made passes through as it was made.
+ * answered no row are invariant defects. The log names the driver's error type and the operation. A refusal an
+ * inner read already made passes through as it was made.
  *
  * @packageDocumentation
  */
@@ -14,6 +15,7 @@ import type * as SqlError from "effect/sql/SqlError"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Stage } from "@beep/d1/D1Error"
+import * as Span from "@beep/observability/Span"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageStep } from "@inventory/kernel/Storage"
@@ -47,9 +49,16 @@ export const decodeStoredRows = <Row extends S.Constraint>({
     )
 }
 
-/** The refusal, its driver error logged first. */
-const unreachable = ({ during, failure }: { readonly during: StorageStep; readonly failure: unknown }) =>
-  Effect.logWarning("The records could not be reached", failure).pipe(
+/** The refusal for a failed read or write, with a bounded driver diagnostic. */
+const unreachable = ({
+  during,
+  failure
+}: {
+  readonly during: StorageStep
+  readonly failure: SqlError.SqlError | D1Error
+}) =>
+  Effect.logWarning("The records could not be reached").pipe(
+    Effect.annotateLogs({ "error.type": Span.errorType(failure), "app.storage.during": during }),
     Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
   )
 

@@ -583,13 +583,14 @@ describe("what is typed, chosen or open", () => {
     "is one member's: kept when the same member is asked again, and gone in another organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* loadAs({ ...pageStart() }, signedInAs({ who: "Dana", organization: "Prairie" }))
-      const [addPerson, activity, uploading, assistant, UploadState] = yield* Effect.all(
+      const [addPerson, activity, uploading, assistant, UploadState, progress] = yield* Effect.all(
         [
           Effect.promise(() => import("@inventory/access-web/People/People.atoms")),
           Effect.promise(() => import("../../../src/web/Activity/ActivityPage.atoms.ts")),
           Effect.promise(() => import("@inventory/catalog-web/Upload/Upload.atoms")),
           Effect.promise(() => import("@inventory/catalog-web/Assistant/TableAssistant.atoms")),
-          Effect.promise(() => import("@inventory/catalog-web/Upload/Upload.state"))
+          Effect.promise(() => import("@inventory/catalog-web/Upload/Upload.state")),
+          Effect.promise(() => import("@inventory/catalog-web/Upload/UploadProgress.atoms"))
         ],
         { concurrency: "unbounded" }
       )
@@ -609,7 +610,7 @@ describe("what is typed, chosen or open", () => {
         held(uploading.uploadProblem, O.some("items.csv is no longer kept in this browser.")),
         held(assistant.assistantOf("Items"), { open: true, prompt: "Only oak" }),
         held(
-          uploading.uploadState,
+          progress.uploadState,
           UploadState.State.cases.Failed.make({ fileName: "items.csv", step: "Save", message: "The network." })
         )
       ]
@@ -646,7 +647,8 @@ describe("the workspace", () => {
       React.createElement(RegistryContext, { value: t.registry }, React.createElement(Probe))
     )
     const drawn = MutableRef.get(seen)
-    return React.isValidElement<{ readonly children?: React.ReactNode }>(drawn) && drawn.props.children === "WORKSPACE"
+    return React.isValidElement<{ readonly children?: React.ReactNode }>(drawn) &&
+      A.contains(React.Children.toArray(drawn.props.children), "WORKSPACE")
       ? O.some(O.fromNullOr(drawn.key))
       : O.none()
   })

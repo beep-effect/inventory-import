@@ -509,7 +509,7 @@ const factsOf: {
         notice: noticeFromEvent(event.notice),
         actor: event.actor,
         actorName: event.actorName,
-        redoes: O.fromUndefinedOr(event.redoes),
+        redoes: event.redoes,
         holds: event.holds,
         by: event.by,
         madeOn: event.madeOn,
@@ -524,7 +524,7 @@ const factsOf: {
             DraftFact.cases.Counted.make({
               change: event.change,
               group: true,
-              redoes: O.fromUndefinedOr(event.redoes)
+              redoes: event.redoes
             })
           ]
         : [DraftFact.cases.Undone.make({ step: event.step, change: event.change }), counted(event.change)],

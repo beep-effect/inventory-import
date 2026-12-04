@@ -298,11 +298,9 @@ it.effect(
   })
 )
 
-// Where the model and today's `act` part on purpose (Benjamin, 2026-11-22: "Row 14 stays whole"). A group is taken
-// back; a row someone decided after it keeps that person's whole decision, the group's effect included, and the
-// screen names it. Today's `act` would instead put back what the row held before the group, and lose the later
-// decision. The model is what was chosen: the review region's `act` is what changes, at the move that puts the
-// review on the model. So the property compares only where one shared history has an answer, and here it has none.
+// A row decided after the group keeps that person's whole decision, including the group's effect. The
+// modeled Review screen sends the undo through its member client and names the row that stayed. The fallback
+// region restores the pre-group value, so this case checks the modeled result separately from region parity.
 it.effect(
   "row 14 stays whole: a group taken back leaves a row decided since as its decider made it, the group's effect included",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
@@ -376,12 +374,9 @@ it.effect(
     expect(apart).toEqual([])
   })
 )
-// A row's undo from under a later group (2026-11-22, by the rule on a press from a screen that is behind). Dana's
-// decision on a row was drawn on Ana's screen when Ana's group act covered it, so taking it back from under the group
-// would change what that group was made over: it is refused, naming the group in force, and nothing is recorded.
-// Today's `act` differs here: it takes Dana's step back at once and puts the row back to what it held before her step,
-// so the group's effect goes from that row while its other rows keep it. The reference does not apply a refused undo:
-// the map stays as it is, and the person's step stays on their history for the press after the group is taken back.
+// Ana's later group covers Dana's row. The model refuses Dana's undo until Ana takes back the group.
+// The fallback region applies the undo immediately. The reference leaves the row and Dana's history
+// in place on refusal, so the same step can be taken back after the group undo.
 it.effect(
   "a row's undo under a later group is refused naming the group, and taken once the group is taken back",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {

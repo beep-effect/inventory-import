@@ -18,6 +18,11 @@ const member = S.NonEmptyString.pipe(emptyAsNone({ description }))
 const count = S.FiniteFromString.pipe(emptyAsNone({ description: "How many; empty for none" }))
 
 describe("emptyAsNone", () => {
+  it("generates valid optional text and number values", () => {
+    new TestSchema.Asserts(member).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(count).arbitrary().verifyGeneration()
+  })
+
   it.effect(
     "reads an empty text as none and any other text as some, and writes back the same text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {

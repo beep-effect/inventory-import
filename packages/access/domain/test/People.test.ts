@@ -539,7 +539,9 @@ describe("people", () => {
         assertTrue(Cause.isNoSuchElementError(request))
 
         const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
-        const choices = [{ id: "org_northline", name: "Sample Supply Co. (test)" }]
+        const choices = [
+          { id: "org_northline", memberId: O.some(danaAtSupply.member.id), name: "Sample Supply Co. (test)" }
+        ]
         const removedSession = yield* sessionState({ user, features })
         expect(removedSession).toEqual({
           status: "NoOrganization",

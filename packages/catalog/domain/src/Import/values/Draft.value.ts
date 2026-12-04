@@ -76,6 +76,11 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     ),
     revision: S.Int,
     needsAtStart: S.Int,
+    modelStaged: S.BooleanFromBit.pipe(
+      S.annotateKey({ description: "Whether the draft projection recorded the upload" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false))
+    ),
     choicesJson: S.String.annotateKey({
       description:
         "The chosen columns' JSON text, kept as stored: every save, decide and match compares it byte for byte to know the choices did not change"
@@ -120,6 +125,7 @@ export declare namespace Draft {
     readonly confirmed: DraftStampJson.Encoded | null
     readonly revision: number
     readonly needsAtStart: number
+    readonly modelStaged?: 0 | 1
     readonly choicesJson: string
     readonly moves: MovesJson.Encoded
     readonly takenBack: TakenBackJson.Encoded

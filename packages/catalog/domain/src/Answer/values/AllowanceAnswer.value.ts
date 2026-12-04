@@ -1,12 +1,10 @@
 /**
- * Whether a model call was taken from the day's allowance, as the catalog reads it, with its makers. The one thing not
- * to break: a call is taken before a model is asked, so the model is asked only on `Taken`; on `usedUp` and
- * `uncounted` the rules answer.
+ * Whether a model call was taken from the day's allowance. The catalog asks the model on `Taken` and answers
+ * by rules on `UsedUp` and `Uncounted`.
  *
  * @packageDocumentation
  */
 
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -94,23 +92,3 @@ export declare namespace AllowanceAnswer {
     | { readonly kind: "UsedUp"; readonly reason: string; readonly dailyCalls?: number }
     | { readonly kind: "Uncounted"; readonly reason: string }
 }
-
-/**
- * A call was taken.
- *
- * @category constructors
- */
-export const taken: AllowanceAnswer = Taken.make({})
-/**
- * The day's calls are used; `reason` says so.
- *
- * @category constructors
- */
-export const usedUp = (input: { readonly reason: string; readonly dailyCalls: number }): AllowanceAnswer =>
-  UsedUp.make({ reason: input.reason, dailyCalls: O.some(input.dailyCalls) })
-/**
- * The day's calls could not be counted; `reason` says so, a whole sentence.
- *
- * @category constructors
- */
-export const uncounted = (reason: string): AllowanceAnswer => Uncounted.make({ reason })

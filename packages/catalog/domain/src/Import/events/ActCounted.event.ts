@@ -14,7 +14,7 @@ import { absentAsNone } from "@beep/schema/Wire"
 
 import { ActionNoticeText, actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
 import { $I } from "../../internal/identity.ts"
-import { Change, HeldChange } from "../../values/Change.value.ts"
+import { Change, HeldChange, RedoneChange } from "../../values/Change.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
@@ -48,7 +48,7 @@ export class Event extends Domain.Event(
       S.withConstructorDefault(Effect.succeedNone)
     ),
     flags: S.String,
-    redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" }),
+    redoes: RedoneChange,
     madeOn: S.Int
   },
   $I.named("ActCounted", {
