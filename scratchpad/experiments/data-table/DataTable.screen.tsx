@@ -39,7 +39,7 @@ import { Button } from "@inventory/ui/components/button"
 import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
-import { HeadingMode, headingHasMenu } from "./DerivedTable.binding.ts"
+import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
@@ -457,36 +457,33 @@ const DerivedTable = <Row,>(props: {
     )
     return (
       <DataTableHead key={name} column={place(slot)} sort={ariaSort}>
-        {!headingHasMenu(kind) ? (
-          column.label
-        ) : (
-          <DataTableColumnHeader
-            label={column.label}
-            sorted={sortedBy(name)}
-            canSort={column.sortable}
-            canHide={!A.contains(binding.alwaysShown, name)}
-            onSort={(direction) =>
-              setQuery(
-                chooseOrder(
-                  query,
-                  sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
-                  binding.defaultOrder
-                )
+        <DataTableColumnHeader
+          label={column.label}
+          plain={HeadingMode.is.Label(kind)}
+          sorted={sortedBy(name)}
+          canSort={column.sortable}
+          canHide={!A.contains(binding.alwaysShown, name)}
+          onSort={(direction) =>
+            setQuery(
+              chooseOrder(
+                query,
+                sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
+                binding.defaultOrder
               )
-            }
-            onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
-            formats={formats()}
-            {...(groups(column)
-              ? {
-                  grouping: {
-                    grouped: A.contains(view.groupBy, name),
-                    onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
-                  }
+            )
+          }
+          onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
+          formats={formats()}
+          {...(groups(column)
+            ? {
+                grouping: {
+                  grouped: A.contains(view.groupBy, name),
+                  onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
                 }
-              : {})}
-            {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
-          />
-        )}
+              }
+            : {})}
+          {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
+        />
       </DataTableHead>
     )
   })
