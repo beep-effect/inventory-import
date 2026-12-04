@@ -40,7 +40,8 @@ import type { AddressEntry } from "./TableAddress.ts"
 import { QueryKey, ViewKey } from "./TableAddress.ts"
 import { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
-import { ColumnPin, ColumnView, TableView } from "./TableView.ts"
+import { groupByPin } from "./TableView.rules.ts"
+import { ColumnPin, ColumnView, ColumnWidth, TableView } from "./TableView.ts"
 import type { Calculation } from "./Totals.ts"
 
 type ObjectFilter = Filter.ObjectFilter
@@ -699,13 +700,73 @@ const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =
 const listKey = (prefix: string, key: ViewKey, list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
   A.isReadonlyArrayEmpty(list) ? [] : [[keyOf(prefix, key), A.join(list, ",")] as const]
 
+const pinRank: { readonly [K in ColumnPin]: number } = { Start: 0, None: 1, End: 2 }
+
+// The columns grouped by where they are held, the held ones in the order `listed` names them (a held column it does
+// not name after them, in its place), the rest in their own order: the order the `pin` key alone gives a view.
+const byPins = (columns: ReadonlyArray<ColumnView>, listed: ReadonlyArray<string>): ReadonlyArray<ColumnView> =>
+  A.map(
+    A.sort(
+      A.map(columns, (column, index) => [column, index] as const),
+      Order.combine(
+        Order.mapInput(Num.Order, ([column]: readonly [ColumnView, number]) => pinRank[column.pin]),
+        Order.mapInput(Num.Order, ([column, index]: readonly [ColumnView, number]) =>
+          ColumnPin.is.None(column.pin)
+            ? index
+            : O.getOrElse(A.findFirstIndex(listed, (name) => name === column.property), () => listed.length + index)
+        )
+      )
+    ),
+    ([column]) => column
+  )
+
+const namesIn = (columns: ReadonlyArray<ColumnView>): ReadonlyArray<string> =>
+  A.map(columns, (column) => column.property)
+
+const heldNames = (view: TableView): ReadonlyArray<string> =>
+  namesIn(A.filter(view.columns, (column) => !ColumnPin.is.None(column.pin)))
+
+// The order the view's columns would have from the table's opening order and the view's `pin` key alone.
+const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> =>
+  namesIn(
+    byPins(
+      A.map(base.columns, (column) =>
+        ColumnView.make({
+          ...column,
+          pin: O.getOrElse(
+            O.map(
+              A.findFirst(view.columns, (found) => found.property === column.property),
+              (found) => found.pin
+            ),
+            () => column.pin
+          )
+        })
+      ),
+      heldNames(view)
+    )
+  )
+
+// Each column sized apart from how the table opened as `<column>.<pixels>` (`unitCost.144`).
+const widthsOf = (view: TableView, base: TableView): ReadonlyArray<string> =>
+  A.flatMap(view.columns, (column) => {
+    const opened = O.flatMap(
+      A.findFirst(base.columns, (found) => found.property === column.property),
+      (found) => found.width
+    )
+    return O.isSome(column.width) && O.getOrElse(opened, () => -1) !== column.width.value
+      ? [`${column.property}.${column.width.value}`]
+      : []
+  })
+
 /**
  * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is),
  * `pin`, the held ones (`name.start`), `format`, the formatted ones (`quantityOnHand.Number.Scale.Thousands`, an
  * id with a comma quoted as a list's item), `total`, the calculations under the columns (`unitCost.Sum`),
  * `coverage=on`, the coverage line, `group`, the columns the rows are grouped by (`category,uom`), and `closed`, the
- * closed groups (each path a list quoted as one item: `"components,BX"`), each only when it differs from the view the
- * table opened with. An empty list writes no key.
+ * closed groups (each path a list quoted as one item: `"components,BX"`), `order`, every column in the view's order
+ * (only when it is not the order the table opened with and the held columns give), and `width`, each column sized apart
+ * from how it opened (`unitCost.144`), each only when it differs from the view the table opened with. An empty list
+ * writes no key.
  *
  * @category rules
  */
@@ -737,7 +798,16 @@ export const writeView: {
             view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : [],
             A.appendAll(
               sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy),
-              A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const]
+              A.appendAll(
+                A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const],
+                A.appendAll(
+                  // A view out of its held groups (none a gesture makes) is written as it is drawn, grouped.
+                  sameList(namesIn(groupByPin(view).columns), orderFromPins(view, options.base))
+                    ? []
+                    : listKey(options.prefix, "order", namesIn(groupByPin(view).columns)),
+                  listKey(options.prefix, "width", widthsOf(view, options.base))
+                )
+              )
             )
           )
         )
@@ -757,9 +827,12 @@ const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string):
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
  * columns shown that it opened hidden), `pin` every held one, `format` every formatted one, `total` every calculation
  * under a column, `coverage=on` the coverage line, `group` the columns the rows are grouped by, `closed` the closed
- * groups. A name the table does not have, a format or a calculation its column does not offer, another `coverage`, a
- * column that may not be grouped (a list, a group of fields) or one grouped twice, is refused with why; the rest still
- * apply. A closed path that names no group is kept harmlessly.
+ * groups, `order` the columns' order (a column it leaves out keeps the table's order after the ones it names, so a link
+ * still opens when the table gains a column), `width` each column's width. A name the table does not have, a format or
+ * a calculation its column does not offer, another `coverage`, a column that may not be grouped (a list, a group of
+ * fields) or one grouped twice, a column ordered twice, a width that is not a whole number from 48 to 800 or a second
+ * width of a column, is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
+ * The columns come out grouped by where they are held.
  *
  * @category rules
  */
@@ -866,9 +939,64 @@ export const readView: {
       return A.isReadonlyArrayNonEmpty(path) ? Result.succeed(path) : Result.failVoid
     })
   )
+  const ordering = O.map(at("order"), (text) =>
+    A.map(namesOf(text), (name, index): Result.Result<string, string> =>
+      !known(name)
+        ? Result.fail(`order: no column "${name}"`)
+        : A.contains(A.take(namesOf(text), index), name)
+          ? Result.fail(`order: "${name}" twice`)
+          : Result.succeed(name)
+    )
+  )
+  // Every column of the base is named or left out, so the list is never empty; the base is the fallback all the same.
+  const named = (names: ReadonlyArray<string>): ReadonlyArray<ColumnView> =>
+    A.appendAll(
+      A.filterMap(names, (name) =>
+        Result.fromOption(A.findFirst(options.base.columns, (column) => column.property === name), () => undefined)
+      ),
+      A.filter(options.base.columns, (column) => !A.contains(names, column.property))
+    )
+  const ordered: A.NonEmptyReadonlyArray<ColumnView> = O.getOrElse(
+    O.filter(O.map(O.map(ordering, A.getSuccesses), named), A.isReadonlyArrayNonEmpty),
+    () => options.base.columns
+  )
+  const isWidth = S.is(ColumnWidth)
+  const sizes = O.map(at("width"), (text) =>
+    A.map(namesOf(text), (part, index): Result.Result<readonly [string, ColumnWidth], string> => {
+      const dot = O.getOrElse(Str.lastIndexOf(".")(part), () => -1)
+      const name = dot > 0 ? Str.slice(0, dot)(part) : part
+      const digits = Str.slice(dot + 1)(part)
+      const pixels = /^\d{1,4}$/.test(digits) ? Number(digits) : Number.NaN
+      return !known(name)
+        ? Result.fail(`width: no column "${name}"`)
+        : namedBefore(namesOf(text), index, name)
+          ? Result.fail(`width: "${part}" is a second width of ${name}`)
+          : dot > 0 && isWidth(pixels)
+            ? Result.succeed([name, pixels] as const)
+            : Result.fail(`width: "${part}" is not a width from 48 to 800`)
+    })
+  )
+  const sized = O.map(sizes, A.getSuccesses)
+  const laidOut = A.map(ordered, (column) =>
+    ColumnView.make({
+      ...column,
+      width: O.match(sized, {
+        onNone: () => column.width,
+        onSome: (found) =>
+          O.orElse(
+            O.map(
+              A.findFirst(found, ([name]) => name === column.property),
+              ([, pixels]) => pixels
+            ),
+            () => column.width
+          )
+      })
+    })
+  )
   return {
-    value: TableView.make({
-      columns: A.map(options.base.columns, (column) =>
+    value: arrangedView(
+      TableView.make({
+      columns: A.map(laidOut, (column) =>
         ColumnView.make({
           ...column,
           hidden: O.match(hidden, { onNone: () => column.hidden, onSome: (names) => A.contains(names, column.property) }),
@@ -904,7 +1032,10 @@ export const readView: {
       coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on }),
       groupBy: O.getOrElse(grouped, () => options.base.groupBy),
       closed: O.getOrElse(closed, () => options.base.closed)
-    }),
+      }),
+      O.isSome(ordering),
+      O.match(pinned, { onNone: () => heldNames(options.base), onSome: (found) => A.map(found, ([name]) => name) })
+    ),
     refused: A.appendAll(
       A.appendAll(
         A.appendAll(refusedHidden, refusedShown),
@@ -917,9 +1048,25 @@ export const readView: {
         ),
         A.appendAll(
           O.match(coverage, { onNone: () => [], onSome: (read) => read.pipe(Result.getFailure, O.toArray) }),
-          O.match(groups, { onNone: () => [], onSome: A.getFailures })
+          A.appendAll(
+            O.match(groups, { onNone: () => [], onSome: A.getFailures }),
+            A.appendAll(
+              O.match(ordering, { onNone: () => [], onSome: A.getFailures }),
+              O.match(sizes, { onNone: () => [], onSome: A.getFailures })
+            )
+          )
         )
       )
     )
   }
 })
+
+// A view read from the address, grouped by where its columns are held: kept in the `order` key's order where there is
+// one, else the held columns in the order the `pin` key names them.
+const arrangedView = (view: TableView, ordered: boolean, held: ReadonlyArray<string>): TableView =>
+  ordered
+    ? groupByPin(view)
+    : O.match(A.match(byPins(view.columns, held), { onEmpty: O.none, onNonEmpty: O.some }), {
+        onNone: () => view,
+        onSome: (columns) => TableView.make({ ...view, columns })
+      })

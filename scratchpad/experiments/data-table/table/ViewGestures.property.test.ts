@@ -1,7 +1,7 @@
 /**
  * A person's gestures on a view, in any order: moving, pinning, unpinning, hiding, showing and sizing columns never
  * lose or repeat a column, keep the columns grouped by where they are held, leave a column the definition holds where
- * it was, and keep every width whole and from 48 to 800 pixels.
+ * it was, and keep every width whole and from 48 to 800 pixels; the address reads back every view they reach.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
+import { readView, writeView } from "./TableAddress.rules.ts"
 import {
   groupByPin,
   heldByDefinition,
@@ -103,5 +104,17 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       )
     },
     { arbitrary: { runs: 60 } }
+  )
+
+  it.prop(
+    "reach views the address reads back as they were, and the opened view writes no key",
+    [Gestures],
+    ([gestures]) => {
+      const view = A.reduce(gestures, base, apply(base))
+      const options = { prefix: "", base }
+      expect(writeView(base, options)).toEqual([])
+      expect(readView(writeView(view, options), options)).toEqual({ value: view, refused: [] })
+    },
+    { arbitrary: { runs: 80 } }
   )
 })
