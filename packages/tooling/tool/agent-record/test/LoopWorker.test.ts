@@ -8,8 +8,8 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -25,7 +25,7 @@ import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { PutResult } from "@beep/agent-record-model/CandidateStore"
 import { RepositoryName } from "@beep/agent-record-model/Common"
 import { ObjectKey } from "@beep/agent-record-model/Evidence"
-import { candidateKey, ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
+import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 
 import { workerStore } from "../src/LoopStore.service.ts"
 import { remote } from "../src/Transfer.task.ts"
@@ -81,20 +81,35 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("the Worker's l
       const keys = yield* store.keys(repository)
       expect(keys).toEqual([candidateKey(candidate)])
       const kept = yield* store.get(candidateKey(candidate))
-      expect(O.map(kept, (row) => row.transcript)).toEqual(O.some(sample.transcript))
+      assertSome(
+        O.map(kept, (row) => row.transcript),
+        sample.transcript
+      )
       const outside = yield* S.decodeEffect(ObjectKey)("evidence/octocat/invented/run/file.seg")
-      const refusedOutside = yield* Effect.exit(store.get(outside))
-      expect(Exit.isFailure(refusedOutside)).toBe(true)
+      const refusedOutside = yield* Effect.match(store.get(outside), {
+        onFailure: () => "refused",
+        onSuccess: () => "accepted"
+      })
+      expect(refusedOutside).toBe("refused")
 
       const asRebuild = yield* workerStore({ url, credential: Redacted.make(rebuild) })
-      const refusedRebuild = yield* Effect.exit(asRebuild.put(candidate))
-      expect(Exit.isFailure(refusedRebuild)).toBe(true)
+      const refusedRebuild = yield* Effect.match(asRebuild.put(candidate), {
+        onFailure: () => "refused",
+        onSuccess: () => "accepted"
+      })
+      expect(refusedRebuild).toBe("refused")
 
       const loopClient = yield* remote({ url, credential: Redacted.make(loop) })
-      const evidence = yield* Effect.exit(loopClient.rebuild.list({ query: {} }))
-      expect(Exit.isFailure(evidence)).toBe(true)
-      const current = yield* Effect.exit(loopClient.rebuild.current())
-      expect(Exit.isFailure(current)).toBe(true)
+      const evidence = yield* Effect.match(loopClient.rebuild.list({ query: {} }), {
+        onFailure: () => "refused",
+        onSuccess: () => "accepted"
+      })
+      expect(evidence).toBe("refused")
+      const current = yield* Effect.match(loopClient.rebuild.current(), {
+        onFailure: () => "refused",
+        onSuccess: () => "accepted"
+      })
+      expect(current).toBe("refused")
     })
   )
 })

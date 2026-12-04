@@ -17,7 +17,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import { PutResult } from "@beep/agent-record-model/CandidateStore"
 import { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { IngestApi } from "@beep/agent-record-model/IngestApi"
-import { candidateKey, candidatePrefix, loopPrefix, ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
+import { ReplayCandidate, candidateKey, candidatePrefix, loopPrefix } from "@beep/agent-record-model/ReplayCandidate"
 
 import type { IngestBindings } from "./bucket.ts"
 import { authorizeCredential } from "./bucket.ts"

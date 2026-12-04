@@ -8,6 +8,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -24,7 +25,7 @@ import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { CandidateStore, layerMemory } from "@beep/agent-record-model/CandidateStore"
 import { RepositoryName } from "@beep/agent-record-model/Common"
 
-import { cutFailedMerges, cutLines, CutSummary, FailedMerge, localSegments } from "../src/ReplayCut.task.ts"
+import { CutSummary, FailedMerge, cutFailedMerges, cutLines, localSegments } from "../src/ReplayCut.task.ts"
 
 const marker = "PLANTED-MARKER-c41e"
 const unknown = { kind: "Unknown" } as const
@@ -112,8 +113,14 @@ layer(services)("the replay cut", (it) => {
       const kept = yield* Effect.forEach(keys, (key) => store.get(key), { concurrency: 1 }).pipe(
         Effect.map((rows) => O.flatten(A.head(rows)))
       )
-      expect(O.exists(kept, (row) => Str.includes(marker)(row.transcript))).toBe(true)
-      expect(O.map(kept, (row) => row.failure.kind)).toEqual(O.some("Reworked"))
+      assertSome(
+        O.map(kept, (row) => Str.includes(marker)(row.transcript)),
+        true
+      )
+      assertSome(
+        O.map(kept, (row) => row.failure.kind),
+        "Reworked"
+      )
 
       const lines = cutLines(
         CutSummary.make({ sessionsRead: 3, mergesJudged: 4, mergesUnjudged: 1, failed: 4, ...once })
