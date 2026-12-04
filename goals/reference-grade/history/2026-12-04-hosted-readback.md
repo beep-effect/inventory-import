@@ -195,7 +195,9 @@ with `main` at `d18ce411766e163864fabb3ba74f20627c879539`. The merged `tsconfig.
 GitHub's comparison against that main commit shows the same fourteen trial files, and
 [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47336329711) started on the reconciled
 head. The agent's own receipt confirms it found the conflict, resolved the generated references, and reached
-697 of 697 changed-scope tasks on the reconciled head. The hosted verdict remained pending.
+697 of 697 changed-scope tasks on the reconciled head. Hosted CI passed both required checks on that exact head.
+[Fallow](https://github.com/beep-effect/inventory-import/actions/runs/47336329728) and
+[Preview](https://github.com/beep-effect/inventory-import/actions/runs/47336329910) passed too.
 
 The receipt repeated the baseline-fetch and HTTPS failures from Trials A and B. It also recorded a missing Bun
 runtime dependency before the first dry run, a partial-clone object-fetch failure during the merge, and an
