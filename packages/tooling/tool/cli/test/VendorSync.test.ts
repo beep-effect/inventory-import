@@ -50,7 +50,13 @@ const upstreamTree = R.fromEntries(
 )
 
 /** Put one actual source patch in the fixture's selected upstream module. */
-const upstreamPatched = (dir: string, file: string): Readonly<Record<string, string>> => ({
+const upstreamPatched = ({
+  dir,
+  file
+}: {
+  readonly dir: string
+  readonly file: string
+}): Readonly<Record<string, string>> => ({
   ...upstreamTree,
   [`${dir}/package.json`]: Str.replaceAll("./src/A.ts", `./${file}`)(upstreamTree[`${dir}/package.json`] ?? ""),
   [`${dir}/${file}`]: A.join(
@@ -198,7 +204,7 @@ describe("vendor sync", () => {
     }
   ])("refuses a patch import of $target when the target is absent", ({ dir, file, specifier }) =>
     inTree(
-      upstreamPatched(dir, file),
+      upstreamPatched({ dir, file }),
       Effect.gen(function* () {
         const upstream = yield* Repo
         yield* onMain()
