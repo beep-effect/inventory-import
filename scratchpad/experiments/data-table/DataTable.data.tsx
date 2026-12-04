@@ -14,7 +14,6 @@ import { categoryWords } from "@inventory/catalog-contract/values/Category.value
 import { aroundTable, labels, quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
-import { NotSet } from "@inventory/ui/NotSet.component"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
 import type { HeadingMode } from "./DerivedTable.binding.ts"
@@ -101,14 +100,12 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
     .column("lotTracked", { label: labels.lotTracked })
     .column("tags", {
       label: labels.tags,
-      cell: ({ value }) =>
-        A.isReadonlyArrayEmpty(value) ? (
-          <NotSet />
-        ) : (
-          <span className="block truncate" title={A.join(value, ", ")}>
-            {A.join(value, ", ")}
-          </span>
-        )
+      // An empty list is drawn blank before the cell (`resolveReader`), as today's card leaves it off.
+      cell: ({ value }) => (
+        <span className="block truncate" title={A.join(value, ", ")}>
+          {A.join(value, ", ")}
+        </span>
+      )
     })
     .column("firstReceivedOn", { label: labels.firstReceivedOn })
     .column("dimensions", {
@@ -117,20 +114,17 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
     })
     .column("vendors", {
       label: labels.vendors,
-      cell: ({ value }) =>
-        A.isReadonlyArrayEmpty(value) ? (
-          <NotSet />
-        ) : (
-          <span
-            className="block truncate"
-            title={A.join(
-              A.map(value, (vendor) => vendor.vendorName),
-              ", "
-            )}
-          >
-            {vendorsText(A.map(value, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred })))}
-          </span>
-        )
+      cell: ({ value }) => (
+        <span
+          className="block truncate"
+          title={A.join(
+            A.map(value, (vendor) => vendor.vendorName),
+            ", "
+          )}
+        >
+          {vendorsText(A.map(value, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred })))}
+        </span>
+      )
     })
     .column("createdAt", {
       label: labels.createdAt,

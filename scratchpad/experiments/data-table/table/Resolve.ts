@@ -27,6 +27,7 @@ import { Drawn } from "./Kit.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
+import { isBlank } from "./Order.rules.ts"
 
 /**
  * The three levels of the match, most specific first.
@@ -182,6 +183,8 @@ const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyAr
  * **Details**
  *
  * An absent value is `Blank` where the property may be absent, and `Missing` where it is required. A present value
+ * the interpreter reads as blank (an empty text or an empty list, `isBlank`) is `Blank` too, so a card leaves its line
+ * off as today's cards leave off a value the item does not have. Any other present value
  * is held to the property's data type all the way down before any cell receives it, an override's cell too: what
  * fails is a `Mismatch`, never drawn as if it fitted.
  *
@@ -241,7 +244,9 @@ export const resolveReader: {
     O.match(reader.get(row), {
       onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
       onSome: (value) =>
-        cell !== undefined
+        isBlank(O.some(value))
+          ? Drawn.Blank()
+          : cell !== undefined
           ? isOwn(value)
             ? Drawn.Shown({ element: React.createElement(cell, { value, property, row }) })
             : Drawn.Mismatch({ expected: tag })

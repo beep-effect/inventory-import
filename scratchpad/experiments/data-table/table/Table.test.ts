@@ -15,7 +15,8 @@ import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
-import { PropertyDefinition } from "../core/Property/Property.model.ts"
+import { StringType } from "../core/DataType/index.ts"
+import { ArrayType, PropertyDefinition } from "../core/Property/Property.model.ts"
 import { receivedDayType, unitCostType } from "../kit/CatalogValueTypes.data.ts"
 import { cellValue } from "./CellValue.ts"
 import type { CellProps, Drawn, Entry } from "./Kit.ts"
@@ -199,6 +200,31 @@ describe("a run-time table", () => {
     expect(columnOf(preview.columns, "sku").draw({})).toEqual({ _tag: "Missing" })
     expect(columnOf(preview.columns, "sku").draw({ sku: null })).toEqual({ _tag: "Missing" })
     expect(columnOf(preview.columns, "quantity").draw({ sku: "ABC-1234" })).toEqual({ _tag: "Blank" })
+  })
+
+  it("draws a present empty text or empty list as Blank, an override's column too, so a card leaves the line off", () => {
+    const listed = ObjectType.make({
+      apiName: ObjectTypeApiName.make("Listed"),
+      displayName: "Listed",
+      primaryKey: PropertyApiName.make("sku"),
+      titleProperty: PropertyApiName.make("sku"),
+      properties: {
+        [PropertyApiName.make("sku")]: PropertyDefinition.make({ dataType: scalarPropertyType("String") }),
+        [PropertyApiName.make("note")]: PropertyDefinition.make({
+          dataType: scalarPropertyType("String"),
+          presence: "Optional"
+        }),
+        [PropertyApiName.make("tags")]: PropertyDefinition.make({
+          dataType: ArrayType.make({ elementType: StringType.make({}) }),
+          presence: "Optional"
+        })
+      }
+    })
+    const table = Table.fromMetadata(listed, catalogKit).column("tags", { cell: () => "listed" })
+    const empty = { sku: "ABC-1234", note: "", tags: [] }
+    expect(columnOf(table.columns, "note").draw(empty)).toEqual({ _tag: "Blank" })
+    expect(columnOf(table.columns, "tags").draw(empty)).toEqual({ _tag: "Blank" })
+    expect(columnOf(table.columns, "tags").draw({ sku: "ABC-1234", tags: ["red"] })._tag).toBe("Shown")
   })
 
   it("holds an override's value to the column's data type before its cell receives it", () => {

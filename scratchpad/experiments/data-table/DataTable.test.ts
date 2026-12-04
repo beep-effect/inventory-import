@@ -165,6 +165,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
   it.effect(
     // Every column is held to its data type all the way down before a cell receives a value, the overrides
     // (SKU, category, quantity) too, so "none a mismatch" covers every named column.
+    // The blank columns are today's card rule (`ItemsPage.screen.tsx`): an absent Option or an empty list.
     "draws through the derived table: every cell shown or blank, none missing, none a mismatch",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
@@ -190,20 +191,20 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         {
           sample: "Messy",
           rows: 155,
-          Shown: 1847,
-          Blank: 168,
+          Shown: 1773,
+          Blank: 242,
           Missing: 0,
           Mismatch: 0,
-          blankColumns: ["dimensions", "firstReceivedOn", "reorderPoint"]
+          blankColumns: ["dimensions", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
         },
         {
           sample: "Clean",
           rows: 25,
-          Shown: 306,
-          Blank: 19,
+          Shown: 287,
+          Blank: 38,
           Missing: 0,
           Mismatch: 0,
-          blankColumns: ["dimensions", "firstReceivedOn", "reorderPoint"]
+          blankColumns: ["dimensions", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
         }
       ])
     })
