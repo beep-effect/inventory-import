@@ -23,8 +23,8 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { Claim } from "@beep/agent-record-model/Claim"
-import type { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
-import { Sha256, TextSetting, Writer } from "@beep/agent-record-model/Common"
+import type { GitHubLogin, Harness, MachineName } from "@beep/agent-record-model/Common"
+import { Harness as HarnessKind, Sha256, TextSetting, Writer, harnessNames } from "@beep/agent-record-model/Common"
 import { Segment } from "@beep/agent-record-model/Evidence"
 import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
 import { ParserVersion, WitnessRow, WitnessTable, WitnessUnread } from "@beep/agent-record-model/Witness"
@@ -35,6 +35,8 @@ import { observeFile, relateFiles } from "./Claims.rules.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { parseTranscript } from "./ClaudeWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
+import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
+import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
 
 type Failure = PlatformError.PlatformError | S.SchemaError | RebuildStopped
 type Needs = FileSystem.FileSystem | Path.Path | Digest.Digest
@@ -42,7 +44,12 @@ interface Located {
   readonly segment: Segment
   readonly folder: string
 }
-const offset = ({ segment }: Located) => (Cursor.guards.Bytes(segment.cursor) ? segment.cursor.from : 0)
+const offset = ({ segment }: Located) =>
+  Cursor.match(segment.cursor, {
+    Bytes: (cursor) => cursor.from,
+    Changes: (cursor) => cursor.after,
+    Whole: () => 0
+  })
 const byOffset = Order.mapInput(Num.Order, offset)
 const manifestJson = S.fromJsonString(Manifest)
 const receiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
@@ -63,7 +70,11 @@ const sourceFile = ({ segment, file }: { readonly segment: Segment; readonly fil
     segment.source.root,
     file
   ])
-const fileKey = ({ segment }: Located) => sourceFile({ segment, file: segment.file })
+const fileKey = ({ segment }: Located) =>
+  sourceFile({
+    segment,
+    file: segment.source.harness === "T3Code" ? t3ThreadFile(t3ThreadOf(segment.file)) : segment.file
+  })
 
 const captureDay = ({
   manifest,
@@ -134,6 +145,19 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
     .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(receiptsJson))))
+  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
+    if (receipt.source.harness !== "T3Code" || !Coverage.guards.Unparsed(receipt.coverage)) continue
+    MutableList.append(
+      rows,
+      WitnessUnread.make({
+        parsedBy: t3ParserVersion,
+        harness: "T3Code",
+        file: `${run}/receipts.json`,
+        evidence: [],
+        reason: receipt.coverage.reason
+      })
+    )
+  }
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
   const segments = O.match(manifest, {
@@ -224,6 +248,8 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   const tables = path.join(staging, "tables")
   yield* fs.makeDirectory(tables)
   const counts = R.map(WitnessTable.Enum, (): number => 0)
+  const unreadByHarness = R.map(HarnessKind.Enum, (): number => 0)
+  let witnessedHarnesses = HashSet.empty<Harness>()
   const connection = yield* openParquet()
   const write = Effect.fnUntraced(function* (input: {
     readonly key: string
@@ -231,6 +257,15 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   }): Effect.fn.Return<void, Failure> {
     const { batch, key } = input
     const grouped = A.groupBy(batch.rows, (row) => row.kind)
+    for (const row of grouped.session ?? []) {
+      if (WitnessRow.guards.session(row)) witnessedHarnesses = HashSet.add(witnessedHarnesses, row.session.harness)
+    }
+    for (const row of grouped.unread ?? []) {
+      if (WitnessRow.guards.unread(row)) {
+        witnessedHarnesses = HashSet.add(witnessedHarnesses, row.harness)
+        unreadByHarness[row.harness]++
+      }
+    }
     for (const table of WitnessTable.literals) {
       const rows = grouped[table]
       if (rows === undefined) continue
@@ -263,20 +298,25 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     return { segment, bytes: O.none() }
   })
   for (const group of R.values(A.groupBy(MutableList.takeAll(segments), fileKey))) {
-    const replicas = A.groupBy(A.sort(group, byOffset), (location) => `${offset(location)}:${location.segment.sha256}`)
+    const replicas = A.groupBy(
+      A.sort(group, byOffset),
+      (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
+    )
     const loaded = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
     if (A.isArrayNonEmpty(loaded)) {
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
-      const batch = parseTranscript(loaded)
-      observations.push(
-        observeFile({
-          key,
-          scope: sourceFile({ segment: location.segment, file: "" }),
-          segment: location.segment,
-          batch
-        })
-      )
+      const isT3 = location.segment.source.harness === "T3Code"
+      const batch = isT3 ? parseT3(loaded) : parseTranscript(loaded)
+      if (!isT3)
+        observations.push(
+          observeFile({
+            key,
+            scope: sourceFile({ segment: location.segment, file: "" }),
+            segment: location.segment,
+            batch
+          })
+        )
       if (A.some(batch.rows, WitnessRow.guards.session)) {
         sessionDays = HashMap.set(sessionDays, key, batch.day)
         yield* write({ key, batch })
@@ -323,5 +363,13 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     A.map(WitnessTable.literals, (table) => `${table} ${counts[table]}`),
     ", "
   )
-  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.`
+  const unreadTally = A.join(
+    A.map(
+      A.filter(HarnessKind.literals, (harness) => harness !== "ClaudeCode" && HashSet.has(witnessedHarnesses, harness)),
+      (harness) => `${harnessNames[harness]} ${unreadByHarness[harness]}`
+    ),
+    ", "
+  )
+  const byHarness = Str.isNonEmpty(unreadTally) ? ` Unread by harness: ${unreadTally}.` : ""
+  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.${byHarness}`
 })

@@ -99,12 +99,13 @@ From the brief's Deferred, the ones that belong to this goal, each asked at its 
 
 - The package layout and family (step 1).
 - How the private notice reaches Benjamin, and its threshold (step 6).
-- The order in which the other harnesses are added; T3 Code, then Codex, then Grok is proposed (step 9).
 - Whether the proxy keeps a record of each request: not asked by a step of this goal, and no step builds it.
 
 ## Decisions
 
 All in [the packet's decisions](../../explorations/agent-metrics/decisions/), one file each. This goal rests on:
+
+- [Capture T3 Code before Codex and Grok](decisions/2026-12-03-t3-code-first.md): one pull request per harness, in that order.
 
 - [The brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): signed as
   written; goals seeded, none started.
