@@ -244,6 +244,13 @@ and the [reference workflow](https://github.com/beep-effect/inventory-import/act
 the live branch to the same SHA.
 The trial branch and independent receipt were left intact.
 
+### Inside trials at `cc269e81`
+
+The item-field agent published [draft #1083](https://github.com/beep-effect/inventory-import/pull/1083) at
+`693fba90a4033ce2e782044732c5c5a3065e2152`. GitHub reports one parent, the pinned reference
+`cc269e819dc4275111dbc1e927761992893231ce`. Its
+[hosted CI run](https://github.com/beep-effect/inventory-import/actions/runs/47349263853) began on that head.
+
 ### Outside application trial
 
 The fresh `create-beep-app` trial used a detached reading copy at
