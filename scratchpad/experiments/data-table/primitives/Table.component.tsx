@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import type * as React from "react"
+import * as React from "react"
 
 import {
   TableBody,
@@ -65,16 +65,23 @@ export const Root = (props: RootProps) => (
  */
 export interface HeaderCellProps<Row> {
   readonly column: ResolvedColumn<Row>
+  /** What the heading holds in place of its label: the column's menu, when the screen gives one. */
+  readonly menu?: React.ReactNode
+  /** How the rows are sorted by this column, when it is the sort's first key. */
+  readonly sort?: "ascending" | "descending"
 }
 
 /**
- * One column's heading, on the right when its numbers are.
+ * One column's heading, on the right when its numbers are: its label, or the menu the screen gives it.
  *
  * @category components
  */
 export const HeaderCell = <Row,>(props: HeaderCellProps<Row>) => (
-  <TableHead {...(alignsRight(props.column.property.definition.dataType) ? { className: "text-right" } : {})}>
-    {props.column.label}
+  <TableHead
+    {...(alignsRight(props.column.property.definition.dataType) ? { className: "text-right" } : {})}
+    {...(props.sort === undefined ? {} : { "aria-sort": props.sort })}
+  >
+    {props.menu ?? props.column.label}
   </TableHead>
 )
 
@@ -85,6 +92,8 @@ export const HeaderCell = <Row,>(props: HeaderCellProps<Row>) => (
  */
 export interface HeaderProps<Row> {
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
+  /** A column's heading, when the screen draws its own (a menu); else {@link HeaderCell} with the label. */
+  readonly head?: (column: ResolvedColumn<Row>) => React.ReactNode
 }
 
 /**
@@ -95,9 +104,13 @@ export interface HeaderProps<Row> {
 export const Header = <Row,>(props: HeaderProps<Row>) => (
   <TableHeader>
     <TableRow>
-      {A.map(props.columns, (column) => (
-        <HeaderCell key={column.property.name} column={column} />
-      ))}
+      {A.map(props.columns, (column) =>
+        props.head === undefined ? (
+          <HeaderCell key={column.property.name} column={column} />
+        ) : (
+          <React.Fragment key={column.property.name}>{props.head(column)}</React.Fragment>
+        )
+      )}
     </TableRow>
   </TableHeader>
 )
@@ -175,6 +188,17 @@ const keyOf =
 export interface BodyProps<Row> {
   readonly table: Drawable<Row>
   readonly rows: ReadonlyArray<Row>
+  /** The one row drawn when there are no rows (the filters left none); nothing when not given. */
+  readonly noMatch?: React.ReactNode
+}
+
+/**
+ * What {@link Grid} takes: the rows, the headings' menus and the row for no match.
+ *
+ * @category models
+ */
+export interface GridProps<Row> extends BodyProps<Row> {
+  readonly head?: (column: ResolvedColumn<Row>) => React.ReactNode
 }
 
 /**
@@ -186,9 +210,9 @@ export const Body = <Row,>(props: BodyProps<Row>) => {
   const key = keyOf(props.table)
   return (
     <TableBody>
-      {A.map(props.rows, (row, index) => (
-        <Row key={key(row, index)} table={props.table} row={row} />
-      ))}
+      {A.isReadonlyArrayEmpty(props.rows) && props.noMatch !== undefined
+        ? props.noMatch
+        : A.map(props.rows, (row, index) => <Row key={key(row, index)} table={props.table} row={row} />)}
     </TableBody>
   )
 }
@@ -198,9 +222,9 @@ export const Body = <Row,>(props: BodyProps<Row>) => {
  *
  * @category components
  */
-export const Grid = <Row,>(props: BodyProps<Row>) => (
+export const Grid = <Row,>(props: GridProps<Row>) => (
   <TableFrame>
-    <Header columns={props.table.columns} />
-    <Body table={props.table} rows={props.rows} />
+    <Header columns={props.table.columns} {...(props.head === undefined ? {} : { head: props.head })} />
+    <Body table={props.table} rows={props.rows} {...(props.noMatch === undefined ? {} : { noMatch: props.noMatch })} />
   </TableFrame>
 )

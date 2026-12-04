@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -16,7 +17,7 @@ import * as Str from "effect/String"
 
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import * as Filter from "../core/Filter/index.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
@@ -492,4 +493,114 @@ export const operandOf: {
       )
     )
   }
+)
+
+// -----------------------------------------------------------------------------
+// The filter popup's draft
+// -----------------------------------------------------------------------------
+
+/**
+ * Why the filter popup's draft writes no condition yet: a value its column cannot read (with the data type, so the
+ * popup can say "Type a whole number", and which of the values it is), no value chosen of a list, or one end of a
+ * range left empty.
+ *
+ * @category models
+ */
+export type DraftProblem = Data.TaggedEnum<{
+  Unreadable: { readonly kind: PropertyTypeKind; readonly index: number }
+  NoneChosen: {}
+  OneEnd: {}
+}>
+
+/**
+ * Constructors and matchers of {@link DraftProblem}.
+ *
+ * @category constructors
+ */
+export const DraftProblem = Data.taggedEnum<DraftProblem>()
+
+/**
+ * How many values each operator takes from the popup: none ("is set"), one, both ends of a range, or one or more
+ * chosen from a list.
+ *
+ * @category data
+ */
+export const operatorArity = {
+  Contains: "One",
+  StartsWith: "One",
+  EndsWith: "One",
+  IsAnyOf: "Several",
+  IsNoneOf: "Several",
+  Between: "Two",
+  AtLeast: "One",
+  AtMost: "One",
+  OnOrAfter: "One",
+  OnOrBefore: "One",
+  DateBetween: "Two",
+  Is: "One",
+  Has: "One",
+  IsNotSet: "None",
+  IsSet: "None"
+} as const satisfies { readonly [K in ConditionOperator]: "None" | "One" | "Two" | "Several" }
+
+/**
+ * The condition the filter popup's draft says: each value it needs read by {@link operandOf}, in order, the first
+ * that cannot be read named. Text a list leaves unchosen is dropped; a range needs both ends.
+ *
+ * @category rules
+ */
+export const conditionOfDraft: {
+  (
+    operator: ConditionOperator,
+    typed: ReadonlyArray<string>
+  ): (column: { readonly property: PropertyDescription }) => Result.Result<Condition, DraftProblem>
+  (
+    column: { readonly property: PropertyDescription },
+    operator: ConditionOperator,
+    typed: ReadonlyArray<string>
+  ): Result.Result<Condition, DraftProblem>
+} = dual(
+  3,
+  (
+    column: { readonly property: PropertyDescription },
+    operator: ConditionOperator,
+    typed: ReadonlyArray<string>
+  ): Result.Result<Condition, DraftProblem> => {
+    const arity = operatorArity[operator]
+    const given = arity === "Several" ? A.filter(typed, (text) => Str.isNonEmpty(Str.trim(text))) : typed
+    // The values the operator takes, in order: a missing one is empty text, which no column reads.
+    const first = (count: number) => A.makeBy(count, (index) => O.getOrElse(A.get(given, index), () => ""))
+    const needed: ReadonlyArray<string> =
+      arity === "None" ? [] : arity === "One" ? first(1) : arity === "Two" ? first(2) : given
+    if (arity === "Several" && A.isReadonlyArrayEmpty(needed)) {
+      return Result.fail(DraftProblem.NoneChosen())
+    }
+    const blank = A.filter(needed, (text) => Str.isEmpty(Str.trim(text))).length
+    if (arity === "Two" && blank === 1) {
+      return Result.fail(DraftProblem.OneEnd())
+    }
+    const read = A.map(needed, (text, index) =>
+      Result.mapError(operandOf(column, text), (kind) => DraftProblem.Unreadable({ kind, index }))
+    )
+    return Result.map(Result.all(read), (values) =>
+      Condition.make({ property: PropertyApiName.make(column.property.name), operator, values })
+    )
+  }
+)
+
+/**
+ * Writes the popup's filter: a new chip at the end, or in place of the chip it was opened from.
+ *
+ * @category rules
+ */
+export const applyCondition: {
+  (editing: O.Option<number>, filter: ObjectFilter): (query: TableQuery) => TableQuery
+  (query: TableQuery, editing: O.Option<number>, filter: ObjectFilter): TableQuery
+} = dual(
+  3,
+  (query: TableQuery, editing: O.Option<number>, filter: ObjectFilter): TableQuery =>
+    O.match(editing, {
+      onNone: () => addCondition(query, filter),
+      onSome: (index) => replaceCondition(query, index, filter)
+    })
 )
