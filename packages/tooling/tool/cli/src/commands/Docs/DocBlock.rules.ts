@@ -744,8 +744,15 @@ const markdownFenceRanges = ({
       }
     | undefined
   for (const { text, range } of lines) {
+    // Match container prefixes in columns. Keep source offsets in the original spelling.
+    let extraColumns = 0
+    const columns = /\t/g[Symbol.replace](text, (_tab, offset: number) => {
+      const width = 4 - ((offset + extraColumns) % 4)
+      extraColumns += width - 1
+      return Str.repeat(width)(" ")
+    })
     if (open !== undefined) {
-      let content = text
+      let content = columns
       for (const prefix of open.prefixes) {
         const match = prefix.exec(content)
         if (match === null) {
@@ -765,7 +772,7 @@ const markdownFenceRanges = ({
         continue
       }
     }
-    const { prefixes, content } = fenceContainer(text)
+    const { prefixes, content } = fenceContainer(columns)
     const marker = O.getOrUndefined(fenceMarker(content))
     if (marker !== undefined) open = { marker, prefixes, start: range[0], end: range[1] }
   }
