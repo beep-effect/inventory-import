@@ -12,11 +12,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
-import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { ActivityFact, MatchCount, MatchPart } from "@inventory/kernel/ActivityCatalog"
 
 import { takenBackWords } from "../Import/Rematch.rules.ts"
 import type { FieldColumns } from "../Import/values/FieldColumns.value.ts"
@@ -31,6 +32,11 @@ import { plural } from "../Words.rules.ts"
  * @since 0.0.0
  */
 export const reopenedLine = ({ fileName, takenBack }: { readonly fileName: string; readonly takenBack: boolean }) => ({
+  fact: O.some(
+    takenBack
+      ? ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName })
+      : ActivityFact.cases.ReopenedForRows.make({ fileName })
+  ),
   action: "ReopenedAnImport" as const,
   detail: takenBack
     ? `${fileName}: to review again after it was taken back`
@@ -52,6 +58,11 @@ export const removedLine = ({
   readonly rowCount: number
   readonly imported: boolean
 }) => ({
+  fact: O.some(
+    imported
+      ? ActivityFact.cases.RemovedAfterTakeBack.make({ fileName, rows: rowCount })
+      : ActivityFact.cases.RemovedOpen.make({ fileName, rows: rowCount })
+  ),
   action: "RemovedAnImport" as const,
   detail: `${fileName}: ${plural(rowCount, "row", "rows")}, ${imported ? "every item it created had been taken back" : "nothing had been imported"}`
 })
@@ -140,6 +151,28 @@ const countsOf = (
     (part) => ({ kind: part.kind, count: 1 })
   )
 
+/** The column and decision counts as the write saw them. */
+export const matchActivityFact = (input: {
+  readonly fileName: string
+  readonly fields: ReadonlyArray<{ readonly key: Field; readonly column: O.Option<StagedColumn> }>
+  readonly took: ReadonlyArray<{ readonly kind: TakenBackKind; readonly count: number }>
+}) => {
+  const parts = A.map(input.fields, ({ key, column }) => {
+    const field = { key, field: fieldLabels[key], fileName: input.fileName }
+    return O.match(column, {
+      onNone: () => MatchPart.cases.Cleared.make(field),
+      onSome: (one) => MatchPart.cases.Assigned.make({ ...field, letter: one.letter, heading: one.label })
+    })
+  })
+  const takeBacks = A.flatMap(TakenBackKind.literals, (kind) => {
+    const count = A.reduce(input.took, 0, (n, entry) => (entry.kind === kind ? n + entry.count : n))
+    return count === 0 ? [] : [MatchCount.cases[kind].make({ count })]
+  })
+  return A.isReadonlyArrayEmpty(takeBacks)
+    ? ActivityFact.cases.Matched.make({ parts, takeBacks })
+    : ActivityFact.cases.MatchedWithTakeBacks.make({ parts, takeBacks })
+}
+
 /**
  * The words recorded when a column is matched to a field, as the legacy match batch writes them: the field and the
  * column it reads now, or that it reads none, in the file, then what the match took back counted by kind. The same
@@ -159,11 +192,14 @@ export const matchedLine = (input: {
   readonly after: FieldColumns
   readonly takenBack: ReadonlyArray<TakenBack>
 }) => {
-  const said = A.map(pressedOf(input.before, input.after), (field) => {
+  const matched = A.map(pressedOf(input.before, input.after), (field) => {
     const now = input.after[field]
     const found = FieldColumn.guards.Column(now)
       ? A.findFirst(input.columns, (column) => column.index === now.index)
       : O.none<StagedColumn>()
+    return { key: field, column: found }
+  })
+  const said = A.map(matched, ({ key: field, column: found }) => {
     const label = fieldLabels[field]
     return O.match(found, {
       onNone: () => `${label}: no column, in ${input.fileName}`,
@@ -171,6 +207,7 @@ export const matchedLine = (input: {
     })
   })
   return {
+    fact: O.some(matchActivityFact({ fileName: input.fileName, fields: matched, took: countsOf(input.takenBack) })),
     action: "MatchedAColumn" as const,
     detail: `${A.join(said, "; ")}${takenBackWords(countsOf(input.takenBack))}`
   }

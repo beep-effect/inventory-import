@@ -90,10 +90,13 @@ export const catalogFixtures = {
     model: null,
     confidence: "Medium",
     basis: "basis",
+    basisFormat: null,
     askedById: "mem_marcus",
     createdAt: at
   },
   importBatch: {
+    locale: null,
+    catalogHash: null,
     id,
     organizationId: "org_prairie",
     importId: id,
@@ -113,6 +116,7 @@ export const catalogFixtures = {
     kept: 0
   },
   importOutcome: {
+    reasonFormat: null,
     organizationId: "org_prairie",
     importId: id,
     rowNumber: 1,
@@ -138,6 +142,7 @@ export const catalogFixtures = {
     decidedBy: "Person",
     decidedByName: null,
     how: "Typed",
+    basisFormat: null,
     basis: null,
     confidence: null,
     createdAt: at
@@ -309,6 +314,7 @@ export const catalogFixtures = {
     kept: null
   },
   importOutcomeRow: {
+    reasonFormat: null,
     organizationId: "org_prairie",
     importId: id,
     rowNumber: 1,
@@ -337,6 +343,7 @@ export const catalogFixtures = {
     id,
     actorId: "mem_marcus",
     actorName: "Editor",
+    fact: null,
     action: "ImportedItems",
     detail: "detail",
     createdAt: at

@@ -12,9 +12,8 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
-import { storedEvidence } from "../../Import/ProposalEvidence.catalog.ts"
 import { Confidence } from "../../Import/values/Confidence.value.ts"
-import { ProposalEvidence } from "../../Import/values/ProposalEvidence.value.ts"
+import { ProposalEvidence, recordedEvidence } from "../../Import/values/ProposalEvidence.value.ts"
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
 import { Category, categoryFromWord } from "../../values/Category.value.ts"
 import { Field } from "../../values/Field.value.ts"
@@ -200,11 +199,11 @@ export type StoredSuggestionRow = {
   readonly by: SuggestionByKind
   readonly model: O.Option<string>
   readonly confidence: SuggestionConfidence
-  readonly basis: string
+  readonly basis: string | ProposalEvidence
 }
 
 /** A suggestion as its table's columns: a column suggestion stores its heading as the value suggested. */
-export const suggestionToStored = (suggestion: Suggestion): StoredSuggestionRow => {
+export const suggestionToStored = (suggestion: Suggestion) => {
   const shared = {
     id: suggestion.id,
     kind: suggestion.kind,
@@ -212,7 +211,7 @@ export const suggestionToStored = (suggestion: Suggestion): StoredSuggestionRow 
     by: suggestion.by.kind,
     model: SuggestionBy.guards.Model(suggestion.by) ? O.some(suggestion.by.model) : O.none<string>(),
     confidence: suggestion.confidence,
-    basis: storedEvidence(suggestion.basis)
+    basis: recordedEvidence(suggestion.basis)
   }
   return Suggestion.guards.Column(suggestion)
     ? {
@@ -251,7 +250,7 @@ export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggest
     id: row.id,
     by,
     confidence: row.confidence,
-    basis: ProposalEvidence.cases.Legacy.make({ text: row.basis })
+    basis: typeof row.basis === "string" ? ProposalEvidence.cases.Legacy.make({ text: row.basis }) : row.basis
   }
   if (SuggestionKind.is.Column(row.kind)) {
     return O.flatMap(row.column, (column) =>

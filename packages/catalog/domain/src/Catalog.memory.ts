@@ -46,6 +46,7 @@ import {
 import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
@@ -67,6 +68,7 @@ import {
 } from "./CatalogRows.memory.ts"
 import type { ImportStoreShape } from "./Import/ImportStore.port.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
+import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
 import { ItemStore } from "./Item/ItemStore.port.ts"
@@ -95,6 +97,9 @@ export class CatalogState extends S.Opaque<CatalogState, { readonly brand: uniqu
     changes: S.Array(MemChange).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemChange>))),
     replaced: S.Array(MemReplaced).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemReplaced>))),
     suggestions: S.Array(MemSuggestion).pipe(S.withConstructorDefault(Effect.sync(A.empty<MemSuggestion>))),
+    downloads: S.Array(
+      S.Struct({ id: S.String, organizationId: S.String, actorId: S.String, fact: ActivityFact.cases.Downloaded })
+    ).pipe(S.withConstructorDefault(Effect.sync(() => []))),
     activity: S.Array(Activity).pipe(S.withConstructorDefault(Effect.sync(A.empty<Activity>)))
   }).annotate({ identifier: "CatalogState", description: "The records held by the catalog's memory adapters." })
 ) {}
@@ -108,12 +113,19 @@ export declare namespace CatalogState {
     readonly changes: ReadonlyArray<MemChange.Encoded>
     readonly replaced: ReadonlyArray<MemReplaced.Encoded>
     readonly suggestions: ReadonlyArray<MemSuggestion.Encoded>
+    readonly downloads: ReadonlyArray<{
+      readonly id: string
+      readonly organizationId: string
+      readonly actorId: string
+      readonly fact: Extract<ActivityFact.Encoded, { readonly _tag: "Downloaded" }>
+    }>
     readonly activity: ReadonlyArray<{
       readonly id: string
       readonly organizationId: string
       readonly actorId: string
       readonly actorName: string
       readonly action: string
+      readonly actionLabel?: string
       readonly detail: string
       readonly agent: string | null
       readonly reference: string | null
@@ -362,7 +374,49 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
     const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
+    const recordDownload: ImportStoreShape["recordDownload"] = ({ audit, fact }) =>
+      Ref.modify(ref, (state) => {
+        const current = A.some(
+          state.drafts,
+          (entry) =>
+            entry.organizationId === audit.organizationId &&
+            entry.draft.id === fact.importId &&
+            entry.draft.revision === fact.revision &&
+            !DraftStatus.is.Open(entry.draft.status)
+        )
+        if (!current) return [false, state] as const
+        const previous = A.findFirst(
+          state.downloads,
+          (line) => line.organizationId === audit.organizationId && line.id === audit.id
+        )
+        if (O.isSome(previous))
+          return [
+            previous.value.actorId === audit.actorId &&
+              previous.value.fact.csvHash === fact.csvHash &&
+              previous.value.fact.catalogHash === fact.catalogHash &&
+              previous.value.fact.locale === fact.locale &&
+              previous.value.fact.importId === fact.importId &&
+              previous.value.fact.revision === fact.revision,
+            state
+          ] as const
+        if (A.some(state.activity, (line) => line.organizationId === audit.organizationId && line.id === audit.id))
+          return [false, state] as const
+        return [
+          true,
+          {
+            ...state,
+            activity: A.append(state.activity, audit),
+            downloads: A.append(state.downloads, {
+              id: audit.id,
+              actorId: audit.actorId,
+              organizationId: audit.organizationId,
+              fact
+            })
+          }
+        ] as const
+      })
     return ImportStore.of({
+      recordDownload,
       beginUpload,
       findUpload,
       putChunk,
@@ -569,8 +623,10 @@ export const AssistantLogMemory: Layer.Layer<AssistantLog, never, CatalogMemoryR
   AssistantLog,
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
-    const record: AssistantLogShape["record"] = Effect.fnUntraced(function* (entry: Activity): Effect.fn.Return<void> {
-      yield* Ref.update(ref, (state) => ({ ...state, activity: A.append(state.activity, entry) }))
+    const record: AssistantLogShape["record"] = Effect.fnUntraced(function* ({
+      line
+    }: Parameters<AssistantLogShape["record"]>[0]): Effect.fn.Return<void> {
+      yield* Ref.update(ref, (state) => ({ ...state, activity: A.append(state.activity, line) }))
     })
     return AssistantLog.of({ record })
   })

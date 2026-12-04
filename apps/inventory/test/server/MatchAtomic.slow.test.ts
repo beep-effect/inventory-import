@@ -247,7 +247,9 @@ const Around = Layer.effect(
         return perform(self, actor, delta, read, expected)
       }
     )
+    const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
+      recordDownload,
       beginUpload,
       findUpload,
       putChunk,

@@ -21,6 +21,8 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+
 import type { AppShape, ToolRun } from "../src/App.service.ts"
 import { CommandFailed, ToolExited } from "../src/Cli.errors.ts"
 import { passedThrough } from "../src/Cli.rules.ts"
@@ -103,7 +105,11 @@ describe("dev https, run through its command line", () => {
         env: { DEV_HTTPS_CERT: "/nope/cert.pem", DEV_HTTPS_KEY: "/nope/key.pem" }
       })
       const said = Result.isFailure(ran.result) ? ran.result.failure.message : ""
-      expect(Str.startsWith("/nope/cert.pem could not be read: ")(said)).toBe(true)
+      expect(
+        Str.startsWith(`${diagnosticPath({ text: "/nope/cert.pem", file: "/nope/cert.pem" })} could not be read: `)(
+          said
+        )
+      ).toBe(true)
       expect([ran.out, ran.err, MutableRef.get(attached)]).toEqual([[], [], []])
     })
   )

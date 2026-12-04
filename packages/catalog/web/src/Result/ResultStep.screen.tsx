@@ -9,17 +9,14 @@ import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-re
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { toast } from "sonner"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { apiNow, invalidate, press } from "@inventory/client/Api.runtime"
@@ -77,7 +74,7 @@ export type ResultStepProps = {
  * it can no longer be done. After a take-back the review comes back with every decision, so nothing is done twice.
  */
 export function ResultStep(props: ResultStepProps) {
-  const { view, result, table } = props
+  const { view, result } = props
   const [chosen, choose] = useAtom(chosenFilterOf(view.id))
   const filter = filterOf({ view, result, chosen })
   const setFilter = (next: ResultFilter) => choose(O.some(next))
@@ -172,26 +169,7 @@ export function ResultStep(props: ResultStepProps) {
 
   const downloadButton =
     result.notImported === 0 ? null : (
-      <Button
-        variant="outline"
-        onClick={() =>
-          saveNow({
-            fileName: `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
-            table,
-            rows: A.flatMap(result.rows, (row) =>
-              RowOutcome.guards.NotImported(row)
-                ? [
-                    {
-                      rowNumber: row.rowNumber,
-                      label: O.map(row.part, String),
-                      reason: englishFailure(row.reason)
-                    }
-                  ]
-                : []
-            )
-          })
-        }
-      >
+      <Button variant="outline" onClick={() => saveNow(view)}>
         Download {result.notImported} not imported
       </Button>
     )

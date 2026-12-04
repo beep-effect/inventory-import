@@ -139,6 +139,8 @@
     "wrangler": "catalog:"
   },
   "beep": {
-    "modules": []
+    "modules": [
+      "Activity"
+    ]
   }
 }

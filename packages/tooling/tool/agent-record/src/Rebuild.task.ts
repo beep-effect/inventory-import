@@ -22,6 +22,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import { Claim } from "@beep/agent-record-model/Claim"
 import type { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
 import { Sha256, TextSetting, Writer } from "@beep/agent-record-model/Common"
 import { Segment } from "@beep/agent-record-model/Evidence"
@@ -29,6 +30,8 @@ import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Ev
 import { ParserVersion, WitnessRow, WitnessTable, WitnessUnread } from "@beep/agent-record-model/Witness"
 
 import type { RebuildStopped } from "./AgentRecordTool.errors.ts"
+import type { ObservedFile } from "./Claims.rules.ts"
+import { observeFile, relateFiles } from "./Claims.rules.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
 import { parseTranscript } from "./ClaudeWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
@@ -242,6 +245,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   })
   for (const [key, batch] of A.map(MutableList.takeAll(notices), (notice, index) => [String(index), notice] as const))
     yield* write({ key, batch })
+  const observations: Array<ObservedFile> = []
   let sessionDays = HashMap.empty<string, string>()
   const unreadFiles = MutableList.make<{ readonly segment: Segment; readonly batch: DatedRows }>()
   const loadPart = Effect.fnUntraced(function* (
@@ -265,6 +269,14 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
       const batch = parseTranscript(loaded)
+      observations.push(
+        observeFile({
+          key,
+          scope: sourceFile({ segment: location.segment, file: "" }),
+          segment: location.segment,
+          batch
+        })
+      )
       if (A.some(batch.rows, WitnessRow.guards.session)) {
         sessionDays = HashMap.set(sessionDays, key, batch.day)
         yield* write({ key, batch })
@@ -278,6 +290,19 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     yield* write({
       key: sourceFile({ segment, file: segment.file }),
       batch: { ...batch, day: O.isSome(sessionDay) ? sessionDay.value : batch.day }
+    })
+  }
+  const { claims, unmatched } = relateFiles(observations)
+  for (const [day, entries] of R.toEntries(A.groupBy(claims, (entry) => entry.day))) {
+    const rows = A.map(entries, (entry) => entry.claim)
+    const json = yield* S.encodeEffect(Claim.pipe(S.Array, S.fromJsonString))(rows)
+    const directory = path.join(tables, "claim", `date=${day}`)
+    yield* fs.makeDirectory(directory, { recursive: true })
+    yield* writePartition({
+      connection,
+      table: "claim",
+      json,
+      file: path.join(directory, `part-${yield* hash(new TextEncoder().encode(json))}.parquet`)
     })
   }
   const target = path.join(data, "tables")
@@ -298,5 +323,5 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     A.map(WitnessTable.literals, (table) => `${table} ${counts[table]}`),
     ", "
   )
-  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}.`
+  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.`
 })

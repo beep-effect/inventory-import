@@ -27,4 +27,4 @@ export const importDecisionRows = Atom.map(importDecisionAnswer, (answer) =>
   O.match(answer, { onNone: A.empty, onSome: (answer) => answer })
 )
 /** The decisions' columns as the list follows them. */
-export const importDecisionColumnList = Atom.make(importDecisionColumns)
+export const importDecisionColumnList: Atom.Atom<typeof importDecisionColumns> = Atom.make(importDecisionColumns)

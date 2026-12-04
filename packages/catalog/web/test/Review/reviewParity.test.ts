@@ -377,7 +377,7 @@ describe("the screen and the server apply decisions the same way", () => {
         ).toEqual(
           A.map(ready, (row) =>
             byColumn(
-              // The stored words: who proposed and who decided in the region's words, and how in the stored words.
+              // The screen renders the recorded action code together with its original provenance.
               A.map(A.map(row.changes, changeToStored), (change) => ({
                 column: change.field,
                 from: change.from,

@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 import * as Csv from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvReadOptions } from "@beep/csv/CsvOptions"
+import * as English from "@beep/locale/English"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -35,6 +36,7 @@ const table = stagedTableOf({
   ]
 })
 const file = notImportedCsv({
+  words: English.words,
   table,
   rows: [
     { rowNumber: 2, label: O.none(), reason: 'Cost "+1" is not a number.' },
@@ -99,7 +101,11 @@ describe("the Result step's file of rows not imported", () => {
         })
       ]
     })
-    const exported = notImportedCsv({ table: workbook, rows: [{ rowNumber: 2, label: O.none(), reason: "Check SKU" }] })
+    const exported = notImportedCsv({
+      words: English.words,
+      table: workbook,
+      rows: [{ rowNumber: 2, label: O.none(), reason: "Check SKU" }]
+    })
     assertSuccess(
       Result.map(Csv.parseResult(exported, CsvReadOptions.default), (read) => read.table.records),
       [
@@ -110,8 +116,8 @@ describe("the Result step's file of rows not imported", () => {
   })
 
   it("leaves out a row whose number is not in the file, as before", () => {
-    expect(notImportedCsv({ table, rows: [{ rowNumber: 99, label: O.none(), reason: "Gone" }] })).toBe(
-      "﻿sku,name,cost,Row,Why it was not imported\r\n"
-    )
+    expect(
+      notImportedCsv({ words: English.words, table, rows: [{ rowNumber: 99, label: O.none(), reason: "Gone" }] })
+    ).toBe("﻿sku,name,cost,Row,Why it was not imported\r\n")
   })
 })

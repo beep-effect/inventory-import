@@ -10,6 +10,8 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 
 export const ReviewNotice = S.TaggedUnion({
+  DownloadRow: {},
+  DownloadReason: {},
   NotSaved: {},
   Wait: {},
   SaveAgain: {},
@@ -38,6 +40,8 @@ export const ReviewNotice = S.TaggedUnion({
 export type ReviewNotice = typeof ReviewNotice.Type
 export declare namespace ReviewNotice {
   export type Encoded =
+    | { readonly _tag: "DownloadRow" }
+    | { readonly _tag: "DownloadReason" }
     | { readonly _tag: "NotSaved" }
     | { readonly _tag: "Wait" }
     | { readonly _tag: "SaveAgain" }
@@ -66,6 +70,8 @@ export declare namespace ReviewNotice {
 export const reviewNotices = {
   cases: ReviewNotice,
   en: {
+    DownloadRow: "Row",
+    DownloadReason: "Why it was not imported",
     NotSaved: "Not saved yet",
     Wait: "Your last decision is kept in this browser, and the server did not take it. Save again sends it now; where someone decided that row meanwhile, the review asks you which stands.",
     SaveAgain: "Save again",

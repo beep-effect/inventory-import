@@ -294,7 +294,7 @@ layer(stores)("D1 staged uploads", (it) => {
       AND importId = ${draft.value.id}`
       expect(chunks).toEqual([{ rowsJson: encoded }])
       const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-      AND action = 'UploadedAFile' AND detail LIKE 'retry.csv%'`
+      AND action = 'Uploaded' AND json_extract(fact, '$.fileName') = 'retry.csv'`
       expect(activity).toHaveLength(1)
     })
   )

@@ -33,6 +33,7 @@ import {
   ListedTable,
   databaseDump,
   dumpDryRun,
+  dumpFolder,
   dumpTables,
   exportMinutes,
   longestStatement,
@@ -325,10 +326,10 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       expect(result.fileMode).toBe(0o600)
       expect(result.text).toBe(dumpText)
       expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([
-        `say: A dump of staging is in ${result.file}: 3 rows of 2 tables, readable by you alone. Nothing was uploaded.`,
+        `say: A dump of staging is in ~/inventory-dumps/staging-1970-01-01T000000Z.sql: 3 rows of 2 tables, readable by you alone. Nothing was uploaded.`,
         `say: 1 rows of importChunk are longer than D1 loads back (${longestStatement} bytes a statement): a restore leaves them out.`,
         "say: It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
-        `say: It holds every person's email and password hash. Delete it when it has served: rm ${result.file}`
+        `say: It holds every person's email and password hash. Delete it when it has served: rm ~/inventory-dumps/staging-1970-01-01T000000Z.sql`
       ])
     })
   )
@@ -470,7 +471,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const result = yield* run(w, {})
       // The one entry left is the unfinished file; its time is the test clock's, which other tests move.
       expect(A.map(result.files, Str.startsWith("staging-"))).toEqual([true])
-      const file = path.join(result.folder, A.join(result.files, ""))
+      const file = path.join("~", dumpFolder, A.join(result.files, ""))
       assertTrue(
         O.exists(
           result.stopped,

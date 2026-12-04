@@ -6,9 +6,12 @@
  */
 
 import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 /**
  * The titles of the lines `ImportBatches` writes.
@@ -32,6 +35,10 @@ export declare namespace BatchAction {
  */
 export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symbol }>()(
   S.Struct({
+    fact: S.Union([ActivityFact.cases.Imported, ActivityFact.cases.TookBack]).pipe(
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     id: S.String.check(S.isUUID(4)).pipe(
       S.annotateKey({ description: "The line's id, worked out from the place of the event that wrote it, as a UUID" })
     ),
@@ -49,6 +56,7 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
 ) {}
 export declare namespace BatchLine {
   export interface Encoded {
+    readonly fact?: Extract<ActivityFact.Encoded, { readonly _tag: "Imported" | "TookBack" }>
     readonly id: string
     readonly organizationId: string
     readonly by: string

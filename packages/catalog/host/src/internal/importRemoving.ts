@@ -15,6 +15,7 @@ import type { D1Error } from "@beep/d1/D1Error"
 
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ImportStoreKit } from "./importKit.ts"
@@ -51,8 +52,8 @@ export const removingOf = (
   const removedLine = D1.statement({
     Request: RemoveRequest,
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'RemovedAnImport', ${r.detail}, ${r.at}
+    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Removed', '', ${r.at}, ${r.fact}
         WHERE ${removable(r.org, r.id)}`
   })
   // The children in the order their foreign keys need, each under the same condition, the import last.
@@ -77,7 +78,6 @@ export const removingOf = (
         const at = yield* now
         const activity = yield* random.uuidV4()
         const scope = Scope.make({ org: actor.organizationId, id: draft.id })
-        const rows = `${draft.rowCount} ${draft.rowCount === 1 ? "row" : "rows"}`
         // Every statement checks the same thing, so a retry, a second tab or a confirm landing in between writes
         // nothing twice and never deletes an import whose items are in the system. D1 has no interactive transaction,
         // so the audit line is written first, while the check can still be true, and the import last.
@@ -87,7 +87,10 @@ export const removingOf = (
               ...Acting.ofMember(actor),
               id: draft.id,
               activity,
-              detail: `${draft.fileName}: ${rows}, ${O.isNone(draft.confirmed) ? "nothing had been imported" : "every item it created had been taken back"}`,
+              fact: (O.isNone(draft.confirmed)
+                ? ActivityFact.cases.RemovedOpen
+                : ActivityFact.cases.RemovedAfterTakeBack
+              ).make({ fileName: draft.fileName, rows: draft.rowCount }),
               at
             })
           ),

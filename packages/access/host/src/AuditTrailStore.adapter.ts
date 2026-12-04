@@ -6,15 +6,21 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import * as English from "@beep/locale/English"
 
 import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -23,6 +29,33 @@ import { $AccessHostId } from "./internal/identity.ts"
 import { readRefused } from "./internal/storage.ts"
 
 const $I = $AccessHostId.create("AuditTrailStore")
+
+/** A historical literal line or a recorded fact, with its original actor and time. */
+export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Struct.omit(Activity.fields, ["actionLabel"]),
+    fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+  }).pipe(
+    $I.annoteSchema("StoredActivity", {
+      description: "The columns of an Activity line before wording it for the reader"
+    })
+  )
+) {}
+export declare namespace StoredActivity {
+  /** The persisted audit fields accepted by the storage decoder. */
+  export interface Encoded {
+    readonly id: string
+    readonly organizationId: string
+    readonly actorId: string
+    readonly actorName: string
+    readonly action: string
+    readonly detail: string
+    readonly agent: string | null
+    readonly reference: string | null
+    readonly createdAt: string
+    readonly fact: string | null
+  }
+}
 
 /** How many lines of the audit trail one organization has, as the count query answers it. */
 class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
@@ -42,9 +75,9 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
     const sql = yield* SqlClient.SqlClient
     const findRecent = SqlSchema.findAll({
       Request: OrganizationId,
-      Result: Activity,
+      Result: StoredActivity,
       execute: (organizationId) =>
-        sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt FROM activity
+        sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt, fact FROM activity
           WHERE organizationId = ${organizationId} ORDER BY createdAt DESC LIMIT 500`
     })
     const countOf = SqlSchema.findOne({
@@ -54,9 +87,22 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
     })
 
     const recent: AuditTrailStoreShape["recent"] = Effect.fn("Activities.recent")(function* (
-      organization: OrganizationId
+      query: Parameters<AuditTrailStoreShape["recent"]>[0]
     ): Effect.fn.Return<ReadonlyArray<Activity>, StorageUnavailable> {
-      return yield* findRecent(organization).pipe(readRefused("Activities.recent"))
+      const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
+      const rows = yield* findRecent(organization).pipe(readRefused("Activities.recent"))
+      const render = sayActivity(words)
+      return A.map(rows, ({ fact, ...row }) =>
+        Activity.make(
+          O.match(fact, {
+            onNone: () => row,
+            onSome: (entry) => {
+              const { action: actionLabel, detail } = render(entry)
+              return { ...row, action: activityActionCode(entry), actionLabel, detail }
+            }
+          })
+        )
+      )
     })
     const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
       organization: OrganizationId

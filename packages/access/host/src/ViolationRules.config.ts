@@ -14,9 +14,8 @@ import { getTableConfig } from "drizzle-orm/sqlite-core"
 import type { ViolationRule } from "@beep/d1/ViolationRules"
 import { rowRules } from "@beep/d1/ViolationRules"
 
-import { Activity } from "@inventory/kernel/Activity"
-
 import { activity } from "./Activity.table.ts"
+import { StoredActivity } from "./AuditTrailStore.adapter.ts"
 import { authTables } from "./Auth.relations.ts"
 import {
   AuthAccountRow,
@@ -32,7 +31,7 @@ import {
 const tables = { ...authTables, activity }
 const rows = {
   account: AuthAccountRow,
-  activity: Activity,
+  activity: StoredActivity,
   invitation: InvitationRow,
   member: MemberRow,
   organization: OrganizationRow,

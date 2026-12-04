@@ -56,7 +56,7 @@ const migrated = Effect.fn("auth.migrated")(function* (): Effect.fn.Return<
   const fs = yield* FileSystem.FileSystem
   const folder = app.file("migrations")
   const unreadable = (cause: { readonly message: string }) =>
-    CommandFailed.make({ message: `${folder} could not be read: ${cause.message}` })
+    CommandFailed.make({ file: folder, message: `${folder} could not be read: ${cause.message}` })
   const names = yield* fs.readDirectory(folder).pipe(Effect.mapError(unreadable))
   const migrations = yield* Effect.filter(
     A.sort(
@@ -73,7 +73,8 @@ const migrated = Effect.fn("auth.migrated")(function* (): Effect.fn.Return<
       const sql = yield* fs.readFileString(app.file(file)).pipe(Effect.mapError(unreadable))
       yield* Effect.try({
         try: () => db.exec(sql),
-        catch: (cause) => CommandFailed.make({ message: `${file} could not be applied: ${Formatter.format(cause)}` })
+        catch: (cause) =>
+          CommandFailed.make({ file: file, message: `${file} could not be applied: ${Formatter.format(cause)}` })
       })
     }),
     { concurrency: 1, discard: true }

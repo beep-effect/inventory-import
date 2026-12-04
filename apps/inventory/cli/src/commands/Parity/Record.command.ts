@@ -43,7 +43,11 @@ const fixtures = Effect.gen(function* () {
   })
   return yield* path
     .fromFileUrl(new URL("./fixtures/", corpus))
-    .pipe(Effect.mapError((cause) => CommandFailed.make({ message: `${corpus} is not a file: ${cause.message}` })))
+    .pipe(
+      Effect.mapError((cause) =>
+        CommandFailed.make({ file: corpus, message: `${corpus} is not a file: ${cause.message}` })
+      )
+    )
 })
 
 /** Every file of `folder`, by its file URL's text (as the corpus asks for it) and by its name. */
@@ -77,7 +81,9 @@ const filesIn = Effect.fn("parity.filesIn")(
     return HashMap.fromIterable(A.flatten(read))
   },
   (effect, folder) =>
-    Effect.mapError(effect, (cause) => CommandFailed.make({ message: `${folder} could not be read: ${cause.message}` }))
+    Effect.mapError(effect, (cause) =>
+      CommandFailed.make({ file: folder, message: `${folder} could not be read: ${cause.message}` })
+    )
 )
 
 /** The bytes a corpus asks for, by its key: none for a key that is not a file, which the reader then refuses. */
@@ -93,7 +99,7 @@ const written = Effect.fn("parity.written")(function* <E>(input: {
 }): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const failed = (cause: { readonly message: string }) =>
-    CommandFailed.make({ message: `${input.file} could not be written: ${cause.message}` })
+    CommandFailed.make({ file: input.file, message: `${input.file} could not be written: ${cause.message}` })
   const wire = yield* Result.match(input.result, {
     onSuccess: (table) =>
       S.encodeEffect(SpreadsheetTable)(table).pipe(

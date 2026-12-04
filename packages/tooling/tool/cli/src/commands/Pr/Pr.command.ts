@@ -177,7 +177,7 @@ const openerClaimsCommand = Command.make(
     "Read the merged pull request head references and opener claims used by the local agents links command."
   ),
   example({
-    words: "octocat/example --enrollment /home/me/record/enrollment.json",
+    words: "octocat/example --enrollment ./record/enrollment.json",
     does: "Reads the enrolled repository's pull request evidence"
   })
 )

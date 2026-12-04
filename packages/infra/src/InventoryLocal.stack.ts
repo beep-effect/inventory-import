@@ -134,7 +134,7 @@ const devVars = Effect.gen(function* () {
     (unread) =>
       new Config.ConfigError(
         new ConfigProvider.SourceError({
-          message: `apps/inventory/.dev.vars is there but could not be read (${unread.message}). Fix the file, or delete it and run \`bun run dev\` again to write it anew.`,
+          message: `apps/inventory/.dev.vars is there but could not be read. Fix the file, or delete it and run \`bun run dev\` again to write it anew.`,
           cause: unread
         })
       )

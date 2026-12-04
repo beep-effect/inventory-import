@@ -112,9 +112,6 @@ const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
   return whole
 }
 
-const unreadable = (path: string) => (cause: unknown) =>
-  RepoError.make({ path, message: `${path} could not be read: ${Formatter.format(cause)}` })
-
 /** What the repository service does: its root, its files and its tools. */
 export interface RepoShape {
   /** The repository's root, absolute. */
@@ -199,11 +196,18 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
         const digest = yield* Digest.Digest
         const cwd: RepoShape["cwd"] = path.resolve(options.cwd ?? ".")
 
+        // Root discovery can itself fail. Once it succeeds, diagnostics use the root this service found.
+        let displayRoot: string | undefined
+        const failure = (fields: Pick<RepoError.Encoded, "path" | "message">) =>
+          RepoError.make({ ...fields, root: displayRoot })
+        const unreadable = (path: string) => (cause: unknown) =>
+          failure({ path, message: `${path} could not be read: ${Formatter.format(cause)}` })
+
         // FileSystem.exists answers false for NotFound alone and fails with every other platform error.
         const exists: RepoShape["exists"] = (file) =>
           fs.exists(file).pipe(
             Effect.mapError((cause) =>
-              RepoError.make({
+              failure({
                 path: file,
                 message: `${file} could not be checked for: ${Formatter.format(cause)}`
               })
@@ -215,12 +219,12 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
             Effect.andThen(fs.writeFileString(file, content)),
             Effect.mapError((cause) =>
-              RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
+              failure({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
             )
           )
         )
         const unwritable = (file: string) => (cause: unknown) =>
-          RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
+          failure({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
         const writeData: RepoShape["writeBytes"] = dual(2, (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
@@ -235,7 +239,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
               Effect.flatMap((content) =>
                 S.decodeEffect(S.fromJsonString(schema))(content).pipe(
                   Effect.mapError((cause) =>
-                    RepoError.make({ path: file, message: `${file} is not what was expected: ${cause.message}` })
+                    failure({ path: file, message: `${file} is not what was expected: ${cause.message}` })
                   )
                 )
               )
@@ -288,7 +292,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           }
           const parent = path.dirname(dir)
           if (parent === dir) {
-            return yield* RepoError.make({
+            return yield* failure({
               path: cwd,
               message: `${cwd} is not inside a repository: no package.json with workspaces above it`
             })
@@ -296,6 +300,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           return yield* rootFrom(parent)
         })
         const root: RepoShape["root"] = yield* rootFrom(cwd)
+        displayRoot = root
 
         const walk: {
           (depth: number): (self: string) => Effect.Effect<ReadonlyArray<Workspace>, RepoError>
@@ -338,7 +343,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
             RunOptionsInput?
           ]): Effect.fn.Return<ToolAnswer, RepoError | PlatformError.PlatformError, Scope.Scope> {
             const runOptions = yield* S.decodeEffect(RunOptions)(input).pipe(
-              Effect.mapError((cause) => RepoError.make({ path: command, message: cause.message }))
+              Effect.mapError((cause) => failure({ path: command, message: cause.message }))
             )
             const handle = yield* spawner.spawn(
               ChildProcess.make(command, args, {
@@ -366,7 +371,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           Effect.scoped,
           (effect, [command]) =>
             Effect.mapError(effect, (cause) =>
-              RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
+              failure({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
             )
         )
 
