@@ -62,7 +62,7 @@ const evidence = ProposalEvidence.cases
 const groups = ProposalGroup.cases
 const proposalReadings = ProposalReading.cases
 
-/** A unit written as the words "unit of stock", in any capitals, which means one of a thing counted singly. */
+/** A unit written as the words "unit of stock", which means one of a thing counted singly. */
 const unitOfStock = "unit of stock"
 /** The listed unit "unit of stock" is offered as: Each. */
 const each: Uom = "EA"
@@ -521,7 +521,7 @@ const proposeByRule: {
   // "unit of stock" is not a listed unit; Each is the likely one. Offered, never in force until the person accepts it,
   // and one accept settles every row that writes the same words.
   const uomProposal = (): O.Option<Proposal> =>
-    Str.toLowerCase(trimmed) === unitOfStock
+    trimmed === unitOfStock
       ? O.some(
           proposal({
             field,

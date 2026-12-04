@@ -60,7 +60,10 @@ describe("a unit written as unit of stock", () => {
     const row = reviewed({ "row-2": decisionFromFlags({ accepted: ["uom"] }) }).rows[0]
     assertDefined(row)
     expect(row.outcome).toBe("Ready")
-    assertSome(O.map(row.item, (item) => item.uom), "EA")
+    assertSome(
+      O.map(row.item, (item) => item.uom),
+      "EA"
+    )
     expect(A.map(row.changes, (change) => [change.how, change.field, change.from, change.to])).toEqual([
       ["AcceptedProposal", "uom", "unit of stock", "EA"]
     ])
