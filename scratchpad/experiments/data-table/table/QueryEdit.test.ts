@@ -23,6 +23,9 @@ import { interpret } from "./Interpret.rules.ts"
 import {
   DraftProblem,
   addCondition,
+  chooseOrder,
+  orderShown,
+  withOrderShown,
   addSortKey,
   clearAll,
   clearFilters,
@@ -142,6 +145,11 @@ describe("a condition and the port's tree", () => {
       "IsNull"
     ])
     expect(toFilter(several("tags", "HasAnyOf", ["hazmat"]))).toEqual(Filter.contains("tags", "hazmat"))
+  })
+
+  it("reads back 'has all of' one value, which is an And of one Contains", () => {
+    const written = several("tags", "HasAllOf", ["food-safe"])
+    expect(fromFilter(toFilter(written), properties)).toEqual(O.some(written))
   })
 
   // A condition holds exactly the values its operator takes: an empty "is any of" (which would keep every row), a range
@@ -454,6 +462,19 @@ describe("the sort menu", () => {
       key("unitCost", "Asc")
     ])
     expect(updateSortKey(sorted, name("category"), { property: name("unitCost") })).toBe(sorted)
+  })
+
+  it("shows the table's own order when none is chosen, sets it aside while searching, and keeps none when it is chosen", () => {
+    const own = [key("sku", "Asc")]
+    expect(orderShown(TableQuery.empty, own)).toEqual(own)
+    expect(orderShown(setSearch(TableQuery.empty, "tape"), own)).toEqual([])
+    const byCost = setOrderBy(TableQuery.empty, [key("unitCost", "Desc")])
+    expect(orderShown(byCost, own)).toEqual([key("unitCost", "Desc")])
+    expect(withOrderShown(TableQuery.empty, own).orderBy).toEqual(own)
+    // Choosing the table's own order keeps nothing chosen, so the address writes no sort; Reset sorting goes back to it.
+    expect(chooseOrder(byCost, own, own).orderBy).toEqual([])
+    expect(chooseOrder(byCost, [key("sku", "Desc")], own).orderBy).toEqual([key("sku", "Desc")])
+    expect(orderShown(setOrderBy(byCost, []), own)).toEqual(own)
   })
 
   it("keeps the filter and the search when the keys are set in a new order", () => {

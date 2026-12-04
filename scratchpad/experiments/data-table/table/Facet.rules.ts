@@ -23,9 +23,10 @@ import { Facet, FacetValue } from "./Facet.ts"
 import type { FacetRequest } from "./Facet.ts"
 import type { HeldOptions } from "./Interpret.rules.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
-import { isBlankFor, sortable } from "./Order.rules.ts"
+import { isBlank, isBlankFor, sortable } from "./Order.rules.ts"
 import type { Refusal } from "./QueryRefused.ts"
 import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
+import { Join } from "./Condition.ts"
 import { conditionsOf, joinOf } from "./QueryEdit.rules.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
@@ -61,28 +62,33 @@ export const withoutProperty: {
   })
 )
 
-// A facet entry counts the rows that would show if that entry were ticked alone on its property and nothing else
-// changed, under either join (decisions a-facet-counts-the-rows-the-other-filters-leave and
-// a-facet-counts-what-ticking-it-shows): its leaf put in place of the property's own conditions, under the query's
-// join. Under "all" that is the rows the other conditions leave that hold the value; under "any" the rows any other
-// condition keeps, plus those that hold the value. With no other condition it is the rows that hold the value.
+// PROVISIONAL (rule 7, the facet's own ticks under "all" asked of Benjamin): a facet entry counts the rows that would
+// show if that entry were ticked and nothing else changed (decision a-facet-counts-what-ticking-it-shows). Under "any"
+// ticking a value adds it to the facet's own choice, which is one more alternative of the whole `Or`: the count is the
+// rows any condition keeps, the facet's own ticks among them, plus those that hold the value. Under "all" it is the
+// rows the other conditions leave that hold the value, the facet's own choice left out (decision
+// a-facet-counts-the-rows-the-other-filters-leave). With no other condition it is the rows that hold the value.
 /**
- * The filter whose rows one facet entry counts: the entry's leaf in place of the property's own conditions, under the
- * query's join; the leaf alone when the query has no other condition.
+ * The filter whose rows one facet entry counts: under the "any" join every condition of the query or the entry's leaf;
+ * under "all" the entry's leaf in place of the property's own conditions; the leaf alone when nothing else is there.
  *
  * @category rules
  */
 export const facetScope: {
   (property: PropertyApiName, leaf: ObjectFilter): (query: TableQuery) => ObjectFilter
   (query: TableQuery, property: PropertyApiName, leaf: ObjectFilter): ObjectFilter
-} = dual(3, (query: TableQuery, property: PropertyApiName, leaf: ObjectFilter): ObjectFilter => {
-  const others = withoutProperty(query, property)
-  return A.isReadonlyArrayEmpty(others)
-    ? leaf
-    : joinOf(query) === "Or"
-      ? Filter.some(A.append(others, leaf))
-      : Filter.every(A.append(others, leaf))
-})
+} = dual(3, (query: TableQuery, property: PropertyApiName, leaf: ObjectFilter): ObjectFilter =>
+  Join.match(joinOf(query), {
+    Or: () => {
+      const all = conditionsOf(query)
+      return A.isReadonlyArrayEmpty(all) ? leaf : Filter.some(A.append(all, leaf))
+    },
+    And: () => {
+      const others = withoutProperty(query, property)
+      return A.isReadonlyArrayEmpty(others) ? leaf : Filter.every(A.append(others, leaf))
+    }
+  })
+)
 
 const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(metadata.ordered, (reader) => reader.name === name)
@@ -153,7 +159,9 @@ export const facetValues: {
           onSome: (value) => A.filter(elementsOf(value), (element) => !blankOf(O.some(element)))
         })
       )
-      const distinctFound = A.sort(A.dedupeWith(found, own.equals), own.order)
+      // A yes or no lists Yes before No, as today's Items lists a flag's values; every other value in its own order.
+      const valueOrder = PropertyType.guards.Boolean(type) ? Order.flip(own.order) : own.order
+      const distinctFound = A.sort(A.dedupeWith(found, own.equals), valueOrder)
       const declared = O.getOrElse(reader.definition.options, (): ReadonlyArray<string> => [])
       const decode = S.decodeUnknownOption(operandCodec(type))
       const declaredValues = A.flatMap(declared, (code) => O.toArray(decode(code)))
@@ -180,6 +188,7 @@ export const facetValues: {
               property,
               values,
               blank,
+              held: A.filter(rows, (row) => (isList ? isBlank : blankOf)(reader.get(row))).length,
               distinct: distinctFound.length,
               truncated: candidates.length > request.limit
             })
@@ -204,10 +213,13 @@ export const facetBounds: {
     onNone: () => unknownProperty(property),
     onSome: (reader) => {
       const type = reader.definition.dataType
+      // Under "all" a range can show only rows the other conditions leave; under "any" a range ORed with them can
+      // bring in any searched row, so its ends are the whole column's.
       const others = withoutProperty(query, property)
-      const scope = A.isReadonlyArrayEmpty(others)
-        ? O.none<ObjectFilter>()
-        : O.some(joinOf(query) === "Or" ? Filter.some(others) : Filter.every(others))
+      const scope = Join.match(joinOf(query), {
+        Or: () => O.none<ObjectFilter>(),
+        And: () => (A.isReadonlyArrayEmpty(others) ? O.none<ObjectFilter>() : O.some(Filter.every(others)))
+      })
       const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
       const keep = O.match(scope, {
         onNone: () => Result.succeed((_: Row): boolean => true),

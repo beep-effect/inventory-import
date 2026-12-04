@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Base64Url from "effect/encoding/Base64Url"
 
 import { itemsLayout, itemsTable } from "../DataTable.data.tsx"
 import * as Filter from "../core/Filter/index.ts"
@@ -111,8 +113,9 @@ describe("a table's query in the address", () => {
       ["audit.name", 'eq.Crate, large "x"'],
       ["audit.uom", "not.in.BX,EA"]
     ])
-    expect(writeQuery(query({ chips: [several("uom", "IsAnyOf", ["B,X", 'E"A'])] }), page)).toEqual([
-      ["uom", 'in."B,X","E""A"']
+    // A list's values are free text (the unit's are codes, which a comma never is).
+    expect(writeQuery(query({ chips: [several("tags", "HasAnyOf", ["B,X", 'E"A'])] }), page)).toEqual([
+      ["tags", 'has."B,X","E""A"']
     ])
   })
 
@@ -174,15 +177,50 @@ describe("a table's query in the address", () => {
     })
   )
 
-  it.effect("reads back any query at all it wrote", () =>
+  it.effect("reads back any query at all it wrote, or refuses by name what the table does not hold", () =>
     Effect.gen(function* () {
+      const notHeld = ["is not a column of this table", "cannot be sorted", "is not one of its values", "is after"]
       const result = yield* Arbitrary.checkEffect(Arbitrary.schema(TableQuery), (asked) => {
         const back = readQuery(writeQuery(asked, beside), beside)
-        return A.isReadonlyArrayEmpty(back.refused) && sameQuery(back.value, asked)
+        return A.isReadonlyArrayEmpty(back.refused)
+          ? sameQuery(back.value, asked)
+          : A.every(back.refused, (why) => A.some(notHeld, (words) => Str.includes(words)(why)))
       }, { runs: 200 })
       passed(result)
     })
   )
+
+  it("holds each key to the table: a sort to a sortable column, a code to its values, a range in order", () => {
+    const refusedOf = (entries: ReadonlyArray<AddressEntry>) => readQuery(entries, page).refused
+    expect(refusedOf([["sort", "!!!"]])).toEqual(['sort: "!!!" is not a column of this table'])
+    expect(refusedOf([["sort", "nosuch.desc"]])).toEqual(['sort: "nosuch" is not a column of this table'])
+    expect(refusedOf([["sort", "tags.asc"]])).toEqual(["sort: tags cannot be sorted"])
+    expect(refusedOf([["category", "in.Nope"]])).toEqual(['category: "Nope" is not one of its values'])
+    expect(refusedOf([["quantityOnHand", "between.500,5"]])).toEqual(['quantityOnHand: "500" is after "5"'])
+    // The other keys still apply.
+    const kept = readQuery([["sort", "nosuch.desc"], ["category", "in.Supplies"]], page)
+    expect(sameQuery(kept.value, query({ chips: [several("category", "IsAnyOf", ["Supplies"])] }))).toBe(true)
+  })
+
+  it("refuses a where naming another table's column, and a column key beside a where, each by name", () => {
+    const instant = writeQuery(query({ chips: [one("instant", "Gt", "2024-01-01T00:00:00.000Z")], or: true }), page)
+    const where = A.filter(instant, ([key]) => key === "where")
+    expect(readQuery(where, page).refused).toEqual(['where: "instant" is not a column of this table'])
+    const both = readQuery(A.append(where, ["category", "in.Supplies"] as const), {
+      ...page,
+      columns: A.append(columns, { ...columns[0]!, property: { ...columns[0]!.property, name: "instant" } })
+    })
+    expect(both.refused).toEqual(["category: left out, the address holds the whole filter in where"])
+  })
+
+  it("refuses a where too long or nested too deep to decode, and never throws", () => {
+    const nested = (depth: number) => {
+      const json = `${Str.repeat(depth)('{"type":"Not","filter":')}{"type":"IsNull","property":{"type":"Property","apiName":"name"},"value":true}${Str.repeat(depth)("}")}`
+      return Base64Url.encode(json)
+    }
+    expect(readQuery([["where", nested(3000)]], page).refused).toEqual(["where: longer than 4000 characters"])
+    expect(() => readQuery([["where", nested(60)]], page)).not.toThrow()
+  })
 
   it("replaces only the table's own keys, keeping the others in place", () => {
     const current: ReadonlyArray<AddressEntry> = [

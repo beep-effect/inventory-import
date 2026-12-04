@@ -84,19 +84,52 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
   )
 
   it.effect(
-    "under the any join, counts the rows that would show if that value alone were ticked",
+    "under the any join, counts the rows that ticking the value would show, the facet's own ticks kept",
     Effect.fnUntraced(function* () {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
+      // The oracle, read off the rows without the interpreter: a row shows when it is lot tracked, a supply, or holds
+      // the value ticked next (Not set: no category, which no row lacks).
+      const shown = (category: string | undefined) =>
+        A.filter(rows, (row) => row.lotTracked || row.category === "Supplies" || row.category === category).length
       const query = pipe(TableQuery.empty, addCondition(lotTracked), addCondition(supplies), setJoin("Or"))
       expect(counts(Result.getOrThrow(facetValues(held, query, values("category"))))).toEqual({
-        Components: 58,
-        FinishedGoods: 56,
-        Packaging: 54,
-        RawMaterials: 62,
-        Supplies: 61,
-        "": 34
+        Components: shown("Components"),
+        FinishedGoods: shown("FinishedGoods"),
+        Packaging: shown("Packaging"),
+        RawMaterials: shown("RawMaterials"),
+        Supplies: shown("Supplies"),
+        "": shown(undefined)
       })
+      // The reviewer's case: Supplies ticked and at most 499 on hand, joined by any. Ticking Raw materials shows 92.
+      const low = pipe(TableQuery.empty, addCondition(supplies), addCondition(lowStock), setJoin("Or"))
+      const lowShown = (category: string) =>
+        A.filter(
+          rows,
+          (row) => row.quantityOnHand <= 499 || row.category === "Supplies" || row.category === category
+        ).length
+      const lowCounts = facetValues(held, low, values("category")).pipe(Result.getOrThrow, counts)
+      expect([lowCounts.RawMaterials, lowCounts.Components]).toEqual([lowShown("RawMaterials"), lowShown("Components")])
+      expect(lowCounts.RawMaterials).toBe(92)
+    })
+  )
+
+  it.effect(
+    "says how many held rows are blank whatever the query, so Not set is offered only where a row is blank",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const held = { rows, metadata, options }
+      const query = pipe(TableQuery.empty, addCondition(lowStock))
+      const heldBlank = (property: string) => {
+        const facet = Result.getOrThrow(facetValues(held, query, values(property)))
+        return facet._tag === "Values" ? facet.held : -1
+      }
+      expect([heldBlank("category"), heldBlank("uom"), heldBlank("tags")]).toEqual([
+        0,
+        0,
+        A.filter(rows, (row) => A.isReadonlyArrayEmpty(row.tags)).length
+      ])
+      expect(heldBlank("tags")).toBe(45)
     })
   )
 
@@ -145,11 +178,22 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
       const ofSupplies = Result.getOrThrow(
         facetBounds(held, pipe(TableQuery.empty, addCondition(supplies), addCondition(lowStock)), name("quantityOnHand"))
       )
+      // Under "any" a range ORed with the others can bring in any row: its ends are the whole column's.
+      const underAny = Result.getOrThrow(
+        facetBounds(
+          held,
+          pipe(TableQuery.empty, addCondition(supplies), addCondition(lotTracked), setJoin("Or")),
+          name("quantityOnHand")
+        )
+      )
       expect(
-        A.map([all, ofSupplies], (facet) => (facet._tag === "Bounds" ? [facet.min, facet.max, facet.blank] : []))
+        A.map([all, ofSupplies, underAny], (facet) =>
+          facet._tag === "Bounds" ? [facet.min, facet.max, facet.blank] : []
+        )
       ).toEqual([
         [O.some(0), O.some(4869), 0],
-        [O.some(0), O.some(4426), 0]
+        [O.some(0), O.some(4426), 0],
+        [O.some(0), O.some(4869), 0]
       ])
     })
   )
@@ -177,7 +221,8 @@ describe("which conditions a facet leaves out", () => {
       expect(withoutProperty(query, name("category"))).toEqual([lowStock, mixed])
       expect(facetScope(TableQuery.empty, name("category"), supplies)).toEqual(supplies)
       expect(facetScope(setJoin(query, "Or"), name("category"), supplies)).toEqual(
-        Filter.some([lowStock, mixed, supplies])
+        Filter.some([supplies, lowStock, mixed, supplies])
       )
+      expect(facetScope(query, name("category"), supplies)).toEqual(Filter.every([lowStock, mixed, supplies]))
   })
 })

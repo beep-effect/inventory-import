@@ -9,7 +9,7 @@ import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ConditionOperator } from "./Condition.ts"
 import { FilterMenuRow, RowKey } from "./FilterMenu.ts"
-import { draftOf, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
+import { draftOf, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
 import { conditionsOf, joinOf, setFacet } from "./QueryEdit.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
 
@@ -138,5 +138,21 @@ describe("the rows over the query", () => {
   it("replaces one row by its key", () => {
     const changed = row("b", "quantityOnHand", "Lte", ["499"])
     expect(A.map(replaceRow([steel, pending], changed), (each) => each._tag)).toEqual(["Applied", "Applied"])
+  })
+})
+
+describe("the menu's join", () => {
+  it("keeps the person's 'any' when a quick filter clears the query down to one condition", () => {
+    const both = setFacet(
+      queryOfRows(TableQuery.make({}), [row("a", "quantityOnHand", "Lte", ["499"])], "Or"),
+      name("category"),
+      { values: ["Supplies"], blank: false }
+    )
+    expect(joinOf(both)).toBe("Or")
+    const one = setFacet(both, name("category"), { values: [], blank: false })
+    expect(conditionsOf(one)).toHaveLength(1)
+    expect(menuJoin(one, "And")).toBe("Or")
+    expect(joinOf(queryOfRows(one, [row("a", "quantityOnHand", "Lte", ["499"])], menuJoin(one, "And")))).toBe("Or")
+    expect(menuJoin(TableQuery.make({}), "Or")).toBe("Or")
   })
 })

@@ -11,7 +11,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { ColumnLayout, ColumnPin } from "./TableView.ts"
+import type { ColumnLayout } from "./TableView.ts"
+import { ColumnPin } from "./TableView.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
 /**
@@ -166,12 +167,11 @@ export const placeHeld = <C extends { readonly width: number; readonly pin: Colu
   const sumOf = (some: ReadonlyArray<C>) => A.reduce(some, 0, (sum, column) => sum + column.width)
   return A.map(placed, (column, at) => ({
     ...column,
-    offset:
-      column.pin === "Start"
-        ? sumOf(A.filter(A.take(placed, at), (before) => before.pin === "Start"))
-        : column.pin === "End"
-          ? sumOf(A.filter(A.drop(placed, at + 1), (after) => after.pin === "End"))
-          : 0
+    offset: ColumnPin.match(column.pin, {
+      Start: () => sumOf(A.filter(A.take(placed, at), (before) => ColumnPin.is.Start(before.pin))),
+      End: () => sumOf(A.filter(A.drop(placed, at + 1), (after) => ColumnPin.is.End(after.pin))),
+      None: () => 0
+    })
   }))
 }
 

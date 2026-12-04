@@ -101,7 +101,8 @@ export declare namespace FacetValue {
 
 /**
  * What a source counted for one column. `Values`: the declared codes (listed even at 0) and the values found, in the
- * order of the words shown, each with its count; `blank` the rows with no value (the "Not set" entry); `distinct` how
+ * order of the words shown, each with its count; `blank` the rows with no value (the "Not set" entry's count); `held`
+ * the held rows with no value whatever the query (the entry is offered only when some are); `distinct` how
  * many values were found; `truncated` whether the limit cut the list. A list's facet counts each element, so one row
  * counts under several values. `Bounds`: the lowest and highest value of the column's own (none when every row is
  * blank), and the blank rows.
@@ -113,6 +114,9 @@ export const Facet = S.TaggedUnion({
     property,
     values: S.Array(FacetValue).annotateKey({ description: "The values, in the order of the words shown." }),
     blank: RowCount.annotateKey({ description: "How many rows have no value: the 'Not set' entry's count." }),
+    held: RowCount.annotateKey({
+      description: "How many held rows have no value, whatever the query: the 'Not set' entry is offered when above 0."
+    }),
     distinct: RowCount.annotateKey({ description: "How many different values were found." }),
     truncated: S.Boolean.annotateKey({ description: "Whether the limit cut the list short." })
   },

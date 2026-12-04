@@ -16,7 +16,7 @@ import type * as React from "react"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 
-import type { ColumnPin } from "../table/TableView.ts"
+import { ColumnPin } from "../table/TableView.ts"
 
 /**
  * A shown column's place in the frame: its id, its width in pixels, where it is held and how far from that edge it
@@ -50,19 +50,29 @@ export interface DataTableProps {
 
 // A cell's place, as today's `getColumnPinningStyle` sets it: sticky at its offset with z-index 20 when held, else
 // relative; its width the column's.
-const placeStyle = (column: FrameColumn): React.CSSProperties => ({
-  insetInlineStart: column.pin === "Start" ? `${column.offset}px` : undefined,
-  insetInlineEnd: column.pin === "End" ? `${column.offset}px` : undefined,
-  position: column.pin === "None" ? "relative" : "sticky",
-  width: `${column.width}px`,
-  zIndex: column.pin === "None" ? undefined : 20
-})
+const placeStyle = (column: FrameColumn): React.CSSProperties =>
+  ColumnPin.match(column.pin, {
+    Start: (): React.CSSProperties => ({
+      insetInlineStart: `${column.offset}px`,
+      position: "sticky",
+      width: `${column.width}px`,
+      zIndex: 20
+    }),
+    End: (): React.CSSProperties => ({
+      insetInlineEnd: `${column.offset}px`,
+      position: "sticky",
+      width: `${column.width}px`,
+      zIndex: 20
+    }),
+    None: (): React.CSSProperties => ({ position: "relative", width: `${column.width}px` })
+  })
+
+const heldClass =
+  "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
 
 // Today's `getCellClassName`: a held cell keeps the row's background under it, the hover colour mixed in.
 const placeClass = (column: FrameColumn): string =>
-  column.pin !== "None"
-    ? "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
-    : "overflow-hidden"
+  ColumnPin.match(column.pin, { Start: () => heldClass, End: () => heldClass, None: () => "overflow-hidden" })
 
 /**
  * The frame: the toolbar, then the table in its bordered, scrolling region, its heading row held at the top.

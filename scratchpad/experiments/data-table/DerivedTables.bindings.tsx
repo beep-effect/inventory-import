@@ -14,6 +14,7 @@ import { facetsShown, sampleRows, shownRows, tableQuery, tableQueryRefused } fro
 import {
   itemsAlwaysShown,
   itemsAround,
+  itemsDefaultOrder,
   itemsFilterKinds,
   itemsFilterOrder,
   itemsHeadings,
@@ -22,7 +23,7 @@ import {
   itemsTable
 } from "./DataTable.data.tsx"
 import { everyTypeView, tableView, tableViewRefused } from "./DataTableView.atoms.ts"
-import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
+import type { DisplayColumn, HeadingMode, TableBinding } from "./DerivedTable.binding.ts"
 import {
   everyTypeAll,
   everyTypeFacets,
@@ -49,6 +50,7 @@ const itemsRefused = Atom.make((get) => A.appendAll(get(tableQueryRefused), get(
 export const itemsBinding = Result.map(
   itemsTable,
   (table): TableBinding<ItemRow> => ({
+    id: "items",
     label: "Items",
     metadata: table.metadata,
     columns: table.columns,
@@ -64,6 +66,7 @@ export const itemsBinding = Result.map(
     filterOrder: itemsFilterOrder,
     filterKinds: itemsFilterKinds,
     rangeFilters: itemsRangeFilters,
+    defaultOrder: itemsDefaultOrder,
     around: itemsAround,
     rowKey: (row) => row.id,
     titleOf: (row) => row.name,
@@ -113,6 +116,7 @@ const blanksColumn: DisplayColumn<EveryTypeRow> = {
 export const everyTypeBinding = Result.map(
   everyTypeTable,
   (table): TableBinding<EveryTypeRow> => ({
+    id: "every-type",
     label: "Every type",
     metadata: table.metadata,
     columns: table.columns,
@@ -124,7 +128,7 @@ export const everyTypeBinding = Result.map(
     facets: everyTypeFacets,
     quickFacets: everyTypeQuickFacets,
     headings: R.fromEntries(
-      A.map(table.columns, (column): readonly [string, "Menu" | "MenuEnd"] => [
+      A.map(table.columns, (column): readonly [string, HeadingMode] => [
         column.property.name,
         alignsRight(column.property.definition.dataType) ? "MenuEnd" : "Menu"
       ])
@@ -133,6 +137,7 @@ export const everyTypeBinding = Result.map(
     filterOrder: [],
     filterKinds: {},
     rangeFilters: everyTypeRangeFilters,
+    defaultOrder: [],
     around: everyTypeAround,
     rowKey: everyTypeKey,
     titleOf: (row) => row.name,

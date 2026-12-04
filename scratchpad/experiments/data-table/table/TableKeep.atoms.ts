@@ -17,7 +17,7 @@ import { addressNow, navigate } from "@inventory/ui/Route.browser"
 import type { AddressEntry } from "./TableAddress.ts"
 import type { AddressRead, QueryAddressOptions } from "./TableAddress.rules.ts"
 import { ownsQueryKey, ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView } from "./TableAddress.rules.ts"
-import type { TableKeep } from "./TableAddress.ts"
+import { TableKeep } from "./TableAddress.ts"
 import { TableQuery } from "./TableQuery.ts"
 import type { TableView } from "./TableView.ts"
 
@@ -64,21 +64,23 @@ export const keptQuery: {
   (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery
 } = dual(2, (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery => {
   const local = Atom.make(TableQuery.empty)
-  const read = Atom.make((get): AddressRead<TableQuery> => {
-    const where = get(keep)
-    return where._tag === "Address"
-      ? readQuery(entriesOf(get(location).params), { prefix: where.prefix, columns: options.columns })
-      : { value: get(local), refused: [] }
-  })
+  const read = Atom.make(
+    (get): AddressRead<TableQuery> =>
+      TableKeep.match(get(keep), {
+        Address: ({ prefix }) => readQuery(entriesOf(get(location).params), { prefix, columns: options.columns }),
+        Local: () => ({ value: get(local), refused: [] })
+      })
+  )
   const query = Atom.writable(
     (get): TableQuery => get(read).value,
-    (ctx, next: TableQuery) => {
-      const where = ctx.get(keep)
-      if (where._tag === "Address") {
-        const prefixed = { prefix: where.prefix, columns: options.columns }
-        writeOwned(ownsQueryKey(prefixed), writeQuery(next, prefixed))
-      } else ctx.set(local, next)
-    }
+    (ctx, next: TableQuery) =>
+      TableKeep.match(ctx.get(keep), {
+        Address: ({ prefix }) => {
+          const prefixed = { prefix, columns: options.columns }
+          writeOwned(ownsQueryKey(prefixed), writeQuery(next, prefixed))
+        },
+        Local: () => ctx.set(local, next)
+      })
   )
   return { query, refused: Atom.map(read, (found) => found.refused) }
 })
@@ -97,20 +99,21 @@ export const keptView: {
     (get): TableView => get.once(base),
     (ctx, next: TableView) => ctx.setSelf(next)
   )
-  const read = Atom.make((get): AddressRead<TableView> => {
-    const where = get(keep)
-    return where._tag === "Address"
-      ? readView(entriesOf(get(location).params), { prefix: where.prefix, base: get.once(base) })
-      : { value: get(local), refused: [] }
-  })
+  const read = Atom.make(
+    (get): AddressRead<TableView> =>
+      TableKeep.match(get(keep), {
+        Address: ({ prefix }) => readView(entriesOf(get(location).params), { prefix, base: get.once(base) }),
+        Local: () => ({ value: get(local), refused: [] })
+      })
+  )
   const view = Atom.writable(
     (get): TableView => get(read).value,
-    (ctx, next: TableView) => {
-      const where = ctx.get(keep)
-      if (where._tag === "Address")
-        writeOwned(ownsViewKey(where.prefix), writeView(next, { prefix: where.prefix, base: ctx.get(base) }))
-      else ctx.set(local, next)
-    }
+    (ctx, next: TableView) =>
+      TableKeep.match(ctx.get(keep), {
+        Address: ({ prefix }) =>
+          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base) })),
+        Local: () => ctx.set(local, next)
+      })
   )
   return { view, refused: Atom.map(read, (found) => found.refused) }
 })

@@ -14,6 +14,7 @@ import { readerLanguage } from "@inventory/client/Reader.atoms"
 
 import {
   itemsBoundedFacets,
+  itemsDefaultOrder,
   itemsListedFacets,
   itemsMetadata,
   itemsQuickFacets,
@@ -26,6 +27,7 @@ import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { FacetRequest } from "./table/Facet.ts"
 import { TableKeep } from "./table/TableAddress.ts"
+import { withOrderShown } from "./table/QueryEdit.rules.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
 
@@ -81,7 +83,9 @@ export const shownRows = runtime.atom(
   Effect.fnUntraced(function* (get) {
     const source = yield* get.result(heldSource)
     const query = get(tableQuery)
-    return yield* ItemsSource.use((items) => items.rows(query)).pipe(Effect.provideService(ItemsSource, source))
+    return yield* ItemsSource.use((items) => items.rows(withOrderShown(query, itemsDefaultOrder))).pipe(
+      Effect.provideService(ItemsSource, source)
+    )
   })
 )
 

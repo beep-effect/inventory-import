@@ -2,6 +2,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -50,10 +51,13 @@ describe("data-table", () => {
       const supplies = yield* AtomRegistry.getResult(registry, shownRows)
       registry.dispose()
       expect([all.matching, all.held]).toEqual([155, 155])
+      // With no order chosen the rows come in the table's own, SKU ascending, as today's Items opens.
+      const skus = A.map(all.rows, (row) => row.sku)
+      expect(skus).toEqual(A.sort(skus, Order.String))
       expect([supplies.matching, supplies.held, A.map(A.take(supplies.rows, 1), (row) => row.sku)]).toEqual([
         13,
         155,
-        ["RTN-7687"]
+        ["ABA-6174"]
       ])
     })
   )

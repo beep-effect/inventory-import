@@ -140,17 +140,19 @@ const contained = (
   if (isContains(filter)) {
     return O.some({ leaf: filter, values: A.of(filter.value) })
   }
-  return Filter.ObjectFilter.guards.Or(filter) ? containsAll(filter.filters) : O.none()
+  return Filter.ObjectFilter.guards.Or(filter) ? containsAll(filter.filters, 2) : O.none()
 }
 
-// Two or more `Contains` leaves on one property, and nothing else.
+// At least `least` `Contains` leaves on one property, and nothing else: an `Or` needs two (one value is a bare
+// `Contains`), an `And` one ("has all of" one value is an `And` of one).
 const containsAll = (
-  filters: ReadonlyArray<ObjectFilter>
+  filters: ReadonlyArray<ObjectFilter>,
+  least: number
 ): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
   const leaves = A.filter(filters, isContains)
   const names = A.dedupe(A.flatMap(leaves, (leaf) => O.toArray(byName(leaf))))
   const values = A.map(leaves, (leaf) => leaf.value)
-  return filters.length >= 2 && leaves.length === filters.length && names.length === 1
+  return filters.length >= least && leaves.length === filters.length && names.length === 1
     ? O.flatMap(A.head(leaves), (leaf) =>
         A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()
       )
@@ -196,7 +198,7 @@ export const fromFilter: {
               : O.flatMap(contained(inner), ({ leaf, values }) => several(leaf, "HasNoneOf", values)),
       And: ({ filters }) =>
         O.orElse(
-          O.flatMap(containsAll(filters), ({ leaf, values }) => several(leaf, "HasAllOf", values)),
+          O.flatMap(containsAll(filters, 1),({ leaf, values }) => several(leaf, "HasAllOf", values)),
           () =>
             pipe(
               O.zipWith(A.get(filters, 0), A.get(filters, 1), (low, high) => ({ low, high })),
@@ -649,6 +651,68 @@ export const setOrderBy: {
   (orderBy: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
   (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery
 } = dual(2, (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery => withParts(query, { orderBy }))
+
+const sameOrder = (left: ReadonlyArray<PropertyOrdering>, right: ReadonlyArray<PropertyOrdering>): boolean =>
+  left.length === right.length &&
+  A.every(A.zip(left, right), ([one, other]) => one.property === other.property && directionOf(one) === directionOf(other))
+
+/**
+ * The order the rows are shown in: the order chosen; else the table's own when nothing is searched (today's Items
+ * opens on SKU ascending, said on its heading); else none, as today's sets its default aside while searching. Reset
+ * sorting chooses nothing, so it goes back to the table's own.
+ *
+ * @category rules
+ */
+export const orderShown: {
+  (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => ReadonlyArray<PropertyOrdering>
+  (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): ReadonlyArray<PropertyOrdering>
+} = dual(
+  2,
+  (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): ReadonlyArray<PropertyOrdering> =>
+    A.isReadonlyArrayNonEmpty(query.orderBy) ? query.orderBy : Str.isEmpty(query.search) ? defaultOrder : A.empty()
+)
+
+/**
+ * The query with the order it is shown in: what the source is asked for.
+ *
+ * @category rules
+ */
+export const withOrderShown: {
+  (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
+  (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): TableQuery
+} = dual(
+  2,
+  (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): TableQuery =>
+    withParts(query, { orderBy: orderShown(query, defaultOrder) })
+)
+
+/**
+ * A new order as the query keeps it: nothing chosen when it is the table's own (so the address writes `sort` only when
+ * it differs from it, as today's), else the order.
+ *
+ * @category rules
+ */
+export const chooseOrder: {
+  (
+    orderBy: ReadonlyArray<PropertyOrdering>,
+    defaultOrder: ReadonlyArray<PropertyOrdering>
+  ): (query: TableQuery) => TableQuery
+  (
+    query: TableQuery,
+    orderBy: ReadonlyArray<PropertyOrdering>,
+    defaultOrder: ReadonlyArray<PropertyOrdering>
+  ): TableQuery
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    orderBy: ReadonlyArray<PropertyOrdering>,
+    defaultOrder: ReadonlyArray<PropertyOrdering>
+  ): TableQuery =>
+    withParts(query, {
+      orderBy: Str.isEmpty(query.search) && sameOrder(orderBy, defaultOrder) ? A.empty() : orderBy
+    })
+)
 
 /**
  * The sort menu's change of one key: the key on a property given another property or direction, in its place, as

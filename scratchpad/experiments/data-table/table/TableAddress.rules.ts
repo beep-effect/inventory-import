@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { dual, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -21,15 +21,22 @@ import * as Base64Url from "effect/encoding/Base64Url"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
+import { PropertySelector } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import type { ConditionOperator } from "./Condition.ts"
-import { Condition, NoValueOperator, OneValueOperator, SeveralValueOperator, TwoValueOperator } from "./Condition.ts"
+import {
+  Condition,
+  Join,
+  NoValueOperator,
+  OneValueOperator,
+  SeveralValueOperator,
+  TwoValueOperator
+} from "./Condition.ts"
 import type { PropertyDescription } from "./Metadata.ts"
-import { fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
+import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
 import type { AddressEntry } from "./TableAddress.ts"
 import { TableQuery } from "./TableQuery.ts"
-import type { ColumnPin } from "./TableView.ts"
-import { ColumnView, TableView } from "./TableView.ts"
+import { ColumnPin, ColumnView, TableView } from "./TableView.ts"
 
 type ObjectFilter = Filter.ObjectFilter
 
@@ -41,7 +48,7 @@ type ObjectFilter = Filter.ObjectFilter
  */
 export interface QueryAddressOptions {
   readonly prefix: string
-  readonly columns: ReadonlyArray<{ readonly property: PropertyDescription }>
+  readonly columns: ReadonlyArray<{ readonly property: PropertyDescription; readonly sortable: boolean }>
 }
 
 /**
@@ -237,8 +244,20 @@ const conditionOfText = (
   }
   const [operator, name] = found.value
   const rest = text === name ? O.none<string>() : O.some(Str.slice(name.length + 1)(text))
+  // A value read as the column's data type, and one of its codes where the property lists them.
+  const codes = column.property.definition.options
   const read = (typed: string): Result.Result<ScalarValue, string> =>
-    Result.mapError(operandOf(column, typed), (kind) => `${column.property.name}: "${typed}" is not a ${kind}`)
+    Result.flatMap(
+      Result.mapError(operandOf(column, typed), (kind) => `${column.property.name}: "${typed}" is not a ${kind}`),
+      (value) =>
+        O.match(codes, {
+          onNone: () => Result.succeed(value),
+          onSome: (listed) =>
+            A.contains(listed, value)
+              ? Result.succeed(value)
+              : Result.fail(`${column.property.name}: "${typed}" is not one of its values`)
+        })
+    )
   if (isNoValue(operator)) {
     return O.isNone(rest)
       ? Result.succeed(Condition.cases.None.make({ property, operator }))
@@ -254,7 +273,13 @@ const conditionOfText = (
   if (isTwoValue(operator)) {
     return items.length === 2
       ? Result.flatMap(read(items[0] ?? ""), (from) =>
-          Result.map(read(items[1] ?? ""), (to) => Condition.cases.Two.make({ property, operator, from, to }))
+          Result.flatMap(read(items[1] ?? ""), (to) =>
+            // The ends in order, as the filter menu holds them: never swapped silently, never a range that keeps nothing.
+            Result.match(conditionOfDraft(column, operator, [items[0] ?? "", items[1] ?? ""]), {
+              onSuccess: () => Result.succeed(Condition.cases.Two.make({ property, operator, from, to })),
+              onFailure: () => Result.fail(`${column.property.name}: "${items[0]}" is after "${items[1]}"`)
+            })
+          )
         )
       : Result.fail(`${column.property.name}: "${name}" needs two values`)
   }
@@ -282,12 +307,27 @@ const decodeFilterJson = S.decodeUnknownResult(FilterJson)
 const filterText = (filter: ObjectFilter): O.Option<string> =>
   O.map(Result.getSuccess(encodeFilterJson(filter)), (json) => Base64Url.encode(json))
 
+// The longest `where` read: today's keys are short, and a longer one is refused before it is decoded, so no nesting
+// can run the decoder out of stack.
+const maxWhere = 4000
+
 const filterOfText = (text: string): Result.Result<ObjectFilter, string> =>
-  pipe(
-    Base64Url.decodeString(text),
-    Result.mapError(() => "where: not base64url"),
-    Result.flatMap((json) => Result.mapError(decodeFilterJson(json), () => "where: not a filter"))
-  )
+  text.length > maxWhere
+    ? Result.fail(`where: longer than ${maxWhere} characters`)
+    : pipe(
+        Base64Url.decodeString(text),
+        Result.mapError(() => "where: not base64url"),
+        Result.flatMap((json) =>
+          // A defect of the decoder (a nesting too deep for it) is a refusal like any other, never a throw.
+          Result.flatMap(
+            Result.try({
+              try: () => Result.mapError(decodeFilterJson(json), () => "where: not a filter"),
+              catch: () => "where: not a filter"
+            }),
+            identity
+          )
+        )
+      )
 
 const sameFilter = (a: O.Option<ObjectFilter>, b: O.Option<ObjectFilter>): boolean =>
   O.isNone(a) || O.isNone(b)
@@ -419,11 +459,25 @@ export const readQuery: {
       A.findFirst(entries, ([found]) => found === keyOf(options.prefix, key)),
       ([, text]) => text
     )
-  const sort = O.map(at("sort"), orderingOfText)
+  const named = (property: string) => A.findFirst(options.columns, (column) => column.property.name === property)
+  // Each sort key on a column of this table that can be sorted; else the sort is refused, with the first key why.
+  const sort = O.map(at("sort"), (text) =>
+    Result.flatMap(orderingOfText(text), (keys) =>
+      O.match(
+        A.findFirst(keys, (key) =>
+          O.match(named(key.property), {
+            onNone: () => O.some(`sort: "${key.property}" is not a column of this table`),
+            onSome: (column) => (column.sortable ? O.none() : O.some(`sort: ${key.property} cannot be sorted`))
+          })
+        ),
+        { onNone: () => Result.succeed(keys), onSome: (why) => Result.fail(why) }
+      )
+    )
+  )
   const search = O.map(at("search"), (text): Result.Result<string, string> =>
     text.length <= 200 ? Result.succeed(text) : Result.fail("search: longer than 200 characters")
   )
-  const join = O.map(at("joinOperator"), (text): Result.Result<"Or" | "And", string> =>
+  const join = O.map(at("joinOperator"), (text): Result.Result<Join, string> =>
     text === "or" ? Result.succeed("Or") : text === "and" ? Result.succeed("And") : Result.fail(`joinOperator: "${text}"`)
   )
   const chips = A.filterMap(entries, ([key, text]) =>
@@ -435,14 +489,46 @@ export const readQuery: {
       }
     )
   )
-  const whole = O.map(at("where"), filterOfText)
+  // The whole tree, every property it names a column of this table.
+  const whole = O.map(at("where"), (text) =>
+    Result.flatMap(filterOfText(text), (tree) =>
+      O.match(
+        A.findFirst(Filter.selectorsOf(tree), (selector) =>
+          PropertySelector.matchOrElse(
+            selector,
+            {
+              Property: ({ apiName }) =>
+                O.isNone(named(apiName)) ? O.some(`where: "${apiName}" is not a column of this table`) : O.none(),
+              StructField: ({ propertyApiName }) =>
+                O.isNone(named(propertyApiName))
+                  ? O.some(`where: "${propertyApiName}" is not a column of this table`)
+                  : O.none()
+            },
+            () => O.none<string>()
+          )
+        ),
+        { onNone: () => Result.succeed(tree), onSome: (why) => Result.fail(why) }
+      )
+    )
+  )
   const joined = O.getOrElse(O.flatMap(join, Result.getSuccess), () => "And" as const)
+  const fromWhole = O.flatMap(whole, Result.getSuccess)
   const read = A.getSuccesses(chips)
-  const where: O.Option<ObjectFilter> = O.match(O.flatMap(whole, Result.getSuccess), {
+  const where: O.Option<ObjectFilter> = O.match(fromWhole, {
     onSome: O.some,
     onNone: () =>
-      A.isReadonlyArrayEmpty(read) ? O.none() : O.some(joined === "Or" ? Filter.some(read) : Filter.every(read))
+      A.isReadonlyArrayEmpty(read)
+        ? O.none()
+        : O.some(Join.match(joined, { Or: () => Filter.some(read), And: () => Filter.every(read) }))
   })
+  // The whole tree and a column's key both said: the tree is read, each column key refused by name.
+  const besideWhole = O.isSome(fromWhole)
+    ? A.filterMap(entries, ([key]) =>
+        A.some(options.columns, (column) => keyOf(options.prefix, column.property.name) === key)
+          ? Result.succeed(`${key}: left out, the address holds the whole filter in where`)
+          : Result.failVoid
+      )
+    : []
   const failure = <A>(found: O.Option<Result.Result<A, string>>): ReadonlyArray<string> =>
     O.match(O.flatMap(found, Result.getFailure), { onNone: () => [], onSome: A.of })
   return {
@@ -451,7 +537,13 @@ export const readQuery: {
       orderBy: O.getOrElse(O.flatMap(sort, Result.getSuccess), () => []),
       search: O.getOrElse(O.flatMap(search, Result.getSuccess), () => "")
     }),
-    refused: A.flatten([failure(sort), failure(search), failure(join), failure(whole), A.getFailures(chips)])
+    refused: A.flatten([
+      failure(sort),
+      failure(search),
+      failure(join),
+      failure(whole),
+      O.isSome(fromWhole) ? besideWhole : A.getFailures(chips)
+    ])
   }
 })
 
@@ -486,7 +578,7 @@ export const writeQuery: {
 // The view
 // -----------------------------------------------------------------------------
 
-const pinText = (pin: ColumnPin): string => (pin === "Start" ? "start" : "end")
+const pinText = (pin: ColumnPin): string => ColumnPin.match(pin, { Start: () => "start", End: () => "end", None: () => "" })
 
 const hiddenOf = (view: TableView): ReadonlyArray<string> =>
   A.map(
@@ -496,7 +588,7 @@ const hiddenOf = (view: TableView): ReadonlyArray<string> =>
 
 const pinsOf = (view: TableView): ReadonlyArray<string> =>
   A.map(
-    A.filter(view.columns, (column) => column.pin !== "None"),
+    A.filter(view.columns, (column) => !ColumnPin.is.None(column.pin)),
     (column) => `${column.property}.${pinText(column.pin)}`
   )
 

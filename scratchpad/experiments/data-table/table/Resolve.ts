@@ -227,11 +227,15 @@ export const resolveReader: {
   const isOwn: P.Refinement<unknown, A> = (value): value is A =>
     ofItsType(value) &&
     O.match(property.definition.options, { onNone: () => true, onSome: (codes) => isCode(codes, value) })
-  const words = O.map(
-    O.fromUndefinedOr(override.words),
-    (say) =>
-      (value: unknown): O.Option<string> =>
-        isOwn(value) ? O.some(say(value)) : O.none()
+  // The screen's words, else the floor's where its data type says a value in words (a yes or no).
+  const words = O.orElse(
+    O.map(
+      O.fromUndefinedOr(override.words),
+      (say) =>
+        (value: unknown): O.Option<string> =>
+          isOwn(value) ? O.some(say(value)) : O.none()
+    ),
+    () => kit.wordsByDataType(tag)
   )
   const draw = (row: Row): Drawn =>
     O.match(reader.get(row), {

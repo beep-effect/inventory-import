@@ -6,11 +6,15 @@
  * @packageDocumentation
  */
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
 
 import type { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import type { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
+import { $I } from "./internal/identity.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import type { Facet } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
@@ -19,6 +23,23 @@ import type { ResolvedColumn } from "./table/Resolve.ts"
 import type { TableQuery } from "./table/TableQuery.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import type { TableView } from "./table/TableView.ts"
+
+/**
+ * How a heading is drawn: today's heading menu (`Menu`), the same with its label at the end for a column of numbers
+ * (`MenuEnd`), or its label alone for a column today's table does not sort from its heading (`Label`).
+ *
+ * @category models
+ */
+export const HeadingMode = LiteralKit(["Menu", "MenuEnd", "Label"]).pipe(
+  $I.annotate("HeadingMode", { description: "How a heading is drawn: a menu, a menu at the end, or its label alone." })
+)
+
+/**
+ * Runtime type of {@link HeadingMode}.
+ *
+ * @category models
+ */
+export type HeadingMode = typeof HeadingMode.Type
 
 /**
  * What the menus read of a column: never its cells.
@@ -34,6 +55,8 @@ export type MenuColumn = Pick<ResolvedColumn<never>, "property" | "label" | "sor
  * @category models
  */
 export interface MenuBinding {
+  /** Which table this is: a menu's own state is made again for each table ("items", "every-type"). */
+  readonly id: string
   readonly columns: ReadonlyArray<MenuColumn>
   readonly query: Atom.Writable<TableQuery>
   readonly facets: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>>
@@ -41,8 +64,10 @@ export interface MenuBinding {
   readonly filterOrder: ReadonlyArray<string>
   /** A column the menu reads as another kind than its data type says (today's `variant: "select"`). */
   readonly filterKinds: Readonly<Record<string, ConditionKind>>
-  /** The columns with a slider or a calendar in the strip above the table. */
+  /** The columns with a slider or a calendar in the toolbar, after the quick filters. */
   readonly rangeFilters: ReadonlyArray<string>
+  /** The table's own order when none is chosen (today's Items: SKU ascending); none for a table without one. */
+  readonly defaultOrder: ReadonlyArray<PropertyOrdering>
 }
 
 /**
@@ -80,7 +105,7 @@ export interface TableBinding<Row> extends MenuBinding {
   readonly all: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Row>, unknown>>
   readonly quickFacets: ReadonlyArray<PropertyApiName>
   /** How each heading is drawn: a plain label, or today's heading menu (at the end for a number). */
-  readonly headings: Readonly<Record<string, "Menu" | "MenuEnd" | "Label">>
+  readonly headings: Readonly<Record<string, HeadingMode>>
   /** The columns the View list and a heading's Hide never offer. */
   readonly alwaysShown: ReadonlyArray<string>
   /** What the table cannot use of the page beside its columns. */

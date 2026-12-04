@@ -16,7 +16,9 @@ import { when } from "@inventory/ui/Dates.rules"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
+import type { HeadingMode } from "./DerivedTable.binding.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
@@ -165,8 +167,8 @@ export const itemsLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
       property: PropertyApiName.make(id),
       width: O.some(widths[id][0]),
       stepsAside: widths[id][1],
-      // As today's list table: its first column held at the start while the rest scroll sideways.
-      pin: id === "name" ? "Start" : "None"
+      // As today's Items: nothing is held (`ItemsPage.screen.tsx` pins no column); Every type shows a held column.
+      pin: "None"
     })
 )
 
@@ -190,7 +192,7 @@ export const itemsQuickFacets = A.map(quickFilters, (id) => PropertyApiName.make
  *
  * @category data
  */
-export const itemsHeadings: Readonly<Record<string, "Menu" | "MenuEnd" | "Label">> = {
+export const itemsHeadings: Readonly<Record<string, HeadingMode>> = {
   name: "Menu",
   sku: "Menu",
   category: "Menu",
@@ -205,6 +207,16 @@ export const itemsHeadings: Readonly<Record<string, "Menu" | "MenuEnd" | "Label"
   vendors: "Label",
   createdAt: "Menu"
 }
+
+/**
+ * The order today's Items opens on, said on the SKU heading (`ItemsTable.data.ts`, `defaultSorting`): SKU ascending.
+ * Reset sorting goes back to it; a search with no order chosen sets it aside.
+ *
+ * @category data
+ */
+export const itemsDefaultOrder: ReadonlyArray<PropertyOrdering> = [
+  PropertyOrdering.make({ property: PropertyApiName.make("sku"), direction: O.some("Asc") })
+]
 
 /**
  * Today's Items table keeps its name column shown: it has no Hide and is not in the View list.

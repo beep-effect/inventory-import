@@ -18,7 +18,7 @@ import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } fro
 import { FilterMenuRow } from "./FilterMenu.ts"
 import type { RowKey } from "./FilterMenu.ts"
 import type { PropertyDescription } from "./Metadata.ts"
-import { conditionOfDraft, conditionsOf, fromFilter, toFilter, withConditions } from "./QueryEdit.rules.ts"
+import { conditionOfDraft, conditionsOf, fromFilter, joinOf, toFilter, withConditions } from "./QueryEdit.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
 
 const isNoValue = S.is(NoValueOperator)
@@ -154,4 +154,17 @@ export const replaceRow: {
   (rows: ReadonlyArray<FilterMenuRow>, row: FilterMenuRow): ReadonlyArray<FilterMenuRow>
 } = dual(2, (rows: ReadonlyArray<FilterMenuRow>, row: FilterMenuRow): ReadonlyArray<FilterMenuRow> =>
   A.map(rows, (held) => (held.key === row.key ? row : held))
+)
+
+/**
+ * The join the menu shows: the query's own whenever it holds a condition (a quick filter cleared to one condition
+ * keeps the "any" the person chose), the one the menu kept only when the query holds none.
+ *
+ * @category rules
+ */
+export const menuJoin: {
+  (kept: Join): (query: TableQuery) => Join
+  (query: TableQuery, kept: Join): Join
+} = dual(2, (query: TableQuery, kept: Join): Join =>
+  A.isReadonlyArrayNonEmpty(conditionsOf(query)) ? joinOf(query) : kept
 )

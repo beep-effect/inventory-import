@@ -9,8 +9,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { Join } from "../table/Condition.ts"
 import type { FilterMenuRow } from "../table/FilterMenu.ts"
-import { menuRows, queryOfRows } from "../table/FilterMenu.rules.ts"
-import { conditionsOf, joinOf } from "../table/QueryEdit.rules.ts"
+import { menuJoin, menuRows, queryOfRows } from "../table/FilterMenu.rules.ts"
 import type { TableQuery } from "../table/TableQuery.ts"
 
 /**
@@ -34,7 +33,7 @@ export const FilterMenuScope = ScopedAtom.make((query: Atom.Writable<TableQuery>
       const kept = get(held)
       return {
         rows: menuRows(kept.rows, now),
-        join: conditionsOf(now).length > 1 ? joinOf(now) : kept.join,
+        join: menuJoin(now, kept.join),
         made: kept.made
       }
     },

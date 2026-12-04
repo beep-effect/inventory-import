@@ -52,6 +52,8 @@ import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { PropertyType } from "./core/Property/Property.model.ts"
+import { Facet } from "./table/Facet.ts"
 import { Drawn } from "./table/Kit.ts"
 import { clearAll, facetChosen, setFacet, setSearch, sortFirst } from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
@@ -113,30 +115,41 @@ const BoundSearch = (props: { readonly placeholder: string }) => {
   )
 }
 
-// One quick filter: the column's values with the rows each would show, and "Not set".
+// One quick filter: the column's values with the rows each would show, and "Not set" where a held row is blank.
 const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly property: PropertyApiName }) => {
   const query = useAtomValue(props.binding.query)
   const setQuery = useAtomSet(props.binding.query)
   const facets = useAtomValue(props.binding.facets)
   const column = columnNamed(props.binding, props.property)
-  const facet = A.findFirst(AsyncResult.getOrElse(facets, () => []), (found) => found.property === props.property)
-  const values = O.getOrElse(
-    O.map(
-      O.filter(facet, (found) => found._tag === "Values"),
-      (found) => (found._tag === "Values" ? found.values : [])
-    ),
-    () => []
+  const facet = O.filter(
+    A.findFirst(AsyncResult.getOrElse(facets, () => []), (found) => found.property === props.property),
+    Facet.guards.Values
   )
-  const blank = O.flatMap(facet, (found) => (found._tag === "Values" ? O.some(found.blank) : O.none()))
-  // As today's held list orders them: by their words, the rows with none ("Not set", an empty text there) first.
-  const options: ReadonlyArray<FacetOption> = A.prepend(
-    A.sort(
-      A.map(values, (entry) => ({ label: wordsFor(column, entry.value), value: String(entry.value), count: entry.count })),
-      Order.mapInput(Order.make<string>((a, b) => Str.localeCompare(b)(a)), (option: FacetOption) => option.label)
-    ),
-    { label: queryWords.notSet, value: notSetKey, count: O.getOrUndefined(blank) }
-  )
+  const values = O.match(facet, { onNone: () => [], onSome: (found) => found.values })
   const chosen = facetChosen(query, props.property)
+  const listed = A.map(values, (entry) => ({
+    label: wordsFor(column, entry.value),
+    value: String(entry.value),
+    count: entry.count
+  }))
+  // As today's held list orders them: by their words, the rows with none ("Not set", an empty text there) first, and
+  // only where a held row is blank (or it is ticked, so it can be unticked). A yes or no keeps its facet's order, Yes
+  // first, as today's Items lists a flag.
+  const isFlag = O.exists(column, (found) => PropertyType.guards.Boolean(found.property.definition.dataType))
+  const ordered = isFlag
+    ? listed
+    : A.sort(
+        listed,
+        Order.mapInput(Order.make<string>((a, b) => Str.localeCompare(b)(a)), (option: FacetOption) => option.label)
+      )
+  const notSetShown = chosen.blank || O.exists(facet, (found) => found.held > 0)
+  const options: ReadonlyArray<FacetOption> = notSetShown
+    ? A.prepend(ordered, {
+        label: queryWords.notSet,
+        value: notSetKey,
+        count: O.getOrUndefined(O.map(facet, (found) => found.blank))
+      })
+    : ordered
   const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
   const onChange = (keys: ReadonlyArray<string>) =>
     setQuery(

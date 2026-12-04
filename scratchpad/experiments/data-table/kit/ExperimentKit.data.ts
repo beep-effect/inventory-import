@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as Cell from "../primitives/Cell.component.tsx"
+import { cellWords } from "../primitives/CellWords.data.ts"
 import { Kit } from "../table/Kit.ts"
 import { receivedDayType, unitCostType } from "./CatalogValueTypes.data.ts"
 
@@ -23,7 +24,14 @@ const numeric = {
  * @category data
  */
 export const floorKit = Kit.byDataType({
-  Boolean: { cell: Cell.Boolean, filters: ["Toggle", "Exact", "Facet", "Blank"], metrics: ["ExactDistinct"], groupings: ["Exact"] },
+  Boolean: {
+    cell: Cell.Boolean,
+    filters: ["Toggle", "Exact", "Facet", "Blank"],
+    metrics: ["ExactDistinct"],
+    groupings: ["Exact"],
+    // A yes or no reads as its cell says it, in every list and chip.
+    words: (value) => (value ? cellWords.yes : cellWords.no)
+  },
   Byte: numeric,
   Short: numeric,
   Integer: numeric,
