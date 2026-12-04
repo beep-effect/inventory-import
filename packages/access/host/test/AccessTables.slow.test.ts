@@ -75,7 +75,7 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
 layer(Database, { timeout: "60 seconds" })("access's tables on the database the migrations build", (it) => {
   it.effect(
     "looks up a session by token and the earliest membership in index order",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
       const sql = yield* SqlClient.SqlClient
       const plan = { Request: S.String, Result: S.Struct({ detail: S.String }) }
       const sessionPlan = yield* SqlSchema.findAll({

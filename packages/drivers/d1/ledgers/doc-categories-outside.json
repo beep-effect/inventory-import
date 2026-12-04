@@ -9,7 +9,6 @@
   "packages/drivers/d1/src/DrizzleColumn.rules.ts": 2,
   "packages/drivers/d1/src/DrizzleShape.rules.ts": 1,
   "packages/drivers/d1/src/StoredTable.schema.ts": 9,
-  "packages/drivers/d1/src/ViolationRules.rules.ts": 1,
   "packages/drivers/d1/src/internal/indexPart.ts": 1,
   "packages/drivers/d1/src/internal/shapeOrder.ts": 1,
   "packages/drivers/d1/src/internal/sqlText.ts": 3

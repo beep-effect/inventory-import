@@ -32,7 +32,7 @@ export interface ViolationRule {
 /**
  * The named predicates derived from each stored field, including all cases of a union row.
  *
- * @category rules
+ * @category getters
  */
 export const encodedRules = (source: {
   readonly table: string
@@ -60,7 +60,7 @@ export const encodedRules = (source: {
 /**
  * Include every union case when deriving a column's allowed values.
  *
- * @category rules
+ * @category getters
  */
 export const rowRules = (source: {
   readonly table: SQLiteTable
@@ -87,7 +87,7 @@ export const rowRules = (source: {
  * Fold the audited predicates for a column into a single named constraint. Keep the
  * individual predicate names available to the read-only violations report.
  *
- * @category rules
+ * @category getters
  */
 export const columnChecks = (predicates: ReadonlyArray<{ readonly name: string; readonly value: SQL }>) =>
   A.map(R.values(A.groupBy(predicates, ({ name }) => Str.replace(name, /_[^_]+$/, ""))), (group) => {
