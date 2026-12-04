@@ -32,6 +32,7 @@ import * as Flag from "effect/cli/Flag"
 import { example } from "../../Door.data.ts"
 import {
   ledgerBaseStep,
+  maskDeployEmails,
   nightlyFailedStep,
   referenceStep,
   releaseHeadStep,
@@ -46,6 +47,11 @@ import { prePush, preflight } from "./PrePush.task.ts"
 import { RunnerLive } from "./Runner.service.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
+
+const ciMaskDeployEmailsCommand = Command.make("mask-deploy-emails", {}, () => maskDeployEmails()).pipe(
+  Command.withDescription("Registers the emails in PREVIEW_ACCESS and SIGN_UP as masks in the Actions deploy job."),
+  example({ does: "Registers deploy allowlist emails with the Actions runner before showing a plan" })
+)
 
 /** `ci ledger-base`. */
 export const ciLedgerBaseCommand = Command.make("ledger-base", {}, () => ledgerBaseStep()).pipe(
@@ -227,6 +233,7 @@ const ciPreflightCommand = Command.make(
 /** The group's steps, which a test runs with a runner and a GitHub of its own. */
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
+  ciMaskDeployEmailsCommand,
   ciTestedMainCommand,
   ciSharedCacheCommand,
   ciRobotPinCommand,

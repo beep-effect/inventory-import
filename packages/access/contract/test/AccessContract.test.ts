@@ -214,7 +214,7 @@ describe("the session cases", () => {
     organizationId,
     organizationName: "Example Works"
   })
-  const organizations = [OrganizationChoice.make({ id: organizationId, name: "Example Works" })]
+  const organizations = [OrganizationChoice.make({ id: organizationId, memberId: O.none(), name: "Example Works" })]
   const noOrganization = NoOrganization.make({ email, organizations, features })
   const ready = Ready.make({ email, actor, organizations, features })
   const encoding = new TestSchema.Asserts(SessionState).encoding()

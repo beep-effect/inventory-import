@@ -66,14 +66,13 @@ const startedIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.f
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") run(flush)
   })
-  const path = { "page.path": window.location.pathname }
   // By the page's first segment ("/items"), so a path that names a record never labels a series.
   const page = O.match(A.get(Str.split("/")(window.location.pathname), 1), {
     onNone: () => "/",
     onSome: (segment) => `/${segment}`
   })
   yield* Meter.put(pageLoads, { "http.route": page }, 1)
-  yield* Effect.logInfo("Browser telemetry started").pipe(Effect.annotateLogs(path))
+  yield* Effect.logInfo("Browser telemetry started")
 })
 
 /**

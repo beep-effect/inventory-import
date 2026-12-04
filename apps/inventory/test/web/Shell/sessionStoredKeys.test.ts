@@ -13,12 +13,33 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
-import { answerAt, inNoOrganization, nobody, openPage, pageStart, signedInAs } from "../support/page.ts"
+import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { StoredReviewQueue } from "@inventory/catalog-web/Draft/values/StoredReviewQueue.value"
+import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
+import { DisplayName } from "@inventory/kernel/Text"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
+
+import {
+  answerAt,
+  inNoOrganization,
+  nobody,
+  openPage,
+  pageStart,
+  signedInAs,
+  signedInWithMemberships
+} from "../support/page.ts"
 import { openRoot, until } from "../support/root.ts"
 import type { SessionFiles } from "../support/session.ts"
 import { importSession } from "../support/session.ts"
@@ -203,3 +224,144 @@ describe("inventory:signed-in-changed, the storage event other tabs hear", () =>
     }, Effect.scoped)
   )
 })
+
+/** Answers the file-store operations used by sign-out, after the transaction commits. */
+const indexedFiles = (files: Record<string, File>) => ({
+  open: () => {
+    const db = {
+      close: () => undefined,
+      transaction: () => {
+        const tx = {
+          oncomplete: () => {},
+          objectStore: () => ({
+            getAllKeys: () => ({ result: R.keys(files) }),
+            delete: (key: string) => {
+              delete files[key]
+              return { result: undefined }
+            }
+          })
+        }
+        queueMicrotask(() => tx.oncomplete())
+        return tx
+      }
+    }
+    const request = { result: db, onsuccess: () => {} }
+    queueMicrotask(() => request.onsuccess())
+    return request
+  }
+})
+
+it.live(
+  "offers to stay signed in and erases only the departing account's progress when confirmed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const own = { organizationId: "org_prairie", memberId: "mem_dana" }
+    const second = { organizationId: "org_northline", memberId: "mem_dana_northline" }
+    const other = { organizationId: "org_prairie", memberId: "mem_marcus" }
+    const upload = progressKey({ ...own, screen: "upload" })
+    const otherUpload = progressKey({ ...other, screen: "upload" })
+    const files = {
+      [upload]: new File(["synthetic inventory"], "first.csv"),
+      [otherUpload]: new File(["another synthetic inventory"], "second.csv")
+    }
+    vi.stubGlobal("indexedDB", indexedFiles(files))
+    yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()))
+    const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
+    const queue = progressKey({ ...own, screen: `import:${importId}:acts:tab-one` })
+    const otherTabQueue = progressKey({ ...own, screen: `import:${importId}:acts:tab-two` })
+    const conversation = progressKey({ ...second, screen: "assistant:Items" })
+    const undo = progressKey({ ...own, screen: `import:${importId}` })
+    const waiting = progressKey({ ...own, screen: `import:${importId}:waiting:tab-one` })
+    const dismissal = progressKey({ ...own, screen: `import:${importId}:takenBack` })
+    const notices = progressKey({ ...own, screen: "notices:tab-one" })
+    const entry = ActSent.make({
+      act: QueuedReviewAct.make({
+        commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+        command: DecideRow.Command.make({
+          importId,
+          row: RowId.make("row-2"),
+          step: "one-row",
+          sawGroup: 0,
+          covered: false,
+          asItReads: false,
+          opening: 1,
+          saw: 3,
+          sawUndone: 0,
+          flags: '{"edits":{"name":"synthetic edit"},"stored":"Replace"}',
+          madeOn: 2,
+          label: "Replace"
+        })
+      })
+    })
+    const encoded = yield* S.encodeEffect(S.fromJsonString(StoredReviewQueue))(O.some([entry])).pipe(Effect.orDie)
+    const kept = {
+      [upload]: "synthetic upload",
+      [queue]: encoded,
+      [otherTabQueue]: encoded,
+      [conversation]: "synthetic prompt",
+      [undo]: "synthetic undo",
+      [waiting]: "null",
+      [dismissal]: "synthetic dismissal",
+      [notices]: "synthetic notice",
+      [otherUpload]: "another member's upload",
+      theme: "dark"
+    }
+    const page = yield* loadAs(
+      { ...pageStart(), kept },
+      signedInWithMemberships({
+        who: "Dana",
+        organization: "Prairie",
+        memberships: [
+          OrganizationChoice.make({
+            id: OrganizationId.make(second.organizationId),
+            memberId: O.some(MemberId.make(second.memberId)),
+            name: DisplayName.make("Northline")
+          })
+        ]
+      })
+    )
+    const shell = yield* Effect.promise(() => import("../../../src/web/Shell/Shell.atoms.ts"))
+    const { registry } = page
+    registry.mount(shell.signOutConfirmation)
+    registry.set(shell.signOutSaid, undefined)
+    yield* AtomRegistry.getResult(registry, shell.signOutSaid, { suspendOnWaiting: true })
+    expect(O.map(registry.get(shell.signOutConfirmation), ({ unsent }) => unsent)).toEqual(
+      O.some({ files: 1, decisions: 1 })
+    )
+    expect(page.page.left).toEqual([])
+    registry.set(shell.confirmSignOut, false)
+    yield* AtomRegistry.getResult(registry, shell.confirmSignOut, { suspendOnWaiting: true })
+    expect(registry.get(shell.signOutConfirmation)).toEqual(O.none())
+    expect(kept[queue]).toBe(encoded)
+    expect(R.keys(files)).toEqual([upload, otherUpload])
+    expect(page.page.left).toEqual([])
+    registry.set(shell.signOutSaid, undefined)
+    yield* AtomRegistry.getResult(registry, shell.signOutSaid, { suspendOnWaiting: true })
+    registry.set(shell.confirmSignOut, true)
+    yield* AtomRegistry.getResult(registry, shell.confirmSignOut, { suspendOnWaiting: true })
+    expect(page.page.left).toEqual(["/"])
+    expect(R.keys(files)).toEqual([otherUpload])
+    expect(A.filter(R.keys(kept), (key) => key === "theme" || Str.startsWith("progress:")(key))).toEqual([
+      otherUpload,
+      "theme"
+    ])
+  }, Effect.scoped)
+)
+
+it.live(
+  "opens the latest progress generation when a tab first signs in",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const t = yield* loadAs(pageStart(), nobody)
+    yield* Effect.promise(() => import("../../../src/web/Runtime/Session.runtime.ts"))
+    const { canWriteProgress } = yield* Effect.promise(
+      () => import("@inventory/review/SavedProgress/ProgressWrites.browser")
+    )
+    expect(canWriteProgress()).toBe(true)
+    t.page.kept["inventory:progress-generation"] = "synthetic-next-generation"
+    expect(canWriteProgress()).toBe(false)
+    t.registry.set(t.session.refreshSession, undefined)
+    yield* until(() => A.length(t.page.asked) === 2)
+    answerAt(t.page, 1, dana, 200)
+    yield* Effect.orDie(AtomRegistry.getResult(t.registry, t.session.session, { suspendOnWaiting: true }))
+    expect(canWriteProgress()).toBe(true)
+  }, Effect.scoped)
+)

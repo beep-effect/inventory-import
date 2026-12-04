@@ -83,7 +83,7 @@ export const HeaderIdentity = /* @__PURE__ */ Layer.effect(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, member),
           Span.under(who),
-          Effect.annotateLogs(who)
+          Span.logAnnotations(who)
         )
       })
     )

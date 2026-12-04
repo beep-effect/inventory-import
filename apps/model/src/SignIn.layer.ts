@@ -93,6 +93,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
   Layer.effect(
     BetterAuth,
     Effect.gen(function* () {
+      const context = yield* Effect.context<RuntimeContext>()
       const rules = authRules({
         baseURL: O.none(),
         secureCookies: settings.secureCookies,
@@ -100,7 +101,8 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
         mayCreateAccount: O.some(() => false),
         passwordToVerify: O.some(() => O.none()),
         backgroundTasks: O.none(),
-        rateLimit: true
+        rateLimit: true,
+        logContext: Context.pick()(context)
       })
       const auth = yield* AlchemyBetterAuth({
         ...rules,
@@ -114,7 +116,6 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       })
       // Alchemy's runtime context, which its calls name: the Worker's own when it runs, nothing in a test, where no
       // call of this construction reads it (no secondary storage is given).
-      const context = yield* Effect.context<RuntimeContext>()
       const runtime = Context.pick(RuntimeContext)(context)
       const sessionFailed = (cause: unknown) =>
         BetterAuthError.make({ operation: BetterAuthOperation.Enum.Session, cause })

@@ -68,6 +68,14 @@ const ModelRuntime = Effect.gen(function* () {
  */
 export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
   "ModelWorker",
-  bindingsFromStack({ main: import.meta.url, ...address }),
+  bindingsFromStack({
+    main: import.meta.url,
+    ...address,
+    observability: {
+      enabled: true,
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: true }
+    }
+  }),
   ModelRuntime
 ) {}
