@@ -1,5 +1,6 @@
 /**
- * The wire contract for an item edit requires a current revision and a description field, even when it is null.
+ * The wire contract for an item edit requires a current revision, a description field and an aisle label field, even
+ * when they are null.
  *
  * @packageDocumentation
  */
@@ -25,10 +26,12 @@ const withoutDescription: Omit<ItemEdit.Encoded, "description"> = {
   reorderPoint: null,
   stocking: Stocking.cases.Active.make({}),
   lotTracked: false,
-  firstReceivedOn: null
+  firstReceivedOn: null,
+  aisleLabel: null
 }
 
 const wire: ItemEdit.Encoded = { ...withoutDescription, description: null }
+const { aisleLabel: _aisleLabel, ...withoutAisleLabel } = wire
 const atLimit = Str.repeat(32_767)("x")
 const decoding = new TestSchema.Asserts(ItemEdit).decoding()
 
@@ -45,10 +48,28 @@ describe("the item edit request", () => {
     })
   )
 
+  it.effect(
+    "reads an aisle label trimmed, and null as none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue> {
+      const none = yield* decoding.decodeUnknownEffect(wire)
+      assertNone(none.aisleLabel)
+
+      const labelled = yield* decoding.decodeUnknownEffect({ ...wire, aisleLabel: "  A-12 " })
+      assertSome(labelled.aisleLabel, "A-12")
+
+      const longest = Str.repeat(40)("a")
+      const atLimitLabel = yield* decoding.decodeUnknownEffect({ ...wire, aisleLabel: longest })
+      assertSome(atLimitLabel.aisleLabel, longest)
+    })
+  )
+
   for (const [name, input, field] of [
     ["revision 0", { ...wire, revision: 0 }, "revision"],
     ["a 32,768-character description", { ...wire, description: `${atLimit}x` }, "description"],
-    ["an omitted description", withoutDescription, "description"]
+    ["an omitted description", withoutDescription, "description"],
+    ["an aisle label of only spaces", { ...wire, aisleLabel: "   " }, "aisleLabel"],
+    ["a 41-character aisle label", { ...wire, aisleLabel: Str.repeat(41)("a") }, "aisleLabel"],
+    ["an omitted aisle label", withoutAisleLabel, "aisleLabel"]
   ] as const) {
     it.effect(
       `refuses ${name} at ${field}`,

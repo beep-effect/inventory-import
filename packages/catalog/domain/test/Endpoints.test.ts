@@ -279,6 +279,8 @@ describe("an import, over the twins", () => {
         const items = yield* itemsEndpoints
         const stored = yield* items.list().pipe(as(marcus))
         const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
+        // An import writes no aisle label: only an edit does.
+        expect(crate.aisleLabel).toEqual(O.none())
         const edit = ItemEdit.make({
           revision: crate.revision,
           name: "Oak Crate, large",
@@ -290,11 +292,12 @@ describe("an import, over the twins", () => {
           reorderPoint: crate.reorderPoint,
           stocking: crate.stocking,
           lotTracked: crate.lotTracked,
-          firstReceivedOn: crate.firstReceivedOn
+          firstReceivedOn: crate.firstReceivedOn,
+          aisleLabel: O.some("A-12")
         })
         yield* refusedAs(items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(priya)), Forbidden)
         const edited = yield* items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(dana))
-        expect([edited.name, edited.revision]).toEqual(["Oak Crate, large", 2])
+        expect([edited.name, edited.revision, edited.aisleLabel]).toEqual(["Oak Crate, large", 2, O.some("A-12")])
         const same = yield* items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(dana))
         expect(same.revision).toBe(2)
         yield* refusedAs(

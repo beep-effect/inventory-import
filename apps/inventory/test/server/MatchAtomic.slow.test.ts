@@ -1252,7 +1252,8 @@ layer(App)("a match and another person's write that fall into each other", (it) 
               reorderPoint: stored.reorderPoint,
               stocking: stored.stocking,
               lotTracked: stored.lotTracked,
-              firstReceivedOn: stored.firstReceivedOn
+              firstReceivedOn: stored.firstReceivedOn,
+              aisleLabel: stored.aisleLabel
             })
           })
           .pipe(as("mem_dana"))

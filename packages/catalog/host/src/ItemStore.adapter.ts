@@ -326,6 +326,7 @@ export declare namespace EditRequest {
         readonly quantityOnHand: ItemEdit.Encoded["quantityOnHand"]
         readonly reorderPoint: ItemEdit.Encoded["reorderPoint"]
         readonly firstReceivedOn: ItemEdit.Encoded["firstReceivedOn"]
+        readonly aisleLabel: ItemEdit.Encoded["aisleLabel"]
         readonly isActive: 0 | 1
         readonly lotTracked: 0 | 1
         readonly discontinuedOn: string | null

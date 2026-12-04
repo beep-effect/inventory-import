@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
@@ -30,6 +31,7 @@ import { Problems } from "@inventory/form/values/Problems.value"
 import {
   ItemBoxes,
   activeAndDiscontinued,
+  aisleLabelTooLong,
   boxesOf,
   costUnread,
   descriptionTooLong,
@@ -155,8 +157,11 @@ describe("the item form against the recorded reader verdicts", () => {
               expect(problems.form).toEqual(O.none())
               return Effect.succeed(["problems", A.sort(R.toEntries(problems.fields), byField)])
             },
+            // Recorded before the aisle label existed: it is checked on its own below.
             onSuccess: (edited) =>
-              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(Effect.map((wire) => ["edit", wire]))
+              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(
+                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel"])])
+              )
           })
         }),
         { concurrency: 1 }
@@ -232,7 +237,8 @@ describe("a stored item's boxes against formOf", () => {
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
-          return A.sort(R.toEntries(boxes), byField)
+          // Recorded before the aisle label box existed: it is checked on its own below.
+          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel"])), byField)
         }),
         { concurrency: 1 }
       )
@@ -298,6 +304,61 @@ describe("the item form's sentences", () => {
       expect(sent.name).toBe("Steel Coil")
     })
   )
+})
+
+describe("the aisle label box", () => {
+  const read = (aisleLabel: string) => itemEditForm.read({ ...good, aisleLabel })
+
+  it.effect(
+    "sends null for an empty box, and a label typed with spaces round it without them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      expect(good.aisleLabel).toBe("")
+      for (const [typed, sent] of [
+        ["", null],
+        ["   ", null],
+        ["A-12", "A-12"],
+        ["  Back wall, bay 3 ", "Back wall, bay 3"],
+        [Str.repeat(40)("a"), Str.repeat(40)("a")]
+      ] as const) {
+        const edited = yield* Effect.fromResult(read(typed))
+        const wire = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
+        expect(wire.aisleLabel).toBe(sent)
+      }
+    })
+  )
+
+  it("refuses a label longer than 40 characters and says so on its box", () => {
+    expect(
+      Result.match(read(Str.repeat(41)("a")), { onFailure: (said) => said.fields, onSuccess: () => ({}) })
+    ).toEqual({ aisleLabel: aisleLabelTooLong })
+    expect(aisleLabelTooLong).toBe("Aisle label is longer than 40 characters. Shorten it.")
+  })
+
+  it.effect(
+    "opens empty for an item without one, on the label for one with it, and reads each back as stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      for (const [aisleLabel, opened] of [
+        [O.none(), ""],
+        [O.some("A-12"), "A-12"]
+      ] as const) {
+        const item = StoredItem.make({ ...stored, aisleLabel })
+        const boxes = yield* boxesOf(item)
+        expect(boxes.aisleLabel).toBe(opened)
+        const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
+        expect(edited.aisleLabel).toEqual(aisleLabel)
+        const back = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
+        const asStored = yield* onTheWire(ItemEdit.make({ ...item, revision }))
+        expect(back).toEqual(asStored)
+      }
+    })
+  )
+
+  it("keeps a typed label over another save, and takes the new one when it was not touched", () => {
+    expect(keepChangedBoxes({ ...good, aisleLabel: "A-12" }, good, { ...good, aisleLabel: "B-07" }).aisleLabel).toBe(
+      "A-12"
+    )
+    expect(keepChangedBoxes({ ...good }, good, { ...good, aisleLabel: "B-07" }).aisleLabel).toBe("B-07")
+  })
 })
 
 it.effect(

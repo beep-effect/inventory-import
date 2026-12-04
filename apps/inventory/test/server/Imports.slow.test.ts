@@ -272,7 +272,8 @@ layer(TypedApp)("an import of items", (it) => {
             reorderPoint: crate.reorderPoint,
             stocking: crate.stocking,
             lotTracked: crate.lotTracked,
-            firstReceivedOn: crate.firstReceivedOn
+            firstReceivedOn: crate.firstReceivedOn,
+            aisleLabel: crate.aisleLabel
           })
         })
         .pipe(marcus)

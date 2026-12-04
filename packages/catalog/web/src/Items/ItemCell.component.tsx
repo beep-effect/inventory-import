@@ -69,6 +69,26 @@ export const ItemCellQuantity = ({ row }: ItemCellQuantityProps) => (
     {wholeNumber.format(row.original.quantityOnHand)} {row.original.uom}
   </div>
 )
+/**
+ * The row an aisle label cell draws.
+ *
+ * @category models
+ */
+export type ItemCellAisleLabelProps = ItemCellRow
+/**
+ * An item's aisle label in its row, Not set when it has none; a long label ends in an ellipsis, whole on hover.
+ *
+ * @category programs
+ */
+export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
+  O.match(row.original.aisleLabel, {
+    onNone: () => <NotSet />,
+    onSome: (label) => (
+      <span className="block truncate" title={label}>
+        {label}
+      </span>
+    )
+  })
 export type ItemCellReorderPointProps = ItemCellRow
 export const ItemCellReorderPoint = ({ row }: ItemCellReorderPointProps) => (
   <div className="text-end tabular-nums">

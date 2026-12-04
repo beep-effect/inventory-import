@@ -17,6 +17,8 @@ export const widths = {
   uom: [84, O.none()],
   unitCost: [104, O.none()],
   quantityOnHand: [136, O.none()],
+  // The last of the queue to step aside: where an item stands is what a person on the floor looks for.
+  aisleLabel: [112, O.some(10)],
   reorderPoint: [116, O.some(7)],
   isActive: [76, O.some(8)],
   lotTracked: [100, O.some(5)],
@@ -43,6 +45,7 @@ export const labels: Record<ColumnId, string> = {
   uom: "UoM",
   unitCost: "Unit cost",
   quantityOnHand: "Qty on hand",
+  aisleLabel: "Aisle label",
   reorderPoint: "Reorder point",
   isActive: "Active",
   lotTracked: "Lot tracked",

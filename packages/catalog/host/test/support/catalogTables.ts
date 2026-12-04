@@ -184,7 +184,8 @@ export const catalogFixtures = {
     revision: 1,
     updatedById: null,
     updatedBy: null,
-    updatedAt: null
+    updatedAt: null,
+    aisleLabel: null
   },
   importReplaced: {
     organizationId: "org_prairie",

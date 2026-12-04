@@ -5,7 +5,10 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { nullAsNone } from "@beep/schema/Wire"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -13,6 +16,7 @@ import { personName } from "../../internal/described.ts"
 import { $I } from "../../internal/identity.ts"
 import type { Category } from "../../values/Category.value.ts"
 import { ItemId } from "../../values/ItemId.id.ts"
+import { AisleLabel } from "./AisleLabel.value.ts"
 import type { Dimensions } from "./Dimensions.value.ts"
 import { ItemFields } from "./ItemFields.value.ts"
 import type { Stocking } from "./Stocking.value.ts"
@@ -24,6 +28,12 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
   S.Struct({
     id: ItemId.annotateKey({ description: "The item's id, given when the import created it" }),
     ...ItemFields.fields,
+    // Set by an edit, never by an import: a file's row is compared without it (`fieldsOf`), and an item stored before
+    // the field existed reads none.
+    aisleLabel: AisleLabel.pipe(
+      nullAsNone({ description: "Where the item stands in the stockroom, as plain text; null for none" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     createdAt: Instant.pipe(S.annotateKey({ description: "When the import created the item" })),
     createdBy: personName("Who confirmed the import that created the item"),
     revision: S.Int.annotateKey({
@@ -34,9 +44,9 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     })
   }).pipe($I.annotate("StoredItem", { description: "An item as stored for one organization" }))
 ) {
-  /** The item's fields without its id, creation metadata, or revision. */
+  /** The item's fields without its id, aisle label, creation metadata, or revision. */
   static readonly fieldsOf = (item: StoredItem): ItemFields => {
-    const { id: _id, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
+    const { id: _id, aisleLabel: _aisle, createdAt: _at, createdBy: _by, revision: _revision, ...fields } = item
     // Checked again: a stored item's fields are `ItemFields`' own, so nothing the item held is refused here.
     return ItemFields.make(fields)
   }
@@ -59,11 +69,15 @@ export declare namespace StoredItem {
     readonly firstReceivedOn: string | null
     readonly dimensions: Dimensions.Encoded | null
     readonly vendors: ReadonlyArray<Vendor.Encoded>
+    readonly aisleLabel: string | null
     readonly createdAt: string
     readonly createdBy: string
     readonly revision: number
   }
 }
 
-/** The item itself, without what storing it added (id, who, when, revision): what a file's row is compared with. */
+/**
+ * The item itself, without what storing or editing it added (id, aisle label, who, when, revision): what a file's row
+ * is compared with.
+ */
 export const fieldsOf = StoredItem.fieldsOf

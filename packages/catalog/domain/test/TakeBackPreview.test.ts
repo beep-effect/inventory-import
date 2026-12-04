@@ -193,7 +193,8 @@ const editOnItemsPage: {
       reorderPoint: item.reorderPoint,
       stocking: item.stocking,
       lotTracked: item.lotTracked,
-      firstReceivedOn: item.firstReceivedOn
+      firstReceivedOn: item.firstReceivedOn,
+      aisleLabel: item.aisleLabel
     })
     yield* items
       .edit({ params: { id: item.id }, payload: edit })

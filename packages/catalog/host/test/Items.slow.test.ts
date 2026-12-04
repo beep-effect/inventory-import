@@ -1,5 +1,5 @@
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
@@ -459,6 +459,41 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
        AND action = 'ItemEdited'`
       expect(activity).toEqual([{ sku: "ABC-0002", name: "Steel Bracket, checked" }])
+    })
+  )
+  it.effect(
+    "stores an aisle label an edit gives, reads it back, and clears it again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
+      ItemsNeeds | SqlClient.SqlClient
+    > {
+      const items = yield* itemsEndpoints
+      const sql = yield* SqlClient.SqlClient
+      const before = yield* items.list()
+      const original = O.getOrThrow(A.findFirst(before, (item) => item.sku === "ABC-0004"))
+      // The import wrote no aisle label: the column is null and the item reads none.
+      assertNone(original.aisleLabel)
+      const params = { id: original.id }
+      const labelled = yield* items.edit({
+        params,
+        payload: ItemEdit.make({ ...original, aisleLabel: O.some("B-07") })
+      })
+      expect(labelled.revision).toBe(original.revision + 1)
+      assertSome(labelled.aisleLabel, "B-07")
+      const after = yield* items.list()
+      const reread = A.findFirst(after, (item) => item.id === original.id)
+      assertSome(
+        O.flatMap(reread, (item) => item.aisleLabel),
+        "B-07"
+      )
+      const stored = yield* sql`SELECT aisleLabel FROM item WHERE id = ${original.id}`
+      expect(stored).toEqual([{ aisleLabel: "B-07" }])
+
+      const cleared = yield* items.edit({ params, payload: ItemEdit.make({ ...labelled, aisleLabel: O.none() }) })
+      assertNone(cleared.aisleLabel)
+      const emptied = yield* sql`SELECT aisleLabel FROM item WHERE id = ${original.id}`
+      expect(emptied).toEqual([{ aisleLabel: null }])
     })
   )
   it.effect(
