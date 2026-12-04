@@ -54,6 +54,7 @@ import { SearchScope } from "./primitives/Search.atoms.ts"
 import { TableSearch } from "./primitives/TableSearch.component.tsx"
 import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
+import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -366,7 +367,8 @@ export const DataTableScreen = () => {
           </div>
         </div>
         {tab === TableTab.Enum.Todays ? (
-          <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
+          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-3 sm:-mx-9">
+            <TodaysMenus />
             <TodaysTable />
           </div>
         ) : (
