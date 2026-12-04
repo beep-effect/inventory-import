@@ -53,6 +53,7 @@ type Failure = Config.ConfigError | S.SchemaError | RebuildStopped | PlatformErr
 const runErase = Effect.fn("agents.erase")(function* (input: {
   readonly worker: O.Option<string>
   readonly session: O.Option<string>
+  readonly harness: O.Option<"ClaudeCode" | "T3Code">
   readonly fingerprint: O.Option<string>
   readonly byteLength: O.Option<number>
   readonly person: O.Option<string>
@@ -65,6 +66,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
     return yield* stop("Use --person and --machine together for a session erase.")
   if (O.isSome(input.fingerprint) !== O.isSome(input.byteLength))
     return yield* stop("A fingerprint erase requires its original UTF-8 --byte-length.")
+  if (O.isSome(input.harness) && O.isNone(input.session)) return yield* stop("Use --harness only with --session.")
   let erased: Erased
   let fingerprint: Fingerprint | undefined
   if (O.isSome(input.session)) {
@@ -75,7 +77,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
         ? yield* S.decodeEffect(EvidenceSender)({ person: input.person.value, machine: input.machine.value })
         : undefined
     erased = ErasedSession.make({
-      harness: "ClaudeCode",
+      harness: O.getOrElse(input.harness, () => "ClaudeCode"),
       sessionId: input.session.value,
       ...(sender !== undefined ? { sender } : {})
     })
@@ -185,7 +187,11 @@ export const eraseCommand = Command.make(
   "erase",
   {
     worker: optionalText({ name: "worker", description: "Shared Worker origin (default AGENT_RECORD_WORKER)" }),
-    session: optionalText({ name: "session", description: "Claude Code session identifier" }),
+    session: optionalText({ name: "session", description: "Native session identifier" }),
+    harness: Flag.ChoiceWithValue("harness", [
+      ["claude-code", "ClaudeCode"],
+      ["t3-code", "T3Code"]
+    ]).pipe(Flag.withDescription("Harness that owns the session (default claude-code)"), Flag.optional),
     person: optionalText({ name: "person", description: "Stamped GitHub login when choosing a sender" }),
     machine: optionalText({ name: "machine", description: "Stamped machine when choosing a sender" }),
     fingerprint: optionalText({ name: "fingerprint", description: "SHA-256 of the original UTF-8 secret" }),

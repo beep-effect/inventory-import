@@ -173,7 +173,7 @@ describe("a sample of each record decodes", () => {
     )
   )
 
-  it.effect("Outcome: a merge, a rework, a revert and a unit of work", () =>
+  it.effect("Outcome: one of each kind", () =>
     decodes(Outcome)([
       {
         kind: "Merge",
@@ -185,7 +185,14 @@ describe("a sample of each record decodes", () => {
       },
       { kind: "Rework", repository: "example/widgets", merge: commit, by: commit, lines: 4, at },
       { kind: "Revert", repository: "example/widgets", merge: commit, by: commit },
-      { kind: "Unit", repository: "example/widgets", unitKind: "goal", id: "widgets-fast" }
+      { kind: "Unit", repository: "example/widgets", unitKind: "goal", id: "widgets-fast" },
+      {
+        kind: "Decision",
+        repository: "example/widgets",
+        through: commit,
+        decision: "decisions/2026-12-03-example.md",
+        agreement: "Unknown"
+      }
     ])
   )
 

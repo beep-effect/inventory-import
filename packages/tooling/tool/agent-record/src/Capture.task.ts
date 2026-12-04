@@ -228,7 +228,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       segments.push(kept.segment)
       redactions.push(...kept.redactions)
       entry = O.some(LedgerEntry.make({ root: source.root, file, cursor: chunk.value.cursor, read }))
-      if (!Cursor.guards.Bytes(chunk.value.cursor)) break
+      if (Cursor.guards.Whole(chunk.value.cursor)) break
       after = O.some(chunk.value.cursor)
     }
     const captured: FileCapture = { segments, redactions, entry }
