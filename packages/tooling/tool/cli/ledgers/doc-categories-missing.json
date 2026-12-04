@@ -112,7 +112,6 @@
   "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectIdioms.errors.ts": 1,
   "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectIdioms.schema.ts": 26,
   "packages/tooling/tool/cli/src/commands/Forward/Forward.schema.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts": 6,
   "packages/tooling/tool/cli/src/commands/Hook/Hook.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/IdiomHook/IdiomHook.schema.ts": 8,

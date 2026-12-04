@@ -47,6 +47,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -1442,17 +1443,13 @@ export const clearSecretFields = (program: Node): ReadonlyArray<number> => {
     const args = nodesIn(expression["arguments"])
     if (O.contains(nameOf(called["property"]), "pipe")) {
       // A decodeTo changes the decoded side, while annotations and checks preserve it. Read stages in order.
-      return A.reduce(args, clearText(called["object"]), (clear, stage) => {
-        switch (memberOfSchema(stage)) {
-          case "Redacted":
-          case "RedactedFromValue":
-            return false
-          case "decodeTo":
-            return A.some(nodesIn(stage["arguments"]), clearText)
-          default:
-            return clear
-        }
-      })
+      return A.reduce(args, clearText(called["object"]), (clear, stage) =>
+        Match.value(memberOfSchema(stage)).pipe(
+          Match.whenOr("Redacted", "RedactedFromValue", () => false),
+          Match.when("decodeTo", () => A.some(nodesIn(stage["arguments"]), clearText)),
+          Match.orElse(() => clear)
+        )
+      )
     }
     if (
       A.contains(

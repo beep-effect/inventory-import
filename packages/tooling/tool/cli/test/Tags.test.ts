@@ -260,7 +260,7 @@ describe("laws tags", () => {
   )
 
   it.effect(
-    "refuses every comparison of a tag by hand and a switch over one, each at its line",
+    "refuses every comparison of a tag by hand, each at its line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { "packages/catalog/web/src/Step.tsx": byHand, "packages/client/test/Step.test.ts": byHand },
@@ -274,8 +274,7 @@ describe("laws tags", () => {
         `err: ${file}:6  _tag ==`,
         `err: ${file}:8  _tag !=`,
         `err: ${file}:11  _tag ===`,
-        `err: ${file}:11  _tag ===`,
-        `err: ${file}:12  switch over a _tag`
+        `err: ${file}:11  _tag ===`
       ]
       expect(A.drop(printed(report), 1)).toEqual([
         ...places("packages/catalog/web/src/Step.tsx"),
@@ -295,7 +294,6 @@ describe("laws tags", () => {
         `err: ${file}:8  _tag ===`,
         `err: ${file}:8  _tag ===`,
         `err: ${file}:10  _tag ===`,
-        `err: ${file}:12  switch over a _tag`,
         `err: ${file}:16  a _tag handed to a call`,
         `err: ${file}:17  a _tag handed to a call`,
         `err: ${file}:18  a _tag handed to a call`,
@@ -341,7 +339,7 @@ describe("laws tags", () => {
       const file = "packages/catalog/domain/src/Rules.ts"
       const report = yield* inTree({ [file]: byHand, "tags-ledger.json": json({ files: { [file]: 8 } }) }, inRepository)
       expect(report.failed).toBe(true)
-      expect(printed(report).length).toBe(9)
+      expect(printed(report).length).toBe(8)
       expect(printed(report)[1]).toBe(`err: ${file}:3  _tag ===`)
     })
   )
@@ -364,10 +362,8 @@ describe("laws tags", () => {
         `err: ${file}:8  _tag ===`,
         `err: ${file}:8  a method called on a _tag`,
         `err: ${file}:9  a _tag handed to a call`,
-        `err: ${file}:10  switch over a _tag`,
         `err: ${file}:10  a _tag handed to a call`,
         `err: ${file}:11  a _tag handed to a call`,
-        `err: ${file}:12  switch over a _tag`,
         `err: ${file}:13  a _tag handed to a call`,
         `err: ${file}:13  a _tag handed to a call`,
         `err: ${file}:14  a _tag handed to a call`,
@@ -401,7 +397,6 @@ describe("laws tags", () => {
         `err: ${file}:12  _tag ===`,
         `err: ${file}:15  _tag ===`,
         `err: ${file}:16  a _tag handed to a call`,
-        `err: ${file}:18  switch over a _tag`,
         `err: ${file}:19  a _tag handed to a call`,
         `err: ${file}:20  a method called on a _tag`
       ])

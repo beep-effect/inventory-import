@@ -1133,6 +1133,8 @@
       ],
       "outputs": []
     },
+    // Git selects the code files. The law scans even tracked files that Turbo would omit.
+    "switch:check": { "cache": false },
     // No `_tag` is told apart or built by hand in our own code and every test (`beep laws tags`), with no file
     // excepted: a count per file would let one hand-written tag be swapped for another.
     "tags:check": {

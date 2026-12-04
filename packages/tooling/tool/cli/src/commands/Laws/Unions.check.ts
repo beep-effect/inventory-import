@@ -1,7 +1,6 @@
 /**
  * A union is told apart by its own `.match`, never by hand (`docs/standards/schema-first.md`, SF-6). The law refuses,
- * in every code file git would commit under `apps/` and `packages/` that is not a test, three forms: a `switch`
- * statement (but one on a `_tag`, which `tags:check` holds), a discriminator (`kind`, `type`, `status`, `state`,
+ * in every code file git would commit under `apps/` and `packages/` that is not a test, two forms: a discriminator (`kind`, `type`, `status`, `state`,
  * `mode`, `variant`, `step`, `outcome`) compared by hand with a word, and an `S.Union` of structs that no
  * `S.toTaggedUnion` closes. Each place is 1.
  *
@@ -115,8 +114,6 @@ export declare namespace UnionsFinding {
 
 /** What each form of place is, and what to write instead. */
 const instead: (form: UnionsForm) => string = UnionsForm.match({
-  Switch: () =>
-    `a switch statement: tell the cases with the union's .match (or a LiteralKit's .match), which names each case and is checked for all of them; see ${standard}, SF-6`,
   Compare: () =>
     `a discriminator compared by hand with a word: write the union's .match, .matchOrElse, .guards.<case>(x) or .isAnyOf([...])(x), or a LiteralKit's .is.<word>(x); see ${standard}, SF-6`,
   Union: () =>
@@ -196,11 +193,8 @@ const readIn = Effect.fn("Unions.readIn")(function* (
 })
 
 /**
- * One file's places as findings, or why it was not read. A word compared by hand, or a `switch` whose every case tests
- * a word, is a place only where a schema the law reads declares the word, or one of them, in any package
- * (goals/schema-and-unions, PLAN.md, step 3: any word refused the parser's own node types, which no schema declares; the
- * words of the same package only missed a web package's words declared in its contract; the switch since
- * explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md).
+ * One file's places as findings, or why it could not be read. A comparison counts when a schema declares its word
+ * in any package, so a web package can be checked against a discriminator declared in its contract.
  */
 const placesIn = (input: {
   readonly file: string
@@ -295,7 +289,7 @@ const isNewBreak = (finding: UnionsFinding): boolean =>
  * The law on the files named, as the edit hook asks it of the one file an edit wrote (`hook shapes`): only a new break
  * of each file, never a listed file that fell, which its commit takes off the ledger, and nothing when the ledger does
  * not hold, which `laws unions` says. The words every schema declares are read only when a named file compares a word
- * by hand or switches on words, so an edit that does neither reads one file.
+ * by hand, so an edit without a comparison reads only the edited file.
  *
  * @category rules
  */
