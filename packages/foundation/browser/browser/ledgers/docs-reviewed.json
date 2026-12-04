@@ -1,7 +1,7 @@
 {
-  "base": "8e93159cc00358de489a71c5de1089f567e92f33",
+  "base": "0d781e7c2cc904266ed9e94dd2aed02e3409fb8e",
   "exports": {
-    "RootDeclaration:Type:@beep/browser/Storage.browser.BrowserStorage": "abc2a5eaad7a46691547806fcb6b0f24024a112344adfdcb8be29c085789c43b:fe129ea255e022f02216d7b52ae718ecd26d06dc773e79e184b8a90378b0f75a",
+    "RootDeclaration:Type:@beep/browser/Storage.browser.BrowserStorage": "abc2a5eaad7a46691547806fcb6b0f24024a112344adfdcb8be29c085789c43b:56f7641960c8668cdd4a9a8940cf2c4e76c5b25ba15a43234a581d8e65217a9e",
     "RootDeclaration:Value:@beep/browser/Dom.browser.byId": "46c9873ca113dcd50e2ee4732842b9cb743dd48d38668de6ef10a80363d7ebf2:7f5cd44e78ca2ee8143a263cfdc0eeba83215dc86ec664ff3a91462a13282953",
     "RootDeclaration:Value:@beep/browser/Dom.browser.closest": "0fa5208b37358404d8f9410f0b84c225884ee046aed7e10355030531b74e6e71:a60344cee9df54cdf024f5476369591bd88e6f0e78148537c664640f1a01b6fc",
     "RootDeclaration:Value:@beep/browser/Dom.browser.data": "b8f7d5273cd6066d2c54e1cb957c380dd6cb65935a0ff9d8e98e98a2c7cbf76f:8620d8516221b19a5c1183c1f09af50a0bf71c4aee5415f37ae02c27b2b86f1e",
@@ -27,6 +27,6 @@
     "RootDeclaration:Value:@beep/browser/Window.browser.browserLocks": "9b6d672d4cb4bcb810f0efe38aa11ef0cabd54e5c494ebf646b54180584c2c4a:2d9411ddde9d0447a5c0750e41711224715d30e2c0f97fd59d36f82a95c0e783",
     "RootDeclaration:Value:@beep/browser/Window.browser.browserWindow": "75d6fe48602a9d600014bdc3bf525ddb75ec9f9cfa0e36223b18b804c1c3cff9:1ea4595349caf89c0ce88a274747ad0728672a24421ff17ccafebf5de61dfd50",
     "RootDeclaration:Value:@beep/browser/Window.browser.platform": "2d50f66b2e49a14d027e6306e6c91dc7529579fd4bea32f11944eb8c03382c02:e18e764aa89260b2503b75285a7b21f38ebf48cccd2ed2174df682aa887ed7bb",
-    "RootDeclaration:Value:@beep/browser/internal/identity.$I": "9477fa34c77c82271bf5efb7bc969d59d5b51b639230315a685a2dbfb93cbadc:7b4d3261c6ccdaf4eb54b6c1c678eef023f4847d699d06218e927e7ed8b8d2b8"
+    "RootDeclaration:Value:@beep/browser/internal/identity.$I": "9477fa34c77c82271bf5efb7bc969d59d5b51b639230315a685a2dbfb93cbadc:39244fd08bc7bff85d6ece50b953aa047f513142d58ee3bf8d02e5550abfbe4d"
   }
 }

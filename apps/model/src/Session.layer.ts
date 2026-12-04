@@ -118,7 +118,7 @@ export const UsageSession = Layer.effect(
 
 /**
  * `self` run as the member the session on `headers` acts as, for the catalog's model: the same verdict and expiry as
- * `asSessionMember`, the member's ids and role as the catalog's `CurrentActor`, with no agent, since a call to the
+ * `asSessionMember`, the member's ids, name, and role as the catalog's `CurrentActor`, with no agent, since a call to the
  * model's Worker is a person's own (a tool call acting for them is decision 50, open). A call with no session, or from
  * a page opened for somebody else, is refused `NotSignedIn` with the lookup's sentence before `self` runs.
  *

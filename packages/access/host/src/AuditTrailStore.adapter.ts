@@ -89,7 +89,7 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
   AuditTrailStore,
   Effect.gen(function* () {
     const query = yield* drizzleReads
-    // Every column of the line, newest first, the newest 500.
+    // Decode stored activity separately so malformed records trigger a warning before the read fails.
     const findRecent = SqlSchema.findAll({
       Request: OrganizationId,
       Result: S.Unknown,

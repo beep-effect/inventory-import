@@ -99,6 +99,7 @@ export interface SourceReading {
 export interface FingerprintSource {
   readonly id: string
   readonly reviewCategory: boolean
+  readonly categoryMissing: boolean
   readonly alias: O.Option<string>
   readonly file: string
   readonly code: string
@@ -821,6 +822,7 @@ export const readSource = (input: {
         site.api.scope !== "Member" &&
         (site.api.category?.from === "Written" ||
           (site.api.category === null && (site.api.form === "Function" || site.api.form === "Dual"))),
+      categoryMissing: site.api.category === null,
       alias: site.alias === true ? O.some(site.api.apiName) : O.none(),
       file: context.file,
       code: A.join([site.prefix ?? "", ...A.map(site.code, codeText)], "\u0000"),

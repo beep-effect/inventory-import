@@ -97,7 +97,7 @@ const isChosen = (input: {
   O.exists(O.flatMap(input.before, emailOf), (email) => O.contains(emailOf(input.answer), email))
 /**
  * Who is signed in, and as whom they act: one request (`GET /api/v1/identity/session`, always a 200), kept all tab.
- * Asked again while the page is a member's, it goes on being asked when the answer is anybody else: the page is on its
+ * Asked again while the page is a member's, an unexpected session change shows a stale-page notice. The page stays open and offers Reload as a
  * way out (`answeredFor`).
  */
 export const session: Atom.Atom<AsyncResult.AsyncResult<SessionState, SessionFailure>> = Atom.make((get) => {

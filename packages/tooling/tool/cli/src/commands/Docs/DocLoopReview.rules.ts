@@ -24,7 +24,7 @@ import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
  * @category getters
  */
 export const reviewEvidence = (target: DocReviewTarget): DocReviewTarget =>
-  Struct.pick(target, ["id", "file", "line", "kind", "text", "code", "context"])
+  Struct.pick(target, ["id", "file", "line", "kind", "text", "code", "context", "categoryMissing"])
 
 interface Span {
   readonly start: number
@@ -97,6 +97,8 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
     const target = MutableHashMap.get(targetsById, finding.targetId)
     if (O.isNone(target)) return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
     if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
+    if (target.value.categoryOnly === true && finding.kind !== "WrongCategory")
+      return yield* refusal(`Finding "${finding.id}" is outside the target's category review.`)
     const span = yield* evidenceSpan({ finding, target: target.value })
     const prior = O.getOrElse(MutableHashMap.get(reviewed, finding.targetId), A.empty<Span>)
     if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)

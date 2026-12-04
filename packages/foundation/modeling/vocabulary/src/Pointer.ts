@@ -187,7 +187,7 @@ export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The three keys, declared to Effect's annotations
+// The four keys, declared to Effect's annotations
 // ---------------------------------------------------------------------------------------------------------------
 
 // The keys the makers above put on a schema, declared to Effect's annotations with the types the makers return:

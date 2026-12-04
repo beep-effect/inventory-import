@@ -10,10 +10,13 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 import { ts } from "ts-morph"
+
+import { DocCategory } from "@beep/doc-model/DocModel.schema"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { docGotchas, readBlock } from "./DocBlock.rules.ts"
@@ -44,6 +47,7 @@ export interface ConfirmedCommentEdit {
   readonly kind: LoopComment["kind"]
   readonly evidence: string
   readonly replacement: string
+  readonly requiresCategoryChange?: boolean
 }
 
 const lineEnding = /[\r\n\u2028\u2029]/
@@ -224,6 +228,11 @@ export const fixLoopComments = Effect.fn("Docs.fixLoopComments")(function* (inpu
     const after = spliced({ source: comment.text, stretches })
     if (!validComment({ comment, after }))
       return yield* refuse(`Replacement changes a protected warning or comment boundary at line ${target.line}`)
+    if (A.some(group, (edit) => edit.requiresCategoryChange === true)) {
+      const category = readBlock(after).tags.category
+      if (!S.is(DocCategory)(category) || category === readBlock(comment.text).tags.category)
+        return yield* refuse(`Replacement leaves the category finding unresolved at line ${target.line}`)
+    }
     replacements.push(
       Str.isEmpty(after) ? removal({ source, comment }) : { start: comment.start, end: comment.end, replacement: after }
     )

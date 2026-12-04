@@ -192,7 +192,8 @@ const referenceOf = (context: Context.Context<never>): { readonly reference?: st
  * 429, Info for the rest, `bun run beep laws reporting`), and who was refused, by the actor and organization ids the
  * identity middleware puts on every line inside a request. Interruptions are not reported.
  *
- * A refusal's line names its tag and its declared `ErrorReporter.attributes`. `Cause.pretty` can print a defect's
+ * A refusal's message uses the short tag, and `error.type` records the full error name.
+ * Refusal and defect lines include `app.storage.during` and `app.not_signed_in.cause` when their values are strings. `Cause.pretty` can print a defect's
  * message as well as its tag and stack. When constructing a defect, keep external input out of its message. Logging
  * runs as an Effect on the failing fiber's own services and drops its exit.
  *

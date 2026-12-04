@@ -69,6 +69,10 @@ For a review that belongs in a larger pull request, start at a clean commit in t
 in the current worktree, then prints the verdicts for the pull request body. The owning pull request supplies
 the checks and publication. Use the same flag when resuming an interrupted apply-only review.
 
+For a migration pass, add `--written-categories` to review the current written categories and the documented
+functions still missing one. The package ledger fingerprints the reviewed code and blocks. The command reports
+unclassified exports that first need a documentation block.
+
 ## Sub-agents
 
 The agents in `.claude/agents/` each read their own rules: a brief never restates them.

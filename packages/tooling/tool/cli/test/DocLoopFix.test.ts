@@ -61,6 +61,26 @@ describe("fixLoopComments", () => {
   )
 
   it.effect(
+    "requires a valid changed category for a confirmed category finding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const category = { ...edit, evidence: "*/", requiresCategoryChange: true }
+      const next = yield* fixLoopComments({
+        file,
+        source,
+        edits: [{ ...category, replacement: "*\n * @category programs\n */" }]
+      })
+      expect(next).toContain(" * @category programs")
+      for (const replacement of ["*\n * @category unknown\n */", "*\n */"]) {
+        const result = yield* Effect.result(fixLoopComments({ file, source, edits: [{ ...category, replacement }] }))
+        assertFailure(
+          Result.mapError(result, (error) => error.path),
+          file
+        )
+      }
+    })
+  )
+
+  it.effect(
     "removes a prose line after Unicode text but refuses hazards and string contents",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const target = "// Repeats the declaration"

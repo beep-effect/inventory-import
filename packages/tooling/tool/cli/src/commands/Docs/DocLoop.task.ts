@@ -22,12 +22,14 @@ import type { GitHub } from "../Pr/GitHub.service.ts"
 import type { SessionSources } from "../Pr/SessionSources.service.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
+import { categoryLedgerFile, categoryReviewTargets, readCategoryLedger } from "./DocLoopCategories.task.ts"
 import type { ConfirmedCommentEdit, LoopComment } from "./DocLoopFix.rules.ts"
 import { fixLoopComments, loopComments } from "./DocLoopFix.rules.ts"
 import { proposeDocFixes } from "./DocLoopFix.task.ts"
 import { checkDocLoopWrites, docLoopBase, publishDocLoop, resumeDocLoop } from "./DocLoopPublication.task.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
+import type { FingerprintSource } from "./DocSource.rules.ts"
 import { stalePackage } from "./DocStale.task.ts"
 
 const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(S.Array, S.fromJsonString)
@@ -177,7 +179,8 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
         kind: target.kind,
         text: target.text,
         evidence: finding.evidence,
-        replacement: fix.value.replacement
+        replacement: fix.value.replacement,
+        requiresCategoryChange: finding.kind === "WrongCategory"
       }
     }),
     { concurrency: 1 }
@@ -206,6 +209,7 @@ const pullRequestBody = (input: {
   readonly targets: number
   readonly verdicts: ReadonlyArray<FindingWithVerdict>
   readonly applyOnly: boolean
+  readonly missingCategoryBlocks: number
 }) => {
   const receipt = A.map(
     input.verdicts,
@@ -216,6 +220,11 @@ const pullRequestBody = (input: {
     [
       `Reviewed ${input.targets} documentation targets in \`${markdown(input.pkg)}\` and recorded their fingerprints.`,
       "The fixer applied only confirmed replacements to their source comments.",
+      ...(input.missingCategoryBlocks > 0
+        ? [
+            `${input.missingCategoryBlocks} unclassified exports still need documentation blocks before this review can judge their categories.`
+          ]
+        : []),
       "",
       "## Verification",
       "",
@@ -237,53 +246,15 @@ const pullRequestBody = (input: {
   )
 }
 
-/**
- * Runs one workstation review of a package's documentation and opens its pull request when the tree changes.
- *
- * @category programs
- */
-export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
-  readonly asked: string
-  readonly applyOnly: boolean
-}): Effect.fn.Return<
-  ReadonlyArray<string>,
-  RepoError | Config.ConfigError,
-  Repo | DocExtractor | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner | GitHub | SessionSources
-> {
-  yield* docLoopWorkstation
-  const { asked, applyOnly } = input
-  const repo = yield* Repo
-  const pkg = yield* packageFor(asked)
-  const extractor = yield* DocExtractor
-  const proseFile = `${pkg.dir}/ledgers/docs-prose-reviewed.json`
-  const codeFile = `${pkg.dir}/ledgers/docs-reviewed.json`
-  const resumed = yield* resumeDocLoop({ pkg, applyOnly })
-  if (O.isSome(resumed)) return resumed.value
-  yield* checkDocLoopWrites({ dir: pkg.dir, files: [proseFile, codeFile] })
-  const stale = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] })
-  if (stale.missing)
-    return yield* refused({
-      path: stale.output,
-      message: `Seed the package first with beep docs stale --seed --package ${pkg.name}`
-    })
-
-  const ledgerBefore = yield* repo.text(repo.join(repo.root, codeFile))
-  const prosePath = repo.join(repo.root, proseFile)
-  const existed = yield* repo.exists(prosePath)
-  const originalLedger = existed ? yield* repo.text(prosePath) : ""
-  const already = existed
-    ? yield* S.decodeEffect(proseLedger)(originalLedger).pipe(
-        Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-      )
-    : A.empty<string>()
-  const modules = yield* Effect.forEach(pkg.files, sourceReview, { concurrency: 8 })
-  const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
-  const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
-  const prose = A.flatten(proseByFile)
+const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
+  readonly pkg: DocPackage
+  readonly sources: Readonly<Record<string, SourceReview>>
+  readonly candidates: ReadonlyArray<FingerprintSource>
+}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, DocReviewTarget>, RepoError, DocExtractor> {
+  const { pkg, sources, candidates } = input
   const docsById = MutableHashMap.empty<string, DocReviewTarget>()
   const chunksById = MutableHashMap.empty<string, ReadonlyArray<string>>()
-  const reviewed: Array<string> = []
-  for (const candidate of stale.candidates) {
+  for (const candidate of candidates) {
     const module = R.get(sources, candidate.file)
     if (O.isNone(module) || O.isNone(candidate.block))
       return yield* refused({ path: candidate.file, message: "The stale export has no reviewable source block" })
@@ -304,9 +275,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
         text: comment.value.text,
         code: ""
       })
-    reviewed.push(candidate.id)
   }
-  if (A.isReadonlyArrayNonEmpty(reviewed)) {
+  if (A.isReadonlyArrayNonEmpty(candidates)) {
+    const extractor = yield* DocExtractor
     const fingerprints = yield* extractor.fingerprintSources(pkg)
     for (const record of fingerprints) {
       if (O.isNone(record.block)) continue
@@ -321,12 +292,116 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
       MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${record.file}\n${written}`, ...covered]))
     }
   }
-  const docTargets = A.map(A.fromIterable(docsById), ([id, target]) => ({
-    ...target,
-    code: A.join(O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>), "\n\n")
-  }))
-  const targets = [...docTargets, ...A.filter(prose, (target) => !A.contains(already, target.id))]
-  if (A.isReadonlyArrayEmpty(targets)) return [`${pkg.name}: no documentation findings to review.`]
+  for (const [id, target] of docsById) {
+    MutableHashMap.set(docsById, id, {
+      ...target,
+      code: A.join(O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>), "\n\n")
+    })
+  }
+  return docsById
+})
+
+const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input: {
+  readonly pkg: DocPackage
+  readonly sources: Readonly<Record<string, SourceReview>>
+  readonly docsById: MutableHashMap.MutableHashMap<string, DocReviewTarget>
+}): Effect.fn.Return<
+  { readonly targets: ReadonlyArray<DocReviewTarget>; readonly missing: number },
+  RepoError,
+  Repo | DocExtractor
+> {
+  const { pkg, sources, docsById } = input
+  const categoryTargets: Array<DocReviewTarget> = []
+  const { hashes } = yield* readCategoryLedger(categoryLedgerFile(pkg))
+  const categories = yield* categoryReviewTargets(pkg)
+  for (const { target, start, hash } of categories.rows) {
+    if (A.contains(hashes, hash)) continue
+    const staleTarget = MutableHashMap.get(docsById, target.id)
+    if (O.isSome(staleTarget)) {
+      MutableHashMap.set(docsById, target.id, {
+        ...staleTarget.value,
+        ...(target.categoryMissing === true ? { categoryMissing: true } : {}),
+        context: "Also judge the written category. A function without a written category needs one."
+      })
+      continue
+    }
+    const source = R.get(sources, target.file)
+    const comment = O.flatMap(source, ({ comments }) =>
+      A.findFirst(comments, (entry) => entry.kind === "DocBlock" && entry.start === start)
+    )
+    if (O.isNone(comment))
+      return yield* refused({ path: target.file, message: "The written category block changed before review" })
+    categoryTargets.push({ ...target, line: comment.value.line, text: comment.value.text })
+  }
+  return { targets: categoryTargets, missing: categories.missing }
+})
+
+/**
+ * Runs one workstation review of a package's documentation and opens its pull request when the tree changes.
+ *
+ * @category programs
+ */
+export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
+  readonly asked: string
+  readonly applyOnly: boolean
+  readonly writtenCategories: boolean
+}): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError | Config.ConfigError,
+  Repo | DocExtractor | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner | GitHub | SessionSources
+> {
+  yield* docLoopWorkstation
+  const { asked, applyOnly, writtenCategories } = input
+  const repo = yield* Repo
+  const pkg = yield* packageFor(asked)
+  const proseFile = `${pkg.dir}/ledgers/docs-prose-reviewed.json`
+  const codeFile = `${pkg.dir}/ledgers/docs-reviewed.json`
+  const resumed = yield* resumeDocLoop({ pkg, applyOnly, writtenCategories })
+  if (O.isSome(resumed)) return resumed.value
+  const categoryFile = categoryLedgerFile(pkg)
+  yield* checkDocLoopWrites({
+    dir: pkg.dir,
+    files: [proseFile, codeFile, ...(writtenCategories ? [categoryFile] : [])]
+  })
+  const stale = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] })
+  if (stale.missing)
+    return yield* refused({
+      path: stale.output,
+      message: `Seed the package first with beep docs stale --seed --package ${pkg.name}`
+    })
+
+  const ledgerBefore = yield* repo.text(repo.join(repo.root, codeFile))
+  const prosePath = repo.join(repo.root, proseFile)
+  const existed = yield* repo.exists(prosePath)
+  const originalLedger = existed ? yield* repo.text(prosePath) : ""
+  const already = existed
+    ? yield* S.decodeEffect(proseLedger)(originalLedger).pipe(
+        Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
+      )
+    : A.empty<string>()
+  const modules = yield* Effect.forEach(pkg.files, sourceReview, { concurrency: 8 })
+  const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
+  const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
+  const prose = A.flatten(proseByFile)
+  const docsById = yield* staleTargets({ pkg, sources, candidates: stale.candidates })
+  const categories = writtenCategories
+    ? yield* addCategoryTargets({ pkg, sources, docsById })
+    : { targets: [], missing: 0 }
+  const docTargets = A.map(A.fromIterable(docsById), ([, target]) => target)
+  const missingCategoryBlocks = categories.missing
+  const targets = [
+    ...docTargets,
+    ...categories.targets,
+    ...A.filter(prose, (target) => !A.contains(already, target.id))
+  ]
+  if (A.isReadonlyArrayEmpty(targets)) {
+    return [
+      `${pkg.name}: no documentation findings to review.`,
+      ...(missingCategoryBlocks > 0
+        ? [`${missingCategoryBlocks} unclassified exports still need documentation blocks.`]
+        : [])
+    ]
+  }
 
   const base = yield* docLoopBase({ applyOnly })
   const batches = yield* Effect.forEach(reviewBatches(targets), verdictsFor, { concurrency: 1 })
@@ -383,14 +458,21 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   return yield* publishDocLoop({
     pkg,
     applyOnly,
+    writtenCategories,
     base,
-    reviewed,
+    reviewed: A.map(stale.candidates, (candidate) => candidate.id),
     ledgerBefore,
     edits: [
       ...sourceEdits,
       ...(writeProse ? [{ file: proseFile, before: existed ? originalLedger : null, content: newLedger }] : [])
     ],
     title: `docs: review ${pkg.name}`,
-    body: pullRequestBody({ pkg: pkg.name, targets: targets.length, verdicts: A.flatten(batches), applyOnly })
+    body: pullRequestBody({
+      pkg: pkg.name,
+      targets: targets.length,
+      verdicts: A.flatten(batches),
+      applyOnly,
+      missingCategoryBlocks
+    })
   })
 })

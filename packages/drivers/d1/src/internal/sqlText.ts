@@ -227,7 +227,7 @@ const onTable = /\bON\s+\S+?\s*\(/iu
 
 /**
  * The parts of the key of a `CREATE INDEX ... ON <table> (...)` statement, each as written (its collation and order
- * included), split at the commas that are not inside a literal or a parenthesis. None when the statement has no list.
+ * included), split at the commas that are not inside a literal or a parenthesis. The result is empty when the statement has no `ON <table> (...)` list.
  *
  * @category rules
  */
