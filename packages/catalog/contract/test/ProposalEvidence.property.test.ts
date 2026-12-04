@@ -97,17 +97,18 @@ it.effect(
     expect(withoutId).not.toHaveProperty("suggestionId")
 
     const read = S.decodeEffect(Proposal)
-    expect((yield* read(withId)).reading).toEqual(
-      ProposalReading.cases.Suggested.make({ suggestionId: id, confidence: "Low" })
-    )
-    expect((yield* read(withoutId)).reading).toEqual(ProposalReading.cases.Question.make({}))
-    expect((yield* read({ ...withoutId, confidence: "High", lossless: true })).reading).toEqual(
-      ProposalReading.cases.Form.make({})
-    )
-    expect((yield* read({ ...withoutId, confidence: "Medium" })).reading).toEqual(ProposalReading.cases.Likely.make({}))
+    const suggested = yield* read(withId)
+    expect(suggested.reading).toEqual(ProposalReading.cases.Suggested.make({ suggestionId: id, confidence: "Low" }))
+    const question = yield* read(withoutId)
+    expect(question.reading).toEqual(ProposalReading.cases.Question.make({}))
+    const form = yield* read({ ...withoutId, confidence: "High", lossless: true })
+    expect(form.reading).toEqual(ProposalReading.cases.Form.make({}))
+    const likely = yield* read({ ...withoutId, confidence: "Medium" })
+    expect(likely.reading).toEqual(ProposalReading.cases.Likely.make({}))
     const legacy = { ...withId, lossless: true, alternatives: ["Pin"] }
     const decoded = yield* read(legacy)
     expect(ProposalReading.guards.Legacy(decoded.reading)).toBe(true)
-    expect(yield* S.encodeEffect(Proposal)(decoded)).toEqual(legacy)
+    const encoded = yield* S.encodeEffect(Proposal)(decoded)
+    expect(encoded).toEqual(legacy)
   })
 )
