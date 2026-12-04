@@ -29,17 +29,20 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  * The cases are told by `_tag`. A decision's commands are not in it: they act on the import, but a decision decides
  * them.
  *
- * **Example** (Tell a command's case)
+ * **Example** (Identifying the import a suggestion command addresses)
  *
  * ```ts
- * import { ImportKey } from "../../values/ImportKey.id.ts"
- * import { ImportCommand } from "./ImportCommand.union.ts"
- * import * as RecordSuggestion from "./RecordSuggestion.command.ts"
+ * import * as A from "effect/Array"
  *
- * const command: ImportCommand = RecordSuggestion.Command.make({ importId: ImportKey.make("import-1") })
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+ * import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
  *
- * ImportCommand.guards.RecordSuggestion(command) // => true
- * ImportCommand.isAnyOf(["TakeBackImport", "ReopenImport", "RemoveImport"])(command) // => false
+ * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+ * const command = RecordSuggestion.Command.make({ importId })
+ *
+ * A.some(Import.definition.commands, (candidate) => candidate.tag === command._tag) // => true
+ * Import.definition.keyOf?.(command) // => importId
  * ```
  *
  * @category models

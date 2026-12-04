@@ -43,14 +43,14 @@ export class Event extends Domain.Event(
  * **Example** (Put back the decision under)
  *
  * ```ts
- * import * as ImportKey from "../../values/ImportKey.id.ts"
- * import * as Level from "../../values/Level.value.ts"
- * import * as RowState from "../Row.state.ts"
- * import * as StepUndone from "./StepUndone.event.ts"
- * import * as Undone from "../values/Undone.value.ts"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
+ * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+ * import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+ * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
  *
  * const decided = RowState.Decided.make({
- *   importId: ImportKey.ImportKey.make("imp-1"),
+ *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",

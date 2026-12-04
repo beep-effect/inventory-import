@@ -67,8 +67,8 @@ export declare namespace Event {
  * **Example** (Count an act on a group)
  *
  * ```ts
- * import * as GroupCounted from "./GroupCounted.event.ts"
- * import * as ImportState from "../Import.state.ts"
+ * import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 40, columns: "sku=A", changes: 1 })
  * const group = GroupCounted.Event.make({

@@ -33,7 +33,7 @@ import { Patch } from "./values/Patch.value.ts"
  * times, are the same text. The order of a group's patches is not touched: a row two of them name gets them in that
  * order.
  *
- * **Example** (Checking the result)
+ * **Example** (Keeping only the last occurrence of each row)
  *
  * ```ts
  * import { rowsOf } from "@inventory/catalog-domain/Review/ReviewFold.rules"

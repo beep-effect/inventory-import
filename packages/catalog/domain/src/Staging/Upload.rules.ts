@@ -34,7 +34,7 @@ export const abandonedAfterMinutes = 60
  * How many rows a CSV probably has, from how far its text has been read: never fewer than the rows already read, and
  * exactly those rows once all the text has been read.
  *
- * **Example** (Checking the result)
+ * **Example** (Estimating row count after reading a quarter of the file)
  *
  * ```ts
  * import { rowsAbout } from "@inventory/catalog-domain/Staging/Upload.rules"
@@ -58,7 +58,7 @@ export const rowsAbout = (input: {
  * Rows the server holds: the pieces it acknowledged, each counted once however often it was sent, so a piece sent
  * again after a lost answer never counts twice.
  *
- * **Example** (Checking the result)
+ * **Example** (Counting each acknowledged chunk once)
  *
  * ```ts
  * import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"

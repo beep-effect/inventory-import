@@ -131,6 +131,8 @@ Check: `bun run beep laws doc-layout`
 type-checks the module and its `test` task runs the example. A line `// =>` after an expression states its value.
 The test compares them, and a wrong value fails `bun run test`. An example imports each Effect module whole, from
 its own path ([effect-imports.md](effect-imports.md)), and the package's own exports by their published path.
+An example that calls an unpublished helper uses a relative import from its source file, following
+[the package test import rule](imports.md#im-4-a-test-imports-its-package-by-name).
 `imports:check` holds these imports. Because the runner copies the example into a test, `try:check` and
 `throw:check` and `switch:check` also apply.
 

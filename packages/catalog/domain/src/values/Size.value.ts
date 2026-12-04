@@ -19,7 +19,7 @@ import * as S from "effect/Schema"
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as Size from "./Size.value.ts"
+ * import * as Size from "@inventory/catalog-domain/values/Size.value"
  *
  * O.isSome(Size.Size.makeOption(1)) // => true
  * O.isNone(Size.Size.makeOption(0)) // => true

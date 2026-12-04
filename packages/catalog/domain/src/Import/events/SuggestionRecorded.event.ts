@@ -45,8 +45,8 @@ export class Event extends Domain.Event(
  * **Example** (Count a suggestion)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const after = SuggestionRecorded.evolve(before)

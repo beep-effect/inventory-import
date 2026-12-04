@@ -34,7 +34,7 @@ const everyWord = (text: string): ReadonlyArray<string> => {
  * The words of a search, as the database compares them: lower case, accents taken off ("Écrou" is "ecrou"), control
  * characters read as spaces, commas and semicolons around a word dropped, each word once, at most `maxSearchWords`.
  *
- * **Example** (Checking the result)
+ * **Example** (Normalizing and deduplicating search words)
  *
  * ```ts
  * import { searchWords } from "@inventory/catalog-domain/Item/ItemSearch.rules"
@@ -50,7 +50,7 @@ export const searchWords = (text: string): ReadonlyArray<string> => A.take(every
 /**
  * How many words of a search are left out because it has more than `maxSearchWords`.
  *
- * **Example** (Checking the result)
+ * **Example** (Counting words beyond the eight-word limit)
  *
  * ```ts
  * import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
@@ -77,7 +77,7 @@ const bytes = (pattern: string): number => new TextEncoder().encode(pattern).byt
  * A word as one FTS5 string: in double quotes, a double quote inside doubled. Whatever the word holds (`*`, `^`,
  * `:`, `(`, `NEAR`, `AND`, `-`) is then text to find, never query syntax.
  *
- * **Example** (Checking the result)
+ * **Example** (Escaping an inch mark in a search phrase)
  *
  * ```ts
  * import { phrase } from "@inventory/catalog-domain/Item/ItemSearch.rules"
@@ -96,7 +96,7 @@ const literal = (text: string): string => Str.replace(/[\\%_]/g, "\\$&")(text)
 /**
  * A LIKE pattern that finds the word anywhere in a value, its own `%`, `_` and `\` escaped.
  *
- * **Example** (Checking the result)
+ * **Example** (Matching a literal percent sign)
  *
  * ```ts
  * import { contains } from "@inventory/catalog-domain/Item/ItemSearch.rules"

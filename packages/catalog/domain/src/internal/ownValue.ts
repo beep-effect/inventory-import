@@ -20,22 +20,28 @@ import { Invariant } from "@inventory/kernel/Invariant"
  *
  * `S.encodeEffect(StringList)(patterns).pipe(ownValue("ItemStore.page: the search patterns did not encode"))`
  *
- * **Example** (Name the value that failed its own schema)
+ * **Example** (Naming an invalid row in the confirm digest)
  *
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as Exit from "effect/Exit"
+ * import * as O from "effect/Option"
  * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
- * import { Invariant } from "@inventory/kernel/Invariant"
- * import { ownValue } from "./ownValue.ts"
  *
- * const encode = S.encodeEffect(S.Int)
- * const invalid = encode(1.5).pipe(ownValue("The row number must be a whole number"))
- * const defect = invalid.pipe(Effect.runSyncExit, Exit.findDefect)
+ * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+ * import { ConfirmPictureRow, digestOf } from "@inventory/catalog-domain/Confirm/ConfirmDigest.rules"
+ * import { Invariant } from "@inventory/kernel/Invariant"
+ *
+ * const row = ConfirmPictureRow.cases.Cannot.make({
+ *   row: RowId.make("invalid", { disableChecks: true }), sku: "BLT-8", name: "Bolt",
+ *   update: false, item: O.none() as O.None<never>, compared: O.none(), reasons: [], leftOutFor: O.none()
+ * }, { disableChecks: true })
+ * const failed = await Effect.runPromiseExit(digestOf([row]))
+ * const defect = Exit.findDefect(failed)
  *
  * Result.isSuccess(defect) && S.is(Invariant)(defect.success) && defect.success.message
- * // => "The row number must be a whole number"
+ * // => "Confirm.digestOf: the confirm picture could not be encoded"
  * ```
  *
  * @category combinators

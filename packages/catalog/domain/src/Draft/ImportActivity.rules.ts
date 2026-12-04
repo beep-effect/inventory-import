@@ -74,7 +74,7 @@ const md5Of = (text: string): O.Option<Uint8Array> =>
  * a name-based UUID is made). The same name gives the same key on every store; two names give two keys. Activity reads
  * every line's id as a UUID, so a line keyed by what wrote it is keyed by this.
  *
- * **Example** (Checking the result)
+ * **Example** (Deriving a stable UUID for a matching change)
  *
  * ```ts
  * import * as O from "effect/Option"

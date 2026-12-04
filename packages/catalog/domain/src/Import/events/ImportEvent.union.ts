@@ -29,17 +29,19 @@ import * as SuggestionRecorded from "./SuggestionRecorded.event.ts"
  * The cases are told by `_tag`: its own commands' events, and `ActCounted` and `GroupCounted`, which only a decision
  * records.
  *
- * **Example** (Say who acted)
+ * **Example** (Distinguishing the actor of an undo from the original author)
  *
  * ```ts
  * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
  * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
  * import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
- * import { ImportEvent } from "./ImportEvent.union.ts"
+ * import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
  * import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
  *
- * const whoActed = (e: ImportEvent): string =>
- *   ImportEvent.guards.ItemsWritten(e) ? "server" : ImportEvent.guards.ActCounted(e) ? e.actor : "by" in e ? e.by : "server"
+ * type Recorded = S.Schema.Type<(typeof Import.definition.events)[number]>
+ * const whoActed = (event: Recorded): string =>
+ *   S.is(ActCounted.Event)(event) ? event.actor : "by" in event ? event.by : "server"
  *
  * const undo = ActCounted.Event.make({
  *   change: 4,

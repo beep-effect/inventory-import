@@ -36,8 +36,8 @@ export class Event extends Domain.Event(
  * **Example** (Remove an open import)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportRemoved from "./ImportRemoved.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const after = ImportRemoved.evolve(before)

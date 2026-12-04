@@ -89,6 +89,41 @@ export const inForce = (confirm: MemConfirm): boolean => O.isNone(confirm.takeBa
 /**
  * Check a draft against both its organization and import id.
  *
+ * **Example** (Finding an import only in its own organization)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import * as Ref from "effect/Ref"
+ *
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import { CatalogMemoryRef, CatalogState, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+ * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+ * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+ * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+ * import { OrganizationId } from "@inventory/kernel/Ids"
+ *
+ * const organizationId = OrganizationId.make("org-1")
+ * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+ * const draft = Draft.make({
+ *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+ *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+ *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ * })
+ * const after = Effect.gen(function* () {
+ *   const store = yield* ImportStore
+ *   const memory = yield* CatalogMemoryRef
+ *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ *   yield* Ref.set(memory, CatalogState.make({ drafts: [entry] }))
+ *   const owned = yield* store.find(importId, organizationId)
+ *   const elsewhere = yield* store.find(importId, OrganizationId.make("org-2"))
+ *   return [O.isSome(owned), O.isSome(elsewhere)]
+ * }).pipe(Effect.provide(catalogMemory), Effect.runSync)
+ *
+ * after // => [true, false]
+ * ```
+ *
  * @category predicates
  */
 export const sameDraft: {
@@ -156,6 +191,50 @@ export const sameDraft: {
 
 /**
  * Update the draft with the matching organization and import id.
+ *
+ * **Example** (Advancing the draft revision after saving a decision)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import * as Ref from "effect/Ref"
+ *
+ * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import { CatalogMemoryRef, CatalogState, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+ * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+ * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+ * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+ * import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+ * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+ * import { Member } from "@inventory/kernel/Member"
+ *
+ * const organizationId = OrganizationId.make("org-1")
+ * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+ * const draft = Draft.make({
+ *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+ *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+ *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ * })
+ * const after = Effect.gen(function* () {
+ *   const store = yield* ImportStore
+ *   const memory = yield* CatalogMemoryRef
+ *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ *   yield* Ref.set(memory, CatalogState.make({ drafts: [entry] }))
+ *   const actor = Member.make({
+ *     id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor"
+ *   })
+ *   const delta = DecisionDelta.make({ set: { "row-2": decisionFromFlags({ kept: true }) }, clear: [] })
+ *   const read = ItemsAsRead.cases.Performed.make({ keys: [], items: [], created: [], suggestions: [] })
+ *   yield* store.decide(draft, actor, delta, read, O.none())
+ *   const stored = yield* store.find(importId, organizationId)
+ *   return O.map(stored, (draft) => draft.revision)
+ * }).pipe(Effect.provide(catalogMemory), Effect.runSync)
+ *
+ * after // => O.some(1)
+ * ```
  *
  * @category combinators
  */
@@ -240,6 +319,43 @@ export const mapDraft: {
 /**
  * Check whether the organization's import is open for review.
  *
+ * **Example** (Removing an open draft with no items in force)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import * as Ref from "effect/Ref"
+ *
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import { CatalogMemoryRef, CatalogState, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+ * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+ * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+ * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+ * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+ * import { Member } from "@inventory/kernel/Member"
+ *
+ * const organizationId = OrganizationId.make("org-1")
+ * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+ * const draft = Draft.make({
+ *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+ *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+ *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ * })
+ * const after = Effect.gen(function* () {
+ *   const store = yield* ImportStore
+ *   const memory = yield* CatalogMemoryRef
+ *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ *   yield* Ref.set(memory, CatalogState.make({ drafts: [entry] }))
+ *   const actor = Member.make({
+ *     id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor"
+ *   })
+ *   return yield* store.remove(draft, actor)
+ * }).pipe(Effect.provide(catalogMemory), Effect.runSync)
+ *
+ * after // => true
+ * ```
+ *
  * @category predicates
  */
 export const isOpen: {
@@ -318,6 +434,48 @@ type ReadNow = {
 // suggestions, as `createdRows` and the suggestion store's `list` read them.
 /**
  * Read the current matching and revision of the organization's import.
+ *
+ * **Example** (Saving a decision when its empty comparison still agrees)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import * as Ref from "effect/Ref"
+ *
+ * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import { CatalogMemoryRef, CatalogState, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+ * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+ * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+ * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+ * import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+ * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+ * import { Member } from "@inventory/kernel/Member"
+ *
+ * const organizationId = OrganizationId.make("org-1")
+ * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+ * const draft = Draft.make({
+ *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+ *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+ *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ * })
+ * const after = Effect.gen(function* () {
+ *   const store = yield* ImportStore
+ *   const memory = yield* CatalogMemoryRef
+ *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ *   yield* Ref.set(memory, CatalogState.make({ drafts: [entry] }))
+ *   const actor = Member.make({
+ *     id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor"
+ *   })
+ *   const delta = DecisionDelta.make({ set: { "row-2": decisionFromFlags({ kept: true }) }, clear: [] })
+ *   const read = ItemsAsRead.cases.Performed.make({ keys: [], items: [], created: [], suggestions: [] })
+ *   return (yield* store.decide(draft, actor, delta, read, O.none())).kind
+ * }).pipe(Effect.provide(catalogMemory), Effect.runSync)
+ *
+ * after // => "Saved"
+ * ```
  *
  * @category getters
  */

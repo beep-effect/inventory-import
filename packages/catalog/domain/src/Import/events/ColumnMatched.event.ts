@@ -47,8 +47,8 @@ export class Event extends Domain.Event(
  * **Example** (Match a column)
  *
  * ```ts
- * import * as ColumnMatched from "./ColumnMatched.event.ts"
- * import * as ImportState from "../Import.state.ts"
+ * import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const match = ColumnMatched.Event.make({ change: 1, matching: 1, columns: "sku=B", by: "member-1" })

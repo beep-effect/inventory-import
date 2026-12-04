@@ -161,14 +161,14 @@ export declare namespace Command {
  * **Example** (The row's own text, and the sender's word)
  *
  * ```ts
- * import * as ImportKey from "../../values/ImportKey.id.ts"
- * import * as Level from "../../values/Level.value.ts"
- * import * as RowState from "../../Row/Row.state.ts"
- * import * as DecideRow from "./DecideRow.command.ts"
- * import * as Undone from "../../Row/values/Undone.value.ts"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
+ * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+ * import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+ * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
  *
  * const row = RowState.Decided.make({
- *   importId: ImportKey.ImportKey.make("imp-1"),
+ *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",

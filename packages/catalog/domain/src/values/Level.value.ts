@@ -46,7 +46,7 @@ export const decision = {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as Level from "./Level.value.ts"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
  *
  * const fields = {
  *   change: 3,
@@ -139,7 +139,7 @@ export const letGo: Level = Level.make({
  * **Example** (A size that is not its text's length)
  *
  * ```ts
- * import * as Level from "./Level.value.ts"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
  *
  * const fields = {
  *   change: 3,
@@ -180,7 +180,7 @@ export const sizesAreTrue = (level: Level): boolean =>
  * **Example** (Seal a level over the rest)
  *
  * ```ts
- * import * as Level from "./Level.value.ts"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
  *
  * const kept = Level.Level.make({
  *   change: 3,

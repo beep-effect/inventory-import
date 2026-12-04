@@ -190,7 +190,7 @@ export const isAnyOf = State.isAnyOf
  * **Example** (The same text on two matchings)
  *
  * ```ts
- * import * as RowState from "./Row.state.ts"
+ * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
  *
  * RowState.onItsMatching({ flags: '{"kept":true}', madeOn: 1 }) // => '1:{"kept":true}'
  * RowState.onItsMatching({ flags: '{"kept":true}', madeOn: 2 }) // => '2:{"kept":true}'
@@ -209,14 +209,14 @@ export const onItsMatching = (decision: { readonly flags: string; readonly madeO
  * **Example** (No change, and a change)
  *
  * ```ts
- * import * as ImportKey from "../values/ImportKey.id.ts"
- * import * as Level from "../values/Level.value.ts"
- * import * as RowState from "./Row.state.ts"
- * import * as Undone from "./values/Undone.value.ts"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
+ * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+ * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
  *
  * const untouched = RowState.Untouched.make({ undone: Undone.noUndo })
  * const decided = RowState.Decided.make({
- *   importId: ImportKey.ImportKey.make("imp-1"),
+ *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -246,13 +246,13 @@ export const leavesAsItIs = (act: { readonly row: State; readonly flags: string;
  * **Example** (By the number of the change)
  *
  * ```ts
- * import * as ImportKey from "../values/ImportKey.id.ts"
- * import * as Level from "../values/Level.value.ts"
- * import * as RowState from "./Row.state.ts"
- * import * as Undone from "./values/Undone.value.ts"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
+ * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+ * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
  *
  * const row = RowState.Decided.make({
- *   importId: ImportKey.ImportKey.make("imp-1"),
+ *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -284,13 +284,13 @@ export const sawIt = (act: { readonly row: State; readonly command: { readonly s
  * **Example** (A copy of the press, and another press)
  *
  * ```ts
- * import * as ImportKey from "../values/ImportKey.id.ts"
- * import * as Level from "../values/Level.value.ts"
- * import * as RowState from "./Row.state.ts"
- * import * as Undone from "./values/Undone.value.ts"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as Level from "@inventory/catalog-domain/values/Level.value"
+ * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+ * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
  *
  * const row = RowState.Decided.make({
- *   importId: ImportKey.ImportKey.make("imp-1"),
+ *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -330,12 +330,12 @@ export const holdsThisAct = (act: {
  * **Example** (A copy of the undo, and another undo)
  *
  * ```ts
- * import * as ImportKey from "../values/ImportKey.id.ts"
- * import * as RowState from "./Row.state.ts"
- * import * as Undone from "./values/Undone.value.ts"
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+ * import * as Undone from "@inventory/catalog-domain/Row/values/Undone.value"
  *
  * const row = RowState.Undecided.make({
- *   importId: ImportKey.ImportKey.make("imp-1"),
+ *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
  *   organizationId: "org-1",
  *   undone: Undone.Undone.make({ change: 4, step: "s-3", by: "dana" })
  * })

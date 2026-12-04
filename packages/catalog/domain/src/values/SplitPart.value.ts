@@ -36,7 +36,7 @@ export declare namespace SplitPart {
 /**
  * A stored part as an Option: none for a row that is one item, else the part. The test is `SplitPart`'s.
  *
- * **Example** (Checking result 1)
+ * **Example** (Omitting the part number for an unsplit row)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -46,7 +46,7 @@ export declare namespace SplitPart {
  * // => O.none()
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Keeping the part number for a split row)
  *
  * ```ts
  * import * as O from "effect/Option"

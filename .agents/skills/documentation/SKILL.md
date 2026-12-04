@@ -140,7 +140,8 @@ export class ConfirmStillSaving extends Domain.Rejection(
 
 An example is `**Example** (Title)` over one fence. A `ts` fence is type-checked and run as a test; a `// =>` line
 after an expression is its expected value. Its imports follow `docs/standards/effect-imports.md`, and the package's
-own code comes by its published path (`@inventory/catalog-domain/Words.rules`). It holds no `try` or `throw`. Keep an
+public code comes by its published path (`@inventory/catalog-domain/Words.rules`). For an unpublished
+helper, import it relative to the source file, as IM-4 requires for package tests. It holds no `try` or `throw`. Keep an
 example only when it shows what the signature does not; a one-line call that teaches nothing is left out.
 
 The test tier runs the generated `ts` examples. An existing example that fails carries `ts broken` on the fence

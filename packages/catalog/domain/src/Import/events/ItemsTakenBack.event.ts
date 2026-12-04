@@ -64,8 +64,8 @@ export declare namespace Event {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as ImportState from "../Import.state.ts"
- * import * as ItemsTakenBack from "./ItemsTakenBack.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
  *
  * const takenBack = ImportState.TakenBack.make({
  *   organizationId: "org-1",

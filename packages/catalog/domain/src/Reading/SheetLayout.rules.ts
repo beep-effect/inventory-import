@@ -102,7 +102,7 @@ const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximum
  * A stored number as plain decimal text at the 15 significant digits Excel keeps and shows: no exponent and no
  * floating-point noise, so money can be read as cents from the digits.
  *
- * **Example** (Checking result 1)
+ * **Example** (Dropping floating-point noise from a decimal)
  *
  * ```ts
  * import { numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -111,7 +111,7 @@ const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximum
  * // => "0.3"
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Writing a large number to fifteen significant digits)
  *
  * ```ts
  * import { numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -130,7 +130,7 @@ const two = (n: number): string => Str.padStart(2, "0")(String(n))
  * A spreadsheet date as ISO 8601 text, from its stored parts, so day and month are never guessed from a display
  * format. A whole day is `2026-03-04`; with a time `2026-03-04T14:30:00`; a time alone (day 0) is `14:30:00`.
  *
- * **Example** (Checking result 1)
+ * **Example** (Writing a date with no time of day)
  *
  * ```ts
  * import { dateText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -139,7 +139,7 @@ const two = (n: number): string => Str.padStart(2, "0")(String(n))
  * // => "2026-03-04"
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Writing the time from a time-only cell)
  *
  * ```ts
  * import { dateText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -168,7 +168,7 @@ export const dateText = (parts: {
 /**
  * The spreadsheet's column letter for a zero-based index.
  *
- * **Example** (Checking result 1)
+ * **Example** (Naming the first column from index zero)
  *
  * ```ts
  * import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -177,7 +177,7 @@ export const dateText = (parts: {
  * // => "A"
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Naming a column past Z)
  *
  * ```ts
  * import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -203,7 +203,7 @@ const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
 /**
  * Row numbers as words for a message, at most three of them named, so a long list stays one readable sentence.
  *
- * **Example** (Checking result 1)
+ * **Example** (Naming one row)
  *
  * ```ts
  * import { describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -212,7 +212,7 @@ const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
  * // => "row 9"
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Joining two row numbers with and)
  *
  * ```ts
  * import { describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
@@ -221,7 +221,7 @@ const totalWord = /^\s*(grand\s+|sub-?)?totals?\b/i
  * // => "rows 9 and 12"
  * ```
  *
- * **Example** (Checking result 3)
+ * **Example** (Naming the first three rows and counting the rest)
  *
  * ```ts
  * import { describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"

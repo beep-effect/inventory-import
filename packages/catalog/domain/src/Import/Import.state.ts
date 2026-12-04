@@ -112,7 +112,7 @@ declare namespace Staged {
  * **Example** (Start an import with no file)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const initial = ImportState.Unstaged.make({})
  *
@@ -148,7 +148,7 @@ export declare namespace Unstaged {
  * **Example** (Stage an import with its counts at zero)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const staged = ImportState.Open.make({ organizationId: "org-1", rows: 120, columns: "sku=A;name=B" })
  *
@@ -291,7 +291,7 @@ export declare namespace TakenBack {
  * **Example** (Remove an import, keeping its organization)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const removed = ImportState.Removed.make({ organizationId: "org-1" })
  *
@@ -332,7 +332,7 @@ export declare namespace Removed {
  * **Example** (Say where an import is)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const summary = ImportState.State.match({
  *   Unstaged: () => "no file",
@@ -372,7 +372,7 @@ export declare namespace State {
  * **Example** (Tell a state's case)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const s: ImportState.State = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *
@@ -437,7 +437,7 @@ export declare namespace Status {
  * **Example** (A confirm stands until it is taken back)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *
@@ -463,7 +463,7 @@ export const confirmStands = (s: State): boolean =>
  * **Example** (A group is in force once one is counted)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *
@@ -489,7 +489,7 @@ export const hasGroupInForce = (s: State): boolean =>
  * **Example** (A take-back's items are being walked until its walk is recorded)
  *
  * ```ts
- * import * as ImportState from "./Import.state.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  *

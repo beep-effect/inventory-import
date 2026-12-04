@@ -194,7 +194,7 @@ export const filledAt: {
 /**
  * Whether a cell says only that its row adds the file up: "Total", "Totals", "Grand total", with a colon or not.
  *
- * **Example** (Checking the result)
+ * **Example** (Recognizing a grand total with spaces and punctuation)
  *
  * ```ts
  * import * as O from "effect/Option"
@@ -302,7 +302,7 @@ export const isBooleanField = S.is(Field.pick(["isActive", "lotTracked"]))
  * The value a cell holds without the spaces round it: what a check of the value reads, what its message quotes, and
  * what a trim proposes. The cell itself keeps its spaces until the person takes the proposal.
  *
- * **Example** (Checking the result)
+ * **Example** (Trimming spaces around a SKU)
  *
  * ```ts
  * import { cellValue } from "@inventory/catalog-domain/Review/CellRules.rules"
@@ -318,7 +318,7 @@ export const cellValue = (text: string): string => Str.trim(text)
 /**
  * Whether a value has spaces round it: a SKU or a name with them is the same value written another way.
  *
- * **Example** (Checking the result)
+ * **Example** (Detecting a leading space on a SKU)
  *
  * ```ts
  * import { hasSpacesRound } from "@inventory/catalog-domain/Review/CellRules.rules"
@@ -335,7 +335,7 @@ export const hasSpacesRound = (text: string): boolean => text !== Str.trim(text)
  * A SKU or a unit in capitals, the form the list and the pattern hold: what a cell in other capitals is compared as,
  * and what is proposed for it.
  *
- * **Example** (Checking the result)
+ * **Example** (Capitalizing a SKU)
  *
  * ```ts
  * import { inCapitals } from "@inventory/catalog-domain/Review/CellRules.rules"
@@ -352,7 +352,7 @@ export const inCapitals = (text: string): string => Str.toUpperCase(text)
  * The words of a name or a description, in lower case: how two cells are told to say the same thing, whatever their
  * capitals and punctuation.
  *
- * **Example** (Checking the result)
+ * **Example** (Splitting a description into lowercase search words)
  *
  * ```ts
  * import { wordsIn } from "@inventory/catalog-domain/Review/CellRules.rules"
@@ -370,7 +370,7 @@ export const wordsIn = (text: string): ReadonlyArray<string> =>
  * A name read from a description by rule: its words before " for ", a comma or a full stop, each starting with a
  * capital. None when that leaves nothing or more than a name holds.
  *
- * **Example** (Checking the result)
+ * **Example** (Taking a short item name from a description)
  *
  * ```ts
  * import * as O from "effect/Option"

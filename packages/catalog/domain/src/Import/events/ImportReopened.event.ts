@@ -38,9 +38,9 @@ export class Event extends Domain.Event(
  * **Example** (Reopen a confirmed import)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportConfirmed from "./ImportConfirmed.event.ts"
- * import * as ImportReopened from "./ImportReopened.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+ * import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
  *
  * const open = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "sku=A", suggestions: 3 })
  * const confirmed = ImportConfirmed.evolve(

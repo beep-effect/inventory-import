@@ -90,6 +90,33 @@ const ruleKind = (field: Field): ProblemKindId =>
  * likely reading to accept or reject; low, a question with the other reading in `alternatives` and nothing
  * preselected, unless the column's own rows settle it, and then the whole column is one medium proposal.
  *
+ * **Example** (Offer the canonical spelling of a unit)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ *
+ * import * as English from "@beep/locale/English"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const table = StagedTable.make({
+ *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+ *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+ * })
+ * const after = review({
+ *   table, formatters: English.formatters, choices: [], decisions: {},
+ *   storedItems: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
+ * })
+ *
+ * const unit = A.findFirst(after.rows[0]?.proposals ?? [], (proposal) => proposal.field === "uom")
+ * O.map(unit, (proposal) => proposal.to) // => O.some("BX")
+ * ```
+ *
  * @category getters
  */
 export const proposeFor: {

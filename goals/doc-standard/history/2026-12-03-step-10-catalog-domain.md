@@ -16,6 +16,9 @@ the documented calls. Their assertions include the column displaced by a match, 
 when undoing a group, and the operator and encoded value of a boolean filter.
 
 The package model covers 291 modules and 1,511 records. Its seven documentation tasks each reported zero findings.
-The example runner generated 381 runnable cases with zero type-check-only and zero broken fences. The comment
+The example runner generated 391 runnable cases with zero type-check-only and zero broken fences. The comment
 checks cover the package's tests as well as its source. Five dated decision pointers now match their existing files'
 `governs` entries. The pointer law accepts their full file stem as well as the short form used elsewhere.
+
+Public modules use published paths. Eleven unpublished duals use relative imports in their overload examples
+under IM-4. Both forms call the helper directly.

@@ -15,7 +15,7 @@ import type { Cell } from "./values/Cell.value.ts"
  * structured-clone values (an Option would lose its prototype there), so a cell keeps `shown` as a key left out, and
  * code that reads the cell takes it as an Option here.
  *
- * **Example** (Checking the result)
+ * **Example** (Keeping the leading zeros shown in a numeric cell)
  *
  * ```ts
  * import * as O from "effect/Option"

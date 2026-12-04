@@ -52,7 +52,7 @@ export const formerMember = "A former member"
 /**
  * The reason of a row whose replace was refused because the stored item changed after the confirm.
  *
- * **Example** (Checking the result)
+ * **Example** (Naming an item changed after confirmation)
  *
  * ```ts
  * import { changedAfterConfirm } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
@@ -322,7 +322,7 @@ export const importedLine = (input: {
  * The reason a row whose item a take-back kept carries: its SKU, and that the item had changed since, in the words of
  * today's take-back line ("kept 1 that had changed since"). Its outcome stays what the confirm wrote, as today.
  *
- * **Example** (Checking the result)
+ * **Example** (Explaining why take-back kept a changed item)
  *
  * ```ts
  * import { keptChangedSince } from "@inventory/catalog-domain/Draft/ImportBatches.rules"

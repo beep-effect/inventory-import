@@ -53,6 +53,33 @@ const isName: (text: string) => boolean = S.is(ItemFields.fields.name)
 /**
  * What is wrong with one value of a row, with no proposal attached yet. None when it reads as an item stores it.
  *
+ * **Example** (Flag a required SKU with no matched column)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ *
+ * import * as English from "@beep/locale/English"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+ * import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+ * import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+ * import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+ *
+ * const table = StagedTable.make({
+ *   fileName: "bolts.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, notes: [],
+ *   columns: [StagedColumn.make({ index: 0, letter: "A", label: "uom" })],
+ *   rows: [StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "bx", shown: O.none() })] })]
+ * })
+ * const after = review({
+ *   table, formatters: English.formatters, choices: [], decisions: {},
+ *   storedItems: [], createdIds: [], suggestions: [], itemsOf: itemsOfRow
+ * })
+ *
+ * const reasons = after.rows[0]?.reasons ?? []
+ * A.some(reasons, (reason) => reason._tag === "NoColumn" && reason.field === "sku") // => true
+ * ```
+ *
  * @category getters
  */
 export const fault: {

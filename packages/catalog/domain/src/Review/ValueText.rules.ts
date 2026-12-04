@@ -26,7 +26,7 @@ const amountParts = S.decodeUnknownOption(AmountParts)
  * A unit cost as money, from its digits and never through a float: at least two decimals, at most the four an item
  * may have. Text that is not a plain amount stays as it is.
  *
- * **Example** (Checking result 1)
+ * **Example** (Padding a unit cost to two decimal places)
  *
  * ```ts
  * import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -35,7 +35,7 @@ const amountParts = S.decodeUnknownOption(AmountParts)
  * // => "$4.50"
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Keeping fractional cents in a unit cost)
  *
  * ```ts
  * import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -44,7 +44,7 @@ const amountParts = S.decodeUnknownOption(AmountParts)
  * // => "$1,234.0125"
  * ```
  *
- * **Example** (Checking result 3)
+ * **Example** (Keeping a cost marked TBD)
  *
  * ```ts
  * import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -73,7 +73,7 @@ export const costText = (text: string): string => {
  * A whole-number count with thousands separators, as the Items table shows a quantity. Text that is not a plain whole
  * number stays as it is, so the person sees what is wrong with it.
  *
- * **Example** (Checking result 1)
+ * **Example** (Adding a thousands separator to a count)
  *
  * ```ts
  * import { countText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -82,7 +82,7 @@ export const costText = (text: string): string => {
  * // => "3,911"
  * ```
  *
- * **Example** (Checking result 2)
+ * **Example** (Keeping a fractional count)
  *
  * ```ts
  * import { countText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -104,7 +104,7 @@ export const countText = (text: string): string => {
  * A sum of money to the cent, rounded half up from its digits and never through a float: a stock value, which is a
  * total and not a price. Text that is not a plain amount stays as it is.
  *
- * **Example** (Checking the result)
+ * **Example** (Rounding a currency total to cents)
  *
  * ```ts
  * import { totalText } from "@inventory/catalog-domain/Review/ValueText.rules"

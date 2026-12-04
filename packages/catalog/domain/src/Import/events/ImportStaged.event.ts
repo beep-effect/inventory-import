@@ -47,8 +47,8 @@ export class Event extends Domain.Event(
  * **Example** (Stage a file)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportStaged from "./ImportStaged.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
  *
  * const staged = ImportStaged.Event.make({ organizationId: "org-1", fileName: "items.csv", rows: 120, columns: "sku=A", by: "member-1" })
  * const after = ImportStaged.evolve(ImportState.Unstaged.make({}), staged)

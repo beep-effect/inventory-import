@@ -84,15 +84,15 @@ export declare namespace Event {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as RowKey from "../../values/RowKey.id.ts"
- * import * as ActCounted from "./ActCounted.event.ts"
- * import * as ImportState from "../Import.state.ts"
+ * import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+ * import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
  *
  * const before = ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" })
  * const act = ActCounted.Event.make({
  *   change: 1,
  *   step: "press-1",
- *   row: RowKey.RowKey.make("row-1"),
+ *   row: RowId.make("row-1"),
  *   label: "Skip row",
  *   holds: O.some(1),
  *   by: "member-1",

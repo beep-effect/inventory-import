@@ -60,9 +60,9 @@ export class Event extends Domain.Event(
  * **Example** (Take back a confirmed import)
  *
  * ```ts
- * import * as ImportState from "../Import.state.ts"
- * import * as ImportConfirmed from "./ImportConfirmed.event.ts"
- * import * as ImportTakenBack from "./ImportTakenBack.event.ts"
+ * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+ * import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+ * import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
  *
  * const confirmed = ImportConfirmed.evolve(
  *   ImportState.Open.make({ organizationId: "org-1", rows: 3, columns: "sku=A" }),
