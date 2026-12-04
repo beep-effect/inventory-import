@@ -67,6 +67,7 @@ const row = (fields: Partial<RowInput> & { readonly step: string }): RowInput =>
   asItReads: false,
   flags: leaveOut,
   label: fields.step,
+  notice: "",
   ...fields
 })
 
@@ -350,7 +351,8 @@ describe("MySteps on the memory host", () => {
           patch: '[{"kind":"leaveOut"}]',
           rows: '[["row-1","row-2"]]',
           count: 2,
-          label: "Group"
+          label: "Group",
+          notice: ""
         }
         yield* synced(a.DecideGroup(group))
         const page = yield* a.MySteps({ importId })

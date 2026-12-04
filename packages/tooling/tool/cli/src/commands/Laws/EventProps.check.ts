@@ -24,12 +24,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { EventPropKind, readEventProps } from "./internal/eventPropsCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
@@ -46,8 +45,6 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/EventProps.rules")
 
 /** The ledger's file, from the root. */
 export const eventPropsLedger = ledgerShard("event-props")
@@ -95,7 +92,7 @@ export const EventPropsFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("EventPropsFinding", {
+  $I.annotate("EventPropsFinding", {
     description: "Every prop named on<X> is a function, or a refusal and each one that is not"
   })
 )

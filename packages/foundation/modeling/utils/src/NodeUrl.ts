@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/NodeUrl.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/NodeUrl.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Node URL helpers wrapped in `Effect`.
  *
@@ -10,26 +10,25 @@
  * @packageDocumentation
  * @since 0.0.0
  */
-import { defect } from "@beep/identity/Defect";
-import { $UtilsId } from "@beep/identity/packages";
+import { defect } from "@beep/utils/Defect";
+import { $I } from "./internal/identity.ts";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as O from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as S from "effect/Schema";
 
-const $I = $UtilsId.create("NodeUrl");
 
 class NodeUrlUnavailableError extends S.TaggedError<NodeUrlUnavailableError, { readonly brand: unique symbol }>(
-  $I`NodeUrlUnavailableError`
+  $I.id("NodeUrlUnavailableError")
 )(
   "NodeUrlUnavailableError",
   {
     module: S.tag("node:url"),
   },
-  $I.annoteError<NodeUrlUnavailableError>("NodeUrlUnavailableError", {
+  {
     description: "A URL conversion helper was called in a runtime without node:url.",
-  })
+  }
 ) {}
 
 /**

@@ -14,6 +14,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets. */
 export const sessionCookieScheme = "sessionCookie"
 
@@ -61,7 +63,7 @@ class Operation extends S.Opaque<Operation, { readonly brand: unique symbol }>()
       S.annotateKey({ description: "Request body, when the operation accepts one" }),
       S.OptionFromOptionalKey
     )
-  }).annotate({ description: "The read view of a generated OpenAPI operation" })
+  }).pipe($I.annotate("Operation", { description: "The read view of a generated OpenAPI operation" }))
 ) {}
 
 /** The response reference used to recognize the cross-site refusal; inline schemas carry no reference. */
@@ -75,7 +77,7 @@ class ResponseReference extends S.Opaque<ResponseReference, { readonly brand: un
         }).pipe(S.annotateKey({ description: "Response schema" }), S.OptionFromOptionalKey)
       })
     ).pipe(S.annotateKey({ description: "Response media types" }), S.OptionFromOptionalKey)
-  }).annotate({ description: "Reference fields of an OpenAPI response" })
+  }).pipe($I.annotate("ResponseReference", { description: "Reference fields of an OpenAPI response" }))
 ) {}
 
 /** Every operation of the document, decoded where read, beside its original mutable write target. */
@@ -116,14 +118,6 @@ const renameRefs: {
   for (const value of R.values(node)) renameRefs(value, renamed)
 })
 
-/**
- * Component names a reader and a generated client can use. Effect names the wire side of a `Schema.Class` or a
- * `Schema.TaggedError` with `Encoded` appended (`MemberEncoded`), names a schema with an identity identifier by its
- * whole path (`_beep_inventory_kernel_AccessError_Forbidden`, from `@inventory/kernel`), and emits a second copy
- * (`RowDecision_1`) of a named schema it meets through two routes. Here a schema takes its own name (the last part of
- * the path) when that name is free, and a numbered copy that is identical to the original is folded into it. A copy
- * that differs keeps its number.
- */
 /** A part of the document as JSON writes it, told apart by its structure, not by Effect's opaque `Schema.Json`. */
 const DocumentPart = S.suspend((): S.Codec<S.Json> =>
   S.Union([S.Null, S.Boolean, S.Finite, S.String, S.Array(DocumentPart), S.Record(S.String, DocumentPart)])
@@ -151,27 +145,31 @@ const nameGroup: {
   O.flatMap(O.fromNullOr(pattern.exec(name)), (match) => A.get(match, 1))
 )
 
+/** The component's declaration name, outside Effect's package and encoded-side spelling. */
+const shortComponentName = (name: string): string => {
+  const unsuffixed = O.getOrElse(nameGroup(name, /^(.+)Encoded$/), () => name)
+  return O.getOrElse(
+    nameGroup(unsuffixed, /^(?:_[a-z0-9-][a-z0-9._-]*_)?[a-z0-9-][a-z0-9._-]*_([A-Z][A-Za-z0-9]*)$/),
+    () => unsuffixed
+  )
+}
+
 /** One pass of naming: true when a component was renamed or folded, so another pass may find more. */
 const nameOnce = (spec: Json): boolean => {
   const schemas = objectAt(objectAt(spec, "components"), "schemas")
   const renamed: Record<string, string> = {}
   const occupied = { ...schemas }
   for (const name of R.keys(schemas)) {
-    const original = O.filter(
-      nameGroup(name, /^(.+)_\d+$/),
-      (original) => R.has(schemas, original) && sameShape(schemas[name], schemas[original])
+    const sameAs = (candidate: string): boolean =>
+      R.has(schemas, candidate) && sameShape(schemas[name], schemas[candidate])
+    const original = O.flatMap(nameGroup(name, /^(.+)_\d+$/), (base) =>
+      O.liftPredicate(R.has(schemas, base) ? base : shortComponentName(base), sameAs)
     )
     if (O.isSome(original)) {
       renamed[name] = original.value
       continue
     }
-    const unsuffixed = O.match(nameGroup(name, /^(.+)Encoded$/), { onNone: () => name, onSome: identity })
-    const plain = O.getOrElse(
-      O.orElse(nameGroup(unsuffixed, /^_beep_(?:[A-Za-z0-9]+_)+([A-Za-z0-9]+)$/), () =>
-        nameGroup(unsuffixed, /^(?:_[a-z0-9-][a-z0-9._-]*_)?[a-z0-9-][a-z0-9._-]*_([A-Z][A-Za-z0-9]*)$/)
-      ),
-      () => unsuffixed
-    )
+    const plain = shortComponentName(name)
     // Its own name when that is free, or when what holds it is the very same shape.
     if (plain !== name && (!R.has(occupied, plain) || sameShape(schemas[name], occupied[plain]))) {
       occupied[plain] = schemas[name]
@@ -188,8 +186,11 @@ const nameOnce = (spec: Json): boolean => {
   return !R.isEmptyRecord(renamed)
 }
 
-// A copy that points at another copy is identical to its original only once that one has been folded, so the
-// naming is repeated until a pass changes nothing (a few passes: one per level of nesting).
+/**
+ * Publish short component names and fold matching copies. Effect names the wire side of a class with
+ * `Encoded`, qualifies package names, and appends a number to copies. A copy can match its original after
+ * a pass shortens their references, so repeat the pass until nothing changes.
+ */
 const nameComponents = (spec: Json): void => {
   let passes = 0
   while (passes < 12 && nameOnce(spec)) passes += 1

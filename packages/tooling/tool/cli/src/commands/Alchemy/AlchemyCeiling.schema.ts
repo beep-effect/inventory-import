@@ -7,10 +7,9 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Alchemy/AlchemyCeiling.schema")
+import { $I } from "../../internal/identity.ts"
 
 const text = (description: string) => S.String.pipe(S.annotateKey({ description }))
 
@@ -20,7 +19,7 @@ const text = (description: string) => S.String.pipe(S.annotateKey({ description 
  *
  * @category schemas
  */
-export class AlchemyBlock extends S.Class<AlchemyBlock, { readonly brand: unique symbol }>($I`AlchemyBlock`)(
+export class AlchemyBlock extends S.Class<AlchemyBlock, { readonly brand: unique symbol }>($I.id("AlchemyBlock"))(
   {
     module: text("The specifier imported, `@alchemy.run/domain/Story` or `alchemy`"),
     path: S.Array(S.String).pipe(
@@ -28,7 +27,7 @@ export class AlchemyBlock extends S.Class<AlchemyBlock, { readonly brand: unique
     ),
     files: S.Array(S.String).pipe(S.annotateKey({ description: "The files that import it, from the root" }))
   },
-  $I.annote("AlchemyBlock", { description: "One block of Alchemy the code imports" })
+  { description: "One block of Alchemy the code imports" }
 ) {}
 
 /** `AlchemyBlock` as it is written. */
@@ -45,12 +44,12 @@ export declare namespace AlchemyBlock {
  *
  * @category schemas
  */
-export class NpmDist extends S.Class<NpmDist, { readonly brand: unique symbol }>($I`NpmDist`)(
+export class NpmDist extends S.Class<NpmDist, { readonly brand: unique symbol }>($I.id("NpmDist"))(
   {
     tarball: text("The address of the version's tarball"),
     integrity: text("The tarball's hash, `sha512-` and its base64")
   },
-  $I.annote("NpmDist", { description: "Where npm serves one version's tarball, and its hash" })
+  { description: "Where npm serves one version's tarball, and its hash" }
 ) {}
 
 /** `NpmDist` as it is written. */
@@ -66,9 +65,9 @@ export declare namespace NpmDist {
  *
  * @category schemas
  */
-export class NpmVersion extends S.Class<NpmVersion, { readonly brand: unique symbol }>($I`NpmVersion`)(
+export class NpmVersion extends S.Class<NpmVersion, { readonly brand: unique symbol }>($I.id("NpmVersion"))(
   { dist: NpmDist.pipe(S.annotateKey({ description: "Its tarball" })) },
-  $I.annote("NpmVersion", { description: "One version of a package, as npm lists it" })
+  { description: "One version of a package, as npm lists it" }
 ) {}
 
 /** `NpmVersion` as it is written. */
@@ -84,7 +83,7 @@ export declare namespace NpmVersion {
  *
  * @category schemas
  */
-export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique symbol }>($I`NpmPackument`)(
+export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique symbol }>($I.id("NpmPackument"))(
   {
     "dist-tags": S.Record(S.String, S.String).pipe(
       S.annotateKey({ description: "Each tag and the version it names; `latest` is the newest release" })
@@ -95,7 +94,7 @@ export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique
       S.optionalKey
     )
   },
-  $I.annote("NpmPackument", { description: "A package as npm's registry lists it" })
+  { description: "A package as npm's registry lists it" }
 ) {}
 
 /** `NpmPackument` as it is written. */
@@ -112,13 +111,13 @@ export declare namespace NpmPackument {
  *
  * @category schemas
  */
-export class AlchemyRelease extends S.Class<AlchemyRelease, { readonly brand: unique symbol }>($I`AlchemyRelease`)(
+export class AlchemyRelease extends S.Class<AlchemyRelease, { readonly brand: unique symbol }>($I.id("AlchemyRelease"))(
   {
     name: text("The package's name"),
     version: text("The version read"),
     from: text("Where it was read: npm's address, or the file kept")
   },
-  $I.annote("AlchemyRelease", { description: "One release of an Alchemy package the code's blocks are read against" })
+  { description: "One release of an Alchemy package the code's blocks are read against" }
 ) {}
 
 /** `AlchemyRelease` as it is written. */
@@ -136,7 +135,7 @@ export declare namespace AlchemyRelease {
  * @category schemas
  */
 export const BlockMissing = LiteralKit(["NoModule", "NoName"]).pipe(
-  $I.annoteSchema("BlockMissing", { description: "Why a release does not hold a block the code imports" })
+  $I.annotate("BlockMissing", { description: "Why a release does not hold a block the code imports" })
 )
 
 /** The decoded value of `BlockMissing`. */
@@ -152,13 +151,13 @@ export declare namespace BlockMissing {
  *
  * @category schemas
  */
-export class CeilingGap extends S.Class<CeilingGap, { readonly brand: unique symbol }>($I`CeilingGap`)(
+export class CeilingGap extends S.Class<CeilingGap, { readonly brand: unique symbol }>($I.id("CeilingGap"))(
   {
     block: AlchemyBlock.pipe(S.annotateKey({ description: "The block the code imports" })),
     missing: BlockMissing.pipe(S.annotateKey({ description: "Why the release does not hold it" })),
     at: text("The module, or the name, the release has not")
   },
-  $I.annote("CeilingGap", { description: "One block of Alchemy a release does not hold" })
+  { description: "One block of Alchemy a release does not hold" }
 ) {}
 
 /** `CeilingGap` as it is written. */

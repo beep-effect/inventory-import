@@ -41,7 +41,6 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -51,11 +50,10 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
 import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/OntologyTerms.rules")
 
 /** The one file that holds the vocabulary's value, and the one folder that may import it. */
 export const vocabularyModule = "packages/kernel/src/Terms.vocab.ts"
@@ -115,7 +113,9 @@ const EntryKind = LiteralKit(["record", "scheme", "collection", "noTerm"])
 
 /** One entry of the enrolment list, as far as this law reads it. */
 class Enrolled extends S.Opaque<Enrolled, { readonly brand: unique symbol }>()(
-  S.Struct({ file: S.String, export: S.String, as: S.String })
+  S.Struct({ file: S.String, export: S.String, as: S.String }).pipe(
+    $I.annotate("Enrolled", { description: "One entry of the enrolment list, as far as this law reads it." })
+  )
 ) {}
 const EnrolmentList = S.Array(Enrolled)
 type EnrolmentList = typeof EnrolmentList.Type
@@ -138,7 +138,7 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
         paths: S.OptionFromOptionalKey(S.Record(S.String, S.Array(S.String)))
       })
     )
-  }).pipe($I.annoteSchema("TsConfig", { description: "The aliases and parent files of a TypeScript configuration" }))
+  }).pipe($I.annotate("TsConfig", { description: "The aliases and parent files of a TypeScript configuration" }))
 ) {}
 
 /**
@@ -147,7 +147,7 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
  * @category schemas
  */
 export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
-  $I.annoteSchema("OntologyRule", { description: "A rule of report 14 section 6.7" })
+  $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" })
 )
 
 /**
@@ -196,7 +196,7 @@ export const OntologyTermsFinding = S.TaggedUnion({
     why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
   }
 }).pipe(
-  $I.annoteSchema("OntologyTermsFinding", {
+  $I.annotate("OntologyTermsFinding", {
     description: "The marks and the vocabulary are used as the thread's design says, or each place they are not"
   })
 )
@@ -343,7 +343,7 @@ class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol 
     name: S.OptionFromOptionalKey(S.String.pipe(S.annotateKey({ description: "The workspace package name" }))),
     exports: targetMap((value) => (P.isString(value) ? { ".": [value] } : asMap(value))),
     imports: targetMap(asMap)
-  }).pipe($I.annoteSchema("PackageJson", { description: "The runtime target maps of a package manifest" }))
+  }).pipe($I.annotate("OntologyPackageJson", { description: "The runtime target maps of a package manifest" }))
 ) {}
 
 /** The files a path may name: itself, with a TypeScript ending, with `.js` read as `.ts`, or its `index`. */

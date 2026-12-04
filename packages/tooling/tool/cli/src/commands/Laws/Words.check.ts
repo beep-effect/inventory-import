@@ -25,12 +25,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { kinds } from "./Kinds.schema.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
@@ -48,8 +47,6 @@ import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } f
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 import { WordsKind, readWords } from "./internal/wordsCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Words.rules")
 
 /** The ledger's file, from the root. */
 export const wordsLedger = ledgerShard("words")
@@ -87,7 +84,7 @@ export const WordsFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("WordsFinding", {
+  $I.annotate("WordsFinding", {
     description:
       "Every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts, or a refusal and each place"
   })

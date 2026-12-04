@@ -7,6 +7,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Where an import stands at its place: open, imported, taken back, or removed
  *
@@ -16,10 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const DraftStanding = LiteralKit(["Open", "Imported", "TakenBack", "Removed"]).annotate({
-  identifier: "DraftStanding",
-  description: "Where an import stands at its place: open, imported, taken back, or removed"
-})
+export const DraftStanding = LiteralKit(["Open", "Imported", "TakenBack", "Removed"]).pipe(
+  $I.annotate("DraftStanding", {
+    description: "Where an import stands at its place: open, imported, taken back, or removed"
+  })
+)
 export type DraftStanding = typeof DraftStanding.Type
 export declare namespace DraftStanding {
   /**

@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /** One field of an item that a file column can be matched to. */
 // literal-case: item field and D1 column names
 export const Field = LiteralKit([
@@ -27,9 +29,11 @@ export const Field = LiteralKit([
   "discontinuedOn",
   "dimensions",
   "vendors"
-]).annotate({
-  description: "One field of an item that a file column can be matched to"
-})
+]).pipe(
+  $I.annotate("Field", {
+    description: "One field of an item that a file column can be matched to"
+  })
+)
 
 /** The fields of an item, in the order the screens list them. */
 export const fields = Field.literals
@@ -66,10 +70,11 @@ export class FieldInfo extends S.Opaque<FieldInfo, { readonly brand: unique symb
     required: S.Boolean.pipe(
       S.annotateKey({ description: "Whether an item must have it: a file with no column for it has no ready row" })
     )
-  }).annotate({
-    identifier: "FieldInfo",
-    description: "One field's label, its word in a sentence, and whether an item must have it"
-  })
+  }).pipe(
+    $I.annotate("FieldInfo", {
+      description: "One field's label, its word in a sentence, and whether an item must have it"
+    })
+  )
 ) {}
 /** `FieldInfo` in memory: the same fields. */
 export declare namespace FieldInfo {

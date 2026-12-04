@@ -61,7 +61,7 @@ import { XlsxSerial, maxSerialOf } from "../XlsxSerial.schema.ts"
 import { XlsxRow, XlsxSheetCount, XlsxSheetInfo } from "../XlsxWorkbook.schema.ts"
 import { stop } from "./container.ts"
 import { shifted } from "./formula.ts"
-import { $XlsxId } from "./identity.ts"
+import { $I } from "./identity.ts"
 import type { XmlEvent } from "./ooxml.ts"
 import { isTrue, localName, unescaped, writtenCellChars } from "./ooxml.ts"
 import { serialOf } from "./serial.ts"
@@ -96,7 +96,7 @@ class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol 
       S.annotateKey({ description: "Whether any row came after a later one" }),
       S.withConstructorDefault(Effect.succeed(false))
     )
-  }).pipe($XlsxId.annoteSchema("SheetLayout", { description: "Counts and layout of a parsed worksheet" }))
+  }).pipe($I.annotate("SheetLayout", { description: "Counts and layout of a parsed worksheet" }))
 ) {}
 
 /** Layout for a sheet whose rows were not read. */
@@ -109,7 +109,7 @@ const none: ReadonlyArray<ReadRow> = []
  */
 // literal-case: SpreadsheetML (ECMA-376) values of a cell's t attribute
 const CellType = LiteralKit(["s", "str", "b", "e", "d", "inlineStr", "n"]).pipe(
-  $XlsxId.annoteSchema("CellType", { description: "Worksheet XML tokens that identify the kind of cell value" })
+  $I.annotate("CellType", { description: "Worksheet XML tokens that identify the kind of cell value" })
 )
 type CellType = typeof CellType.Type
 
@@ -118,7 +118,7 @@ const cellTypeByName: Readonly<Record<string, CellType>> = CellType.Enum
 const XmlNumber = S.Trim.pipe(
   S.decodeTo(S.String.check(S.isPattern(/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/))),
   S.decodeTo(S.FiniteFromString),
-  $XlsxId.annoteSchema("XmlNumber", { description: "A finite decimal number in a worksheet cell" })
+  $I.annotate("XmlNumber", { description: "A finite decimal number in a worksheet cell" })
 )
 const XmlBoolean = S.Trim.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
@@ -131,7 +131,7 @@ const XmlBoolean = S.Trim.pipe(
       encode: (value) => (value ? "1" : "0")
     })
   ),
-  $XlsxId.annoteSchema("XmlBoolean", { description: "A worksheet boolean written as 0, 1, false or true" })
+  $I.annotate("XmlBoolean", { description: "A worksheet boolean written as 0, 1, false or true" })
 )
 const decodeNumber = S.decodeOption(XmlNumber)
 const decodeBoolean = S.decodeOption(XmlBoolean)

@@ -31,19 +31,16 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile, collapsedLine, readerOf } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { silencedBy, silencings } from "./internal/directives.ts"
 import { committedFiles } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-
-const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.deprecated-apis.jsonc"
@@ -80,7 +77,7 @@ class Profile extends S.Opaque<Profile, { readonly brand: unique symbol }>()(
       // literal-case: oxlint configuration value
       "typescript/no-deprecated": S.Literal("error").pipe(S.annotateKey({ description: "The rule, as an error" }))
     }).pipe(S.annotateKey({ description: "The one rule" }))
-  }).pipe($I.annoteSchema("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))
+  }).pipe($I.annotate("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))
 ) {}
 
 const readProfile = S.decodeEffect(S.fromJsonString(Profile), { onExcessProperty: "error", errors: "all" })
@@ -103,7 +100,7 @@ class Unmatched extends S.Opaque<Unmatched, { readonly brand: unique symbol }>()
   S.Struct({
     count: S.Option(S.Int).pipe(S.annotateKey({ description: "The count its summary says; none with no summary" })),
     files: S.Array(S.String).pipe(S.annotateKey({ description: "Each file it names, as it names it" }))
-  }).annotate({ description: "The files tsgolint found no project for" })
+  }).pipe($I.annotate("Unmatched", { description: "The files tsgolint found no project for" }))
 ) {}
 /** `Unmatched` written out. */
 declare namespace Unmatched {
@@ -157,7 +154,7 @@ export const DeprecatedApisFinding = S.TaggedUnion({
     directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
   }
 }).pipe(
-  $I.annoteSchema("DeprecatedApisFinding", {
+  $I.annotate("DeprecatedApisFinding", {
     description: "No deprecated API is used, or each use, or why that could not be told"
   })
 )
@@ -273,7 +270,7 @@ class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique sym
       file_paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })),
       rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules to run: none" }))
     }).pipe(S.Array, S.annotateKey({ description: "The files, by the rules to run on them" }))
-  }).pipe($I.annoteSchema("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
+  }).pipe($I.annotate("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
 ) {}
 
 const asRequest = S.encodeEffect(S.fromJsonString(OwnersRequest))

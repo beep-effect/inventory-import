@@ -14,6 +14,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
+import { $I } from "../../internal/identity.ts"
 import { RowOutcome } from "./RowOutcome.value.ts"
 
 // A count of rows: never negative.
@@ -76,7 +77,7 @@ class ImportResultWire extends S.Opaque<ImportResultWire, { readonly brand: uniq
         'What the form-only rules changed without the person, counted from the changed values the confirms stored (`how` "applied by a rule")'
     }),
     rows: resultFields.rows
-  })
+  }).pipe($I.annotate("ImportResultWire", { description: "The counts and row outcomes sent for a completed import." }))
 ) {}
 // A result as plain values, not the wire class: what `ImportResult` decodes to, so a store builds one as it is.
 type ImportResultShape = S.Struct.Type<typeof ImportResultWire.fields>
@@ -111,50 +112,57 @@ class ImportResultSource extends S.Opaque<ImportResultSource, { readonly brand: 
     fixedRows: RowCount,
     fixedCells: RowCount,
     rows: resultFields.rows
-  })
+  }).pipe(
+    $I.annotate("ImportResultSource", {
+      description: "The counts and row outcomes used to generate a consistent import result."
+    })
+  )
 ) {}
 
-const CountedResult = S.declare((input: unknown): input is ImportResultShape => isWire(input) && addsUp(input), {
-  identifier: "CountedResult",
-  description: "A result whose five counts are the rows of their outcomes",
-  expected:
-    "a result whose counts are the rows of each outcome, whose fixed cells are at least its fixed rows and none when no row was fixed, and whose fixed rows were written",
-  toCodecArbitrary: () =>
-    S.link<ImportResultShape>()(
-      ImportResultSource,
-      SchemaTransformation.transform({
-        decode: (source) => {
-          const counted = resultCounts(source.rows)
-          const fixedRows = Num.min(Num.min(source.fixedRows, source.fixedCells), counted.created + counted.updated)
-          return {
-            importedBy: source.importedBy,
-            importedAt: source.importedAt,
-            ...counted,
-            fixed: { rows: fixedRows, cells: fixedRows === 0 ? 0 : Num.max(source.fixedRows, source.fixedCells) },
-            rows: source.rows
-          }
-        },
-        encode: (result) =>
-          ImportResultSource.make({
-            importedBy: result.importedBy,
-            importedAt: result.importedAt,
-            fixedRows: result.fixed.rows,
-            fixedCells: result.fixed.cells,
-            rows: result.rows
-          })
-      })
-    )
-})
+const CountedResult = S.declare((input: unknown): input is ImportResultShape => isWire(input) && addsUp(input)).pipe(
+  $I.annotate("CountedResult", {
+    description: "A result whose five counts are the rows of their outcomes",
+    expected:
+      "a result whose counts are the rows of each outcome, whose fixed cells are at least its fixed rows and none when no row was fixed, and whose fixed rows were written",
+    toCodecArbitrary: () =>
+      S.link<ImportResultShape>()(
+        ImportResultSource,
+        SchemaTransformation.transform({
+          decode: (source) => {
+            const counted = resultCounts(source.rows)
+            const fixedRows = Num.min(Num.min(source.fixedRows, source.fixedCells), counted.created + counted.updated)
+            return {
+              importedBy: source.importedBy,
+              importedAt: source.importedAt,
+              ...counted,
+              fixed: { rows: fixedRows, cells: fixedRows === 0 ? 0 : Num.max(source.fixedRows, source.fixedCells) },
+              rows: source.rows
+            }
+          },
+          encode: (result) =>
+            ImportResultSource.make({
+              importedBy: result.importedBy,
+              importedAt: result.importedAt,
+              fixedRows: result.fixed.rows,
+              fixedCells: result.fixed.cells,
+              rows: result.rows
+            })
+        })
+      )
+  })
+)
 
 /**
  * What a confirmed import did, row by row, counted from the stored rows. Kept with the import, so it survives a
  * reload. The five counts are the Result screen's numbers, so they must be the rows of each outcome and add up to the
  * rows of the file (the import rules: "the outcomes add up"); a result that says otherwise is refused, never shown.
  */
-export const ImportResult = ImportResultWire.pipe(S.decodeTo(CountedResult)).annotate({
-  identifier: "ImportResult",
-  description: "What the confirms of an import did with each row of its file"
-})
+export const ImportResult = ImportResultWire.pipe(
+  S.decodeTo(CountedResult),
+  $I.annotate("ImportResult", {
+    description: "What the confirms of an import did with each row of its file"
+  })
+)
 /** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
 export type ImportResult = typeof ImportResult.Type
 /** `ImportResult` on the wire. */

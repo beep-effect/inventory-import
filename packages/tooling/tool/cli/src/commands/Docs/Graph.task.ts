@@ -19,17 +19,14 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, Edge, FileLine, Frontmatter, FrontmatterHolds, LinkTarget, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 import { DocumentTypeName } from "./DocumentType.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/Graph.task")
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from the repository's root" }))
@@ -45,7 +42,7 @@ export class TypeCount extends S.Opaque<TypeCount, { readonly brand: unique symb
     type: S.NonEmptyString.pipe(S.annotateKey({ description: "The value of `type`" })),
     documents: countKey("How many documents name it"),
     declared: S.Boolean.pipe(S.annotateKey({ description: "Whether it is one of the sixteen types a schema declares" }))
-  }).pipe($I.annoteSchema("TypeCount", { description: "How many documents name one type" }))
+  }).pipe($I.annotate("TypeCount", { description: "How many documents name one type" }))
 ) {}
 
 /** The encoded value of `TypeCount`, written out. */
@@ -88,7 +85,7 @@ export const GraphFinding = S.TaggedUnion({
     file: fileKey,
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it could not be read" }))
   }
-}).pipe($I.annoteSchema("GraphFinding", { description: "What the corpus reader finds in the documents" }))
+}).pipe($I.annotate("GraphFinding", { description: "What the corpus reader finds in the documents" }))
 
 /** The decoded value of `GraphFinding`. */
 export type GraphFinding = typeof GraphFinding.Type

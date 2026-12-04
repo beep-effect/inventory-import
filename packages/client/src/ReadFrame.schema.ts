@@ -6,16 +6,19 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "./internal/identity.ts"
+
 export const ReadFrame = S.TaggedUnion({
   Entry: {
     commandId: S.String.annotateKey({ description: "The command that produced this event" }),
     seq: S.Finite.annotateKey({ description: "The event position the watched snapshot cursor must reach" })
   },
   CaughtUp: {}
-}).annotate({
-  identifier: "@inventory/client/Model/ReadFrame",
-  description: "The entries and caught-up marker read from a model's event stream."
-})
+}).pipe(
+  $I.annotate("ReadFrame", {
+    description: "The entries and caught-up marker read from a model's event stream."
+  })
+)
 
 export type ReadFrame = typeof ReadFrame.Type
 

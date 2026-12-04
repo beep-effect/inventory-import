@@ -26,7 +26,7 @@ import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
-import { $ReviewId } from "../../src/internal/identity.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { cycle } from "./cycle.ts"
 
 export const lineKinds: ReadonlyArray<ProblemKind> = [
@@ -130,8 +130,6 @@ const making = [
   "Barrow frame"
 ] as const
 
-const $I = $ReviewId.create("jobsFixture")
-
 /** One line of the file: a material a job needs. `problem` when the person has to answer for it. */
 class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -145,14 +143,14 @@ class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "Question on this line" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("Line", { description: "One material line in the jobs fixture" }))
+  }).pipe($I.annotate("Line", { description: "One material line in the jobs fixture" }))
 ) {}
 export type { Line }
 
 /** A job and the material lines it needs. */
 export class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
   S.Struct({ code: S.String, making: S.String, due: S.String, lines: S.Array(Line) }).pipe(
-    $I.annoteSchema("Job", { description: "One job in the fabrication fixture" })
+    $I.annotate("Job", { description: "One job in the fabrication fixture" })
   )
 ) {}
 export declare namespace Job {
@@ -408,7 +406,7 @@ const answerOf: {
 )
 
 const JobStatus = LiteralKit(["Ready", "Waiting", "Out"]).pipe(
-  $I.annoteSchema("JobStatus", { description: "Where a job stands after reviewing its lines" })
+  $I.annotate("JobStatus", { description: "Where a job stands after reviewing its lines" })
 )
 
 /** What will happen to a job when the person imports the file. */
@@ -419,7 +417,7 @@ export class JobReview extends S.Opaque<JobReview, { readonly brand: unique symb
     reason: S.String,
     importing: S.Natural,
     waiting: S.Natural
-  }).pipe($I.annoteSchema("JobReview", { description: "A job's status, reason and line counts" }))
+  }).pipe($I.annotate("JobReview", { description: "A job's status, reason and line counts" }))
 ) {}
 export declare namespace JobReview {
   export interface Encoded {

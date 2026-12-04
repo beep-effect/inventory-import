@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { defect } from "@beep/identity/Defect";
+import { defect } from "@beep/utils/Defect";
 import * as A from "@beep/utils/Array";
 import * as HashSet from "effect/HashSet";
 import * as P from "effect/Predicate";

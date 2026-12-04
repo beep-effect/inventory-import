@@ -18,6 +18,8 @@ import { choicesOf } from "../Draft/DraftWords.rules.ts"
 import { spellingOf } from "../Draft/Groups.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { CellMark, isTypedMark, markSourceOf } from "../Draft/values/CellMark.value.ts"
+import { RegionControl } from "../Region/RegionControls.catalog.ts"
+import { useControls } from "../Region/RegionReader.hook.ts"
 import { longValue } from "./CellValue.data.ts"
 import { CutText } from "./CutText.component.tsx"
 import { FixMark } from "./FixMark.component.tsx"
@@ -40,6 +42,8 @@ export type CellValueProps = {
 
 /** A value with its change, or the plain value. A `low` reading is shown as a question, not as a change. */
 export function CellValue(props: CellValueProps) {
+  const say = useControls()
+  const c = RegionControl.cases
   const { empty = null, display = identity } = props
   const shown = (text: string): string => (Str.isEmpty(text) ? text : display(text))
   return O.match(props.mark, {
@@ -51,7 +55,7 @@ export function CellValue(props: CellValueProps) {
         // A question, marked with who asks it: a sparkle only when the caller says a model made it.
         return (
           <span className="inline-flex items-center gap-1.5">
-            {Str.isEmpty(mark.from) ? "empty" : mark.from}
+            {Str.isEmpty(mark.from) ? say(c.EmptyValue.make({})) : mark.from}
             <span className="inline-flex items-center gap-1 text-muted-foreground">
               <FixMark by={mark.by} />
               {mark.to}?
@@ -65,7 +69,7 @@ export function CellValue(props: CellValueProps) {
           <span className="inline-flex items-center gap-1">
             {mark.to}
             <CheckIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-            <span className="sr-only"> (was empty)</span>
+            <span className="sr-only">{` (${say(c.WasEmpty.make({}))})`}</span>
           </span>
         )
       }
@@ -80,7 +84,7 @@ export function CellValue(props: CellValueProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <ins className="inline-flex max-w-full min-w-0 no-underline">
-                <span className="sr-only">{alone ? "spaces removed, proposed " : "was empty, proposed "}</span>
+                <span className="sr-only">{`${say(alone ? c.SpacesProposed.make({}) : c.EmptyProposed.make({}))} `}</span>
                 <ProposedValueChip>
                   {mark.to}
                   <FixMark by={mark.by} />
@@ -88,7 +92,7 @@ export function CellValue(props: CellValueProps) {
               </ins>
             </TooltipTrigger>
             <TooltipContent>
-              {alone ? `Was ${spellingOf(mark.from)}: the spaces around it are removed` : "Was empty"}
+              {alone ? say(c.SpacesTrimmed.make({ value: spellingOf(mark.from) })) : say(c.WasEmpty.make({}))}
             </TooltipContent>
           </Tooltip>
         )
@@ -106,13 +110,13 @@ export function CellValue(props: CellValueProps) {
         <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-x-1.5">
           <del className="min-w-0 text-muted-foreground decoration-muted-foreground/70">
             <CutText text={spellingOf(mark.from)}>
-              <span className="sr-only">was </span>
+              <span className="sr-only">{`${say(c.Was.make({}))} `}</span>
               {spellingOf(mark.from)}
             </CutText>
           </del>
           {state === "Applied" ? (
             <ins className="inline-flex items-center gap-1 no-underline">
-              <span className="sr-only">now </span>
+              <span className="sr-only">{`${say(c.Now.make({}))} `}</span>
               {mark.to}
               <CheckIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
               {source}
@@ -121,7 +125,9 @@ export function CellValue(props: CellValueProps) {
             <>
               <ArrowRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
               <ins className="shrink-0 no-underline">
-                <span className="sr-only">{state === "Accepted" ? "accepted " : "proposed "}</span>
+                <span className="sr-only">
+                  {say(state === "Accepted" ? c.AcceptedValue.make({}) : c.ProposedValue.make({}))}{" "}
+                </span>
                 <ProposedValueChip state={state}>
                   {mark.to}
                   {source}

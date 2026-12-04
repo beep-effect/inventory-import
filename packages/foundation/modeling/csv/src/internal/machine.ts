@@ -45,15 +45,13 @@ import {
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
 import type { CsvRecord } from "../CsvTable.schema.ts"
 import { CsvCell, MAX_FIELDS } from "../CsvTable.schema.ts"
-import { $CsvId } from "./identity.ts"
-
-const $I = $CsvId.create("internal/machine")
+import { $I } from "./identity.ts"
 
 // ── the state between chunks, as schemas ─────────────────────────────────────────────────────────────────────────────
 
 /** Where the machine is inside a record. */
 export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique symbol }>()(
-  S.Struct({ mode: S.tag("FieldStart") }).pipe($I.annoteSchema("FieldStart", { description: "Before a field" }))
+  S.Struct({ mode: S.tag("FieldStart") }).pipe($I.annotate("FieldStart", { description: "Before a field" }))
 ) {}
 
 /** `FieldStart` on the wire. */
@@ -64,7 +62,7 @@ export declare namespace FieldStart {
 }
 /** Inside a field that did not start with a quote. */
 export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
-  S.Struct({ mode: S.tag("Unquoted") }).pipe($I.annoteSchema("Unquoted", { description: "Inside an unquoted field" }))
+  S.Struct({ mode: S.tag("Unquoted") }).pipe($I.annotate("Unquoted", { description: "Inside an unquoted field" }))
 ) {}
 
 /** `Unquoted` on the wire. */
@@ -75,7 +73,7 @@ export declare namespace Unquoted {
 }
 /** Inside a quoted field. */
 export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>()(
-  S.Struct({ mode: S.tag("Quoted") }).pipe($I.annoteSchema("Quoted", { description: "Inside a quoted field" }))
+  S.Struct({ mode: S.tag("Quoted") }).pipe($I.annotate("Quoted", { description: "Inside a quoted field" }))
 ) {}
 
 /** `Quoted` on the wire. */
@@ -87,7 +85,7 @@ export declare namespace Quoted {
 /** Just after a quote inside a quoted field: it closes the field or starts a doubled quote. */
 export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("QuoteInQuoted") }).pipe(
-    $I.annoteSchema("QuoteInQuoted", { description: "Just after a quote inside a quoted field" })
+    $I.annotate("QuoteInQuoted", { description: "Just after a quote inside a quoted field" })
   )
 ) {}
 
@@ -102,7 +100,7 @@ export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly bran
   S.Struct({
     mode: S.tag("AfterQuoteSpaces"),
     spaces: CsvIndex.pipe(S.annotateKey({ description: "Spaces seen after the closing quote" }))
-  }).pipe($I.annoteSchema("AfterQuoteSpaces", { description: "Spaces after a closing quote" }))
+  }).pipe($I.annotate("AfterQuoteSpaces", { description: "Spaces after a closing quote" }))
 ) {}
 
 /** `AfterQuoteSpaces` on the wire. */
@@ -117,7 +115,7 @@ export declare namespace AfterQuoteSpaces {
 const Mode = LiteralKit(["FieldStart", "Unquoted", "Quoted", "QuoteInQuoted", "AfterQuoteSpaces"])
 export const MachineMode = Mode.mapMembers(() =>
   Tuple.make(FieldStart, Unquoted, Quoted, QuoteInQuoted, AfterQuoteSpaces)
-).pipe(S.toTaggedUnion("mode"), $I.annoteSchema("MachineMode", { description: "Where the machine is in a record" }))
+).pipe(S.toTaggedUnion("mode"), $I.annotate("MachineMode", { description: "Where the machine is in a record" }))
 export type MachineMode = typeof MachineMode.Type
 
 /** `MachineMode` on the wire. */
@@ -133,7 +131,7 @@ export declare namespace MachineMode {
 /** A finished cell and whether it started with a quote. */
 class FinishedCell extends S.Opaque<FinishedCell, { readonly brand: unique symbol }>()(
   S.Struct({ text: CsvCell, quoted: S.Boolean }).pipe(
-    $I.annoteSchema("FinishedCell", { description: "A finished cell's text and quotation flag" })
+    $I.annotate("FinishedCell", { description: "A finished cell's text and quotation flag" })
   )
 ) {}
 
@@ -220,7 +218,7 @@ export class MachineState extends S.Opaque<MachineState, { readonly brand: uniqu
       S.annotateKey({ description: "A fatal finding stopped the read" }),
       S.withConstructorDefault(Effect.succeed(false))
     )
-  }).pipe($I.annoteSchema("MachineState", { description: "The parser's state between chunks" }))
+  }).pipe($I.annotate("MachineState", { description: "The parser's state between chunks" }))
 ) {
   /** A fresh read. */
   static readonly initial: MachineState = MachineState.make({})
@@ -265,7 +263,7 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
     end: CsvRecordEnd.pipe(S.annotateKey({ description: "How the record ended" }))
   }).pipe(
     S.annotateKey({ description: "A record emitted by the parser with its quotation flags and position" }),
-    $I.annoteSchema("RawRecord", { description: "A record as the machine emits it" })
+    $I.annotate("RawRecord", { description: "A record as the machine emits it" })
   )
 ) {
   /** The text of each cell in the record. */
@@ -298,7 +296,7 @@ export class MachineConfig extends S.Opaque<
     limits: CsvReadOptions.fields.limits.pipe(
       S.annotateKey({ description: "The caps on fields, records and characters, defaulted when absent" })
     )
-  }).pipe($I.annoteSchema("MachineConfig", { description: "The parser rules with the chosen delimiter" }))
+  }).pipe($I.annotate("MachineConfig", { description: "The parser rules with the chosen delimiter" }))
 ) {}
 
 /** `MachineConfig` on the wire. */

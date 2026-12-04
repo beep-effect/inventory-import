@@ -1,6 +1,5 @@
 /**
- * `Entry`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Entry`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -11,17 +10,15 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ProblemKind } from "../../Region/values/ProblemKind.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Count } from "./Count.value.ts"
 import { FixGroup } from "./FixGroup.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { RowView } from "./RowView.value.ts"
 
-const $I = $ReviewId.create("ReviewRegion")
-
 /** The four lines a table or a phone queue is made of. */
 export const EntryType = LiteralKit(["Kind", "Group", "Rest", "Row"]).pipe(
-  $I.annoteSchema("EntryType", { description: "A kind's heading, a group of fixes, the end of the groups, or a row" })
+  $I.annotate("EntryType", { description: "A kind's heading, a group of fixes, the end of the groups, or a row" })
 )
 
 /** The decoded value of `EntryType`. */
@@ -41,19 +38,19 @@ const KindEntry = S.Struct({
     })
   ),
   collapsed: S.Boolean.pipe(S.annotateKey({ description: "Whether the person folded the kind's rows away" }))
-}).pipe($I.annoteSchema("KindEntry", { description: "A heading for a problem kind" }))
+}).pipe($I.annotate("KindEntry", { description: "A heading for a problem kind" }))
 
 const GroupEntry = S.Struct({
   type: S.tag("Group"),
   group: FixGroup,
   applied: S.Boolean.pipe(S.annotateKey({ description: "True when the group's fixes are in force" }))
-}).pipe($I.annoteSchema("GroupEntry", { description: "A group of identical fixes" }))
+}).pipe($I.annotate("GroupEntry", { description: "A group of identical fixes" }))
 
 const RestEntry = S.Struct({
   type: S.tag("Rest"),
   count: Count.pipe(S.annotateKey({ description: "How many rows follow, in no group" }))
 }).pipe(
-  $I.annoteSchema("RestEntry", {
+  $I.annotate("RestEntry", {
     description: "Where a kind's groups end: the rows after it belong to no group and are settled one at a time."
   })
 )
@@ -61,7 +58,7 @@ const RestEntry = S.Struct({
 const RowEntry = S.Struct({
   type: S.tag("Row"),
   view: RowView
-}).pipe($I.annoteSchema("RowEntry", { description: "One row" }))
+}).pipe($I.annotate("RowEntry", { description: "One row" }))
 
 /**
  * One line of the table or the phone queue: a heading for a problem kind, a group of identical fixes, the end of a
@@ -69,7 +66,7 @@ const RowEntry = S.Struct({
  */
 export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry, RestEntry, RowEntry)).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("Entry", { description: "One line of the table or the phone queue" })
+  $I.annotate("Entry", { description: "One line of the table or the phone queue" })
 )
 
 /** The decoded value of `Entry`. */

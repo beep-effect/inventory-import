@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { personName } from "../../internal/described.ts"
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { TakenBackKind } from "./TakenBackKind.value.ts"
@@ -39,7 +40,6 @@ const namesItsRowsOnce = S.makeFilter(
       onSome: (saved) => A.every(R.keys(saved), (rowId) => A.contains(entry.rows, rowId))
     }),
   {
-    identifier: "NamesItsRowsOnce",
     title: "Each row named once",
     description: "Each row is named once, no more than `count`, and `saved` speaks only of rows named",
     expected: "rows each named once, no more than the count, with saved decisions only for rows named"
@@ -89,10 +89,11 @@ export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: uni
             "For each row in `rows`, the draft's revision the stored decision the match took the part from was saved at: which decision it was, since a match never changes it and every save of another decision does. Left out on an entry stored before this was kept: such an entry cannot say whose decision it took from"
         })
       )
-  }).annotate({
-    identifier: "MatchTakeBack",
-    description: "Decisions of one kind a match of one field took back from what was stored, with the rows"
-  })
+  }).pipe(
+    $I.annotate("MatchTakeBack", {
+      description: "Decisions of one kind a match of one field took back from what was stored, with the rows"
+    })
+  )
 ) {
   /**
    * An entry as a match writes it: each row named once, no more than `count`, and `saved` only for rows named. Checked

@@ -9,14 +9,12 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { CellText } from "./CellText.value.ts"
-
-const $I = $ReviewId.create("ReviewDraft")
 
 /** Whether a fix taken out of force was one made for the person (`Undo`) or a proposal they turned down (`Reject`). */
 export const RevertHow = LiteralKit(["Undo", "Reject"]).pipe(
-  $I.annoteSchema("RevertHow", {
+  $I.annotate("RevertHow", {
     description: "How a fix left force: undone after it was made, or rejected while it was proposed."
   })
 )
@@ -39,7 +37,7 @@ export const ActionType = LiteralKit([
   "Revert",
   "Undo",
   "Redo"
-]).pipe($I.annoteSchema("ActionType", { description: "What a person can do on the review" }))
+]).pipe($I.annotate("ActionType", { description: "What a person can do on the review" }))
 
 /** The decoded value of `ActionType`. */
 export type ActionType = typeof ActionType.Type
@@ -82,7 +80,7 @@ export const Action = ActionType.toTaggedUnion("type")({
   Revert: { rowId: S.String, column: S.String, how: RevertHow },
   Undo: {},
   Redo: {}
-}).pipe($I.annoteSchema("Action", { description: "One thing the person did on the review" }))
+}).pipe($I.annotate("Action", { description: "One thing the person did on the review" }))
 
 /** The decoded value of `Action`. */
 export type Action = typeof Action.Type

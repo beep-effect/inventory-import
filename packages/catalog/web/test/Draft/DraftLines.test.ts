@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -503,6 +504,7 @@ describe("the lines as they are said", () => {
 
   it("offer one press for every line that offers the same pick, never sending a refused one, and say how many", () => {
     const groups = lineGroups({
+      words: englishWords,
       lines: { "row-1": since(out), "row-2": since(out), "row-3": refusedLine },
       canDecide: true
     })
@@ -522,7 +524,7 @@ describe("the lines as they are said", () => {
   })
 
   it("offer a member who can only view the picks that send nothing", () => {
-    const { actions } = lineSentence({ rowId: "row-1", line: since(out), canDecide: false })
+    const { actions } = lineSentence({ rowId: "row-1", line: since(out), canDecide: false, words: englishWords })
     expect(A.map(actions, (action) => action.label)).toEqual(["Keep theirs"])
   })
 
@@ -533,7 +535,7 @@ describe("the lines as they are said", () => {
       going: O.none(),
       since: false
     }
-    const { text } = lineSentence({ rowId: "row-4", line, canDecide: true })
+    const { text } = lineSentence({ rowId: "row-4", line, canDecide: true, words: englishWords })
     expect([
       Str.includes("This tab")(text),
       Str.includes("Your closed tab 1")(text),
@@ -552,7 +554,7 @@ describe("the lines as they are said", () => {
       going: O.none(),
       since: false
     }
-    const { text } = lineSentence({ rowId: "row-4", line, canDecide: true })
+    const { text } = lineSentence({ rowId: "row-4", line, canDecide: true, words: englishWords })
     expect([
       Str.includes("This tab")(text),
       Str.includes("Your closed tab:")(text),

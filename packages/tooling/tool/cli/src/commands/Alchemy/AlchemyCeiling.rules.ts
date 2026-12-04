@@ -24,12 +24,9 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 import { Project, ts } from "ts-morph"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-import type { AlchemyRelease, BlockMissing } from "./AlchemyCeiling.schema.ts"
-
-const $I = $RepoCliId.create("commands/Alchemy/AlchemyCeiling.rules")
+import { $I } from "../../internal/identity.ts"
 import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
+import type { AlchemyRelease, BlockMissing } from "./AlchemyCeiling.schema.ts"
 import { AlchemyBlock, CeilingGap } from "./AlchemyCeiling.schema.ts"
 
 /** A node of the syntax tree, as the parser hands it: plain data. */
@@ -271,7 +268,7 @@ class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol }>()(
   S.Struct({
     exports: S.Unknown.pipe(S.optionalKey),
     types: S.String.pipe(S.optionalKey)
-  }).pipe($I.annoteSchema("Manifest", { description: "The part of a package's manifest the ceiling reads" }))
+  }).pipe($I.annotate("CeilingManifest", { description: "The part of a package's manifest the ceiling reads" }))
 ) {}
 
 /** `Manifest` as it is written. */

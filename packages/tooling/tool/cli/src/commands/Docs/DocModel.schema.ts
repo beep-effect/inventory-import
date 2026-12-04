@@ -34,12 +34,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { KindEnding } from "../Laws/Kinds.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/DocModel.schema")
 
 /**
  * The role of an export in its module: the closed list of thirteen values.
@@ -68,7 +66,7 @@ export const DocCategory = LiteralKit([
   "formatting",
   "constants"
 ]).pipe(
-  $I.annoteSchema("DocCategory", {
+  $I.annotate("DocCategory", {
     description: "The role of an export in its module, one of the thirteen values of the closed list"
   })
 )
@@ -108,7 +106,7 @@ export declare namespace DocCategory {
  * @category models
  */
 export const DocCategorySource = LiteralKit(["Generated", "Written"]).pipe(
-  $I.annoteSchema("DocCategorySource", {
+  $I.annotate("DocCategorySource", {
     description: "Whether a category was generated from the declaration or written as a `@category` tag"
   })
 )
@@ -145,7 +143,7 @@ export const DocForm = LiteralKit([
   "Schema",
   "Constant"
 ]).pipe(
-  $I.annoteSchema("DocForm", {
+  $I.annotate("DocForm", {
     description: "The syntax of a declaration: class, function, dual, type, interface, namespace, schema or constant"
   })
 )
@@ -190,7 +188,7 @@ export const docFormWords: (form: DocForm) => string = DocForm.match({
  */
 // literal-case: file endings, as KindEnding's are, and module
 export const DocModuleKind = LiteralKit([...KindEnding.literals, "module"]).pipe(
-  $I.annoteSchema("DocModuleKind", {
+  $I.annotate("DocModuleKind", {
     description: "The kind of a file: an ending the registry of kinds knows, or module for a library file"
   })
 )
@@ -218,7 +216,7 @@ export declare namespace DocModuleKind {
  * @category models
  */
 export const DocScope = LiteralKit(["RootDeclaration", "Namespace", "NamespaceDeclaration", "Member"]).pipe(
-  $I.annoteSchema("DocScope", {
+  $I.annotate("DocScope", {
     description: "Where a record sits: a root declaration, a namespace, a declaration in a namespace, or a member"
   })
 )
@@ -245,7 +243,7 @@ export declare namespace DocScope {
  * @category models
  */
 export const DocBucket = LiteralKit(["Value", "Type"]).pipe(
-  $I.annoteSchema("DocBucket", { description: "Whether an export is a value or a type" })
+  $I.annotate("DocBucket", { description: "Whether an export is a value or a type" })
 )
 
 /**
@@ -271,7 +269,7 @@ export declare namespace DocBucket {
  * @category models
  */
 export const DocOverloadForm = LiteralKit(["DataFirst", "DataLast"]).pipe(
-  $I.annoteSchema("DocOverloadForm", {
+  $I.annotate("DocOverloadForm", {
     description: "The form of one call signature: data-first answers directly, data-last answers a function"
   })
 )
@@ -298,7 +296,7 @@ export declare namespace DocOverloadForm {
  * @category models
  */
 export const DocTwinForm = LiteralKit(["Type", "Interface", "Namespace"]).pipe(
-  $I.annoteSchema("DocTwinForm", {
+  $I.annotate("DocTwinForm", {
     description: "The syntax of a twin: the type alias, interface or namespace that shares a value's name"
   })
 )
@@ -325,7 +323,7 @@ export declare namespace DocTwinForm {
  * @category models
  */
 export const DocAboutVia = LiteralKit(["Class", "Property", "Scheme", "Path"]).pipe(
-  $I.annoteSchema("DocAboutVia", {
+  $I.annotate("DocAboutVia", {
     description: "The helper that points a schema at the ontology: aboutClass, aboutProperty, aboutScheme or aboutPath"
   })
 )
@@ -352,7 +350,7 @@ export declare namespace DocAboutVia {
  * @category models
  */
 export const DocImportStyle = LiteralKit(["NamespaceBarrel", "NamedBarrel", "NamedModule"]).pipe(
-  $I.annoteSchema("DocImportStyle", {
+  $I.annotate("DocImportStyle", {
     description: "How an export is imported: a barrel's namespace, a name from a barrel, or a name from its module"
   })
 )
@@ -379,7 +377,7 @@ export declare namespace DocImportStyle {
  * @category models
  */
 export const DocUnresolvedReason = LiteralKit(["NotFound", "Ambiguous"]).pipe(
-  $I.annoteSchema("DocUnresolvedReason", {
+  $I.annotate("DocUnresolvedReason", {
     description: "Why a link resolved to no export: none has its name, or more than one does"
   })
 )
@@ -413,7 +411,7 @@ const OrderedOffsets = S.Tuple([
 
 class DrawnRange extends S.Opaque<DrawnRange, { readonly brand: unique symbol }>()(
   S.Struct({ start: S.Natural, length: S.Natural }).pipe(
-    $I.annoteSchema("DrawnRange", { description: "A stretch drawn for a test: its start and its length" })
+    $I.annotate("DrawnRange", { description: "A stretch drawn for a test: its start and its length" })
   )
 ) {}
 
@@ -433,7 +431,7 @@ export const DocRange = S.declare(S.is(OrderedOffsets), {
       encode: SchemaGetter.forbiddenEncoding
     }),
   toEquivalence: () => (self, that) => self[0] === that[0] && self[1] === that[1]
-}).pipe($I.annoteSchema("DocRange", { description: "A stretch of a file as a start and an end character offset" }))
+}).pipe($I.annotate("DocRange", { description: "A stretch of a file as a start and an end character offset" }))
 
 /**
  * The decoded value of `DocRange`.
@@ -467,7 +465,7 @@ export class DocSections extends S.Opaque<DocSections, { readonly brand: unique 
     details: S.NonEmptyString.pipe(S.annotateKey({ description: "The **Details** section" }), S.OptionFromNullOr),
     gotchas: S.NonEmptyString.pipe(S.annotateKey({ description: "The **Gotchas** section" }), S.OptionFromNullOr)
   }).pipe(
-    $I.annoteSchema("DocSections", {
+    $I.annotate("DocSections", {
       description: "The sections of a doc block: the lead, When to use, Details and Gotchas"
     })
   )
@@ -512,7 +510,7 @@ export class DocExample extends S.Opaque<DocExample, { readonly brand: unique sy
     ),
     code: S.NonEmptyString.pipe(S.annotateKey({ description: "The code of the fence, without the fence lines" }))
   }).pipe(
-    $I.annoteSchema("DocExample", {
+    $I.annotate("DocExample", {
       description: "One titled example: its title, its prose, its fence's language and info string, and its code"
     })
   )
@@ -543,7 +541,7 @@ export class DocLinkSymbol extends S.Opaque<DocLinkSymbol, { readonly brand: uni
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The declaration's file, from the repository's root" })),
     range: DocRange.pipe(S.annotateKey({ description: "The declaration's stretch of the file" }))
   }).pipe(
-    $I.annoteSchema("DocLinkSymbol", { description: "The declaration a link's name resolves to: its file and stretch" })
+    $I.annotate("DocLinkSymbol", { description: "The declaration a link's name resolves to: its file and stretch" })
   )
 ) {}
 
@@ -577,7 +575,7 @@ export const DocLinkResolution = S.TaggedUnion({
     )
   }
 }).pipe(
-  $I.annoteSchema("DocLinkResolution", {
+  $I.annotate("DocLinkResolution", {
     description: "A link resolved to a record, or unresolved with the reason and the candidates"
   })
 )
@@ -635,7 +633,7 @@ export class DocLink extends S.Opaque<DocLink, { readonly brand: unique symbol }
     ),
     resolution: DocLinkResolution.pipe(S.annotateKey({ description: "The record the link resolved to, or why none" }))
   }).pipe(
-    $I.annoteSchema("DocLink", {
+    $I.annotate("DocLink", {
       description: "One {@link} of a block: as written, its target, the declaration and the record it resolves to"
     })
   )
@@ -666,7 +664,7 @@ export class DocSeeTag extends S.Opaque<DocSeeTag, { readonly brand: unique symb
   S.Struct({
     text: S.NonEmptyString.pipe(S.annotateKey({ description: "The tag's text after @see" })),
     links: S.Array(DocLink).pipe(S.annotateKey({ description: "The links in the text" }))
-  }).pipe($I.annoteSchema("DocSeeTag", { description: "One `@see` tag: its text and its links" }))
+  }).pipe($I.annotate("DocSeeTag", { description: "One `@see` tag: its text and its links" }))
 ) {}
 
 /**
@@ -703,7 +701,7 @@ export class DocTags extends S.Opaque<DocTags, { readonly brand: unique symbol }
     ),
     default: S.NonEmptyString.pipe(S.annotateKey({ description: "The @default value of a member" }), S.OptionFromNullOr)
   }).pipe(
-    $I.annoteSchema("DocTags", { description: "A block's tags as written: `@category`, `@deprecated` and `@default`" })
+    $I.annotate("DocTags", { description: "A block's tags as written: `@category`, `@deprecated` and `@default`" })
   )
 ) {}
 
@@ -731,7 +729,7 @@ export class DocCategoryFacet extends S.Opaque<DocCategoryFacet, { readonly bran
     role: DocCategory.pipe(S.annotateKey({ description: "The role, one of the closed list" })),
     from: DocCategorySource.pipe(S.annotateKey({ description: "Whether it was generated or written" }))
   }).pipe(
-    $I.annoteSchema("DocCategoryFacet", {
+    $I.annotate("DocCategoryFacet", {
       description: "A record's role from the closed list, and whether it was generated or written"
     })
   )
@@ -761,9 +759,7 @@ export class DocSource extends S.Opaque<DocSource, { readonly brand: unique symb
       S.annotateKey({ description: "The names and indexes that lead from the file's root to the declaration" })
     ),
     range: DocRange.pipe(S.annotateKey({ description: "The declaration's stretch of the file" }))
-  }).pipe(
-    $I.annoteSchema("DocSource", { description: "Where a record is declared: its file, its path and its stretch" })
-  )
+  }).pipe($I.annotate("DocSource", { description: "Where a record is declared: its file, its path and its stretch" }))
 ) {}
 
 /**
@@ -790,7 +786,7 @@ export class DocImportGuidance extends S.Opaque<DocImportGuidance, { readonly br
     importDeclaration: S.NonEmptyString.pipe(S.annotateKey({ description: "The import line" })),
     usage: S.NonEmptyString.pipe(S.annotateKey({ description: "How the export is named after that import" }))
   }).pipe(
-    $I.annoteSchema("DocImportGuidance", {
+    $I.annotate("DocImportGuidance", {
       description: "The import line for an export, and how the export is named after it"
     })
   )
@@ -827,7 +823,7 @@ export class DocOverload extends S.Opaque<DocOverload, { readonly brand: unique 
     examples: S.Array(DocExample).pipe(S.annotateKey({ description: "The examples in the signature's own block" })),
     range: DocRange.pipe(S.annotateKey({ description: "The signature's stretch of the file" }))
   }).pipe(
-    $I.annoteSchema("DocOverload", {
+    $I.annotate("DocOverload", {
       description: "One call signature of a dual: its index, form, text, lead and examples"
     })
   )
@@ -865,7 +861,7 @@ export class DocTwin extends S.Opaque<DocTwin, { readonly brand: unique symbol }
     source: DocSource.pipe(S.annotateKey({ description: "Where the twin is declared" })),
     hasBlock: S.Boolean.pipe(S.annotateKey({ description: "Whether the twin carries a doc block of its own" }))
   }).pipe(
-    $I.annoteSchema("DocTwin", {
+    $I.annotate("DocTwin", {
       description: "A type, interface or namespace folded into the record of the value it shares a name with"
     })
   )
@@ -894,7 +890,7 @@ export class DocAbout extends S.Opaque<DocAbout, { readonly brand: unique symbol
   S.Struct({
     via: DocAboutVia.pipe(S.annotateKey({ description: "The helper that points at the term" })),
     term: S.NonEmptyString.pipe(S.annotateKey({ description: "The term as written, a compact IRI such as inv:Item" }))
-  }).pipe($I.annoteSchema("DocAbout", { description: "The ontology term a schema points at, and the helper" }))
+  }).pipe($I.annotate("DocAbout", { description: "The ontology term a schema points at, and the helper" }))
 ) {}
 
 /**
@@ -932,7 +928,7 @@ export class DocAnnotations extends S.Opaque<DocAnnotations, { readonly brand: u
     ),
     about: DocAbout.pipe(S.annotateKey({ description: "The ontology term it points at" }), S.OptionFromNullOr)
   }).pipe(
-    $I.annoteSchema("DocAnnotations", {
+    $I.annotate("DocAnnotations", {
       description: "A schema's annotation as its source writes it: identifier, title, description, examples, default"
     })
   )
@@ -1106,7 +1102,7 @@ const keepApiRules = (api: DocApiFields): DocApiFields => {
 // A record drawn for a test, before it is made to keep the rules.
 class DrawnApi extends S.Opaque<DrawnApi, { readonly brand: unique symbol }>()(
   S.Struct(docApiFields).pipe(
-    $I.annoteSchema("DrawnApi", { description: "A record drawn for a test, before it keeps the rules of the model" })
+    $I.annotate("DrawnApi", { description: "A record drawn for a test, before it keeps the rules of the model" })
   )
 ) {}
 
@@ -1140,7 +1136,7 @@ export class DocApi extends S.Opaque<DocApi, { readonly brand: unique symbol }>(
     .check(...apiRules)
     .pipe(
       S.decodeTo(DocApiKept),
-      $I.annoteSchema("DocApi", {
+      $I.annotate("DocApi", {
         description: "One record of the documentation model for an export, namespace, namespaced declaration or member"
       })
     )
@@ -1192,7 +1188,7 @@ export class DocDiagnostic extends S.Opaque<DocDiagnostic, { readonly brand: uni
     code: S.NonEmptyString.pipe(S.annotateKey({ description: "The finding's code, such as unresolved-link" })),
     message: S.NonEmptyString.pipe(S.annotateKey({ description: "What is wrong and what to write instead" })),
     range: DocRange.pipe(S.annotateKey({ description: "Where it is in the file" }))
-  }).pipe($I.annoteSchema("DocDiagnostic", { description: "One finding of the checker: code, sentence and place" }))
+  }).pipe($I.annotate("DocDiagnostic", { description: "One finding of the checker: code, sentence and place" }))
 ) {}
 
 /**
@@ -1240,7 +1236,7 @@ export class DocModule extends S.Opaque<DocModule, { readonly brand: unique symb
     ),
     diagnostics: S.Array(DocDiagnostic).pipe(S.annotateKey({ description: "The checker's findings in the file" }))
   }).pipe(
-    $I.annoteSchema("DocModule", {
+    $I.annotate("DocModule", {
       description: "The record of one module: its path, package, file, kind, module block and findings"
     })
   )
@@ -1446,7 +1442,7 @@ const keepModelRules = (model: DocModelFields): DocModelFields => {
 // A model drawn for a test, before it is made to keep the rules.
 class DrawnModel extends S.Opaque<DrawnModel, { readonly brand: unique symbol }>()(
   S.Struct(docModelFields).pipe(
-    $I.annoteSchema("DrawnModel", { description: "A model drawn for a test, before its records keep its rules" })
+    $I.annotate("DrawnModel", { description: "A model drawn for a test, before its records keep its rules" })
   )
 ) {}
 
@@ -1480,7 +1476,7 @@ export class DocModel extends S.Opaque<DocModel, { readonly brand: unique symbol
     .check(...modelRules)
     .pipe(
       S.decodeTo(DocModelKept),
-      $I.annoteSchema("DocModel", {
+      $I.annotate("DocModel", {
         description: "The documentation model: a record for each module and each export, with what wrote it and when"
       })
     )
@@ -1508,7 +1504,7 @@ export declare namespace DocModel {
  * @category converting
  */
 export const DocModelJson = S.fromJsonString(DocModel, { space: 2 }).pipe(
-  $I.annoteSchema("DocModelJson", { description: "The documentation model as the JSON text of its file" })
+  $I.annotate("DocModelJson", { description: "The documentation model as the JSON text of its file" })
 )
 
 /**

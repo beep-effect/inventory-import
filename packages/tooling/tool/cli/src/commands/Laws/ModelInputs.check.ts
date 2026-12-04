@@ -44,7 +44,6 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -55,11 +54,10 @@ import { relativePathOf } from "../../Specifier.schema.ts"
 import { literally } from "../../Sync.rules.ts"
 import { CodeFile, RepoPath, TypeScriptFile, decodeJsonc } from "../../Text.schema.ts"
 import { TurboGlob, TurboInput, TurboInputText } from "../../Turbo.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import { readImports } from "./internal/importsCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/ModelInputs.rules")
 
 /**
  * How a walk came to a file: a file imports it, or the package's mutants file names it.
@@ -67,7 +65,7 @@ const $I = $RepoCliId.create("commands/Laws/ModelInputs.rules")
  * @category schemas
  */
 export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
-  $I.annoteSchema("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
+  $I.annotate("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
 )
 export type ReachedBy = typeof ReachedBy.Type
 
@@ -136,7 +134,7 @@ export const ModelInputsFinding = S.TaggedUnion({
     dir: S.String.pipe(S.annotateKey({ description: "The package's folder, from the root" }))
   }
 }).pipe(
-  $I.annoteSchema("ModelInputsFinding", {
+  $I.annotate("ModelInputsFinding", {
     description: "Every file a model imports in the inputs of each task that reads it, or each one missing"
   })
 )
@@ -277,7 +275,7 @@ class TaskInputs extends S.Opaque<TaskInputs, { readonly brand: unique symbol }>
       S.OptionFromOptionalKey,
       S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
     )
-  }).annotate({ description: "One task of a held package's turbo.json" })
+  }).pipe($I.annotate("TaskInputs", { description: "One task of a held package's turbo.json" }))
 ) {}
 
 /** The part of a held package's `turbo.json` this reads: the inputs of the four tasks that read the model. */
@@ -293,7 +291,7 @@ class ModelTurbo extends S.Opaque<ModelTurbo, { readonly brand: unique symbol }>
         S.annotateKey({ description: "A sample of the model's mutants" })
       )
     }).pipe(S.annotateKey({ description: "The package's tasks" }))
-  }).annotate({ description: "The tasks of a held package's turbo.json that read the model" })
+  }).pipe($I.annotate("ModelTurbo", { description: "The tasks of a held package's turbo.json that read the model" }))
 ) {}
 
 /** Every glob `{a,b}` stands for, braces inside braces included. */

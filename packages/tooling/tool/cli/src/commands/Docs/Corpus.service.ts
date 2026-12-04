@@ -21,16 +21,13 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { corpusFolderOf, documentOf, graphOf, knownOf } from "./Corpus.rules.ts"
 import type { DocumentGraph } from "./Corpus.schema.ts"
 import { UnreadDocument } from "./Corpus.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/Corpus.service")
 
 /**
  * The corpus of documents, read once.
@@ -49,7 +46,7 @@ export interface CorpusShape {
  *
  * @category services
  */
-export class Corpus extends Context.Service<Corpus, CorpusShape>()($I`Corpus`) {}
+export class Corpus extends Context.Service<Corpus, CorpusShape>()($I.id("Corpus")) {}
 
 /** Git-visible files still present in the working tree. */
 export const corpusFiles = Effect.fn("Corpus.files")(function* (): Effect.fn.Return<

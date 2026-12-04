@@ -84,6 +84,7 @@ import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
 import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
 import { Row } from "./Row/Row.aggregate.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The catalog: the review of an import, its rows, the acts on groups of them, and the acts on each
@@ -149,7 +150,9 @@ export class Catalog extends Domain.Model(
       AnItemCanBeRemoved
     }
   },
-  { description: "The catalog: the review of an import, its rows, the acts on groups of them, and the acts on each" }
+  $I.named("Catalog", {
+    description: "The catalog: the review of an import, its rows, the acts on groups of them, and the acts on each"
+  })
 ) {}
 
 /**

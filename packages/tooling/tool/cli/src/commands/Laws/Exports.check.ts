@@ -19,16 +19,13 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { kitVendored } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Exports.rules")
 
 /**
  * What `laws exports` finds: the package's exports are exact, or it is refused and each problem follows.
@@ -46,7 +43,7 @@ export const ExportsFinding = S.TaggedUnion({
   Unlisted: {
     file: S.String.pipe(S.annotateKey({ description: "A component or hook with no export entry, from the package" }))
   }
-}).pipe($I.annoteSchema("ExportsFinding", { description: "Exact exports, or a refusal and each problem with them" }))
+}).pipe($I.annotate("ExportsFinding", { description: "Exact exports, or a refusal and each problem with them" }))
 
 /**
  * The decoded value of `ExportsFinding`.

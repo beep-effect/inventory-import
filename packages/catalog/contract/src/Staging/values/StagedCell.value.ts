@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
+
 /** One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently. */
 export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -20,11 +22,12 @@ export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique sy
     shown: S.String.check(S.isMaxLength(32767)).pipe(
       absentAsNone({ description: "What Excel displays, when that differs from the value; left out otherwise" })
     )
-  }).annotate({
-    identifier: "StagedCell",
-    description:
-      "One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently"
-  })
+  }).pipe(
+    $I.annotate("StagedCell", {
+      description:
+        "One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently"
+    })
+  )
 ) {
   /** Excel's display text when present, otherwise the underlying cell text. */
   static readonly shownText = (cell: StagedCell): string =>

@@ -11,6 +11,7 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Picture } from "./Picture.value.ts"
 import { RevisionByRow } from "./RevisionByRow.value.ts"
 import { Said } from "./Said.value.ts"
@@ -44,7 +45,7 @@ export const Intent = S.TaggedUnion({
    * this id.
    */
   Confirm: { id: S.Int, delta: DecisionDelta, madeOn: RevisionByRow, revision: S.Int }
-}).annotate({ description: "Work a draft transition asks its caller to perform" })
+}).pipe($I.annotate("Intent", { description: "Work a draft transition asks its caller to perform" }))
 export type Intent = typeof Intent.Type
 export declare namespace Intent {
   /**

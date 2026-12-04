@@ -9,12 +9,17 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Notice, hasNoticeTime } from "./Notice.value.ts"
 
 /** One tab's notices as this browser keeps them; none is no entry. */
-export const NoticesKept = Notice.pipe(S.Array, S.OptionFromNullOr).annotate({
-  description: "One tab's notices as this browser keeps them; none is no entry"
-})
+export const NoticesKept = Notice.pipe(
+  S.Array,
+  S.OptionFromNullOr,
+  $I.annotate("NoticesKept", {
+    description: "One tab's notices as this browser keeps them; none is no entry"
+  })
+)
 /** The decoded value of `NoticesKept`. */
 export type NoticesKept = typeof NoticesKept.Type
 export declare namespace NoticesKept {

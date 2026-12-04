@@ -12,15 +12,14 @@ import * as S from "effect/Schema"
 import type * as SemVer from "effect/SemVer"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdioms.schema")
+import { $I } from "../../internal/identity.ts"
 
 /** The encoded types used to organize the index. */
 // literal-case: typed on the command line through SchemaIdiomsLookupTopic (`beep schema-idioms lookup <topic>`)
 export const SchemaWireType = LiteralKit(["string", "number", "bigint", "date", "other"]).pipe(
-  $I.annoteSchema("SchemaWireType", {
+  $I.annotate("SchemaWireType", {
     description:
       "Encoded (wire) type a shipped schema reads: a string, number, bigint or Date, or any other encoded shape."
   })
@@ -48,7 +47,7 @@ export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly bran
     ),
     category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
   }).pipe(
-    $I.annoteSchema("SchemaIndexCodec", {
+    $I.annotate("SchemaIndexCodec", {
       description:
         "A shipped schema value: its decoded and encoded type text, the first sentence of its JSDoc and its `@category`."
     })
@@ -78,7 +77,7 @@ export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly bran
     ),
     category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
   }).pipe(
-    $I.annoteSchema("SchemaIndexCheck", {
+    $I.annotate("SchemaIndexCheck", {
       description:
         "A shipped check constructor: the input type its check accepts, the first sentence of its JSDoc and its `@category`."
     })
@@ -106,7 +105,7 @@ export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { rea
     ),
     category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
   }).pipe(
-    $I.annoteSchema("SchemaIndexCombinator", {
+    $I.annotate("SchemaIndexCombinator", {
       description:
         "A shipped constructor or combinator whose result depends on the schema it is given, so the type checker cannot resolve one decoded type for it."
     })
@@ -134,7 +133,7 @@ export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("SchemaIndexEntry", {
+  $I.annotate("SchemaIndexEntry", {
     description: "One value export of the installed effect/Schema: a codec, a check or a combinator."
   })
 )
@@ -151,7 +150,7 @@ export declare namespace SchemaIndexEntry {
 
 /** The modules whose helpers the index lists. */
 export const SchemaGetterModule = LiteralKit(["SchemaGetter", "SchemaTransformation"]).pipe(
-  $I.annoteSchema("SchemaGetterModule", {
+  $I.annotate("SchemaGetterModule", {
     description: "Effect module a named getter or transformation is exported from."
   })
 )
@@ -176,7 +175,7 @@ export class SchemaGetterEntry extends S.Opaque<SchemaGetterEntry, { readonly br
     ),
     category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
   }).pipe(
-    $I.annoteSchema("SchemaGetterEntry", {
+    $I.annotate("SchemaGetterEntry", {
       description:
         "A named value export of effect/SchemaGetter or effect/SchemaTransformation with the first sentence of its JSDoc."
     })
@@ -204,7 +203,7 @@ export class SchemaIndex extends S.Opaque<SchemaIndex, { readonly brand: unique 
       SchemaGetterEntry.pipe(S.annotateKey({ description: "One exported getter or transformation" }))
     ).pipe(S.annotateKey({ description: "The exports of the getter and transformation modules" }))
   }).pipe(
-    $I.annoteSchema("SchemaIndex", {
+    $I.annotate("SchemaIndex", {
       description:
         "Everything the installed effect/Schema, effect/SchemaGetter and effect/SchemaTransformation ship as values, sorted by name, with the effect version they came from."
     })
@@ -232,7 +231,7 @@ export const SchemaIndexSlice = LiteralKit([
   "takes-a-schema",
   "getters"
 ]).pipe(
-  $I.annoteSchema("SchemaIndexSlice", {
+  $I.annotate("SchemaIndexSlice", {
     description:
       "One generated Markdown slice of the effect/Schema index, named after the wire type or role its entries share."
   })
@@ -264,7 +263,7 @@ export const SchemaIdiomsLookupTopic = LiteralKit([
   "constructors",
   "getters"
 ]).pipe(
-  $I.annoteSchema("SchemaIdiomsLookupTopic", {
+  $I.annotate("SchemaIdiomsLookupTopic", {
     description:
       "Argument of `beep schema-idioms lookup`: a wire type, or the collections, constructors or getters slice."
   })

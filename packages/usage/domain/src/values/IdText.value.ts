@@ -10,11 +10,14 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /** The text of a kernel id: one to 64 characters, as the kernel bounds it. */
-export const IdText = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
-  identifier: "IdText",
-  description: "The text of an organization's or a member's id: one to 64 characters"
-})
+export const IdText = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annotate("IdText", {
+    description: "The text of an organization's or a member's id: one to 64 characters"
+  })
+)
 /** The decoded value of `IdText`. */
 export type IdText = typeof IdText.Type
 /** `IdText` on the wire. */

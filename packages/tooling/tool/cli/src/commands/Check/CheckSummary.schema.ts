@@ -15,16 +15,14 @@ import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Check/CheckSummary.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * One task's execution as turbo records it. Turbo may omit a cancelled or never-started task entirely. A row without execution is tolerated as unattempted.
  *
  * @category schemas
  */
-export class TurboExecution extends S.Class<TurboExecution, { readonly brand: unique symbol }>($I`TurboExecution`)(
+export class TurboExecution extends S.Class<TurboExecution, { readonly brand: unique symbol }>($I.id("TurboExecution"))(
   {
     exitCode: S.OptionFromNullOr(S.Int).pipe(
       S.annotateKey({
@@ -35,7 +33,7 @@ export class TurboExecution extends S.Class<TurboExecution, { readonly brand: un
       S.annotateKey({ description: "Why turbo could not run the task, when it says" })
     )
   },
-  $I.annote("TurboExecution", { description: "How one task of a turbo run ended" })
+  { description: "How one task of a turbo run ended" }
 ) {}
 /** `TurboExecution` on the wire. */
 export declare namespace TurboExecution {
@@ -50,7 +48,7 @@ export declare namespace TurboExecution {
  *
  * @category schemas
  */
-export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbol }>($I`TurboTask`)(
+export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbol }>($I.id("SummaryTurboTask"))(
   {
     taskId: S.String.pipe(
       S.annotateKey({ description: "Turbo's id of the task: `<package>#<task>`, or `//#<task>` for a root task" })
@@ -67,7 +65,7 @@ export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbo
       S.annotateKey({ description: "How the task ended; none when turbo never started it" })
     )
   },
-  $I.annote("TurboTask", { description: "One task of a turbo run: its id, its folder, its log and how it ended" })
+  { description: "One task of a turbo run: its id, its folder, its log and how it ended" }
 ) {}
 /** `TurboTask` on the wire. */
 export declare namespace TurboTask {
@@ -85,7 +83,7 @@ export declare namespace TurboTask {
  * @category schemas
  */
 export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly brand: unique symbol }>(
-  $I`TurboRunExecution`
+  $I.id("TurboRunExecution")
 )(
   {
     exitCode: S.Int.pipe(S.annotateKey({ description: "turbo's own exit code for the run" })),
@@ -98,7 +96,7 @@ export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly bra
       })
     )
   },
-  $I.annote("TurboRunExecution", { description: "How a turbo run ended, counted" })
+  { description: "How a turbo run ended, counted" }
 ) {}
 /** `TurboRunExecution` on the wire. */
 export declare namespace TurboRunExecution {
@@ -115,12 +113,12 @@ export declare namespace TurboRunExecution {
  *
  * @category schemas
  */
-export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol }>($I`TurboRun`)(
+export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol }>($I.id("TurboRun"))(
   {
     execution: TurboRunExecution.pipe(S.annotateKey({ description: "How the run ended" })),
     tasks: S.Array(TurboTask).pipe(S.annotateKey({ description: "Every task of the run" }))
   },
-  $I.annote("TurboRun", { description: "Turbo's record of one run, as `--summarize` writes it" })
+  { description: "Turbo's record of one run, as `--summarize` writes it" }
 ) {}
 /** `TurboRun` on the wire. */
 export declare namespace TurboRun {
@@ -137,7 +135,7 @@ export declare namespace TurboRun {
  *
  * @category schemas
  */
-export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>($I`FixLine`)(
+export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>($I.id("FixLine"))(
   {
     file: S.OptionFromOptionalKey(S.String).pipe(
       S.annotateKey({ description: "The file the line names, relative to the repository's root" })
@@ -145,7 +143,7 @@ export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>
     line: S.OptionFromOptionalKey(S.Int).pipe(S.annotateKey({ description: "The line in that file, when named" })),
     text: S.String.pipe(S.annotateKey({ description: "The log's line, without turbo's task prefix or colour codes" }))
   },
-  $I.annote("FixLine", { description: "A line of a failed task's log that says what to fix" })
+  { description: "A line of a failed task's log that says what to fix" }
 ) {}
 /** `FixLine` on the wire. */
 export declare namespace FixLine {
@@ -183,7 +181,7 @@ export const CheckFinding = S.TaggedUnion({
     failed: S.Int.pipe(S.annotateKey({ description: "How many of them failed" }))
   }
 }).pipe(
-  $I.annoteSchema("CheckFinding", {
+  $I.annotate("CheckFinding", {
     description: "What the summary of a check finds: no run to read, a failed task with what to fix, or the count"
   })
 )
@@ -228,11 +226,11 @@ export declare namespace CheckFinding {
 
 /** Carries turbo's exit code through the CLI runtime without printing a second error. */
 export class CheckRunFailed extends S.TaggedError<CheckRunFailed, { readonly brand: unique symbol }>(
-  $I`CheckRunFailed`
+  $I.id("CheckRunFailed")
 )(
   "CheckRunFailed",
   { code: S.Int.pipe(S.annotateKey({ description: "The child process exit code" })) },
-  $I.annote("CheckRunFailed", { description: "Turbo failed; preserve its exit code" })
+  { description: "Turbo failed; preserve its exit code" }
 ) {
   override readonly [Runtime.errorExitCode] = this.code
 }
@@ -249,7 +247,7 @@ export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: uniqu
   S.Struct({
     source: S.String.pipe(S.annotateKey({ description: "Turbo task id, or turbo for the runner's own output" })),
     text: S.String.pipe(S.annotateKey({ description: "One output line, without a task prefix" }))
-  }).pipe($I.annoteSchema("TurboLogLine", { description: "A task's output line in turbo's structured log" }))
+  }).pipe($I.annotate("TurboLogLine", { description: "A task's output line in turbo's structured log" }))
 ) {}
 /** `TurboLogLine` on the wire. */
 export declare namespace TurboLogLine {

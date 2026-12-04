@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Struct.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Struct.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Struct helpers for typed paths, entries, keys, and reverse mappings.
  *
@@ -6,8 +6,8 @@
  * @since 0.0.0
  */
 
-import { defect } from "@beep/identity/Defect";
-import { $UtilsId } from "@beep/identity/packages";
+import { defect } from "@beep/utils/Defect";
+import { $I } from "./internal/identity.ts";
 import { cast, dual, pipe } from "effect/Function";
 import * as Match from "effect/Match";
 import * as O from "effect/Option";
@@ -39,7 +39,6 @@ import type { PathLookup as InternalPathLookup, PathInput } from "./internal/Str
  */
 export { PathInput } from "./internal/StructPath.ts";
 
-const $I = $UtilsId.create("Struct");
 
 type NonEmptyStringKeyStruct<R extends object> = [keyof R & string] extends [never] ? never : R;
 
@@ -74,16 +73,16 @@ const isNonEmptyStringKeys = S.is(NonEmptyStringKeys);
  * @since 0.0.0
  */
 export class EmptyStructError extends S.TaggedError<EmptyStructError, { readonly brand: unique symbol }>(
-  $I`EmptyStructError`
+  $I.id("EmptyStructError")
 )(
   "EmptyStructError",
   {
     input: S.Unknown.annotate({ toEquivalence: () => () => true }),
     cause: S.OptionFromOptionalKey(S.Defect({ includeStack: true }).annotate({ toEquivalence: () => () => true })),
   },
-  $I.annoteError<EmptyStructError>("EmptyStructError", {
+  {
     description: "Invariant violation: a struct expected to have at least one string key is empty.",
-  })
+  }
 ) {}
 
 const refuseEmptyStruct = (nonEmpty: boolean, source: object): void =>

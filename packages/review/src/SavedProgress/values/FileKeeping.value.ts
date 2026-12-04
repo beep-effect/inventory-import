@@ -9,9 +9,7 @@
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("SavedProgress")
+import { $I } from "../../internal/identity.ts"
 
 /** Which save of the chosen file is current, and whether the browser would not keep it. */
 export class FileKeeping extends S.Opaque<FileKeeping, { readonly brand: unique symbol }>()(
@@ -20,7 +18,7 @@ export class FileKeeping extends S.Opaque<FileKeeping, { readonly brand: unique 
       description: "The current save's ticket, made by each keep; none once the file is let go"
     }),
     notKept: S.Boolean.annotateKey({ description: "Whether the browser would not keep the current save's file" })
-  }).pipe($I.annoteSchema("FileKeeping", { description: "Which save of the chosen file is current, and how it went" }))
+  }).pipe($I.annotate("FileKeeping", { description: "Which save of the chosen file is current, and how it went" }))
 ) {}
 /** The keeping of a chosen file as it is encoded (it lives in memory only). */
 export declare namespace FileKeeping {

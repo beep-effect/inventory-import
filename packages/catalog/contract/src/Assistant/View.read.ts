@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../internal/identity.ts"
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ViewChange } from "./values/ViewChange.value.ts"
 
@@ -33,7 +34,7 @@ export class ViewAnswer extends S.Opaque<ViewAnswer, { readonly brand: unique sy
     note: S.String.pipe(
       nullAsNone({ description: "A sentence for the person about what was not done. Null when there is none" })
     )
-  }).annotate({ identifier: "ViewAnswer", description: "The changes a request asked for, and who read it" })
+  }).pipe($I.annotate("ViewAnswer", { description: "The changes a request asked for, and who read it" }))
 ) {}
 /** `ViewAnswer` on the wire. */
 export declare namespace ViewAnswer {
@@ -53,10 +54,11 @@ export class ViewRefusal extends S.Opaque<ViewRefusal, { readonly brand: unique 
     note: S.String.pipe(
       nullAsNone({ description: "A sentence for the person about what was not done. Null when there is none" })
     )
-  }).annotate({
-    identifier: "ViewRefusal",
-    description: "A request the assistant would not apply, said for the person"
-  })
+  }).pipe(
+    $I.annotate("ViewRefusal", {
+      description: "A request the assistant would not apply, said for the person"
+    })
+  )
 ) {}
 /** `ViewRefusal` on the wire. */
 export declare namespace ViewRefusal {
@@ -68,9 +70,11 @@ export declare namespace ViewRefusal {
 }
 
 /** The outcome of a request: changes to apply, or a refusal. Answered with 200 either way. */
-export const ViewOutcome = S.Result(ViewAnswer, ViewRefusal).annotate({
-  description: "The changes to apply to the view, or why none will be applied"
-})
+export const ViewOutcome = S.Result(ViewAnswer, ViewRefusal).pipe(
+  $I.annotate("ViewOutcome", {
+    description: "The changes to apply to the view, or why none will be applied"
+  })
+)
 /** The decoded value of `ViewOutcome`. */
 export type ViewOutcome = typeof ViewOutcome.Type
 /** `ViewOutcome` on the wire. */

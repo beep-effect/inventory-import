@@ -11,10 +11,8 @@ import * as S from "effect/Schema"
 import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { undoStepsKept } from "../../Draft/values/UndoStep.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { StoredStep } from "./StoredStep.value.ts"
-
-const $I = $ReviewId.create("SavedProgress")
 
 /**
  * The review region's decisions, undo history and redo history as stored (`ReviewDraft`). `redo` is optional on the
@@ -36,7 +34,7 @@ export class StoredReview extends S.Opaque<StoredReview, { readonly brand: uniqu
         S.withConstructorDefault(Effect.succeed([]))
       )
   }).pipe(
-    $I.annoteSchema("StoredReview", {
+    $I.annotate("StoredReview", {
       description: "The person's decisions on the review and the undo and redo history behind them"
     })
   )

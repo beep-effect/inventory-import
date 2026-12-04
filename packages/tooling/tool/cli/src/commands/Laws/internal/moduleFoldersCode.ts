@@ -35,14 +35,12 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { encodedTestFile } from "../Encoded.check.ts"
 import type { Layer } from "../Kinds.schema.ts"
 import type { UiPackage } from "./uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/moduleFoldersCode")
 
 /**
  * What is wrong with where a file sits: at the root without the context's stem, in a folder that is no listed module,
@@ -52,7 +50,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/moduleFoldersCode")
  * @category schemas
  */
 export const ModuleFault = LiteralKit(["Root", "Stray", "Deep", "LooseValue", "NotAValue", "Test"]).pipe(
-  $I.annoteSchema("ModuleFault", { description: "What is wrong with where a file of a module package sits" })
+  $I.annotate("ModuleFault", { description: "What is wrong with where a file of a module package sits" })
 )
 
 /**
@@ -99,7 +97,7 @@ export class ModulePackage extends S.Opaque<ModulePackage, { readonly brand: uni
       S.annotateKey({ description: "The files that may sit at the source root by name: an app's entry, or none" })
     )
   }).pipe(
-    $I.annoteSchema("ModulePackage", {
+    $I.annotate("ModulePackage", {
       description: "A package with module folders: where its source and tests are, and what it lists"
     })
   )
@@ -128,7 +126,7 @@ export class Misplaced extends S.Opaque<Misplaced, { readonly brand: unique symb
     goes: S.String.pipe(
       S.annotateKey({ description: "Where it goes: a path when its path makes that plain, else the module to choose" })
     )
-  }).pipe($I.annoteSchema("Misplaced", { description: "A file of a module package that sits in the wrong place" }))
+  }).pipe($I.annotate("Misplaced", { description: "A file of a module package that sits in the wrong place" }))
 ) {}
 
 /** The encoded value of `Misplaced`, written out. */
@@ -172,9 +170,7 @@ export const ModuleName = S.String.check(
   S.makeFilter((module: string) => module !== valuesFolder && module !== internalFolder, {
     expected: "a name other than values or internal"
   })
-).pipe(
-  $I.annoteSchema("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" })
-)
+).pipe($I.annotate("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" }))
 
 /** The decoded value of `ModuleName`. */
 export type ModuleName = typeof ModuleName.Type

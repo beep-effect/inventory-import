@@ -23,11 +23,11 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { SessionKey } from "./Provenance.schema.ts"
 import type { T3Thread } from "./Sources.schema.ts"
 import {
@@ -40,8 +40,6 @@ import {
   T3ThreadShow
 } from "./Sources.schema.ts"
 
-const $I = $RepoCliId.create("commands/Pr/SessionSources.service")
-
 /** How much of a transcript's end is read for its last model: a transcript can be hundreds of megabytes. */
 const TRANSCRIPT_TAIL = 1024 * 1024
 
@@ -50,7 +48,7 @@ class T3Lookup extends S.Opaque<T3Lookup, { readonly brand: unique symbol }>()(
   S.Struct({
     cli: S.String.pipe(S.annotateKey({ description: "The T3 CLI from T3CODE_CLI_PATH" })),
     threadId: S.String.pipe(S.annotateKey({ description: "The thread identifier to read" }))
-  }).pipe($I.annoteSchema("T3Lookup", { description: "A request to read a T3 thread" }))
+  }).pipe($I.annotate("T3Lookup", { description: "A request to read a T3 thread" }))
 ) {}
 
 export type { T3Lookup }
@@ -85,7 +83,7 @@ export interface SessionSourcesShape {
  *
  * @category services
  */
-export class SessionSources extends Context.Service<SessionSources, SessionSourcesShape>()($I`SessionSources`) {}
+export class SessionSources extends Context.Service<SessionSources, SessionSourcesShape>()($I.id("SessionSources")) {}
 
 /** The first line a tool said, for a sentence. */
 const firstLine = (text: string): string =>

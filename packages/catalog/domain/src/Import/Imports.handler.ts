@@ -54,6 +54,7 @@ import type {
   DownloadRequest,
   PressPicture,
   RemoveRequest,
+  ReviewDownloadRequest,
   TakeBackRequest
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -65,6 +66,7 @@ import { DecisionDelta } from "@inventory/catalog-contract/Import/values/Decisio
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -90,6 +92,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, activityActionWord } from "@inventory/kernel/Activity"
+import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
@@ -109,6 +112,7 @@ import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
+import { $I } from "../internal/identity.ts"
 import { ownValue } from "../internal/ownValue.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
@@ -139,6 +143,7 @@ import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
+import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions, noStoredDecisions } from "./values/StoredDecisions.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -266,9 +271,12 @@ const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
 type SaveAsked = Pick<SaveRequest, "madeOn" | "set" | "clear"> & { readonly over: Over }
 
 /** How many tries a save has left, what overtook the earlier ones, and what they answered. */
-class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>()(
+class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>(
+  $I.id("DraftContention")
+)(
   "DraftContention",
-  {}
+  {},
+  { description: "How many tries a save has left, what overtook the earlier ones, and what they answered." }
 ) {}
 
 const contentionRetry = {
@@ -1358,6 +1366,25 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.table(draft, actor.organizationId)
   })
 
+  const recordCsv = Effect.fn("imports.recordCsv")(function* (input: {
+    readonly actor: Member
+    readonly press: string
+    readonly fact: DownloadFact
+  }): Effect.fn.Return<boolean, StorageUnavailable, ReaderLocale> {
+    const { actor, press, fact } = input
+    const reader = yield* ReaderLocale
+    const audit = Activity.make({
+      id: ActivityId.make(press),
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorName: actor.name,
+      ...sayActivity(wordsFor(reader.formatters))(fact),
+      agent: O.none(),
+      createdAt: yield* DateTime.now
+    })
+    return yield* imports.recordDownload({ audit, fact })
+  })
+
   const download = Effect.fn("imports.download")(function* ({
     params,
     payload
@@ -1365,6 +1392,7 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly params: { readonly id: ImportId }
     readonly payload: DownloadRequest
   }): Effect.fn.Return<string, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
     const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedDownload.make({}), revision })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
@@ -1390,18 +1418,34 @@ export const importsEndpoints = Effect.gen(function* () {
       rows: rows.length,
       csvHash: SourceHash.make(hex)
     })
-    const audit = Activity.make({
-      id: ActivityId.make(payload.commandId),
-      organizationId: actor.organizationId,
-      actorId: actor.id,
-      actorName: actor.name,
-      ...sayActivity(words)(fact),
-      agent: O.none(),
-      createdAt: yield* DateTime.now
-    })
-    if (yield* imports.recordDownload({ audit, fact })) return csv
+    if (yield* recordCsv({ actor, press: payload.commandId, fact })) return csv
     return yield* changed((yield* find(actor, params.id)).revision)
-  })
+  }, Span.outcome())
+
+  const recordReviewDownload = Effect.fn("imports.recordReviewDownload")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ImportId }
+    readonly payload: ReviewDownloadRequest
+  }): Effect.fn.Return<void, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
+    const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), revision })
+    const actor = yield* CurrentActor
+    const draft = yield* find(actor, params.id)
+    if (draft.revision !== payload.revision || !DraftStatus.is.Open(draft.status)) return yield* changed(draft.revision)
+    const fact = ActivityFact.cases.ReviewDownload.make({
+      importId: draft.id,
+      revision: draft.revision,
+      fileName: draft.fileName,
+      locale: payload.locale,
+      catalogHash: payload.catalogHash,
+      rows: payload.rows,
+      csvHash: payload.csvHash
+    })
+    if (yield* recordCsv({ actor, press: payload.commandId, fact })) return
+    return yield* changed((yield* find(actor, params.id)).revision)
+  }, Span.outcome())
 
   // Any member may read the list. Each view runs the full review of its file, which is why only the newest
   // `openImportsShown` are sent and the rest are counted.
@@ -1420,12 +1464,24 @@ export const importsEndpoints = Effect.gen(function* () {
   const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<PastImports, StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const { imports: listed, total } = yield* imports.listPast(
-      ImportListQuery.make({
+      PastImportListQuery.make({
         organizationId: actor.organizationId,
-        limit: pastImportsShown
+        limit: O.some(pastImportsShown)
       })
     )
     return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
+  })
+
+  const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<
+    ReadonlyArray<PastImport>,
+    StorageUnavailable,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    const list = yield* imports.listPast(
+      PastImportListQuery.make({ organizationId: actor.organizationId, limit: O.none() })
+    )
+    return list.imports
   })
 
   const changes = Effect.fn("imports.changes")(function* (): Effect.fn.Return<
@@ -1820,11 +1876,13 @@ export const importsEndpoints = Effect.gen(function* () {
     finishUpload,
     discardUpload,
     download,
+    recordReviewDownload,
     match,
     get,
     table,
     open,
     past,
+    confirmed,
     changes,
     suggest,
     decide,

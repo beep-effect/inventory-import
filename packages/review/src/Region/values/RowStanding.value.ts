@@ -1,6 +1,5 @@
 /**
- * `RowStanding`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `RowStanding`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -10,17 +9,15 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { Problem } from "./Problem.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /**
  * What the caller says of a row before the person decides anything: nothing is wrong, it has a problem, the caller's
  * rule left it out, or its record is already stored.
  */
 export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored"]).pipe(
-  $I.annoteSchema("RowStandingKind", {
+  $I.annotate("RowStandingKind", {
     description: "A row as the caller hands it in: nothing wrong, a problem, left out by its rule, or already stored"
   })
 )
@@ -68,7 +65,7 @@ export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
     )
   },
   Stored: {}
-}).pipe($I.annoteSchema("RowStanding", { description: "What the caller says of a row before the person decides" }))
+}).pipe($I.annotate("RowStanding", { description: "What the caller says of a row before the person decides" }))
 
 /** The decoded value of `RowStanding`. */
 export type RowStanding = typeof RowStanding.Type

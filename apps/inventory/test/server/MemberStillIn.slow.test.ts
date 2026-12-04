@@ -19,6 +19,7 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -27,7 +28,6 @@ import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 

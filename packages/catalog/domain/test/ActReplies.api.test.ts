@@ -57,7 +57,8 @@ const press = {
   sawUndone: 0,
   flags: '{"out":true}',
   madeOn: 0,
-  label: "Decide"
+  label: "Decide",
+  notice: ""
 }
 
 /** Her undo of the decision change 1 recorded, with nothing under it. */
@@ -85,7 +86,8 @@ const group = {
   patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
   rows: '[["row-2","row-3"]]',
   count: 2,
-  label: "2 fixes accepted"
+  label: "2 fixes accepted",
+  notice: ""
 }
 
 /**

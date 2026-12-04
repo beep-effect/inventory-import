@@ -61,9 +61,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
@@ -81,8 +81,6 @@ import {
   syntaxNodeTypes
 } from "./tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/atomBuildsCode")
-
 /**
  * What is wrong with a build: it sits outside an atoms or a runtime file, it keys an atom with `Atom.family` outside
  * the package that holds `perKey`, or both.
@@ -90,7 +88,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/atomBuildsCode")
  * @category schemas
  */
 export const AtomBuildFault = LiteralKit(["Outside", "Family", "FamilyOutside"]).pipe(
-  $I.annoteSchema("AtomBuildFault", { description: "What is wrong with one build of an atom" })
+  $I.annotate("AtomBuildFault", { description: "What is wrong with one build of an atom" })
 )
 
 /**
@@ -115,7 +113,7 @@ export class AtomBuildAt extends S.Opaque<AtomBuildAt, { readonly brand: unique 
     line: S.Int.pipe(S.annotateKey({ description: "The line the build starts on, from one" })),
     built: S.String.pipe(S.annotateKey({ description: "The builder as the file writes it (Atom.make, api.atom)" })),
     fault: AtomBuildFault.pipe(S.annotateKey({ description: "What is wrong with it" }))
-  }).pipe($I.annoteSchema("AtomBuildAt", { description: "One build of an atom that breaks the rule" }))
+  }).pipe($I.annotate("AtomBuildAt", { description: "One build of an atom that breaks the rule" }))
 ) {}
 
 /** The encoded value of `AtomBuildAt`, written out. */
@@ -192,11 +190,11 @@ export const runtimeBuilders: ReadonlyArray<string> = ["atom", "fn", "pull", "su
  * Whether a module specifier names a runtime file: its last part ends `.runtime`, or `.runtime` and a TypeScript
  * extension.
  *
- * @example isRuntimeSpecifier("@/lib/Api.runtime") // true
+ * @example isRuntimeSpecifier("@/Runtime/Api.runtime") // true
  */
 export const isRuntimeSpecifier = S.is(
   S.String.check(S.isPattern(/\.runtime(\.(m|c)?tsx?)?$/)).pipe(
-    $I.annoteSchema("RuntimeSpecifier", { description: "A module specifier that names a runtime file" })
+    $I.annotate("RuntimeSpecifier", { description: "A module specifier that names a runtime file" })
   )
 )
 

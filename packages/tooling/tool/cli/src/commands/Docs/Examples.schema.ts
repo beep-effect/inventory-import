@@ -15,10 +15,9 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Docs/Examples.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * How a fence runs: `Run` is type-checked and run, `Check` (```` ```ts check ````) type-checked only, `Broken`
@@ -27,7 +26,7 @@ const $I = $RepoCliId.create("commands/Docs/Examples.schema")
  * @category models
  */
 export const FenceMode = LiteralKit(["Run", "Check", "Broken"]).pipe(
-  $I.annoteSchema("FenceMode", {
+  $I.annotate("FenceMode", {
     description: "How a fence runs: Run (type-checked and run), Check (type-checked only) or Broken (neither)"
   })
 )
@@ -62,7 +61,7 @@ export class DocFence extends S.Opaque<DocFence, { readonly brand: unique symbol
     mode: FenceMode.pipe(S.annotateKey({ description: "How the fence runs" })),
     code: S.String.pipe(S.annotateKey({ description: "The code of the fence, without the fence lines" }))
   }).pipe(
-    $I.annoteSchema("DocFence", {
+    $I.annotate("DocFence", {
       description: "One ts fence of a doc block: its line, its title, how it runs and its code"
     })
   )
@@ -97,7 +96,7 @@ export class FenceModule extends S.Opaque<FenceModule, { readonly brand: unique 
       })
     )
   }).pipe(
-    $I.annoteSchema("FenceModule", {
+    $I.annotate("FenceModule", {
       description: "A fence's code as a module, with the place of each // => line its test requires to have run"
     })
   )
@@ -130,7 +129,7 @@ export class ExamplesRun extends S.Opaque<ExamplesRun, { readonly brand: unique 
         description: "The one package's folder, from where the command is run; none reads every package"
       })
     )
-  }).pipe($I.annoteSchema("ExamplesRun", { description: "What one run of docs examples is asked" }))
+  }).pipe($I.annotate("ExamplesRun", { description: "What one run of docs examples is asked" }))
 ) {}
 
 /**
@@ -181,7 +180,7 @@ export const ExamplesFinding = S.TaggedUnion({
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }
-}).pipe($I.annoteSchema("ExamplesFinding", { description: "Whether each package's generated examples are current" }))
+}).pipe($I.annotate("ExamplesFinding", { description: "Whether each package's generated examples are current" }))
 
 /**
  * The decoded value of `ExamplesFinding`.

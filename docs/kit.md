@@ -394,7 +394,7 @@ editor extension.
 - **Never in production**: `devToolsLayer` is `Layer.empty` unless `import.meta.env.DEV`, so the build drops it.
   Checked by building with `VITE_EFFECT_DEVTOOLS=true` and searching every built asset for `34437`,
   `DevToolsClient` and `MetricsSnapshot`: none.
-- One runtime has it: `appRuntime` in `src/web/lib/Api.runtime.ts` merges the API client and `devToolsLayer`, and the screens'
+- One runtime has it: `appRuntime` in `src/web/Runtime/Api.runtime.ts` merges the API client and `devToolsLayer`, and the screens'
   `catalogRuntime()` (`packages/catalog/web/src/Catalog.runtime.ts`) is that same runtime, bound at start, so the tab has one
   connection. Never build a second runtime with it.
 - **The Worker's spans too**: put `EFFECT_DEVTOOLS_URL=ws://localhost:34437` in `.dev.vars` and restart `bun run dev`.

@@ -1,9 +1,0 @@
-{
-  "packages/foundation/modeling/identity/src/Fibered.ts": 6,
-  "packages/foundation/modeling/identity/src/Id.ts": 22,
-  "packages/foundation/modeling/identity/src/internal/schemaStatics.ts": 1,
-  "packages/foundation/modeling/identity/test/Identity.test.ts": 5,
-  "packages/foundation/modeling/identity/test/OntologyEntrypoints.test.ts": 2,
-  "packages/foundation/modeling/identity/test/PnLocal.test.ts": 1,
-  "packages/foundation/modeling/identity/test/TemplateGuards.test.ts": 2
-}

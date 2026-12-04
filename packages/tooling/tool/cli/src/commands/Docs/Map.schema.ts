@@ -7,11 +7,8 @@
 
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../internal/identity.ts"
 import { Reach } from "../Laws/Reach.schema.ts"
-
-const $I = $RepoCliId.create("commands/Docs/Map.schema")
 
 /**
  * One kind's row: its ending with its extension, what it declares, the layers that hold it, the file to copy and the
@@ -29,7 +26,7 @@ export class KindRow extends S.Opaque<KindRow, { readonly brand: unique symbol }
       S.OptionFromOptionalKey
     ),
     laws: S.Array(S.String).pipe(S.annotateKey({ description: "The laws that hold a file of it" }))
-  }).pipe($I.annoteSchema("KindRow", { description: "One module kind's row of docs/map.md" }))
+  }).pipe($I.annotate("KindRow", { description: "One module kind's row of docs/map.md" }))
 ) {}
 
 /** The encoded value of `KindRow`, written out. */
@@ -55,7 +52,7 @@ export class LawRow extends S.Opaque<LawRow, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "What it checks: its command's short description, or its description" })
     ),
     reach: Reach.pipe(S.annotateKey({ description: "What another project can take of it" }), S.OptionFromOptionalKey)
-  }).pipe($I.annoteSchema("LawRow", { description: "One law's row of docs/map.md" }))
+  }).pipe($I.annotate("LawRow", { description: "One law's row of docs/map.md" }))
 ) {}
 
 /** The encoded value of `LawRow`, written out. */
@@ -77,7 +74,7 @@ export class DocumentRow extends S.Opaque<DocumentRow, { readonly brand: unique 
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The document, from the repository's root" })),
     title: S.String.pipe(S.annotateKey({ description: "Its frontmatter's title; the file's name when it has none" })),
     description: S.String.pipe(S.annotateKey({ description: "Its frontmatter's description; empty for none" }))
-  }).pipe($I.annoteSchema("DocumentRow", { description: "One standard's document on docs/map.md" }))
+  }).pipe($I.annotate("DocumentRow", { description: "One standard's document on docs/map.md" }))
 ) {}
 
 /** The encoded value of `DocumentRow`, written out. */
@@ -102,7 +99,7 @@ export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique 
     rules: S.Int.pipe(S.annotateKey({ description: "How many numbered rules (## XX-N.) it holds" })),
     checked: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Check: line" })),
     judged: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Judged: line" }))
-  }).pipe($I.annoteSchema("StandardRow", { description: "One standard on docs/map.md, with its rules counted" }))
+  }).pipe($I.annotate("StandardRow", { description: "One standard on docs/map.md, with its rules counted" }))
 ) {}
 
 /** The encoded value of `StandardRow`, written out. */
@@ -154,7 +151,7 @@ export const MapFinding = S.TaggedUnion({
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The page, from the repository's root" })),
     kinds: S.Int.pipe(S.annotateKey({ description: "How many kinds it names" }))
   }
-}).pipe($I.annoteSchema("MapFinding", { description: "What docs map finds of docs/map.md and the kinds' guides" }))
+}).pipe($I.annotate("MapFinding", { description: "What docs map finds of docs/map.md and the kinds' guides" }))
 
 /** The decoded value of `MapFinding`. */
 export type MapFinding = typeof MapFinding.Type

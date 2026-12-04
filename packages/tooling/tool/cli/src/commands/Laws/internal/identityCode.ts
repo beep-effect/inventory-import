@@ -1407,8 +1407,22 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   })
   const declared = A.filter(seen, Seen.$is("Declared"))
   const loose = A.map(A.filter(seen, Seen.$is("Finding")), (one) => one.finding)
+  const isMakerSource = input.package.isMakerSource?.(file) === true
   for (const record of annotationRecords) {
-    if (O.isSome(propertyIn(record, "identifier")))
+    const identifier = propertyIn(record, "identifier")
+    if (O.isNone(identifier)) continue
+    // The composer writes id(name) from its validated name in the resolved implementation module.
+    const generated =
+      isMakerSource &&
+      O.exists(
+        bareAt(identifier.value, "value"),
+        (value) =>
+          value.type === "CallExpression" &&
+          O.contains(O.flatMap(bareAt(value, "callee"), identifierOf), "id") &&
+          A.length(argumentsOf(value)) === 1 &&
+          O.contains(O.flatMap(argumentAt(value, 0), identifierOf), "name")
+      )
+    if (!generated)
       loose.push(
         finding({
           node: record,
@@ -1466,7 +1480,7 @@ export const readIdentityFile = (input: {
 }): ReadonlyArray<IdentityFinding> => {
   const parsed = parseSync("identity.ts", input.source)
   const program: unknown = parsed.program
-  const instead = `import * as Identity from "@beep/identity-next/Identity"\n  export const $I = Identity.make(${quoted(input.packageName)})`
+  const instead = `import * as Identity from "@beep/identity/Identity"\n  export const $I = Identity.make(${quoted(input.packageName)})`
   const lineAt = linesOf(input.source)
   const textAt = (node: Node) =>
     Str.trim(O.getOrElse(A.head(Str.split(Str.slice(node.start, node.end)(input.source), "\n")), () => ""))
@@ -1575,20 +1589,4 @@ const makerIn = (at: {
       )
     )
   }
-}
-
-/** Finds the first use of the identity maker, even when it moves out of the marker. */
-export const makerLine = (at: {
-  readonly file: string
-  readonly source: string
-  readonly package: PackageOf
-}): O.Option<number> => {
-  if (!/make|\\/.test(at.source)) return O.none()
-  const program: unknown = parseSync(at.file, at.source).program
-  if (!isNode(program)) return O.none()
-  const imports = makerImports({ ...at, imports: importsOf(program) })
-  if (HashMap.size(imports) === 0) return O.none()
-  const maker = makerIn({ imports, bindings: bindingsOf(program) })
-  const first = (node: Node): O.Option<Node> => (maker(node) ? O.some(node) : A.findFirst(children(node), first))
-  return O.map(first(program), (node) => linesOf(at.source)(node.start))
 }

@@ -35,7 +35,7 @@ import {
   XlsxWorkbook
 } from "../XlsxWorkbook.schema.ts"
 import { bytesOf, census, collect, sniffContainer, stop } from "./container.ts"
-import { $XlsxId } from "./identity.ts"
+import { $I } from "./identity.ts"
 import { RawFormatKind, classify, isDateFormat, renderDate } from "./numberFormat.ts"
 import type { Relationship, XmlEvent } from "./ooxml.ts"
 import {
@@ -60,7 +60,7 @@ class SheetEntry extends S.Opaque<SheetEntry, { readonly brand: unique symbol }>
     name: XlsxSheetInfo.fields.name,
     state: XlsxSheetInfo.fields.state,
     path: S.String.annotateKey({ description: "Resolved worksheet part path inside the archive" })
-  }).pipe($XlsxId.annoteSchema("SheetEntry", { description: "A worksheet listed in the workbook XML" }))
+  }).pipe($I.annotate("SheetEntry", { description: "A worksheet listed in the workbook XML" }))
 ) {}
 
 const sheetNameKey = S.decodeUnknownOption(XlsxSheetNameKey)
@@ -72,13 +72,13 @@ class StyleFormat extends S.Opaque<StyleFormat, { readonly brand: unique symbol 
     format: XlsxNumberFormat.annotateKey({ description: "The number format assigned to the style" }),
     dated: S.Boolean.annotateKey({ description: "Whether a number under the style is a date" }),
     notShown: S.Boolean.annotateKey({ description: "Whether the format has no supported display text" })
-  }).pipe($XlsxId.annoteSchema("StyleFormat", { description: "Cached rendering information for a worksheet style" }))
+  }).pipe($I.annotate("StyleFormat", { description: "Cached rendering information for a worksheet style" }))
 ) {}
 
 /** The workbook properties used by the reader. */
 class WorkbookProperties extends S.Opaque<WorkbookProperties, { readonly brand: unique symbol }>()(
   S.Struct({ dateSystem: XlsxWorkbook.fields.dateSystem }).pipe(
-    $XlsxId.annoteSchema("WorkbookProperties", { description: "Date settings carried by the workbook properties" })
+    $I.annotate("WorkbookProperties", { description: "Date settings carried by the workbook properties" })
   )
 ) {}
 
@@ -87,7 +87,7 @@ const workbookPropertiesFromXml = S.Option(S.String).pipe(
     decode: SchemaGetter.transform((token) => (O.exists(token, isTrue) ? { dateSystem: "Date1904" } : {})),
     encode: SchemaGetter.transform(({ dateSystem }) => (dateSystem === "Date1904" ? O.some("1") : O.none()))
   }),
-  $XlsxId.annoteSchema("WorkbookPropertiesFromXml", {
+  $I.annotate("WorkbookPropertiesFromXml", {
     description: "Workbook properties decoded from the date1904 attribute"
   })
 )
@@ -104,7 +104,7 @@ class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
     styles: S.Array(StyleFormat).annotateKey({ description: "Rendering information by cell style index" }),
     strings: S.Array(S.String).annotateKey({ description: "Shared text by string table index" }),
     dropped: S.Array(XlsxDroppedPart).annotateKey({ description: "Archive parts outside the workbook model" })
-  }).pipe($XlsxId.annoteSchema("Opened", { description: "Workbook metadata and archive bytes before reading rows" }))
+  }).pipe($I.annotate("Opened", { description: "Workbook metadata and archive bytes before reading rows" }))
 ) {}
 
 export type { Opened, SheetEntry, StyleFormat }

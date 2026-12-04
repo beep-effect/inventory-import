@@ -17,6 +17,8 @@ import * as S from "effect/Schema"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
+import type { RequestValidation } from "@beep/locale/RequestValidation"
+
 import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
@@ -24,9 +26,10 @@ import type { Api, Call, Fork } from "@inventory/client/Call.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
 import type { LiveReads } from "@inventory/client/Model.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
-import type { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { $I } from "./internal/identity.ts"
 
 /**
  * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts
@@ -55,9 +58,7 @@ export interface CatalogClientShape {
 }
 
 /** The catalog client, as the app's runtime provides it (from its one client for the whole API). */
-export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()(
-  "@inventory/catalog-web/Catalog.runtime/CatalogClient"
-) {}
+export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()($I.id("CatalogClient")) {}
 
 /** What the app hands over at start: the three calls bound to its runtime, the runtime, and where the API is. */
 export type CatalogBinding = Api<CatalogApiClient> & {
@@ -69,11 +70,18 @@ export type CatalogBinding = Api<CatalogApiClient> & {
   readonly model: O.Option<LiveReads<Context.Service.Identifier<typeof CatalogMemberApi.Client>, never>>
 }
 
-/** A catalog call ran before the app bound the screens to its runtime (`configureCatalog`): the app's start is wrong. */
-export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>()(
-  "CatalogUnbound",
-  { message: S.String }
-) {}
+/**
+ * A catalog call ran before the app bound its runtime
+ *
+ * **Details**
+ *
+ * The app calls `configureCatalog` at startup before a screen can use its client.
+ *
+ * @category errors
+ */
+export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>(
+  $I.id("CatalogUnbound")
+)("CatalogUnbound", { message: S.String }, { description: "A catalog call ran before the app bound its runtime" }) {}
 /** `CatalogUnbound` encoded. */
 export declare namespace CatalogUnbound {
   export interface Encoded {

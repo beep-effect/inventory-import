@@ -15,6 +15,7 @@
 import * as Domain from "@alchemy.run/domain"
 
 import { Catalog } from "./Catalog.model.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * What a member may send to the catalog's model, and read of it: a column's match, a decision on a row or a group of rows, its undo, the reopening of a closed import, and one import's status
@@ -34,8 +35,8 @@ export class CatalogMemberApi extends Domain.Api(
     streams: ["ImportActs"],
     queries: ["ImportReview", "MySteps", "MyStepUnder", "ImportResultCounts", "ImportOutcomes", "TakeBackPreview"]
   },
-  {
+  $I.named("CatalogMemberApi", {
     description:
       "What a member may send to the catalog's model, and read of it: a column's match, a decision on a row or a group of rows, its undo, the reopening of a closed import, and one import's status"
-  }
+  })
 ) {}

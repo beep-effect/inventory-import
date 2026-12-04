@@ -12,6 +12,7 @@ import type { Book, Catalog } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
 import { AiTrouble } from "./values/AiTrouble.value.ts"
 
 /**
@@ -89,7 +90,9 @@ export const modelSentences = R.map(englishTroubles, (_text, kind) => English.wo
  * did not fit. `reason` is `modelSentences[kind]`, a sentence for the person (`aiUnavailable` makes it); the
  * provider's own text goes to the log, never to the screen.
  */
-export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: unique symbol }>()(
+export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: unique symbol }>(
+  $I.id("AiUnavailable")
+)(
   "AiUnavailable",
   {
     kind: AiTrouble,

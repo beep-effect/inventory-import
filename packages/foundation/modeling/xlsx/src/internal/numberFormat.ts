@@ -18,20 +18,50 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $XlsxId } from "./identity.ts"
+import { $I } from "./identity.ts"
 import { partsOf, roundedParts } from "./serial.ts"
 
-/** What a format code is, to this package. Branch with `RawFormatKind.match`. */
-export const RawFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"]).toTaggedUnion("kind")({
-  General: {},
-  Date: {},
-  ZeroPadded: { width: S.Finite },
-  Fixed: { decimals: S.Finite, thousands: S.Boolean, percent: S.Boolean, prefix: S.String, suffix: S.String },
-  Other: {}
-})
+/**
+ * The number format used to display a cell value.
+ *
+ * **Details**
+ *
+ * Branch with `RawFormatKind.match`.
+ *
+ * @category models
+ */
+export const RawFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"])
+  .toTaggedUnion("kind")({
+    General: {},
+    Date: {},
+    ZeroPadded: { width: S.Finite },
+    Fixed: { decimals: S.Finite, thousands: S.Boolean, percent: S.Boolean, prefix: S.String, suffix: S.String },
+    Other: {}
+  })
+  .pipe($I.annotate("RawFormatKind", { description: "The number format used to display a cell value." }))
 
-/** The decoded value of `RawFormatKind`. */
 export type RawFormatKind = typeof RawFormatKind.Type
+
+export declare namespace RawFormatKind {
+  /**
+   * The format kind and any display settings it carries.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly kind: "General" }
+    | { readonly kind: "Date" }
+    | { readonly kind: "ZeroPadded"; readonly width: number }
+    | {
+        readonly kind: "Fixed"
+        readonly decimals: number
+        readonly thousands: boolean
+        readonly percent: boolean
+        readonly prefix: string
+        readonly suffix: string
+      }
+    | { readonly kind: "Other" }
+}
 
 /** Excel's built-in short date. */
 export const shortDateFormat = { id: 14, code: "m/d/yy" }
@@ -253,7 +283,7 @@ const DateToken = LiteralKit(["Text", "Year", "Month", "Day", "Hour", "Minute", 
     }
   })
   .pipe(
-    $XlsxId.annoteSchema("DateToken", {
+    $I.annotate("DateToken", {
       description: "Literal text, a calendar field run or a meridiem in a date format"
     })
   )
@@ -329,7 +359,7 @@ const meridiemFrom: {
 /** A letter of a date format: a meridiem or a calendar field. */
 // literal-case: the letters of an Excel number-format code
 const DateLetter = LiteralKit(["a", "y", "m", "d", "h", "s"]).pipe(
-  $XlsxId.annoteSchema("DateLetter", { description: "A letter of a date format: a meridiem or a calendar field" })
+  $I.annotate("DateLetter", { description: "A letter of a date format: a meridiem or a calendar field" })
 )
 type DateLetter = typeof DateLetter.Type
 

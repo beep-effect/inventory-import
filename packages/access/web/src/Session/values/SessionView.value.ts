@@ -15,9 +15,7 @@ import { SignInFeatures } from "@inventory/access-contract/Session/values/SignIn
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Member } from "@inventory/kernel/Member"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("Session")
+import { $I } from "../../internal/identity.ts"
 
 const absent = (description: string) =>
   S.OptionFromNullOr(S.Never).pipe(S.annotateKey({ description }), S.withConstructorDefault(Effect.succeedNone))
@@ -59,7 +57,7 @@ class LoadingView extends S.Opaque<LoadingView, { readonly brand: unique symbol 
     email: absent("No account email is available to the shell"),
     organizations: noOrganizations,
     features: absent("Sign-in options have yet to be read")
-  }).pipe($I.annoteSchema("LoadingView", { description: "The shell while it waits for a session answer." }))
+  }).pipe($I.annotate("LoadingView", { description: "The shell while it waits for a session answer." }))
 ) {}
 
 const answeredViews = SessionStatus.mapMembers(
@@ -97,7 +95,7 @@ const answeredViews = SessionStatus.mapMembers(
 /** The shell's view of the session, with a refresh error kept independently of the displayed answer. */
 export const SessionView = S.Union([LoadingView, ...answeredViews.members]).pipe(
   S.toTaggedUnion("status"),
-  $I.annoteSchema("SessionView", { description: "The session state as the shell draws it, including loading." })
+  $I.annotate("SessionView", { description: "The session state as the shell draws it, including loading." })
 )
 
 /** The session as the shell draws it. */

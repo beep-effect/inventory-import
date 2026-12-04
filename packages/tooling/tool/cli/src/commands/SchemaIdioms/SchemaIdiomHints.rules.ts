@@ -15,7 +15,7 @@
  * optional wrappers, `.check` / `.annotate` / `.annotateKey`, or a `.pipe`
  * whose every argument is a type-preserving combinator (`S.check`,
  * `S.brand`, `S.annotate`, `S.annotateKey`, the constructor and decoding
- * defaults, an optional wrapper, or an `annotate`, `annoteSchema` or `annote` call on a
+ * defaults, an optional wrapper, or an `annotate` call on a
  * `$`-prefixed identity composer such as `$I`). It may name a top-level
  * `const` once (one hop; an imported identifier is not followed). Anything
  * else, a conversion or collection combinator included, is not a primitive
@@ -94,8 +94,6 @@ const PIPE_PRESERVING = HashSet.make(
 )
 
 const METHOD_PRESERVING = HashSet.make("check", "annotate", "annotateKey")
-
-const ANNOTATION_HELPERS = HashSet.make("annoteSchema", "annote", "annotate")
 
 const DIRECT_CONTAINERS: HashMap.HashMap<string, number> = HashMap.make(["Struct", 0], ["TaggedStruct", 1])
 
@@ -218,7 +216,7 @@ const preservesType =
             O.exists(calleeMember(node), ([object, name]) =>
               isAlias(object, scope)
                 ? HashSet.has(PIPE_PRESERVING, name)
-                : HashSet.has(ANNOTATION_HELPERS, name) && isIdentityComposer(object, scope)
+                : name === "annotate" && isIdentityComposer(object, scope)
             )
         }),
         Match.orElse(constFalse)

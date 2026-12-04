@@ -10,9 +10,7 @@ import * as S from "effect/Schema"
 import { NotSignedInCause } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("Session")
+import { $I } from "../../internal/identity.ts"
 
 /** The browser's session now belongs to another member. */
 export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly brand: unique symbol }>()(
@@ -22,9 +20,7 @@ export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly 
       S.annotateKey({ description: "Reload never keeps a session-ended marker for a different member" })
     ),
     had: S.Option(Member).pipe(S.annotateKey({ description: "The member who owned the outgoing page, if any" }))
-  }).pipe(
-    $I.annoteSchema("StaleAnotherMember", { description: "The browser's session now belongs to another member." })
-  )
+  }).pipe($I.annotate("StaleAnotherMember", { description: "The browser's session now belongs to another member." }))
 ) {}
 
 /** A stale page with another member, as encoded. */

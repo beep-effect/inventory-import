@@ -27,22 +27,30 @@ import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import type { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { oneItemPart } from "@inventory/catalog-domain/values/PlannedRow.value"
 
+import { $I } from "./identity.ts"
 import { storedFormat } from "./storedFormat.ts"
 
 // A change as `importChange`'s columns hold it: the `how` member is the same case the wire carries.
-const ChangeDecider = LiteralKit(["Person", "Rule"]).annotate({
-  identifier: "ChangeDecider",
-  description: "Who settled a cell change"
-})
+const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
+  $I.annotate("ChangeDecider", {
+    description: "Who settled a cell change"
+  })
+)
 export const storedChange = {
   field: Field,
-  from: S.String,
-  to: S.String,
+  from: S.String.pipe($I.annotate("From", { description: "The item field's value before the stored change." })),
+  to: S.String.pipe($I.annotate("To", { description: "The item field's value after the stored change." })),
   source: ChangeSource,
   decidedBy: ChangeDecider,
-  how: S.Union([ChangeHow, ChangeHowWords]),
-  basis: S.OptionFromNullOr(S.String),
-  confidence: S.OptionFromNullOr(Confidence)
+  how: S.Union([ChangeHow, ChangeHowWords]).pipe(
+    $I.annotate("How", { description: "The action that produced the stored change, including historical wording." })
+  ),
+  basis: S.OptionFromNullOr(S.String).pipe(
+    $I.annotate("Basis", { description: "The historical wording that explains a change or suggestion." })
+  ),
+  confidence: S.OptionFromNullOr(Confidence).pipe(
+    $I.annotate("Confidence", { description: "The confidence recorded for a suggested change." })
+  )
 }
 
 // Older builds stored plain basis text under both English and PascalCase actions.
@@ -51,17 +59,22 @@ export const currentChange = {
   ...storedChange,
   basisFormat: storedFormat.current,
   how: ChangeHow,
-  basis: ProposalEvidence.pipe(S.fromJsonString, S.OptionFromNullOr)
+  basis: ProposalEvidence.pipe(
+    S.fromJsonString,
+    S.OptionFromNullOr,
+    $I.annotate("ChangeBasis", { description: "The evidence recorded for a change in the current format." })
+  )
 }
 /** Columns for a historical change whose basis preserves the original wording. */
 export const previousChange = { ...storedChange, basisFormat: storedFormat.earlier }
 
 // Whether the row creates its item or replaces the stored one: a replace's change is recorded without looking for a
 // created item.
-const WrittenStatus = LiteralKit(["Ready", "Update"]).annotate({
-  identifier: "WrittenStatus",
-  description: "The status of a planned row that writes an item: create it, or replace the stored one"
-})
+const WrittenStatus = LiteralKit(["Ready", "Update"]).pipe(
+  $I.annotate("WrittenStatus", {
+    description: "The status of a planned row that writes an item: create it, or replace the stored one"
+  })
+)
 
 const changeInsertFields = {
   // Checked as it is written: a row of the file, and its part (0 for a row that is one item, as SQL keeps it).
@@ -87,7 +100,7 @@ export const ChangeInsert = S.Union([
       encode: ({ change, ...row }) => ({ ...changeToStored(change), ...row, basisFormat: "Case" as const })
     })
   ),
-  S.annotate({ description: "One value a confirm writes that differs from the file" })
+  $I.annotate("ChangeInsert", { description: "One value a confirm writes that differs from the file" })
 )
 export type ChangeInsert = typeof ChangeInsert.Type
 

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../../internal/identity.ts"
 import { RowPart } from "./RowPart.value.ts"
 
 /**
@@ -25,7 +26,7 @@ export class RowItem extends S.Opaque<RowItem, { readonly brand: unique symbol }
   S.Struct({
     part: S.Option(RowPart),
     file: S.Record(Field, S.String)
-  }).annotate({ identifier: "RowItem", description: "The review's RowItem record." })
+  }).pipe($I.annotate("RowItem", { description: "The review's RowItem record." }))
 ) {}
 export declare namespace RowItem {
   /**

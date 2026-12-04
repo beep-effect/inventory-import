@@ -14,10 +14,9 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import type * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/EffectIdioms/EffectIdioms.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * @category models
@@ -47,7 +46,7 @@ export const EffectNeed = LiteralKit([
   "wiring",
   "testing"
 ]).pipe(
-  $I.annoteSchema("EffectNeed", {
+  $I.annotate("EffectNeed", {
     description:
       "A need a program has that an installed Effect module answers, such as scheduling, resilience or storage; each need is one slice of the module index."
   })
@@ -93,7 +92,7 @@ export class EffectInstalledModule extends S.Opaque<EffectInstalledModule, { rea
     version: S.SemVer.annotateKey({ description: "The installed version of the owning package" }),
     summary: S.Option(S.String).annotateKey({ description: "The summary shipped with the module, if any" })
   }).pipe(
-    $I.annoteSchema("EffectInstalledModule", {
+    $I.annotate("EffectInstalledModule", {
       description:
         "One public module of an installed Effect package: its import specifier, owning package and version, and the first sentence of its module documentation when it ships one."
     })
@@ -126,7 +125,7 @@ export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly br
       description: "The workspace package wrapping this module, if any"
     })
   }).pipe(
-    $I.annoteSchema("EffectModuleEntry", {
+    $I.annotate("EffectModuleEntry", {
       description:
         "One row of the Effect module index: an installed module, the needs it answers, and the `@beep/*` workspace package that is the repo's chosen home for that need, when one is."
     })
@@ -153,7 +152,7 @@ export class EffectModuleExclusion extends S.Opaque<EffectModuleExclusion, { rea
     specifier: S.NonEmptyString.annotateKey({ description: "The public import specifier" }),
     reason: S.NonEmptyString.annotateKey({ description: "Why the module is excluded" })
   }).pipe(
-    $I.annoteSchema("EffectModuleExclusion", {
+    $I.annotate("EffectModuleExclusion", {
       description: "An installed module the index leaves out on purpose, with the one-line reason."
     })
   )
@@ -176,7 +175,7 @@ export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly br
     modules: S.Array(EffectModuleEntry).annotateKey({ description: "The listed modules in specifier order" }),
     excluded: S.Array(EffectModuleExclusion).annotateKey({ description: "The excluded modules in specifier order" })
   }).pipe(
-    $I.annoteSchema("EffectModuleIndex", {
+    $I.annotate("EffectModuleIndex", {
       description:
         "Every installed Effect module the index lists, sorted by specifier, the modules it excludes, and the effect version they came from."
     })
@@ -200,7 +199,7 @@ export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { r
     effectVersion: S.SemVer.annotateKey({ description: "The installed effect version" }),
     modules: S.Array(EffectInstalledModule).annotateKey({ description: "The public modules found in node_modules" })
   }).pipe(
-    $I.annoteSchema("EffectInstalledModules", {
+    $I.annotate("EffectInstalledModules", {
       description:
         "Every public leaf module of the installed effect package and one entry per installed `@effect/*` catalog package, sorted by specifier, before any need is assigned."
     })
@@ -235,7 +234,7 @@ export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly 
       S.NonEmptyString.annotateKey({ description: "The wrapping workspace package name" })
     ).annotateKey({ description: "Workspace overlays keyed by specifier" })
   }).pipe(
-    $I.annoteSchema("EffectModuleTables", {
+    $I.annotate("EffectModuleTables", {
       description:
         "The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the `@beep/*` overlay of a listed module."
     })
@@ -271,7 +270,7 @@ export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly 
       ExportTarget.annotateKey({ description: "The target path, or no target for a blocked or types-only export" })
     ).annotateKey({ description: "Public export targets keyed by subpath or pattern" })
   }).pipe(
-    $I.annoteSchema("EffectRootManifest", {
+    $I.annotate("EffectRootManifest", {
       description: "The installed effect version and public export map."
     })
   )
@@ -300,7 +299,7 @@ export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { rea
       S.OptionFromOptionalKey
     )
   }).pipe(
-    $I.annoteSchema("EffectPackageManifest", {
+    $I.annotate("EffectPackageManifest", {
       description:
         "The installed scoped package version, its optional description, and the os and cpu a platform binary names."
     })
@@ -324,7 +323,7 @@ export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly 
   S.Struct({
     base: S.String.pipe(S.annotateKey({ description: "The key before its star" })),
     trailer: S.String.pipe(S.annotateKey({ description: "The key after its star" }))
-  }).pipe($I.annoteSchema("ExportPatternParts", { description: "An exports-map pattern key, taken apart at its star" }))
+  }).pipe($I.annotate("ExportPatternParts", { description: "An exports-map pattern key, taken apart at its star" }))
 ) {}
 
 /** The encoded value of `ExportPatternParts`, written out. */
@@ -355,7 +354,7 @@ export const ExportPattern = S.String.check(
     decode: SchemaGetter.transform(patternPartsOf),
     encode: SchemaGetter.transform(({ base, trailer }: ExportPatternParts.Encoded) => `${base}*${trailer}`)
   }),
-  $I.annoteSchema("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" })
+  $I.annotate("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" })
 )
 
 /** The decoded value of `ExportPattern`. */
@@ -379,7 +378,7 @@ export const TableProblem = S.TaggedUnion({
   Doubled: { specifier: tableSpecifier },
   Stale: { specifier: tableSpecifier },
   StaleOverlay: { specifier: tableSpecifier }
-}).pipe($I.annoteSchema("TableProblem", { description: "One way the curated tables disagree with what is installed" }))
+}).pipe($I.annotate("TableProblem", { description: "One way the curated tables disagree with what is installed" }))
 
 /** The decoded value of `TableProblem`. */
 export type TableProblem = typeof TableProblem.Type

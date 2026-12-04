@@ -16,6 +16,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -106,7 +107,7 @@ const wordsOfA: {
   (draft: DraftState.State, canDecide: boolean): O.Option<LineWords>
 } = dual(2, (draft: DraftState.State, canDecide: boolean): O.Option<LineWords> =>
   O.map(R.get(linesShown(draft), "a"), (line) => {
-    const { actions, text } = lineSentence({ rowId: "a", line, canDecide })
+    const { actions, text } = lineSentence({ rowId: "a", line, canDecide, words: englishWords })
     return { text, labels: A.map(actions, (action) => action.label) }
   })
 )
@@ -149,6 +150,7 @@ describe("a line while this tab's own decision of its row is on its way", () => 
       since: true
     })
     const groups = lineGroups({
+      words: englishWords,
       lines: { "row-1": line(O.none()), "row-2": line(O.none()), "row-3": line(O.some(kept).pipe(O.some)) },
       canDecide: true
     })
@@ -206,10 +208,10 @@ describe("a member who can only view", () => {
       going: O.none(),
       since: true
     }
-    expect(A.map(lineSentence({ rowId: "row-1", line, canDecide: false }).actions, (one) => one.label)).toEqual([
-      "Keep theirs"
-    ])
-    const groups = lineGroups({ lines: { "row-1": line, "row-2": line }, canDecide: false })
+    expect(
+      A.map(lineSentence({ rowId: "row-1", line, canDecide: false, words: englishWords }).actions, (one) => one.label)
+    ).toEqual(["Keep theirs"])
+    const groups = lineGroups({ lines: { "row-1": line, "row-2": line }, canDecide: false, words: englishWords })
     expect(A.flatMap(groups, (group) => A.map(group.all, (all) => all.label))).toEqual(["Keep theirs for all 2"])
   })
 })
@@ -277,8 +279,8 @@ describe("the line that names what a match took back", () => {
   it("names the rows not decided again, and tells only somebody who can decide to decide again", () => {
     const decisions = { "row-9": accepted }
     expect([
-      takeBackLine({ taken, decisions, canDecide: true }),
-      takeBackLine({ taken, decisions, canDecide: false })
+      takeBackLine({ taken, decisions, canDecide: true, words: englishWords }),
+      takeBackLine({ taken, decisions, canDecide: false, words: englishWords })
     ]).toEqual([
       O.some(
         "Marcus Oyelaran matched Unit cost again: 2 accepted proposals were taken back, on rows 4 and 12. Each row shows what it reads now, to decide again."
@@ -291,7 +293,7 @@ describe("the line that names what a match took back", () => {
 
   it("is gone once every row of it was decided again", () => {
     const decisions = { "row-4": accepted, "row-9": accepted, "row-12": acceptedOut }
-    expect(takeBackLine({ taken, decisions, canDecide: true })).toEqual(O.none())
+    expect(takeBackLine({ taken, decisions, canDecide: true, words: englishWords })).toEqual(O.none())
   })
 })
 
@@ -348,13 +350,13 @@ describe("what a tab is told of its decisions taken up", () => {
 describe("the lines of one kind", () => {
   it("are drawn ten at first, the rest behind a press that says how many are left", () => {
     const lines = A.makeBy(23, (n) => `row-${n}`)
-    const first = linesDrawn({ lines, drawn: 10 })
+    const first = linesDrawn({ lines, drawn: 10, words: englishWords })
     const expectedSome1 = first.more
     assertTrue(O.isSome(expectedSome1), "expected first.more")
-    const next = linesDrawn({ lines, drawn: expectedSome1.value.drawn })
+    const next = linesDrawn({ lines, drawn: expectedSome1.value.drawn, words: englishWords })
     const expectedSome2 = next.more
     assertTrue(O.isSome(expectedSome2), "expected next.more")
-    const last = linesDrawn({ lines, drawn: expectedSome2.value.drawn })
+    const last = linesDrawn({ lines, drawn: expectedSome2.value.drawn, words: englishWords })
     expect([
       first.shown.length,
       O.map(first.more, (more) => more.label),

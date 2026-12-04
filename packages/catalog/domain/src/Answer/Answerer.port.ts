@@ -23,6 +23,7 @@ import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.
 import { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
+import { $I } from "../internal/identity.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { ModelQuestion } from "./values/ModelQuestion.value.ts"
 
@@ -43,16 +44,18 @@ export interface ModelAnswered<A> {
   readonly answeredBy: AnsweredBy.Model
 }
 
-const ScriptedAnswerKind = LiteralKit(["Answer", "Trouble"]).annotate({
-  identifier: "ScriptedAnswerKind",
-  description: "Whether the model twin gives an answer or reports trouble."
-})
+const ScriptedAnswerKind = LiteralKit(["Answer", "Trouble"]).pipe(
+  $I.annotate("ScriptedAnswerKind", {
+    description: "Whether the model twin gives an answer or reports trouble."
+  })
+)
 
 class ScriptedValue extends S.Opaque<ScriptedValue, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(ScriptedAnswerKind.Enum.Answer), value: S.Unknown }).annotate({
-    identifier: "ScriptedValue",
-    description: "A model twin's answer before the question's schema decodes it."
-  })
+  S.Struct({ kind: S.tag(ScriptedAnswerKind.Enum.Answer), value: S.Unknown }).pipe(
+    $I.annotate("ScriptedValue", {
+      description: "A model twin's answer before the question's schema decodes it."
+    })
+  )
 ) {}
 
 class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique symbol }>()(
@@ -60,7 +63,7 @@ class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique
     kind: S.tag(ScriptedAnswerKind.Enum.Trouble),
     trouble: AiTrouble,
     retryable: S.Boolean
-  }).annotate({ identifier: "ScriptedTrouble", description: "The trouble reported by the model twin." })
+  }).pipe($I.annotate("ScriptedTrouble", { description: "The trouble reported by the model twin." }))
 ) {}
 
 /**
@@ -73,7 +76,7 @@ class ScriptedTrouble extends S.Opaque<ScriptedTrouble, { readonly brand: unique
  * @category models
  */
 export const ScriptedAnswer = ScriptedAnswerKind.mapMembers(() => Tuple.make(ScriptedValue, ScriptedTrouble)).pipe(
-  S.annotate({ identifier: "ScriptedAnswer", description: "An answer or a model trouble supplied to the model twin." }),
+  $I.annotate("ScriptedAnswer", { description: "An answer or a model trouble supplied to the model twin." }),
   S.toTaggedUnion("kind")
 )
 export type ScriptedAnswer = typeof ScriptedAnswer.Type
@@ -168,9 +171,7 @@ export interface AnswererShape {
  *
  * @category services
  */
-export class Answerer extends Context.Service<Answerer, AnswererShape>()(
-  "@inventory/catalog-domain/Answer/Answerer.port/Answerer"
-) {
+export class Answerer extends Context.Service<Answerer, AnswererShape>()($I.id("Answerer")) {
   /** A twin with no model: `status` is no key, and asking it anyway is the trouble "no key". */
   static readonly off: Layer.Layer<Answerer> = Layer.sync(Answerer, () => {
     const status: AnswererShape["status"] = "NoKey"

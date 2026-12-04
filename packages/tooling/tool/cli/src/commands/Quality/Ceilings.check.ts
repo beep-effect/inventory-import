@@ -13,15 +13,12 @@ import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { StrictCeiling } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-
-const $I = $RepoCliId.create("commands/Quality/Ceilings.rules")
+import { $I } from "../../internal/identity.ts"
 
 /** The sum the ceilings may not pass. */
 export const cap = 0
@@ -44,7 +41,7 @@ export const CeilingsFinding = S.TaggedUnion({
     sum: S.Int.pipe(S.annotateKey({ description: "The ceilings added up" })),
     cap: S.Int.pipe(S.annotateKey({ description: "The number the sum passed" }))
   }
-}).pipe($I.annoteSchema("CeilingsFinding", { description: "A package's ceiling, the sum, or the sum above the cap" }))
+}).pipe($I.annotate("CeilingsFinding", { description: "A package's ceiling, the sum, or the sum above the cap" }))
 
 /**
  * The decoded value of `CeilingsFinding`.

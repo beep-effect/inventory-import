@@ -18,9 +18,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { Stream } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { IssueComment, OpenIssue, ReferenceFacts, RobotPin, SecurityReport } from "./Ci.schema.ts"
 import { CacheSettings } from "./Ci.schema.ts"
 import {
@@ -33,8 +32,6 @@ import {
   StagingSaid,
   StagingTurn
 } from "./Ci.schema.ts"
-
-const $I = $RepoCliId.create("commands/Ci/Ci.rules")
 
 /** A plain line for the runner. */
 const plain = (line: { readonly name: string; readonly value: string }): RunnerLine => RunnerLine.cases.Plain.make(line)
@@ -159,7 +156,7 @@ const PlainValue = S.String.check(S.isPattern(/^[A-Za-z0-9.]+$/))
 /** The pin's three values as text, each plain. */
 class PlainPin extends S.Opaque<PlainPin, { readonly brand: unique symbol }>()(
   S.Struct({ release: PlainValue, sha256: PlainValue, javaMajor: PlainValue }).pipe(
-    $I.annoteSchema("PlainPin", { description: "The pin's release, hash and Java version, each plain" })
+    $I.annotate("PlainPin", { description: "The pin's release, hash and Java version, each plain" })
   )
 ) {}
 /** `PlainPin` as it is written. */

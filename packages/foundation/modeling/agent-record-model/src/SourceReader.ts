@@ -14,9 +14,7 @@ import * as S from "effect/Schema"
 import type { SourceUnreadable } from "./AgentRecord.errors.ts"
 import type { Enrollment } from "./Evidence.schema.ts"
 import { Cursor, Source } from "./Evidence.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("SourceReader")
+import { $I } from "./internal/identity.ts"
 
 /**
  * One file of a source, and where the last capture of it ended, if it was captured before.
@@ -31,7 +29,7 @@ export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique 
       S.annotateKey({ description: "Where the last capture ended, when there was one" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("ReadRequest", { description: "One file of a source, and where its last capture ended" }))
+  }).pipe($I.annotate("ReadRequest", { description: "One file of a source, and where its last capture ended" }))
 ) {}
 
 /** `ReadRequest` on the wire. */
@@ -52,7 +50,7 @@ export class Chunk extends S.Opaque<Chunk, { readonly brand: unique symbol }>()(
   S.Struct({
     cursor: Cursor.pipe(S.annotateKey({ description: "Which part of the file the bytes are" })),
     bytes: S.Uint8Array.pipe(S.annotateKey({ description: "The bytes, before redaction" }))
-  }).pipe($I.annoteSchema("Chunk", { description: "New bytes of a file" }))
+  }).pipe($I.annotate("Chunk", { description: "New bytes of a file" }))
 ) {}
 
 /** `Chunk` on the wire. */
@@ -79,9 +77,7 @@ export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique 
     unjudged: S.Natural.pipe(
       S.annotateKey({ description: "Sessions left out because the reader could not tell their repository" })
     )
-  }).pipe(
-    $I.annoteSchema("SourceFiles", { description: "The files of a source that belong to an enrolled repository" })
-  )
+  }).pipe($I.annotate("SourceFiles", { description: "The files of a source that belong to an enrolled repository" }))
 ) {}
 
 /** `SourceFiles` on the wire. */
@@ -114,4 +110,4 @@ export interface SourceReaderShape {
  *
  * @category services
  */
-export class SourceReader extends Context.Service<SourceReader, SourceReaderShape>()($I`SourceReader`) {}
+export class SourceReader extends Context.Service<SourceReader, SourceReaderShape>()($I.id("SourceReader")) {}

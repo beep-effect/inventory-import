@@ -33,6 +33,7 @@ import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { $I } from "../internal/identity.ts"
 import { answererName, conversationKey, lastAnsweredByRules } from "./Conversation.rules.ts"
 import type { LastLine } from "./TableAssistant.atoms.ts"
 import {
@@ -57,9 +58,11 @@ import { NewEntry, savedEntry } from "./values/NewEntry.value.ts"
 import type { ViewState } from "./values/ViewState.value.ts"
 
 /** What a submitted table request says after its surrounding spaces are removed. */
-const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
-  description: "Words asking for a table view, with no surrounding spaces"
-})
+const TablePrompt = S.Trim.check(S.isMinLength(1)).pipe(
+  $I.annotate("TablePrompt", {
+    description: "Words asking for a table view, with no surrounding spaces"
+  })
+)
 const readPrompt = S.decodeOption(TablePrompt)
 
 /** For `lastLineOf`: brings the newest line of that table's conversation into view, a frame later, when it is drawn. */

@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
 
+import { $I } from "../internal/identity.ts"
+
 /** Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound. */
 export const lastColumnIndex = MAX_COLUMN
 
@@ -26,10 +28,11 @@ export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: uniqu
       description: "The heading as the file shows it",
       examples: ["Unit"]
     })
-  }).annotate({
-    identifier: "StagedColumn",
-    description: "A column of the file: its position, Excel's letter and the heading as shown"
-  })
+  }).pipe(
+    $I.annotate("StagedColumn", {
+      description: "A column of the file: its position, Excel's letter and the heading as shown"
+    })
+  )
 ) {}
 
 /** The encoded value of `StagedColumn`, written out. */

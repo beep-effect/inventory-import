@@ -11,15 +11,18 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { ReaderProgress } from "../../Reading/values/ReaderProgress.value.ts"
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Nothing yet, an estimate, or a count
  *
  * @category models
  */
-export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).annotate({
-  description: "Nothing yet, an estimate, or a count"
-})
+export const RowEstimateKind = LiteralKit(["Unknown", "About", "Counted"]).pipe(
+  $I.annotate("RowEstimateKind", {
+    description: "Nothing yet, an estimate, or a count"
+  })
+)
 export type RowEstimateKind = typeof RowEstimateKind.Type
 export declare namespace RowEstimateKind {
   /**
@@ -36,9 +39,11 @@ export declare namespace RowEstimateKind {
  * @category models
  */
 export class RowsUnknown extends S.Opaque<RowsUnknown, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Unknown") }).annotate({
-    description: "Nobody can say yet: a workbook that is still being opened"
-  })
+  S.Struct({ kind: S.tag("Unknown") }).pipe(
+    $I.annotate("RowsUnknown", {
+      description: "Nobody can say yet: a workbook that is still being opened"
+    })
+  )
 ) {}
 export declare namespace RowsUnknown {
   /**
@@ -60,7 +65,7 @@ export class RowsAbout extends S.Opaque<RowsAbout, { readonly brand: unique symb
   S.Struct({
     kind: S.tag("About"),
     n: S.Int.annotateKey({ description: "The estimate, worked out from how much of a CSV has been read" })
-  }).annotate({ description: 'An estimate: the screen says "about"' })
+  }).pipe($I.annotate("RowsAbout", { description: 'An estimate: the screen says "about"' }))
 ) {}
 export declare namespace RowsAbout {
   /**
@@ -83,7 +88,7 @@ export class RowsCounted extends S.Opaque<RowsCounted, { readonly brand: unique 
   S.Struct({
     kind: S.tag("Counted"),
     n: S.Int.annotateKey({ description: "The count: a workbook once it is open, a CSV once all of it is read" })
-  }).annotate({ description: "A count" })
+  }).pipe($I.annotate("RowsCounted", { description: "A count" }))
 ) {}
 export declare namespace RowsCounted {
   /**
@@ -103,7 +108,7 @@ export declare namespace RowsCounted {
  * @category models
  */
 export const RowEstimate = RowEstimateKind.mapMembers(() => Tuple.make(RowsUnknown, RowsAbout, RowsCounted)).pipe(
-  S.annotate({ description: "How many rows a file has, as far as it is known" }),
+  $I.annotate("RowEstimate", { description: "How many rows a file has, as far as it is known" }),
   S.toTaggedUnion("kind")
 )
 export type RowEstimate = typeof RowEstimate.Type

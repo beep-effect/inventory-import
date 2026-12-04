@@ -10,9 +10,7 @@ import * as Layer from "effect/Layer"
 
 import * as Formatters from "./Formatters.ts"
 import type { Reader } from "./Reader.schema.ts"
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("ReaderLocale")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What the reader's locale gives: who reads, and their formatters.
@@ -31,7 +29,7 @@ export interface ReaderLocaleShape {
  *
  * @category services
  */
-export class ReaderLocale extends Context.Service<ReaderLocale, ReaderLocaleShape>()($I`ReaderLocale`) {
+export class ReaderLocale extends Context.Service<ReaderLocale, ReaderLocaleShape>()($I.id("ReaderLocale")) {
   /** The reader's locale for a reader, with the formatters their tag and zone build. */
   static readonly layer = (given: Reader): Layer.Layer<ReaderLocale> =>
     Layer.sync(ReaderLocale, () => {

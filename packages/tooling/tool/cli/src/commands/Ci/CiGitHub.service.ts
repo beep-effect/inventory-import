@@ -18,14 +18,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf, ghUndecoded } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { IssueComment, OpenIssue } from "./Ci.schema.ts"
-
-const $I = $RepoCliId.create("commands/Ci/CiGitHub.service")
 
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
 const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to GitHub" }))
@@ -35,7 +32,7 @@ export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol
   S.Struct({
     repository,
     number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" }))
-  }).pipe($I.annoteSchema("IssueRef", { description: "An issue or pull request of a repository" }))
+  }).pipe($I.annotate("IssueRef", { description: "An issue or pull request of a repository" }))
 ) {}
 
 /** `IssueRef` on the wire. */
@@ -52,7 +49,7 @@ export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique 
     repository,
     id: S.Int.pipe(S.annotateKey({ description: "The comment's id" })),
     body
-  }).pipe($I.annoteSchema("CommentEdit", { description: "A comment's new body" }))
+  }).pipe($I.annotate("CommentEdit", { description: "A comment's new body" }))
 ) {}
 
 /** `CommentEdit` on the wire. */
@@ -70,7 +67,7 @@ export class NewComment extends S.Opaque<NewComment, { readonly brand: unique sy
     repository,
     number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" })),
     body
-  }).pipe($I.annoteSchema("NewComment", { description: "A comment to add" }))
+  }).pipe($I.annotate("NewComment", { description: "A comment to add" }))
 ) {}
 
 /** `NewComment` on the wire. */
@@ -87,7 +84,7 @@ export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique sy
   S.Struct({
     repository,
     label: S.String.pipe(S.annotateKey({ description: "The label the issues carry" }))
-  }).pipe($I.annoteSchema("LabelQuery", { description: "Open issues with a label" }))
+  }).pipe($I.annotate("LabelQuery", { description: "Open issues with a label" }))
 ) {}
 
 /** `LabelQuery` on the wire. */
@@ -105,7 +102,7 @@ export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol
     title: S.String.pipe(S.annotateKey({ description: "The issue's title" })),
     body,
     label: S.String.pipe(S.annotateKey({ description: "The one label it carries" }))
-  }).pipe($I.annoteSchema("NewIssue", { description: "An issue to open" }))
+  }).pipe($I.annotate("NewIssue", { description: "An issue to open" }))
 ) {}
 
 /** `NewIssue` on the wire. */
@@ -143,12 +140,12 @@ export interface CiGitHubShape {
  *
  * @category services
  */
-export class CiGitHub extends Context.Service<CiGitHub, CiGitHubShape>()($I`CiGitHub`) {}
+export class CiGitHub extends Context.Service<CiGitHub, CiGitHubShape>()($I.id("CiGitHub")) {}
 
 /** One run as `gh run list --json headSha` gives it. */
 class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
   S.Struct({ headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })) }).pipe(
-    $I.annoteSchema("RunOnWire", { description: "A workflow run as gh lists it" })
+    $I.annotate("RunOnWire", { description: "A workflow run as gh lists it" })
   )
 ) {}
 
@@ -160,7 +157,7 @@ class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol 
       S.annotateKey({ description: "Present only on a pull request" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("IssueOnWire", { description: "An issue as GitHub lists it" }))
+  }).pipe($I.annotate("IssueOnWire", { description: "An issue as GitHub lists it" }))
 ) {}
 
 /** An open item read from GitHub's list: a pull request is one that carries `pull_request`. */
@@ -177,7 +174,7 @@ const OpenIssueFromWire = IssueOnWire.pipe(
 
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
-  S.Struct({ body }).pipe($I.annoteSchema("CommentDocument", { description: "The JSON a comment is written with" }))
+  S.Struct({ body }).pipe($I.annotate("CommentDocument", { description: "The JSON a comment is written with" }))
 ) {}
 
 /** The document that opens an issue. */
@@ -186,7 +183,7 @@ class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique sym
     title: S.String.pipe(S.annotateKey({ description: "The issue's title" })),
     body,
     labels: S.Array(S.String).pipe(S.annotateKey({ description: "The labels it carries" }))
-  }).pipe($I.annoteSchema("IssueDocument", { description: "The JSON an issue is opened with" }))
+  }).pipe($I.annotate("IssueDocument", { description: "The JSON an issue is opened with" }))
 ) {}
 
 /**

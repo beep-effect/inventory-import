@@ -27,12 +27,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
@@ -48,8 +47,6 @@ import {
 } from "./internal/ledger.ts"
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { readUnchecked } from "./internal/uncheckedCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Unchecked.rules")
 
 /** The ledger's file, from the root. */
 export const uncheckedLedger = ledgerShard("unchecked")
@@ -83,7 +80,7 @@ export const UncheckedFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("UncheckedFinding", {
+  $I.annotate("UncheckedFinding", {
     description: "No constructor's checks are turned off outside a schema's decode, or a refusal and each place"
   })
 )

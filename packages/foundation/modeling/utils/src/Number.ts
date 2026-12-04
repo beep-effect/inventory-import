@@ -1,11 +1,11 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Number.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/Number.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Numeric predicates and `effect/Number` re-exports.
  *
  * @packageDocumentation
  * @since 0.0.0
  */
-import { defect } from "@beep/identity/Defect";
+import { defect } from "@beep/utils/Defect";
 import { dual } from "effect/Function";
 import * as N from "effect/Number";
 /**
@@ -120,7 +120,7 @@ export type CapAssertion = {
  * **Details**
  *
  * The returned assertion passes a positive safe integer through unchanged.
- * Any other value fails, through `defect` of `@beep/identity/Defect`, with the
+ * Any other value fails, through `defect` of `@beep/utils/Defect`, with the
  * tagged error built by `onInvalid`, whose message reads
  * `<owner> internal cap <name> must be a positive integer, received <value>`.
  *

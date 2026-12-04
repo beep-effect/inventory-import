@@ -13,9 +13,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $CliHelpId } from "./internal/identity.ts"
-
-const $I = $CliHelpId.create("HelpTree.schema")
+import { $I } from "./internal/identity.ts"
 
 /** A description, which the help leaves out when the command, flag or argument has none. */
 const description = (of: string) =>
@@ -37,7 +35,7 @@ export class FlagHelp extends S.Opaque<FlagHelp, { readonly brand: unique symbol
     type: S.String.pipe(S.annotateKey({ description: "The value it takes, as --help names it" })),
     description: description("flag"),
     required: S.Boolean.pipe(S.annotateKey({ description: "Whether a call must give it" }))
-  }).pipe($I.annoteSchema("FlagHelp", { description: "One flag of a command, as --help shows it" }))
+  }).pipe($I.annotate("FlagHelp", { description: "One flag of a command, as --help shows it" }))
 ) {}
 /** The encoded value of `FlagHelp`, written out. */
 export declare namespace FlagHelp {
@@ -62,7 +60,7 @@ export class ArgumentHelp extends S.Opaque<ArgumentHelp, { readonly brand: uniqu
     description: description("argument"),
     required: S.Boolean.pipe(S.annotateKey({ description: "Whether a call must give it" })),
     variadic: S.Boolean.pipe(S.annotateKey({ description: "Whether it takes any number of values" }))
-  }).pipe($I.annoteSchema("ArgumentHelp", { description: "One positional argument of a command, as --help shows it" }))
+  }).pipe($I.annotate("ArgumentHelp", { description: "One positional argument of a command, as --help shows it" }))
 ) {}
 /** The encoded value of `ArgumentHelp`, written out. */
 export declare namespace ArgumentHelp {
@@ -84,7 +82,7 @@ export class ExampleHelp extends S.Opaque<ExampleHelp, { readonly brand: unique 
   S.Struct({
     command: S.String.pipe(S.annotateKey({ description: "The line, from its door: bun run beep laws keys" })),
     description: description("example")
-  }).pipe($I.annoteSchema("ExampleHelp", { description: "One example of a command, as --help shows it" }))
+  }).pipe($I.annotate("ExampleHelp", { description: "One example of a command, as --help shows it" }))
 ) {}
 /** The encoded value of `ExampleHelp`, written out. */
 export declare namespace ExampleHelp {
@@ -113,7 +111,7 @@ export class CommandHelp extends S.Opaque<CommandHelp, { readonly brand: unique 
     flags: S.Array(FlagHelp).pipe(S.annotateKey({ description: "The flags declared on the command" })),
     arguments: S.Array(ArgumentHelp).pipe(S.annotateKey({ description: "Its positional arguments, in order" })),
     examples: S.Array(ExampleHelp).pipe(S.annotateKey({ description: "Its examples, in order" }))
-  }).pipe($I.annoteSchema("CommandHelp", { description: "One command of a tree, as --help shows it" }))
+  }).pipe($I.annotate("CommandHelp", { description: "One command of a tree, as --help shows it" }))
 ) {}
 /** The encoded value of `CommandHelp`, written out. */
 export declare namespace CommandHelp {
@@ -140,7 +138,7 @@ export class HelpTree extends S.Opaque<HelpTree, { readonly brand: unique symbol
     commands: S.Array(CommandHelp).pipe(
       S.annotateKey({ description: "Every command a person can reach, the root first, as --help lists them" })
     )
-  }).pipe($I.annoteSchema("HelpTree", { description: "The help of one CLI, every command of it, as data" }))
+  }).pipe($I.annotate("HelpTree", { description: "The help of one CLI, every command of it, as data" }))
 ) {}
 /** The encoded value of `HelpTree`, written out. */
 export declare namespace HelpTree {
@@ -163,7 +161,7 @@ export class CommandExample extends S.Opaque<CommandExample, { readonly brand: u
       S.withConstructorDefault(Effect.succeed(""))
     ),
     does: S.NonEmptyString.pipe(S.annotateKey({ description: "What the line does, as a sentence" }))
-  }).pipe($I.annoteSchema("CommandExample", { description: "One example of a command, before its line is known" }))
+  }).pipe($I.annotate("CommandExample", { description: "One example of a command, before its line is known" }))
 ) {}
 /** The encoded value of `CommandExample`, written out. */
 export declare namespace CommandExample {
@@ -199,7 +197,7 @@ export const HelpGap = S.TaggedUnion({
   CommandExample: { line: S.String },
   FlagDescription: { line: S.String, flag: S.String },
   ArgumentDescription: { line: S.String, argument: S.String }
-}).pipe($I.annoteSchema("HelpGap", { description: "What a command's --help lacks, named by the line that reaches it" }))
+}).pipe($I.annotate("HelpGap", { description: "What a command's --help lacks, named by the line that reaches it" }))
 /** The decoded value of `HelpGap`. */
 export type HelpGap = typeof HelpGap.Type
 /** Each case of `HelpGap`, and the encoded values written out. */

@@ -1,6 +1,5 @@
 /**
- * `ProblemKind`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ProblemKind`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -10,13 +9,11 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /** Amber for a choice only the person can make, red for a value that cannot be imported as it is. */
 export const ProblemTone = LiteralKit(["Decision", "Blocker"]).pipe(
-  $I.annoteSchema("ProblemTone", {
+  $I.annotate("ProblemTone", {
     description: "Amber for a choice only the person can make, red for a value that cannot be imported as it is."
   })
 )
@@ -51,7 +48,7 @@ export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique 
           "counted as one the person can settle, so a forgotten flag put rows nobody could fix under Needs you."
       })
     )
-  }).pipe($I.annoteSchema("ProblemKind", { description: "One reason a row can need the person" }))
+  }).pipe($I.annotate("ProblemKind", { description: "One reason a row can need the person" }))
 ) {}
 /** `ProblemKind` as it is encoded. */
 export declare namespace ProblemKind {

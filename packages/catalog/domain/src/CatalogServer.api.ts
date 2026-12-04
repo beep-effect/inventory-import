@@ -13,6 +13,7 @@
 import * as Domain from "@alchemy.run/domain"
 
 import { Catalog } from "./Catalog.model.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * What the server sends to the catalog's model after reading what is stored: a file staged, an import confirmed, its items written, an import taken back and its items walked back, or removed, and a suggestion recorded
@@ -40,8 +41,8 @@ export class CatalogServerApi extends Domain.Api(
     streams: [],
     queries: []
   },
-  {
+  $I.named("CatalogServerApi", {
     description:
       "What the server sends to the catalog's model after reading what is stored: a file staged, an import confirmed, its items written, an import taken back and its items walked back, or removed, and a suggestion recorded"
-  }
+  })
 ) {}

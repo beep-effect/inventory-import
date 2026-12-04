@@ -14,17 +14,14 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { readGrepHits } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 
 const pattern = "sk-or-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY"
-
-const $I = $RepoCliId.create("commands/Laws/Keys.rules")
 
 /**
  * What `laws keys` finds: nothing, or a refusal and each place a key-shaped string is. Never the string.
@@ -35,7 +32,7 @@ export const KeysFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
   At: { place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })) }
-}).pipe($I.annoteSchema("KeysFinding", { description: "No key-shaped string, or a refusal and each place one is" }))
+}).pipe($I.annotate("KeysFinding", { description: "No key-shaped string, or a refusal and each place one is" }))
 
 /**
  * The decoded value of `KeysFinding`.

@@ -295,11 +295,11 @@ describe("what the assistant offers and keeps", () => {
         return { identifier: annotations?.identifier, description: annotations?.description }
       }
       expect(said(AssistantScreen)).toEqual({
-        identifier: "AssistantScreen",
+        identifier: "@inventory/catalog-web/AssistantScreen",
         description: "One drawing of a table's assistant"
       })
       expect(said(AskedFrom)).toEqual({
-        identifier: "AskedFrom",
+        identifier: "@inventory/catalog-web/AskedFrom",
         description: "The member and drawing in effect when the assistant was asked"
       })
       const screen = AssistantScreen.make({ table: "Items", drawing: 3 })

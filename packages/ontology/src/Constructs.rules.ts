@@ -31,13 +31,11 @@ import type { Iri } from "./Graph.schema.ts"
 import { Triple } from "./Graph.schema.ts"
 import { ontologyIri, taxonomyIri, term, w3 } from "./Project.rules.ts"
 import { ParsedNode, ParsedTriple } from "./Turtle.rules.ts"
-import { $OntologyId } from "./internal/identity.ts"
-
-const $I = $OntologyId.create("Constructs")
+import { $I } from "./internal/identity.ts"
 
 /** Which of the three generated files a text is: each has its own lists. */
 export const FileKind = LiteralKit(["Owl", "Skos", "Graph"]).pipe(
-  $I.annoteSchema("FileKind", { description: "Which generated file a text is" })
+  $I.annotate("FileKind", { description: "Which generated file a text is" })
 )
 /** Runtime type of {@link FileKind}. */
 export type FileKind = typeof FileKind.Type
@@ -58,7 +56,7 @@ export class Difference extends S.Opaque<Difference, { readonly brand: unique sy
       S.annotateKey({ description: "The line as the projector writes it now; empty past its end" })
     ),
     committed: S.String.pipe(S.annotateKey({ description: "The line as committed; empty past its end" }))
-  }).pipe($I.annoteSchema("Difference", { description: "The first line at which two texts differ" }))
+  }).pipe($I.annotate("Difference", { description: "The first line at which two texts differ" }))
 ) {}
 /** `Difference` on the wire. */
 export declare namespace Difference {
@@ -128,7 +126,7 @@ export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }
     extra: S.Array(S.String.annotateKey({ description: "One extra triple as a line" })).pipe(
       S.annotateKey({ description: "In the text and not given to the writer" })
     )
-  }).pipe($I.annoteSchema("Reparse", { description: "How a text read back differs from what was written" }))
+  }).pipe($I.annotate("Reparse", { description: "How a text read back differs from what was written" }))
 ) {}
 /** `Reparse` on the wire. */
 export declare namespace Reparse {
@@ -159,7 +157,7 @@ export const reparse: {
 
 /** What gate 3 holds a statement to: the predicate list, the type list, the namespace guard, or no blank node. */
 export const ConstructRule = LiteralKit(["Predicate", "Type", "Namespace", "Blank"]).pipe(
-  $I.annoteSchema("ConstructRule", { description: "The list or guard of gate 3 a statement is outside" })
+  $I.annotate("ConstructRule", { description: "The list or guard of gate 3 a statement is outside" })
 )
 /** Runtime type of {@link ConstructRule}. */
 export type ConstructRule = typeof ConstructRule.Type
@@ -174,7 +172,7 @@ export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly bran
     rule: ConstructRule.pipe(S.annotateKey({ description: "The list or guard that refuses it" })),
     about: S.String.pipe(S.annotateKey({ description: "The IRI or blank node that is refused" })),
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
-  }).pipe($I.annoteSchema("ConstructFinding", { description: "One statement a generated file may not hold" }))
+  }).pipe($I.annotate("ConstructFinding", { description: "One statement a generated file may not hold" }))
 ) {}
 /** `ConstructFinding` on the wire. */
 export declare namespace ConstructFinding {
@@ -195,7 +193,7 @@ export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: u
     statements: S.Array(
       ParsedTriple.annotateKey({ description: "One parsed statement" }).pipe(S.Opaque<ParsedTriple>())
     ).pipe(S.annotateKey({ description: "Statements of the parsed file" }))
-  }).pipe($I.annoteSchema("ConstructInput", { description: "The parsed file and vocabulary inspected by gate 3" }))
+  }).pipe($I.annotate("ConstructInput", { description: "The parsed file and vocabulary inspected by gate 3" }))
 ) {}
 /** `ConstructInput` on the wire. */
 export declare namespace ConstructInput {

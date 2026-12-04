@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import type { ConfirmKey, Fields, OrganizationKey, SkuKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as CreateItem from "./CreateItem.command.ts"
 import * as RemoveItem from "./RemoveItem.command.ts"
@@ -21,9 +22,12 @@ import * as RestoreItem from "./RestoreItem.command.ts"
  *
  * @category models
  */
-export const ItemCommand = S.Union([CreateItem.Command, ReplaceItem.Command, RestoreItem.Command, RemoveItem.Command])
-  .annotate({ description: "A command the item decides" })
-  .pipe(S.toTaggedUnion("_tag"))
+export const ItemCommand = S.Union([
+  CreateItem.Command,
+  ReplaceItem.Command,
+  RestoreItem.Command,
+  RemoveItem.Command
+]).pipe($I.annotate("ItemCommand", { description: "A command the item decides" }), S.toTaggedUnion("_tag"))
 export type ItemCommand = typeof ItemCommand.Type
 export declare namespace ItemCommand {
   /**

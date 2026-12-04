@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { NoteKind } from "./NoteKind.value.ts"
 
 /**
@@ -25,7 +26,11 @@ export class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The row numbers it concerns (as in Excel), if any." }),
       S.withConstructorDefault(Effect.succeed([]))
     )
-  }).annotate({ description: "Something the reader did, skipped or noticed, in a sentence the person can act on." })
+  }).pipe(
+    $I.annotate("Note", {
+      description: "Something the reader did, skipped or noticed, in a sentence the person can act on."
+    })
+  )
 ) {}
 export declare namespace Note {
   /**

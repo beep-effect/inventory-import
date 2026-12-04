@@ -12,7 +12,6 @@
   "packages/catalog/contract/src/Item/SkuKey.rules.ts": 1,
   "packages/catalog/contract/src/Item/values/IsoDate.value.ts": 1,
   "packages/catalog/contract/src/Item/values/ItemFields.value.ts": 3,
-  "packages/catalog/contract/src/Staging/values/UploadHead.value.ts": 1,
   "packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts": 1,
   "packages/catalog/contract/test/AiUnavailable.test.ts": 1,
   "packages/catalog/contract/test/CatalogOpenApi.test.ts": 1,

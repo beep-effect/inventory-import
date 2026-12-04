@@ -14,10 +14,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { SignUpSettingText } from "../Stage.schema.ts"
-import { $InfraId } from "./identity.ts"
+import { $I } from "./identity.ts"
 import { NonBlankSecret } from "./secret.ts"
-
-const $I = $InfraId.create("Deployment")
 
 /**
  * A deploy flag as its variable holds it: `true` exactly when it is on, as `exactTrueOf` reads it back. It is the
@@ -28,7 +26,7 @@ export const exactTrueText = (on: boolean): string => String(on)
 /** A workflow's opt-in switch, enabled only by the exact string true. */
 const ExactTrue = S.String.pipe(
   S.decodeTo(S.Boolean, SchemaTransformation.transform({ decode: (value) => value === "true", encode: exactTrueText })),
-  $I.annoteSchema("ExactTrue", { description: "An opt-in setting enabled only by the exact string true" })
+  $I.annotate("ExactTrue", { description: "An opt-in setting enabled only by the exact string true" })
 )
 
 /** Read a deploy flag that defaults to false when absent. */
@@ -80,7 +78,7 @@ const Workflow = S.String.pipe(
       encode: String
     })
   ),
-  $I.annoteSchema("Workflow", {
+  $I.annotate("Workflow", {
     description: "CI set to anything but nothing, false or 0: the deploy runs in a workflow"
   })
 )
@@ -90,7 +88,7 @@ export const inWorkflow: Config.Config<boolean> = Config.schema(Workflow, "CI").
 
 /** A Cloudflare account's id: 32 lower-case hex digits, as the dashboard shows it. */
 const CloudflareAccountId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
-  $I.annoteSchema("CloudflareAccountId", { description: "A Cloudflare account's id: 32 lower-case hex digits" })
+  $I.annotate("CloudflareAccountId", { description: "A Cloudflare account's id: 32 lower-case hex digits" })
 )
 
 /**
@@ -101,7 +99,7 @@ export const accountIdOf = (variable: string): Config.Config<string> => Config.s
 
 /** A GitHub login: letters, digits and single hyphens between them, 39 at most. */
 const GitHubLogin = S.String.check(S.isPattern(/^[A-Za-z\d](?:[A-Za-z\d]|-(?=[A-Za-z\d])){0,38}$/)).pipe(
-  $I.annoteSchema("GitHubLogin", { description: "A GitHub login: letters, digits and single inner hyphens" })
+  $I.annotate("GitHubLogin", { description: "A GitHub login: letters, digits and single inner hyphens" })
 )
 
 /** Read a GitHub login: a missing or malformed one stops the deploy with a refusal naming the variable. */
@@ -117,7 +115,7 @@ const HttpAddressOrBlank = S.String.check(
       O.exists(decodeUrl(text), (url) => url.protocol === "https:" || url.protocol === "http:"),
     { expected: "an http or https address" }
   )
-).pipe($I.annoteSchema("HttpAddressOrBlank", { description: "An http or https address, or blank text for none" }))
+).pipe($I.annotate("HttpAddressOrBlank", { description: "An http or https address, or blank text for none" }))
 
 /**
  * Read an address if the setting contains a non-whitespace character, its bytes kept as given. A setting that holds

@@ -36,14 +36,18 @@ import {
   WritingResult,
   WrittenResult
 } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
-import { storageRefused } from "./internal/storage.ts"
+import { $I } from "./internal/identity.ts"
+import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, importId: S.String }).annotate({
-    description: "One organization's import, as a read names it"
-  })
+  S.Struct({ organizationId: S.String, importId: S.String }).pipe(
+    $I.annotate("ResultAsked", {
+      description: "One organization's import, as a read names it"
+    })
+  )
 ) {}
 
 // The columns are named as the result names them (`confirmedByName AS importedBy`), so the row is the result's own
@@ -54,13 +58,19 @@ class NewestRow extends S.Opaque<NewestRow, { readonly brand: unique symbol }>()
     importedBy: WritingResult.fields.importedBy,
     importedAt: D1Instant,
     created: S.OptionFromNullOr(S.Int)
-  }).annotate({ description: "An import's newest confirm: its id, who and when, and whether its counts are written" })
+  }).pipe(
+    $I.annotate("NewestRow", {
+      description: "An import's newest confirm: its id, who and when, and whether its counts are written"
+    })
+  )
 ) {}
 
 class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, importId: S.String, batch: S.String }).annotate({
-    description: "One organization's import and the confirm the Result step shows"
-  })
+  S.Struct({ organizationId: S.String, importId: S.String, batch: S.String }).pipe(
+    $I.annotate("InForce", {
+      description: "One organization's import and the confirm the Result step shows"
+    })
+  )
 ) {}
 
 /**
@@ -94,7 +104,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     })
     const findRows = SqlSchema.findAll({
       Request: Asked,
-      Result: StoredOutcome,
+      Result: S.Unknown,
       execute: ({
         organizationId,
         importId
@@ -103,6 +113,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
         FROM importOutcomeRow WHERE organizationId = ${organizationId} AND importId = ${importId}
         ORDER BY rowNumber, part`
     })
+    const decodeOutcomes = decodeStoredRows({ row: StoredOutcome, step: "ImportResultStore.rowsOf" })
     // A value a rule wrote counts where its row was created or replaced: each row once, each value once, and only
     // the confirm in force's (the one the outcome rows are of): a confirm taken back and made again wrote its own. A
     // count always reads one row.
@@ -120,13 +131,18 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
 
     const rowsOf = Effect.fn("ImportResultStore.rowsOf")(function* (
       asked: Asked
-    ): Effect.fn.Return<ReadonlyArray<RowOutcome>, S.SchemaError | SqlError.SqlError> {
-      const rows = yield* findRows(asked)
+    ): Effect.fn.Return<ReadonlyArray<RowOutcome>, S.SchemaError | SqlError.SqlError | StorageUnavailable> {
+      const rows = yield* decodeOutcomes(findRows(asked))
       return A.map(rows, (row) => rowOutcomeOf(BatchOutcome.make({ ...row })))
     })
 
     const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(
-      function* (asked): Effect.fn.Return<StoredResult, S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError> {
+      function* (
+        asked
+      ): Effect.fn.Return<
+        StoredResult,
+        S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError | StorageUnavailable
+      > {
         const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
         const newest = yield* findNewest(at)
         if (O.isNone(newest)) return NotConfirmedResult.make({})
@@ -140,7 +156,9 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     )
 
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
-      function* (asked): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | SqlError.SqlError> {
+      function* (
+        asked
+      ): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | SqlError.SqlError | StorageUnavailable> {
         const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
         // Until the newest confirm's items are written there are no rows of it to page.
         const newest = yield* findNewest(at)

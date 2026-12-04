@@ -19,15 +19,12 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf, ghUndecoded } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { PrNumber } from "./Provenance.schema.ts"
 import { PullRequest } from "./Sources.schema.ts"
-
-const $I = $RepoCliId.create("commands/Pr/GitHub.service")
 
 /** What `gh pr create` is asked for. */
 class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique symbol }>()(
@@ -38,7 +35,7 @@ class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique s
     head: S.String.pipe(S.annotateKey({ description: "Branch to merge from" })),
     draft: S.Boolean.pipe(S.annotateKey({ description: "Whether the pull request starts as a draft" })),
     labels: S.Array(S.String).pipe(S.annotateKey({ description: "Labels the pull request opens with" }))
-  }).pipe($I.annoteSchema("NewPullRequest", { description: "A pull request creation request" }))
+  }).pipe($I.annotate("NewPullRequest", { description: "A pull request creation request" }))
 ) {}
 
 // The number of the pull request in the address `gh pr create` prints (`…/pull/612`).
@@ -63,7 +60,7 @@ class BodyUpdate extends S.Opaque<BodyUpdate, { readonly brand: unique symbol }>
   S.Struct({
     number: PrNumber.pipe(S.annotateKey({ description: "Number of the pull request" })),
     body: S.String.pipe(S.annotateKey({ description: "Replacement body" }))
-  }).pipe($I.annoteSchema("BodyUpdate", { description: "A request to replace a pull request body" }))
+  }).pipe($I.annotate("BodyUpdate", { description: "A request to replace a pull request body" }))
 ) {}
 
 export type { BodyUpdate }
@@ -96,7 +93,7 @@ export interface GitHubShape {
  *
  * @category services
  */
-export class GitHub extends Context.Service<GitHub, GitHubShape>()($I`GitHub`) {}
+export class GitHub extends Context.Service<GitHub, GitHubShape>()($I.id("GitHub")) {}
 
 const FIELDS = "number,url,body,baseRefName,headRefName"
 
@@ -106,7 +103,7 @@ export const SWEEP_LABEL = "sweep"
 /** The document `gh api --input -` sends to change a body. */
 class BodyPatch extends S.Opaque<BodyPatch, { readonly brand: unique symbol }>()(
   S.Struct({ body: S.String.pipe(S.annotateKey({ description: "The pull request's new body" })) }).pipe(
-    $I.annoteSchema("BodyPatch", { description: "The JSON document that sets a pull request's body" })
+    $I.annotate("BodyPatch", { description: "The JSON document that sets a pull request's body" })
   )
 ) {}
 

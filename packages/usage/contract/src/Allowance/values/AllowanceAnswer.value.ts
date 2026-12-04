@@ -16,10 +16,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Sentence } from "@inventory/kernel/Text"
 
-import { $UsageContractId } from "../../internal/identity.ts"
-
-// The identifier keeps the subject it had in ModelAllowance.port.ts: the annotation reads "Allowance/ModelAllowance".
-const $I = $UsageContractId.create("Allowance/ModelAllowance")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The three answers to "may I make a model call": one was taken, the day's are used up, or they could not be
@@ -28,7 +25,7 @@ const $I = $UsageContractId.create("Allowance/ModelAllowance")
  * @category schemas
  */
 export const AllowanceAnswerKind = LiteralKit(["Taken", "UsedUp", "Uncounted"]).pipe(
-  $I.annoteSchema("AllowanceAnswerKind", {
+  $I.annotate("AllowanceAnswerKind", {
     description: "A call was taken, the day's calls are used up, or they could not be counted"
   })
 )
@@ -54,7 +51,7 @@ export class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
     kind: S.tag(AllowanceAnswerKind.Enum.Taken).pipe(S.annotateKey({ description: "A call taken from the allowance" }))
   }).pipe(
     S.annotateKey({ description: "One call was taken from the day's allowance: make the call" }),
-    $I.annoteSchema("Taken", { description: "One call was taken from the day's allowance: make the call" })
+    $I.annotate("Taken", { description: "One call was taken from the day's allowance: make the call" })
   )
 ) {}
 
@@ -76,7 +73,7 @@ export class UsedUp extends S.Opaque<UsedUp, { readonly brand: unique symbol }>(
     )
   }).pipe(
     S.annotateKey({ description: "The day's calls are used: the model must not be asked" }),
-    $I.annoteSchema("UsedUp", { description: "The day's calls are used: the model must not be asked" })
+    $I.annotate("UsedUp", { description: "The day's calls are used: the model must not be asked" })
   )
 ) {}
 
@@ -97,7 +94,7 @@ export class Uncounted extends S.Opaque<Uncounted, { readonly brand: unique symb
     reason: Sentence.pipe(S.annotateKey({ description: "That the calls could not be counted, for the person" }))
   }).pipe(
     S.annotateKey({ description: "The day's calls could not be counted: the model must not be asked" }),
-    $I.annoteSchema("Uncounted", { description: "The day's calls could not be counted: the model must not be asked" })
+    $I.annotate("Uncounted", { description: "The day's calls could not be counted: the model must not be asked" })
   )
 ) {}
 
@@ -116,7 +113,7 @@ export declare namespace Uncounted {
  */
 export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(Taken, UsedUp, Uncounted)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("AllowanceAnswer", {
+  $I.annotate("AllowanceAnswer", {
     description: "A call was taken, the day's calls are used up, or they could not be counted"
   })
 )

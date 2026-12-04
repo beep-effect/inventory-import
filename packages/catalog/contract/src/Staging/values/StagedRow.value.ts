@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { StagedCell } from "./StagedCell.value.ts"
 
@@ -28,7 +29,7 @@ export class StagedRow extends S.Opaque<StagedRow, { readonly brand: unique symb
     cells: S.Array(StagedCell)
       .check(S.isMaxLength(maxColumns))
       .annotateKey({ description: `The row's cells, in the order of the file's columns: at most ${maxColumns}` })
-  }).annotate({ identifier: "StagedRow", description: "One data row of the file" })
+  }).pipe($I.annotate("StagedRow", { description: "One data row of the file" }))
 ) {}
 /** `StagedRow` on the wire. */
 export declare namespace StagedRow {

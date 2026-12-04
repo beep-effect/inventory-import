@@ -81,7 +81,7 @@ import { BlankNode, ParsedTriple, parseTurtle, readTurtle } from "../src/Turtle.
 import type { WriteRefused } from "../src/Write.rules.ts"
 import { writeTurtle } from "../src/Write.rules.ts"
 import { write } from "../src/commands/Write.command.ts"
-import { $OntologyId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 
 const owlPath = "generated/inventory.owl.ttl"
@@ -136,11 +136,10 @@ const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (
   return yield* refusedIn("Owl", text, vocabulary)
 })
 
-const $I = $OntologyId.create("GeneratedTest")
 interface WritesShape {
   readonly writes: Ref.Ref<ReadonlyArray<readonly [string, string]>>
 }
-class Writes extends Context.Service<Writes, WritesShape>()($I`Writes`) {}
+class Writes extends Context.Service<Writes, WritesShape>()($I.id("Writes")) {}
 
 const recordingWrites = Layer.effectContext(
   Effect.gen(function* () {

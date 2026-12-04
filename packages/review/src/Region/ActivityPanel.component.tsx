@@ -15,9 +15,10 @@ import { AgentRun } from "@inventory/ui/AgentRun.component"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 
 import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
+import { RegionControl } from "./RegionControls.catalog.ts"
+import { useControls } from "./RegionReader.hook.ts"
 import type { Activity } from "./values/Activity.value.ts"
 
-const stepTag = { Read: "Read", Rule: "Rule", Model: "Model" } as const
 /** What the activity panel is given: the run, whether it is open, and where focus goes back to. */
 export type ActivityPanelProps = {
   readonly activity: Activity
@@ -29,22 +30,28 @@ export type ActivityPanelProps = {
 
 /** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */
 export function ActivityPanel(props: ActivityPanelProps) {
+  const say = useControls()
+  const c = RegionControl.cases
+  const title = say(c.Activity.make({}))
+  const description = say(c.ActivityAbout.make({}))
+  const allowed = say(c.Allowed.make({}))
+  const stepTag = { Read: c.Read.make({}), Rule: c.FixedRule.make({}), Model: c.LanguageModel.make({}) }
   const body = (
     <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6 text-sm">
       <AgentRun
-        title="Steps"
+        title={say(c.Steps.make({}))}
         producer=""
         steps={A.map(props.activity.steps, (step) => ({
           id: step.id,
           label: step.label,
           status: "Done" as const,
-          tag: O.some(stepTag[step.by]),
+          tag: O.some(say(stepTag[step.by])),
           input: O.none(),
           output: step.detail
         }))}
       />
-      <section aria-label="Allowed to" className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Allowed to</h2>
+      <section aria-label={allowed} className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">{allowed}</h2>
         <ul className="flex flex-col gap-1 text-muted-foreground">
           {A.map(props.activity.allowed, (line) => (
             <li key={line} className="flex items-start gap-2">
@@ -76,8 +83,8 @@ export function ActivityPanel(props: ActivityPanelProps) {
           open={props.open}
           onOpenChange={props.onOpenChange}
           onCloseAutoFocus={giveBack}
-          title="Activity"
-          description="What the review did before you saw it"
+          title={title}
+          description={description}
           quietDescription
         >
           {body}
@@ -87,10 +94,10 @@ export function ActivityPanel(props: ActivityPanelProps) {
   }
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent onCloseAutoFocus={giveBack}>
+      <SheetContent onCloseAutoFocus={giveBack} closeLabel={say(c.Close.make({}))}>
         <SheetHeader>
-          <SheetTitle>Activity</SheetTitle>
-          <SheetDescription className="sr-only">What the review did before you saw it</SheetDescription>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription className="sr-only">{description}</SheetDescription>
         </SheetHeader>
         {body}
       </SheetContent>

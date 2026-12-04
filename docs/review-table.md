@@ -98,7 +98,7 @@ file does not have is a `match: { state: "Unmatched", candidates }` on that colu
 ## Wiring it to a pure review function
 
 ```tsx
-import { AppShell } from "@/components/app/AppShell.component"
+import { AppShell } from "@/Shell/AppShell.component"
 import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
@@ -194,7 +194,7 @@ holds several records, is [patterns](patterns.md) section 16):
   the reason cut to one line and the whole sentence in its `title`, one status pill, the totals on one line beside
   the import button and the filters on the same row as the view tabs.
 
-The gallery's "Records with a parent" state (`src/web/pages/gallery/JobsReview.screen.tsx`, sample `jobs.ts`) is this
+The gallery's "Records with a parent" state (`src/web/Gallery/JobsReview.component.tsx`, sample `jobs.ts`) is this
 shape: 24 jobs, a reason on each, filters on the tab row; "Questions" holds the region with a unit to pick (one
 choice suggested), a decimal comma under one labelled group, a SKU not in stock, and "Leave job … out" on every line.
 

@@ -1,6 +1,5 @@
 /**
- * `CellMark`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `CellMark`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -13,15 +12,13 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Fix } from "../../Region/values/Fix.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { AppliedHow } from "./AppliedHow.value.ts"
 import { MarkSource } from "./MarkSource.value.ts"
 
-const $I = $ReviewId.create("ReviewRegion")
-
 /** The two ways a cell differs from the file: a change that waits, or one in force. */
 export const CellMarkState = LiteralKit(["Proposed", "Applied"]).pipe(
-  $I.annoteSchema("CellMarkState", { description: "A change that waits for the person, or one in force" })
+  $I.annotate("CellMarkState", { description: "A change that waits for the person, or one in force" })
 )
 
 /** The decoded value of `CellMarkState`. */
@@ -37,14 +34,14 @@ const ProposedMark = S.Struct({
   to: S.String.pipe(S.annotateKey({ description: "The value proposed" })),
   by: MarkSource.pipe(S.annotateKey({ description: "Who prepared the fix" })),
   fix: Fix
-}).pipe($I.annoteSchema("ProposedMark", { description: "A change that waits for the person" }))
+}).pipe($I.annotate("ProposedMark", { description: "A change that waits for the person" }))
 
 const AppliedMark = S.Struct({
   state: S.tag("Applied"),
   from: S.String.pipe(S.annotateKey({ description: "The file's value" })),
   to: S.String.pipe(S.annotateKey({ description: "The value in force" })),
   how: AppliedHow.pipe(S.annotateKey({ description: "How it came into force: typed, accepted or a rule's" }))
-}).pipe($I.annoteSchema("AppliedMark", { description: "A change in force" }))
+}).pipe($I.annotate("AppliedMark", { description: "A change in force" }))
 
 /**
  * How one cell differs from the file. `Proposed` waits for the person; `Applied` is in force. Branch with
@@ -52,7 +49,7 @@ const AppliedMark = S.Struct({
  */
 export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, AppliedMark)).pipe(
   S.toTaggedUnion("state"),
-  $I.annoteSchema("CellMark", { description: "How one cell differs from the file" })
+  $I.annotate("CellMark", { description: "How one cell differs from the file" })
 )
 
 /** The decoded value of `CellMark`. */

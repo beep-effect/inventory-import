@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { CatalogColumn } from "./CatalogColumn.value.ts"
 
 /**
@@ -17,7 +18,6 @@ export const namesEachColumnOnce = S.makeFilter(
   (columns: ReadonlyArray<{ readonly id: string }>) =>
     A.length(A.dedupe(A.map(columns, (column) => column.id))) === A.length(columns),
   {
-    identifier: "NamesEachColumnOnce",
     title: "Each column once",
     description: "No two columns of a catalog have the same id.",
     expected: "every column id once"
@@ -27,7 +27,7 @@ export const namesEachColumnOnce = S.makeFilter(
 /** Every column of one table the assistant may use. A second table adopts the assistant by giving its own. */
 export const ColumnCatalog = S.Array(CatalogColumn)
   .check(S.isMinLength(1), S.isMaxLength(40), namesEachColumnOnce)
-  .annotate({ description: "Every column of the table the assistant may use" })
+  .pipe($I.annotate("ColumnCatalog", { description: "Every column of the table the assistant may use" }))
 /** The decoded value of `ColumnCatalog`. */
 export type ColumnCatalog = typeof ColumnCatalog.Type
 /** The encoded value of `ColumnCatalog`, written out. */

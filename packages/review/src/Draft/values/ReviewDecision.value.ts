@@ -12,12 +12,10 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { CellText } from "./CellText.value.ts"
 import { ColumnKey } from "./ColumnKey.value.ts"
 import { RowPlace, isKept, isLeftOut, open } from "./RowPlace.value.ts"
-
-const $I = $ReviewId.create("ReviewDecision")
 
 /**
  * What the person decided about one row: its place, the fixes they accepted or undid by column, and the values they
@@ -43,7 +41,7 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
       S.annotateKey({ description: "Values the person typed, by column" }),
       S.withConstructorDefault(Effect.succeed({}))
     )
-  }).pipe($I.annoteSchema("ReviewDecision", { description: "What the person decided about one row" }))
+  }).pipe($I.annotate("ReviewDecision", { description: "What the person decided about one row" }))
 ) {
   /** True when the decision says nothing: open, nothing accepted, undone or typed. */
   static readonly isEmpty = (decision: ReviewDecision): boolean =>

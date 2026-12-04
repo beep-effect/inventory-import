@@ -13,16 +13,14 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
 import { cellTextMax } from "../../Draft/values/CellText.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("EditText")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The form's submitted text: outside spaces removed, a blank box never submitted, and never more than a spreadsheet
  * cell holds (the decision it writes is `CellText`).
  */
 const SubmittedText = S.Trim.check(S.isNonEmpty(), S.isMaxLength(cellTextMax)).pipe(
-  $I.annoteSchema("SubmittedText", {
+  $I.annotate("SubmittedText", {
     description: "The edit form's trimmed, nonempty submitted text, at most a spreadsheet cell's 32,767 characters"
   })
 )
@@ -47,7 +45,7 @@ class EditTextShape extends S.Opaque<EditTextShape, { readonly brand: unique sym
         description: "The submission is derived from the raw text"
       })
     )
-    .pipe($I.annoteSchema("EditText", { description: "The edit form's raw input and checked submission" }))
+    .pipe($I.annotate("EditTextShape", { description: "The edit form's raw input and checked submission" }))
 ) {}
 
 const CheckedEditText = EditTextShape.pipe(
@@ -59,7 +57,8 @@ const CheckedEditText = EditTextShape.pipe(
           encode: SchemaGetter.transform(({ text }) => text)
         })
     })
-  )
+  ),
+  $I.annotate("CheckedEditText", { description: "The box's raw text and the checked value it can submit." })
 )
 
 const EditTextFromRaw = S.String.pipe(
@@ -67,7 +66,7 @@ const EditTextFromRaw = S.String.pipe(
     decode: SchemaGetter.transform(fromText),
     encode: SchemaGetter.transform(({ text }) => text)
   }),
-  $I.annoteSchema("EditTextFromRaw", {
+  $I.annotate("EditTextFromRaw", {
     description: "An edit form keeps the raw text and derives its trimmed submission"
   })
 )

@@ -39,6 +39,7 @@ import { registryOf } from "@inventory/client/Api.atoms"
 import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
 import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member } from "@inventory/client/Member.atoms"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 import { toastCause } from "@inventory/client/Toast.browser"
@@ -56,7 +57,7 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
-import { sayReviewActFailure } from "../Draft/ReviewActFailure.rules.ts"
+import { readerActFailure } from "../Draft/ReviewActFailure.rules.ts"
 import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
@@ -66,10 +67,10 @@ import {
   reviewQueueKey,
   saveReviewQueue
 } from "../Draft/ReviewActStorage.rules.ts"
-import { queueHistoryPress, readReviewHistory } from "../Draft/ReviewHistoryAct.rules.ts"
+import { queueHistoryPress, readReviewHistory, reviewNoticeFromText } from "../Draft/ReviewHistoryAct.rules.ts"
 import { queuePressOnReview } from "../Draft/ReviewPressAct.rules.ts"
 import { QueuedActRefused, attemptQueuedReviewAct } from "../Draft/SendQueuedReviewAct.rules.ts"
-import { staysAfterUndo } from "../Draft/UndoStays.rules.ts"
+import { staysAfterUndoFor } from "../Draft/UndoStays.rules.ts"
 import { Keep } from "../Draft/values/Keep.value.ts"
 import { LinePick } from "../Draft/values/LinePick.value.ts"
 import { Outcome } from "../Draft/values/Outcome.value.ts"
@@ -86,6 +87,7 @@ import {
 import { Side } from "../Draft/values/Side.value.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
@@ -110,6 +112,7 @@ type Queue = ReadonlyArray<ReviewActEntry>
 const isRefused = ReviewActEntry.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved])
 const empty: Queue = []
 const tabQueue = perKey((_key: string) => Atom.make<O.Option<Queue>>(O.none()).pipe(Atom.keepAlive))
+const activeRunsOf = perKey((_key: string) => Atom.make(0).pipe(Atom.keepAlive))
 const queueLock = perKey((_key: string) => Atom.make(Semaphore.makeUnsafe(1)).pipe(Atom.keepAlive))
 
 const queueKey = perKey((id: ImportId) =>
@@ -136,6 +139,19 @@ export const liveReviewReadyOf = perKey((id: ImportId) =>
 
 /** A pending or refused act must be settled before the displayed review can be confirmed. */
 export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
+
+/**
+ * Count refusals immediately. Other queued decisions need a retry once their sender has stopped.
+ *
+ * @category getters
+ */
+export const liveReviewNotSavedOf = perKey((id: ImportId) =>
+  Atom.readable((get) => {
+    const queue = get(keptQueue(id))
+    const sending = O.exists(get(queueKey(id)), (key) => get(activeRunsOf(key)) > 0)
+    return sending ? A.countBy(queue, isRefused) : queue.length
+  })
+)
 
 const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue: Queue }): SavedDecisions =>
   A.reduce(
@@ -196,7 +212,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
         (row) => row.decision
       )
       const refused = ReviewActEntry.guards.NotSaved(entry)
-        ? O.map(entry.refusal, ({ rejection }) => sayReviewActFailure({ command, rejection }).sentence)
+        ? O.map(entry.refusal, ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence)
         : O.none()
       const held = ReviewActEntry.guards.Held(entry)
       const side = Side.make({
@@ -222,13 +238,13 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
 
 /** Refusals that do not have a row to settle stay visible above the review. */
 export const liveReviewRefusalsOf = perKey((id: ImportId) =>
-  Atom.map(keptQueue(id), (queue) =>
+  Atom.readable((get) =>
     A.getSomes(
-      A.map(queue, (entry) => {
+      A.map(get(keptQueue(id)), (entry) => {
         if (!isRefused(entry) || isRow(entry.act.command)) return O.none()
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId: entry.act.commandId,
-          sentence: sayReviewActFailure({ command: entry.act.command, rejection }).sentence,
+          sentence: readerActFailure(get(readerWording))({ command: entry.act.command, rejection }).sentence,
           dismiss: ReviewActEntry.guards.NotSaved(entry)
         }))
       })
@@ -249,15 +265,19 @@ export const liveReviewStateOf = perKey((id: ImportId) =>
 )
 
 /** What a run of the tab's queue was asked to do. */
-const RunKind = LiteralKit(["Open", "Press", "History", "Retry", "Settle", "Dismiss"]).annotate({
-  description: "Open the queue, queue a press or a history press, retry, settle held rows, or dismiss a refusal"
-})
+const RunKind = LiteralKit(["Open", "Press", "History", "Retry", "Settle", "Dismiss"]).pipe(
+  $I.annotate("RunKind", {
+    description: "Open the queue, queue a press or a history press, retry, settle held rows, or dismiss a refusal"
+  })
+)
 declare namespace RunKind {
   export type Encoded = "Open" | "Press" | "History" | "Retry" | "Settle" | "Dismiss"
 }
 
 class RunOpen extends S.Opaque<RunOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RunKind.Enum.Open) }).annotate({ description: "Open the tab's queue and send what waits" })
+  S.Struct({ kind: S.tag(RunKind.Enum.Open) }).pipe(
+    $I.annotate("RunOpen", { description: "Open the tab's queue and send what waits" })
+  )
 ) {}
 declare namespace RunOpen {
   export interface Encoded {
@@ -269,7 +289,7 @@ class RunPress extends S.Opaque<RunPress, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag(RunKind.Enum.Press),
     press: Act.annotateKey({ description: "The row or group press the region made" })
-  }).annotate({ description: "Queue a press of the region" })
+  }).pipe($I.annotate("RunPress", { description: "Queue a press of the region" }))
 ) {}
 declare namespace RunPress {
   export interface Encoded {
@@ -283,7 +303,7 @@ class RunHistory extends S.Opaque<RunHistory, { readonly brand: unique symbol }>
     kind: S.tag(RunKind.Enum.History),
     direction: LiteralKit(["Undo", "Redo"]).annotateKey({ description: "Whether the step is undone or redone" }),
     step: HistoryStep
-  }).annotate({ description: "Queue an Undo or a Redo of the history" })
+  }).pipe($I.annotate("RunHistory", { description: "Queue an Undo or a Redo of the history" }))
 ) {}
 declare namespace RunHistory {
   export interface Encoded {
@@ -294,7 +314,9 @@ declare namespace RunHistory {
 }
 
 class RunRetry extends S.Opaque<RunRetry, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RunKind.Enum.Retry) }).annotate({ description: "Try the tab's held acts again" })
+  S.Struct({ kind: S.tag(RunKind.Enum.Retry) }).pipe(
+    $I.annotate("RunRetry", { description: "Try the tab's held acts again" })
+  )
 ) {}
 declare namespace RunRetry {
   export interface Encoded {
@@ -306,7 +328,7 @@ class RunSettle extends S.Opaque<RunSettle, { readonly brand: unique symbol }>()
   S.Struct({
     kind: S.tag(RunKind.Enum.Settle),
     picks: S.Array(LinePick).annotateKey({ description: "The side the person kept for each held row" })
-  }).annotate({ description: "Settle held rows by the person's picks" })
+  }).pipe($I.annotate("RunSettle", { description: "Settle held rows by the person's picks" }))
 ) {}
 declare namespace RunSettle {
   export interface Encoded {
@@ -319,7 +341,7 @@ class RunDismiss extends S.Opaque<RunDismiss, { readonly brand: unique symbol }>
   S.Struct({
     kind: S.tag(RunKind.Enum.Dismiss),
     dismissed: RequestId.annotateKey({ description: "The refused act whose message the person dismissed" })
-  }).annotate({ description: "Forget a refused act the person dismissed" })
+  }).pipe($I.annotate("RunDismiss", { description: "Forget a refused act the person dismissed" }))
 ) {}
 declare namespace RunDismiss {
   export interface Encoded {
@@ -331,7 +353,7 @@ declare namespace RunDismiss {
 /** One request to the tab's queue, each carrying only what it needs. */
 const RunRequest = RunKind.mapMembers(() =>
   Tuple.make(RunOpen, RunPress, RunHistory, RunRetry, RunSettle, RunDismiss)
-).pipe(S.annotate({ description: "One request to the tab's review queue" }), S.toTaggedUnion("kind"))
+).pipe($I.annotate("RunRequest", { description: "One request to the tab's review queue" }), S.toTaggedUnion("kind"))
 type RunRequest = typeof RunRequest.Type
 declare namespace RunRequest {
   export type Encoded =
@@ -447,6 +469,7 @@ const sayWhatStays = ({
 }): void => {
   const { command } = act
   if (!isGroupUndo(command)) return
+  const staysAfterUndo = staysAfterUndoFor(registry.get(readerWording))
   const said = O.match(O.all({ before, me: registry.get(member) }), {
     onNone: () => [],
     onSome: ({ before, me }) => staysAfterUndo({ before, after, undone: command.undo, me: me.id })
@@ -465,6 +488,12 @@ const runQueue = apiRuntime.fn<Input>()(
     const client = yield* CatalogMemberApi.Client
     const lock = registry.get(queueLock(key))
     const stillHere = () => O.contains(registry.get(queueKey(id)), key)
+    const showFailure = (cause: Cause.Cause<unknown>) => {
+      if (stillHere()) {
+        const reader = registry.get(readerWording)
+        toastCause(cause, { lead: O.none(), reader })
+      }
+    }
     const run = Effect.fnUntraced(function* (): Effect.fn.Return<void, QueueFailure, ModelClient> {
       if (!stillHere()) return
       yield* lock.withPermit(
@@ -547,6 +576,7 @@ const runQueue = apiRuntime.fn<Input>()(
                   row: command.row,
                   step: commandId,
                   label: command.label,
+                  notice: reviewNoticeFromText(command.notice),
                   decision: shown.value
                 })
               })
@@ -630,7 +660,10 @@ const runQueue = apiRuntime.fn<Input>()(
             if (!S.is(QueuedActRefused)(sent.failure))
               return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
             const refused = sent.failure
-            const said = sayReviewActFailure({ command: act.command, rejection: refused.rejection })
+            const said = readerActFailure(registry.get(readerWording))({
+              command: act.command,
+              rejection: refused.rejection
+            })
             if (stillHere()) void toast.error(said.title, { description: said.sentence })
             const refusal = O.some(refused)
             const kept = (entry: ReviewActEntry) => keep({ key, registry, queue: setEntry({ queue, entry }) })
@@ -655,18 +688,17 @@ const runQueue = apiRuntime.fn<Input>()(
         )
         if (stillHere()) askAgain({ registry, id })
         if (Result.isFailure(sent) && !S.is(QueuedActRefused)(sent.failure)) {
-          if (stillHere()) toastCause(Cause.fail(sent.failure), { lead: O.none() })
+          Cause.fail(sent.failure).pipe(showFailure)
           return
         }
       }
     })
-    yield* run().pipe(
-      Effect.catchCause((cause) =>
-        Effect.sync(() => {
-          if (stillHere()) toastCause(cause, { lead: O.none() })
-        })
-      )
-    )
+    const runs = activeRunsOf(key)
+    yield* Effect.acquireUseRelease(
+      Effect.sync(() => registry.update(runs, (count) => count + 1)),
+      run,
+      () => Effect.sync(() => registry.update(runs, (count) => count - 1))
+    ).pipe(Effect.catchCause((cause) => Effect.sync(() => showFailure(cause))))
   }),
   { concurrent: true }
 )

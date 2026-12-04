@@ -1087,7 +1087,7 @@ type InvRegistry<K extends string> = {
 }
 
 /**
- * The vocabulary's classes as a registry of `@beep/identity/Vocab`: `Curie<InvClassVocab>` is `"inv:Organization" | ...`,
+ * The vocabulary's classes as a registry of `@beep/vocabulary/Vocab`: `Curie<InvClassVocab>` is `"inv:Organization" | ...`,
  * so a helper typed with it refuses a property's or a scheme's name.
  */
 export type InvClassVocab = InvRegistry<keyof Terms["classes"] & string>

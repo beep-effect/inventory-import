@@ -17,14 +17,13 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { relativePath } from "./internal/identityChains.ts"
-import { makerLine, readIdentity } from "./internal/identityCode.ts"
+import { readIdentity } from "./internal/identityCode.ts"
 import { fixIdentity } from "./internal/identityFix.ts"
 import { DeclarationKind } from "./internal/identityModels.ts"
 import type { SourceFile } from "./internal/identityPackage.ts"
 import { readPackage } from "./internal/identityPackage.ts"
 
-/** Reads each package after its composer is introduced. The census includes every owned workspace. */
+/** Checks declarations across every owned workspace and counts how they are named. */
 export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
   readonly write: boolean
   readonly census: boolean
@@ -46,16 +45,15 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
   const paths = Str.split(tracked.stdout, "\0")
   const manifests = A.filter(paths, Str.endsWith("/package.json"))
   const lines: Array<Line> = []
-  const identityWorkspace = A.findFirst(workspaces, (ws) => O.contains(ws.manifest.name, "@beep/identity-next"))
+  const identityWorkspace = A.findFirst(workspaces, (ws) => O.contains(ws.manifest.name, "@beep/identity"))
   const makerSource = O.flatMap(identityWorkspace, (ws) => {
     const target = ws.manifest.exports["./Identity"]
     return typeof target === "string" ? O.some(repo.join(ws.dir, target)) : O.none()
   })
   const installedMaker = O.orElse(makerSource, () =>
-    O.liftThrowable(() => createRequire(repo.join(repo.root, "package.json")).resolve("@beep/identity-next/Identity"))()
+    O.liftThrowable(() => createRequire(repo.join(repo.root, "package.json")).resolve("@beep/identity/Identity"))()
   )
   const isMakerSource = (path: string): boolean => O.contains(installedMaker, repo.resolve(repo.root, path))
-  let covered = 0
   let changed = 0
   for (const workspace of workspaces) {
     const root = repo.relative(workspace.dir, repo.root)
@@ -69,9 +67,6 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
     }
     const marker = root + "/src/internal/identity.ts"
     const exists = yield* repo.exists(repo.join(repo.root, marker))
-    const markerText = exists ? yield* repo.text(repo.join(repo.root, marker)) : ""
-    const hasComposer = O.isSome(makerLine({ file: marker, source: markerText, package: pkg }))
-    if (hasComposer) covered++
     const nested = A.map(
       A.filter(manifests, (path) => path !== root + "/package.json" && Str.startsWith(root + "/")(path)),
       (path) => repo.dirname(path) + "/"
@@ -100,21 +95,9 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
       const path = repo.join(repo.root, file)
       if (!(yield* repo.exists(path))) continue
       const source = yield* repo.text(path)
-      if (!hasComposer && !flags.census) {
-        if (inTests(file)) continue
-        const line = makerLine({ file, source, package: pkg })
-        if (O.isSome(line))
-          lines.push(
-            err(
-              `${file}:${line.value} R1 only src/internal/identity.ts calls Identity.make: move the composer there and import it here\n  import { $I } from "${relativePath({ from: file, to: marker })}"`
-            )
-          )
-        continue
-      }
       sources.push({ file, source })
     }
-    if (!hasComposer && !flags.census) continue
-    if ((flags.write || flags.tests) && !flags.census) {
+    if (exists && (flags.write || flags.tests) && !flags.census) {
       const plans = A.map(sources, (file) => ({
         ...file,
         fix:
@@ -214,5 +197,5 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
   }
   if (flags.census)
     return A.prepend(lines, out("workspace\tliteral\tunnamed\told composer\tbare block\tmissing identity"))
-  return A.append(lines, out(`identity:check  ${covered} covered packages, ${changed} files changed`))
+  return A.append(lines, out(`identity:check  ${changed} files changed`))
 })

@@ -22,7 +22,7 @@ import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import { RowStanding } from "../Region/values/RowStanding.value.ts"
-import { $ReviewId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import type { CellMark } from "./values/CellMark.value.ts"
 import { appliedMark, proposalMark, typedMark } from "./values/CellMark.value.ts"
 import type { Decided } from "./values/Decided.value.ts"
@@ -93,14 +93,8 @@ const viewUntouched: {
 const noColumns: ReadonlyArray<string> = []
 const noEdits: Readonly<Record<string, string>> = {}
 
-/**
- * Where a rival stands, as the row that shares a column's value with it reads it: gone (left out, or given a new
- * value in the column they shared), kept over the others, decided on purpose some other way (a typed value), or
- * undecided, which is also a rival whose only decisions are accepted or undone fixes.
- */
-const $I = $ReviewId.create("Standing")
 const Standing = LiteralKit(["Gone", "Kept", "Decided", "Undecided"]).pipe(
-  $I.annoteSchema("Standing", { description: "Whether a rival still contends for the same key" })
+  $I.annotate("Standing", { description: "Whether a rival still contends for the same key" })
 )
 type Standing = typeof Standing.Type
 
@@ -289,13 +283,13 @@ const build: {
     }
 
     // Left out by the caller's rule, or by this one: the sentence that says why, naming the kept row.
-    const ruled: O.Option<string> = leftOutRow(decision)
-      ? O.none()
-      : O.orElse(ReviewRow.leftOutOf(row), () => O.map(keeper, (kept) => leftOutForKept(rivals.name(kept))))
+    const supplied = ReviewRow.leftOutOf(row)
+    const keptBy = leftOutRow(decision) || O.isSome(supplied) ? O.none() : O.map(keeper, rivals.name)
+    const ruled = leftOutRow(decision) ? O.none() : O.orElse(supplied, () => O.map(keptBy, leftOutForKept))
     const common = { row, cells: complete, original, written: cells, marks: R.fromEntries(marked) }
     if (leftOutRow(decision) || O.isSome(ruled))
       // What a row left out by a keep still offers. It is not asked and not counted.
-      return { ...common, status: "Out", problem, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
+      return { ...common, status: "Out", problem, keptBy, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
     if (O.isSome(problem)) {
       // A problem nothing here can settle is counted apart from the ones the person can decide.
       if (!fixable(problem.value.kind)) return { ...common, status: "Cannot", problem: problem.value }

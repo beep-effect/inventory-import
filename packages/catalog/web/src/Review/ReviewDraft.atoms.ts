@@ -34,8 +34,7 @@ import {
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
-import { ReviewNotice, sayNotice } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
-import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
@@ -51,6 +50,7 @@ import { nextMicrotask, onceEnded } from "@inventory/client/Api.rules"
 import { apiNow, fitsPastThePage, outlivesThePage } from "@inventory/client/Api.runtime"
 import { member } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
+import { readerFormatters, readerWording } from "@inventory/client/Reader.atoms"
 import { failureOf, isTransient, sayError } from "@inventory/client/SayError.rules"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { toastError } from "@inventory/client/Toast.browser"
@@ -87,7 +87,7 @@ import {
 import * as DraftState from "../Draft/Draft.state.ts"
 import { linesShown, shown } from "../Draft/DraftHolds.rules.ts"
 import { waiting } from "../Draft/DraftSends.rules.ts"
-import { leftOverLines, namedSentence, rowsSentence, takeBackLine } from "../Draft/LeftOver.rules.ts"
+import { leftOverLines, namedSentenceFor, rowsSentenceFor, takeBackLine } from "../Draft/LeftOver.rules.ts"
 import { ConfirmPhase } from "../Draft/values/ConfirmPhase.value.ts"
 import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { Named } from "../Draft/values/Named.value.ts"
@@ -97,11 +97,19 @@ import { TakenBackAt } from "../Draft/values/TakenBackAt.value.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importTableOf, importViewOf, importViewShownOf } from "../Import/ImportView.atoms.ts"
 import { viewWith } from "../Import/ImportView.rules.ts"
+import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { changeView, putConfirmed } from "../Import/Imports.runtime.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
-import { acceptsSentence } from "./ReviewDraft.rules.ts"
+import { acceptsSentenceFor } from "./ReviewDraft.rules.ts"
 import { ReviewLocal } from "./values/ReviewLocal.value.ts"
+
+/**
+ * The current Review reader’s message renderer and number and date formatters.
+ *
+ * @category constants
+ */
+export const reviewReader = Atom.make((get) => ({ words: get(readerWording), formatters: get(readerFormatters) }))
 
 /** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
 const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
@@ -133,7 +141,7 @@ export const reviewInputOf = perKey((id: ImportId) =>
     if (O.isNone(view) || O.isNone(table)) return O.none()
     const held = O.flatten(get.self<O.Option<ReviewInput>>())
     const next: ReviewInput = {
-      formatters: englishReviewFormatters,
+      formatters: get(readerFormatters),
       table: table.value,
       choices: view.value.choices,
       storedItems: view.value.storedItems,
@@ -229,6 +237,8 @@ const perform = (input: {
   readonly owner: O.Option<MemberRef>
 }): void => {
   const { registry, id, owner } = input
+  const words = registry.get(readerWording)
+  const sayNotice = words.say(reviewNotices)
   const happened = (event: DraftState.Message) => registry.set(draftEventsOf(id), event)
   DraftState.Intent.match(input.effect, {
     // A failure that may pass (the network, a server error) was sent again under the same rows already; if it
@@ -281,7 +291,8 @@ const perform = (input: {
                             ? DraftState.Message.cases.SaveFailed.make({ id: sent })
                             : DraftState.Message.cases.SaveRefused.make({
                                 id: sent,
-                                reason: sayError(error, { fields: {} }).sentence
+                                reason: sayError(error, { fields: {}, reader: words, refusal: importRefusalFor(words) })
+                                  .sentence
                               })
                       )
                     }
@@ -328,13 +339,13 @@ const perform = (input: {
           }),
         DecidedSince: ({ rows }) =>
           void toast.error(sayNotice(ReviewNotice.cases.DecidedTitle.make({ count: rows.length })), {
-            description: sayNotice(ReviewNotice.cases.Decided.make({ rows: rowsSentence(rows) }))
+            description: sayNotice(ReviewNotice.cases.Decided.make({ rows: rowsSentenceFor(words)(rows) }))
           }),
         // Not written, and what is saved may be an earlier decision of the person's as a match left it: not said as
         // somebody else's.
         SavedOtherwise: ({ rows }) =>
           void toast.error(sayNotice(ReviewNotice.cases.SavedTitle.make({ count: rows.length })), {
-            description: sayNotice(ReviewNotice.cases.SavedOtherwise.make({ rows: rowsSentence(rows) }))
+            description: sayNotice(ReviewNotice.cases.SavedOtherwise.make({ rows: rowsSentenceFor(words)(rows) }))
           }),
         AcceptsTakenBack: ({ accepts }) =>
           void toast.error(
@@ -343,8 +354,8 @@ const perform = (input: {
               : sayNotice(ReviewNotice.cases.DecisionTitle.make({ count: accepts.length })),
             {
               description: onlyAccepts(accepts)
-                ? sayNotice(ReviewNotice.cases.Accepted.make({ accepts: acceptsSentence(accepts) }))
-                : sayNotice(ReviewNotice.cases.Decisions.make({ accepts: acceptsSentence(accepts) }))
+                ? sayNotice(ReviewNotice.cases.Accepted.make({ accepts: acceptsSentenceFor(words)(accepts) }))
+                : sayNotice(ReviewNotice.cases.Decisions.make({ accepts: acceptsSentenceFor(words)(accepts) }))
             }
           ),
         // Named once, and let go: the import was confirmed, and opened again, before these rows were sent.
@@ -354,7 +365,7 @@ const perform = (input: {
           void toast.error(sayNotice(ReviewNotice.cases.OutlivedTitle.make({ count })), {
             duration: Number.POSITIVE_INFINITY,
             closeButton: true,
-            description: sayNotice(ReviewNotice.cases.Outlived.make({ count, named: namedSentence(named) }))
+            description: sayNotice(ReviewNotice.cases.Outlived.make({ count, named: namedSentenceFor(words)(named) }))
           })
         }
       }),
@@ -395,7 +406,7 @@ const perform = (input: {
       }),
     Restart: ({ announce }) => {
       registry.update(reviewLocalOf(id), (now) => ReviewLocal.make({ ...now, state: O.none() }))
-      if (announce) toast("Updated with what changed on another screen")
+      if (announce) toast(sayNotice(ReviewNotice.cases.Refreshed.make({})))
     },
     // Sent once. Made: the result is put in place and the person taken to it, if they are still on the review. Not
     // made because the draft had moved on: the machine asks for the newer picture and the screen says so above the
@@ -410,10 +421,14 @@ const perform = (input: {
           yield* onceSignedInKnown(registry)
           if (!signedInAs({ registry, owner })) {
             const another = anotherThan({ registry, owner })
-            void toast.error(another ? "Not imported: someone else is signed in" : "Not imported: you are signed out", {
-              description:
-                "Nothing was confirmed. Your decisions are kept in this browser; confirm again once you are signed in as yourself."
-            })
+            void toast.error(
+              another
+                ? sayNotice(ReviewNotice.cases.OtherConfirm.make({}))
+                : sayNotice(ReviewNotice.cases.SignedOutConfirm.make({})),
+              {
+                description: sayNotice(ReviewNotice.cases.ConfirmHeld.make({}))
+              }
+            )
             return happened(DraftState.Message.cases.ConfirmFailed.make({ id: sent }))
           }
           // The press's own id, made once here and sent again with any retry of this request, and what the view the
@@ -480,7 +495,8 @@ const perform = (input: {
                       }
                       // Closed already, or the answer was lost: the machine sends nothing and asks for the import,
                       // whose picture says what was written.
-                      toastError(error, { lead: O.none() })
+                      const reader = registry.get(readerWording)
+                      toastError(error, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
                       happened(DraftState.Message.cases.ConfirmFailed.make({ id: sent }))
                     }
                   })
@@ -553,9 +569,8 @@ export const draftEventsOf = perKey((id: ImportId) =>
       // A confirm pressed on a screen that showed another member's decisions confirms nothing: the button said what
       // that screen showed, not what the import holds for the member signed in now. The screen is drawn again for them.
       if (DraftState.Message.guards.ConfirmPressed(event)) {
-        void toast.error("Nothing was imported", {
-          description:
-            "This review was showing decisions another person made in this browser, not saved yet. It now shows the import for you: check it, then import."
+        void toast.error(registry.get(readerWording).say(ReviewNotice.cases.NoneImported.make({}), reviewNotices), {
+          description: registry.get(readerWording).say(ReviewNotice.cases.AnotherDraft.make({}), reviewNotices)
         })
         return
       }
@@ -646,7 +661,7 @@ export const takeBackLinesOf = perKey((id: ImportId) =>
     })
     return A.getSomes(
       A.map(get(takeBacksNamedOf(id)), (taken) =>
-        O.map(takeBackLine({ taken, decisions, canDecide }), (text) => ({ taken, text }))
+        O.map(takeBackLine({ taken, decisions, canDecide, words: get(readerWording) }), (text) => ({ taken, text }))
       )
     )
   })

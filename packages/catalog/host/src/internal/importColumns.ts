@@ -35,6 +35,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
@@ -43,10 +44,9 @@ import { ownValue } from "./ownValue.ts"
 import { piece } from "./pieces.ts"
 import { storageRefused } from "./storage.ts"
 
-class MatchContention extends S.TaggedError<MatchContention, { readonly brand: unique symbol }>()(
-  "MatchContention",
-  {}
-) {}
+class MatchContention extends S.TaggedError<MatchContention, { readonly brand: unique symbol }>(
+  $I.id("MatchContention")
+)("MatchContention", {}, { description: "The draft changed while the column match was being saved." }) {}
 
 /** The members that read and match columns, and the reads of stored items. */
 export const columnsOf = (

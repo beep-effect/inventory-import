@@ -5,8 +5,8 @@
   "packages/catalog/host/src/internal/auditLine.ts": 2,
   "packages/catalog/host/src/internal/changeInsert.ts": 3,
   "packages/catalog/host/src/internal/confirmPlanPieces.ts": 5,
-  "packages/catalog/host/src/internal/draftJournal.ts": 10,
-  "packages/catalog/host/src/internal/importKit.ts": 6,
+  "packages/catalog/host/src/internal/draftJournal.ts": 8,
+  "packages/catalog/host/src/internal/importKit.ts": 5,
   "packages/catalog/host/src/internal/importRows.ts": 12,
   "packages/catalog/host/src/internal/itemRow.ts": 2,
   "packages/catalog/host/src/internal/stockingColumns.ts": 2

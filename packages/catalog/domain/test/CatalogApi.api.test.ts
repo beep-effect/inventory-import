@@ -32,7 +32,7 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
@@ -55,6 +55,10 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
+
+it("keeps the catalog request context key", () => {
+  expect(CurrentActor.key).toBe("@inventory/catalog-domain/Actor/CurrentActor")
+})
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
@@ -163,7 +167,8 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         sawUndone: 0,
         flags: '{"out":true}',
         madeOn: 0,
-        label: "Decide"
+        label: "Decide",
+        notice: ""
       })
     ),
   UndoRowStep: (client) =>
@@ -193,7 +198,8 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
         rows: '[["row-2","row-3"]]',
         count: 2,
-        label: "2 fixes accepted"
+        label: "2 fixes accepted",
+        notice: ""
       })
     ),
   UndoGroup: (client) => answer(client.UndoGroup({ importId, step: "g1", undo: 1, opening: 0, seen: 0 }))

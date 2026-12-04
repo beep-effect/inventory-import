@@ -1,11 +1,14 @@
 /**
- * The identity composer of the cli-help library (primitive), composed from the root of `@beep/identity/packages`, which has
- * no entry for it, so the identifiers read `@beep/cli-help/...`, as they would from one.
+ * The identity composer for `@beep/cli-help`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/cli-help`. */
-export const $CliHelpId = $I.compose("cli-help").$CliHelpId
+/**
+ * Names the declarations in `@beep/cli-help`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/cli-help")

@@ -28,6 +28,7 @@ import { toast } from "sonner"
 
 import { refCallback } from "@beep/browser/Dom.browser"
 import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import type { WordsShape } from "@beep/locale/Words"
 
 import { contentWidth } from "@inventory/ui/ContentWidth.atoms"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
@@ -48,8 +49,9 @@ import type { RowView } from "../Draft/values/RowView.value.ts"
 import { openProblem } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
-import { $ReviewId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
+import type { DeliverHeldCsv } from "./HeldDownload.browser.ts"
 import { loadHeldWriter, saveHeldRows } from "./HeldDownload.browser.ts"
 import type { Wanted } from "./Moves.rules.ts"
 import { preloadPhoneDrawer } from "./PhoneDrawer.browser.ts"
@@ -111,8 +113,6 @@ export interface RegionInput {
   readonly id: string
 }
 
-const $I = $ReviewId.create("ReviewRegionAtoms")
-
 /** What the region owns and draws besides the decisions: where the person is in the review. */
 class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -127,7 +127,7 @@ class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
     split: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
     facetPicked: S.Record(S.String, S.Array(S.String)).pipe(S.withConstructorDefault(Effect.sync(() => ({}))))
   }).pipe(
-    $I.annoteSchema("RegionUi", {
+    $I.annotate("RegionUi", {
       description: "The tab, panels, search and other controls owned by one review region"
     })
   )
@@ -136,7 +136,7 @@ class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
 /** A single choice in a facet, with the original spellings it matches. */
 class FacetOption extends S.Opaque<FacetOption, { readonly brand: unique symbol }>()(
   S.Struct({ key: S.String, label: S.String, values: S.Array(S.String), n: S.Natural }).pipe(
-    $I.annoteSchema("FacetOption", { description: "One facet key with its display spelling and matching row count" })
+    $I.annotate("FacetOption", { description: "One facet key with its display spelling and matching row count" })
   )
 ) {}
 
@@ -150,7 +150,7 @@ export interface Facet {
 /** What the region opened on: the first view with something in it, and how much there was to decide. */
 class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
   S.Struct({ filter: FilterId, needs: S.Natural, decisions: S.Natural }).pipe(
-    $I.annoteSchema("Opened", { description: "The initial tab and its decision counts when the first rows arrived" })
+    $I.annotate("Opened", { description: "The initial tab and its decision counts when the first rows arrived" })
   )
 ) {}
 
@@ -236,6 +236,8 @@ export interface Region {
   readonly present: Atom.Atom<boolean>
   /** The toasts the region has put up for a bulk step, each with an Undo: they go when the region goes. */
   readonly toasts: Atom.Writable<ReadonlyArray<string | number>>
+  /** True from the first download press until the file is saved or the failure is said. */
+  readonly downloading: Atom.Atom<boolean>
   /** For the region's section: marks the region present while its node is on the page. */
   readonly attach: (node: HTMLElement | null) => undefined | (() => void)
   /** Changes what the region owns: a patch worked out from what it owns now. */
@@ -244,7 +246,12 @@ export interface Region {
    * Saves the rows that will not be imported as a CSV with a reason on each line, under the name given: the rows as
    * they stand at the press. The writer is fetched then, so the page never carries it; a toast says when it fails.
    */
-  readonly saveNotImported: (fileName: string) => void
+  readonly saveNotImported: (input: {
+    readonly fileName: string
+    readonly reader: WordsShape
+    readonly deliver?: DeliverHeldCsv | undefined
+    readonly headings?: readonly [row: string, reason: string] | undefined
+  }) => void
 }
 
 const facetsOf: {
@@ -535,6 +542,7 @@ export const makeRegion: {
   const reveal = Atom.make<O.Option<{ readonly rowId: string; readonly n: number }>>(O.none())
   const present = Atom.make(false)
   const toasts = Atom.make<ReadonlyArray<string | number>>([])
+  const downloading = Atom.make(false)
   const attach = refCallback((node: O.Option<HTMLElement>) => {
     if (O.isNone(node)) return undefined
     registry.set(present, true)
@@ -579,6 +587,7 @@ export const makeRegion: {
     reveal,
     present,
     toasts,
+    downloading,
     attach,
     // A change that changes nothing is no change: the region is not drawn again for it.
     change: (update) =>
@@ -589,16 +598,25 @@ export const makeRegion: {
         const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
         return same ? before : { ...now, ...patch }
       }),
-    saveNotImported: (fileName) => {
+    saveNotImported: ({ fileName, reader, deliver, headings }) => {
+      if (registry.get(downloading)) return
+      registry.set(downloading, true)
       const held = {
         views: registry.get(views),
         columns: registry.get(input.columns),
         problemKinds: registry.get(problemKinds),
-        words: registry.get(words)
+        words: registry.get(words),
+        headings
       }
       // The writer brings the CSV reader with it: its own chunk, fetched at the press, as the reader is at the upload.
       pageRuntime().runFork(
-        saveHeldRows({ fileName, held, writer: loadHeldWriter(() => import("../Draft/HeldCsv.rules.ts")) })
+        saveHeldRows({
+          fileName,
+          held,
+          reader,
+          writer: loadHeldWriter(() => import("../Draft/HeldCsv.rules.ts")),
+          deliver
+        }).pipe(Effect.ensuring(Effect.sync(() => registry.set(downloading, false))))
       )
     }
   }

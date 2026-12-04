@@ -31,18 +31,13 @@ import * as Prompt from "effect/cli/Prompt"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolAnswerFields } from "../../Repo.service.ts"
-
-const $I = $RepoCliId.create("commands/Infra/Workstation.service")
+import { $I } from "../../internal/identity.ts"
 
 /** What a tool answered when its output was read. */
 class Answer extends S.Opaque<Answer, { readonly brand: unique symbol }>()(
-  S.Struct(toolAnswerFields).pipe(
-    $I.annoteSchema("Answer", { description: "A workstation tool’s text and exit status" })
-  )
+  S.Struct(toolAnswerFields).pipe($I.annotate("Answer", { description: "A workstation tool’s text and exit status" }))
 ) {}
 
 export type { Answer }
@@ -55,7 +50,7 @@ class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
   S.Struct({
     title: S.String.pipe(S.annotateKey({ description: "The title shown in the terminal" })),
     value: S.String.pipe(S.annotateKey({ description: "The value returned for this choice" }))
-  }).pipe($I.annoteSchema("Choice", { description: "A terminal prompt choice" }))
+  }).pipe($I.annotate("WorkstationChoice", { description: "A terminal prompt choice" }))
 ) {}
 
 export type { Choice }
@@ -102,7 +97,7 @@ export interface WorkstationShape {
  *
  * @category services
  */
-export class Workstation extends Context.Service<Workstation, WorkstationShape>()($I`Workstation`) {
+export class Workstation extends Context.Service<Workstation, WorkstationShape>()($I.id("Workstation")) {
   /** The real workstation: the process's own terminal, and tools started from the repository's root. */
   static readonly layer: Layer.Layer<
     Workstation,
