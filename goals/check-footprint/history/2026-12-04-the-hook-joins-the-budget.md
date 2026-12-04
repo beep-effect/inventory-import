@@ -91,6 +91,7 @@ After is computed by the runner's own `runWidths` from each step's ceilings in t
 | CI model proofs, search, fold, mutants | 2 x vitest's default | 2 x vitest's default | 2x4 | 2x2 |
 | Preview production bundle | 2 | 2 | 2x4 | 2x2 |
 | CI vocabulary reasoner (one task) | turbo's default | turbo's default | 4x4 | 3x2 |
+| Remaining workstation check tasks (a push that changes documents) | 2x1 | 2x1 | 2x1 | 2x1 |
 | CI data grid, two reviewers, fallow, wrangler | no turbo | no turbo | no turbo | no turbo |
 
 Two pushes at once each count the other: each push's root laws run 2x1 per lane, four laws at once a push, where they
