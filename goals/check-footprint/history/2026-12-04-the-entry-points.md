@@ -43,8 +43,11 @@ the runner's own reading follows, so a step of the pre-push hook, which runs wit
 real file. The file is read only when neither `GITHUB_ACTIONS` nor `VITEST_MAX_WORKERS` is set. A file that is missing,
 cannot be read or is not a `fleet-host-budget/v1` budget gives the fallback of 4, never an error: a config that threw
 would fail every test run of every package. `vitest.shared.ts` is loaded before any workspace package is built, so it
-reads the two fields it needs with `effect` alone, in a schema of its own (`BudgetWorkers`), and a test of the CLI
-decodes one file with it and with the runner's `HostBudgetFile`, so the two readings cannot drift.
+reads the fields it needs with `effect` alone, in a schema of its own (`BudgetWorkers`). That schema requires the same
+two widths as the runner's `HostBudgetFile` (`turbo_concurrency` and `vitest_max_workers`, each at least 1), and a test
+of the CLI decodes a good file and five bad ones with both, so a bare run and the runner take or refuse each file alike.
+A bare run in watch mode (`vitest` with no `run`) takes the same default: on a host of 4 to 7 CPUs with no budget file
+that is one worker more than Vitest's own watch default of half the CPUs; everywhere else it is the same or fewer.
 
 Every workspace's Vitest config takes the shared limits by name, or, as `apps/inventory/vitest.slow.config.ts` does,
 merges a base that does; a test of the CLI walks them. The scratchpad's config imports nothing from the workspaces: it
@@ -65,7 +68,11 @@ each now:
   named at the end with their logs (the commands' help says so, and `docs/commands.md` carries it);
 - is recorded by step 1's recorder under a subject of its own, `Root` (`check history --kind Root`; the table says
   `check tests`, `check lint`, `check build`). The record stays `v: 1` and no key became required: a record written
-  before still decodes.
+  before still decodes;
+- reads the remote cache's token as every runner command does: where `TURBO_TOKEN` is an `op://` reference, it is read
+  through 1Password before turbo starts, and the command stops with "Could not read the cache token" if that read
+  fails. The plain `turbo run` was handed the reference as it was written, so its remote cache failed quietly and the
+  tasks ran. With `TURBO_TOKEN` unset or a plain value, nothing is read.
 
 `bun run test -- --filter=<package>` still hands turbo its flags. No workflow calls the root's `test`, `lint` or
 `build`: CI calls `bun run beep check packages` and `check laws` with its own `--concurrency` and
