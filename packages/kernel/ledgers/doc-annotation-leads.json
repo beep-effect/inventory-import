@@ -1,5 +1,6 @@
 {
   "packages/kernel/src/AccessError.errors.ts": 6,
+  "packages/kernel/src/Activity.catalog.ts": 3,
   "packages/kernel/src/Activity.schema.ts": 1,
   "packages/kernel/src/AgentRun.schema.ts": 1,
   "packages/kernel/src/Ids.id.ts": 4,

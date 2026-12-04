@@ -20,6 +20,7 @@
   "apps/inventory/src/server/Telemetry.layer.ts": 7,
   "apps/inventory/src/server/WhenLeft.rules.ts": 2,
   "apps/inventory/src/server/worker.main.ts": 1,
+  "apps/inventory/src/web/Activity/ActivityPage.atoms.ts": 1,
   "apps/inventory/src/web/App.component.tsx": 1,
   "apps/inventory/src/web/Preload.browser.ts": 2,
   "apps/inventory/src/web/Root.component.tsx": 2,

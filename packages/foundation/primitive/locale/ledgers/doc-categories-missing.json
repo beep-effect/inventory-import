@@ -1,4 +1,5 @@
 {
+  "packages/foundation/primitive/locale/src/Catalog.ts": 1,
   "packages/foundation/primitive/locale/src/English.ts": 2,
   "packages/foundation/primitive/locale/src/Entry.schema.ts": 10,
   "packages/foundation/primitive/locale/src/FileLocale.ts": 1,

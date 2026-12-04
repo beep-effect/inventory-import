@@ -1,5 +1,6 @@
 {
   "packages/access/host/src/AccessTest.test-layer.ts": 4,
+  "packages/access/host/src/AuditTrailStore.adapter.ts": 2,
   "packages/access/host/src/Auth.config.ts": 2,
   "packages/access/host/src/AuthDatabase.config.ts": 2,
   "packages/access/host/src/AuthOptions.config.ts": 11,

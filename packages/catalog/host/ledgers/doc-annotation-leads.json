@@ -5,7 +5,7 @@
   "packages/catalog/host/src/internal/changeInsert.ts": 1,
   "packages/catalog/host/src/internal/confirmPlanPieces.ts": 1,
   "packages/catalog/host/src/internal/importKit.ts": 2,
-  "packages/catalog/host/src/internal/importRows.ts": 11,
+  "packages/catalog/host/src/internal/importRows.ts": 10,
   "packages/catalog/host/src/internal/itemRow.ts": 2,
   "packages/catalog/host/src/internal/stockingColumns.ts": 1
 }

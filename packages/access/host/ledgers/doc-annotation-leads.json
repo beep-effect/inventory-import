@@ -1,4 +1,5 @@
 {
+  "packages/access/host/src/AuditTrailStore.adapter.ts": 1,
   "packages/access/host/src/Auth.config.ts": 1,
   "packages/access/host/src/AuthOptions.config.ts": 3,
   "packages/access/host/src/TestAccounts.config.ts": 5,

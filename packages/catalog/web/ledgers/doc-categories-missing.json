@@ -5,6 +5,7 @@
   "packages/catalog/web/src/Activity/ImportDecisions.rules.ts": 3,
   "packages/catalog/web/src/Activity/ImportDecisionsTable.component.tsx": 10,
   "packages/catalog/web/src/Activity/ImportDecisionsTable.data.ts": 1,
+  "packages/catalog/web/src/Activity/ImportDecisionsTable.rules.ts": 1,
   "packages/catalog/web/src/Activity/PastImports.atoms.ts": 3,
   "packages/catalog/web/src/Activity/PastImports.component.tsx": 3,
   "packages/catalog/web/src/Activity/PastImports.data.ts": 4,

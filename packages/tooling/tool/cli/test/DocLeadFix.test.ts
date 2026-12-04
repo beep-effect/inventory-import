@@ -80,7 +80,7 @@ it.effect(
         const error = yield* Effect.flip(fix(true))
         const firstSource = yield* repo.text(repo.join(repo.root, first))
         const secondSource = yield* repo.text(repo.join(repo.root, second))
-        expect(error.path).toBe(repo.join(repo.root, second))
+        expect(error.path).toBe(`./${second}`)
         expect(error.message).toContain("cannot be written verbatim as a JSDoc paragraph")
         expect(firstSource).toBe(original)
         expect(secondSource).toBe(refused)

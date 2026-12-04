@@ -70,9 +70,10 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
       const path = repo.join(repo.root, module.file)
       const source = yield* repo.text(path)
       const hash = yield* repo.sha256(new TextEncoder().encode(source))
-      if (hash !== module.hash) return yield* RepoError.make({ path, message: "Source changed since extraction" })
+      if (hash !== module.hash)
+        return yield* RepoError.make({ path, root: repo.root, message: "Source changed since extraction" })
       const edit = fixSource({ kind, file: module.file, source, records })
-      if (O.isSome(edit.problem)) return yield* RepoError.make({ path, message: edit.problem.value })
+      if (O.isSome(edit.problem)) return yield* RepoError.make({ path, root: repo.root, message: edit.problem.value })
       if (write && source !== edit.text) edits.push({ path, source, next: edit.text })
       places += edit.places
       removed += edit.removedTwins
@@ -86,7 +87,11 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
   }
   for (const { path, source, next } of edits) {
     if ((yield* repo.text(path)) !== source)
-      return yield* RepoError.make({ path, message: "Source changed since planning its documentation edits" })
+      return yield* RepoError.make({
+        path,
+        root: repo.root,
+        message: "Source changed since planning its documentation edits"
+      })
     yield* repo.write(path, next)
   }
   return lines

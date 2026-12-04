@@ -3,6 +3,7 @@
   "packages/tooling/tool/agent-record/src/Agents.command.ts": 2,
   "packages/tooling/tool/agent-record/src/Capture.task.ts": 1,
   "packages/tooling/tool/agent-record/src/CaptureLedger.schema.ts": 3,
+  "packages/tooling/tool/agent-record/src/Claims.rules.ts": 3,
   "packages/tooling/tool/agent-record/src/ClaudeTranscript.schema.ts": 8,
   "packages/tooling/tool/agent-record/src/ClaudeWitness.task.ts": 3,
   "packages/tooling/tool/agent-record/src/Door.data.ts": 3,

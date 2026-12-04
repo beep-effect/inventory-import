@@ -1,6 +1,6 @@
 {
   "packages/foundation/modeling/agent-record-model/src/AgentRecord.errors.ts": 4,
-  "packages/foundation/modeling/agent-record-model/src/Claim.schema.ts": 4,
+  "packages/foundation/modeling/agent-record-model/src/Claim.schema.ts": 5,
   "packages/foundation/modeling/agent-record-model/src/Common.schema.ts": 4,
   "packages/foundation/modeling/agent-record-model/src/Evidence.schema.ts": 19,
   "packages/foundation/modeling/agent-record-model/src/EvidenceStore.ts": 2,
