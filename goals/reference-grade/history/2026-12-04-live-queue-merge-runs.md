@@ -369,3 +369,9 @@ The next two queue merges follow `3e50fcd0` in first-parent order. Both timeline
 recorded `reference` advancing from `3e50fcd0` to `ae49b844`. The remote ref matched #1096's passing push.
 [Rule suite 5581011228](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581011228)
 then recorded the advance from `ae49b844` to `5ff6c87b`. The remote ref matched #1098's passing push.
+
+[#1099](https://github.com/beep-effect/inventory-import/pull/1099) left the queue for reason `merged` at 20:51:06
+UTC. The [merge group](https://github.com/beep-effect/inventory-import/actions/runs/47421393967) and
+[rule suite 5581024108](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581024108)
+passed at `b02cf5ca9c0bf684ab0186789d2deb3a9c948b01`, the first-parent successor of #1098. Its first
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47422759097) had not finished at readback.
