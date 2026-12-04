@@ -112,6 +112,29 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
     `ConfirmRefusedAfterModel` (31 tests).
   - catalog-host's tests pass (213), and `apps/model`'s fast tests (111).
 
+## ImportBatchStore
+
+- **Moved:** every statement.
+  - The six reads go through `Drizzle.query`: the import's organizations (a `UNION … LIMIT 2` of `importFileRow`
+    and `importBatchRow`), its file, the event's marker, the confirmer, the take-back's confirms and the outcomes.
+  - The writes are `Drizzle.statement`s, each resolved once where the Layer is built. The raw store made one per
+    write. The writes are the file, the confirm, the counts, the take-back, the walk's counts, the outcome and
+    change pieces, the Activity line and the marker. Each runs in the same `D1.batch` as before.
+  - Every write's request carries `MarkedAt`: its organization, its import and its event. The guard that the event
+    was not written yet is a Drizzle `NOT EXISTS` over `projectionMarker` in every statement, as in `ItemRowStore`.
+- **Stays raw, with a reason:**
+  - The outcome and change pieces' `json_each(?)` source and their `json_extract(value, …)` fields. One bound value
+    carries up to 500 rows.
+  - The outcome's `CASE WHEN json_type(…) = 'object' THEN 'Case' ELSE NULL END` reason format.
+  - The `(SELECT 1)` source of the file, confirm and line inserts, and the `excluded.<column>` values of the
+    outcome and file upserts.
+- **Checked:**
+  - `catalog-host` (source and tests), `apps/model` and `apps/inventory` type-check.
+  - `catalog-host` lints clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
+    boundaries, comment paths, collections, hazards and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs `ImportBatchStore`, `ImportBatchesHosted` and the
+  journeys.
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
@@ -121,3 +144,4 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 | `HeldItems` | `ORDER BY rowid` on `itemRowCopy` | `rowid` is no declared column; the write order has no other key |
 | `SuggestionStore` | the whole-suggestion condition | a `CASE` with a fixed cap; an `sql` fragment over the table's columns |
 | `ConfirmPlanStore` | the expiry page's row-value cursor; the piece insert's `(SELECT 1)` source | a row-value comparison and a select without a table; no builder writes either |
+| `ImportBatchStore` | the pieces' `json_each` source and `json_extract` fields; the reason-format `CASE`; `(SELECT 1)` sources; `excluded.*` | one bound value per piece of 500 rows; no builder for a JSON table source, a `CASE`, a source-less select or `excluded` |
