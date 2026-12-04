@@ -215,13 +215,13 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
   const checked = yield* repo.run("git", ["rev-parse", "--verify", "HEAD"])
   if (checked.code !== 0)
     return yield* RepoError.make({ path: "git", message: `git could not resolve HEAD: ${Str.trim(checked.stderr)}` })
-  const head = readLine(checked.stdout)
+  const head = yield* readLine(checked.stdout)
   const branch = yield* given("GITHUB_REF_NAME").pipe(Effect.orElseSucceed(() => O.none<string>()))
   const before = yield* given("BEFORE").pipe(Effect.orElseSucceed(() => O.none<string>()))
   // Main's push runs can finish out of order. Look past newer successes for a usable earlier run.
   const passed = yield* O.match(branch, {
     onNone: (): Effect.Effect<ReadonlyArray<string>, RepoError> => Effect.succeed([]),
-    onSome: (name) => github.passingPushHeads(name, name === "main" ? 20 : 1)
+    onSome: (name) => github.passingPushHeads({ branch: name, limit: name === "main" ? 20 : 1 })
   }).pipe(
     Effect.catch((error) =>
       Effect.andThen(Effect.andThen(Console.error(error.message), Console.log(ghWarning)), Effect.succeed([]))
@@ -338,7 +338,8 @@ const stagingFacts = Effect.fn("Ci.stagingFacts")(function* (
 ): Effect.fn.Return<StagingFacts, RepoError, Repo | CiGitHub> {
   const repo = yield* Repo
   const github = yield* CiGitHub
-  const passed = A.head(yield* github.passingPushHeads("main", 1))
+  const passing = yield* github.passingPushHeads({ branch: "main", limit: 1 })
+  const passed = A.head(passing)
   if (O.isNone(passed)) return StagingFacts.make({ checked, behind: false, ahead: false })
   if (passed.value === checked) return StagingFacts.make({ checked, passed, behind: true, ahead: true })
   // Fetched by name, not by hash: a server need not hand out a commit asked for by its hash, and a commit of main

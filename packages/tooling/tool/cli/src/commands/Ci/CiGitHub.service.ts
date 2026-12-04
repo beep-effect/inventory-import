@@ -115,6 +115,11 @@ export declare namespace NewIssue {
   }
 }
 
+interface PassingPushQuery {
+  readonly branch: string
+  readonly limit: number
+}
+
 /**
  * What the `ci` steps ask GitHub.
  *
@@ -122,7 +127,7 @@ export declare namespace NewIssue {
  */
 export interface CiGitHubShape {
   /** Recent successful push commits for `ci.yml` on `branch`, newest push first. */
-  readonly passingPushHeads: (branch: string, limit: number) => Effect.Effect<ReadonlyArray<string>, RepoError>
+  readonly passingPushHeads: (query: PassingPushQuery) => Effect.Effect<ReadonlyArray<string>, RepoError>
   /** Every comment on an issue or a pull request, oldest first, every page. */
   readonly comments: (issue: IssueRef) => Effect.Effect<ReadonlyArray<IssueComment>, RepoError>
   /** Writes a comment's new body. */
@@ -214,10 +219,9 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
     })
 
     const passingPushHeads: CiGitHubShape["passingPushHeads"] = Effect.fn("CiGitHub.passingPushHeads")(function* (
-      branch: string,
-      limit: number
+      query: PassingPushQuery
     ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-      const step = `Listing the passing pushes of ${branch}`
+      const step = `Listing the passing pushes of ${query.branch}`
       const said = yield* gh({
         step,
         args: [
@@ -226,13 +230,13 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
           "--workflow",
           "ci.yml",
           "--branch",
-          branch,
+          query.branch,
           "--event",
           "push",
           "--status",
           "success",
           "--limit",
-          `${limit}`,
+          `${query.limit}`,
           "--json",
           "headSha"
         ],
