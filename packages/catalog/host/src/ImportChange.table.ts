@@ -35,7 +35,8 @@ export const importChange = sqliteTable(
     how: text("how").notNull(),
     basis: text("basis"),
     confidence: text("confidence"),
-    createdAt: text("createdAt").notNull()
+    createdAt: text("createdAt").notNull(),
+    basisFormat: text("basisFormat")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.batchId, t.rowNumber, t.part, t.field] }),

@@ -11,6 +11,7 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { JourneyFailed } from "./Journey.errors.ts"
@@ -239,7 +240,10 @@ export const differWords = (input: { readonly wrong: number; readonly expect: Ex
  * @category rules
  */
 export const noBrowser = (places: ReadonlyArray<string>): string =>
-  `no browser at ${A.join(places, ", ")}: set CHROME_PATH. Nothing was run.`
+  `no browser at ${A.join(
+    A.map(places, (place) => diagnosticPath({ text: place, file: place })),
+    ", "
+  )}: set CHROME_PATH. Nothing was run.`
 
 /**
  * The development server ended before it served its port.

@@ -19,7 +19,7 @@ import { Field } from "../../values/Field.value.ts"
 import { storedEvidence } from "../ProposalEvidence.catalog.ts"
 import { ChangeSource } from "./ChangeSource.value.ts"
 import { Confidence } from "./Confidence.value.ts"
-import { ProposalEvidence } from "./ProposalEvidence.value.ts"
+import { ProposalEvidence, recordedEvidence } from "./ProposalEvidence.value.ts"
 
 /** The three ways a value that differs from the file came to stand. */
 export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed"]).annotate({
@@ -151,9 +151,23 @@ export const changeHowWords = {
   Typed: "typed or chose a value"
 } as const satisfies Catalog<typeof ChangeHow>
 
+/** The English action labels persisted before PascalCase storage. */
+export const ChangeHowWords = S.Literals([
+  changeHowWords.AppliedByRule,
+  changeHowWords.AcceptedProposal,
+  changeHowWords.Typed
+])
+export type ChangeHowWords = typeof ChangeHowWords.Type
+export declare namespace ChangeHowWords {
+  /** The historical wording retained for how a change was made. */
+  export type Encoded = (typeof changeHowWords)[ChangeHow]
+}
+
 /** The wording shared by the activity view and the stored change. */
-const howBook = { cases: ChangeHow, en: changeHowWords, es: {}, "es-MX": {} } satisfies Book<typeof ChangeHow>
-export const sayChangeHow = English.words.say(howBook)
+export const changeHowBook = { cases: ChangeHow, en: changeHowWords, es: {}, "es-MX": {} } satisfies Book<
+  typeof ChangeHow
+>
+export const sayChangeHow = English.words.say(changeHowBook)
 
 /** A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value. */
 export type StoredChange = {
@@ -161,8 +175,8 @@ export type StoredChange = {
   readonly from: string
   readonly to: string
   readonly source: ChangeSource
-  readonly how: ChangeHow
-  readonly basis: O.Option<string>
+  readonly how: ChangeHow | ChangeHowWords
+  readonly basis: O.Option<string | ProposalEvidence>
   readonly confidence: O.Option<Confidence>
 }
 
@@ -172,41 +186,57 @@ export type StoredChange = {
  */
 const unrecordedBasis = ""
 
-/** The change the stored columns say. */
+const isOldAction = S.is(ChangeHowWords)
+const oldAction = {
+  "typed or chose a value": "Typed",
+  "applied by a rule": "AppliedByRule",
+  "accepted a proposal": "AcceptedProposal"
+} as const satisfies Record<ChangeHowWords, ChangeHow>
+
+/** The old action is an English label and its basis is always literal, even when it looks like JSON. */
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
-  const said = {
-    basis: ProposalEvidence.cases.Legacy.make({ text: O.getOrElse(stored.basis, () => unrecordedBasis) }),
-    confidence: stored.confidence
-  }
-  return ChangeHow.match(stored.how, {
-    Typed: () => TypedValue.make(core),
-    AppliedByRule: () => AppliedByRule.make({ ...core, ...said }),
-    AcceptedProposal: () =>
-      AcceptedProposal.make({ ...core, source: stored.source === "Model" ? "Model" : "Rule", ...said })
+  const { how: action } = stored
+  const legacy = isOldAction(action)
+  const how = legacy ? oldAction[action] : action
+  if (how === "Typed") return TypedValue.make(core)
+  const basis = O.match(stored.basis, {
+    onNone: () => ProposalEvidence.cases.Legacy.make({ text: unrecordedBasis }),
+    onSome: (value) => (typeof value === "string" ? ProposalEvidence.cases.Legacy.make({ text: value }) : value)
   })
+  const said = { ...core, basis, confidence: stored.confidence }
+  return how === "AppliedByRule"
+    ? AppliedByRule.make(said)
+    : AcceptedProposal.make({ ...said, source: stored.source === "Model" ? "Model" : "Rule" })
 }
 
-/** A change as `importChange`'s columns: the inverse of `changeFromStored`, with who put it in force. */
-export const changeToStored = (change: Change): StoredChange & { readonly decidedBy: "Rule" | "Person" } => ({
+/** A new change keeps its action code and its evidence parameters through the flat SQL columns. */
+export const changeToStored = (change: Change) => ({
   field: change.field,
   from: change.from,
   to: change.to,
   source: changeSource(change),
   decidedBy: changeDecidedBy(change),
   how: change.how,
-  basis: O.map(changeBasis(change), storedEvidence),
+  basis: O.map(changeBasis(change), recordedEvidence),
   confidence: changeConfidence(change)
 })
 
-/** The same change through the English basis of existing D1 JSON records. */
-const persistedBasis = S.String.pipe(
+/** An older JSON record carries the exact English basis that was written. */
+const legacyBasis = S.String.pipe(
   S.decodeTo(
-    ProposalEvidence,
+    S.toType(ProposalEvidence),
     SchemaTransformation.transform({
       decode: (text): ProposalEvidence => ProposalEvidence.cases.Legacy.make({ text }),
       encode: storedEvidence
     })
+  )
+)
+// The object codec comes first so a new plan keeps the evidence and its parameters.
+const persistedBasis = S.Union([ProposalEvidence, legacyBasis]).pipe(
+  S.decodeTo(
+    S.toType(ProposalEvidence),
+    SchemaTransformation.transform({ decode: (basis) => basis, encode: recordedEvidence })
   )
 )
 export const StoredJsonChange = S.Union([
@@ -222,7 +252,7 @@ export declare namespace StoredJsonChange {
         readonly field: Field.Encoded
         readonly from: string
         readonly to: string
-        readonly basis: string
+        readonly basis: ProposalEvidence.Encoded | string
         readonly confidence?: Confidence.Encoded
       }
     | {
@@ -231,7 +261,7 @@ export declare namespace StoredJsonChange {
         readonly from: string
         readonly to: string
         readonly source: "Rule" | "Model"
-        readonly basis: string
+        readonly basis: ProposalEvidence.Encoded | string
         readonly confidence?: Confidence.Encoded
       }
     | { readonly how: "Typed"; readonly field: Field.Encoded; readonly from: string; readonly to: string }

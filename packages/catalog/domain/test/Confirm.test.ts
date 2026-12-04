@@ -17,6 +17,7 @@ import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { englishOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -115,9 +116,12 @@ describe("a plan a confirm can be handed", () => {
       const said = A.filter(plan.rows, PlannedRow.isAnyOf(["NotImported", "Already"]))
       // The store's rule written out by hand, not asked of the plan's schema: the schema drew these plans, so asking
       // it again would hold whatever it said. A reason has a character that is not a space, and at most `maxReason`.
-      expect(A.filter(said, (row) => O.isNone(Str.match(/\S/)(row.reason)) || row.reason.length > maxReason)).toEqual(
-        []
-      )
+      expect(
+        A.filter(
+          A.map(said, (row) => englishOutcomeReason(row.reason)),
+          (text) => O.isNone(Str.match(/\S/)(text)) || text.length > maxReason
+        )
+      ).toEqual([])
     }
   )
 

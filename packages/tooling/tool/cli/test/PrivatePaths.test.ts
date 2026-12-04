@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -20,7 +21,7 @@ const inRepository = Effect.gen(function* () {
 // Put together at run time, so this file names no such path itself.
 const home = (rest: string) => A.join(["", "home", "dana", rest], "/")
 const refused =
-  "err: private-paths:check FAIL  a home path or a private folder is named in the scratchpad (the repository is public): write a path from the repository's root, or a placeholder, at:"
+  "err: private-paths:check FAIL  a private home path is named in the repository or a private folder in the scratchpad: write a path from the repository's root, or a placeholder, at:"
 
 describe("laws private-paths", () => {
   it.effect(
@@ -35,7 +36,7 @@ describe("laws private-paths", () => {
         inRepository
       )
       expect(printed(report)).toEqual([
-        "out: private-paths:check OK  no home path or private folder in any file of the scratchpad"
+        "out: private-paths:check OK  no private home path in the repository or private folder in the scratchpad"
       ])
     })
   )
@@ -55,7 +56,8 @@ describe("laws private-paths", () => {
             ],
             "\n"
           ),
-          // Outside the scratchpad, this law reads nothing.
+          "docs/guide.md": `A copied path: ${home("a")}`,
+          "packages/infra/test/LocalWorkerName.test.ts": `${A.join(["", "home", "ada"], "/")} and ${A.join(["", "home", "dana"], "/")}`,
           "packages/foundation/ui-system/ui/src/a.ts": `export const file = "${home("a")}"\n`
         },
         inRepository
@@ -63,6 +65,9 @@ describe("laws private-paths", () => {
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         refused,
+        "err: docs/guide.md:1",
+        "err: packages/foundation/ui-system/ui/src/a.ts:1",
+        "err: packages/infra/test/LocalWorkerName.test.ts:1",
         "err: scratchpad/experiments/idea/Idea.ts:2",
         "err: scratchpad/experiments/idea/NOTE.md:2",
         "err: scratchpad/experiments/idea/NOTE.md:3"
@@ -71,3 +76,40 @@ describe("laws private-paths", () => {
     })
   )
 })
+
+it.effect(
+  "renders three real command failures under a synthetic home",
+  () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "diagnostic home " })
+        const root = repo.join(import.meta.dirname, "../../../../..")
+        const env = {
+          HOME: home,
+          JAVA_HOME: repo.join(home, "absent-java"),
+          XDG_CACHE_HOME: repo.join(home, "blocked-cache"),
+          DEV_HTTPS_CERT: repo.join(home, "missing.pem"),
+          DEV_HTTPS_KEY: repo.join(home, "missing-key.pem")
+        }
+        // A machine with Java 17 reaches the jar read, which fails before a download.
+        yield* fs.writeFileString(env.XDG_CACHE_HOME, "")
+        for (const [entry, args, expected] of [
+          ["packages/tooling/tool/cli/src/bin.main.ts", ["laws", "private-paths"], "~ is not inside a repository"],
+          ["apps/inventory/cli/src/bin.main.ts", ["dev", "https"], "~/missing.pem"],
+          ["packages/ontology/src/bin.main.ts", ["reason"], "~/"]
+        ] as const) {
+          const answer = yield* repo.run("bun", [repo.join(root, entry), ...args], { cwd: home, env })
+          expect(answer.code).toBe(1)
+          const output = answer.stdout + answer.stderr
+          expect(output).toContain(expected)
+          expect(output).not.toContain(home)
+          expect(output).not.toContain(root)
+          expect(output).not.toMatch(/(?:^|[\s'(])\/(?:[a-zA-Z0-9_.-]+\/)+/m)
+        }
+      })
+    ),
+  30000
+)

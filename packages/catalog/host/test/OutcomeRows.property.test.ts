@@ -30,6 +30,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 import {
   OutcomeInsert,
   OutcomeRead,
+  OutcomeReason,
   OutcomeRow,
   Part,
   RowNumber,
@@ -126,13 +127,16 @@ describe("the outcome rows a confirm stores", () => {
     Effect.fnUntraced(function* ([plan]): Effect.fn.Return<void, S.SchemaError> {
       const row = yield* S.encodeEffect(OutcomeInsert)(outcomeInsertOf(plan))
       expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
+      const reason =
+        PlannedRow.guards.Already(plan) || PlannedRow.guards.NotImported(plan)
+          ? yield* S.encodeEffect(OutcomeReason)(plan.reason)
+          : ""
       PlannedRow.match(plan, {
         Ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Ready", "", null]),
         Update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Update", "", null]),
-        Already: (already) =>
-          expect([row.status, row.reason, row.decidedBy]).toEqual(["Already", already.reason, null]),
+        Already: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Already", reason, null]),
         NotImported: (out) => {
-          expect([row.status, row.reason, row.decidedBy]).toEqual(["NotImported", out.reason, out.decidedBy.kind])
+          expect([row.status, row.reason, row.decidedBy]).toEqual(["NotImported", reason, out.decidedBy.kind])
           // A person with no recorded name is stored as a person and no name: never as someone else's.
           expect(O.fromNullOr(row.decidedByName)).toEqual(
             DecidedBy.guards.Person(out.decidedBy) ? out.decidedBy.name : O.none()

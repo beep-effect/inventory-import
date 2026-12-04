@@ -26,6 +26,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -384,12 +385,14 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   const time = pipe(DateTime.formatIso(now), Str.replace(/[:.]/g, ""), Str.slice(0, 17))
   const folder = path.join(home, dumpFolder)
   const file = path.join(folder, `${options.stage}-${time}Z.sql`)
+  const display = (text: string) => diagnosticPath({ text, file, home })
+  const saidFile = display(file)
   yield* fs.makeDirectory(folder, { recursive: true }).pipe(
     Effect.andThen(fs.chmod(folder, 0o700)),
     Effect.andThen(fs.writeFileString(file, "", { flag: "wx", mode: 0o600 })),
     Effect.andThen(fs.chmod(file, 0o600)),
     Effect.catchTag("PlatformError", (error) =>
-      stop(`${file} could not be made: ${error.message}. Nothing was exported.`)
+      stop(`${saidFile} could not be made: ${display(error.message)}. Nothing was exported.`)
     )
   )
 
@@ -404,7 +407,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
         onSuccess: () => stop(said.removed),
         onFailure: (error) =>
           stop(
-            `${said.why}, and the unfinished file could not be removed (${error.message}). It may hold some of the rows, every person's email and password hash among them: delete it with rm ${file}. No dump was taken.`
+            `${said.why}, and the unfinished file could not be removed (${display(error.message)}). It may hold some of the rows, every person's email and password hash among them: delete it with rm ${saidFile}. No dump was taken.`
           )
       })
     )
@@ -434,8 +437,8 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       ),
       Effect.catchTag("RepoError", (error) =>
         unfinished({
-          removed: `wrangler could not be run (${error.message}) and the unfinished file was removed. No dump was taken.`,
-          why: `wrangler could not be run (${error.message})`
+          removed: `wrangler could not be run (${display(error.message)}) and the unfinished file was removed. No dump was taken.`,
+          why: `wrangler could not be run (${display(error.message)})`
         })
       )
     )
@@ -456,8 +459,8 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   yield* fs.chmod(file, 0o600).pipe(
     Effect.catchTag("PlatformError", (error) =>
       unfinished({
-        removed: `The dump could not be made readable by you alone (${error.message}), so its file was removed. No dump was taken.`,
-        why: `The dump could not be made readable by you alone (${error.message})`
+        removed: `The dump could not be made readable by you alone (${display(error.message)}), so its file was removed. No dump was taken.`,
+        why: `The dump could not be made readable by you alone (${display(error.message)})`
       })
     )
   )
@@ -465,20 +468,20 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     .readFileString(file)
     .pipe(
       Effect.catchTag("PlatformError", (error) =>
-        stop(`The dump was written to ${file} but could not be read back: ${error.message}`)
+        stop(`The dump was written to ${saidFile} but could not be read back: ${display(error.message)}`)
       )
     )
   const rows = A.length(A.filter(Str.split("\n")(dump), Str.startsWith("INSERT INTO ")))
   return yield* Effect.forEach(
     [
-      `A dump of ${options.stage} is in ${file}: ${rows} rows of ${A.length(tables)} tables, readable by you alone. Nothing was uploaded.`,
+      `A dump of ${options.stage} is in ${saidFile}: ${rows} rows of ${A.length(tables)} tables, readable by you alone. Nothing was uploaded.`,
       ...A.map(
         tooLongToRestore(dump),
         ({ table, rows: long }) =>
           `${long} rows of ${table} are longer than D1 loads back (${longestStatement} bytes a statement): a restore leaves them out.`
       ),
       "It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
-      `It holds every person's email and password hash. Delete it when it has served: rm ${file}`
+      `It holds every person's email and password hash. Delete it when it has served: rm ${saidFile}`
     ],
     workstation.say,
     { concurrency: 1, discard: true }

@@ -14,6 +14,7 @@ import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -212,7 +213,7 @@ export class MemOutcome extends S.Opaque<MemOutcome, { readonly brand: unique sy
     sku: S.String,
     name: S.String,
     outcome: OutcomeKind,
-    reason: S.String,
+    reason: S.Union([S.String, OutcomeReason]),
     decidedBy: DecidedBy
   }).annotate({ identifier: "MemOutcome", description: "The in-memory outcome record." })
 ) {}
@@ -225,7 +226,7 @@ export declare namespace MemOutcome {
     readonly sku: string
     readonly name: string
     readonly outcome: OutcomeKind.Encoded
-    readonly reason: string
+    readonly reason: string | OutcomeReason.Encoded
     readonly decidedBy: DecidedBy.Encoded
   }
 }

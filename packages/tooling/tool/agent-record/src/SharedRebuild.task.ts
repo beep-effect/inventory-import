@@ -20,7 +20,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 
 import { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
 import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
-import { WitnessTable } from "@beep/agent-record-model/Witness"
+import { GenerationTable } from "@beep/agent-record-model/RebuildApi"
 
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { rebuild } from "./Rebuild.task.ts"
@@ -82,7 +82,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   } while (cursor !== undefined)
   const summary = yield* rebuild({ data, senders })
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
-  for (const table of WitnessTable.literals) {
+  for (const table of GenerationTable.literals) {
     const root = path.join(data, "tables", table)
     if (!(yield* fs.exists(root))) continue
     for (const day of yield* fs.readDirectory(root)) {

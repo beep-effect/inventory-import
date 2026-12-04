@@ -13,8 +13,9 @@ import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { CellExcerpt } from "@inventory/catalog-contract/Import/values/CellExcerpt.value"
 import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
-import { RowLocation, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+import { RowLocation, RowReason, recordedRowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 
 const ReasonJson = S.fromJsonString(RowReason)
 const decode = S.decodeUnknownEffect(ReasonJson)
@@ -92,6 +93,21 @@ describe("a row reason in English", () => {
     )
   })
 
+  it("stores only the displayed prefix and original length on both sides of a text comparison", () => {
+    const text = Str.repeat(79)("界") + "🌳" + Str.repeat(32_000)("é")
+    const value = ComparedValue.cases.Text.make({ text })
+    const live = RowReason.cases.StoredDiffers.make({
+      sku: "AAA-0001",
+      differences: [{ field: "name", stored: value, file: value }]
+    })
+    const recorded = recordedRowReason(live)
+    const expected = ComparedValue.cases.Text.make({
+      text: CellExcerpt.make({ prefix: Str.repeat(79)("界"), length: text.length })
+    })
+    expect(recorded).toMatchObject({ differences: [{ file: expected, stored: expected }] })
+    expect(englishReason(recorded)).toBe(englishReason(live))
+  })
+
   it("formats each side of a difference, preserving all four digits of a cost", () => {
     const reason = RowReason.cases.StoredDiffers.make({
       sku: "BLT-0042",
@@ -135,6 +151,9 @@ describe("a row reason in English", () => {
   it("clips a kept location as one value after writing the row number and its label", () => {
     const label = Str.repeat(100)("x")
     const kept = RowLocation.make({ rowNumber: 1200, label: O.some(label) })
+    const recorded = recordedRowReason(RowReason.cases.KeptCopy.make({ kept }))
+    expect(recorded).toMatchObject({ kept: { label: O.some({ prefix: Str.repeat(80)("x"), length: 100 }) } })
+    expect(englishReason(recorded)).toBe(englishReason(RowReason.cases.KeptCopy.make({ kept })))
     const place = `1200 · ${Str.repeat(73)("x")}… (107 characters)`
     expect(englishReason(RowReason.cases.KeptCopy.make({ kept }))).toBe(
       `This row is a copy of row ${place}, which was kept. It is left out.`

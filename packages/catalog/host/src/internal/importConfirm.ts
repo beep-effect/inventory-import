@@ -16,13 +16,14 @@ import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import * as Span from "@beep/observability/Span"
 
+import { CatalogStamp } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
-import { alreadyThere } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { plannedChanges } from "./changeInsert.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
@@ -64,11 +65,11 @@ export const confirmOf = (
   // somebody has changed since finds another revision, and a confirm whose judgement read stored items that changed
   // since finds them otherwise: each writes no row of its own, and so nothing at all.
   const insertBatch = D1.statement({
-    Request: S.Struct({ ...CommitScope.fields, expected: S.Int, ...ItemsGuard.fields }),
+    Request: S.Struct({ ...CommitScope.fields, stamp: CatalogStamp, expected: S.Int, ...ItemsGuard.fields }),
     Result: Ids,
     execute: (r) => sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName,
-          confirmedAt)
-        SELECT ${r.batch}, ${r.org}, ${r.id}, ${r.actor}, ${r.name}, ${r.at}
+          confirmedAt, locale, catalogHash)
+        SELECT ${r.batch}, ${r.org}, ${r.id}, ${r.actor}, ${r.name}, ${r.at}, ${r.stamp.locale}, ${r.stamp.catalogHash}
         WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id}
           AND status = 'Open' AND revision = ${r.expected})
           AND ${itemsAsRead(r.org, r.id, r)}
@@ -200,7 +201,7 @@ export const confirmOf = (
     Request: S.Struct({ ...CommitScope.fields, outcomes: piece(OutcomeInsert) }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO importOutcome (importId, organizationId, rowNumber, part, sku, name, outcome,
-          reason, decidedBy, decidedByName)
+          reason, reasonFormat, decidedBy, decidedByName)
         SELECT ${r.id}, ${r.org}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'),
           json_extract(value, '$.sku'),
           json_extract(value, '$.name'),
@@ -210,15 +211,18 @@ export const confirmOf = (
             ELSE json_extract(value, '$.status') END,
           CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN ''
             WHEN json_extract(value, '$.status') = 'Ready'
-              THEN ${alreadyThere}
+              THEN json_object('_tag', 'AlreadyStoredAtWrite')
             ELSE json_extract(value, '$.reason') END,
+          CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
+            WHEN json_extract(value, '$.status') = 'Ready' OR json_type(value, '$.reason') = 'object' THEN 'Case'
+            ELSE NULL END,
           CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
             ELSE json_extract(value, '$.decidedBy') END,
           CASE WHEN json_extract(value, '$.status') = 'Update' OR ${landed(r.org, r.id)} THEN NULL
             ELSE json_extract(value, '$.decidedByName') END
         FROM json_each(${r.outcomes}) WHERE ${thisConfirm(r.org, r.batch)}
         ON CONFLICT (organizationId, importId, rowNumber, part) DO UPDATE SET sku = excluded.sku, name = excluded.name,
-          outcome = excluded.outcome, reason = excluded.reason, decidedBy = excluded.decidedBy,
+          outcome = excluded.outcome, reason = excluded.reason, reasonFormat = excluded.reasonFormat, decidedBy = excluded.decidedBy,
           decidedByName = excluded.decidedByName`
   })
   // A changed value is recorded only for a row this confirm really created, and only once.
@@ -226,12 +230,12 @@ export const confirmOf = (
     Request: S.Struct({ ...CommitScope.fields, changes: piece(ChangeInsert) }),
     Result: NoRows,
     execute: (r) => sql`INSERT INTO importChange (importId, batchId, organizationId, rowNumber, part, sku, field,
-          fromValue, toValue, source, decidedBy, decidedByName, how, basis, confidence, createdAt)
+          fromValue, toValue, source, decidedBy, decidedByName, how, basis, basisFormat, confidence, createdAt)
         SELECT ${r.id}, ${r.batch}, ${r.org}, json_extract(value, '$.rowNumber'), json_extract(value, '$.part'),
           json_extract(value, '$.sku'),
           json_extract(value, '$.field'), json_extract(value, '$.from'), json_extract(value, '$.to'),
           json_extract(value, '$.source'), json_extract(value, '$.decidedBy'),
-          json_extract(value, '$.decidedByName'), json_extract(value, '$.how'), json_extract(value, '$.basis'),
+          json_extract(value, '$.decidedByName'), json_extract(value, '$.how'), json_extract(value, '$.basis'), 'Case',
           json_extract(value, '$.confidence'), ${r.at}
         FROM json_each(${r.changes})
         WHERE ${thisConfirm(r.org, r.batch)} AND (json_extract(value, '$.status') = 'Update'
@@ -257,15 +261,10 @@ export const confirmOf = (
   const importedLine = D1.statement({
     Request: S.Struct({ ...CommitScope.fields, activity: S.String, fileName: S.String }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'ImportedItems',
-          'Created ' || (SELECT created FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch})
-            || ' items'
-            || CASE WHEN (SELECT updated FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch}) = 0
-              THEN '' ELSE ' and replaced '
-                || (SELECT updated FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch}) END
-            || ' from ' || ${r.fileName}, ${r.at}
-        WHERE ${thisConfirm(r.org, r.batch)}`
+    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Imported', '', ${r.at},
+          json_object('_tag', 'Imported', 'created', created, 'updated', updated, 'fileName', ${r.fileName})
+        FROM importBatch WHERE organizationId = ${r.org} AND id = ${r.batch} AND ${thisConfirm(r.org, r.batch)}`
   })
 
   // What the span says: the import and the revision it was made on, the rows by what the write stores for each (they
@@ -339,14 +338,14 @@ export const confirmOf = (
       const items = yield* entries(A.zip(ready, write.itemIds))
       const replacements = yield* entries(A.map(replacing, (row) => [row, ""] as const))
       const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
-      const changes = yield* changePieces(A.flatMap(written, ChangeInsert.ofPlanned))
+      const changes = yield* changePieces(A.flatMap(written, plannedChanges))
       const lists = { org: audit.organizationId, id: write.draft, write: write.confirm }
       const reads = yield* putRead(lists, write.read)
       const unsaved = yield* decisionPieces(write.unsaved.set)
       const cleared = yield* textPieces(write.unsaved.clear)
       const answers = yield* batch([
         ...reads,
-        insertBatch({ ...scope, expected: write.expected, ...guardOf(write.confirm, write.read) }),
+        insertBatch({ ...scope, stamp: write.stamp, expected: write.expected, ...guardOf(write.confirm, write.read) }),
         ...A.map(unsaved, (entries) => saveAtConfirm({ ...scope, entries })),
         ...A.map(cleared, (rowIds) => clearAtConfirm({ ...scope, rowIds })),
         closeDraft(scope),

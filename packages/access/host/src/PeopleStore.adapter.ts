@@ -115,6 +115,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         ON CONFLICT (organizationId, userId) DO NOTHING RETURNING id`
     })
     const addedLine = auditLine({
+      tag: "PersonAdded",
       sql,
       guard: (r) => sql`EXISTS (SELECT 1 FROM member WHERE organizationId = ${r.org} AND id = ${r.member})`
     })
@@ -150,7 +151,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         ).pipe(S.annotateKey({ description: "One line for each role the member may hold as the batch lands" }))
       }),
       Result: NoRows,
-      execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
+      execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
         ${sql.join(
           " UNION ALL ",
           false
@@ -158,9 +159,9 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
           A.map(
             r.lines,
             ({ from, line }) => sql`SELECT ${line.id}, ${line.organizationId}, ${line.actorId}, ${line.actorName},
-              ${line.action}, ${line.detail}, ${line.createdAt}
-            WHERE ${from} != ${r.role}
-              AND EXISTS (SELECT 1 FROM member WHERE ${current(r)} AND role = ${from} AND ${keepsAnAdmin(r)})`
+              'RoleChanged', '', ${line.createdAt}, json_object('_tag', 'RoleChanged', 'name', name, 'from', role, 'to', ${r.role})
+            FROM member WHERE ${current(r)} AND role = ${from} AND ${from} != ${r.role}
+              AND ${keepsAnAdmin(r)}`
           )
         )}`
     })
@@ -170,6 +171,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
       sql`organizationId = ${r.org} AND id = ${r.member} AND removedAt IS NULL
         AND (role != 'admin' OR ${anotherAdmin(r.org, r.member)})`
     const removedLine = auditLine({
+      tag: "PersonRemoved",
       sql,
       guard: (r) => sql`EXISTS (SELECT 1 FROM member WHERE ${removable(r)})`
     })

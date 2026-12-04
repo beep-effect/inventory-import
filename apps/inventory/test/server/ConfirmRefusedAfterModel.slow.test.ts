@@ -97,7 +97,9 @@ const Around = Layer.effect(
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
     const decide: ImportStoreShape["decide"] = inner.decide
+    const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
     return ImportStore.of({
+      recordDownload,
       beginUpload,
       findUpload,
       putChunk,

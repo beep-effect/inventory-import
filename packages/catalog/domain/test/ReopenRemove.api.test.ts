@@ -49,6 +49,7 @@ import type { NotImported } from "@inventory/catalog-domain/Import/commands/Take
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { ActivityFact, MatchPart } from "@inventory/kernel/ActivityCatalog"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
@@ -72,6 +73,7 @@ const uploaded = {
   by: "ana",
   kind: "Upload",
   action: "UploadedAFile",
+  fact: O.some(ActivityFact.cases.Uploaded.make({ fileName: "items.csv", rows: 2 })),
   detail: "items.csv: 2 rows staged, nothing imported yet"
 }
 
@@ -165,6 +167,20 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
             by: "ana",
             byName: "Ana",
             action: "MatchedAColumn",
+            fact: O.some(
+              ActivityFact.cases.Matched.make({
+                parts: [
+                  MatchPart.cases.Assigned.make({
+                    key: "sku",
+                    field: "SKU",
+                    letter: "A",
+                    heading: "Name",
+                    fileName: "items.csv"
+                  })
+                ],
+                takeBacks: []
+              })
+            ),
             detail: 'SKU reads column A "Name" in items.csv'
           })
         ])
@@ -303,6 +319,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
             by: "ana",
             kind: "Import",
             action: "ReopenedAnImport",
+            fact: O.some(ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName: "items.csv" })),
             detail: "items.csv: to review again after it was taken back"
           }
         ])
@@ -316,12 +333,14 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
             by: "ana",
             kind: "Import",
             action: "ReopenedAnImport",
+            fact: O.some(ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName: "items.csv" })),
             detail: "items.csv: to review again after it was taken back"
           },
           {
             by: "ana",
             kind: "Import",
             action: "RemovedAnImport",
+            fact: O.some(ActivityFact.cases.RemovedAfterTakeBack.make({ fileName: "items.csv", rows: 2 })),
             detail: "items.csv: 2 rows, every item it created had been taken back"
           }
         ])
@@ -370,6 +389,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
             by: "ana",
             kind: "Import",
             action: "ReopenedAnImport",
+            fact: O.some(ActivityFact.cases.ReopenedForRows.make({ fileName: "items.csv" })),
             detail: "items.csv: to fix the rows that were not imported"
           }
         ])
@@ -413,6 +433,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
             by: "ana",
             kind: "Import",
             action: "RemovedAnImport",
+            fact: O.some(ActivityFact.cases.RemovedOpen.make({ fileName: "items.csv", rows: 2 })),
             detail: "items.csv: 2 rows, nothing had been imported"
           }
         ])

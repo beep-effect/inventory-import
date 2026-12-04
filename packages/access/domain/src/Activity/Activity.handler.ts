@@ -5,6 +5,9 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
+import type { WordsShape } from "@beep/locale/Words"
 
 import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -17,14 +20,17 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
  *
  * @category handlers
  */
-export const recentActivity = Effect.fnUntraced(function* (): Effect.fn.Return<
-  ReadonlyArray<Activity>,
-  StorageUnavailable,
-  CurrentActor | AuditTrailStore
-> {
+export const recentActivity = Effect.fnUntraced(function* (
+  words?: WordsShape
+): Effect.fn.Return<ReadonlyArray<Activity>, StorageUnavailable, CurrentActor | AuditTrailStore> {
   const actor = yield* CurrentActor
   const store = yield* AuditTrailStore
-  return yield* store.recent(actor.organizationId)
+  return yield* store.recent(
+    O.match(O.fromUndefinedOr(words), {
+      onNone: () => actor.organizationId,
+      onSome: (readerWords) => ({ organization: actor.organizationId, words: readerWords })
+    })
+  )
 })
 
 /**

@@ -13,6 +13,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { CatalogStamp } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -28,6 +29,7 @@ const confirmWriteFields = {
   draft: ImportId,
   fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
   confirm: ConfirmId,
+  stamp: CatalogStamp,
   expected: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
     S.annotateKey({
       description:
@@ -114,22 +116,13 @@ export declare namespace ConfirmWrite {
   export interface Encoded {
     readonly draft: string
     readonly fileName: string
+    readonly stamp: CatalogStamp.Encoded
     readonly confirm: string
     readonly expected: number
     readonly unsaved: DecisionDelta.Encoded
     readonly read: ItemsAsRead.Encoded
     readonly plan: ConfirmPlan.Encoded
     readonly itemIds: ReadonlyArray<string>
-    readonly audit: {
-      readonly id: string
-      readonly organizationId: string
-      readonly actorId: string
-      readonly actorName: string
-      readonly action: string
-      readonly detail: string
-      readonly agent: string | null
-      readonly reference: string | null
-      readonly createdAt: string
-    }
+    readonly audit: Activity.Encoded
   }
 }

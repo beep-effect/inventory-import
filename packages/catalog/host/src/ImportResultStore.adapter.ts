@@ -95,7 +95,10 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     const findRows = SqlSchema.findAll({
       Request: Asked,
       Result: StoredOutcome,
-      execute: ({ organizationId, importId }) => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason,
+      execute: ({
+        organizationId,
+        importId
+      }) => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason, reasonFormat,
           decidedBy
         FROM importOutcomeRow WHERE organizationId = ${organizationId} AND importId = ${importId}
         ORDER BY rowNumber, part`

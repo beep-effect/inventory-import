@@ -27,6 +27,8 @@ import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { Activity } from "@inventory/kernel/Activity"
+import type { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -85,6 +87,11 @@ export const draftTries = 6
  * @category services
  */
 export interface ImportStoreShape {
+  /** Records the exact file issued for this press while its result revision stands. */
+  readonly recordDownload: (write: {
+    readonly audit: Activity
+    readonly fact: Extract<ActivityFact, { readonly _tag: "Downloaded" }>
+  }) => Effect.Effect<boolean, StorageUnavailable>
   /**
    * Starts an upload: stores the file's head and how many rows will follow, and answers its id. A begin with a key
    * the same person already used answers that upload instead of starting a second. Deletes the organization's

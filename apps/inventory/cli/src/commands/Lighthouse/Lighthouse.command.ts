@@ -60,7 +60,11 @@ export const lighthouse = Effect.fn("lighthouse.run")(function* (input: {
   const out = app.file(reportFolder)
   yield* fs
     .makeDirectory(out, { recursive: true })
-    .pipe(Effect.mapError((cause) => CommandFailed.make({ message: `${out} could not be made: ${cause.message}` })))
+    .pipe(
+      Effect.mapError((cause) =>
+        CommandFailed.make({ file: out, message: `${out} could not be made: ${cause.message}` })
+      )
+    )
   const vite = yield* app.installed(".bin/vite")
 
   // The build's own output is left out, as `vite build >/dev/null` did; what it says on standard error is kept.
@@ -99,7 +103,9 @@ export const lighthouse = Effect.fn("lighthouse.run")(function* (input: {
       const text = yield* fs
         .readFileString(file)
         .pipe(
-          Effect.mapError((cause) => CommandFailed.make({ message: `${file} could not be read: ${cause.message}` }))
+          Effect.mapError((cause) =>
+            CommandFailed.make({ file: file, message: `${file} could not be read: ${cause.message}` })
+          )
         )
       const lines = yield* summaryLines({ preset, text })
       yield* Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })
