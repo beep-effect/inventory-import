@@ -13,13 +13,22 @@ import * as S from "effect/Schema"
 
 import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { ConditionOperator, Join } from "./Condition.ts"
+import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "./Condition.ts"
 import { FilterMenuRow } from "./FilterMenu.ts"
 import type { RowDraft, RowKey } from "./FilterMenu.ts"
 import type { PropertyDescription } from "./Metadata.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 import { daysOfInstantFilter, holdsInstants, instantFilterOfDays } from "./DayOnInstant.rules.ts"
-import { conditionOfDraft, conditionsOf, fromFilter, joinOf, toFilter, withConditions } from "./QueryEdit.rules.ts"
+import {
+  conditionOfDraft,
+  conditionsOf,
+  fromFilter,
+  joinOf,
+  operatorsAs,
+  toFilter,
+  withConditions
+} from "./QueryEdit.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
 
 const isNoValue = S.is(NoValueOperator)
@@ -165,4 +174,42 @@ export const menuJoin: {
   (query: TableQuery, kept: Join): Join
 } = dual(2, (query: TableQuery, kept: Join): Join =>
   A.isReadonlyArrayNonEmpty(conditionsOf(query)) ? joinOf(query) : kept
+)
+
+/**
+ * One field the filter menu offers: its column, the kind it is read as, and the comparisons it offers then.
+ *
+ * @category models
+ */
+export interface MenuField<C> {
+  readonly column: C
+  readonly kind: ConditionKind
+  readonly operators: A.NonEmptyReadonlyArray<ConditionOperator>
+}
+
+/**
+ * The fields the filter menu offers: the table's columns in the table's own order, the order of its headings and of
+ * the View list, each read as the kind `kindOf` gives it and kept when that kind offers it a comparison.
+ *
+ * @category rules
+ */
+export const menuFields: {
+  <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
+    kindOf: (column: C) => ConditionKind
+  ): (columns: ReadonlyArray<C>) => ReadonlyArray<MenuField<C>>
+  <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
+    columns: ReadonlyArray<C>,
+    kindOf: (column: C) => ConditionKind
+  ): ReadonlyArray<MenuField<C>>
+} = dual(
+  2,
+  <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
+    columns: ReadonlyArray<C>,
+    kindOf: (column: C) => ConditionKind
+  ): ReadonlyArray<MenuField<C>> =>
+    A.filterMap(columns, (column) => {
+      const kind = kindOf(column)
+      const operators = operatorsAs(column, kind)
+      return A.isReadonlyArrayNonEmpty(operators) ? Result.succeed({ column, kind, operators }) : Result.failVoid
+    })
 )

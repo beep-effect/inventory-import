@@ -16,7 +16,6 @@ import {
   itemsAround,
   itemsDefaultOrder,
   itemsFilterKinds,
-  itemsFilterOrder,
   itemsHeadings,
   itemsQuickFacets,
   itemsRangeFilters,
@@ -64,7 +63,6 @@ export const itemsBinding = Result.map(
     quickFacets: itemsQuickFacets,
     headings: itemsHeadings,
     alwaysShown: itemsAlwaysShown,
-    filterOrder: itemsFilterOrder,
     filterKinds: itemsFilterKinds,
     rangeFilters: itemsRangeFilters,
     defaultOrder: itemsDefaultOrder,
@@ -140,7 +138,6 @@ export const everyTypeBinding = Result.map(
       ])
     ),
     alwaysShown: ["name"],
-    filterOrder: [],
     filterKinds: {},
     rangeFilters: everyTypeRangeFilters,
     defaultOrder: [],

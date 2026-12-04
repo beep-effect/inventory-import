@@ -51,7 +51,7 @@ export type MenuColumn = Pick<ResolvedColumn<never>, "property" | "label" | "sor
 
 /**
  * What the Sort and Filter menus, the slider and the calendar need of a table: its columns, its query, the facets'
- * counts, and the filter menu's order and kinds.
+ * counts, and the filter menu's kinds.
  *
  * @category models
  */
@@ -61,8 +61,6 @@ export interface MenuBinding {
   readonly columns: ReadonlyArray<MenuColumn>
   readonly query: Atom.Writable<TableQuery>
   readonly facets: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>>
-  /** The columns the filter menu offers first, in this order; the rest after them. */
-  readonly filterOrder: ReadonlyArray<string>
   /** A column the menu reads as another kind than its data type says (today's `variant: "select"`). */
   readonly filterKinds: Readonly<Record<string, ConditionKind>>
   /** The columns with a slider or a calendar in the toolbar, after the quick filters. */

@@ -10,8 +10,8 @@ import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { FacetChoice } from "./Facet.ts"
 import type { ConditionOperator } from "./Condition.ts"
 import { FilterMenuRow, RowKey } from "./FilterMenu.ts"
-import { draftOf, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
-import { conditionsOf, joinOf, setFacet } from "./QueryEdit.rules.ts"
+import { draftOf, menuFields, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
+import { conditionKindOf, conditionsOf, joinOf, setFacet } from "./QueryEdit.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
 
 const table = Result.getOrThrow(itemsTable)
@@ -155,5 +155,17 @@ describe("the menu's join", () => {
     expect(menuJoin(one, "And")).toBe("Or")
     expect(joinOf(queryOfRows(one, [row("a", "quantityOnHand", "Lte", ["499"])], menuJoin(one, "And")))).toBe("Or")
     expect(menuJoin(TableQuery.make({}), "Or")).toBe("Or")
+  })
+})
+
+describe("the fields the menu offers", () => {
+  it("lists them in the table's column order, as the headings and the View list do", () => {
+    const names = A.map(table.columns, (found) => found.property.name)
+    const fields = A.map(
+      menuFields(table.columns, (found) => conditionKindOf(found.property.definition)),
+      (field) => field.column.property.name
+    )
+    expect(fields).toEqual(A.filter(names, (found) => A.contains(fields, found)))
+    expect(fields.indexOf("reorderPoint")).toBeLessThan(fields.indexOf("lotTracked"))
   })
 })

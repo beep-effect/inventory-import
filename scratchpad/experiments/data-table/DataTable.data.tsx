@@ -271,20 +271,6 @@ export const itemsWords: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
 })
 
 /**
- * The columns today's Items filter menu offers, in its order (`ItemsTable.data.ts`, each with a `variant`); the menu
- * offers the experiment's other columns after them.
- */
-export const itemsFilterOrder: ReadonlyArray<string> = [
-  "name",
-  "sku",
-  "category",
-  "uom",
-  "unitCost",
-  "quantityOnHand",
-  "lotTracked"
-]
-
-/**
  * The columns today's Items reads as a list of values (`variant: "select"`) where their own type would read
  * otherwise: the unit is text and lot tracking a yes or no, and today's lists each column's values.
  */

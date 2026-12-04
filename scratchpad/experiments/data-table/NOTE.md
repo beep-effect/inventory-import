@@ -286,8 +286,8 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   written), held per menu in `FilterMenuScope` (`primitives/FilterMenu.atoms.ts`) and read and written through
   `table/FilterMenu.rules.ts` and `table/QueryEdit.rules.ts` (`setOrderBy`, `setRange`, `setDays`, `withConditions`).
   Pure helpers of the slider and calendar: `primitives/RangeFilter.rules.ts`; the keys: `primitives/MenuKeys.rules.ts`.
-- The Items wiring (`DataTableMenus.component.tsx`): Sort and Filter after the quick filters, today's Items columns
-  first in the filter menu (`itemsFilterOrder`), Unit and Lot tracked read as lists (`itemsFilterKinds`), the lists'
+- The Items wiring (`DataTableMenus.component.tsx`): Sort and Filter after the quick filters, the filter menu's
+  fields in the table's column order (`menuFields`), Unit and Lot tracked read as lists (`itemsFilterKinds`), the lists'
   counts and the sliders' bounds from the facets. Today's Items shows no slider or calendar: a strip above the table
   draws them on Qty on hand, Unit cost and First received, and the Today's tab draws today's own over the same rows
   (`reference/TodaysMenus.component.tsx`).

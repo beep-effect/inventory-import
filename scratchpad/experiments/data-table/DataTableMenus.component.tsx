@@ -25,14 +25,13 @@ import { ConditionKind } from "./table/Condition.ts"
 import { Facet } from "./table/Facet.ts"
 import { FilterMenuRow } from "./table/FilterMenu.ts"
 import type { RowDraft } from "./table/FilterMenu.ts"
-import { replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
+import { menuFields, replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import {
   chooseOrder,
   conditionKindOf,
   daysChosen,
   operandOf,
-  operatorsAs,
   orderShown,
   rangeChosen,
   setDays,
@@ -107,15 +106,10 @@ export const SortMenu = (props: { readonly table: MenuBinding }) => {
 // The filter menu
 // -----------------------------------------------------------------------------
 
-// The columns the menu offers: today's Items columns first in today's order, the additions after them.
-const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): ReadonlyArray<FilterMenuColumn> => {
-  const ordered = A.appendAll(
-    A.filterMap(table.filterOrder, (name) => Result.fromOption(columnNamed(table, name), () => undefined)),
-    A.filter(table.columns, (column) => !A.contains(table.filterOrder, column.property.name))
-  )
-  return A.filterMap(ordered, (column) => {
-    const kind = kindOf(table, column)
-    const operators = A.filterMap(operatorsAs(column, kind), (operator) =>
+// The fields the menu offers, in the table's column order (`menuFields`), each comparison in today's words.
+const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): ReadonlyArray<FilterMenuColumn> =>
+  A.filterMap(menuFields(table.columns, (column) => kindOf(table, column)), ({ column, kind, operators: offered }) => {
+    const operators = A.filterMap(offered, (operator) =>
       Result.fromOption(
         O.map(operatorWord(kind, operator), (label) => ({ value: operator, label })),
         () => undefined
@@ -133,7 +127,6 @@ const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): Readon
     })
     return Result.succeed({ id: column.property.name, label: column.label, kind, operators, options })
   })
-}
 
 /**
  * Today's Filter menu over the query's conditions.
