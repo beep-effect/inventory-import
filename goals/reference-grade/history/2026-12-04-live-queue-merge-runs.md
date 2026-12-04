@@ -34,3 +34,12 @@ shows a queue removal with reason `merged` and a merge at the commit the group c
 The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47286855232) passed. The streak
 contains two consecutive green pushes. The [reference update](https://github.com/beep-effect/inventory-import/actions/runs/47288497763)
 passed, and GitHub returned `a01d2375cfc603c48c71d26d17bfc9ba55af11fc` for `reference`.
+
+## Third main push
+
+The next push contains one PR merge, [#1038](https://github.com/beep-effect/inventory-import/pull/1038).
+Its timeline records removal for reason `merged`. The merge commit
+`882074e4e52ed40e124bd1319ca92e4b2e430010` matches the commit its
+[merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47288161627) passed.
+The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47289676365) was still in
+progress when this provenance was verified.

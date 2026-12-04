@@ -53,3 +53,10 @@ independently green head as its second parent. Both fixture files are present in
 job failed on the two intended assertions. Each test found the other fixture file and failed with
 `expected true to be false`. The [job log](https://github.com/beep-effect/inventory-import/actions/runs/47287410283/job/144887329959)
 shows both failures. The queue removal reason still needs to be verified.
+
+GitHub retired that group branch while A remained in the queue. It rebuilt B at
+`d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`, which
+[passed merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47288169326).
+It then built A at `b5a784fe80d47afb860db4d283a4c4bae42ef5f4` on that exact B commit.
+Both fixtures are present in the rebuilt tree. The [combined run](https://github.com/beep-effect/inventory-import/actions/runs/47289678086)
+is pending.
