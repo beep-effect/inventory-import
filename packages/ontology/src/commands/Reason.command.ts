@@ -22,7 +22,7 @@ const failed = GateFailed.make({ gate: "reason" })
 /**
  * The gate run on this machine, its lines printed. The machine is built once, for the run.
  *
- * @category commands
+ * @category programs
  */
 export const runReason = Effect.fn("ontology.runReason")(function* (): Effect.fn.Return<void, GateFailed, Machine> {
   return yield* reason().pipe(

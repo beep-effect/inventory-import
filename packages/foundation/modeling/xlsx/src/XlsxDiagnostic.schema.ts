@@ -68,7 +68,7 @@ export declare namespace XlsxContainer {
 /**
  * The name each container kind is described by in a finding's sentence ("the file is not an .xlsx workbook (legacyXls)").
  *
- * @category utilities
+ * @category formatting
  */
 export const containerName = XlsxContainer.match({
   Workbook: () => "workbook",
@@ -286,7 +286,7 @@ export declare namespace XlsxLimit {
 /**
  * The name each cap is described by in a finding's sentence ("its cap on rows").
  *
- * @category utilities
+ * @category formatting
  */
 export const limitName = XlsxLimit.match({
   InputBytes: () => "inputBytes",
@@ -446,7 +446,7 @@ export declare namespace XlsxUnreadableReason {
 /**
  * The name each kind of value is described by in a finding's sentence ("could not be read as a number").
  *
- * @category utilities
+ * @category formatting
  */
 export const unreadableName = XlsxUnreadableReason.match({
   SharedString: () => "sharedString",
@@ -845,7 +845,7 @@ const isFatalFinding = (finding: XlsxWarningFinding | XlsxFatalFinding): finding
  * A finding in one sentence that names the part or the cell. For logs and tests: an app writes its own sentences for
  * the person.
  *
- * @category utilities
+ * @category formatting
  */
 export const describeFinding: (finding: XlsxWarningFinding | XlsxFatalFinding) => string = (finding) =>
   isFatalFinding(finding)

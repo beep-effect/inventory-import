@@ -113,7 +113,13 @@ const fileOf: {
 /**
  * The three files as the projector and the writer make them now: the OWL file, the SKOS file and the thread's graph.
  *
- * @example generatedFiles() // [inventory.owl.ttl, inventory.skos.ttl, fixtures/CQ-P06.graph.ttl]
+ * **Example** (Generating the OWL, SKOS, and fixture graph files)
+ *
+ * ```ts
+ * generatedFiles() // yields inventory.owl.ttl, inventory.skos.ttl, and fixtures/CQ-P06.graph.ttl
+ * ```
+ *
+ * @category programs
  */
 export const generatedFiles = Effect.fnUntraced(function* (): Effect.fn.Return<
   readonly [GeneratedFile, GeneratedFile, GeneratedFile],

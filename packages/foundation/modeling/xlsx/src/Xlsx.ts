@@ -440,14 +440,14 @@ type SheetInput = { readonly sheet: XlsxSheetName; readonly header: "First" }
  * Xlsx.container(new Uint8Array(0)) // => "NotAnArchive"
  * ```
  *
- * @category codecs
+ * @category getters
  */
 export const container = (bytes: Uint8Array): XlsxContainer => sniffContainer(bytes)
 
 /**
  * Reads a workbook: its sheets with their rows, and the oddities read past.
  *
- * @category codecs
+ * @category converting
  */
 export const parse: {
   (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<XlsxRead, XlsxParseError>
@@ -462,7 +462,7 @@ export const parse: {
 /**
  * `parse` as a `Result`: reading has no asynchronous step.
  *
- * @category codecs
+ * @category converting
  */
 export const parseResult: {
   (bytes: Uint8Array, options: AnyReadOptions): Result.Result<XlsxRead, XlsxParseError>
@@ -475,7 +475,7 @@ export const parseResult: {
  * The workbook without its rows: its date system, and every sheet counted with its merged ranges and hidden columns.
  * One pass over the sheets, none kept.
  *
- * @category codecs
+ * @category getters
  */
 export const outline: {
   (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<XlsxOutline, XlsxParseError>
@@ -516,7 +516,7 @@ export const outline: {
 /**
  * Every sheet counted, none kept: what a sheet chooser shows and what "the sheet with the most data" is.
  *
- * @category codecs
+ * @category getters
  */
 export const sheets: {
   (bytes: Uint8Array, options: AnyReadOptions): Effect.Effect<ReadonlyArray<XlsxSheetCount>, XlsxParseError>
@@ -532,7 +532,7 @@ export const sheets: {
  * One sheet's rows as they are read, in the order the file wrote them. A sheet the workbook lacks fails with
  * `MissingPart`. The oddities read past are not reported here; `parse` reports them.
  *
- * @category codecs
+ * @category converting
  */
 export const rows: {
   (bytes: Uint8Array, sheet: string, options: AnyReadOptions): Stream.Stream<XlsxRow, XlsxParseError>
@@ -573,7 +573,7 @@ export const rows: {
 /**
  * One sheet without its rows: its declared extent, merged ranges and hidden columns.
  *
- * @category codecs
+ * @category getters
  */
 export const sheetLayout: {
   (bytes: Uint8Array, sheet: string, options: AnyReadOptions): Effect.Effect<XlsxWorksheet, XlsxParseError>
@@ -605,7 +605,7 @@ export const sheetLayout: {
  * Writes a workbook's values as .xlsx bytes, in its canonical form. An Effect, because deflating uses the runtime's
  * `CompressionStream`.
  *
- * @category codecs
+ * @category converting
  */
 export const stringify: {
   (
@@ -626,7 +626,7 @@ export const stringify: {
  * The whole round trip as one codec: .xlsx bytes on the encoded side, a workbook on the decoded side. Use it with
  * Effect's effectful decoders and encoders. It has nowhere to put warnings, so it drops them; `parse` keeps them.
  *
- * @category codecs
+ * @category constructors
  */
 export const fromBytes = (options: CodecOptions): S.Codec<XlsxWorkbook, Uint8Array> =>
   S.Uint8Array.pipe(
@@ -675,7 +675,7 @@ export declare namespace XlsxFromBytes {
  * One sheet as records under the headings of its first row, each heading an own property and each value what the
  * cell holds. Writing puts the records on one sheet of that name.
  *
- * @category codecs
+ * @category constructors
  */
 export const recordsFromBytes: {
   (input: SheetInput, options: CodecOptions): S.Codec<ReadonlyArray<XlsxRecord>, Uint8Array>
@@ -710,7 +710,7 @@ export const recordsFromBytes: {
 /**
  * One sheet's rows decoded through a row schema, under the headings of its first row.
  *
- * @category codecs
+ * @category combinators
  */
 export const sheetFromBytes: {
   <A, RD = never, RE = never>(
@@ -734,7 +734,7 @@ export const sheetFromBytes: {
 /**
  * A codec to a target schema with its two directions as functions.
  *
- * @category codecs
+ * @category constructors
  */
 export const bind = <T>(schema: S.Codec<T, Uint8Array>): XlsxBoundCodec<T> => ({
   schema,

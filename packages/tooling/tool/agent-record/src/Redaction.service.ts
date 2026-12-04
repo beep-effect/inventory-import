@@ -38,7 +38,7 @@ const secretWords = {
 /**
  * The placeholder a secret of one kind is replaced by.
  *
- * @category combinators
+ * @category formatting
  */
 export const placeholder = (kind: SecretKind): string => `[REDACTED:${secretWords[kind]}]`
 
@@ -78,7 +78,7 @@ const entropyFloor = 4.2
 /**
  * The Shannon entropy of a text, in bits a character.
  *
- * @category combinators
+ * @category getters
  */
 export const entropy = (text: string): number => {
   const counts = A.reduce(Str.split(text, ""), HashMap.empty<string, number>(), (acc, char) =>
@@ -116,7 +116,7 @@ const shortestSecret = 8
  * The machine's secret values in an environment: each variable whose name says it holds a secret and whose value is
  * at least eight characters, longest first so a value holding another is replaced whole.
  *
- * @category combinators
+ * @category getters
  */
 export const machineSecretsIn = (environment: Readonly<Record<string, string | undefined>>): ReadonlyArray<string> =>
   A.sort(
@@ -153,7 +153,7 @@ const variablesUnder = Effect.fnUntraced(function* (input: {
 /**
  * The machine's secret values, read from the environment the run was given.
  *
- * @category constructors
+ * @category programs
  */
 export const machineSecrets: Effect.Effect<ReadonlyArray<string>, ConfigProvider.SourceError> = Effect.flatMap(
   Effect.service(ConfigProvider.ConfigProvider),

@@ -50,7 +50,13 @@ export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocab
  * A graph from rows and a hand-written text: each row is decoded through `record` and lifted, and the text's triples
  * follow the lifted ones. It fails when a row does not decode, a mark cannot be followed, or the text is no graph.
  *
- * @example graphOf(context, Member, rows, fixtureText) // the lifted triples, then the hand-written ones
+ * **Example** (Combining member rows with a Turtle fixture)
+ *
+ * ```ts
+ * graphOf(context, Member, rows, fixtureText) // yields the lifted triples followed by the hand-written ones
+ * ```
+ *
+ * @category converting
  */
 export const graphOf: {
   <Record extends S.Top & { readonly EncodingServices: never }>(
@@ -94,7 +100,13 @@ export const threadRows: ReadonlyArray<unknown> = members
 /**
  * The graph the thread's questions are asked of: the two committed member rows lifted, with the hand-written fixture.
  *
- * @example threadGraph() // twenty-four triples: fourteen lifted, ten hand-written
+ * **Example** (Building the thread graph)
+ *
+ * ```ts
+ * threadGraph() // yields twenty-four triples, fourteen lifted and ten hand-written
+ * ```
+ *
+ * @category programs
  */
 export const threadGraph = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<Triple>,

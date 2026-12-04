@@ -88,7 +88,13 @@ export declare namespace Difference {
  * Gate 1: none when the committed text is the projected one byte for byte, else the first line that differs. A text
  * that ends without its final newline, or with one more, differs at that line.
  *
- * @example firstDifference(projected, committed) // None when equal
+ * **Example** (Comparing identical texts)
+ *
+ * ```ts
+ * firstDifference(projected, projected) // => None
+ * ```
+ *
+ * @category getters
  */
 export const firstDifference: {
   (committed: string): (projected: string) => O.Option<Difference>
@@ -119,7 +125,13 @@ export const firstDifference: {
  * What gate 1 tells the person who changed a term: the file, the first line that differs, and the command that
  * writes the files again.
  *
- * @example differenceSentence("generated/inventory.owl.ttl", difference) // "… differs at line 51 …"
+ * **Example** (Reporting the first differing line)
+ *
+ * ```ts
+ * differenceSentence("generated/inventory.owl.ttl", difference) // => "… differs from what the projector writes at line 51 …" when difference.line is 51
+ * ```
+ *
+ * @category formatting
  */
 export const differenceSentence: {
   (difference: Difference): (path: string) => string
@@ -165,7 +177,13 @@ export declare namespace Reparse {
  * Gate 2: the triples a text holds, read back, against the triples the writer was given. Both lists are empty when
  * the round trip holds.
  *
- * @example reparse(given, readBack) // { missing: [], extra: [] }
+ * **Example** (Checking a successful round trip)
+ *
+ * ```ts
+ * reparse(given, readBack) // => { missing: [], extra: [] } when both contain the same triples
+ * ```
+ *
+ * @category getters
  */
 export const reparse: {
   (readBack: ReadonlyArray<Triple>): (given: ReadonlyArray<Triple>) => Reparse
@@ -353,7 +371,13 @@ const termsOf = (vocabulary: Vocabulary): ReadonlyArray<string> => [
  * Gate 3: every statement of one file that is outside its predicate list, its type list or the namespace guard, and
  * every blank node. None when the file holds only what it may.
  *
- * @example constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements })) // []
+ * **Example** (Checking the statements in an OWL file)
+ *
+ * ```ts
+ * constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements })) // => [] when all checks pass
+ * ```
+ *
+ * @category getters
  */
 export const constructFindings = (input: ConstructInput): ReadonlyArray<ConstructFinding> => {
   const { kind, vocabulary, statements } = input

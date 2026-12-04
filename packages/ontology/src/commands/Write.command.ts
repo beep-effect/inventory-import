@@ -24,7 +24,7 @@ import type { WriteRefused } from "../Write.rules.ts"
 /**
  * The generated files written into the package, one line printed for each.
  *
- * @category commands
+ * @category programs
  */
 export const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
   void,

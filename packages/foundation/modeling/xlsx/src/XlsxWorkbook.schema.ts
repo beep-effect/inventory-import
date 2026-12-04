@@ -168,7 +168,10 @@ export declare namespace XlsxSheetNameKey {
   export type Encoded = string
 }
 
-/** Finds the first sheet with the requested name, ignoring case. */
+/** Finds the first sheet with the requested name, ignoring case.
+ *
+ * @category getters
+ */
 export const findSheetByName: {
   <T>(name: string, nameOf: (sheet: T) => string): (sheets: ReadonlyArray<T>) => O.Option<T>
   <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T>
@@ -208,7 +211,7 @@ export declare namespace XlsxExcelSheetName {
 /**
  * Whether Excel itself would accept a sheet name: at most 31 characters and none of `: \ / ? * [ ]`.
  *
- * @category utilities
+ * @category predicates
  */
 export const fitsExcel = (name: XlsxSheetName): boolean => S.is(XlsxExcelSheetName)(name)
 

@@ -94,7 +94,7 @@ const keyOf = (entry: { readonly root: string; readonly file: string }): string 
 /**
  * The ledger's entries by file, to look one up.
  *
- * @category combinators
+ * @category converting
  */
 export const byFile = (self: CaptureLedger): HashMap.HashMap<string, LedgerEntry> =>
   HashMap.fromIterable(A.map(self.entries, (entry) => [keyOf(entry), entry] as const))
@@ -102,7 +102,7 @@ export const byFile = (self: CaptureLedger): HashMap.HashMap<string, LedgerEntry
 /**
  * The last capture of one file, if it was captured before.
  *
- * @category combinators
+ * @category getters
  */
 export const lastCapture =
   (index: HashMap.HashMap<string, LedgerEntry>) =>

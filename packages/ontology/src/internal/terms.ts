@@ -140,7 +140,10 @@ export declare namespace Curie {
   export type Encoded = string
 }
 
-/** A CURIE's local name when it carries the vocabulary's prefix. */
+/** A CURIE's local name when it carries the vocabulary's prefix.
+ *
+ * @category getters
+ */
 export const localOf =
   (prefix: string) =>
   (curie: string): O.Option<string> =>
@@ -149,7 +152,10 @@ export const localOf =
       (parts) => parts.local
     )
 
-/** A local name when the vocabulary has a class of that name. */
+/** A local name when the vocabulary has a class of that name.
+ *
+ * @category getters
+ */
 export const classOf: {
   (local: string): (vocabulary: Vocabulary) => O.Option<string>
   (vocabulary: Vocabulary, local: string): O.Option<string>
@@ -160,6 +166,8 @@ export const classOf: {
 /**
  * Whether the class of that local name stores no id (decision 135): a record of it names it on its own annotations
  * alone, and the lift mints no node of it. False for a class that stores one, and for a name that is no class.
+ *
+ * @category predicates
  */
 export const storesNoId: {
   (local: string): (vocabulary: Vocabulary) => boolean
@@ -168,7 +176,10 @@ export const storesNoId: {
   O.exists(R.get(vocabulary.classes, local), (term) => !term.storesId)
 )
 
-/** A local name when the vocabulary has a scheme of that name. */
+/** A local name when the vocabulary has a scheme of that name.
+ *
+ * @category getters
+ */
 export const schemeOf: {
   (local: string): (vocabulary: Vocabulary) => O.Option<string>
   (vocabulary: Vocabulary, local: string): O.Option<string>
@@ -176,7 +187,10 @@ export const schemeOf: {
   R.has(vocabulary.schemes, local) ? O.some(local) : O.none()
 )
 
-/** Reads a schema's concept notation for a literal, defaulting to the literal's exact spelling. */
+/** Reads a schema's concept notation for a literal, defaulting to the literal's exact spelling.
+ *
+ * @category getters
+ */
 export const notationOf: {
   (ast: SchemaAST.AST): (literal: string) => string
   (literal: string, ast: SchemaAST.AST): string
@@ -185,7 +199,10 @@ export const notationOf: {
   return P.hasProperty(notations, literal) && P.isString(notations[literal]) ? notations[literal] : literal
 })
 
-/** The property of that local name, object or datatype, when the vocabulary has one. */
+/** The property of that local name, object or datatype, when the vocabulary has one.
+ *
+ * @category getters
+ */
 export const propertyOf: {
   (local: string): (vocabulary: Vocabulary) => O.Option<Property>
   (vocabulary: Vocabulary, local: string): O.Option<Property>
@@ -209,7 +226,10 @@ export const propertyOf: {
   )
 )
 
-/** The term a node's own schema annotations point at, when they point at one. */
+/** The term a node's own schema annotations point at, when they point at one.
+ *
+ * @category getters
+ */
 export const schemaTermOf = (ast: SchemaAST.AST): O.Option<string> => {
   const mark = readSchemaMark(ast)
   return MarkReading.guards.Term(mark) ? O.some(mark.term) : O.none()

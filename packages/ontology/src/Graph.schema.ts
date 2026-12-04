@@ -135,6 +135,8 @@ export declare namespace TextNode {
  *
  * quoted('a "b"') // => 'a \\"b\\"'
  * ```
+ *
+ * @category formatting
  */
 export const quoted = (value: string): string =>
   pipe(
@@ -212,7 +214,13 @@ export declare namespace Triple {
 /**
  * A triple whose object is a thing.
  *
- * @example link(member, membershipIn, tenant) // <member> inv:membershipIn <tenant>
+ * **Example** (Linking a member to a tenant)
+ *
+ * ```ts
+ * link(member, membershipIn, tenant) // => <member> inv:membershipIn <tenant>
+ * ```
+ *
+ * @category constructors
  */
 export const link: {
   (predicate: Iri, object: Iri): (subject: Iri) => Triple
@@ -224,7 +232,13 @@ export const link: {
 /**
  * A triple whose object is a value of one datatype.
  *
- * @example literal(ontology, versionInfo, "0.1.0", xsdString)
+ * **Example** (Stating an ontology version)
+ *
+ * ```ts
+ * literal(ontology, versionInfo, "0.1.0", xsdString)
+ * ```
+ *
+ * @category constructors
  */
 export const literal: {
   (predicate: Iri, value: string, datatype: Iri): (subject: Iri) => Triple
@@ -236,7 +250,13 @@ export const literal: {
 /**
  * A triple whose object is words in one language.
  *
- * @example text(member, prefLabel, "Member", "en") // <member> skos:prefLabel "Member"@en
+ * **Example** (Giving a member an English label)
+ *
+ * ```ts
+ * text(member, prefLabel, "Member", "en") // => <member> skos:prefLabel "Member"@en
+ * ```
+ *
+ * @category constructors
  */
 export const text: {
   (predicate: Iri, value: string, language: string): (subject: Iri) => Triple
@@ -255,6 +275,8 @@ const byPoints = A.makeOrder(Order.Number)
 /**
  * Text ordered by code point: the order of the characters' numbers, the same on every machine and in every locale.
  * A plain `<` compares UTF-16 units, which puts a character outside the basic plane before some inside it.
+ *
+ * @category constants
  */
 export const byCodePoint: {
   (that: string): (self: string) => Ordering.Ordering
@@ -265,7 +287,13 @@ export const byCodePoint: {
  * A graph as the sorted lines of its distinct triples. Two graphs hold the same statements exactly when their lines
  * are equal, whatever order and however often each was written.
  *
- * @example linesOf([link(member, type, Member)]) // ["<…/Member/test_RaviWorks> <…#type> <…/ontology/Member>"]
+ * **Example** (Rendering a graph with one type assertion)
+ *
+ * ```ts
+ * linesOf([link(member, type, Member)]) // => ["<…/Member/test_RaviWorks> <…#type> <…/ontology/Member>"]
+ * ```
+ *
+ * @category converting
  */
 export const linesOf = (graph: ReadonlyArray<Triple>): ReadonlyArray<string> =>
   A.sort(A.dedupe(A.map(graph, Triple.lineOf)), byCodePoint)
@@ -273,7 +301,13 @@ export const linesOf = (graph: ReadonlyArray<Triple>): ReadonlyArray<string> =>
 /**
  * The triples of `graph` that `other` does not hold.
  *
- * @example without(threadGraph, handWritten) // the lifted triples
+ * **Example** (Keeping the lifted triples from the thread graph)
+ *
+ * ```ts
+ * without(threadGraph, handWritten) // => the lifted triples
+ * ```
+ *
+ * @category getters
  */
 export const without: {
   (other: ReadonlyArray<Triple>): (graph: ReadonlyArray<Triple>) => ReadonlyArray<Triple>

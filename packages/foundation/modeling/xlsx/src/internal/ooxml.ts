@@ -27,14 +27,20 @@ export type XmlEvent = Xml.Event
 /** A small part read whole: an element with its attributes and children. */
 export type XmlElement = Xml.Element
 
-/** A name without its namespace prefix. */
+/** A name without its namespace prefix.
+ *
+ * @category getters
+ */
 export const localName = (name: string): string => {
   // Read for every element of every sheet: a loop that allocates nothing when there is no prefix.
   for (let i = name.length - 1; i >= 0; i -= 1) if (name[i] === ":") return Str.slice(i + 1)(name)
   return name
 }
 
-/** An attribute by its local name, whatever prefix the file gave it. */
+/** An attribute by its local name, whatever prefix the file gave it.
+ *
+ * @category getters
+ */
 export const attribute = (input: {
   readonly attributes: Readonly<Record<string, string>>
   readonly name: string
@@ -45,7 +51,10 @@ export const attribute = (input: {
     )
   )
 
-/** Whether an attribute says yes, as `1` or `true`. */
+/** Whether an attribute says yes, as `1` or `true`.
+ *
+ * @category predicates
+ */
 export const isTrue = (value: string | undefined): boolean => value === "1" || value === "true"
 
 const path1024 = Str.slice(0, 1024)
@@ -73,7 +82,10 @@ const decodeOptions = (cellChars: number): Xml.DecodeOptions => ({
   positions: true
 })
 
-/** The events of a part's XML, from the stream of its bytes. */
+/** The events of a part's XML, from the stream of its bytes.
+ *
+ * @category converting
+ */
 export const eventsOf = <E extends XlsxFatal>(input: {
   readonly path: string
   readonly body: Stream.Stream<Uint8Array, E>
@@ -84,7 +96,10 @@ export const eventsOf = <E extends XlsxFatal>(input: {
     Stream.mapError(failure(input.path))
   )
 
-/** A small part read whole into its root element. */
+/** A small part read whole into its root element.
+ *
+ * @category programs
+ */
 export const rootOf = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly bytes: Uint8Array
@@ -111,11 +126,17 @@ const hasLocalName =
   (node: XmlElement | string): node is XmlElement =>
     !P.isString(node) && localName(node.name) === name
 
-/** The child elements of an element with a local name. */
+/** The child elements of an element with a local name.
+ *
+ * @category getters
+ */
 export const children = (input: { readonly of: XmlElement; readonly name: string }): ReadonlyArray<XmlElement> =>
   A.filter(input.of.children, hasLocalName(input.name))
 
-/** The first child element with a local name. */
+/** The first child element with a local name.
+ *
+ * @category getters
+ */
 export const child = (input: { readonly of: XmlElement; readonly name: string }): O.Option<XmlElement> =>
   A.findFirst(input.of.children, hasLocalName(input.name))
 
@@ -149,13 +170,19 @@ const resolve: {
   return A.join(parts, "/")
 })
 
-/** Where a part keeps its relationships: `xl/workbook.xml` keeps them in `xl/_rels/workbook.xml.rels`. */
+/** Where a part keeps its relationships: `xl/workbook.xml` keeps them in `xl/_rels/workbook.xml.rels`.
+ *
+ * @category getters
+ */
 export const relationshipsPath = (part: string): string => {
   const folder = folderOf(part)
   return `${folder}_rels/${Str.slice(folder.length)(part)}.rels`
 }
 
-/** The relationships a `.rels` part lists, their targets resolved from the part they belong to. */
+/** The relationships a `.rels` part lists, their targets resolved from the part they belong to.
+ *
+ * @category converting
+ */
 export const relationshipsOf = (input: {
   readonly root: XmlElement
   readonly part: string
@@ -172,10 +199,15 @@ const escape = /_x([0-9A-Fa-f]{4})_/g
  * The longest a cell's text may be as written in the XML: Excel writes a character XML cannot hold as `_xHHHH_`, seven
  * written for one read, so text that reads back within `maxCellChars` is at most seven times as long as written. The
  * limit itself is on the text as read (Benjamin, 2026-12-01: "maxCellChars measures decoded text").
+ *
+ * @category converting
  */
 export const writtenCellChars = (maxCellChars: number): number => maxCellChars * 7
 
-/** Cell text as it is meant: Excel writes a character XML cannot hold as `_xHHHH_`. */
+/** Cell text as it is meant: Excel writes a character XML cannot hold as `_xHHHH_`.
+ *
+ * @category converting
+ */
 export const unescaped = (text: string): string => {
   if (!Str.includes("_x")(text)) return text
   let out = ""

@@ -546,7 +546,13 @@ const pathTriples: {
  * when a literal's value is not one its datatype writes. A path ending in an attribute that reuses a node two fields
  * fill, or fixes a concept on it, states nothing and is not refused (decision 178).
  *
- * @example lift(context, Member, member) // seven triples: the member, its tenant, the grant its role is, the tenant's name
+ * **Example** (Lifting a member record)
+ *
+ * ```ts
+ * lift(context, Member, member) // yields triples for the member, its tenant, its role grant, and the tenant's name
+ * ```
+ *
+ * @category converting
  */
 export const lift: {
   <Record extends S.Top & { readonly EncodingServices: never }>(

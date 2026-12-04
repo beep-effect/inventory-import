@@ -58,7 +58,7 @@ export const MAX_SERIAL = 2_958_465.999
  * maxSerialOf("Date1904") // => 2957003.999
  * ```
  *
- * @category constants
+ * @category getters
  */
 export const maxSerialOf = (system: XlsxDateSystem): number =>
   system === "Date1904" ? MAX_SERIAL - DAYS_1904 : MAX_SERIAL

@@ -663,5 +663,8 @@ export class SheetReader {
   }
 }
 
-/** A read row as the `XlsxRow` it is. */
+/** A read row as the `XlsxRow` it is.
+ *
+ * @category converting
+ */
 export const toRow = (row: ReadRow): XlsxRow => XlsxRow.make(row)

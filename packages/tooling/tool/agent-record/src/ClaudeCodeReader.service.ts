@@ -40,7 +40,7 @@ const cwdWindow = 1024 * 1024
  * The name Claude Code gives the folder of a working directory: every character but a letter or a digit written as a
  * hyphen.
  *
- * @category combinators
+ * @category converting
  */
 export const projectFolder = (directory: string): string => Str.replace(/[^A-Za-z0-9]/g, "-")(directory)
 
@@ -51,7 +51,7 @@ const readCwd = S.decodeUnknownOption(CwdLine)
 /**
  * The working directory a transcript's first lines record, if one does within the window read.
  *
- * @category combinators
+ * @category getters
  */
 export const recordedCwd = (text: string): O.Option<string> =>
   A.findFirst(Str.split(text, "\n"), (line) => O.map(readCwd(line), (decoded) => decoded.cwd))
@@ -59,7 +59,7 @@ export const recordedCwd = (text: string): O.Option<string> =>
 /**
  * Whether a working directory is a clone or a folder under one.
  *
- * @category combinators
+ * @category predicates
  */
 export const isUnder =
   (clones: ReadonlyArray<string>) =>

@@ -25,7 +25,13 @@ import type { Triple } from "./Graph.schema.ts"
  * by hand a property the lift writes on other subjects. None when the hand-written part holds only what no record
  * holds.
  *
- * @example overreach(handWritten, lifted) // [] for the committed fixture
+ * **Example** (Checking the committed fixture against the lift)
+ *
+ * ```ts
+ * overreach(handWritten, lifted) // => [] for the committed fixture
+ * ```
+ *
+ * @category getters
  */
 export const overreach: {
   (lifted: ReadonlyArray<Triple>): (handWritten: ReadonlyArray<Triple>) => ReadonlyArray<Triple>
@@ -41,7 +47,13 @@ export const overreach: {
  * triple. Gate 5's rule P11 lets such a property go unfilled by any record because the fixture uses it; a key here
  * is a property nothing uses.
  *
- * @example unshown(vocabulary, handWritten) // [] while the fixture states a membershipOf link
+ * **Example** (Checking for missing fixture evidence)
+ *
+ * ```ts
+ * unshown(vocabulary, handWritten) // => [] when the fixture uses every property that claims fixture evidence
+ * ```
+ *
+ * @category getters
  */
 export const unshown: {
   (handWritten: ReadonlyArray<Triple>): (vocabulary: Vocabulary) => ReadonlyArray<string>

@@ -66,7 +66,10 @@ const cut = (serial: number): number => {
   return Str.includes("e")(text) || !Str.includes(".")(text) ? serial : Number(Str.slice(0, -1)(text))
 }
 
-/** The calendar fields of a serial in a date system. `serial` is 0 or more. */
+/** The calendar fields of a serial in a date system. `serial` is 0 or more.
+ *
+ * @category converting
+ */
 export const partsOf = (input: { readonly serial: number; readonly date1904: boolean }): SerialParts => {
   const { date1904 } = input
   const value = cut(input.serial)
@@ -95,7 +98,10 @@ export const partsOf = (input: { readonly serial: number; readonly date1904: boo
   return SerialParts.make({ ...time, year, month, day, weekday })
 }
 
-/** The serial of calendar fields in a date system, or None when the sheet's calendar has no such moment. */
+/** The serial of calendar fields in a date system, or None when the sheet's calendar has no such moment.
+ *
+ * @category converting
+ */
 export const serialOf = (input: {
   readonly parts: {
     readonly year: number

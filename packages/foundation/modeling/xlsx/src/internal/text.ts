@@ -13,5 +13,8 @@ const unsafe = new RegExp(
     "|(?<![\\ud800-\\udbff])[\\udc00-\\udfff]"
 )
 
-/** Whether `text` can be written into a workbook part without an escape and read back unchanged. */
+/** Whether `text` can be written into a workbook part without an escape and read back unchanged.
+ *
+ * @category predicates
+ */
 export const isXmlSafe = (text: string): boolean => !unsafe.test(text)

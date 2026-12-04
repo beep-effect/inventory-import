@@ -85,7 +85,7 @@ export declare namespace XlsxRowNumber {
  * columnLetters(27) // => "AB"
  * ```
  *
- * @category utilities
+ * @category formatting
  */
 export const columnLetters = (column: XlsxColumn): string => {
   let n = column + 1
@@ -116,7 +116,7 @@ const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
  * columnFromLetters("XFE") // => O.none()
  * ```
  *
- * @category utilities
+ * @category converting
  */
 export const columnFromLetters = (letters: string): O.Option<XlsxColumn> =>
   S.decodeOption(XlsxColumnFromLetters)(letters)

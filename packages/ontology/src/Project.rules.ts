@@ -52,13 +52,18 @@ export const w3 = {
  *
  * term("owl", "Class") // => "http://www.w3.org/2002/07/owl#Class"
  * ```
+ *
+ * @category getters
  */
 export const term: {
   <P extends keyof typeof w3>(local: RdfVocab[P]["terms"][number]): (prefix: P) => Iri
   <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri
 } = dual(2, <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri => `${w3[prefix]}${local}`)
 
-/** Expand an XSD datatype CURIE through the RDF registry. */
+/** Expand an XSD datatype CURIE through the RDF registry.
+ *
+ * @category converting
+ */
 export const datatypeIri = (datatype: XsdDatatype): Iri => `${w3.xsd}${Str.slice(Str.length("xsd:"))(datatype)}`
 
 /**
@@ -144,14 +149,26 @@ const headerOf: {
 /**
  * The IRI of the OWL document: the namespace without its final slash, so its version IRI begins with the namespace.
  *
- * @example ontologyIri(vocabulary) // the base, then "/ontology"
+ * **Example** (Getting the OWL document IRI)
+ *
+ * ```ts
+ * ontologyIri(vocabulary) // => the base followed by "/ontology"
+ * ```
+ *
+ * @category getters
  */
 export const ontologyIri = (vocabulary: Vocabulary): Iri => Str.slice(0, -1)(vocabulary.namespace)
 
 /**
  * The IRI of the SKOS document.
  *
- * @example taxonomyIri(vocabulary) // the base, then "/taxonomy"
+ * **Example** (Getting the SKOS document IRI)
+ *
+ * ```ts
+ * taxonomyIri(vocabulary) // => the base followed by "/taxonomy"
+ * ```
+ *
+ * @category getters
  */
 export const taxonomyIri = (vocabulary: Vocabulary): Iri => `${vocabulary.base}/taxonomy`
 
@@ -252,7 +269,13 @@ const owlDeprecationsOf = (vocabulary: Vocabulary): ReadonlyArray<Deprecation> =
 /**
  * A concept's IRI: the namespace, its scheme's key and its notation (decision 10).
  *
- * @example conceptIri(vocabulary, "MemberRoleScheme", "admin") // "…/ontology/MemberRoleScheme-admin"
+ * **Example** (Building the IRI for the admin role concept)
+ *
+ * ```ts
+ * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => "…/ontology/MemberRoleScheme-admin"
+ * ```
+ *
+ * @category constructors
  */
 export const conceptIri: {
   (scheme: string, notation: string): (vocabulary: Vocabulary) => Iri
@@ -327,7 +350,13 @@ const skosPredicates: ReadonlyArray<Iri> = [
  * property among those of its kind, and every concept as a named individual, typed by its class where it is also an
  * instance of one and is live.
  *
- * @example owlProjection(context, "packages/kernel/src/Terms.vocab.ts") // seven sections
+ * **Example** (Projecting the vocabulary as OWL)
+ *
+ * ```ts
+ * owlProjection(context, "packages/kernel/src/Terms.vocab.ts") // => seven sections
+ * ```
+ *
+ * @category converting
  */
 export const owlProjection: {
   (source: string): (context: ProjectContext) => Projection
@@ -473,7 +502,13 @@ export const owlProjection: {
  * The SKOS file (section 8): the document, the schemes, and each concept with its notation, its scheme and its words.
  * Every concept is a top concept of its scheme: the vocabulary states no broader one.
  *
- * @example skosProjection(context, "packages/kernel/src/Terms.vocab.ts") // three sections
+ * **Example** (Projecting the vocabulary as SKOS)
+ *
+ * ```ts
+ * skosProjection(context, "packages/kernel/src/Terms.vocab.ts") // => three sections
+ * ```
+ *
+ * @category converting
  */
 export const skosProjection: {
   (source: string): (context: ProjectContext) => Projection
@@ -513,7 +548,13 @@ export const skosProjection: {
 /**
  * A graph as a file: one section, its predicates `rdf:type` and then the vocabulary's own properties by IRI.
  *
- * @example graphProjection(context, "…/CQ-P06.fixture.ttl and …/CQ-P06.members.json", graph)
+ * **Example** (Projecting a graph from fixture and member sources)
+ *
+ * ```ts
+ * graphProjection(context, "…/CQ-P06.fixture.ttl and …/CQ-P06.members.json", graph)
+ * ```
+ *
+ * @category converting
  */
 export const graphProjection: {
   (sources: string, graph: ReadonlyArray<Triple>): (context: ProjectContext) => Projection

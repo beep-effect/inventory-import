@@ -118,6 +118,8 @@ const blockEnd: {
 /**
  * Whether a format code shows its number as a date or a time: it has a year, month, day, hour or second letter, an
  * AM/PM mark or an elapsed-time block outside quotes, escapes and the word General.
+ *
+ * @category predicates
  */
 export const isDateFormat = (code: string): boolean => {
   let i = 0
@@ -183,7 +185,10 @@ const literalFrom: {
   return [text, i]
 })
 
-/** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`. */
+/** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`.
+ *
+ * @category converting
+ */
 export const classify = (code: string): RawFormatKind => {
   if (Str.isEmpty(code) || Str.toLowerCase(code) === "general") return { kind: "General" }
   if (isDateFormat(code)) return { kind: "Date" }
@@ -215,6 +220,8 @@ const normalizeExponent = (text: string): string =>
 /**
  * A number as the General format shows it: an integer in full, otherwise at most eleven characters (twelve with a
  * minus sign), as a decimal when one fits and in scientific form with six significant digits when none does.
+ *
+ * @category formatting
  */
 export const renderGeneral = (value: number): string => {
   if (Number.isInteger(value) && Math.abs(value) < 2_147_483_648) return String(value)
@@ -241,7 +248,10 @@ const grouped = (digits: string): string => {
   return A.join(groups, ",")
 }
 
-/** A number under a `ZeroPadded` or `Fixed` format, or None when it is too large to write out in digits. */
+/** A number under a `ZeroPadded` or `Fixed` format, or None when it is too large to write out in digits.
+ *
+ * @category formatting
+ */
 export const renderNumber = (input: {
   readonly kind: Extract<RawFormatKind, { readonly kind: "ZeroPadded" | "Fixed" }>
   readonly value: number
@@ -437,6 +447,8 @@ const padded: {
 /**
  * A serial as a date format shows it, or None for a format this package does not render: elapsed time,
  * fractions of a second, eras, or a zero under a format with a section of its own for zero.
+ *
+ * @category formatting
  */
 export const renderDate = (input: {
   readonly code: string

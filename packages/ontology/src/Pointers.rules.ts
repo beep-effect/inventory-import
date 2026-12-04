@@ -1062,7 +1062,13 @@ type VariantSchemas = Readonly<Record<string, EnrolledSchemas>>
 /**
  * Runs P1 to P15 and returns every finding: none when every enrolled schema is marked as section 3 says.
  *
- * @example pointerFindings(input, enrolled, variants) // []
+ * **Example** (Checking enrolled schemas)
+ *
+ * ```ts
+ * pointerFindings(input, enrolled, variants) // => [] when all checks pass
+ * ```
+ *
+ * @category getters
  */
 export const pointerFindings: {
   (enrolled: EnrolledSchemas, variants: VariantSchemas): (input: PointerInput) => ReadonlyArray<PointerFinding>
