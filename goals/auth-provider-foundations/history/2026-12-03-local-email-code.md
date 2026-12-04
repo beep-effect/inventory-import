@@ -32,10 +32,11 @@ The model Worker is unchanged: it builds from `authRules`, never `withSignInCode
 | A `forget-password` or `email-verification` code is asked for | 200 | Nothing sent; `/email-otp/reset-password` answers 404 |
 | The provider refuses | 200, the same as any address | The log reads `SignInCodeUndelivered`, never the address |
 | Every console line during ask, wrong code and sign-in; every response body; the kept message printed and formatted | | No line, body or print holds the code; none holds the address |
-| An account whose address was never verified signs in by code | 200 | Better Auth deletes its password account and its earlier sessions and marks the address verified |
+| An account whose address was never verified asks for a code | 200, the same as an unknown address | Nothing sent |
+| It signs in with the right code (a known code put in place of the one Better Auth stored and never sent) | 400 `INVALID_OTP`, the same as an unknown address | Its password, its earlier session and its unverified address are unchanged |
 
-## Open
+## Verified accounts only
 
-The last row is Better Auth's rule, not one made here: an account made by sign-up has `emailVerified` false, and its first code sign-in removes its password. Seeded approved accounts are verified and keep theirs. Whether that holds for every unverified account is Benjamin's question, handed up with this step.
+Better Auth's own rule for an unverified account (every account made by sign-up) deletes its password and ends its sessions at its first code sign-in. Benjamin chose [verified accounts only](../../../decisions/2026-12-04-email-codes-serve-verified-accounts-only.md): such an account is sent no code, and a hook before `/sign-in/email-otp` refuses it with the answer an unknown address gets, before Better Auth checks the code. With the hook taken out, the same test signs the account in with the right code, so the test checks the hook.
 
 The integration stage's provider, its sender readiness, inbox delivery and the sign-in screen's code form are steps 6 and 7. Unknown provider availability and account entitlements stay unverified.

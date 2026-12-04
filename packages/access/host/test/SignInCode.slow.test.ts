@@ -18,6 +18,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Base64Url from "effect/encoding/Base64Url"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
@@ -274,7 +275,7 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("sign-in by emailed 
   )
 
   it.effect(
-    "ends an unverified account's password and sessions at its first code sign-in, as Better Auth does",
+    "sends an unverified account no code, refuses even its right code as an unknown address's, and keeps its password",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
       const { store, call } = yield* synthetic
       // An account made by sign-up: its address was never proven, unlike the seeded accounts'.
@@ -284,16 +285,38 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("sign-in by emailed 
       store["session"] = [
         { id: "ses_old", userId: approved.id, token: "old", expiresAt: at(4e12), createdAt: at(0), updatedAt: at(0) }
       ]
-      yield* call({ path: "/email-otp/send-verification-otp", body: { email: approved.email, type: "sign-in" } })
-      const code = yield* newestCode
-      const signedIn = yield* call({ path: "/sign-in/email-otp", body: { email: approved.email, otp: code } })
-      expect(signedIn.status).toBe(200)
-      expect(store["account"]).toEqual([])
-      expect(store["session"]).toEqual([
-        expect.objectContaining({ userId: approved.id, activeOrganizationId: "org_first" })
-      ])
-      expect(store["session"]).not.toContainEqual(expect.objectContaining({ id: "ses_old" }))
-      expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, emailVerified: true })])
+      const asked = yield* call({
+        path: "/email-otp/send-verification-otp",
+        body: { email: approved.email, type: "sign-in" }
+      })
+      const askedUnknown = yield* call({
+        path: "/email-otp/send-verification-otp",
+        body: { email: unknown, type: "sign-in" }
+      })
+      expect(asked).toEqual(askedUnknown)
+      const mailbox = yield* SyntheticMailbox
+      const received = yield* mailbox.received
+      expect(received).toEqual([])
+      // Better Auth stored a code it never handed over. Put a known one in its place, hashed as Better Auth hashes
+      // it, so the refusal below is of the right code, not a wrong one.
+      const digest = yield* Effect.tryPromise({
+        try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode("123456")),
+        catch: rejectedAuthCall
+      })
+      const hashed = Base64Url.encode(new Uint8Array(digest))
+      const verification = store["verification"]
+      assertDefined(verification)
+      expect(verification).toHaveLength(1)
+      store["verification"] = A.map(verification, (row) => ({ ...row, value: `${hashed}:0` }))
+      const refused = yield* call({ path: "/sign-in/email-otp", body: { email: approved.email, otp: "123456" } })
+      const refusedUnknown = yield* call({ path: "/sign-in/email-otp", body: { email: unknown, otp: "123456" } })
+      expect(refused).toEqual(refusedUnknown)
+      expect(refused.status).toBe(400)
+      expect(refused.body).toContain("INVALID_OTP")
+      // Its password, its session and its unverified address are all as they were.
+      expect(store["account"]).toEqual([expect.objectContaining({ id: "acct_ana", providerId: "credential" })])
+      expect(store["session"]).toEqual([expect.objectContaining({ id: "ses_old" })])
+      expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, emailVerified: false })])
     })
   )
 
