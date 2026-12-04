@@ -96,7 +96,7 @@ export const rebuildGroup = HttpApiGroup.make("rebuild").add(
   }),
   HttpApiEndpoint.get("current", "/rebuild/current", { success: WitnessGeneration, error: errors }),
   HttpApiEndpoint.put("partition", "/rebuild/partition", {
-    query: { generation, table: GenerationTable, partition },
+    query: { generation, table: GenerationTable, partition, repository: S.optionalKey(RepositoryName) },
     payload: binary,
     error: [...errors, HttpApiError.Conflict]
   }),

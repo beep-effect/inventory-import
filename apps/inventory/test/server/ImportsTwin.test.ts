@@ -483,6 +483,7 @@ it.effect(
           flags: row.flags,
           madeOn: 0,
           label: row.label,
+          redoes: O.none(),
           notice: ""
         })
         .pipe(Effect.orDie)

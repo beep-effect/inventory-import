@@ -224,6 +224,11 @@ describe("an import's confirm-plan history", () => {
 })
 
 describe("an item's instance and a write's mark", () => {
+  it("generates valid item instances and write marks", () => {
+    new TestSchema.Asserts(ItemInstanceId).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(WriteMark).arbitrary().verifyGeneration()
+  })
+
   it.effect(
     "read into their parts, a SKU's key with a / or a : still whole, and write back the same text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -246,6 +251,10 @@ describe("an item's instance and a write's mark", () => {
 })
 
 describe("the version a create gives an item", () => {
+  it("generates valid create versions", () => {
+    new TestSchema.Asserts(CreateVersion).arbitrary().verifyGeneration()
+  })
+
   it.effect(
     "writes the confirm, row and part as confirm/row/part, and reads the same text back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {

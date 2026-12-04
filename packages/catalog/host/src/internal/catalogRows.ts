@@ -453,7 +453,7 @@ class ImportUploadStorageRow extends S.Opaque<ImportUploadStorageRow, { readonly
 /** All stored columns of `importDraft`, including those omitted from the reader. */
 class ImportDraftStorageRow extends S.Opaque<ImportDraftStorageRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Struct.omit(Draft.fields, ["head", "moves", "takenBack", "confirmed"]),
+    ...Struct.omit(Draft.fields, ["head", "moves", "takenBack", "confirmed", "modelStaged"]),
     organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
     actorId: MemberId.annotateKey({ description: "Member who staged the upload" }),
     headJson: Draft.fields.head,

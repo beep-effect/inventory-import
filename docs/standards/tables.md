@@ -20,7 +20,8 @@ built (step 4): `@beep/d1` depends on Drizzle and holds the `Drizzle` service wi
 (TB-17). Step 5 built the check helper, `@beep/d1/DrizzleCheck`, which derives a column's named check from its schema
 (TB-8 to TB-10). Step 6 declared access's nine tables as stored today, one `*.table.ts` each in `access-host`, with
 `Auth.relations.ts` and the tests that hold them to the database (TB-2, TB-5, TB-10, TB-17). Step 7 declared
-catalog's 25 tables and compared each with migrated D1. The baseline in migration 0014 was generated from these 34 table declarations. Both Workers run Better Auth through the Drizzle adapter ([Sign-in](../auth.md)). Each rule says which step of the plan builds its check. Until then a rule is held by
+catalog's 25 tables and compared each with migrated D1. The baseline in migration 0014 was generated from these 34 table declarations. Both Workers run Better Auth through the Drizzle adapter ([Sign-in](../auth.md)). Step 13 moved access's four stores to Drizzle (TB-15): every read
+and write of `access-host` is built with Drizzle, and none stays hand-written. Each rule says which step of the plan builds its check. Until then a rule is held by
 review, and a rule about a file that does not exist yet holds from the first such file.
 
 The [Drizzle skill](../agents.md) is drizzle-kit's own; where it and this page disagree, this page wins.
@@ -364,6 +365,16 @@ every read of it: none. `apps/model/test/Database.slow.test.ts` builds `Drizzle`
 client in one execution with a hand-written write; it runs no Drizzle query, since that folder may import neither
 `drizzle-orm` nor a table. No law refuses a raw write through the `D1Client` or the `SqlClient`; review holds that, as
 before Drizzle.
+
+Used by access's stores since step 13: `PeopleStore`, `MemberDirectory`, `AuditTrailStore` and `ReaderPreferences`
+in `access-host` read through `Drizzle.query` (bound once where each store's Layer is built, `internal/reads.ts`) and
+build every write with `Drizzle.statement`, each in the batch it was in before: a membership and its audit line, a
+role change and its lines (one `INSERT … SELECT` of a `UNION ALL`, one select per role the member may hold), a removal
+and its line, a language change. Each store provides `Drizzle.layer` itself, so a Worker gives it the `D1Client` it
+already has, and its requirement names `D1Client` in place of `SqlClient`. Nothing of them stays hand-written.
+`packages/access/host/test/AccessD1.slow.test.ts` runs their reads and writes on local workerd unchanged (last-admin
+races, repeated role changes, removals); `StorageRefused.test.ts` refuses every read and batch as `StorageUnavailable`
+over a binding that fails.
 
 Check: `bun run test`
 

@@ -19,6 +19,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
@@ -232,11 +233,15 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
     }, Effect.scoped)
   )
 
-  // The gateway's 502 says nothing of the model to the page; the log says why, with the platform's own cause.
   it.effect(
-    "answers a page's call to a model Worker that cannot be reached with a 502, and logs why with its cause",
+    "answers a failed model call with 502 and logs its tag without request values",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const context = yield* Layer.build(Models.overBinding(unreachable))
+      const marker = "model-request-marker@example.test"
+      const context = yield* Layer.build(
+        Models.overBinding({
+          fetch: () => throwInTest(new TypeError(`Network connection lost for ${marker}`))
+        })
+      )
       const models = Context.get(context, Models)
       const request = HttpServerRequest.fromWeb(
         new Request(`http://localhost${modelRoutePrefix}/usage/member`, {
@@ -244,13 +249,23 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
           headers: { cookie: anasCookie }
         })
       )
-      const answer = yield* models.member({ model: "usage", request, pageMember: O.none() })
-      const lines = yield* TestConsole.logLines
+      const lines: Array<string> = []
+      const logging = yield* Layer.build(
+        Logger.layer([
+          Logger.map(Logger.formatJson, (line) => {
+            lines.push(line)
+          })
+        ])
+      )
+      const answer = yield* models
+        .member({ model: "usage", request, pageMember: O.none() })
+        .pipe(Effect.provideContext(logging))
       expect(answer.status).toBe(502)
-      expect(A.drop(lines, 1)).toEqual([
-        "The model's Worker did not answer over the binding",
-        new TypeError("Network connection lost.")
-      ])
+      const logged = A.join(lines, "\n")
+      expect(logged).toContain("The model's Worker did not answer over the binding")
+      expect(logged).toContain('"error.type":"ModelsUnreachable"')
+      expect(logged).not.toContain(marker)
+      expect(logged).not.toContain(anasCookie)
     }, Effect.scoped)
   )
 

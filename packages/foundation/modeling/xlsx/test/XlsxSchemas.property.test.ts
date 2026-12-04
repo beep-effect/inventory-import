@@ -242,6 +242,13 @@ describe("addresses", () => {
 })
 
 describe("references as schemas", () => {
+  it("generates valid column numbers, cell addresses and ranges", () => {
+    new TestSchema.Asserts(XlsxValue).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(XlsxColumnFromLetters).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(XlsxAddressFromReference).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(XlsxRangeFromReference).arbitrary().verifyGeneration()
+  })
+
   it.effect(
     "a column decodes from its letters, in either case, and encodes to them in upper case",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {

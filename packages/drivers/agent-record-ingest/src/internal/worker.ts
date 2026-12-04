@@ -26,6 +26,7 @@ import type { QuietBindings } from "./quietBucket.ts"
 import { quietBucketLayer } from "./quietBucket.ts"
 import { QuietWatch } from "./quietWatch.ts"
 import { rebuildHandlers } from "./rebuild.ts"
+import { witnessHandlers } from "./witness.ts"
 import type { WriterTokensShape } from "./writerTokens.ts"
 import { WriterTokens } from "./writerTokens.ts"
 
@@ -69,6 +70,7 @@ const app = (env: IngestBindings) =>
       Layer.provide(group),
       Layer.provide(eraseHandlers(env)),
       Layer.provide(rebuildHandlers(env)),
+      Layer.provide(witnessHandlers(env)),
       Layer.provide(bucketLayer(env)),
       Layer.provide(HttpServer.layerServices)
     ),

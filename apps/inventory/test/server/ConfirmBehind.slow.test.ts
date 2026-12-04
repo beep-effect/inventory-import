@@ -159,6 +159,7 @@ const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
         flags,
         madeOn: 0,
         label: "Leave out row 2",
+        redoes: O.none(),
         notice: ""
       },
       { headers }
@@ -186,6 +187,7 @@ const leaveOutGroup = Effect.fn("test.leaveOutGroup")(function* (
         rows: '[["row-2","row-3"]]',
         count: 2,
         label: "2 rows",
+        redoes: O.none(),
         notice: ""
       },
       { headers }

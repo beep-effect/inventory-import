@@ -9,7 +9,9 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { betterAuth } from "better-auth"
@@ -148,5 +150,63 @@ it.effect(
       body: { code: "YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS" }
     })
     expect(store["member"]).toHaveLength(5)
+  })
+)
+
+it.effect(
+  "keeps the severity and discards SDK text on failed sign-in and duplicate sign-up",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    const lines = A.empty<readonly [string, unknown]>()
+    const logger = Logger.make(({ logLevel, message }) => {
+      lines.push([logLevel, message])
+    })
+    yield* Effect.gen(function* () {
+      const logContext = yield* Effect.context()
+      const options = authOptions({
+        ...choices,
+        database: memoryAdapter(makeStore()),
+        secret,
+        rateLimit: false,
+        logContext
+      })
+      expect(options.logger.level).toBe("warn")
+      const auth = betterAuth({ ...options, logger: { ...options.logger, level: "info" } })
+      const email = "private-identity@example.test"
+      const password = "synthetic-long-password"
+      const body = { name: "Fixture", email, password }
+      const encodeBody = S.encodeEffect(S.fromJsonString(S.Unknown))
+      const signingUp = yield* Effect.orDie(encodeBody(body))
+      const signingIn = yield* Effect.orDie(encodeBody({ email, password: "incorrect-synthetic-password" }))
+      yield* Effect.tryPromise({ try: () => auth.api.signUpEmail({ body }), catch: rejectedAuthCall })
+      const duplicate = yield* Effect.tryPromise({
+        try: () =>
+          auth.handler(
+            new Request("https://app.example.test/api/auth/sign-up/email", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: signingUp
+            })
+          ),
+        catch: rejectedAuthCall
+      })
+      const refused = yield* Effect.tryPromise({
+        try: () =>
+          auth.handler(
+            new Request("https://app.example.test/api/auth/sign-in/email", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: signingIn
+            })
+          ),
+        catch: rejectedAuthCall
+      })
+      expect(duplicate.status).toBeGreaterThanOrEqual(400)
+      expect(refused.status).toBe(401)
+      expect(lines).toContainEqual(["Info", ["Better Auth reported a diagnostic"]])
+      expect(lines).toContainEqual(["Warn", ["Better Auth reported a diagnostic"]])
+      const logged = yield* Effect.orDie(encodeBody(lines))
+      expect(logged).not.toContain(email)
+      expect(logged).not.toContain(password)
+    }).pipe(Effect.withLogger(logger))
   })
 )

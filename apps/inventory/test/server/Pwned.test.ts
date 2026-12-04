@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -32,6 +33,7 @@ const authWith = (pwnedPasswordCheck: boolean) =>
       mayCreateAccount: O.none(),
       passwordToVerify: O.none(),
       backgroundTasks: O.none(),
+      logContext: Context.empty(),
       database: memoryAdapter({
         user: [],
         session: [],

@@ -638,6 +638,8 @@ const unkind: {
           `rename it to ${stemOf(file)}.${to}.${extension}`
         ),
       WrongLayer: ({ ending, heldBy }) => {
+        if (layer === "host" && ending === "main")
+          return refused("ends .main.ts outside the host's CLI entry", "keep the process entry at src/bin.main.ts")
         const ofContext = A.filter(heldBy, (holder) => A.contains(inContext, holder))
         return refused(
           `ends .${ending}.${extension}, a kind ${layerWords(layer)} does not hold`,

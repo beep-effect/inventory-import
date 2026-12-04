@@ -1,0 +1,377 @@
+/**
+ * The adapter's walk: one node of a row's schema, on its decoded side, to the port's `PropertyType`, or the fields
+ * refused with their paths.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as Match from "effect/Match"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
+import * as Str from "effect/String"
+
+import { CalendarDay } from "@beep/schema/LocalDate"
+
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import { SharedValueKind } from "../core/DataType/DataType.values.ts"
+import { StructFieldApiName, ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
+import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
+import type { Presence, PropertyType } from "../core/Property/Property.model.ts"
+import { ArrayType, StructFieldType, StructType } from "../core/Property/Property.model.ts"
+import { DateValue, Day } from "../core/Value/Value.model.ts"
+import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
+import type { UntypedReason } from "./UntypedField.schema.ts"
+import { UntypedField } from "./UntypedField.schema.ts"
+import type { ValueType, ValueTypes } from "./ValueType.ts"
+
+/**
+ * What the adapter derives for one field before it is named: the port's data type, the value type that named it,
+ * that value type's format, whether a row may lack it, and a string literal union's values.
+ *
+ * @category models
+ */
+export interface Classified {
+  readonly dataType: PropertyType
+  readonly valueType: O.Option<ValueTypeApiName>
+  readonly format: O.Option<ValueFormat>
+  readonly presence: Presence
+  readonly options: O.Option<A.NonEmptyReadonlyArray<string>>
+}
+
+type Classify = Result.Result<Classified, A.NonEmptyReadonlyArray<UntypedField>>
+
+const isScalar = S.is(SharedValueKind)
+
+const plain = (dataType: PropertyType): Classified => ({
+  dataType,
+  valueType: O.none(),
+  format: O.none(),
+  presence: "Required",
+  options: O.none()
+})
+const scalar = (tag: SharedValueKind): Classified => plain(scalarPropertyType(tag))
+const withOptions = (options: A.NonEmptyReadonlyArray<string>): Classified => ({
+  ...scalar("String"),
+  options: O.some(options)
+})
+const nullable = (classified: Classified): Classified => ({ ...classified, presence: "Nullable" })
+const refused = (
+  path: ReadonlyArray<string>,
+  reason: UntypedReason
+): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> => Result.fail(A.of(UntypedField.make({ path, reason })))
+const refuse = (path: ReadonlyArray<string>, reason: UntypedReason): Classify => refused(path, reason)
+
+/** The identifiers that mean a calendar day: the repository's `CalendarDay`, and the port's `Day` and `DateValue`. */
+const dayIdentifiers: ReadonlyArray<string> = A.filter(
+  [
+    SchemaAST.resolveIdentifier(CalendarDay.ast),
+    SchemaAST.resolveIdentifier(Day.ast),
+    SchemaAST.resolveIdentifier(DateValue.ast)
+  ],
+  P.isString
+)
+
+/**
+ * The data types a value type may declare for a field whose structure gives the key: an `Int` may be named a
+ * `Byte`, a string a `Date`, never the other way round.
+ */
+const fits: { readonly [T in PropertyTypeKind]: ReadonlyArray<PropertyTypeKind> } = {
+  Boolean: ["Boolean"],
+  Byte: ["Byte"],
+  Short: ["Short"],
+  Integer: ["Byte", "Short", "Integer", "Float", "Double"],
+  Long: ["Long"],
+  Float: ["Float"],
+  Double: ["Float", "Double"],
+  Decimal: ["Decimal"],
+  String: ["String", "Date"],
+  Date: ["Date"],
+  Timestamp: ["Timestamp"],
+  Array: ["Array"],
+  Struct: ["Struct"]
+}
+
+const hasCheck = (checks: ReadonlyArray<SchemaAST.Check<never>>, id: string): boolean =>
+  A.some(
+    checks,
+    (check) =>
+      check.annotations?.representation?.id === id || (check._tag === "FilterGroup" && hasCheck(check.checks, id))
+  )
+
+/** Reads `annotations.representation.id` on the node itself (not through `resolveAt`, which reads the last check). */
+const representationId = (ast: SchemaAST.AST): O.Option<string> =>
+  pipe(
+    O.fromNullishOr(ast.annotations?.["representation"]),
+    O.flatMap((representation) =>
+      P.hasProperty(representation, "id") && P.isString(representation.id) ? O.some(representation.id) : O.none()
+    )
+  )
+
+const stringLiterals = (asts: ReadonlyArray<SchemaAST.AST>): O.Option<A.NonEmptyReadonlyArray<string>> => {
+  const literals = A.flatMap(asts, (ast) => (SchemaAST.isLiteral(ast) && P.isString(ast.literal) ? [ast.literal] : []))
+  return A.isReadonlyArrayNonEmpty(literals) && literals.length === asts.length ? O.some(literals) : O.none()
+}
+
+const isNullish = (ast: SchemaAST.AST): boolean => SchemaAST.isNull(ast) || SchemaAST.isUndefined(ast)
+
+const decodeIdentity = S.decodeOption(ValueTypeApiName)
+const decodeFieldName = S.decodeOption(StructFieldApiName)
+const samePath = A.makeEquivalence(Str.Equivalence)
+
+// The refusals a value type is meant to settle, at the node it names: a declaration the adapter does not know (a
+// scalar or a struct value type says what it is), and a union of shapes (a struct value type, such as a tagged union
+// of classes). A recursive tree, a tuple, an index signature, a field of no table type, or a refusal below the node
+// stays refused whatever the identifier says.
+const settles = (refused: A.NonEmptyReadonlyArray<UntypedField>, path: ReadonlyArray<string>, declared: PropertyTypeKind) => {
+  const [first, ...more] = refused
+  return (
+    A.isReadonlyArrayEmpty(more) &&
+    samePath(first.path, path) &&
+    (first.reason._tag === "UnknownDeclaration"
+      ? isScalar(declared) || declared === "Struct"
+      : first.reason._tag === "MixedUnion" && declared === "Struct")
+  )
+}
+
+/**
+ * A field matched to a known value type by its identifier. When its structure gives a data type, the value type
+ * must fit it (`fits`), or the field is refused: an `Int` that carries the identifier "Sku" cannot take over the SKU
+ * column. When the structure says nothing (an `S.declare`d cost, a union of classes), the value type says it; any
+ * other refusal stands (`settles`).
+ */
+const agree = (
+  type: ValueType<unknown, PropertyTypeKind>,
+  identity: ValueTypeApiName,
+  found: Classify,
+  path: ReadonlyArray<string>
+): Classify => {
+  const named = (classified: Classified): Classified => ({
+    ...classified,
+    valueType: O.some(identity),
+    format: type.format
+  })
+  const declared = type.dataType
+  return Result.match(found, {
+    onFailure: (refused) =>
+      !settles(refused, path, declared)
+        ? Result.fail(refused)
+        : isScalar(declared)
+          ? Result.succeed(named(scalar(declared)))
+          : Result.succeed(named(plain(StructType.make({ fields: [] })))),
+    onSuccess: (classified) =>
+      !A.contains(fits[classified.dataType.type], declared)
+        ? refuse(path, { _tag: "ValueTypeDisagrees", identity, declared, found: classified.dataType.type })
+        : isScalar(declared)
+          ? Result.succeed(named({ ...classified, dataType: scalarPropertyType(declared) }))
+          : Result.succeed(named(classified))
+  })
+}
+
+/**
+ * Gives the decoded side of one node the port's data type, or refuses it with its path. The mapping:
+ *
+ * | Decoded AST node (after `SchemaAST.toType`) | Data type |
+ * | --- | --- |
+ * | any node whose `identifier` names a known value type | that value type's tag, if it fits the structure |
+ * | `String` whose identifier is `CalendarDay`'s, `Day`'s or `DateValue`'s | `Date` |
+ * | `String`, `TemplateLiteral` | `String` |
+ * | `Literal` string, `Union` of string `Literal`s, all-string `Enum` | `String`, `options` the literals |
+ * | `Number` with the `isInt` check | `Integer` (a safe integer, P2) |
+ * | `Number` | `Double` |
+ * | `BigInt` | `Long` |
+ * | `Boolean` | `Boolean` |
+ * | `Declaration` `effect/schema/DateTimeUtc` | `Timestamp` |
+ * | `Declaration` `effect/schema/BigDecimal` | `Decimal` |
+ * | `Declaration` `effect/schema/Option` of X | X, `Nullable` |
+ * | `Union` of X with `Null` or `Undefined` | X, `Nullable` |
+ * | `Arrays` with only a rest element, or `NonEmptyArray`'s head-and-same-rest | `Array` of the element |
+ * | `Objects` with no index signature | `Struct`, each field with its presence |
+ * | a `?:` key (`SchemaAST.isOptional`) | its value's type, `Optional` |
+ *
+ * Refused: an unknown `Declaration` (`UnknownDeclaration`); a union of anything else (`MixedUnion`, or
+ * `NonStringLiterals` when every member is a literal); any other `Arrays` (`Tuple`); an index signature; `Suspend`
+ * (`Recursive`); `Never`, `Unknown`, `Any`, `Void`, `Null`, `Undefined`, symbols, `object` (`NoTableType`). A struct
+ * reports every field it refused. `Byte`, `Short` and `Float` are never inferred: only a value type says them.
+ *
+ * @category projections
+ */
+export const classify: {
+  (valueTypes: ValueTypes, path: ReadonlyArray<string>): (ast: SchemaAST.AST) => Classify
+  (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify
+} = dual(3, (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify => {
+  const decoded = SchemaAST.toType(ast)
+  const found = structural(decoded, valueTypes, path)
+  return pipe(
+    O.fromNullishOr(SchemaAST.resolveIdentifier(decoded)),
+    O.flatMap(decodeIdentity),
+    O.flatMap((identity) => O.map(HashMap.get(valueTypes.known, identity), (type) => ({ identity, type }))),
+    O.match({
+      onNone: () => found,
+      onSome: ({ identity, type }) => agree(type, identity, found, path)
+    })
+  )
+})
+
+const structField = (
+  name: string,
+  signature: SchemaAST.PropertySignature,
+  valueTypes: ValueTypes,
+  path: ReadonlyArray<string>
+): Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>> =>
+  O.match(decodeFieldName(name), {
+    onNone: () => refused(A.append(path, name), { _tag: "NotAName", name }),
+    onSome: (apiName) =>
+      Result.map(classify(signature.type, valueTypes, A.append(path, name)), (inner) =>
+        StructFieldType.make({
+          apiName,
+          dataType: inner.dataType,
+          valueTypeApiName: inner.valueType,
+          presence: SchemaAST.isOptional(signature.type) ? "Optional" : inner.presence
+        })
+      )
+  })
+
+/**
+ * A field keyed by a symbol: no column can be named by it, so it is refused, its path read from the symbol.
+ *
+ * @category projections
+ */
+export const symbolKey: {
+  (path: ReadonlyArray<string>): (key: symbol) => Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
+  (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
+} = dual(
+  2,
+  (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> =>
+    refused(A.append(path, String(key)), { _tag: "SymbolKey", description: O.fromUndefinedOr(key.description) })
+)
+
+// A value inside a value that may be absent, or an element of a list, must itself be present: a cell cannot tell two
+// absences apart, and a list's empty slot has no column.
+const absentInside = (path: ReadonlyArray<string>) => (classified: Classified): Classify =>
+  classified.presence === "Required" ? Result.succeed(nullable(classified)) : refuse(path, { _tag: "NestedAbsence" })
+
+const noTableType = (path: ReadonlyArray<string>) => (node: SchemaAST.AST) =>
+  refuse(path, { _tag: "NoTableType", astTag: node._tag })
+
+const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify =>
+  pipe(
+    Match.value(ast),
+    Match.tagsExhaustive({
+      String: (node) => {
+        const identifier = SchemaAST.resolveIdentifier(node)
+        return Result.succeed(
+          scalar(identifier !== undefined && A.contains(dayIdentifiers, identifier) ? "Date" : "String")
+        )
+      },
+      TemplateLiteral: () => Result.succeed(scalar("String")),
+      Number: (node) =>
+        Result.succeed(
+          scalar(
+            hasCheck(
+              O.getOrElse(O.fromUndefinedOr(node.checks), (): ReadonlyArray<SchemaAST.Check<never>> => []),
+              "effect/schema/isInt"
+            )
+              ? "Integer"
+              : "Double"
+          )
+        ),
+      BigInt: () => Result.succeed(scalar("Long")),
+      Boolean: () => Result.succeed(scalar("Boolean")),
+      Literal: (node) =>
+        P.isString(node.literal) ? Result.succeed(withOptions([node.literal])) : refuse(path, { _tag: "NonStringLiterals" }),
+      Enum: (node) => {
+        const values = A.filter(
+          A.map(node.enums, ([, value]) => value),
+          P.isString
+        )
+        return A.isReadonlyArrayNonEmpty(values) && values.length === node.enums.length
+          ? Result.succeed(withOptions(values))
+          : refuse(path, { _tag: "NonStringLiterals" })
+      },
+      Declaration: (node) =>
+        pipe(
+          representationId(node),
+          O.flatMap((id): O.Option<Classify> =>
+            id === "effect/schema/DateTimeUtc"
+              ? O.some(Result.succeed(scalar("Timestamp")))
+              : id === "effect/schema/BigDecimal"
+                ? O.some(Result.succeed(scalar("Decimal")))
+                : id === "effect/schema/Option"
+                  ? O.map(A.head(node.typeParameters), (inner) =>
+                      Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
+                    )
+                  : O.none()
+          ),
+          O.getOrElse(() =>
+            refuse(path, { _tag: "UnknownDeclaration", identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node)) })
+          )
+        ),
+      Union: (node) => {
+        const present = A.filter(node.types, (member) => !isNullish(member))
+        const lift = (classified: Classified): Classify =>
+          present.length < node.types.length ? absentInside(path)(classified) : Result.succeed(classified)
+        return pipe(
+          stringLiterals(present),
+          O.map((options): Classify => lift(withOptions(options))),
+          O.orElse(() =>
+            present.length === 1
+              ? O.map(A.head(present), (only) => Result.flatMap(classify(only, valueTypes, path), lift))
+              : O.none()
+          ),
+          O.getOrElse(() =>
+            A.every(present, SchemaAST.isLiteral)
+              ? refuse(path, { _tag: "NonStringLiterals" })
+              : refuse(path, { _tag: "MixedUnion", members: present.length })
+          )
+        )
+      },
+      Arrays: (node) => {
+        const [element, ...more] = node.rest
+        const onlyRest = node.elements.length === 0
+        const nonEmpty = node.elements.length === 1 && node.elements[0] === element
+        const elementPath = A.append(path, "[]")
+        return element !== undefined && more.length === 0 && (onlyRest || nonEmpty)
+          ? Result.flatMap(classify(element, valueTypes, elementPath), (inner) =>
+              inner.presence === "Required"
+                ? Result.succeed(
+                    plain(ArrayType.make({ elementType: inner.dataType, elementValueTypeApiName: inner.valueType }))
+                  )
+                : refuse(elementPath, { _tag: "AbsentElement" })
+            )
+          : refuse(path, { _tag: "Tuple" })
+      },
+      Objects: (node) => {
+        if (A.isReadonlyArrayNonEmpty(node.indexSignatures)) {
+          return refuse(path, { _tag: "IndexSignature" })
+        }
+        const results = A.flatMap(
+          node.propertySignatures,
+          (signature): Array<Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>>> =>
+          P.isString(signature.name)
+            ? [structField(signature.name, signature, valueTypes, path)]
+            : P.isSymbol(signature.name)
+              ? [symbolKey(signature.name, path)]
+              : []
+        )
+        const refused = A.flatten(A.getFailures(results))
+        return A.isReadonlyArrayNonEmpty(refused)
+          ? Result.fail(refused)
+          : Result.succeed(plain(StructType.make({ fields: A.getSuccesses(results) })))
+      },
+      Suspend: () => refuse(path, { _tag: "Recursive" }),
+      Null: noTableType(path),
+      Undefined: noTableType(path),
+      Void: noTableType(path),
+      Never: noTableType(path),
+      Unknown: noTableType(path),
+      Any: noTableType(path),
+      Symbol: noTableType(path),
+      UniqueSymbol: noTableType(path),
+      ObjectKeyword: noTableType(path)
+    })
+  )

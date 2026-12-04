@@ -1,3 +1,4 @@
+import * as Context from "effect/Context"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Struct from "effect/Struct"
@@ -30,7 +31,8 @@ export const trialOptions = ({
       (email) => Redacted.value(email) === "editor@example.test" || Redacted.value(email) === "rollback@example.test"
     ),
     passwordToVerify: O.none(),
-    backgroundTasks: O.none()
+    backgroundTasks: O.none(),
+    logContext: Context.empty()
   })
   const plugin = scim(directory)
   // The pin types the three optional managed-connection tables as possibly undefined.

@@ -7,11 +7,11 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import { $I } from "../../internal/identity.ts"
+import { DraftDelta } from "./DraftDelta.value.ts"
 import { Picture } from "./Picture.value.ts"
 import { RevisionByRow } from "./RevisionByRow.value.ts"
 import { Said } from "./Said.value.ts"
@@ -30,7 +30,7 @@ export const Intent = S.TaggedUnion({
    * what `over` names only; say how it went with `SaveAnswered`, `SaveFailed`, `SaveSignedOut` or `SaveRefused`, and
    * this id.
    */
-  Send: { id: S.Int, delta: DecisionDelta, madeOn: RevisionByRow, over: SeveralRows },
+  Send: { id: S.Int, delta: DraftDelta, madeOn: RevisionByRow, over: SeveralRows },
   /** Tell the person. */
   Say: { what: Said },
   /** Ask the server for the import again. */
@@ -44,7 +44,7 @@ export const Intent = S.TaggedUnion({
    * been sent. Sent once; say how it went with `ConfirmDone`, `ConfirmMoved`, `ConfirmStale` or `ConfirmFailed`, and
    * this id.
    */
-  Confirm: { id: S.Int, delta: DecisionDelta, madeOn: RevisionByRow, revision: S.Int }
+  Confirm: { id: S.Int, delta: DraftDelta, madeOn: RevisionByRow, revision: S.Int }
 }).pipe($I.annotate("Intent", { description: "Work a draft transition asks its caller to perform" }))
 export type Intent = typeof Intent.Type
 export declare namespace Intent {
@@ -68,7 +68,7 @@ export declare namespace Intent {
     export interface Encoded {
       readonly _tag: "Send"
       readonly id: number
-      readonly delta: DecisionDelta.Encoded
+      readonly delta: DraftDelta.Encoded
       readonly madeOn: MadeOn
       readonly over: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>
     }
@@ -181,7 +181,7 @@ export declare namespace Intent {
     export interface Encoded {
       readonly _tag: "Confirm"
       readonly id: number
-      readonly delta: DecisionDelta.Encoded
+      readonly delta: DraftDelta.Encoded
       readonly madeOn: MadeOn
       readonly revision: number
     }

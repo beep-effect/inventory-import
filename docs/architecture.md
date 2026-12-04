@@ -394,6 +394,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
+packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
@@ -514,6 +515,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
 | `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
+| `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
 | `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |
 
 The agent record keeps shared capture evidence under `evidence/` in its private R2 bucket.
@@ -521,7 +523,11 @@ The agent record keeps shared capture evidence under `evidence/` in its private 
 `AGENT_RECORD_REBUILD` credential. The command stages files in a private temporary directory and publishes the
 generation identifier to `witness/current` after all Parquet partitions have been written. A reader uses
 `witness/<generation>/<table>/date=*/*.parquet` for that generation. Concurrent rebuilds compare the previous
-generation before publishing. To rebuild a local capture directory, pass `--data <folder>` and read its
+generation before publishing. The same rebuild publishes repository-scoped Witness partitions under
+`witness/<generation>/reader/<hex repository>/<table>/`. The read routes check that the separate machine read
+credential still refers to an active writer enrollment for the requested repository. The local
+`bun run beep agents mcp --repository <owner/name>` command opens that generation in a private DuckDB snapshot.
+Each tool call checks the enrollment and generation again. To rebuild a local capture directory, pass `--data <folder>` and read its
 `tables/<table>/date=*/*.parquet` files.
 
 `bun run beep agents erase` uses `AGENT_RECORD_ERASE` to edit evidence and the rebuild credential to publish the
@@ -572,7 +578,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | --- | --- | --- | --- |
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
 | domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `metrics` 1, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
-| host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `mcp`, `relations`, `singleton`, `table`, `toolkit` |
+| host | 3 | `adapter` 12, `host` 2, `http` 2, `test-layer` 2, `config` 1, `main` 1 (only `src/bin.main.ts`), `mcp` 1, `metrics` 1, `route` 1 | `cli`, `cron`, `relations`, `singleton`, `table`, `toolkit` |
 | web | 2 | `screen` 15, `atoms` 8, `state` 4, `form` 3, `runtime` 3, `data` 2, `rules` 2 | `browser`, `component`, `hook`, `main`, `value` |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
 | driver | 3 | `schema` 4, `service` 4, `errors` 3, `test-layer` 3, `config` 2, `hook` 1, `metrics` 1 | `rules` |

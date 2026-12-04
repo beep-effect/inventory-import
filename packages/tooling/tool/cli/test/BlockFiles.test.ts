@@ -88,6 +88,30 @@ describe("laws block-files", () => {
     })
   )
 
+  it.effect(
+    "holds only the canonical entry as a host's .main.ts file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const host = {
+        "packages/shop/host/package.json": json({ name: "@x/shop-host", beep: { layer: "host" } }),
+        "packages/shop/host/src/bin.main.ts": "export {}"
+      }
+      const accepted = yield* inTree(host, judged)
+      expect(accepted.failed).toBe(false)
+      const refused = yield* inTree(
+        {
+          ...host,
+          "packages/shop/host/src/internal/Other.main.ts": "export {}",
+          "packages/shop/host/src/nested/bin.main.ts": "export {}"
+        },
+        judged
+      )
+      expect(A.drop(printed(refused), 1)).toEqual([
+        "err:   packages/shop/host/src/internal/Other.main.ts ends .main.ts outside the host's CLI entry: keep the process entry at src/bin.main.ts",
+        "err:   packages/shop/host/src/nested/bin.main.ts ends .main.ts outside the host's CLI entry: keep the process entry at src/bin.main.ts"
+      ])
+    })
+  )
+
   // Each case below passed before the law held every kind of block to its file (Benjamin, 2026-11-26, "Hold all
   // kinds").
   it.effect(
@@ -942,7 +966,7 @@ describe("laws block-files", () => {
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/client/src/Filter.value.ts ends .value.ts, a kind the client does not hold: give it the ending of what it is: the registry holds .value.ts for a contract, a domain, a web, the review kit, an app, a library (Kinds.schema.ts)",
         "err:   packages/client/src/Items.hook.ts ends .hook.ts, a kind the client does not hold: give it the ending of what it is: the registry holds .hook.ts for a web, a driver, the review kit, an app, a library (Kinds.schema.ts)",
-        "err:   packages/review/src/Review.main.ts ends .main.ts, a kind the review kit does not hold: give it the ending of what it is: the registry holds .main.ts for a web, the ontology, a tool, an app (Kinds.schema.ts)",
+        "err:   packages/review/src/Review.main.ts ends .main.ts, a kind the review kit does not hold: give it the ending of what it is: the registry holds .main.ts for a web, the ontology, a tool, an app, a host (Kinds.schema.ts)",
         "err:   packages/shop/domain/src/Basket/BasketTable.component.tsx ends .component.tsx, a kind a domain does not hold: move it to the web package of its context, or give it the ending of what it is"
       ])
     })

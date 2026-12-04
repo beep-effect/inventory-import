@@ -6,15 +6,18 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
-import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import { count as countRows, desc, eq } from "drizzle-orm"
+
+import { Drizzle } from "@beep/d1/Drizzle"
 import * as English from "@beep/locale/English"
 
 import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
@@ -25,7 +28,9 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { activity } from "./Activity.table.ts"
 import { $I } from "./internal/identity.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { readRefused } from "./internal/storage.ts"
 
 /** A historical literal line or a recorded fact, with its original actor and time. */
@@ -63,26 +68,35 @@ class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique sym
 ) {}
 
 /**
- * `AuditTrailStore` over the `activity` table. Every query names the organization, so none can forget its tenant.
+ * `AuditTrailStore` over the `activity` table, read through Drizzle. Every query names the organization, so none can
+ * forget its tenant.
  *
  * @category layers
  */
-export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.SqlClient> = Layer.effect(
+export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1Client> = Layer.effect(
   AuditTrailStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
+    // Every column of the line, newest first, the newest 500.
     const findRecent = SqlSchema.findAll({
       Request: OrganizationId,
       Result: S.Unknown,
       execute: (organizationId) =>
-        sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt, fact FROM activity
-          WHERE organizationId = ${organizationId} ORDER BY createdAt DESC LIMIT 500`
+        query((db) =>
+          db
+            .select()
+            .from(activity)
+            .where(eq(activity.organizationId, organizationId))
+            .orderBy(desc(activity.createdAt))
+            .limit(500)
+        )
     })
     const decodeActivity = S.decodeUnknownEffect(S.Array(StoredActivity))
     const countOf = SqlSchema.findOne({
       Request: OrganizationId,
       Result: ActivityCount,
-      execute: (organizationId) => sql`SELECT COUNT(*) AS n FROM activity WHERE organizationId = ${organizationId}`
+      execute: (organizationId) =>
+        query((db) => db.select({ n: countRows() }).from(activity).where(eq(activity.organizationId, organizationId)))
     })
 
     const recent: AuditTrailStoreShape["recent"] = Effect.fn("Activities.recent")(function* (
@@ -123,4 +137,4 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
     })
     return AuditTrailStore.of({ recent, count })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))

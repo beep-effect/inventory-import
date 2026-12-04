@@ -49,9 +49,9 @@ const standIn = (input: {
 }) => {
   const kept = (said: string) => Ref.update(input.writes, A.append(said))
   const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
-  const passingPushHead: CiGitHubShape["passingPushHead"] = O.getOrElse(
-    O.fromUndefinedOr(input.given.passingPushHead),
-    () => unexpected("passingPushHead")
+  const passingPushHeads: CiGitHubShape["passingPushHeads"] = O.getOrElse(
+    O.fromUndefinedOr(input.given.passingPushHeads),
+    () => unexpected("passingPushHeads")
   )
   const comments: CiGitHubShape["comments"] = O.getOrElse(O.fromUndefinedOr(input.given.comments), () =>
     unexpected("comments")
@@ -67,7 +67,7 @@ const standIn = (input: {
     kept(`open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`)
   return Layer.succeed(
     CiGitHub,
-    CiGitHub.of({ passingPushHead, comments, editComment, addComment, openWithLabel, openIssue })
+    CiGitHub.of({ passingPushHeads, comments, editComment, addComment, openWithLabel, openIssue })
   )
 }
 
@@ -206,7 +206,9 @@ const ledgerHistory = Effect.fn("CiTest.ledgerHistory")(function* (): Effect.fn.
 })
 
 /** A GitHub whose last passing push of the branch is this commit, or none. */
-const passing = (sha: O.Option<string>): Partial<CiGitHubShape> => ({ passingPushHead: () => Effect.succeed(sha) })
+const passing = (sha: O.Option<string>): Partial<CiGitHubShape> => ({
+  passingPushHeads: () => sha.pipe(O.toArray, Effect.succeed)
+})
 
 const noRunner =
   "No candidate holds the ledgers: the law takes its own base (the merge base with main; on main, HEAD^1)"
@@ -230,6 +232,36 @@ layer(TestConsole.layer)("ci ledger-base", (it) => {
             output: `ledger_base=${c1}\n`,
             ended: "ok"
           })
+        })
+      ),
+    60_000
+  )
+
+  it.effect(
+    "uses an earlier green push when the checked commit and a newer push already passed",
+    () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const { c1, c2 } = yield* ledgerHistory()
+          const newer = yield* git("rev-parse", "HEAD")
+          yield* git("checkout", "--detach", c2)
+          const ran = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: "" },
+            github: { passingPushHeads: () => Effect.succeed([newer, c2, c1]) }
+          })
+          expect(ran).toMatchObject({
+            out: [`The bans' ledgers are compared with ${c1}`],
+            output: `ledger_base=${c1}\n`,
+            ended: "ok"
+          })
+          const noEarlierRun = yield* step({
+            args: ["ledger-base"],
+            vars: { GITHUB_REF_NAME: "main", BEFORE: "" },
+            github: { passingPushHeads: () => Effect.succeed([newer, c2]) }
+          })
+          expect(noEarlierRun).toMatchObject({ out: [noRunner], output: "", ended: "ok" })
         })
       ),
     60_000
@@ -343,7 +375,7 @@ layer(TestConsole.layer)("ci ledger-base", (it) => {
             args: ["ledger-base"],
             vars: { GITHUB_REF_NAME: "main", BEFORE: c2 },
             github: {
-              passingPushHead: () => Effect.fail(RepoError.make({ path: "gh", message: "gh exited 1: HTTP 503" }))
+              passingPushHeads: () => Effect.fail(RepoError.make({ path: "gh", message: "gh exited 1: HTTP 503" }))
             }
           })
           expect(ran).toMatchObject({
@@ -484,7 +516,7 @@ layer(TestConsole.layer)("ci staging-turn and ci release-head", (it) => {
           const refused = yield* step({
             args: ["staging-turn", middle],
             github: {
-              passingPushHead: () => Effect.fail(RepoError.make({ path: "gh", message: "gh exited 1: HTTP 503" }))
+              passingPushHeads: () => Effect.fail(RepoError.make({ path: "gh", message: "gh exited 1: HTTP 503" }))
             }
           })
           yield* git("remote", "set-url", "origin", ".git/nowhere.git")
@@ -810,6 +842,29 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
           ended: "GITHUB_REPOSITORY is not set: this step reads it from GitHub Actions' runner",
           writes: []
         })
+      })
+    )
+  )
+})
+
+layer(TestConsole.layer)("ci mask-deploy-emails", (it) => {
+  it.effect("registers each address before output, and stays silent off the Actions runner", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const vars = {
+          PREVIEW_ACCESS: "one@example.test, two@example.test",
+          SIGN_UP: "two@example.test, three@example.test"
+        }
+        const args = ["mask-deploy-emails"]
+        const runner = yield* step({ args, vars: { ...vars, GITHUB_ACTIONS: "true" } })
+        const workstation = yield* step({ args, vars })
+        expect(runner).toMatchObject({
+          out: ["::add-mask::one@example.test", "::add-mask::two@example.test", "::add-mask::three@example.test"],
+          err: [],
+          ended: "ok"
+        })
+        expect(workstation).toMatchObject({ out: [], err: [], ended: "ok" })
       })
     )
   )

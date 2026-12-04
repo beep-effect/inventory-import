@@ -74,16 +74,16 @@ export declare namespace SweepStepFailed {
  * fails the same way on every attempt: the store names it as a defect, and it stays one, as does every other defect.
  */
 const d1Failed = (step: string) => (refused: StorageUnavailable) =>
-  Effect.logWarning("Confirm plan sweep step failed in D1; the step tries again", {
-    step,
-    during: refused.during
-  }).pipe(
+  Effect.logWarning("Confirm plan sweep step failed in D1; the step tries again").pipe(
+    Effect.annotateLogs({ "app.step": step, "app.storage.during": refused.during }),
     Effect.andThen(Effect.fail(SweepStepFailed.make({ step, failure: `D1 failed in SQL on a ${refused.during}` })))
   )
 
 /** Said when one candidate is left for a later run, with the step and why. */
-const deferred = (left: { readonly step: string; readonly why: string }) =>
-  Effect.logWarning("Confirm plan sweep will retry on a later run", left)
+const deferred = ({ step, tag }: { readonly step: string; readonly tag: string }) =>
+  Effect.logWarning("Confirm plan sweep will retry on a later run").pipe(
+    Effect.annotateLogs({ "app.step": step, "error.type": tag })
+  )
 
 /** Build the sweep body from the stores and catalog model hosted by the Worker. */
 export const makeConfirmPlanSweep = Effect.gen(function* () {
@@ -103,7 +103,9 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
     ).pipe(Effect.flatMap(S.decodeUnknownEffect(ExpiryCutoff)), Effect.option)
     // A step's result is read back from what the run recorded, which a deploy since may no longer read: the run stops,
     // and the next hour's run starts afresh.
-    if (O.isNone(cutoff)) return yield* Effect.logWarning(stoppedUnread, { step: "expiry cutoff" })
+    if (O.isNone(cutoff)) {
+      return yield* Effect.logWarning(stoppedUnread).pipe(Effect.annotateLogs("app.step", "expiry cutoff"))
+    }
     const before = cutoff.value
     let after = O.none<ExpiringConfirmPlan>()
     for (let index = 0; ; index += 1) {
@@ -124,8 +126,10 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
         Effect.flatMap(S.decodeUnknownEffect(ExpiryCandidates)),
         Effect.asSome,
         Effect.catchTags({
-          SchemaError: () => Effect.logWarning(stoppedUnread, { step }).pipe(Effect.as(O.none())),
-          SweepStepFailed: () => Effect.logWarning(stoppedD1, { step }).pipe(Effect.as(O.none()))
+          SchemaError: () =>
+            Effect.logWarning(stoppedUnread).pipe(Effect.annotateLogs("app.step", step), Effect.as(O.none())),
+          SweepStepFailed: () =>
+            Effect.logWarning(stoppedD1).pipe(Effect.annotateLogs("app.step", step), Effect.as(O.none()))
         })
       )
       if (O.isNone(read)) return
@@ -147,9 +151,9 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
             { retries: { limit: 4, delay: "30 seconds", backoff: "exponential" } }
           ).pipe(
             Effect.catchTags({
-              ImportNotFound: (refused) => deferred({ step, why: refused.message }),
-              NotPermitted: (refused) => deferred({ step, why: refused.message }),
-              SweepStepFailed: (failed) => deferred({ step, why: failed.failure })
+              ImportNotFound: () => deferred({ step, tag: "ImportNotFound" }),
+              NotPermitted: () => deferred({ step, tag: "NotPermitted" }),
+              SweepStepFailed: () => deferred({ step, tag: "SweepStepFailed" })
             })
           )
         },

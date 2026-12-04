@@ -10,10 +10,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
+import { DraftDelta } from "./values/DraftDelta.value.ts"
 import type { Sides } from "./values/Side.value.ts"
 import type { RowChanges, RowDecision } from "./values/State.value.ts"
 import { State } from "./values/State.value.ts"
@@ -40,7 +40,7 @@ export const heldDecisions = (draft: State): SavedDecisions =>
 export const known = (draft: State): SavedDecisions => over(heldDecisions(draft), landedRows(draft))
 
 /** A draft with nothing to do about it. */
-export const only = (draft: State): Stepped => Stepped.make({ state: draft }, { disableChecks: true })
+export const only = (draft: State): Stepped => Stepped.make({ state: draft })
 
 /**
  * Runs a second transition on the first transition's draft and keeps both sets of intents in order.
@@ -85,7 +85,7 @@ export const thenStep: {
   (next: (draft: State) => Stepped): (first: Stepped) => Stepped
 } = dual(2, (first: Stepped, next: (draft: State) => Stepped): Stepped => {
   const second = next(first.state)
-  return Stepped.make({ state: second.state, intents: [...first.intents, ...second.intents] }, { disableChecks: true })
+  return Stepped.make({ state: second.state, intents: [...first.intents, ...second.intents] })
 })
 
 // -- Decisions -------------------------------------------------------------------------------------------------------
@@ -144,10 +144,9 @@ export const over: {
   )
 )
 
-/** The changes as the server takes them: the rows to save and the rows whose decision was taken back. */
-export const deltaOf = (changes: RowChanges): DecisionDelta =>
-  // The screen's own rows, as they are: their keys are checked as the save is encoded, as before.
-  DecisionDelta.make({ set: R.getSomes(changes), clear: R.keys(R.filter(changes, O.isNone)) }, { disableChecks: true })
+/** Splits pending changes into decisions to save and decisions to take back. */
+export const deltaOf = (changes: RowChanges): DraftDelta =>
+  DraftDelta.make({ set: R.getSomes(changes), clear: R.keys(R.filter(changes, O.isNone)) })
 
 /**
  * What an action changed, from the decisions the screen showed before it and after it: the rows whose decision is

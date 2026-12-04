@@ -46,7 +46,7 @@ import { invalidate } from "@inventory/client/Api.runtime"
 import { ChunkNotLoaded, prefetchChunk } from "@inventory/client/Chunk.browser"
 import { FileMoved } from "@inventory/client/File.browser"
 import { request } from "@inventory/client/Http.browser"
-import { beforeOwnSwitch, keptOfMember, memberKey, ofMember } from "@inventory/client/Member.atoms"
+import { beforeOwnSwitch, memberKey, ofMember } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { failureOf, isTransient, sayError } from "@inventory/client/SayError.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -65,12 +65,12 @@ import { OpenWorkbook } from "../Import/values/OpenWorkbook.value.ts"
 import { reader } from "../Reading/Reader.browser.ts"
 import { ReadMessage } from "../Reading/Reader.rules.ts"
 import { ReadRequest } from "../Reading/values/ReadRequest.value.ts"
-import { ReaderCause } from "../Reading/values/ReaderCause.value.ts"
 import { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
 import { StagedRows } from "../Reading/values/StagedRows.value.ts"
 import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
 import { $I } from "../internal/identity.ts"
 import * as UploadState from "./Upload.state.ts"
+import { uploadState } from "./UploadProgress.atoms.ts"
 import { rowsOf } from "./values/RowEstimate.value.ts"
 import { UploadEnd } from "./values/UploadEnd.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
@@ -139,12 +139,6 @@ const inFlight = 3
 /** A request that failed on the network or with a server error is tried three more times, waiting longer each time. */
 const retrying = <A, E>(effect: Effect.Effect<A, E>) =>
   effect.pipe(Effect.retry({ schedule: Schedule.exponential("400 millis"), times: 3, while: isTransient }))
-
-/**
- * Where the upload of this tab stands: kept for the page, as the upload carries on across pages. What the last one said
- * (a file that could not be read, a save that failed) is that member's: in another organization nothing is said of it.
- */
-export const uploadState = keptOfMember((): UploadState.State => UploadState.initial)
 
 /** Publish the new state before carrying out its intents in order. */
 const send: {
@@ -241,7 +235,7 @@ const program: {
           FileProblem | LeftBehind | Refused<"beginUpload">
         > {
           // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
-          const read = yield* S.decodeEffect(StagedHead, { disableChecks: true })(message.head).pipe(
+          const read = yield* S.decodeEffect(StagedHead)(message.head).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's head did not decode" }))
             )
@@ -252,22 +246,22 @@ const program: {
             )
           )
           const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
+          const uploadHead = yield* UploadHead.makeEffect(read).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue))
+          )
           // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
           // begin can be retried like every other step.
           const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
-          const { id } = yield* (
-            client.imports
-              // Its bound on notes is checked as the begin is encoded, as before.
-              .beginUpload({
-                payload: {
-                  key,
-                  head: UploadHead.make(read, { disableChecks: true }),
-                  rowCount: rows,
-                  chunkCount: message.chunkSizes.length
-                }
-              })
-              .pipe(mine, staged)
-          )
+          const { id } = yield* client.imports
+            .beginUpload({
+              payload: {
+                key,
+                head: uploadHead,
+                rowCount: rows,
+                chunkCount: message.chunkSizes.length
+              }
+            })
+            .pipe(mine, staged)
           registry.update(
             uploadRunning,
             O.map((now) => ({ ...now, uploadId: O.some(id) }))
@@ -286,17 +280,17 @@ const program: {
               Effect.die(Invariant.make({ message: "The file reader's rows did not decode" }))
             )
           )
+          const payload = yield* UploadChunk.makeEffect({ seq: message.seq, rows: decoded }).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue))
+          )
           chunks[message.seq] = decoded
           const { id, sizes } = yield* Deferred.await(begun)
-          yield* (
-            client.imports
-              // Its bounds are checked as the chunk is encoded, as before.
-              .putChunk({
-                params: { id },
-                payload: UploadChunk.make({ seq: message.seq, rows: decoded }, { disableChecks: true })
-              })
-              .pipe(mine, staged)
-          )
+          yield* client.imports
+            .putChunk({
+              params: { id },
+              payload
+            })
+            .pipe(mine, staged)
           acknowledged.push(message.seq)
           const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
           send(
@@ -326,15 +320,19 @@ const program: {
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's ChunkNotLoaded did not decode" }))
             ),
-            Effect.tap((unloaded) => Effect.logWarning("The reader's code did not load", Cause.fail(unloaded))),
+            Effect.tap(() =>
+              Effect.logWarning("The reader's code did not load").pipe(
+                Effect.annotateLogs("error.type", "ChunkNotLoaded")
+              )
+            ),
             Effect.flatMap(Effect.fail)
           ),
-        // The reader crashed: its whole cause, every reason with its stack, is this crash's one record.
-        Crashed: ({ cause, message }) =>
-          O.match(S.decodeOption(ReaderCause)(cause), {
-            onNone: () => Effect.logError("The file reader stopped"),
-            onSome: (crash) => Effect.logError("The file reader stopped", crash)
-          }).pipe(Effect.andThen(Effect.fail(ReadFailed.make({ message }))))
+        // The reader's cause can quote the file. Keep the failure type in the diagnostic.
+        Crashed: ({ message }) =>
+          Effect.logError("The file reader stopped").pipe(
+            Effect.annotateLogs("error.type", "ReadFailed"),
+            Effect.andThen(Effect.fail(ReadFailed.make({ message })))
+          )
       })
 
     yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
@@ -342,11 +340,10 @@ const program: {
     const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
     send(registry, UploadState.Message.cases.LastSent.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
-    // Each chunk was decoded as it came: the rows are not checked again.
-    const table = StagedTable.make(
-      { ...head, rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq])))) },
-      { disableChecks: true }
-    )
+    const table = StagedTable.make({
+      ...head,
+      rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq]))))
+    })
     return { view, table, workbook } satisfies Finished
   })
 )
@@ -367,7 +364,11 @@ const discard = (input: {
     })
   ).pipe(
     Effect.tapCause((cause) =>
-      Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logWarning("The upload could not be deleted", cause)
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.void
+        : Effect.logWarning("The upload could not be deleted").pipe(
+            Effect.annotateLogs("error.kind", Cause.hasDies(cause) ? "defect" : "failure")
+          )
     ),
     Effect.exit,
     Effect.map(Exit.isSuccess)
@@ -431,7 +432,7 @@ const start = (input: {
   send(registry, UploadState.Message.cases.Started.make({ fileName: file.name }))
   const startedAs = registry.get(memberKey)
   const fiber = fork((client) =>
-    program(ReadRequest.make({ file, sheet: input.sheet }, { disableChecks: true }), { registry, client, startedAs })
+    program(ReadRequest.make({ file, sheet: input.sheet }), { registry, client, startedAs })
   )
   /** This upload, while it is still the one under way. */
   const mine = () => O.filter(registry.get(uploadRunning), (now) => now.fiber === fiber)
@@ -500,7 +501,7 @@ const start = (input: {
             headers: browserZoneHeaders(false)
           }).pipe(
             // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
-            Effect.catch((cause) => Effect.logDebug("The upload could not be deleted on leaving the page", cause))
+            Effect.catch(() => Effect.logDebug("The upload could not be deleted on leaving the page"))
           )
         )
       }

@@ -186,29 +186,31 @@ The other clusters, and the 173 places in none, are in the census files' Cluster
 
 ## Acceptance
 
-- [ ] **The standards say it.** `docs/standards/schema-first.md` has SF-6's split and names `unions:check` as its
+- [x] **The standards say it.** `docs/standards/schema-first.md` has SF-6's split and names `unions:check` as its
       check. `docs/building.md` says a named literal domain is a `LiteralKit`. `docs/laws.md` and
       `docs/commands.md` name the law: `bun run beep docs check`.
-- [ ] **The laws refuse each case.** `packages/tooling/tool/cli/test/Unions.test.ts` covers hand comparisons against
+- [x] **The laws refuse each case.** `packages/tooling/tool/cli/test/Unions.test.ts` covers hand comparisons against
       declared discriminator values and unclosed unions of structs. It accepts closed tagged unions and scalar
       unions. `packages/tooling/tool/cli/test/Switch.test.ts` covers the separate `switch:check` law (#1004).
-- [ ] **The ledger is empty and deleted.** `bun run beep laws places unions` prints 0 places, and no
+- [x] **The ledger is empty and deleted.** `bun run beep laws places unions` prints 0 places, and no
       `ledgers/unions.json` exists.
-- [ ] **No census line is open.** `rg -cP '^\| \d+ \|.*\| open \|(?:[^|\\]|\\.)*\|\s*$' goals/schema-and-unions/census`
+- [x] **No census line is open.** `rg -cP '^\| \d+ \|.*\| open \|(?:[^|\\]|\\.)*\|\s*$' goals/schema-and-unions/census`
       prints nothing. This checks the state cell immediately before the reason.
-- [ ] **Each kept line has its reason**, and Benjamin has seen the list of kept lines.
-- [ ] **Each shared schema has its tests.** Each has a `TestSchema` test with `verifyGeneration`, and decoding and
+- [x] **Each kept line has its reason**, and Benjamin has seen the list of kept lines.
+- [x] **Each shared schema has its tests.** Each has a `TestSchema` test with `verifyGeneration`, and decoding and
       encoding cases. A codec that is not lossy has the round trip.
-- [ ] **Nothing stored changed.** `git diff main -- '**/migrations/**'` is empty. Each changed stored schema has a
+- [x] **Nothing stored changed.** `git diff main -- '**/migrations/**'` is empty. Each changed stored schema has a
       test that encodes to the bytes stored today.
-- [ ] **The locks are settled.** `git diff main -- '**/*.lock.json'` is empty, or Benjamin approved it in the one
+- [x] **The locks are settled.** `git diff main -- '**/*.lock.json'` is empty, or Benjamin approved it in the one
       round of step 9.
-- [ ] **The kit's places are offered.** Each line of [census/beep-effect.md](census/beep-effect.md) is in
+- [x] **The kit's places are offered.** Each line of [census/beep-effect.md](census/beep-effect.md) is in
       [package-quality-loop's list for beep-effect](../package-quality-loop/beep-effect.md).
-- [ ] **The agents and the hook know.** `.claude/agents/backend.md`, `frontend.md` and `domain.md` name the rules.
+- [x] **The agents and the hook know.** `.claude/agents/backend.md`, `frontend.md` and `domain.md` name the rules.
       `bun run beep hook shapes` names a new break of `unions:check` as a file is written.
-- [ ] **The full check passes**: `bun run check:full`.
-- [ ] **The walk.** In the headless browser, on a fresh database: the messy sample from Upload to Confirm, the
+- [x] **The full check passes.** The hosted full-tier workflow passed on `a79ca0c68` and
+      [Benjamin accepted that evidence](decisions/2026-12-04-accept-hosted-full-tier-evidence.md)
+      for `bun run check:full`. See the [run results](history/2026-12-03-step-11-close.md#full-check).
+- [x] **The walk.** In the headless browser, on a fresh database: the messy sample from Upload to Confirm, the
       result's counts against the stored items, a take-back, and the same file a second time. The five outcomes add
       up to the rows in the file. What was typed and read is in PLAN.md.
 - [ ] PLAN.md says what was done, what was checked and what was not.
