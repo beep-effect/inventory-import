@@ -192,16 +192,26 @@ second commit. The two merges were one push, bringing the streak to four.
 The [reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47322376200) passed, and
 GitHub returned `ad277c494c5c856b5d3190db1543c783dedf6efe` for `refs/heads/reference`.
 
+GitHub's rule suites for [#1055](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5566787230),
+[#1061](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5566808846),
+[#1058](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5566910343),
+[#1064](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5566963278) and
+[#1067](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5567396972) each recorded
+`pass` for the active required status checks, pull-request and deletion rules of ruleset `28105025`.
+
 GitHub advanced `main` through five consecutive first-parent commits in one push at 11:58:00 UTC. All five
 pull request timelines record removal from the queue for reason `merged` at that time.
 
-| Pull request | Merge commit | Passing merge-group CI |
-| --- | --- | --- |
-| [#1060](https://github.com/beep-effect/inventory-import/pull/1060) | `dc2eaf8c0d0b82479d0e10bc0227f819bb01f771` | [47328520492](https://github.com/beep-effect/inventory-import/actions/runs/47328520492) |
-| [#1059](https://github.com/beep-effect/inventory-import/pull/1059) | `5be62356edb17b00c457d9340487a90c71b21b10` | [47328522382](https://github.com/beep-effect/inventory-import/actions/runs/47328522382) |
-| [#1050](https://github.com/beep-effect/inventory-import/pull/1050) | `0fbfb35c9d8cce5a5617e1bb9ff40d7c94455e72` | [47328525452](https://github.com/beep-effect/inventory-import/actions/runs/47328525452) |
-| [#1062](https://github.com/beep-effect/inventory-import/pull/1062) | `4564b7294b03bbdd927c343cc08ea5c23e6a0fe1` | [47328527750](https://github.com/beep-effect/inventory-import/actions/runs/47328527750) |
-| [#1071](https://github.com/beep-effect/inventory-import/pull/1071) | `9294545824a5ca0275adf223ef9b683dcab09431` | [47328533479](https://github.com/beep-effect/inventory-import/actions/runs/47328533479) |
+| Pull request | Merge commit | Passing merge-group CI | Passing rule suite |
+| --- | --- | --- | --- |
+| [#1060](https://github.com/beep-effect/inventory-import/pull/1060) | `dc2eaf8c0d0b82479d0e10bc0227f819bb01f771` | [47328520492](https://github.com/beep-effect/inventory-import/actions/runs/47328520492) | [5569100005](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569100005) |
+| [#1059](https://github.com/beep-effect/inventory-import/pull/1059) | `5be62356edb17b00c457d9340487a90c71b21b10` | [47328522382](https://github.com/beep-effect/inventory-import/actions/runs/47328522382) | [5569100738](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569100738) |
+| [#1050](https://github.com/beep-effect/inventory-import/pull/1050) | `0fbfb35c9d8cce5a5617e1bb9ff40d7c94455e72` | [47328525452](https://github.com/beep-effect/inventory-import/actions/runs/47328525452) | [5569101655](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569101655) |
+| [#1062](https://github.com/beep-effect/inventory-import/pull/1062) | `4564b7294b03bbdd927c343cc08ea5c23e6a0fe1` | [47328527750](https://github.com/beep-effect/inventory-import/actions/runs/47328527750) | [5569102417](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569102417) |
+| [#1071](https://github.com/beep-effect/inventory-import/pull/1071) | `9294545824a5ca0275adf223ef9b683dcab09431` | [47328533479](https://github.com/beep-effect/inventory-import/actions/runs/47328533479) | [5569103996](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569103996) |
+
+The rule suites report `pass` for the same three active rules. The merge queue timeline identifies how each
+PR landed. The live ruleset permits up to five entries in one batch with the `ALLGREEN` strategy.
 
 On #1060's final group, [Two reviewers on one draft](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025840993)
 passed in 2m2s, and the [package shard](https://github.com/beep-effect/inventory-import/actions/runs/47328520492/job/145025841242)
