@@ -172,7 +172,7 @@ export declare namespace RevisionAhead {
 
 /**
  * What a save, a confirm or a match was worked out against kept changing, under every try: nothing was written. It is the
- * import (a column matched, or, for a match and a save of rows that waited, any save), or what the judgement of a Replace
+ * import (a column matched, or, for a save of rows that waited, any save), or what the judgement of a Replace
  * or Keep-stored across a re-match read beside it (a stored item edited, replaced, created or taken back, a row an
  * earlier confirm created, a suggestion stored), or both: `reason` says which. The same limit holds in every store; the
  * person tries again.
@@ -191,7 +191,7 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
   },
   {
     description:
-      "What the request was worked out against kept changing under every try: the import (a column matched, or, for a match and a save of rows that waited, any save), or the stored items, created rows or suggestions its judgement read. Nothing was written; `reason` says which",
+      "What the request was worked out against kept changing under every try: the import (a column matched, or, for a save of rows that waited, any save), or the stored items, created rows or suggestions its judgement read. Nothing was written; `reason` says which",
     httpApiStatus: 409
   }
 ) {
