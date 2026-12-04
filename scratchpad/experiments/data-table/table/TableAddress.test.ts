@@ -305,7 +305,7 @@ describe("a table's view in the address", () => {
 
   it("refuses a format of no column, or one its column does not offer, and reads the rest", () => {
     const read = readView(
-      [["format", "nope.Number.Standard,sku.Number.Standard,quantityOnHand.Number.Bogus,unitCost.Number.Currency"]],
+      [["format", "nope.Number.Standard,sku.Number.Standard,quantityOnHand.Number.Bogus,unitCost.Number.Currency.Compact"]],
       options
     )
     expect(read.refused).toEqual([
@@ -313,7 +313,7 @@ describe("a table's view in the address", () => {
       'format: "sku.Number.Standard" is not a format of sku',
       'format: "quantityOnHand.Number.Bogus" is not a format of quantityOnHand'
     ])
-    expect(read.value).toEqual(choose(base, "unitCost", O.some("Number.Currency")))
+    expect(read.value).toEqual(choose(base, "unitCost", O.some("Number.Currency.Compact")))
   })
 
   it("reads a link written before formats as it read then", () => {

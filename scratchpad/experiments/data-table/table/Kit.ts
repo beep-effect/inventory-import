@@ -22,6 +22,7 @@ import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
+import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInputOf, Offers } from "./Offers.ts"
 import { filterInputsFor } from "./Offers.ts"
@@ -66,6 +67,11 @@ export interface Entry<A, T extends PropertyTypeKind> {
    * the filter menu and the chips say a value as its cell does. A screen's override gives its own.
    */
   readonly words?: (value: A) => string
+  /**
+   * The format rule the cell writes every value as, where one does ("$26.99" is Currency in US dollars with every
+   * digit): a column's Default then reads as that rule does, so the Format menu does not list it beside Default.
+   */
+  readonly writes?: ValueFormat | undefined
 }
 
 /**
@@ -190,18 +196,22 @@ class ValueEntry {
   readonly offers: O.Option<Offers>
   /** The offers its data type's policy row forbids, dropped from `offers`. */
   readonly problems: ReadonlyArray<ValueTypeProblem>
+  /** The format rule its cell writes every value as; `None` when it says none, or when the floor draws it. */
+  readonly writes: O.Option<ValueFormat>
   constructor(
     type: ValueType<unknown, PropertyTypeKind>,
     draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn,
     drawTotal: (value: unknown, property: PropertyDescription) => Drawn,
     offers: O.Option<Offers>,
-    problems: ReadonlyArray<ValueTypeProblem>
+    problems: ReadonlyArray<ValueTypeProblem>,
+    writes: O.Option<ValueFormat>
   ) {
     this.type = type
     this.draw = draw
     this.drawTotal = drawTotal
     this.offers = offers
     this.problems = problems
+    this.writes = writes
   }
 
   /** Whether a value is a `ValueEntry` made by {@link Kit.valueType}. */
@@ -250,6 +260,11 @@ export class Kit {
     return floorWords(this.byDataType, tag)
   }
 
+  /** The format rule the floor of a data type writes every value as, when it says one. */
+  writesByDataType(tag: PropertyTypeKind): O.Option<ValueFormat> {
+    return O.fromUndefinedOr(this.byDataType[tag].writes)
+  }
+
   /** What the floor of a data type offers. */
   offersByDataType(tag: PropertyTypeKind): Offers {
     return floorOffers(this.byDataType, tag)
@@ -290,7 +305,8 @@ export class Kit {
           is(value) ? drawByDataType(floor, type.dataType, value, property) : Drawn.Mismatch({ expected }),
         () => Drawn.Mismatch({ expected }),
         O.none(),
-        []
+        [],
+        O.none()
       )
     }
     const policy = withinPolicy(type.dataType, entry)
@@ -304,7 +320,8 @@ export class Kit {
       O.some(policy.kept),
       A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
         ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
-      )
+      ),
+      O.fromUndefinedOr(entry.writes)
     )
   }
 

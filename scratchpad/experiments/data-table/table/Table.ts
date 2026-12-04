@@ -109,10 +109,11 @@ const catalogued = <Row>(
   parameters: FormatParameters
 ): ResolvedColumn<Row> => ({
   ...column,
-  // A choice whose rule is the column's own format draws as Default does: it is left out, so no two entries read alike.
+  // A choice whose rule is the one Default reads as (the column's own format, else the rule its cell writes) draws as
+  // Default does: it is left out, so no two entries read alike.
   formats: A.filter(
     formatChoicesFor(column.property, parameters, metadata.objectType.properties),
-    (choice) => !O.exists(column.format, (own) => sameRule(own, choice.rule))
+    (choice) => !O.exists(column.writes, (own) => sameRule(own, choice.rule))
   )
 })
 

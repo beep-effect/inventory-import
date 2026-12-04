@@ -1,13 +1,23 @@
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import type * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+
+import { itemsTable } from "../DataTable.data.tsx"
 import { EveryTypeRow, everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
+import { itemsDerived } from "../ItemsDerived.data.ts"
+import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
+import { ItemSample } from "../source/ScratchItems.query.ts"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { DoubleType, FloatType, IntegerType, StringType } from "../core/DataType/index.ts"
@@ -19,27 +29,33 @@ import {
   NumberFormatKind,
   PropertyOrConstant
 } from "../core/ValueFormat/index.ts"
-import type { FormatChoice } from "./FormatChoice.ts"
+import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { FormatParameters } from "./FormatChoice.ts"
 import { todayOf } from "./DayOnInstant.rules.ts"
 import { formatChoicesFor, withheldKinds } from "./FormatChoice.rules.ts"
+import { Drawn } from "./Kit.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 
 const columns = Result.match(everyTypeTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 
-const choicesOf = (type: PropertyTypeKind): ReadonlyArray<FormatChoice> =>
+// What a column of a type reaches: Default's rule where its cell writes one ("Number" on a number column), then each
+// choice its Format menu lists.
+const reachedBy = (column: (typeof columns)[number]): ReadonlyArray<ValueFormat> =>
+  A.appendAll(O.toArray(column.writes), A.map(column.formats, (found) => found.rule))
+
+const choicesOf = (type: PropertyTypeKind): ReadonlyArray<ValueFormat> =>
   O.getOrElse(
     O.map(
       A.findFirst(columns, (column) => column.property.definition.dataType.type === type),
-      (column) => column.formats
+      reachedBy
     ),
     () => []
   )
 
-const numberKind = (found: FormatChoice): O.Option<string> =>
-  found.rule.type === "Number" ? O.some(found.rule.format.type) : O.none()
-const presetOf = (found: FormatChoice): O.Option<string> =>
-  (found.rule.type === "Date" || found.rule.type === "Timestamp") && found.rule.format.type === "LocalizedFormat"
-    ? O.some(found.rule.format.preset)
+const numberKind = (rule: ValueFormat): O.Option<string> => (rule.type === "Number" ? O.some(rule.format.type) : O.none())
+const presetOf = (rule: ValueFormat): O.Option<string> =>
+  (rule.type === "Date" || rule.type === "Timestamp") && rule.format.type === "LocalizedFormat"
+    ? O.some(rule.format.preset)
     : O.none()
 
 const numbers = [
@@ -67,11 +83,11 @@ describe("each data type's format choices on the Every type table", () => {
     expect(A.dedupe(A.map(columns, (column) => column.property.definition.dataType.type)).length).toBe(13)
   })
 
-  it.each(matrix)("%s lists every kind, number format and preset its policy row admits, and nothing else", (type) => {
+  it.each(matrix)("%s reaches every kind, number format and preset its policy row admits, and nothing else", (type) => {
     const listed = choicesOf(type)
     const kinds: ReadonlyArray<string> = allowedFormats[type]
     sameMembers(
-      A.map(listed, (found) => found.rule.type),
+      A.map(listed, (rule) => rule.type),
       A.filter(kinds, (kind) => !A.contains(withheldOf(type), kind))
     )
     sameMembers(A.getSomes(A.map(listed, numberKind)), allowedNumberFormats[type])
@@ -79,10 +95,10 @@ describe("each data type's format choices on the Every type table", () => {
   })
 
   it("reaches every number format, every preset and every rule kind but the one withheld, with why", () => {
-    const all = A.flatMap(columns, (column) => column.formats)
+    const all = A.flatMap(columns, reachedBy)
     expect(A.dedupe(A.getSomes(A.map(all, numberKind))).length).toBe(NumberFormatKind.literals.length)
     expect(A.dedupe(A.getSomes(A.map(all, presetOf))).length).toBe(7)
-    expect(A.dedupe(A.map(all, (found) => found.rule.type))).toEqual(["Boolean", "Number", "Date", "Timestamp"])
+    expect(A.dedupe(A.map(all, (rule) => rule.type))).toEqual(["Boolean", "Number", "Date", "Timestamp"])
     expect(withheldKinds.String.KnownType).toBe("no lookup of a platform identifier exists here")
   })
 
@@ -104,11 +120,53 @@ describe("each data type's format choices on the Every type table", () => {
     )
     expect(A.map(offered, (found) => found.id)).toEqual(numbers)
   })
+
+  // PF3: the relative choice is in the same place on a day and an instant, after every preset that writes the value out.
+  it.each(["Date", "Timestamp"] as const)("%s lists Relative to today last among its presets", (type) => {
+    const presets = A.getSomes(A.map(choicesOf(type), presetOf))
+    const relative = A.findFirstIndex(presets, (preset) => preset === "DateFormatRelativeToNow")
+    expect(O.map(relative, (at) => A.every(A.drop(presets, at), (preset) => preset === "DateFormatRelativeToNow"))).toEqual(
+      O.some(true)
+    )
+  })
 })
 
 // Two choices of one column that read the same for every value are one choice listed twice: "ISO 8601" and "ISO 8601,
-// in Asia/Tokyo" read the same instant in UTC whatever the zone. The fixture's rows, and one more at the moment the
-// test runs, since "Relative to now" reads a day near today differently from the day written out.
+// in Asia/Tokyo" read the same instant in UTC whatever the zone; a choice that reads as Default does for every value
+// ("Currency (USD)" on Unit cost, as its money cell writes it) is Default listed twice. Default reads as the column's cell
+// does, its tags left out.
+const textOf = (element: React.ReactElement): string =>
+  Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
+
+const twinsOf = <Row>(column: ResolvedColumn<Row>, rows: ReadonlyArray<Row>): ReadonlyArray<string> => {
+  const joined = (read: (row: Row) => string) => A.join(A.map(rows, read), "\u001f")
+  const readings = A.prepend(
+    A.map(column.formats, (found) => ({
+      id: `${found.id}`,
+      read: joined((row) => O.getOrElse(column.previewAs(row, found.rule), () => ""))
+    })),
+    {
+      id: "Default",
+      read: joined((row) =>
+        Drawn.$match(column.draw(row), {
+          Shown: ({ element }) => textOf(element),
+          Blank: () => "",
+          Missing: () => "",
+          Mismatch: ({ expected }) => `MISMATCH ${expected}`,
+          Refused: ({ text }) => `REFUSED ${text}`
+        })
+      )
+    }
+  )
+  return A.flatMap(readings, (one, at) =>
+    A.filterMap(A.drop(readings, at + 1), (other) =>
+      other.read === one.read ? Result.succeed(`${one.id} = ${other.id}`) : Result.failVoid
+    )
+  )
+}
+
+// The fixture's rows, and one more at the moment the test runs, since "Relative to today, within a day" reads a day
+// near today differently from the day written out.
 describe("each column's format choices on the Every type table", () => {
   const fixture = Result.getOrElse(everyTypeRows, () => [])
   const now = DateTime.nowUnsafe()
@@ -122,21 +180,37 @@ describe("each column's format choices on the Every type table", () => {
   )
 
   it.each(A.map(columns, (column) => [column.property.name, column] as const))(
-    "%s lists no two choices that read the same for every row",
+    "%s lists no two choices, Default among them, that read the same for every row",
     (_, column) => {
-      const readings = A.map(column.formats, (found) => ({
-        id: found.id,
-        read: A.join(
-          A.map(rows, (row) => O.getOrElse(column.previewAs(row, found.rule), () => "")),
-          "\u001f"
-        )
-      }))
-      const twins = A.flatMap(readings, (one, at) =>
-        A.filterMap(A.drop(readings, at + 1), (other) =>
-          other.read === one.read ? Result.succeed(`${one.id} = ${other.id}`) : Result.failVoid
-        )
-      )
-      expect(twins).toEqual([])
+      expect(twinsOf(column, rows)).toEqual([])
     }
+  )
+})
+
+const storedRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
+  Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+)
+
+// The Items table over the messy sample's stored rows, and one more received, discontinued and added at the moment the
+// test runs.
+layer(scratchItemsLayer)("each column's format choices on the Items table", (it) => {
+  const table = Result.getOrThrow(itemsTable)
+  it.effect(
+    "lists no two choices, Default among them, that read the same for every row of the messy sample",
+    Effect.fnUntraced(function* () {
+      const stored = yield* storedRows
+      const now = DateTime.nowUnsafe()
+      const today = yield* A.head(stored).pipe(O.getOrThrow, S.encodeEffect(StoredItem))
+      const received = yield* S.decodeEffect(StoredItem)({
+        ...today,
+        firstReceivedOn: todayOf(now),
+        stocking: { kind: "Discontinued", on: todayOf(now) },
+        createdAt: DateTime.formatIso(now)
+      })
+      const rows = A.map(A.append(stored, received), itemsDerived.row)
+      expect(R.fromEntries(A.map(table.columns, (column) => [column.property.name, twinsOf(column, rows)] as const))).toEqual(
+        R.fromEntries(A.map(table.columns, (column) => [column.property.name, []] as const))
+      )
+    })
   )
 })

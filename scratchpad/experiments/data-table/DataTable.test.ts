@@ -317,8 +317,19 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         ["Millions", "0.0039M"],
         ["Billions", "0.0000039B"]
       ])
-      // "With its unit" draws as Default does for a quantity whose own format reads its unit: it is not listed twice.
+      // "With its unit" draws as Default does for a quantity whose own format reads its unit, and "Currency (USD)" as
+      // the money cell writes a unit cost: neither is listed twice.
       expect(A.map(quantity.formats, (choice) => choice.id)).not.toContain("Number.CustomUnit")
+      expect(A.map(named("unitCost").formats, (choice) => choice.words)).toEqual([
+        "Number",
+        "Thousands",
+        "Millions",
+        "Billions",
+        "Percent",
+        "Per mille",
+        "Basis points",
+        "Currency, short (USD)"
+      ])
     })
   )
 

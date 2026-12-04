@@ -154,6 +154,12 @@ export interface ResolvedColumn<Row> {
   /** The column's own formatting rule, when its override gives one: what `draw` prints with. */
   readonly format: O.Option<ValueFormat>
   /**
+   * The rule Default reads as, where one is known: the column's own format, else, where no override's cell draws it,
+   * the rule its value type's cell writes, else the floor's (`Entry.writes`). A choice of that rule is Default listed
+   * twice.
+   */
+  readonly writes: O.Option<ValueFormat>
+  /**
    * Draws the row's value through a chosen rule instead of the column's own drawing: absence and a value not of the
    * column's type are said as `draw` says them; the rule's refusal is `Refused`.
    */
@@ -409,6 +415,15 @@ export const resolveReader: {
     ),
     draw,
     format,
+    writes:
+      cell !== undefined
+        ? O.none()
+        : O.orElse(format, () =>
+            O.match(byType, {
+              onNone: () => kit.writesByDataType(tag),
+              onSome: (entry) => (O.isSome(entry.offers) ? entry.writes : kit.writesByDataType(tag))
+            })
+          ),
     drawAs,
     previewAs,
     drawTotal,

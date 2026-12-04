@@ -9,14 +9,18 @@
 import { allowedGroupings, allowedMetrics } from "../core/Aggregation/Aggregation.policy.ts"
 import * as Cell from "../primitives/Cell.component.tsx"
 import { cellWords } from "../primitives/CellWords.data.ts"
+import { DatetimeFormat, PropertyOrConstant } from "../core/ValueFormat/index.ts"
+import { asANumber, asMoney, inReadersZone } from "../table/FormatChoice.rules.ts"
 import { Kit } from "../table/Kit.ts"
 import { receivedDayType, unitCostType } from "./CatalogValueTypes.data.ts"
 
+// Every number cell writes the number with thousands separators and every digit it holds, as the Number choice does.
 const numeric = {
   cell: Cell.Number,
   filters: ["Exact", "Range", "Facet", "Blank"],
   metrics: allowedMetrics.Integer,
-  groupings: allowedGroupings.Integer
+  groupings: allowedGroupings.Integer,
+  writes: asANumber
 } as const
 
 /**
@@ -56,6 +60,8 @@ export const floorKit = Kit.byDataType({
   },
   Timestamp: {
     cell: Cell.Timestamp,
+    // Today's `when`: the medium date and the short time, in the reader's zone.
+    writes: inReadersZone(DatetimeFormat.cases.LocalizedFormat.make({ preset: "DateFormatDateTimeShort" })),
     filters: ["Exact", "DateRange", "Blank"],
     metrics: allowedMetrics.Timestamp,
     groupings: allowedGroupings.Timestamp
@@ -73,6 +79,8 @@ export const floorKit = Kit.byDataType({
 export const experimentKit = Kit.byValueType(floorKit, [
   Kit.valueType(unitCostType, {
     cell: Cell.Money,
+    // US dollars, two decimals at least and every decimal a cost holds, as the Currency (USD) choice writes them.
+    writes: asMoney(PropertyOrConstant.cases.Constant.make({ value: "USD" })),
     // PROVISIONAL PT8 (asked of Benjamin: how an average of money with more decimals than a cost holds is drawn): in
     // dollars with every digit the average's rounding gave ("$132.774201"), never rounded again and never a plain
     // number beside the column's dollars. A different answer changes this one cell.

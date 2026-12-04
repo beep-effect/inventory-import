@@ -24,7 +24,7 @@ import {
   siblingsOf,
   ValueFormat
 } from "../core/ValueFormat/index.ts"
-import type { PropertyOrConstant } from "../core/ValueFormat/index.ts"
+import type { DatetimePreset, PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import { formatWords } from "../primitives/FormatWords.data.ts"
 import type { FormatParameters } from "./FormatChoice.ts"
 import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
@@ -55,8 +55,34 @@ const oneDecimal = NumberFormatOptions.make({ maximumFractionDigits: O.some(1) }
 // Money is never rounded: two decimals at least, every decimal it holds.
 const moneyDigits = NumberFormatOptions.make({ minimumFractionDigits: O.some(2), maximumFractionDigits: O.some(20) })
 
+/**
+ * The Number choice's rule: the number with thousands separators and every digit it holds ("1,234.5"), as the floor's
+ * number cells write it.
+ *
+ * @category data
+ */
+export const asANumber: ValueFormat = inNumber(NumberFormat.cases.Standard.make({ baseFormatOptions: everyDigit }))
+
+/**
+ * The Currency choice's rule in a currency: two decimals at least and every decimal the value holds ("$3.3756"), as
+ * the catalog's money cell writes US dollars.
+ *
+ * @category constructors
+ */
+export const asMoney = (currencyCode: PropertyOrConstant): ValueFormat =>
+  inNumber(NumberFormat.cases.Currency.make({ style: "Standard", currencyCode, baseFormatOptions: moneyDigits }))
+
+/**
+ * A Timestamp choice's rule in the reader's own zone: "Date and time, short" so is "Dec 24, 2024, 5:30 PM", as the
+ * floor's instant cell writes it.
+ *
+ * @category constructors
+ */
+export const inReadersZone = (format: DatetimeFormat): ValueFormat =>
+  ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.User.make({}) })
+
 const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> => [
-  choice("Number.Standard", formatWords.standard, inNumber(NumberFormat.cases.Standard.make({ baseFormatOptions: everyDigit }))),
+  choice("Number.Standard", formatWords.standard, asANumber),
   ...A.map(NumberScale.literals, (scaleType) =>
     choice(
       `Number.Scale.${scaleType}`,
@@ -68,11 +94,7 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
     choice(`Number.Ratio.${ratioType}`, formatWords.ratio[ratioType], inNumber(NumberFormat.cases.Ratio.make({ ratioType })))
   ),
   ...A.flatMap(O.toArray(parameters.currency), (currencyCode) => [
-    choice(
-      "Number.Currency",
-      withSource(formatWords.currency, currencyCode),
-      inNumber(NumberFormat.cases.Currency.make({ style: "Standard", currencyCode, baseFormatOptions: moneyDigits }))
-    ),
+    choice("Number.Currency", withSource(formatWords.currency, currencyCode), asMoney(currencyCode)),
     choice(
       "Number.Currency.Compact",
       withSource(formatWords.currencyCompact, currencyCode),
@@ -113,13 +135,23 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
   ])
 ]
 
+// PROVISIONAL PF3 (asked of Benjamin: whether "Relative to today, within a day" is listed on a column none of whose
+// values is within a day of today, where it reads as Date, or Date and time, does): it is listed whatever the column
+// holds, since a menu read from the data would change as days pass, and it comes last on a day and an instant alike,
+// after every preset that writes the value out.
+const relativeLast = (presets: ReadonlyArray<DatetimePreset>): ReadonlyArray<DatetimePreset> =>
+  A.appendAll(
+    A.filter(presets, (preset) => preset !== "DateFormatRelativeToNow"),
+    A.filter(presets, (preset) => preset === "DateFormatRelativeToNow")
+  )
+
 // A day's or an instant's ways to be written: each preset its type admits, then each declared pattern.
 const datetimeFormats = (
   type: "Date" | "Timestamp",
   parameters: FormatParameters
 ): ReadonlyArray<readonly [string, string, DatetimeFormat]> => [
   ...A.map(
-    allowedDatetimePresets[type],
+    relativeLast(allowedDatetimePresets[type]),
     (preset) => [preset, formatWords.preset[preset], DatetimeFormat.cases.LocalizedFormat.make({ preset })] as const
   ),
   ...A.map(
@@ -141,11 +173,7 @@ const readsTheZone = (format: DatetimeFormat): boolean =>
 
 const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
   A.flatMap(datetimeFormats("Timestamp", parameters), ([id, words, format]) => [
-    choice(
-      `Timestamp.${id}`,
-      words,
-      ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.User.make({}) })
-    ),
+    choice(`Timestamp.${id}`, words, inReadersZone(format)),
     // A zone variant only of a format the zone changes.
     ...A.map(readsTheZone(format) ? O.toArray(parameters.zone) : [], (zoneId) =>
       choice(
