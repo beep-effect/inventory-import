@@ -100,7 +100,7 @@
   "packages/tooling/tool/cli/src/commands/Pr/PrHook.schema.ts": 3,
   "packages/tooling/tool/cli/src/commands/Pr/PrHook.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/Provenance.schema.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Pr/PushHook.rules.ts": 3,
+  "packages/tooling/tool/cli/src/commands/Pr/PushHook.rules.ts": 2,
   "packages/tooling/tool/cli/src/commands/Pr/Reverts.rules.ts": 1,
   "packages/tooling/tool/cli/src/commands/Pr/Reverts.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Pr/Reverts.task.ts": 1,

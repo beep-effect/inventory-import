@@ -8,13 +8,16 @@ import { expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { type Repo, type ToolAnswer, toolAnswer } from "../src/Repo.service.ts"
+import type { Repo, ToolAnswer } from "../src/Repo.service.ts"
+import { toolAnswer } from "../src/Repo.service.ts"
 import { pushFeatureBranch } from "../src/commands/Pr/Push.command.ts"
 import { featurePushArgs, pushOrigin } from "../src/commands/Pr/Push.rules.ts"
 import { PushUrl } from "../src/commands/Pr/Push.schema.ts"
@@ -35,23 +38,26 @@ const checked = [branchReply, answer(1)(), originReply]
 const localHead = answer(0)(`${head}\n`)
 const remoteHead = answer(0)(`${behind}\t${ref}\n`)
 
-const gitCases =
-  (answers: ReadonlyArray<ToolAnswer>) =>
-  <T, E>(run: Effect.Effect<T, E, Repo>) =>
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      {
-        readonly value: T
-        readonly calls: ReadonlyArray<ReadonlyArray<string>>
-      },
-      E | RepoError
-    > {
-      const calls = yield* Ref.make(A.empty<ReadonlyArray<string>>())
-      const scripted = repoRunLayer((_command, args) =>
-        Effect.map(Ref.getAndUpdate(calls, A.append(args)), (earlier) => O.getOrThrow(A.get(answers, earlier.length)))
-      )
-      const value = yield* inTree({}, run.pipe(Effect.provide(scripted)))
-      return { value, calls: yield* Ref.get(calls) }
-    })()
+const gitCases = (answers: ReadonlyArray<ToolAnswer>) =>
+  Effect.fnUntraced(function* <T, E>(
+    run: Effect.Effect<T, E, Repo>
+  ): Effect.fn.Return<
+    {
+      readonly value: T
+      readonly calls: ReadonlyArray<ReadonlyArray<string>>
+    },
+    E | RepoError
+  > {
+    const calls = yield* Ref.make(A.empty<ReadonlyArray<string>>())
+    const scripted = repoRunLayer((_command, args) =>
+      Effect.map(Ref.getAndUpdate(calls, A.append(args)), (earlier) => O.getOrThrow(A.get(answers, earlier.length)))
+    )
+    const value = yield* inTree(
+      {},
+      Layer.build(scripted).pipe(Effect.flatMap((context) => Effect.provideContext(run, context)))
+    )
+    return { value, calls: yield* Ref.get(calls) }
+  })
 
 it("accepts only a single push URL for this GitHub repository", () => {
   expect(pushOrigin(`${url}\n`)).toEqual(O.some(url))
@@ -95,8 +101,8 @@ it.effect.each([
     readonly replies: ReadonlyArray<ToolAnswer>
     readonly words: string
   }): Effect.fn.Return<void, RepoError> {
-    const { value, calls } = yield* gitCases(replies)(Effect.flip(pushFeatureBranch(false)))
-    expect(value.message).toContain(words)
+    const { value, calls } = yield* pushFeatureBranch(false).pipe(Effect.result, gitCases(replies))
+    expect(O.getOrThrow(Result.getFailure(value)).message).toContain(words)
     expect(A.some(calls, A.contains("push"))).toBe(false)
   })
 )
@@ -104,14 +110,9 @@ it.effect.each([
 it.effect(
   "pushes an existing fast-forward branch and verifies it at the push URL",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-    const { value, calls } = yield* gitCases([
-      ...checked,
-      remoteHead,
-      localHead,
-      answer(0)(),
-      answer(0)(),
-      answer(0)(`${receipt}\n`)
-    ])(pushFeatureBranch(true))
+    const { value, calls } = yield* pushFeatureBranch(true).pipe(
+      gitCases([...checked, remoteHead, localHead, answer(0)(), answer(0)(), answer(0)(`${receipt}\n`)])
+    )
     const lookup = ["ls-remote", "--exit-code", "--refs", "--", url, ref]
     expect(calls).toEqual([
       ["symbolic-ref", "--quiet", "HEAD"],
@@ -130,10 +131,11 @@ it.effect(
 it.effect(
   "refuses to print a receipt if the remote ref does not match HEAD after pushing a new branch",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-    const { value, calls } = yield* gitCases([...checked, answer(2)(), localHead, answer(0)(), remoteHead])(
-      Effect.flip(pushFeatureBranch(false))
+    const { value, calls } = yield* pushFeatureBranch(false).pipe(
+      Effect.result,
+      gitCases([...checked, answer(2)(), localHead, answer(0)(), remoteHead])
     )
-    expect(value.message).toContain("origin did not verify")
+    expect(O.getOrThrow(Result.getFailure(value)).message).toContain("origin did not verify")
     expect(A.some(calls, A.contains("merge-base"))).toBe(false)
   })
 )
