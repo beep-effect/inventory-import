@@ -281,7 +281,14 @@ const notReverting = Effect.fn("Pr.notReverting")(function* (base: string): Effe
 /** A body file's text. */
 const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
-  return yield* repo.text(repo.resolve(file))
+  return yield* repo.text(repo.resolve(file)).pipe(
+    Effect.mapError((error) =>
+      RepoError.make({
+        path: error.path,
+        message: `${error.message}\nWrite the Markdown body to that path or pass an existing readable file with --body-file.`
+      })
+    )
+  )
 })
 
 /**

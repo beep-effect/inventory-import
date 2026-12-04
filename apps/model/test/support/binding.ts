@@ -53,8 +53,16 @@ import type { SignUp, SiteAuthError } from "./signIn.ts"
 import { authStore, signedInMember } from "./signIn.ts"
 
 /** An editor of one organization, and an admin of another. */
-export const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
-export const hal: Actor = Actor.make({ organizationId: "org_harbor", memberId: "hal", role: "admin" })
+export const ana: Actor = Actor.make({
+  organizationId: OrganizationId.make("org_prairie"),
+  memberId: MemberId.make("ana"),
+  role: "editor"
+})
+export const hal: Actor = Actor.make({
+  organizationId: OrganizationId.make("org_harbor"),
+  memberId: MemberId.make("hal"),
+  role: "admin"
+})
 
 const people = HashMap.make(["ana", ana], ["hal", hal])
 
@@ -64,10 +72,10 @@ const header = "x-test-person"
 /** The member record of a person above. */
 const memberOf = (actor: Actor): Member =>
   Member.make({
-    id: MemberId.make(actor.memberId),
+    id: actor.memberId,
     name: `Member ${actor.memberId}`,
     role: actor.role,
-    organizationId: OrganizationId.make(actor.organizationId),
+    organizationId: actor.organizationId,
     organizationName: `Organization ${actor.organizationId}`
   })
 

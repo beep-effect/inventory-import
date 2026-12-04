@@ -9,8 +9,11 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
+import * as Filter from "effect/Filter"
 import { dual, flow, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -144,17 +147,18 @@ export const readCount = (text: string): O.Option<number> => {
 }
 
 /**
- * A date written as an ISO date (`2026-03-04`), or none. Any other way of writing a date is read by the review, which
- * proposes the ISO date and, when the text has two readings (03/04/2026), asks which one.
+ * An ISO calendar date (`2026-03-04`) as UTC midnight, or none. The review proposes ISO dates for other spellings and
+ * asks which one when the text has two readings (03/04/2026).
  *
  * **Example** (Keep an ISO calendar date)
  *
  * ```ts
+ * import * as DateTime from "effect/DateTime"
  * import * as O from "effect/Option"
  * import { readDate } from "@inventory/catalog-domain/Review/CellReading.rules"
  *
- * readDate(`2026-03-04`)
- * // => O.some(`2026-03-04`)
+ * O.map(readDate("2026-03-04"), DateTime.formatIso)
+ * // => O.some("2026-03-04T00:00:00.000Z")
  * ```
  *
  * **Example** (Reject an ambiguous slash date)
@@ -169,7 +173,7 @@ export const readCount = (text: string): O.Option<number> => {
  *
  * @category converting
  */
-export const readDate = (text: string): O.Option<string> => decodeIsoDate(Str.trim(text))
+export const readDate = (text: string): O.Option<IsoDate> => decodeIsoDate(Str.trim(text))
 
 /**
  * Whether the text is one of the listed categories, exactly as listed.
@@ -671,8 +675,8 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
   isActive: `${isActive(item.stocking)}`,
   lotTracked: `${item.lotTracked}`,
   tags: A.join(item.tags, "|"),
-  firstReceivedOn: asCellText(item.firstReceivedOn),
-  discontinuedOn: asCellText(discontinuedOn(item.stocking)),
+  firstReceivedOn: asCellText(O.map(item.firstReceivedOn, DateTime.formatIsoDateUtc)),
+  discontinuedOn: asCellText(O.map(discontinuedOn(item.stocking), DateTime.formatIsoDateUtc)),
   dimensions: asCellText(
     O.flatMap(item.dimensions, (sizes) =>
       encodeDimensions({
@@ -711,9 +715,9 @@ const fullYear = (text: string): number => (text.length === 2 ? 2000 + Number(te
 
 export type DateReadings = Data.TaggedEnum<{
   readonly None: {}
-  readonly DayFirst: { readonly date: string }
-  readonly MonthFirst: { readonly date: string }
-  readonly Both: { readonly dayFirst: string; readonly monthFirst: string }
+  readonly DayFirst: { readonly date: IsoDate }
+  readonly MonthFirst: { readonly date: IsoDate }
+  readonly Both: { readonly dayFirst: IsoDate; readonly monthFirst: IsoDate }
 }>
 
 /**
@@ -724,8 +728,8 @@ export type DateReadings = Data.TaggedEnum<{
 export const DateReadings = Data.taggedEnum<DateReadings>()
 
 const readingsOf = (input: {
-  readonly dayFirst: O.Option<string>
-  readonly monthFirst: O.Option<string>
+  readonly dayFirst: O.Option<IsoDate>
+  readonly monthFirst: O.Option<IsoDate>
 }): DateReadings =>
   O.match(input.dayFirst, {
     onNone: () =>
@@ -740,6 +744,44 @@ const readingsOf = (input: {
       })
   })
 
+const dateGroups = (pattern: RegExp) =>
+  Filter.fromPredicateOption((text: string) =>
+    O.flatMap(Str.match(pattern)(text), (parts) => O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)]))
+  )
+
+const writtenDate = ({
+  day,
+  month,
+  year
+}: {
+  readonly day: string
+  readonly month: string
+  readonly year: string
+}): DateReadings =>
+  readingsOf({
+    dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
+    monthFirst: O.none()
+  })
+
+const readDateGroups = Match.type<string>().pipe(
+  Match.whenFilter(dateGroups(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/), ([first, second, yearText]) => {
+    const a = Number(first)
+    const b = Number(second)
+    const year = fullYear(yearText)
+    return readingsOf({
+      dayFirst: isoDate({ year, month: b, day: a }),
+      monthFirst: a === b ? O.none() : isoDate({ year, month: a, day: b })
+    })
+  }),
+  Match.whenFilter(dateGroups(/^(\d{1,2})[\s-]+([a-z]+)\.?,?[\s-]+(\d{4})$/i), ([day, month, year]) =>
+    writtenDate({ day, month, year })
+  ),
+  Match.whenFilter(dateGroups(/^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i), ([month, day, year]) =>
+    writtenDate({ day, month, year })
+  ),
+  Match.orElse(() => DateReadings.None())
+)
+
 /**
  * The readings of a date written another way than year-month-day: one for "4 Mar 2026", "Jun 19, 2024" or
  * "13/04/2026", two for "03/04/2026" (day first, then month first), none for text that is not a date. A two-digit
@@ -748,51 +790,15 @@ const readingsOf = (input: {
  * **Example** (Distinguish an unambiguous date from two readings)
  *
  * ```ts
- * import { dateReadings } from "@inventory/catalog-domain/Review/CellReading.rules"
+ * import { DateReadings, dateReadings } from "@inventory/catalog-domain/Review/CellReading.rules"
  *
- * dateReadings("13/04/2026") // => { _tag: "DayFirst", date: "2026-04-13" }
- * dateReadings("03/04/2026") // => { _tag: "Both", dayFirst: "2026-04-03", monthFirst: "2026-03-04" }
+ * DateReadings.$is("DayFirst")(dateReadings("13/04/2026")) // => true
+ * DateReadings.$is("Both")(dateReadings("03/04/2026")) // => true
  * ```
  *
  * @category converting
  */
-export const dateReadings = (text: string): DateReadings => {
-  const trimmed = Str.trim(text)
-  const numeric = O.flatMap(Str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/)(trimmed), (parts) =>
-    O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
-  )
-  if (O.isSome(numeric)) {
-    const [first, second, yearText] = numeric.value
-    const a = Number(first)
-    const b = Number(second)
-    const year = fullYear(yearText)
-    return readingsOf({
-      dayFirst: isoDate({ year, month: b, day: a }),
-      monthFirst: a === b ? O.none() : isoDate({ year, month: a, day: b })
-    })
-  }
-  const dayMonth = O.flatMap(Str.match(/^(\d{1,2})[\s-]+([a-z]+)\.?,?[\s-]+(\d{4})$/i)(trimmed), (parts) =>
-    O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
-  )
-  if (O.isSome(dayMonth)) {
-    const [day, month, year] = dayMonth.value
-    return readingsOf({
-      dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
-      monthFirst: O.none()
-    })
-  }
-  const monthDay = O.flatMap(Str.match(/^([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/i)(trimmed), (parts) =>
-    O.all([groupAt(parts, 1), groupAt(parts, 2), groupAt(parts, 3)])
-  )
-  if (O.isSome(monthDay)) {
-    const [month, day, year] = monthDay.value
-    return readingsOf({
-      dayFirst: isoDate({ year: Number(year), month: monthOf(month), day: Number(day) }),
-      monthFirst: O.none()
-    })
-  }
-  return DateReadings.None()
-}
+export const dateReadings = (text: string): DateReadings => readDateGroups(Str.trim(text))
 
 /**
  * True for a date in numbers whose year has two digits ("13/04/98"): which century it means is a guess.

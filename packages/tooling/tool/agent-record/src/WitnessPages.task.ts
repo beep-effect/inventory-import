@@ -29,7 +29,8 @@ const latestSessionPage = <Page extends { readonly segment: Segment }>(pages: A.
 type PageSession = Pick<
   WitnessSession,
   "session" | "file" | "startedAt" | "worktree" | "branch" | "evidence" | "parsedBy" | "settings"
->
+> &
+  Partial<Pick<WitnessSession, "briefingReads">>
 
 /**
  * Rebuild one session from its preferred page, retaining unread rows and the capture day when no page is usable.

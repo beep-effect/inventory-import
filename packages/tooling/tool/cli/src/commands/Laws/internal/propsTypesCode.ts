@@ -27,6 +27,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -108,7 +109,7 @@ const typeDeclaredBy = (statement: Node): O.Option<string> => {
  * @example typesDeclaredIn(program) // ["PanelProps", "Row"]
  */
 export const typesDeclaredIn = (program: Node): ReadonlyArray<string> =>
-  A.getSomes(A.map(nodes(program["body"]), typeDeclaredBy))
+  A.filterMap(nodes(program["body"]), Filter.fromPredicateOption(typeDeclaredBy))
 
 /**
  * What an exported component's props type breaks, given the types its file declares; none when it holds or the

@@ -17,6 +17,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -392,8 +393,9 @@ describe("db accounts", () => {
         "-- Test accounts, written by `bun cli/src/bin.main.ts db accounts`. Applied locally by `bun run db:migrate`; never to production.",
         `-- Every account's password is '${testAccountPassword}'. Re-running it changes nothing (INSERT OR IGNORE, guarded UPDATE).`
       ])
-      const hashes = A.getSomes(
-        A.map(lines, (line) =>
+      const hashes = A.filterMap(
+        lines,
+        Filter.fromPredicateOption((line) =>
           O.flatMap(O.fromNullOr(/'credential', '[^']*', '([^']+)'/.exec(line)), (found) => A.get(found, 1))
         )
       )

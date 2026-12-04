@@ -21,6 +21,7 @@ import { describe, expect, it, vi } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -370,8 +371,9 @@ const ties: {
   )
   const keyOf = (row: ReadonlyArray<string>) =>
     A.join(
-      A.getSomes(
-        A.map(keys, (key) =>
+      A.filterMap(
+        keys,
+        Filter.fromPredicateOption((key) =>
           O.flatMap(
             A.findFirstIndex(variables, (variable) => variable === key),
             (place) => A.get(row, place)

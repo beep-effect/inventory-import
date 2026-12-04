@@ -8,15 +8,15 @@
       },
       "Allowance.WithinADayTheCountRisesByOne": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !AllowanceState.guards.Counting(before) ||\n        !AllowanceState.guards.Counting(after) ||\n        after.day !== before.day ||\n        after.taken === before.taken + 1"
+        "source": "({ before, after }) =>\n  !AllowanceState.guards.Counting(before)\n  || !AllowanceState.guards.Counting(after)\n  || !DateTime.Equivalence(after.day, before.day)\n  || after.taken === before.taken + 1"
       },
       "Allowance.ANewDayStartsAtOne": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !AllowanceState.guards.Counting(after) ||\n        (AllowanceState.guards.Counting(before) && before.day === after.day) ||\n        after.taken === 1"
+        "source": "({ before, after }) =>\n  !AllowanceState.guards.Counting(after)\n  || (AllowanceState.guards.Counting(before) && DateTime.Equivalence(before.day, after.day))\n  || after.taken === 1"
       },
       "Allowance.ADayChangesOnlyForward": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !AllowanceState.guards.Counting(before) || !AllowanceState.guards.Counting(after) || after.day >= before.day"
+        "source": "({ before, after }) =>\n  !AllowanceState.guards.Counting(before) || !AllowanceState.guards.Counting(after) || DateTime.isGreaterThanOrEqualTo(after.day, before.day)"
       },
       "Allowance.AnAllowanceNeverChangesOrganization": {
         "kind": "transition",

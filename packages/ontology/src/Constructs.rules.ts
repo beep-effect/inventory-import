@@ -18,6 +18,7 @@
 
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -275,8 +276,9 @@ const allowedTypes: {
       term("owl", "NamedIndividual"),
       ...A.dedupe(
         A.flatMap(R.values(vocabulary.schemes), (scheme) =>
-          A.getSomes(
-            A.map(R.values(scheme.concepts), (concept) =>
+          A.filterMap(
+            R.values(scheme.concepts),
+            Filter.fromPredicateOption((concept) =>
               O.map(concept.alsoInstanceOf, (key) => `${vocabulary.namespace}${key}`)
             )
           )

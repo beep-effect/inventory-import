@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -39,8 +40,9 @@ const commandAt = (options: {
   readonly words: ReadonlyArray<string>
 }): O.Option<{ readonly command: CommandHelp; readonly used: number }> =>
   pipe(
-    A.getSomes(
-      A.map(options.tree.commands, (command) => {
+    A.filterMap(
+      options.tree.commands,
+      Filter.fromPredicateOption((command) => {
         const after = A.drop(command.path, 1)
         return A.isReadonlyArrayEmpty(after) ||
           A.makeEquivalence(Str.Equivalence)(A.take(options.words, after.length), after)
@@ -220,8 +222,9 @@ export const lawsSection = (options: {
       before: options.before,
       columns: ["Law of `bun run check`", "What it holds"],
       rows: A.sort(
-        A.getSomes(
-          A.map(read, ({ task, runs }) =>
+        A.filterMap(
+          read,
+          Filter.fromPredicateOption(({ task, runs }) =>
             O.map(runs, ({ command }) => PageRow.make({ command: `\`${task}\``, does: saysOf(command) }))
           )
         ),
@@ -229,8 +232,9 @@ export const lawsSection = (options: {
       ),
       after: ""
     }),
-    unresolved: A.getSomes(
-      A.map(read, ({ task, line, runs }) =>
+    unresolved: A.filterMap(
+      read,
+      Filter.fromPredicateOption(({ task, line, runs }) =>
         O.isNone(runs) ? O.some<readonly [string, string]>([task, line]) : O.none()
       )
     )

@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -59,8 +60,9 @@ export const writtenLink = (raw: string): WrittenLink => {
  * @category getters
  */
 export const writtenLinks = (source: string): ReadonlyArray<WrittenLink> =>
-  A.getSomes(
-    A.map(A.fromIterable(Str.matchAll(linkStart)(source)), (match) => {
+  A.filterMap(
+    A.fromIterable(Str.matchAll(linkStart)(source)),
+    Filter.fromPredicateOption((match) => {
       const rest = Str.slice(match.index)(source)
       return O.map(Str.indexOf("}")(rest), (end) => writtenLink(Str.slice(0, end + 1)(rest)))
     })

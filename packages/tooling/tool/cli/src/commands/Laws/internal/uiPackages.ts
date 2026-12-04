@@ -19,6 +19,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -194,8 +195,9 @@ export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effec
 > {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
-  const found = A.getSomes(
-    A.map(workspaces, (workspace) =>
+  const found = A.filterMap(
+    workspaces,
+    Filter.fromPredicateOption((workspace) =>
       uiPackageOf({
         dir: repo.relative(workspace.dir, repo.root),
         family: O.flatMap(workspace.manifest.beep, (block) => block.family),

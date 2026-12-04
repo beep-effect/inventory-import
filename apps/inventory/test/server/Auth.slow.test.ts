@@ -26,6 +26,7 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { AccessReason, CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
+import { Instant } from "@inventory/kernel/Text"
 
 import type { TestFetch } from "./support/app.ts"
 import { TestDatabase, answerAs, browser, settingsLayer, signInApp, signInStart, testSettings } from "./support/app.ts"
@@ -153,9 +154,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(people.json).toMatchObject([{ name: "Ada Park", email: "ada@example.test", role: "admin" }])
       const first = yield* Effect.map(answerAs(people, S.Array(Person)), A.head)
       assertTrue(O.isSome(first), "expected Ada on the People page")
-      const joinedAt = first.value.joinedAt
-      assertTrue(P.isString(joinedAt), "expected when Ada joined")
-      expect(Number.isNaN(Date.parse(joinedAt))).toBe(false)
+      yield* S.decodeUnknownEffect(Instant)(first.value.joinedAt).pipe(Effect.orDie)
     })
   )
 

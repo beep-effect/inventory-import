@@ -33,6 +33,7 @@ import { helpTreeCommand } from "@beep/cli-help/Mount"
 
 import type { LedgerUnreadable, OutboxUnwritable, TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
 import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
@@ -354,6 +355,7 @@ export const agentsCommand = Command.make("agents").pipe(
       eraseCommand,
       viewCommand,
       briefingsCommand,
+      briefingReadsCommand,
       buildBriefingsCommand,
       scheduleCommand,
       outcomesCommand,

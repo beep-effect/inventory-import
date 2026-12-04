@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -104,7 +105,10 @@ export const readPackage = (input: {
       }))
   })
   const pendingNames = A.groupBy(
-    A.getSomes(A.map(read.findings, (hit) => O.fromUndefinedOr(hit.proposedName))),
+    A.filterMap(
+      read.findings,
+      Filter.fromPredicateOption((hit) => O.fromUndefinedOr(hit.proposedName))
+    ),
     (name) => name
   )
   const findings = A.filter(

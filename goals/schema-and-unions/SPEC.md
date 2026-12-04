@@ -2,7 +2,7 @@
 type: Goal
 title: Schema and unions
 description: "Every hand-written check, clean-up and conversion becomes a schema built with effect/Schema, SchemaGetter and SchemaTransformation, and every finite set of cases becomes a tagged union read with its own match, held by a law and a census closed line by line."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -213,7 +213,7 @@ The other clusters, and the 173 places in none, are in the census files' Cluster
 - [x] **The walk.** In the headless browser, on a fresh database: the messy sample from Upload to Confirm, the
       result's counts against the stored items, a take-back, and the same file a second time. The five outcomes add
       up to the rows in the file. What was typed and read is in PLAN.md.
-- [ ] PLAN.md says what was done, what was checked and what was not.
+- [x] PLAN.md links step 11 to the work, verification, and limits in the [closure evidence](history/2026-12-03-step-11-close.md).
 
 ## Decisions
 

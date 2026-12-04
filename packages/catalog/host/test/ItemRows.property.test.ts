@@ -13,6 +13,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -152,11 +153,13 @@ describe("an item as a confirm writes it", () => {
   it.effect("writes inactive and discontinued stocking with their exact columns", () =>
     Effect.andThen(
       items.encoding().succeedEffect(ItemInsert.make({ ...item, stocking: inactive }), { ...written, isActive: 0 }),
-      items.encoding().succeedEffect(ItemInsert.make({ ...item, stocking: discontinued("2025-02-26") }), {
-        ...written,
-        isActive: 0,
-        discontinuedOn: "2025-02-26"
-      })
+      items
+        .encoding()
+        .succeedEffect(ItemInsert.make({ ...item, stocking: discontinued(DateTime.makeUnsafe("2025-02-26")) }), {
+          ...written,
+          isActive: 0,
+          discontinuedOn: "2025-02-26"
+        })
     )
   )
 

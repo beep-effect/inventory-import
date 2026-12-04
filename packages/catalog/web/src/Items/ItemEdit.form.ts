@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -22,6 +23,7 @@ import type { WordsShape } from "@beep/locale/Words"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
+import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -135,15 +137,15 @@ const ReorderPointField = fieldCodec(S.Option(Count))({
 })
 
 /** The day the item was first received; none when the box is empty. */
-const FirstReceivedField = fieldCodec(S.Option(S.String))({
+const FirstReceivedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
   read: emptyOr({ read: readDate, sentence: receivedUnread }),
-  show: shownOrBlank
+  show: O.match({ onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 })
 
 /** The day the item was discontinued; none when the box is empty. */
-const DiscontinuedField = fieldCodec(S.Option(S.String))({
+const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
   read: emptyOr({ read: readDate, sentence: discontinuedUnread }),
-  show: shownOrBlank
+  show: O.match({ onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 })
 
 /** The item editor's eleven boxes, each read on its own. */

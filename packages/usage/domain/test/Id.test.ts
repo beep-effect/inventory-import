@@ -6,12 +6,15 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertFalse } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
@@ -20,7 +23,6 @@ import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.c
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 
 import * as AllowanceState from "../src/Allowance/Allowance.state.ts"
-import { IdText } from "../src/values/IdText.value.ts"
 import { ana } from "./session.ts"
 
 const boundaryId = Str.repeat(64)("a")
@@ -39,7 +41,8 @@ const idBoundary = Effect.fnUntraced(function* <T, Encoded extends object>({
   yield* Effect.forEach(
     [
       { accepted: "a", refused: "" },
-      { accepted: boundaryId, refused: tooLong }
+      { accepted: boundaryId, refused: tooLong },
+      { accepted: "org_prairie", refused: "not/an/id" }
     ],
     Effect.fnUntraced(function* ({
       accepted,
@@ -52,23 +55,18 @@ const idBoundary = Effect.fnUntraced(function* <T, Encoded extends object>({
       const encoded = yield* S.encodeEffect(schema)(valid)
       yield* decoding.succeedEffect(encoded, valid)
       const invalid = yield* Effect.result(S.decodeUnknownEffect(schema)({ ...encoded, [field]: refused }))
-      expect(Result.isFailure(invalid)).toBe(true)
+      assertFailure(Result.mapError(invalid, S.isSchemaError), true)
     }),
     { concurrency: 1, discard: true }
   )
 })
 
 describe("the usage model's ids", () => {
-  it("refuses an empty organization id on a command, an event and an actor", () => {
-    // A case's own `make` checks its fields: an id it refuses is never built.
-    expect(() => TakeCall.Command.make({ organizationId: "", purpose: "View" })).toThrow()
-    expect(() => CallTaken.Event.make({ organizationId: "", day: 0, by: "ana", purpose: "View" })).toThrow()
-    expect(S.is(Actor)({ organizationId: "", memberId: "ana", role: "editor" })).toBe(false)
-  })
-
-  it("refuses an empty member id", () => {
-    expect(() => CallTaken.Event.make({ organizationId: "org_prairie", day: 0, by: "", purpose: "View" })).toThrow()
-    expect(S.is(Actor)({ organizationId: "org_prairie", memberId: "", role: "editor" })).toBe(false)
+  it("rejects malformed organization and member IDs while decoding the actor", () => {
+    assertFalse(S.is(Actor)({ ...ana, organizationId: "" }))
+    assertFalse(S.is(Actor)({ ...ana, organizationId: "org north/1" }))
+    assertFalse(S.is(Actor)({ ...ana, memberId: "" }))
+    assertFalse(S.is(Actor)({ ...ana, memberId: "invalid member id" }))
   })
 
   const boundaries = [
@@ -79,7 +77,7 @@ describe("the usage model's ids", () => {
         field: "organizationId",
         make: (id) =>
           TakeCall.Command.make({
-            organizationId: id,
+            organizationId: OrganizationId.make(id),
             purpose: "View"
           })
       })
@@ -91,8 +89,8 @@ describe("the usage model's ids", () => {
         field: "organizationId",
         make: (id) =>
           CallTaken.Event.make({
-            organizationId: id,
-            day: 0,
+            organizationId: OrganizationId.make(id),
+            day: DateTime.makeUnsafe(0),
             by: ana.memberId,
             purpose: "View"
           })
@@ -106,8 +104,8 @@ describe("the usage model's ids", () => {
         make: (id) =>
           CallTaken.Event.make({
             organizationId: ana.organizationId,
-            day: 0,
-            by: id,
+            day: DateTime.makeUnsafe(0),
+            by: MemberId.make(id),
             purpose: "View"
           })
       })
@@ -117,12 +115,16 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: Actor,
         field: "organizationId",
-        make: (id) => Actor.make({ ...ana, organizationId: id })
+        make: (id) => Actor.make({ ...ana, organizationId: OrganizationId.make(id) })
       })
     },
     {
       field: "Actor.memberId",
-      check: idBoundary({ schema: Actor, field: "memberId", make: (id) => Actor.make({ ...ana, memberId: id }) })
+      check: idBoundary({
+        schema: Actor,
+        field: "memberId",
+        make: (id) => Actor.make({ ...ana, memberId: MemberId.make(id) })
+      })
     },
     {
       field: "Counting.organizationId",
@@ -131,8 +133,8 @@ describe("the usage model's ids", () => {
         field: "organizationId",
         make: (id) =>
           AllowanceState.Counting.make({
-            organizationId: id,
-            day: 0,
+            organizationId: OrganizationId.make(id),
+            day: DateTime.makeUnsafe(0),
             taken: 1
           })
       })
@@ -144,7 +146,8 @@ describe("the usage model's ids", () => {
 
 describe("the usage data schemas", () => {
   it("generate valid IDs, actors, allowance states, view counts, commands, events and rejections", () => {
-    new TestSchema.Asserts(IdText).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(OrganizationId).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(MemberId).arbitrary().verifyGeneration()
     new TestSchema.Asserts(Actor).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.State).arbitrary().verifyGeneration()
     new TestSchema.Asserts(AllowanceState.Fresh).arbitrary().verifyGeneration()
@@ -162,7 +165,12 @@ describe("the usage data schemas", () => {
     "reads historical call purposes and writes them in the current vocabulary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const fields = yield* S.encodeEffect(CallTaken.Event)(
-        CallTaken.Event.make({ organizationId: ana.organizationId, day: 0, by: ana.memberId, purpose: "View" })
+        CallTaken.Event.make({
+          organizationId: ana.organizationId,
+          day: DateTime.makeUnsafe(0),
+          by: ana.memberId,
+          purpose: "View"
+        })
       )
       const decode = S.decodeUnknownEffect(CallTaken.Event)
       const encode = S.encodeEffect(CallTaken.Event)
@@ -197,9 +205,13 @@ describe("the usage data schemas", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(AllowanceState.State).decoding()
       const fresh = AllowanceState.Fresh.make({})
-      const counting = AllowanceState.Counting.make({ organizationId: ana.organizationId, day: 0, taken: 1 })
+      const counting = AllowanceState.Counting.make({
+        organizationId: ana.organizationId,
+        day: DateTime.makeUnsafe(0),
+        taken: 1
+      })
       yield* decoding.succeedEffect(fresh)
-      yield* decoding.succeedEffect(counting)
+      yield* decoding.succeedEffect({ ...counting, day: 0 }, counting)
       expect(AllowanceState.guards.Fresh(fresh)).toBe(true)
       expect(AllowanceState.guards.Fresh(counting)).toBe(false)
       expect(AllowanceState.guards.Counting(counting)).toBe(true)
@@ -209,12 +221,25 @@ describe("the usage data schemas", () => {
 
   it.effect(
     "UTC epoch days include zero and negative integers and exclude fractions",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoding = new TestSchema.Asserts(AllowanceState.UtcDay).decoding()
-      yield* decoding.succeedEffect(0)
-      yield* decoding.succeedEffect(-1)
-      const fractional = yield* Effect.result(S.decodeEffect(AllowanceState.UtcDay)(0.5))
-      expect(Result.isFailure(fractional)).toBe(true)
+      yield* decoding.succeedEffect(0, DateTime.makeUnsafe("1970-01-01"))
+      yield* decoding.succeedEffect(-1, DateTime.makeUnsafe("1969-12-31"))
+      yield* decoding.succeedEffect(1, DateTime.makeUnsafe("1970-01-02"))
+      yield* decoding.succeedEffect(20_783, DateTime.makeUnsafe("2026-11-26"))
+      const decodeDay = S.decodeEffect(AllowanceState.UtcDay)
+      const encodeDay = S.encodeEffect(AllowanceState.UtcDay)
+      for (const valid of [-100_000_000, 100_000_000]) {
+        const encoded = yield* decodeDay(valid).pipe(Effect.flatMap(encodeDay))
+        expect(encoded).toBe(valid)
+      }
+      for (const invalid of [-100_000_001, 0.5, 100_000_001]) {
+        const result = yield* Effect.result(decodeDay(invalid))
+        assertFailure(Result.mapError(result, S.isSchemaError), true)
+      }
+      const midday = DateTime.makeUnsafe("1970-01-01T12:00:00Z")
+      const encodedMidday = yield* midday.pipe(encodeDay, Effect.result)
+      assertFailure(Result.mapError(encodedMidday, S.isSchemaError), true)
     })
   )
 
@@ -222,11 +247,14 @@ describe("the usage data schemas", () => {
     "the view count accepts zero and one past the limit but refuses negative counts",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(AllowanceTodayState).decoding()
-      yield* decoding.succeedEffect({ day: 0, taken: 0 }, AllowanceTodayState.make({ day: 0, taken: 0 }))
-      const overLimit = { day: 0, taken: dailyModelCalls + 1 }
-      yield* decoding.succeedEffect(overLimit, AllowanceTodayState.make(overLimit))
+      yield* decoding.succeedEffect(
+        { day: 0, taken: 0 },
+        AllowanceTodayState.make({ day: DateTime.makeUnsafe(0), taken: 0 })
+      )
+      const overLimit = { day: DateTime.makeUnsafe(0), taken: dailyModelCalls + 1 }
+      yield* decoding.succeedEffect({ day: 0, taken: overLimit.taken }, AllowanceTodayState.make(overLimit))
       const negative = yield* Effect.result(S.decodeEffect(AllowanceTodayState)({ day: 0, taken: -1 }))
-      expect(Result.isFailure(negative)).toBe(true)
+      assertFailure(Result.mapError(negative, S.isSchemaError), true)
     })
   )
 })
