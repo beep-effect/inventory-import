@@ -3,6 +3,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import {
   Condition,
+  ConditionKind,
   ConditionOperator,
   Join,
   NoValueOperator,
@@ -14,6 +15,7 @@ import {
 describe("a filter condition as a schema", () => {
   it.each([
     ["ConditionOperator", ConditionOperator],
+    ["ConditionKind", ConditionKind],
     ["NoValueOperator", NoValueOperator],
     ["OneValueOperator", OneValueOperator],
     ["TwoValueOperator", TwoValueOperator],

@@ -12,6 +12,8 @@ options:
   - "Bare number until the first goal"
 recommended: "Only a property override"
 answer: "Only a property override"
+superseded_by:
+  - "explorations/data-table/decisions/2026-12-04-a-format-may-read-the-sibling-it-names#the rejection of a column that names a sibling property as its unit"
 ---
 
 Question: a cell sometimes needs another field of its row. Slice 1 draws the quantity on hand with the row's unit

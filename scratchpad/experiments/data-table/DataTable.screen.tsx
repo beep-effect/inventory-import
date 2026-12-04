@@ -1,133 +1,669 @@
 /**
- * The screen: the derived items table over the rows the scratch query reads, under the table's query (search, filter
- * chips, sort), with the count of the rows it leaves and what could not be typed.
+ * The screen: a derived table over the rows the scratch query reads, in today's frame (the search, Reset, the quick
+ * filters with their counts, the Sort and Filter menus, View, and a sort menu on each heading; on a phone, today's
+ * cards), a strip of today's slider and calendar filters, the count of the rows the query leaves in the header, what
+ * could not be typed, a "Today's" tab with today's own table for comparison, and an "Every type" tab with one column
+ * of each data type.
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import type * as Atom from "effect/reactivity/Atom"
 
-import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
+import { ArrowDownUp, CirclePlus, ListFilter, Settings2 } from "lucide-react"
+import * as React from "react"
+
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import {
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderContent,
+  PageHeaderLine,
+  PageHeaderTitle
+} from "@inventory/ui/PageHeader.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
 
-import { sampleRows, selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
-import { itemsTable, leftOut, sampleFileNames, skeletonColumns } from "./DataTable.data.ts"
-import { formatWhole } from "./primitives/CellFormat.rules.ts"
-import { MenuHead } from "./primitives/HeaderMenu.component.tsx"
-import { NoMatch } from "./primitives/NoMatch.component.tsx"
-import * as Table from "./primitives/Table.component.tsx"
-import { CountLine, RefusalNote, Toolbar } from "./primitives/Toolbar.component.tsx"
+import { selectedSample, shownRows } from "./DataTable.atoms.ts"
+import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
+import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
+import { HeadingMode } from "./DerivedTable.binding.ts"
+import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
+import * as Cell from "./primitives/Cell.component.tsx"
+import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import {
+  DataTable,
+  DataTableCell,
+  DataTableEmpty,
+  DataTableHead,
+  DataTableRow
+} from "./primitives/DataTable.component.tsx"
+import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
+import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.tsx"
+import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
+import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
+import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
+import { queryWords } from "./primitives/QueryWords.data.ts"
+import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
+import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
+import { SearchScope } from "./primitives/Search.atoms.ts"
+import { TableSearch } from "./primitives/TableSearch.component.tsx"
 import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
+import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
+import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
+import { TodaysTable } from "./reference/TodaysTable.component.tsx"
+import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
+import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { PropertyType } from "./core/Property/Property.model.ts"
+import { Facet, FacetChoice } from "./table/Facet.ts"
+import { Drawn } from "./table/Kit.ts"
+import {
+  chooseOrder,
+  clearAll,
+  facetChosen,
+  orderShown,
+  setFacet,
+  setSearch,
+  sortFirst,
+  withOrderShown
+} from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
+import type { ResolvedColumn } from "./table/Resolve.ts"
+import { hideColumn, placeHeld, shownColumns, shownWidths, toggleColumn } from "./table/TableView.rules.ts"
+import type { ColumnPin } from "./table/TableView.ts"
 
 const isRefused = S.is(QueryRefused)
+
+// The key a quick filter's "Not set" entry is ticked by: no value a column holds is written this way.
+const notSetKey = "\u0000not-set"
+
+// The longest search the query holds (`SearchText`).
+const maxSearch = 200
+
+// The menus, the slider and the calendar, and the View list load after the table, as today's toolbar loads its menus:
+// until they arrive, disabled stand-ins of the same size and label hold their places.
+const menus = () => import("./DataTableMenus.component.tsx")
+const LazySortMenu = React.lazy(() => menus().then((module) => ({ default: module.SortMenu })))
+const LazyFilterMenu = React.lazy(() => menus().then((module) => ({ default: module.FilterMenu })))
+const LazyRangeStrip = React.lazy(() => menus().then((module) => ({ default: module.RangeStrip })))
+const LazyViewOptions = React.lazy(() =>
+  import("./primitives/DataTableViewOptions.component.tsx").then((module) => ({ default: module.DataTableViewOptions }))
+)
+
+// A menu's place while its code loads: today's `FilterStandIn`, the button it will be, disabled.
+const StandIn = (props: { readonly icon: React.ReactNode; readonly label: string; readonly className?: string }) => (
+  <Button variant="outline" disabled {...(props.className === undefined ? {} : { className: props.className })}>
+    {props.icon}
+    {props.label}
+  </Button>
+)
+
+const columnNamed = <Row,>(binding: TableBinding<Row>, name: string): O.Option<ResolvedColumn<Row>> =>
+  A.findFirst(binding.columns, (column) => column.property.name === name)
+
+const wordsFor = <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): string =>
+  O.getOrElse(
+    O.flatMap(
+      O.flatMap(column, (found) => found.words),
+      (say) => say(value)
+    ),
+    () => String(value)
+  )
+
+// The search box, over the query's search.
+const BoundSearch = (props: { readonly placeholder: string }) => {
+  const searched = useAtomValue(SearchScope.use())
+  const narrow = useAtomValue(isNarrow)
+  return (
+    <TableSearch
+      table={searched}
+      placeholder={props.placeholder}
+      working={false}
+      maxLength={maxSearch}
+      shortcutHint={!narrow}
+      className={narrow ? "w-auto min-w-0 flex-1" : "w-80"}
+    />
+  )
+}
+
+// One quick filter: the column's values with the rows each would show, and "Not set" where a held row is blank.
+const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly property: PropertyApiName }) => {
+  const query = useAtomValue(props.binding.query)
+  const setQuery = useAtomSet(props.binding.query)
+  const facets = useAtomValue(props.binding.facets)
+  const column = columnNamed(props.binding, props.property)
+  const facet = O.filter(
+    A.findFirst(AsyncResult.getOrElse(facets, () => []), (found) => found.property === props.property),
+    Facet.guards.Values
+  )
+  const values = O.match(facet, { onNone: () => [], onSome: (found) => found.values })
+  const chosen = facetChosen(query, props.property)
+  const listed = A.map(values, (entry) => ({
+    label: wordsFor(column, entry.value),
+    value: String(entry.value),
+    count: entry.count
+  }))
+  // As today's held list orders them: by their words, the rows with none ("Not set", an empty text there) first, and
+  // only where a held row is blank (or it is ticked, so it can be unticked). A yes or no keeps its facet's order, Yes
+  // first, as today's Items lists a flag.
+  const isFlag = O.exists(column, (found) => PropertyType.guards.Boolean(found.property.definition.dataType))
+  const ordered = isFlag
+    ? listed
+    : A.sort(
+        listed,
+        Order.mapInput(Order.make<string>((a, b) => Str.localeCompare(b)(a)), (option: FacetOption) => option.label)
+      )
+  const notSetShown = chosen.blank || O.exists(facet, (found) => found.held > 0)
+  const options: ReadonlyArray<FacetOption> = notSetShown
+    ? A.prepend(ordered, {
+        label: queryWords.notSet,
+        value: notSetKey,
+        count: O.getOrUndefined(O.map(facet, (found) => found.blank))
+      })
+    : ordered
+  const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
+  const onChange = (keys: ReadonlyArray<string>) =>
+    setQuery(
+      setFacet(
+        query,
+        props.property,
+        FacetChoice.make({
+          values: A.filterMap(values, (entry) =>
+            A.contains(keys, String(entry.value)) ? Result.succeed(entry.value) : Result.failVoid
+          ),
+          blank: A.contains(keys, notSetKey)
+        })
+      )
+    )
+  return (
+    <DataTableFacetedFilter
+      title={O.match(column, { onNone: () => props.property, onSome: (found) => found.label })}
+      options={options}
+      selected={selected}
+      onChange={onChange}
+    />
+  )
+}
+
+// What a cell holds, set as today's Items cells set it: numbers at the end in figures that line up, the title in
+// semibold with the whole title on hover.
+const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode => {
+  const inner = Drawn.$match(column.draw(row), {
+    Blank: () => <Cell.Blank />,
+    Missing: () => <Cell.Missing />,
+    Shown: ({ element }) => element,
+    Mismatch: ({ expected }) => <Cell.Mismatch expected={expected} />
+  })
+  return alignsRight(column.property.definition.dataType) ? (
+    <div className="text-end tabular-nums">{inner}</div>
+  ) : column.property.name === binding.metadata.objectType.titleProperty ? (
+    <span className="block truncate font-semibold" title={binding.titleOf(row)}>
+      {inner}
+    </span>
+  ) : (
+    inner
+  )
+}
+
+// The empty row's words, as today's Items page says them.
+const NoMatch = (props: {
+  readonly noneMatch: string
+  readonly search: string
+  readonly filtered: boolean
+  readonly onClear: () => void
+}) =>
+  Str.isEmpty(props.search) ? (
+    props.noneMatch
+  ) : (
+    <span>
+      {queryWords.noItemsMatchSearch.before}
+      {props.search}
+      {queryWords.noItemsMatchSearch.after}
+      {props.filtered ? queryWords.noItemsMatchSearch.withFilters : ""}
+      {queryWords.noItemsMatchSearch.end}{" "}
+      <Button variant="link" size="sm" onClick={props.onClear}>
+        {queryWords.clearTheSearch}
+      </Button>
+    </span>
+  )
+
+// A shown column in its place: a column of the row, or one the screen draws (display only).
+type Slot<Row> =
+  | {
+      readonly kind: "Property"
+      readonly id: string
+      readonly width: number
+      readonly pin: ColumnPin
+      readonly column: ResolvedColumn<Row>
+    }
+  | {
+      readonly kind: "Display"
+      readonly id: string
+      readonly width: number
+      readonly pin: ColumnPin
+      readonly display: DisplayColumn<Row>
+    }
+
+// The shown columns in their places: the view's at their widths, then the display-only ones, each held where it says.
+const useSlots = <Row,>(binding: TableBinding<Row>) => {
+  const view = useAtomValue(binding.view)
+  const room = useAtomValue(contentWidth)
+  const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  const properties = A.filterMap(
+    A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
+    ([[property, width], shown]) =>
+      Result.fromOption(
+        O.map(
+          columnNamed(binding, property),
+          (column): Slot<Row> => ({ kind: "Property", id: property, width, pin: shown.pin, column })
+        ),
+        () => undefined
+      )
+  )
+  return placeHeld(
+    A.appendAll(
+      properties,
+      A.map(binding.display, (display): Slot<Row> => ({
+        kind: "Display",
+        id: display.id,
+        width: display.width,
+        pin: display.pin,
+        display
+      }))
+    )
+  )
+}
+
+// The skeleton while the rows load, in the columns and widths the table will show (`firstFits` reads them first).
+const BoundSkeleton = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
+  const slots = useSlots(props.binding)
+  return (
+    // The skeleton frame has the page's gutters of its own.
+    <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
+      <TableSkeleton
+        caption={props.binding.label}
+        columns={A.map(slots, (slot) =>
+          slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType)
+            ? { label: O.some(slot.column.label), width: slot.width, align: "right" as const }
+            : { label: O.some(slot.kind === "Property" ? slot.column.label : slot.display.label), width: slot.width }
+        )}
+      />
+    </div>
+  )
+}
+
+// The derived table in today's frame, or on a phone today's cards.
+const DerivedTable = <Row,>(props: {
+  readonly binding: TableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly held: number
+}) => {
+  const binding = props.binding
+  const query = useAtomValue(binding.query)
+  const setQuery = useAtomSet(binding.query)
+  const view = useAtomValue(binding.view)
+  const setView = useAtomSet(binding.view)
+  const narrow = useAtomValue(isNarrow)
+  const slots = useSlots(binding)
+  // The order shown: the one chosen, else the table's own (Items: SKU ascending), which its heading says.
+  const shownOrder = orderShown(query, binding.defaultOrder)
+  const first = A.head(shownOrder)
+  const sortedBy = (name: string) =>
+    O.match(
+      A.findFirst(shownOrder, (key) => key.property === name),
+      {
+        onNone: () => "None" as const,
+        onSome: (key) => O.getOrElse(key.direction, () => "Asc" as const)
+      }
+    )
+  const filtered = O.isSome(query.where) || Str.isNonEmpty(query.search)
+  const place = (slot: Slot<Row> & { readonly offset: number }) => ({
+    id: slot.id,
+    width: slot.width,
+    pin: slot.pin,
+    offset: slot.offset
+  })
+  const head = A.map(slots, (slot) => {
+    if (slot.kind === "Display")
+      return (
+        <DataTableHead key={slot.id} column={place(slot)} sort={undefined}>
+          {slot.display.label}
+        </DataTableHead>
+      )
+    const column = slot.column
+    const name = column.property.name
+    const kind = binding.headings[name] ?? HeadingMode.Enum.Label
+    const ariaSort = O.getOrUndefined(
+      O.map(
+        O.filter(first, (key) => key.property === name),
+        (key) => (O.getOrElse(key.direction, () => "Asc") === "Desc" ? "descending" : "ascending")
+      )
+    )
+    return (
+      <DataTableHead key={name} column={place(slot)} sort={ariaSort}>
+        {HeadingMode.is.Label(kind) ? (
+          column.label
+        ) : (
+          <DataTableColumnHeader
+            label={column.label}
+            sorted={sortedBy(name)}
+            canSort={column.sortable}
+            canHide={!A.contains(binding.alwaysShown, name)}
+            onSort={(direction) =>
+              setQuery(
+                chooseOrder(
+                  query,
+                  sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
+                  binding.defaultOrder
+                )
+              )
+            }
+            onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
+            {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
+          />
+        )}
+      </DataTableHead>
+    )
+  })
+  // A list that holds no rows has nothing to search, filter or sort: no toolbar, as today's held list.
+  const toolbar =
+    props.held === 0 ? null : (
+      <DataTableToolbar
+        search={
+          <SearchScope.Provider value={binding.query}>
+            <BoundSearch placeholder={binding.words.search} />
+          </SearchScope.Provider>
+        }
+        filtered={filtered}
+        onReset={() => setQuery(clearAll(query))}
+        viewOptions={
+          <React.Suspense
+            fallback={
+              <StandIn icon={<Settings2 className="text-muted-foreground" />} label="View" className="ms-auto" />
+            }
+          >
+            <LazyViewOptions
+              columns={A.filterMap(view.columns, (entry) =>
+                A.contains(binding.alwaysShown, entry.property)
+                  ? Result.failVoid
+                  : Result.fromOption(
+                      O.map(columnNamed(binding, entry.property), (column) => ({
+                        id: entry.property,
+                        label: column.label,
+                        shown: !entry.hidden
+                      })),
+                      () => undefined
+                    )
+              )}
+              onToggle={(id) =>
+                O.match(
+                  A.findFirst(view.columns, (entry) => entry.property === id),
+                  { onNone: () => undefined, onSome: (entry) => setView(toggleColumn(view, entry.property)) }
+                )
+              }
+            />
+          </React.Suspense>
+        }
+      >
+        {A.map(binding.quickFacets, (property) => (
+          <QuickFacet key={property} binding={binding} property={property} />
+        ))}
+        {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
+        <React.Suspense
+          fallback={A.filterMap(binding.rangeFilters, (name) =>
+            Result.fromOption(
+              O.map(columnNamed(binding, name), (column) => (
+                <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
+              )),
+              () => undefined
+            )
+          )}
+        >
+          <LazyRangeStrip table={binding} />
+        </React.Suspense>
+        {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
+        <React.Suspense fallback={<StandIn icon={<ArrowDownUp className="text-muted-foreground" />} label="Sort" />}>
+          <LazySortMenu table={binding} />
+        </React.Suspense>
+        <React.Suspense fallback={<StandIn icon={<ListFilter className="text-muted-foreground" />} label="Filter" />}>
+          <LazyFilterMenu table={binding} />
+        </React.Suspense>
+      </DataTableToolbar>
+    )
+  const empty =
+    props.held === 0 ? (
+      binding.words.none
+    ) : (
+      <NoMatch
+        noneMatch={binding.words.noneMatch}
+        search={query.search}
+        filtered={O.isSome(query.where)}
+        onClear={() => setQuery(setSearch(query, ""))}
+      />
+    )
+  const drawn = (slot: Slot<Row>, row: Row): React.ReactNode =>
+    slot.kind === "Display" ? slot.display.cell(row) : cellContent(binding, slot.column, row)
+  const isBlank = (slot: Slot<Row>, row: Row): boolean =>
+    slot.kind === "Display" ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row))
+  if (narrow)
+    return (
+      // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
+      <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
+        {toolbar === null ? null : <div className="px-3 pb-2">{toolbar}</div>}
+        <DataTableCards
+          label={binding.label}
+          empty={empty}
+          rows={A.map(props.rows, (row) => ({
+            key: binding.rowKey(row),
+            heading: O.match(A.head(slots), { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
+            lines: A.filterMap(A.drop(slots, 1), (slot) =>
+              isBlank(slot, row)
+                ? Result.failVoid
+                : Result.succeed({
+                    id: slot.id,
+                    label: slot.kind === "Display" ? slot.display.label : slot.column.label,
+                    content: drawn(slot, row)
+                  })
+            )
+          }))}
+        />
+      </div>
+    )
+  return (
+    <DataTable
+      label={binding.label}
+      toolbar={toolbar}
+      columns={A.map(slots, place)}
+      head={head}
+      className="min-h-0 flex-1"
+    >
+      {A.isReadonlyArrayEmpty(props.rows) ? (
+        <DataTableEmpty columns={slots.length}>{empty}</DataTableEmpty>
+      ) : (
+        A.map(props.rows, (row) => (
+          <DataTableRow key={binding.rowKey(row)}>
+            {A.map(slots, (slot) => {
+              const refused =
+                slot.kind === "Property" &&
+                (Drawn.$is("Mismatch")(slot.column.draw(row)) || Drawn.$is("Missing")(slot.column.draw(row)))
+              return (
+                <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
+                  {drawn(slot, row)}
+                </DataTableCell>
+              )
+            })}
+          </DataTableRow>
+        ))
+      )}
+    </DataTable>
+  )
+}
+
+// What the address held that the table could not read: said, never dropped without a word.
+const AddressRefused = (props: { readonly refused: Atom.Atom<ReadonlyArray<string>> }) => {
+  const refused = useAtomValue(props.refused)
+  return A.isReadonlyArrayEmpty(refused) ? null : (
+    <p role="status" className="text-sm text-muted-foreground">
+      The address held what this table could not read, so it was left out: {A.join(refused, "; ")}.
+    </p>
+  )
+}
+
+// A derived table with its rows: the skeleton while they load, a refused query's note over every row, then the table.
+const BoundTable = <Row,>(props: {
+  readonly binding: TableBinding<Row>
+  readonly failed: React.ReactNode
+  readonly after?: React.ReactNode
+}) => {
+  const binding = props.binding
+  const shown = useAtomValue(binding.shown)
+  const all = useAtomValue(binding.all)
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+      <AddressRefused refused={binding.refused} />
+      {AsyncResult.matchWithError(shown, {
+        onInitial: () => <BoundSkeleton binding={binding} />,
+        onError: (error) =>
+          // A refused query is said, and the table shows every row as if no filter were set: never the rows of a
+          // filter that did not run.
+          isRefused(error) ? (
+            <>
+              <RefusalNote reasons={error.reasons} table={binding} />
+              {AsyncResult.match(all, {
+                onInitial: () => <BoundSkeleton binding={binding} />,
+                onFailure: () => props.failed,
+                onSuccess: ({ value }) => <DerivedTable binding={binding} rows={value} held={value.length} />
+              })}
+            </>
+          ) : (
+            props.failed
+          ),
+        onDefect: () => props.failed,
+        onSuccess: ({ value }) => (
+          <>
+            <DerivedTable binding={binding} rows={value.rows} held={value.held} />
+            {props.after}
+          </>
+        )
+      })}
+    </div>
+  )
+}
+
+const tabWords = {
+  [TableTab.Enum.Derived]: "Derived",
+  [TableTab.Enum.Todays]: "Today's",
+  [TableTab.Enum.EveryType]: "Every type"
+} as const
+
+// The line under the title: the rows the shown table holds and shows, in its own noun.
+const CountLine = <Row,>(props: { readonly binding: TableBinding<Row>; readonly failed: string }) =>
+  AsyncResult.match(useAtomValue(props.binding.shown), {
+    onInitial: () => <PageHeaderLine loading />,
+    onFailure: () => <PageHeaderLine>{props.failed}</PageHeaderLine>,
+    onSuccess: ({ value }) => <PageHeaderLine>{countSentence(value, props.binding.words.noun)}</PageHeaderLine>
+  })
 
 export const DataTableScreen = () => {
   const sample = useAtomValue(selectedSample)
   const setSample = useAtomSet(selectedSample)
-  const rows = useAtomValue(sampleRows)
+  const tab = useAtomValue(shownTab)
+  const setTab = useAtomSet(shownTab)
   const shown = useAtomValue(shownRows)
-  const query = useAtomValue(tableQuery)
   const fileName = sampleFileNames[sample]
-  const filtered = O.isSome(query.where) || Str.isNonEmpty(Str.trim(query.search))
+  const itemsLine = AsyncResult.match(shown, {
+    onInitial: () => <PageHeaderLine loading />,
+    onFailure: () => <PageHeaderLine>{fileName}</PageHeaderLine>,
+    onSuccess: ({ value }) => <PageHeaderLine>{countSentence(value, itemsNoun)}</PageHeaderLine>
+  })
   const readFailed = (
     <p role="alert">
       Could not read the rows of {fileName}. Reload the page; if it happens again, run the experiment's tests.
     </p>
   )
   return (
-    <main className="flex min-w-0 flex-col pb-8">
+    // Today's shell: the page as high as the window, so the table scrolls inside its frame under its heading row.
+    <main className="flex h-svh min-w-0 flex-col overflow-hidden">
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>Data table</PageHeaderTitle>
-          {AsyncResult.match(rows, {
-            onInitial: () => <PageHeaderLine loading />,
-            onFailure: () => <PageHeaderLine>{fileName}</PageHeaderLine>,
-            onSuccess: ({ value }) => (
-              <PageHeaderLine>
-                {fileName} · <span className="tabular-nums">{formatWhole(value.length)} rows</span>
-              </PageHeaderLine>
-            )
+          {TableTab.match(tab, {
+            Derived: () => itemsLine,
+            Todays: () => itemsLine,
+            EveryType: () =>
+              Result.match(everyTypeBinding, {
+                onFailure: () => itemsLine,
+                onSuccess: (binding) => <CountLine binding={binding} failed="Every type" />
+              })
           })}
         </PageHeaderContent>
+        {/* Today's theme switch, as the app's shell draws it: light by default, dark by choice. */}
+        <PageHeaderActions>
+          <ThemeToggle />
+        </PageHeaderActions>
       </PageHeader>
-      {/* The page header's own inline padding, so the switch and the table line up under the title. */}
-      <div className="flex min-w-0 flex-col gap-4 px-4 sm:px-9">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Sample file">
-          {A.map(ItemSample.literals, (option) => (
-            <Button
-              key={option}
-              aria-pressed={sample === option}
-              variant="ghost"
-              size="sm"
-              onClick={() => setSample(option)}
-            >
-              {sampleFileNames[option]}
-            </Button>
-          ))}
+      {/* The page header's own inline padding, so the switches and the table line up under the title. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pb-3 sm:px-9">
+        <div className="flex flex-wrap gap-6">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Sample file">
+            {A.map(ItemSample.literals, (option) => (
+              <Button
+                key={option}
+                aria-pressed={sample === option}
+                variant="ghost"
+                size="sm"
+                onClick={() => setSample(option)}
+              >
+                {sampleFileNames[option]}
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Table">
+            {A.map(TableTab.literals, (option) => (
+              <Button key={option} aria-pressed={tab === option} variant="ghost" size="sm" onClick={() => setTab(option)}>
+                {tabWords[option]}
+              </Button>
+            ))}
+          </div>
         </div>
-        {Result.match(itemsTable, {
-          // The row could not be typed: the refusal, never a guess at a table.
-          onFailure: (fields) => <UntypedNote fields={fields} />,
-          onSuccess: (table) => {
-            const head = (column: (typeof table.columns)[number]) => <MenuHead column={column} query={tableQuery} />
-            return (
-              <div className="flex min-w-0 flex-col gap-3">
-                <Toolbar table={table} query={tableQuery} />
-                {AsyncResult.matchWithError(shown, {
-                  onInitial: () => <TableSkeleton caption="Items" columns={skeletonColumns} />,
-                  onError: (error) =>
-                    // A refused query is said, and the table shows every row as if no filter were set: never the
-                    // rows of a filter that did not run.
-                    isRefused(error) ? (
-                      <>
-                        <RefusalNote reasons={error.reasons} table={table} />
-                        {AsyncResult.match(rows, {
-                          onInitial: () => <TableSkeleton caption="Items" columns={skeletonColumns} />,
-                          onFailure: () => readFailed,
-                          onSuccess: ({ value }) => (
-                            <Table.Root label="Items">
-                              <CountLine matching={value.length} held={value.length} filtered={false} />
-                              <Table.Grid table={table} rows={value} head={head} />
-                            </Table.Root>
-                          )
-                        })}
-                      </>
-                    ) : (
-                      readFailed
-                    ),
-                  onDefect: () => readFailed,
-                  onSuccess: ({ value }) =>
-                    value.held === 0 ? (
-                      <p role="status">{fileName} has no Ready rows. Choose the other sample file.</p>
-                    ) : (
-                      <Table.Root label="Items">
-                        <CountLine matching={value.matching} held={value.held} filtered={filtered} />
-                        <Table.Grid
-                          table={table}
-                          rows={value.rows}
-                          head={head}
-                          noMatch={
-                            <NoMatch
-                              colSpan={table.columns.length}
-                              search={query.search}
-                              filtered={O.isSome(query.where)}
-                              query={tableQuery}
-                            />
-                          }
-                        />
-                        <LeftOutNote fields={leftOut} />
-                      </Table.Root>
-                    )
-                })}
-              </div>
-            )
-          }
+        {TableTab.match(tab, {
+          Todays: () => (
+            <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-3 sm:-mx-9">
+              <TodaysMenus />
+              <TodaysTable />
+            </div>
+          ),
+          // Each table keyed by its binding: switching tabs makes every menu's state again over that table's query.
+          EveryType: () =>
+            Result.match(everyTypeBinding, {
+              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onSuccess: (binding) => (
+                <BoundTable
+                  key={binding.id}
+                  binding={binding}
+                  failed={<p role="alert">Could not read the rows of every type.</p>}
+                />
+              )
+            }),
+          Derived: () =>
+            Result.match(itemsBinding, {
+              // The row could not be typed: the refusal, never a guess at a table.
+              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onSuccess: (binding) => (
+                <BoundTable
+                  key={binding.id}
+                  binding={binding}
+                  failed={readFailed}
+                  after={<LeftOutNote fields={leftOut} />}
+                />
+              )
+            })
         })}
       </div>
     </main>

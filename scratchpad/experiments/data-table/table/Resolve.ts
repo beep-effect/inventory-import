@@ -205,9 +205,13 @@ export const resolveReader: {
               ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
             )
     }),
-    A.map(O.toArray(nestedNotDrawn(kit, property.definition.dataType, [property.name])), (path) =>
-      ColumnProblem.NestedNotDrawn({ path })
-    )
+    // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell draws the
+    // whole value itself.
+    override.cell === undefined
+      ? A.map(O.toArray(nestedNotDrawn(kit, property.definition.dataType, [property.name])), (path) =>
+          ColumnProblem.NestedNotDrawn({ path })
+        )
+      : []
   )
   const typeOffers = O.flatMap(byType, (entry) => entry.offers)
   const lower = O.getOrElse(typeOffers, () => kit.offersByDataType(tag))
@@ -223,11 +227,15 @@ export const resolveReader: {
   const isOwn: P.Refinement<unknown, A> = (value): value is A =>
     ofItsType(value) &&
     O.match(property.definition.options, { onNone: () => true, onSome: (codes) => isCode(codes, value) })
-  const words = O.map(
-    O.fromUndefinedOr(override.words),
-    (say) =>
-      (value: unknown): O.Option<string> =>
-        isOwn(value) ? O.some(say(value)) : O.none()
+  // The screen's words, else the floor's where its data type says a value in words (a yes or no).
+  const words = O.orElse(
+    O.map(
+      O.fromUndefinedOr(override.words),
+      (say) =>
+        (value: unknown): O.Option<string> =>
+          isOwn(value) ? O.some(say(value)) : O.none()
+    ),
+    () => kit.wordsByDataType(tag)
   )
   const draw = (row: Row): Drawn =>
     O.match(reader.get(row), {

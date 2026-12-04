@@ -353,6 +353,39 @@ describe("text in the person's language", () => {
   })
 })
 
+describe("a column of codes", () => {
+  // Stored codes whose words order differently from the codes: "Zinc" reads "anode", "Apple" reads "pome".
+  const words: Readonly<Record<string, string>> = { Zinc: "anode", Apple: "pome", Mango: "drupe" }
+  const say = (value: unknown) => O.fromUndefinedOr(typeof value === "string" ? words[value] : undefined)
+  const withWords = (locale: string): HeldOptions<Item> => ({
+    ...itemOptions(locale),
+    words: [{ property: "note", say }]
+  })
+  const notes = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => O.getOrElse(row.note, () => ""))
+  const rows = A.map(["Apple", "Zinc", "Kiwi", "Mango"], (code) => item({ name: code, note: O.some(code) }))
+  const sortNotes = (direction: "Asc" | "Desc", options: HeldOptions<Item>) =>
+    notes(Result.getOrThrow(interpret(sortedBy("note", direction), rows, items, options)).rows)
+
+  it("sorts by the words shown, a code with no words by its stored value, compared as other text", () => {
+    // anode (Zinc), drupe (Mango), Kiwi (no words), pome (Apple): the words and the bare code in one text order.
+    expect(sortNotes("Asc", withWords("en"))).toEqual(["Zinc", "Mango", "Kiwi", "Apple"])
+    expect(sortNotes("Desc", withWords("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
+  })
+
+  it("sorts by the stored code when the column gives no words", () => {
+    expect(sortNotes("Asc", itemOptions("en"))).toEqual(["Apple", "Kiwi", "Mango", "Zinc"])
+  })
+
+  it("keeps a blank last both ways with words", () => {
+    const withBlank = A.append(rows, item({ name: "none" }))
+    const sorted = (direction: "Asc" | "Desc") =>
+      A.map(Result.getOrThrow(interpret(sortedBy("note", direction), withBlank, items, withWords("en"))).rows, (row) =>
+        row.name
+      )
+    expect([A.last(sorted("Asc")), A.last(sorted("Desc"))]).toEqual([O.some("none"), O.some("none")])
+  })
+})
+
 describe("numbers and days", () => {
   it("compares decimals exactly, never as floats", () => {
     const tenth = BigDecimal.fromStringUnsafe("0.1")

@@ -8,7 +8,7 @@ import * as Stream from "effect/Stream"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { itemsMetadata, itemsSearch } from "../DataTable.data.ts"
+import { itemsMetadata, itemsSearch, itemsWords } from "../DataTable.data.tsx"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { ItemsSource } from "../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
@@ -18,7 +18,7 @@ import { TableQuery } from "./TableQuery.ts"
 import { TableSource } from "./TableSource.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
-const options = { locale: "en", search: itemsSearch }
+const options = { locale: "en", search: itemsSearch, words: itemsWords }
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
   Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
