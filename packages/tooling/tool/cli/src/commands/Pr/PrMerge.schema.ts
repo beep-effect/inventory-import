@@ -172,23 +172,25 @@ export declare namespace MainRun {
 }
 
 /**
- * How `main` takes a merge: through GitHub's merge queue, which runs CI on the head merged with `main` before it lands,
- * or directly.
- *
- * @category schemas
- */
-export const MainLanding = LiteralKit(["Queue", "Direct"]).pipe(
-  $I.annotate("MainLanding", { description: "How main takes a merge: through its merge queue or directly" })
-)
-
-/**
- * The decoded value of `MainLanding`.
+ * How main takes a pull request's merge: through its merge queue, which runs CI on the merge first, or directly.
  *
  * @category models
  */
+export const MainLanding = LiteralKit(["Queue", "Direct"]).pipe(
+  $I.annotate("MainLanding", {
+    description:
+      "How main takes a pull request's merge: through its merge queue, which runs CI on the merge first, or directly."
+  })
+)
+
 export type MainLanding = typeof MainLanding.Type
-/** `MainLanding` on the wire. */
+
 export declare namespace MainLanding {
+  /**
+   * `MainLanding` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Queue" | "Direct"
 }
 
@@ -352,8 +354,23 @@ export declare namespace MergeVerdict {
       readonly sentence: string
     }
   }
+  /**
+   * The `Queue` answer: submit it, and main's merge queue checks the merge with the current main.
+   *
+   * @category models
+   */
   export type Queue = Extract<MergeVerdict, { readonly kind: "Queue" }>
+  /**
+   * The `Queue` answer's wire form.
+   *
+   * @category models
+   */
   export namespace Queue {
+    /**
+     * The `Queue` answer on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Queue"
       readonly from?: string
@@ -454,53 +471,105 @@ class Queued extends S.Opaque<Queued, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
- * GitHub did not take the merge request because a check of the pull request has not reported yet: `gh pr merge` fell
- * back to auto-merge, which the repository does not allow. Asking again once the check has reported submits it.
+ * GitHub did not take the merge request yet: the pull request is not ready for the merge queue, most often because a
+ * check of it has not reported. `gh pr merge` then falls back to auto-merge, which the repository does not allow, and
+ * the same request a few minutes later goes through.
  */
 class ChecksPending extends S.Opaque<ChecksPending, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("ChecksPending"),
     said: S.String.pipe(S.annotateKey({ description: "What gh said, on one line" }))
-  }).pipe($I.annotate("SubmissionChecksPending", { description: "A check of the pull request has not reported yet" }))
+  }).pipe(
+    $I.annotate("SubmissionChecksPending", {
+      description: "Not taken yet: the pull request is not ready for the merge queue"
+    })
+  )
 ) {}
 
 /**
- * What GitHub said to the merge request: merged, in the merge queue, or not taken because a check has not reported.
- *
- * @category schemas
- */
-export const MergeSubmission = SubmissionKind.mapMembers(() => Tuple.make(Merged, Queued, ChecksPending)).pipe(
-  S.toTaggedUnion("kind"),
-  $I.annotate("MergeSubmission", { description: "What GitHub said to the merge request" })
-)
-
-/**
- * The decoded value of `MergeSubmission`.
+ * What GitHub said to the merge request: merged, in the merge queue, or not taken yet.
  *
  * @category models
  */
+export const MergeSubmission = SubmissionKind.mapMembers(() => Tuple.make(Merged, Queued, ChecksPending)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annotate("MergeSubmission", {
+    description: "What GitHub said to the merge request: merged, in the merge queue, or not taken yet."
+  })
+)
+
 export type MergeSubmission = typeof MergeSubmission.Type
-/** `MergeSubmission`'s cases and their wire forms. */
+
 export declare namespace MergeSubmission {
+  /**
+   * GitHub merged the pull request.
+   *
+   * @category models
+   */
   export type Merged = Extract<MergeSubmission, { readonly kind: "Merged" }>
+  /**
+   * The `Merged` answer's wire form.
+   *
+   * @category models
+   */
   export namespace Merged {
+    /**
+     * The `Merged` answer on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Merged"
       readonly commit: string
     }
   }
+  /**
+   * GitHub took the merge request and still shows the pull request open.
+   *
+   * @category models
+   */
   export type Queued = Extract<MergeSubmission, { readonly kind: "Queued" }>
+  /**
+   * The `Queued` answer's wire form.
+   *
+   * @category models
+   */
   export namespace Queued {
+    /**
+     * The `Queued` answer on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Queued"
     }
   }
+  /**
+   * GitHub did not take the merge request yet.
+   *
+   * @category models
+   */
   export type ChecksPending = Extract<MergeSubmission, { readonly kind: "ChecksPending" }>
+  /**
+   * The `ChecksPending` answer's wire form.
+   *
+   * @category models
+   */
   export namespace ChecksPending {
+    /**
+     * The `ChecksPending` answer on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "ChecksPending"
       readonly said: string
     }
   }
+  /**
+   * `MergeSubmission` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Merged.Encoded | Queued.Encoded | ChecksPending.Encoded
 }

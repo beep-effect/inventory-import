@@ -1,10 +1,10 @@
 /**
- * `pr merge <n>`: the merge gate. It reads the pull request, whether `main` has a merge queue, `main`'s last finished
- * run and the pull request's own run, and asks the gate (`mergeVerdict`). When the run tested an older `main`, it
- * submits the head to the merge queue where `main` has one, which checks the head merged with the current `main`
+ * `pr merge <n>`: the merge gate. It reads the pull request, whether its base (`main`) has a merge queue, `main`'s last
+ * finished run and the pull request's own run, and asks the gate (`mergeVerdict`). When the run tested an older `main`,
+ * it submits the head to the merge queue where `main` has one, which checks the head merged with the current `main`
  * before it lands, and checks that merge here first where it has none. It reports the result GitHub confirms, and with
- * `--wait` asks again, a minute apart, while GitHub turns the request down only because a check of the pull
- * request has not reported yet.
+ * `--wait` asks again, a minute apart, while GitHub turns the request down only because the pull request is not ready
+ * for the merge queue yet (most often a check of it has not reported).
  *
  * The one thing not to break: nothing is submitted unless the gate said `Merge` or `Queue`, or a check of the head
  * merged with the `main` there is now passed and `main` has not moved since.
@@ -33,8 +33,8 @@ const ROUNDS = 3
 const WAITS = 6
 
 /**
- * How many times the gate asks GitHub to merge while GitHub turns the request down only because a check of the pull
- * request has not reported yet, and how long it waits before asking again: the same request a few minutes later goes
+ * How many times the gate asks GitHub to merge while GitHub turns the request down only because the pull request is not
+ * ready for the merge queue yet, and how long it waits before asking again: the same request a few minutes later goes
  * through.
  */
 const SUBMITS = 5
@@ -62,7 +62,7 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
       `#${target.number}'s head is ${Str.slice(0, 8)(target.head)}, not ${Str.slice(0, 8)(request.head.value)}: it was pushed since. Read it again, then run this with its new head.`
     )
   const mends = mendsOf(target.body)
-  const landing = yield* github.landing
+  const landing = yield* github.landing(target.number)
   let rounds = 0
   let waits = 0
   let submits = 0
@@ -109,11 +109,14 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
     // `Merge`, `Queue`, or a `Recheck` whose check here passed on the `main` there is now: submit the head.
     const submission = yield* github.merge({ number: target.number, head: target.head })
     submits += 1
+    // A `Queue` answer skipped the check here, so a merge that did not go through the queue is said as unchecked.
     if (MergeSubmission.guards.Merged(submission))
-      return `pr merge: #${target.number} merged at ${Str.slice(0, 8)(submission.commit)}.`
+      return MergeVerdict.guards.Queue(verdict)
+        ? `pr merge: #${target.number} merged at ${Str.slice(0, 8)(submission.commit)}, but directly, not through the merge queue: nothing checked ${Str.slice(0, 8)(target.head)} merged with main (${Str.slice(0, 8)(verdict.to)}) before it landed. Watch main's next run.`
+        : `pr merge: #${target.number} merged at ${Str.slice(0, 8)(submission.commit)}.`
     if (MergeSubmission.guards.Queued(submission))
       return `pr merge: Submitted #${target.number} at head ${Str.slice(0, 8)(target.head)}. GitHub still shows it open. Check the merge queue for the result.`
-    const pending = `GitHub did not take #${target.number}'s merge request because a check of it has not reported yet (gh: ${submission.said}).`
+    const pending = `GitHub did not take #${target.number}'s merge request yet: it is not ready for the merge queue, most often because a check of it has not reported (gh: ${submission.said}).`
     if (!request.wait)
       return yield* refused(`${pending} Run this again in a few minutes, or pass --wait to have it ask again.`)
     if (submits >= SUBMITS)

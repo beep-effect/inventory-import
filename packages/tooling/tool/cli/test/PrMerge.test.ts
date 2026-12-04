@@ -115,7 +115,9 @@ const gate = Effect.fn("gate")(function* (run: {
         target: Effect.fn("target")(() => Effect.succeed(world.target)),
         prRun: Effect.fn("prRun")(() => nth({ list: world.runs, counter: runs })),
         mainRun: Effect.succeed(world.mainRun),
-        landing: Effect.succeed(O.getOrElse(O.fromUndefinedOr(world.landing), (): MainLanding => "Direct")),
+        landing: Effect.fn("landing")(() =>
+          Effect.succeed(O.getOrElse(O.fromUndefinedOr(world.landing), (): MainLanding => "Direct"))
+        ),
         watch: Effect.fn("watch")(() => Ref.update(watched, (n) => n + 1)),
         merge: Effect.fn("merge")(({ number, head }) =>
           Ref.update(merges, A.append(`#${number} at ${head}`)).pipe(
@@ -447,6 +449,30 @@ describe("the merge gate, where main has a merge queue", () => {
   )
 
   it.effect(
+    "says a merge GitHub landed directly, not through the queue, was not checked against the current main",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const seen = yield* gate({
+        world: {
+          target: target(),
+          mains: [MAIN_B],
+          mainRun: greenMain,
+          runs: [passedOn(MAIN_A)],
+          recheck: passed,
+          landing: "Queue",
+          submissions: [merged]
+        },
+        wait: false,
+        head: O.none()
+      })
+      expect(seen.accepted).toBe(true)
+      expect(seen.rechecks).toEqual([])
+      expect(seen.said).toBe(
+        "pr merge: #452 merged at eeeeeeee, but directly, not through the merge queue: nothing checked dddddddd merged with main (bbbbbbbb) before it landed. Watch main's next run."
+      )
+    })
+  )
+
+  it.effect(
     "still refuses a red main, a red run, a run still running and a head other than the one named",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const world = {
@@ -519,7 +545,7 @@ describe("the merge gate, when a check of the pull request has not reported", ()
       })
       expect(seen.accepted).toBe(false)
       expect(seen.merges).toEqual([`#452 at ${HEAD}`])
-      expect(seen.said).toContain("a check of it has not reported yet")
+      expect(seen.said).toContain("it is not ready for the merge queue")
       expect(seen.said).toContain("pass --wait")
     })
   )
@@ -578,6 +604,8 @@ describe("the merge gate, when a check of the pull request has not reported", ()
     })
   )
 
+  // gh merges directly where the base has no queue and never falls back to auto-merge there, so this guards a path
+  // GitHub is not known to take: if it ever does, the check here is not run twice on the same main.
   it.effect(
     "where main has no queue, does not check here again when it asks again on the same main",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
@@ -666,6 +694,12 @@ describe("what the gate reads", () => {
     ).toBe(true)
     expect(checksNotReported("Pull request is not mergeable: the merge commit cannot be cleanly created.")).toBe(false)
     expect(checksNotReported("Head branch was modified. Review and try the merge again.")).toBe(false)
+    expect(checksNotReported("GraphQL: Head sha didn't match expected head sha (enablePullRequestAutoMerge)")).toBe(
+      false
+    )
+    expect(
+      checksNotReported("GraphQL: Pull request Pull request is in dirty status (enablePullRequestAutoMerge)")
+    ).toBe(false)
   })
 
   it("reads each line Mends main: <job> of a body", () => {

@@ -66,15 +66,14 @@ export const mendsOf = (body: string): ReadonlyArray<string> =>
   A.flatMap(Str.split(/\r?\n/)(body), (line) => A.fromNullishOr(/^\s*Mends main:\s*(.+?)\s*$/.exec(line)?.[1]))
 
 /**
- * Whether gh's refusal of a merge request means only that a check of the pull request has not reported yet: `gh pr
- * merge` then falls back to auto-merge, which the repository does not allow, and the same request a few minutes later
- * goes through.
+ * Whether gh's refusal of a merge request says only that the pull request is not ready for the merge queue yet, most
+ * often because a check of it has not reported: `gh pr merge` then falls back to auto-merge, which the repository does
+ * not allow, and the same request a few minutes later goes through. GitHub's sentence decides it, never the mutation
+ * name gh puts after every refusal on that path.
  *
- * @example checksNotReported("Auto merge is not allowed for this repository (enablePullRequestAutoMerge)") // true
- * @category rules
+ * @category predicates
  */
-export const checksNotReported = (said: string): boolean =>
-  Str.includes("enablePullRequestAutoMerge")(said) || Str.includes("Auto merge is not allowed")(said)
+export const checksNotReported = (said: string): boolean => Str.includes("Auto merge is not allowed")(said)
 
 /** Why a pull request is not one the gate merges, before any run is read. */
 export const notMergeable = (target: MergeTarget): O.Option<string> =>

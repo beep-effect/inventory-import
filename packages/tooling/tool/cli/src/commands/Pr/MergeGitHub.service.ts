@@ -1,12 +1,14 @@
 /**
  * What the merge gate asks GitHub, through `gh`: the pull request, its own run of CI on its head with that run's jobs
- * and the `main` it tested, `main`'s last finished push run, whether `main` has a merge queue, a wait for a run, and the
- * merge. Every call the gate makes to GitHub goes through this one service, so a test stands in for it and no test
- * merges anything.
+ * and the `main` it tested, `main`'s last finished push run, whether the pull request's base has a merge queue, a wait
+ * for a run, and the merge. Every call the gate makes to GitHub goes through this one service, so a test stands in for
+ * it and no test merges anything.
  *
- * The merge request uses `--match-head-commit` and never `--auto`. GitHub may land it or admit it to the queue; when a
- * check of the pull request has not reported yet, gh falls back to auto-merge, which the repository does not allow, and
- * the service answers that as `ChecksPending`, not as a failure.
+ * The merge request uses `--match-head-commit` and never `--auto`. Whether the base has a merge queue is read from the
+ * pull request's `isMergeQueueEnabled`, the same answer `gh pr merge` acts on: where it is true gh admits the request
+ * to the queue, and where it is false gh merges directly. When the pull request is not ready for the queue yet (most
+ * often a check of it has not reported), gh falls back to auto-merge, which the repository does not allow, and the
+ * service answers that as `ChecksPending`, not as a failure.
  *
  * @packageDocumentation
  */
@@ -41,13 +43,16 @@ export interface MergeGitHubShape {
   readonly prRun: (head: string) => Effect.Effect<PrRun, RepoError>
   /** `main`'s last finished push run of `ci.yml`, a cancelled one passed over. */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
-  /** How `main` takes a merge: `Queue` when the repository has a merge queue on `main`, `Direct` when it has none. */
-  readonly landing: Effect.Effect<MainLanding, RepoError>
+  /**
+   * How the pull request's base takes its merge, from its `isMergeQueueEnabled`, which `gh pr merge` also acts on:
+   * `Queue` where the base has a merge queue, `Direct` where it has none.
+   */
+  readonly landing: (number: PrNumber) => Effect.Effect<MainLanding, RepoError>
   /** Waits until a run has finished, whatever its end. */
   readonly watch: (runId: number) => Effect.Effect<void, RepoError>
   /**
    * Submits the head and reads back what GitHub made of it: merged with its commit, in the merge queue (still open), or
-   * not taken because a check of the pull request has not reported yet.
+   * not taken yet because the pull request is not ready for the merge queue.
    */
   readonly merge: (merge: {
     readonly number: PrNumber
@@ -82,22 +87,31 @@ class MergeReadback extends S.Opaque<MergeReadback, { readonly brand: unique sym
   }).pipe($I.annotate("MergeReadback", { description: "The pull request's state and merge commit after submission" }))
 ) {}
 
-/** `main`'s merge queue as `gh api graphql` gives it: null where `main` has none. */
+/** Whether a pull request's base has a merge queue, as `gh api graphql` gives it. */
 class MergeQueueOnWire extends S.Opaque<MergeQueueOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Struct({
       repository: S.Struct({
-        mergeQueue: S.OptionFromNullOr(
-          S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The merge queue's node id" })) })
-        ).pipe(S.annotateKey({ description: "main's merge queue, null where it has none" }))
+        pullRequest: S.Struct({
+          isMergeQueueEnabled: S.Boolean.pipe(
+            S.annotateKey({ description: "Whether the pull request's base has a merge queue" })
+          )
+        }).pipe(S.annotateKey({ description: "The pull request" }))
       }).pipe(S.annotateKey({ description: "The repository" }))
     }).pipe(S.annotateKey({ description: "GraphQL's answer" }))
-  }).pipe($I.annotate("MergeQueueOnWire", { description: "main's merge queue as gh api graphql gives it" }))
+  }).pipe(
+    $I.annotate("MergeQueueOnWire", {
+      description: "Whether a pull request's base has a merge queue, as gh api graphql gives it"
+    })
+  )
 ) {}
 
-/** The question whether `main` has a merge queue, for `gh api graphql`, its owner and name filled in by gh. */
+/**
+ * The question whether a pull request's base has a merge queue, for `gh api graphql`: its owner and name filled in by
+ * gh, its number passed as `number`.
+ */
 const MERGE_QUEUE_QUERY =
-  'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { mergeQueue(branch: "main") { id } } }'
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { isMergeQueueEnabled } } }"
 
 /** A run as `gh run list --json databaseId,headSha,conclusion` gives it. */
 class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
@@ -234,17 +248,30 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     }).pipe(Effect.withSpan("MergeGitHub.mainRun"))
 
-    const landing: MergeGitHubShape["landing"] = Effect.gen(function* () {
-      const step = "Asking whether main has a merge queue"
+    const landing: MergeGitHubShape["landing"] = Effect.fn("MergeGitHub.landing")(function* (
+      number: PrNumber
+    ): Effect.fn.Return<MainLanding, RepoError> {
+      const step = `Asking whether #${number}'s base has a merge queue`
       const said = yield* gh({
         step,
-        args: ["api", "graphql", "-F", "owner={owner}", "-F", "name={repo}", "-f", `query=${MERGE_QUEUE_QUERY}`],
+        args: [
+          "api",
+          "graphql",
+          "-F",
+          "owner={owner}",
+          "-F",
+          "name={repo}",
+          "-F",
+          `number=${number}`,
+          "-f",
+          `query=${MERGE_QUEUE_QUERY}`
+        ],
         stdin: ""
       })
       const wire = yield* decoded(MergeQueueOnWire, step)(said)
-      const how: MainLanding = O.isSome(wire.data.repository.mergeQueue) ? "Queue" : "Direct"
+      const how: MainLanding = wire.data.repository.pullRequest.isMergeQueueEnabled ? "Queue" : "Direct"
       return how
-    }).pipe(Effect.withSpan("MergeGitHub.landing"))
+    })
 
     const watch: MergeGitHubShape["watch"] = Effect.fn("MergeGitHub.watch")(function* (
       runId: number

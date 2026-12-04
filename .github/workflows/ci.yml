@@ -7,9 +7,8 @@ on:
     branches: [main, "release/**"]
   pull_request:
   # The merge queue's own event: a group is the queue's merge of a pull request with the ones ahead of it, and the
-  # queue merges it only if this run passes. No step asks what a group changes, so every job runs in full. GitHub sends
-  # no such event while the repository has no queue (it has none until it moves to an organization: reference-grade,
-  # step 3), so until then this line changes nothing.
+  # queue merges it only if this run passes. No step asks what a group changes, so every job runs in full. main has a
+  # queue, set by its ruleset in the infrastructure stack.
   merge_group:
 
 permissions:
