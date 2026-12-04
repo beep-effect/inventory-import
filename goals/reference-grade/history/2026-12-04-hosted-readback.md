@@ -134,7 +134,10 @@ that quoted the original command. That second refusal was triggered by the text 
 [PR #1075](https://github.com/beep-effect/inventory-import/pull/1075) explains the migration assertion, corrects
 the baseline fetch and Option guidance, and documents the HTTPS recovery. The item-form, Review and OpenAPI
 assertion messages are in [PR #1078](https://github.com/beep-effect/inventory-import/pull/1078), opened from
-`main` after #1050 and #1053 landed. Its published head is `51bfeccf05c5ae28f6f9aa85b5ac775621eef1b3`.
+`main` after #1050 and #1053 landed. Its first head `51bfeccf05c5ae28f6f9aa85b5ac775621eef1b3` failed only
+the root formatter check on `ReviewRules.test.ts`. The formatter changed the assertion's layout at
+`1cbc9521df4e10a3886d41ec1f7e1a672a5028dd`, and [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47334339196)
+started on that head.
 The first trial remains a finding until the repairs are part of the promoted reference and a fresh agent completes
 the rerun.
 
