@@ -1,0 +1,69 @@
+name: Recover preview 1035
+on:
+  push:
+    branches: [ops/remove-preview-1035]
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: preview
+    concurrency:
+      group: deploy-pr-1035
+      cancel-in-progress: false
+    steps:
+      - name: Confirm the pull request was merged into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/beep-effect/inventory-import/pulls/1035 | jq -e '.merged and .base.ref == "main" and .head.repo.full_name == "beep-effect/inventory-import"'
+      - uses: actions/checkout@v4
+        with:
+          ref: 9994d18cea1f3a60b6050e5c60cfc498ac29bbdf
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Record preview resources before cleanup
+        env: &preview
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bun x --no-install alchemy state list inventory/pr-1035 --recursive --backend cloudflare
+      - name: Identify the database bound to the deployed preview
+        env: *preview
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/inventory-website-pr-1035-n4tadbi5bzor4z3o/settings" |
+            jq -er '.result.bindings[] | select(.name == "DB" and .type == "d1") | .id | select(test("^[0-9a-f-]{36}$"))' > "$RUNNER_TEMP/preview-db"
+      - name: Destroy only the inventory preview for PR 1035
+        env: *preview
+        run: bun x --no-install alchemy destroy --stage pr-1035 --yes
+      - name: Verify the stage is absent from Cloudflare state
+        env: *preview
+        run: |
+          set -euo pipefail
+          bun x --no-install alchemy state list inventory --backend cloudflare > "$RUNNER_TEMP/stages"
+          grep -q '^inventory/' "$RUNNER_TEMP/stages"
+          if grep -Fxq 'inventory/pr-1035/' "$RUNNER_TEMP/stages"; then exit 1; fi
+          echo 'Cloudflare state no longer lists inventory/pr-1035.'
+      - name: Verify both deployed Worker scripts are gone
+        env: *preview
+        run: |
+          for worker in inventory-website-pr-1035-n4tadbi5bzor4z3o inventory-modelworker-pr-1035-7giolnhymwt3mw3x; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker/settings")
+            echo "$worker returned HTTP $status"
+            test "$status" = 404 || exit 1
+          done
+      - name: Verify the previously bound D1 database is gone
+        env: *preview
+        run: |
+          db=$(cat "$RUNNER_TEMP/preview-db")
+          status=$(curl -sS -o "$RUNNER_TEMP/d1-response" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$db")
+          echo "Preview D1 lookup returned HTTP $status"
+          test "$status" = 404 || jq -e '.success == false and any(.errors[]; .code == 7404)' "$RUNNER_TEMP/d1-response"
