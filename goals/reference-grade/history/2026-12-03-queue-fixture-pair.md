@@ -68,3 +68,7 @@ from the queue for reason `merged`. The rebuilt run's
 also failed. On 2026-12-04 at 07:38:10 UTC GitHub removed A from the queue with reason `failed_checks`.
 The pull request had no queue entry and was then closed unmerged. [Cleanup pull request #1049](https://github.com/beep-effect/inventory-import/pull/1049)
 deletes only B's test and goes through the normal hosted checks and merge queue.
+
+The [cleanup CI run](https://github.com/beep-effect/inventory-import/actions/runs/47291361444) passed both required
+checks at `f9e26b13852b85eb02cec440da3f517cf925050c`. GitHub recorded `kriegcloud` adding it to the queue on
+December 4 at 07:57:55 UTC. The file stays on `main` until that cleanup merges.

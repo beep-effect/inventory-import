@@ -52,7 +52,9 @@ The CI workflow groups `main` pushes under one concurrency key. The group keeps 
 push can replace a waiting run while another is still running. The two cancellations break the sequence of
 three green pushes. The next candidate is
 [47289954868](https://github.com/beep-effect/inventory-import/actions/runs/47289954868), on
-`d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`.
+`d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`. It passed, starting the new streak at one. The
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47293224514) passed and the
+remote `reference` ref moved to that exact commit.
 
 [Pull request #1043](https://github.com/beep-effect/inventory-import/pull/1043) gives each main push CI run its own
 concurrency group. Pull request, release and merge-group runs keep their existing groups. Main push runs can finish
@@ -64,5 +66,5 @@ The next push carries [#1039](https://github.com/beep-effect/inventory-import/pu
 GitHub removed it from the queue for reason `merged` at 07:47:32 UTC on December 4.
 The commit `71f25c81d6cec9002f1fbc4f01a6ee471b5e0d72` has B's landed commit as its first parent and
 matches the [passing merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47290814251).
-Its [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47292069595) was still pending behind
-B's push when verified.
+Its [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47292069595) was still waiting
+for a hosted runner when verified.

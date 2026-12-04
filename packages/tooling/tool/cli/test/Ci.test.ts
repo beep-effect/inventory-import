@@ -207,7 +207,7 @@ const ledgerHistory = Effect.fn("CiTest.ledgerHistory")(function* (): Effect.fn.
 
 /** A GitHub whose last passing push of the branch is this commit, or none. */
 const passing = (sha: O.Option<string>): Partial<CiGitHubShape> => ({
-  passingPushHeads: () => Effect.succeed(O.toArray(sha))
+  passingPushHeads: () => sha.pipe(O.toArray, Effect.succeed)
 })
 
 const noRunner =
