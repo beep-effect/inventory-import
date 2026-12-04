@@ -21,12 +21,12 @@ import { refreshSession, sessionView, stalePage } from "@inventory/access-web/Se
 import { signInAs } from "@inventory/access-web/Session/Session.browser"
 import { signInWithPassword, signOutAfter, signedOutHere } from "@inventory/access-web/Session/Session.browser"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { sayError } from "@inventory/client/SayError.rules"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import type { UnsentProgress } from "./SignOutProgress.browser.ts"
-import { countUnsentProgress, forgetSignOutProgress } from "./SignOutProgress.browser.ts"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
 
 /**
@@ -50,6 +50,7 @@ export const switchSaid = Atom.fn(
 interface SignOutRequest {
   readonly account: SessionView["email"]
   readonly unsent: UnsentProgress
+  readonly read: typeof import("./SignOutProgress.browser.ts").countUnsentProgress
   readonly run: (view: SessionView) => Effect.Effect<void>
 }
 
@@ -62,16 +63,28 @@ export const signOutConfirmation = Atom.make<O.Option<SignOutRequest>>(O.none())
 
 const askBeforeSignOut = Effect.fnUntraced(function* (input: {
   readonly get: Atom.FnContext
-  readonly run: SignOutRequest["run"]
+  readonly run: (forgetProgress: Effect.Effect<void>) => Effect.Effect<void>
 }): Effect.fn.Return<void> {
   const view = input.get(sessionView)
-  const unsent = yield* countUnsentProgress({ session: view, registry: input.get.registry })
+  const progress = yield* loadChunk(() => import("./SignOutProgress.browser.ts")).pipe(
+    Effect.asSome,
+    Effect.catchTag("ChunkNotLoaded", (refused) =>
+      Effect.as(
+        Effect.sync(() => toastError(refused, { lead: O.some("You are still signed in.") })),
+        O.none()
+      )
+    )
+  )
+  if (O.isNone(progress)) return
+  const { countUnsentProgress: read, forgetSignOutProgress } = progress.value
+  const unsent = yield* read({ session: view, registry: input.get.registry })
+  const run = (view: SessionView) => input.run(forgetSignOutProgress(view))
   if (!Equal.equals(view.email, input.get.registry.get(sessionView).email)) return
   if (unsent.files > 0 || unsent.decisions > 0) {
-    input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, run: input.run }))
+    input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, read, run }))
     return
   }
-  yield* input.run(view)
+  yield* run(view)
 })
 
 /**
@@ -84,13 +97,13 @@ export const confirmSignOut = Atom.fn(
     const pending = get(signOutConfirmation)
     get.set(signOutConfirmation, O.none())
     if (!confirmed || O.isNone(pending)) return
-    const { account, run, unsent } = pending.value
+    const { account, read, run, unsent } = pending.value
     const view = get(sessionView)
     if (!Equal.equals(account, view.email)) return
-    const now = yield* countUnsentProgress({ session: view, registry: get.registry })
+    const now = yield* read({ session: view, registry: get.registry })
     if (!Equal.equals(account, get.registry.get(sessionView).email)) return
     if (now.files > unsent.files || now.decisions > unsent.decisions) {
-      get.set(signOutConfirmation, O.some({ account, run, unsent: now }))
+      get.set(signOutConfirmation, O.some({ account, read, run, unsent: now }))
       return
     }
     yield* run(view)
@@ -113,13 +126,13 @@ export const signInSaid = Atom.fn(
   ) =>
     askBeforeSignOut({
       get,
-      run: (view) =>
+      run: (forgetProgress) =>
         Effect.suspend(() => {
           const switching = toast.loading(`Signing in as ${target.name}`)
           return signInAs({
             email: target.email,
             password: Redacted.make(target.password),
-            forgetProgress: forgetSignOutProgress(view)
+            forgetProgress
           }).pipe(
             Effect.catch((refused) =>
               Effect.sync(() => {
@@ -139,8 +152,8 @@ export const signInSaid = Atom.fn(
 export const signOutSaid = Atom.fn((_: void, get) =>
   askBeforeSignOut({
     get,
-    run: (view) =>
-      signOutAfter(forgetSignOutProgress(view)).pipe(
+    run: (forgetProgress) =>
+      signOutAfter(forgetProgress).pipe(
         Effect.catch((refused) => Effect.sync(() => toastError(refused, { lead: O.some("You are still signed in.") })))
       )
   })
@@ -153,8 +166,8 @@ export const signOutSaid = Atom.fn((_: void, get) =>
 export const signOutHere = Atom.fn((_: void, get) =>
   askBeforeSignOut({
     get,
-    run: (view) =>
-      Effect.ignore(signOutAfter(forgetSignOutProgress(view)), {
+    run: (forgetProgress) =>
+      Effect.ignore(signOutAfter(forgetProgress), {
         log: "Warn",
         message: "Signing out was refused"
       })
