@@ -145,8 +145,11 @@ At `561d3779098903ceb978bbf47f7ff8de5ac8dc6b`, #1075's
 [CodeRabbit reported a review limit](https://github.com/beep-effect/inventory-import/pull/1075#issuecomment-7410681105).
 The orchestrator queued the checked head. The [merge-group CI run](https://github.com/beep-effect/inventory-import/actions/runs/47330531291)
 passed and GitHub merged it at `edd33243649bcffce6c8a7b784b61c98e263997e`. The
-[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47331824409) was still queued at readback,
-and `reference` had yet to advance to a commit holding this repair.
+[main push run](https://github.com/beep-effect/inventory-import/actions/runs/47331824409) passed. The
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47333831111/job/145043999876)
+moved the branch to `edd33243649bcffce6c8a7b784b61c98e263997e`, confirmed by the remote ref and
+[rule suite 5569834764](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569834764).
+The orchestrator received that exact commit for the review-rule rerun.
 
 ### Review-rule trial
 

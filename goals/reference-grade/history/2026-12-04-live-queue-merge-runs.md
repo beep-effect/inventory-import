@@ -233,8 +233,8 @@ The merge commits are consecutive on the first-parent chain after `9294545824a5c
 | [#1072](https://github.com/beep-effect/inventory-import/pull/1072) | 12:07:06 | `3e29f7073cc77fdb09da52d5ac0a25f83f9d1965` | [47329975870](https://github.com/beep-effect/inventory-import/actions/runs/47329975870) | [5569298041](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569298041) | [47331281451](https://github.com/beep-effect/inventory-import/actions/runs/47331281451) |
 | [#1075](https://github.com/beep-effect/inventory-import/pull/1075) | 12:10:40 | `edd33243649bcffce6c8a7b784b61c98e263997e` | [47330531291](https://github.com/beep-effect/inventory-import/actions/runs/47330531291) | [5569375417](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569375417) | [47331824409](https://github.com/beep-effect/inventory-import/actions/runs/47331824409) |
 
-The suite evaluations report `pass` for the active rules. The #1073 and #1072 pushes passed both required
-aggregates before the immediately preceding #1065 push finished. The consecutive count stays at five until the
+The suite evaluations report `pass` for the active rules. The #1073, #1072 and #1075 pushes passed both required
+aggregates before the preceding #1065 push finished. The consecutive count stays at five until the
 earlier run concludes. The remote `reference` ref advanced to `3e29f7073cc77fdb09da52d5ac0a25f83f9d1965`.
 
 [#1053](https://github.com/beep-effect/inventory-import/pull/1053) and
