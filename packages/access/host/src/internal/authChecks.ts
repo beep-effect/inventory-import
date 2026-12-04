@@ -42,10 +42,22 @@ interface Source {
   readonly columns: Readonly<Record<string, AnySQLiteColumn>>
 }
 
-/** The original count used unqualified column names for structural predicates. */
+/**
+ * Read the encoded and structural predicates for the auth audit.
+ *
+ * @category getters
+ */
 export const authRules = ({ table, columns }: Source) => {
   const fields = R.values(columns)
-  const structural = (column: string, rule: string, predicate: string) => ({
+  const structural = ({
+    column,
+    rule,
+    predicate
+  }: {
+    readonly column: string
+    readonly rule: string
+    readonly predicate: string
+  }) => ({
     name: `${table}_${column}_${rule}`,
     value: sql.raw(`"${column}" IS NULL OR (${predicate})`)
   })
@@ -53,14 +65,20 @@ export const authRules = ({ table, columns }: Source) => {
     const quoted = `"${name}"`
     if (A.contains(["id", "organizationId", "activeOrganizationId", "userId", "inviterId"], name))
       return [
-        structural(
-          name,
-          "shape",
-          `length(${quoted}) BETWEEN 1 AND 64 AND instr(${quoted}, char(0)) = 0 AND ${quoted} NOT GLOB '*[^A-Za-z0-9_-]*'`
-        )
+        structural({
+          column: name,
+          rule: "shape",
+          predicate: `length(${quoted}) BETWEEN 1 AND 64 AND instr(${quoted}, char(0)) = 0 AND ${quoted} NOT GLOB '*[^A-Za-z0-9_-]*'`
+        })
       ]
     if (Str.endsWith("At")(name))
-      return [structural(name, "instant", `strftime('%Y-%m-%dT%H:%M:%fZ', ${quoted}, '+0 days') IS ${quoted}`)]
+      return [
+        structural({
+          column: name,
+          rule: "instant",
+          predicate: `strftime('%Y-%m-%dT%H:%M:%fZ', ${quoted}, '+0 days') IS ${quoted}`
+        })
+      ]
     return []
   })
   const extra = [
@@ -69,17 +87,27 @@ export const authRules = ({ table, columns }: Source) => {
       : []),
     ...structuralRules,
     ...(A.contains(["session", "verification", "invitation"], table)
-      ? [structural("expiresAt", "afterCreation", '"expiresAt" > "createdAt"')]
+      ? [structural({ column: "expiresAt", rule: "afterCreation", predicate: '"expiresAt" > "createdAt"' })]
       : []),
     ...(table === "user" || table === "invitation"
-      ? [structural("email", "lower", '"email" = lower("email") COLLATE BINARY')]
+      ? [structural({ column: "email", rule: "lower", predicate: '"email" = lower("email") COLLATE BINARY' })]
       : []),
     ...(table === "invitation"
-      ? [structural("status", "known", "\"status\" IN ('pending','accepted','rejected','canceled')")]
+      ? [
+          structural({
+            column: "status",
+            rule: "known",
+            predicate: "\"status\" IN ('pending','accepted','rejected','canceled')"
+          })
+        ]
       : [])
   ]
   return [...encodedRules({ table, columns: fields, row: rows[table] }), ...A.map(extra, Result.succeed)]
 }
 
-/** Drizzle asks for these checks when it reads a table declaration. */
+/**
+ * Group the audited predicates into the checks enforced on each auth column.
+ *
+ * @category getters
+ */
 export const authChecks = (source: Source) => columnChecks(A.map(authRules(source), Result.getOrThrow))
