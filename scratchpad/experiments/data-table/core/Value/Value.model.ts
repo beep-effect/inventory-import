@@ -212,8 +212,8 @@ export declare namespace ShortValue {
   export type Encoded = typeof ShortValue.Encoded
 }
 
-// The table's Integer is a safe integer held as a JavaScript number, any whole number up to 2^53, not the port's
-// 32-bit range, as explorations/data-table/decisions/2026-12-04-integer-is-a-safe-integer.md says.
+// The table's Integer is a safe integer held as a JavaScript number, any whole number from -(2^53 - 1) to 2^53 - 1,
+// not the port's 32-bit range, as explorations/data-table/decisions/2026-12-04-integer-is-a-safe-integer.md says.
 const IntegerRange = S.Int
 
 /**

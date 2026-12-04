@@ -72,9 +72,11 @@ The layers, bottom up:
 - After the review of slice 1: the category is drawn in the catalog's words, as the Items page draws it
   ("raw-materials"), by a property override, since `Category` carried no identifier a value type could match (main
   has since named it `@inventory/catalog-contract/Category`; the override stays). The
-  quantity carries its unit through an override that receives the row (since decided:
-  `explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md`). A list of groups (vendors) or a
-  value type below the top level is said as a column problem, `NestedNotDrawn` (since decided:
+  quantity carried its unit through an override that receives the row (that only an override's cell reads the row is
+  since decided: `explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md`; the quantity has
+  since moved to a format that reads UoM:
+  `explorations/data-table/decisions/2026-12-04-a-format-may-read-the-sibling-it-names.md`). A list of groups
+  (vendors) or a value type below the top level is said as a column problem, `NestedNotDrawn` (since decided:
   `explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`; how it is drawn
   is not, see "Still provisional"); vendors is not on the screen.
 - Seen on screen after the review, at 1440x900 and 390x844: row 1 "Fiberglass Crate | XRR-0266 | packaging | BX |
@@ -107,7 +109,9 @@ the ones still open are listed once, under "Still provisional" at the end.
 - A day is shown as written, year-month-day (`DateCell` in `primitives/Cell.component.tsx`). Decided:
   `decisions/2026-12-04-a-day-in-a-table-reads-as-written.md`.
 - An override's cell receives the row (`OverrideCellProps` in `table/Resolve.ts`); a value type's and the floor's
-  cells do not. Decided: `explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md`.
+  cells do not. Decided: `explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md` (its answer
+  restated by `explorations/data-table/decisions/2026-12-04-a-format-may-read-the-sibling-it-names.md`, which
+  superseded only its rejection of a sibling unit).
 - A nested value the floor cannot draw as its own is a column problem, `NestedNotDrawn` (`table/Resolve.ts`). Decided:
   `explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`; how such a
   value is drawn is still open.
@@ -484,7 +488,8 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 - The port's metrics gain Filled (the rows holding a value) and the percentile, taken as the median
   (`core/Aggregation`). The policy rows: every type counts Filled and Distinct; numbers add Sum, Average, Min, Max and
   the median; a day Min, Max and the median; an instant Min and Max, no median (PT7, read from the port's percentile
-  policy and not asked). The kit reads each
+  policy, which `explorations/data-table/decisions/2026-12-04-thirteen-types-every-format-and-metric.md` takes each
+  type's metrics from; not asked). The kit reads each
   type's calculations from the policy, never a list of its own.
 - The totals row as data (`table/Totals.ts`): a calculation per column, kept in the view (`ColumnView.total`) and the
   coverage switch (`TableView.coverage`); a summary request, and what comes back: a count, a value held exactly with
@@ -957,7 +962,9 @@ Benjamin answered four more by dialog. One went against what was built; three co
   (`decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`; `rangeDays`). Built as he chose.
 - PT2, the median of an even count: the mean of the middle two, of days the earlier
   (`decisions/2026-12-04-the-median-of-an-even-count.md`; `medianOf`). Built as he chose. An instant still has no
-  median (PT7, read from the port's percentile policy, and not asked).
+  median (PT7, read from the port's percentile policy, which
+  `explorations/data-table/decisions/2026-12-04-thirteen-types-every-format-and-metric.md` takes each type's metrics
+  from; not asked).
 
 ### What each plain heading lists, on Items
 
@@ -1042,10 +1049,11 @@ decision settles what each assumes; each is one named place, so an answer is a s
 - A condition naming several properties, under a facet (`withoutProperty`, `table/Facet.rules.ts`): only a condition
   every leaf of which names the property is the facet's own choice and is left out of its count; a mixed one stays
   among the others. Not asked; the two facet decisions do not say.
-- How a nested value is drawn (`ColumnProblem.NestedNotDrawn`, `table/Resolve.ts`): as a count, or as "not shown",
-  until the cells' step. That the column is reported is decided
+- How a nested value is drawn (`ColumnProblem.NestedNotDrawn`, `table/Resolve.ts`): as a count, never bare (its
+  column problem says why), or as "not shown", until the cells' step. That the column is reported is decided
   (`explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md`); the drawing
-  is not. Not asked.
+  is not. Not asked yet: the decision leaves it to the cells' step.
 
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
-of slice 2"), and a missing required value's words (see "Choices of slice 1").
+of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"
+(one of the packet's open questions; no number box is built yet, so nothing carries it).
