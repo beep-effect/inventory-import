@@ -171,3 +171,13 @@ The defaults, tags and dual laws named the repair, and the PR hook gave the appr
 of that command also named its missing body file. The agent then wrote the body and opened the draft. The agent
 did not exercise the new proposal in a browser. The exact text match and the choice of `OtherRowsSay` as evidence
 belong to this trial branch.
+
+### Context-package trial
+
+[Draft #1079](https://github.com/beep-effect/inventory-import/pull/1079) contains one commit,
+`9d062291bd76e14352456354dcb93aca11707f9b`, directly on `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`.
+The agent reported using `bun run beep create-package warehouse-bin --family context --layer contract`.
+The commit contains the new `@inventory/warehouse-bin-contract` package, its generated workspace registration,
+and the context's entry in the architecture guide. The draft reports one passing package test and 695 passing
+changed-scope tasks on the worker. The hosted verdict and the agent's full receipt were pending when the draft
+was read.

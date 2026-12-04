@@ -249,7 +249,9 @@ and [#1057 merge group](https://github.com/beep-effect/inventory-import/actions/
 [Rule suite 5569504105](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569504105)
 and [rule suite 5569504454](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5569504454)
 recorded `pass` for the active rules. The [shared push run](https://github.com/beep-effect/inventory-import/actions/runs/47332748080)
-passed both required aggregates, extending the current streak to four.
+passed both required aggregates, extending the current streak to four. The
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47334438585) advanced to
+`ea0d37bdaaf9986bb25890eef98dfcf1d0343fa0`, and the remote ref matched that commit.
 
 [#1077](https://github.com/beep-effect/inventory-import/pull/1077) left the queue for reason `merged` at 12:26:32
 UTC. Its merge commit `d18ce411766e163864fabb3ba74f20627c879539` follows #1057 on the first-parent chain. The
