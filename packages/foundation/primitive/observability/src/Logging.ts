@@ -34,42 +34,41 @@ import { logAnnotations } from "./Span.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * How log lines are written: `pretty` (for a person at a terminal), `json` (one JSON object per line, which
- * Cloudflare's Workers Logs indexes), `logfmt` (key=value), or `structured` (one object per line, for a console
- * that renders objects). Default: `pretty` in development, `json` in a production build.
+ * How log lines are written: pretty, json, logfmt or structured.
  *
- * @category schemas
+ * **Details**
+ *
+ * Use `pretty` for terminal output, `json` for one JSON object per line, `logfmt` for key-value pairs and `structured` for an object-rendering console. Development defaults to pretty and production defaults to JSON.
+ *
+ * @category models
  */
 // literal-case: a word a person types in the LOG_FORMAT environment variable
 export const LogFormat = LiteralKit(["pretty", "json", "logfmt", "structured"]).pipe(
   $I.annotate("LogFormat", { description: "How log lines are written: pretty, json, logfmt or structured." })
 )
 
-/**
- * One of the `LogFormat` names.
- *
- * @category models
- */
 export type LogFormat = typeof LogFormat.Type
 
-/**
- * The setting as it is written in the environment.
- *
- * @category models
- */
 export declare namespace LogFormat {
   // literal-case: a word a person types in the LOG_FORMAT environment variable
+  /**
+   * The literal names accepted in the logging format environment setting.
+   *
+   * @category models
+   */
   export type Encoded = "pretty" | "json" | "logfmt" | "structured"
 }
 
 /**
  * The logging settings.
  *
+ * **Details**
+ *
  * - `LOG_LEVEL`: the least severe entry written. Valid values, most to least verbose: `All`, `Trace`, `Debug`,
  *   `Info`, `Warn`, `Error`, `Fatal`, `None` (exactly as written: `Info`, not `info`). Default `Info`.
  * - `LOG_FORMAT`: see `LogFormat`.
  *
- * @category settings
+ * @category constructors
  */
 export const logSettings = (defaults: { readonly format: LogFormat }) =>
   Config.all({
@@ -81,7 +80,7 @@ export const logSettings = (defaults: { readonly format: LogFormat }) =>
  * The ids that join a log line to its trace: those of the span the logging fiber is in, and nothing outside one.
  * The names are OpenTelemetry's for a log record, in snake case as Workers Logs indexes them.
  *
- * @category rules
+ * @category getters
  */
 export const traceOf = (
   fiber: Fiber.Fiber<unknown, unknown>
@@ -111,7 +110,7 @@ const pretty = Logger.consolePretty()
  * as the fields `trace_id` and `span_id` in `json` and `structured`, as two more pairs in `logfmt`, and as a last
  * part of the message in `pretty`. Effect's own console loggers print neither.
  *
- * @category loggers
+ * @category constants
  */
 export const loggers: Record<LogFormat, Logger.Logger<unknown, void>> = {
   pretty: Logger.make((options) =>
@@ -139,13 +138,44 @@ export const loggers: Record<LogFormat, Logger.Logger<unknown, void>> = {
  * What a refusal's line says was refused: the request's method and path (never its query, which can hold a person's
  * search), then the error's tag. Outside a request, the tag alone.
  *
- * @example refusedLine("Forbidden", O.some({ method: "POST", path: "/api/v1/people/mem_tom/role" }))
- * // "Refused POST /api/v1/people/mem_tom/role: Forbidden"
- *
- * @category rules
+ * @category formatting
  */
 export const refusedLine: {
+  /**
+   * Data-last. Capture the request before formatting individual refusals.
+   *
+   * **Example** (Write a refusal outside a request)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { refusedLine } from "@beep/observability/Logging"
+   *
+   *
+   * const describeRefusal = refusedLine(O.none())
+   *
+   * describeRefusal("Forbidden")
+   * // => "Refused: Forbidden"
+   * ```
+   */
   (request: O.Option<{ readonly method: string; readonly path: string }>): (tag: string) => string
+  /**
+   * Data-first. Format the error tag with the request it belongs to.
+   *
+   * **Example** (Identify the action a request was refused)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { refusedLine } from "@beep/observability/Logging"
+   *
+   *
+   * const request = O.some({ method: "POST", path: "/api/v1/people/mem_tom/role" })
+   *
+   * refusedLine("Forbidden", request)
+   * // => "Refused POST /api/v1/people/mem_tom/role: Forbidden"
+   * ```
+   */
   (tag: string, request: O.Option<{ readonly method: string; readonly path: string }>): string
 } = dual(2, (tag: string, request: O.Option<{ readonly method: string; readonly path: string }>): string =>
   O.match(request, {
@@ -185,19 +215,20 @@ const referenceOf = (context: Context.Context<never>): { readonly reference?: st
   )
 
 /**
- * Writes each failure Effect reports as one log line. A defect (a bug) is written at Error with `Cause.pretty`, its
- * stack included: only a defect carries a stack. A typed failure (a refused write, a missing member, a model that did
- * not answer) is one line with no stack (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
- * what was refused (`refusedLine`), at the level the error declares (`ErrorReporter.severity`: Warn for a 409 and a
- * 429, Info for the rest, `bun run beep laws reporting`), and who was refused, by the actor and organization ids the
- * identity middleware puts on every line inside a request. Interruptions are not reported.
+ * Write one log line per reported failure or defect.
+ *
+ * **Details**
+ *
+ * A defect uses `Cause.pretty` at Error with a stack. A typed refusal uses the severity it declares and logs the
+ * action with the actor and organization ids. Interruptions are skipped.
+ * decision: 2026-11-29-refusals-one-line-no-stack
  *
  * A refusal's message uses the short tag, and `error.type` records the full error name.
  * Refusal and defect lines include `app.storage.during` and `app.not_signed_in.cause` when their values are strings. `Cause.pretty` can print a defect's
  * message as well as its tag and stack. When constructing a defect, keep external input out of its message. Logging
  * runs as an Effect on the failing fiber's own services and drops its exit.
  *
- * @category reporters
+ * @category constants
  */
 export const logReporter: ErrorReporter.ErrorReporter = (() => {
   // One line per cause: Effect reports a cause once per reason, and the HTTP layer can report one cause twice. Weak,
@@ -229,7 +260,9 @@ export const logReporter: ErrorReporter.ErrorReporter = (() => {
 })()
 
 /**
- * Logging and error reporting for a Worker, from two settings:
+ * Install a Worker's logging and error reporting layers.
+ *
+ * **Details**
  *
  * - `LOG_LEVEL`: All, Trace, Debug, Info, Warn, Error, Fatal or None. Default Info.
  * - `LOG_FORMAT`: pretty, json, logfmt or structured. Default pretty in development, json in production, which is

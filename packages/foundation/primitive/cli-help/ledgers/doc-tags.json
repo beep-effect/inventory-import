@@ -1,9 +1,3 @@
 {
-  "packages/foundation/primitive/cli-help/src/Ending.rules.ts#@example": 1,
-  "packages/foundation/primitive/cli-help/src/HelpTree.schema.ts#@param": 3,
-  "packages/foundation/primitive/cli-help/src/HelpTree.schema.ts#@returns": 2,
-  "packages/foundation/primitive/cli-help/src/Mount.ts#@param": 5,
-  "packages/foundation/primitive/cli-help/src/Mount.ts#@returns": 3,
-  "packages/foundation/primitive/cli-help/src/Walk.rules.ts#@param": 3,
-  "packages/foundation/primitive/cli-help/src/Walk.rules.ts#@returns": 2
+  "packages/foundation/primitive/cli-help/src/Ending.rules.ts#@example": 1
 }

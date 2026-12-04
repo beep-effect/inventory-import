@@ -75,8 +75,7 @@ const json = S.fromJsonString(HelpTree)
  *
  * Returns the command.
  *
- *
- * @category commands
+ * @category programs
  */
 export const helpTreeCommand = (options: { readonly root: () => Command.Command.Any; readonly door: string }) =>
   Command.make("help-tree", {}, () =>

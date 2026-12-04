@@ -93,8 +93,7 @@ const commandHelp = (options: { readonly root: Command.Command.Any; readonly spe
  *
  * Returns the tree.
  *
- *
- * @category rules
+ * @category constructors
  */
 export const helpTreeOf = (options: { readonly root: Command.Command.Any; readonly door: string }): HelpTree =>
   HelpTree.make({
@@ -114,8 +113,7 @@ export const helpTreeOf = (options: { readonly root: Command.Command.Any; readon
  *
  * Returns every gap; none when the tree's help is whole.
  *
- *
- * @category rules
+ * @category getters
  */
 export const gapsOf = (tree: HelpTree): ReadonlyArray<HelpGap> =>
   A.flatMap(tree.commands, (command) => {
