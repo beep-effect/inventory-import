@@ -6,6 +6,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -118,8 +119,12 @@ const QuickFacet = (props: { readonly table: ItemsTableShape; readonly property:
     () => []
   )
   const blank = O.flatMap(facet, (found) => (found._tag === "Values" ? O.some(found.blank) : O.none()))
-  const options: ReadonlyArray<FacetOption> = A.append(
-    A.map(values, (entry) => ({ label: wordsFor(column, entry.value), value: String(entry.value), count: entry.count })),
+  // As today's held list orders them: by their words, the rows with none ("Not set", an empty text there) first.
+  const options: ReadonlyArray<FacetOption> = A.prepend(
+    A.sort(
+      A.map(values, (entry) => ({ label: wordsFor(column, entry.value), value: String(entry.value), count: entry.count })),
+      Order.mapInput(Order.make<string>((a, b) => Str.localeCompare(b)(a)), (option: FacetOption) => option.label)
+    ),
     { label: queryWords.notSet, value: notSetKey, count: O.getOrUndefined(blank) }
   )
   const chosen = facetChosen(query, props.property)

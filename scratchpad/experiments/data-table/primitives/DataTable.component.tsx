@@ -49,7 +49,7 @@ const widthStyle = (width: number): React.CSSProperties => ({ position: "relativ
 export const DataTable = (props: DataTableProps) => (
   <div data-slot="data-table" className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
     {props.toolbar}
-    <div className="isolate min-h-0 scroll-pt-10 overflow-auto rounded-md border [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible">
+    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible">
       <Table
         className="table-fixed"
         aria-label={props.label}

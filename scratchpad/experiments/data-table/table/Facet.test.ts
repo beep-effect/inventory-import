@@ -84,7 +84,7 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
   )
 
   it.effect(
-    "under the any join, counts the rows that would show if that value alone were ticked (PROVISIONAL)",
+    "under the any join, counts the rows that would show if that value alone were ticked",
     Effect.fnUntraced(function* () {
       const rows = yield* messyRows
       const held = { rows, metadata, options }

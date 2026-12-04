@@ -61,11 +61,11 @@ export const withoutProperty: {
   })
 )
 
-// PROVISIONAL (asked of Benjamin, the "any" join): a facet entry counts the rows that would show if that entry were
-// ticked alone on its property and nothing else changed: its leaf put in place of the property's own conditions,
-// under the query's join. Under "all" that is the rows the other conditions leave that hold the value (decision
-// a-facet-counts-the-rows-the-other-filters-leave); under "any" it is the rows any other condition keeps, plus those
-// that hold the value. With no other condition it is the rows that hold the value.
+// A facet entry counts the rows that would show if that entry were ticked alone on its property and nothing else
+// changed, under either join (decisions a-facet-counts-the-rows-the-other-filters-leave and
+// a-facet-counts-what-ticking-it-shows): its leaf put in place of the property's own conditions, under the query's
+// join. Under "all" that is the rows the other conditions leave that hold the value; under "any" the rows any other
+// condition keeps, plus those that hold the value. With no other condition it is the rows that hold the value.
 /**
  * The filter whose rows one facet entry counts: the entry's leaf in place of the property's own conditions, under the
  * query's join; the leaf alone when the query has no other condition.
