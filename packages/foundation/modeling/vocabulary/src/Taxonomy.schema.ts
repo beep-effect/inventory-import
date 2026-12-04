@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "./internal/identity.ts"
 
@@ -50,65 +51,149 @@ export declare namespace RelationKind {
     | "Datatype"
 }
 
+const target = S.NonEmptyString.pipe(
+  S.annotateKey({ description: "The target term identifier or qualified datatype." })
+)
+
 /** A directed statement from the current term to another identifier. */
-export class Relation extends S.Opaque<Relation, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: RelationKind.pipe(S.annotateKey({ description: "The asserted predicate." })),
-    target: S.NonEmptyString.pipe(S.annotateKey({ description: "The target term identifier or qualified datatype." }))
-  }).pipe($I.annotate("Relation", { description: "A directed statement from the current term to another identifier." }))
-) {}
+export const Relation = RelationKind.toTaggedUnion("kind")({
+  Parent: { target },
+  Domain: { target },
+  Range: { target },
+  ValueScheme: { target },
+  InScheme: { target },
+  InstanceOf: { target },
+  SubPropertyOf: { target },
+  Datatype: { target }
+}).pipe($I.annotate("Relation", { description: "A directed statement from the current term to another identifier." }))
+export type Relation = typeof Relation.Type
 export declare namespace Relation {
   /** Relation in the generated index. */
-  export interface Encoded {
-    readonly kind: RelationKind.Encoded
-    readonly target: string
+  export type Encoded<K extends RelationKind = RelationKind> = {
+    readonly [P in K]: { readonly kind: P; readonly target: string }
+  }[K]
+}
+
+const edge = Relation.cases
+const identity = {
+  id: S.NonEmptyString.pipe(S.annotateKey({ description: "A qualified identifier used in term links." })),
+  key: S.NonEmptyString.pipe(S.annotateKey({ description: "The canonical key or controlled-value notation." })),
+  iri: S.NonEmptyString.pipe(S.annotateKey({ description: "The full source IRI." }))
+}
+const words = {
+  label: S.NonEmptyString.pipe(S.annotateKey({ description: "The English preferred label or external name." })),
+  aliases: S.Array(S.NonEmptyString.annotateKey({ description: "One alternate name for the term." })).pipe(
+    S.annotateKey({ description: "Other names recorded for the term." })
+  ),
+  definition: S.String.pipe(
+    S.annotateKey({ description: "The ratified definition, empty when the external source supplies none." })
+  )
+}
+
+const propertyStatements = S.makeFilter(
+  (term: { readonly id: string; readonly relations: ReadonlyArray<Relation> }) => {
+    if (!Str.startsWith(term.id, "inv:")) return A.isReadonlyArrayEmpty(term.relations)
+    const kinds = A.map(term.relations, (relation) => relation.kind)
+    return (
+      A.dedupe(kinds).length === kinds.length &&
+      A.filter(kinds, (kind) => kind === "Range" || kind === "ValueScheme" || kind === "Datatype").length === 1
+    )
+  },
+  {
+    title: "Property statements",
+    description:
+      "A local property has one range and at most one domain and superproperty. External properties have no outgoing statements."
   }
-}
+)
 
-/** A public vocabulary term with only its reader-facing fields. */
-export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
+const termCase = <K extends TermKind, T extends S.Top>({
+  kind,
+  relations
+}: {
+  readonly kind: K
+  readonly relations: T
+}) =>
   S.Struct({
-    id: S.NonEmptyString.pipe(S.annotateKey({ description: "A qualified identifier used in term links." })),
-    key: S.NonEmptyString.pipe(S.annotateKey({ description: "The canonical key or controlled-value notation." })),
-    iri: S.NonEmptyString.pipe(S.annotateKey({ description: "The full source IRI." })),
-    kind: TermKind.pipe(S.annotateKey({ description: "The kind of term." })),
-    label: S.NonEmptyString.pipe(S.annotateKey({ description: "The English preferred label or external name." })),
-    aliases: S.Array(S.NonEmptyString.annotateKey({ description: "One alternate name for the term." })).pipe(
-      S.annotateKey({ description: "Other names recorded for the term." })
-    ),
-    definition: S.String.pipe(
-      S.annotateKey({ description: "The ratified definition, empty when the external source supplies none." })
-    ),
-    relations: S.Array(
-      Relation.annotateKey({ description: "One outgoing statement about the term." }).pipe(S.Opaque<Relation>())
-    ).pipe(S.annotateKey({ description: "The outgoing statements in the public projection." }))
-  }).pipe($I.annotate("Term", { description: "A public vocabulary term with only its reader-facing fields." }))
-) {
-  /** Prefix of this term's qualified identifier. */
-  static readonly namespace = (term: Term): string => A.headNonEmpty(Str.split(term.id, ":"))
+    ...identity,
+    kind: S.tag(kind),
+    ...words,
+    relations: relations.annotateKey({ description: "The outgoing statements in the public projection." })
+  })
 
-  /** Whether this term belongs to the local ERP vocabulary. */
-  static readonly isLocal = (term: Term): boolean => Str.startsWith(term.id, "inv:")
-}
+/** A public vocabulary term whose kind determines its outgoing statements. */
+export const Term = S.Union([
+  termCase({ kind: "Class", relations: S.Array(edge.Parent) }),
+  termCase({
+    kind: "ObjectProperty",
+    relations: S.Array(S.Union([edge.Domain, edge.SubPropertyOf, edge.Range, edge.ValueScheme]))
+  }).check(propertyStatements),
+  termCase({
+    kind: "DatatypeProperty",
+    relations: S.Array(S.Union([edge.Domain, edge.SubPropertyOf, edge.Datatype]))
+  }).check(propertyStatements),
+  termCase({ kind: "Scheme", relations: S.Tuple([]) }),
+  termCase({
+    kind: "Concept",
+    relations: S.Union([
+      S.Tuple([edge.InScheme]),
+      S.Tuple([edge.InScheme, edge.InstanceOf]),
+      S.Tuple([edge.InstanceOf, edge.InScheme])
+    ])
+  })
+]).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annotate("Term", { description: "A public vocabulary term whose kind determines its outgoing statements." }),
+  withStatics((Cases) => {
+    type Cases = typeof Cases.Type
+    return {
+      outgoing: (term: Cases): ReadonlyArray<Relation> => term.relations,
+      namespace: (term: Cases): string => A.headNonEmpty(Str.split(term.id, ":")),
+      isLocal: (term: Cases): boolean => Str.startsWith(term.id, "inv:")
+    }
+  })
+)
+export type Term = typeof Term.Type
 export declare namespace Term {
-  /** Term in the generated index. */
-  export interface Encoded {
+  interface Fields {
     readonly id: string
     readonly key: string
     readonly iri: string
-    readonly kind: TermKind.Encoded
     readonly label: string
     readonly aliases: ReadonlyArray<string>
     readonly definition: string
-    readonly relations: ReadonlyArray<Relation.Encoded>
   }
+  interface Class extends Fields {
+    readonly kind: "Class"
+    readonly relations: ReadonlyArray<Relation.Encoded<"Parent">>
+  }
+  interface ObjectProperty extends Fields {
+    readonly kind: "ObjectProperty"
+    readonly relations: ReadonlyArray<Relation.Encoded<"Domain" | "SubPropertyOf" | "Range" | "ValueScheme">>
+  }
+  interface DatatypeProperty extends Fields {
+    readonly kind: "DatatypeProperty"
+    readonly relations: ReadonlyArray<Relation.Encoded<"Domain" | "SubPropertyOf" | "Datatype">>
+  }
+  interface Scheme extends Fields {
+    readonly kind: "Scheme"
+    readonly relations: readonly []
+  }
+  interface Concept extends Fields {
+    readonly kind: "Concept"
+    readonly relations:
+      | readonly [Relation.Encoded<"InScheme">]
+      | readonly [Relation.Encoded<"InScheme">, Relation.Encoded<"InstanceOf">]
+      | readonly [Relation.Encoded<"InstanceOf">, Relation.Encoded<"InScheme">]
+  }
+  /** Term in the generated index. */
+  export type Encoded = Class | ObjectProperty | DatatypeProperty | Scheme | Concept
 }
 
 /** A public read-only snapshot of the ERP vocabulary. */
 export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.SemVerFromString.pipe(S.annotateKey({ description: "The version of the canonical vocabulary." })),
-    terms: S.Array(Term.annotateKey({ description: "One publicly browsable term." }).pipe(S.Opaque<Term>())).pipe(
+    terms: S.Array(Term.annotateKey({ description: "One publicly browsable term." })).pipe(
       S.annotateKey({ description: "The vocabulary terms available in this build." })
     )
   }).pipe($I.annotate("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
