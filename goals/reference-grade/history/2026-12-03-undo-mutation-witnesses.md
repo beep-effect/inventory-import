@@ -19,5 +19,9 @@ breaks its expected rule. The full hosted nightly remains a separate check.
 
 The model lock was generated on `beep-worker` by running the catalog verifier with `UPDATE_VERIFY_LOCK=1`. The
 generation run proved the changed rule and reported its difference from the prior lock. The generated lock diff
-changes only `UndoRowStep.AnUndoStopsWhereTheHistoryWasLetGo`. The ordinary verification run on the new lock is
-pending in hosted CI.
+changes only `UndoRowStep.AnUndoStopsWhereTheHistoryWasLetGo`. Hosted CI on
+`545dc524fd96cb310d01549c0a38094139872177` passed
+[the proof against the review region](https://github.com/beep-effect/inventory-import/actions/runs/47290308980/job/144897126661)
+with zero cached tasks and passed its
+[mutation sample](https://github.com/beep-effect/inventory-import/actions/runs/47290308980/job/144897126656).
+The seven-night acceptance sequence still needs scheduled runs.

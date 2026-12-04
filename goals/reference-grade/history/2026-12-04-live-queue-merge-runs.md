@@ -59,3 +59,10 @@ concurrency group. Pull request, release and merge-group runs keep their existin
 out of order. The ledger command therefore tries recent successful pushes and rejects any candidate that makes it
 compare HEAD with itself, including when a newer green commit's merge base is HEAD. The reference workflow only
 advances the ref, even when an older passing run finishes later.
+
+The next push carries [#1039](https://github.com/beep-effect/inventory-import/pull/1039).
+GitHub removed it from the queue for reason `merged` at 07:47:32 UTC on December 4.
+The commit `71f25c81d6cec9002f1fbc4f01a6ee471b5e0d72` has B's landed commit as its first parent and
+matches the [passing merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47290814251).
+Its [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47292069595) was still pending behind
+B's push when verified.
