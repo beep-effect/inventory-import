@@ -7,8 +7,8 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
 
 /** Object type metadata and its declared property lookups. */
-import { $ScratchpadId } from "@beep/identity/packages"
 
+import { $I } from "../../internal/identity.ts"
 import {
   BooleanType,
   ByteType,
@@ -23,8 +23,6 @@ import {
 import { PrimaryKeyKind } from "../DataType/DataType.values.ts"
 import { ObjectTypeApiName, PropertyApiName } from "../Identifier/Identifier.model.ts"
 import { PropertyDefinition } from "../Property/Property.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/ObjectType/ObjectType.model")
 
 const ObjectTypeRecord = S.Struct({
   apiName: ObjectTypeApiName.annotateKey({ description: "Name under which clients address the object type." }),
@@ -48,19 +46,19 @@ const ObjectTypeKeyChecks = S.makeFilterGroup(
   [
     S.makeFilter(
       ({ primaryKey, properties }: ObjectTypeRecord) => R.has(properties, primaryKey),
-      $I.annote("PrimaryKeyDeclaredCheck", {
+      {
         title: "Primary Key Declared",
         description: "An object type whose primary key names one of its declared properties.",
         message: "The primary key must name a declared property"
-      })
+      }
     ),
     S.makeFilter(
       ({ titleProperty, properties }: ObjectTypeRecord) => R.has(properties, titleProperty),
-      $I.annote("TitlePropertyDeclaredCheck", {
+      {
         title: "Title Property Declared",
         description: "An object type whose title property names one of its declared properties.",
         message: "The title property must name a declared property"
-      })
+      }
     ),
     S.makeFilter(
       ({ primaryKey, properties }: ObjectTypeRecord) =>
@@ -69,18 +67,18 @@ const ObjectTypeKeyChecks = S.makeFilterGroup(
           O.map((definition) => isPrimaryKeyKind(definition.dataType.type)),
           O.getOrElse(() => true)
         ),
-      $I.annote("PrimaryKeyTypeCheck", {
+      {
         title: "Primary Key Type",
         description: "An object type whose primary key holds a value that can identify an object.",
         message:
           "The primary key must be a string, integer, long, short, byte, double, boolean, date or timestamp property"
-      })
+      }
     )
   ],
-  $I.annote("ObjectTypeKeyChecks", {
+  {
     title: "Object Type Keys",
     description: "The primary key and the title are declared properties, and the primary key has a key-capable type."
-  })
+  }
 )
 
 const primaryKeyType = PrimaryKeyKind.match({
@@ -120,9 +118,9 @@ const ObjectTypeSeed = S.Struct({
  * @category models
  * @since 0.0.0
  */
-export class ObjectType extends S.Class<ObjectType, { readonly brand: unique symbol }>($I`ObjectType`)(
+export class ObjectType extends S.Class<ObjectType, { readonly brand: unique symbol }>($I.id("ObjectType"))(
   ObjectTypeRecord.check(ObjectTypeKeyChecks),
-  $I.annote("ObjectType", {
+  {
     toCodecArbitrary: (): SchemaAST.Link =>
       S.link<ObjectType>()(ObjectTypeSeed, {
         decode: SchemaGetter.transform(({ record, primaryKeyKind, primaryKeyDefinition, titleDefinition }) =>
@@ -142,7 +140,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
       }),
     description:
       "A kind of object: its names, its declared properties, which of them identifies and names an object, and their metadata."
-  })
+  }
 ) {
   /**
    * The definition of a property, looked up by API name.

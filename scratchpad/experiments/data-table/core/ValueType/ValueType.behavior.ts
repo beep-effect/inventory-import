@@ -21,14 +21,11 @@ import type * as SchemaAST from "effect/SchemaAST"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 
 import { ValueTypeKind } from "../DataType/DataType.values.ts"
 import type { ScalarValue } from "../Value/Value.model.ts"
 import type { EnumConstraint, LengthConstraint, RegexConstraint, ValueRangeConstraint } from "./ValueType.model.ts"
 import { ValueTypeConstraint } from "./ValueType.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/ValueType/ValueType.behavior")
 
 // Base kinds whose domain value is a JSON number, so a numeric bound compares with it directly.
 const isNumberKind = S.is(ValueTypeKind.pick(["Byte", "Short", "Integer", "Float", "Double"]))
@@ -68,13 +65,13 @@ const regexFilter = ({ pattern, partialMatch }: RegexConstraint): O.Option<Schem
   O.map(compilePattern(partialMatch ? pattern : `^(?:${pattern})$`), (regExp) =>
     S.isPattern(
       regExp,
-      $I.annote("RegexConstraintCheck", {
+      {
         title: "Regex Constraint",
         description: partialMatch
           ? `Text that contains a match for the pattern ${pattern}.`
           : `Text that matches the pattern ${pattern} from start to end.`,
         message: `Expected text matching the pattern ${pattern}`
-      })
+      }
     )
   )
 
@@ -83,30 +80,30 @@ const lengthFilter = ({ minimumLength, maximumLength }: LengthConstraint): O.Opt
     atLeast: (shortest) =>
       S.isMinLength(
         shortest,
-        $I.annote("LengthConstraintCheck", {
+        {
           title: "Length Constraint",
           description: `Text at least ${shortest} long.`,
           message: `Expected text with a length of at least ${shortest}`
-        })
+        }
       ),
     atMost: (longest) =>
       S.isMaxLength(
         longest,
-        $I.annote("LengthConstraintCheck", {
+        {
           title: "Length Constraint",
           description: `Text at most ${longest} long.`,
           message: `Expected text with a length of at most ${longest}`
-        })
+        }
       ),
     between: (shortest, longest) =>
       S.isBetweenLength(
         shortest,
         longest,
-        $I.annote("LengthConstraintCheck", {
+        {
           title: "Length Constraint",
           description: `Text between ${shortest} and ${longest} long, both inclusive.`,
           message: `Expected text with a length between ${shortest} and ${longest}`
-        })
+        }
       )
   })
 
@@ -122,29 +119,29 @@ const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Op
       atLeast: (least) =>
         S.isGreaterThanOrEqualTo(
           least,
-          $I.annote("ValueRangeConstraintCheck", {
+          {
             title: "Value Range Constraint",
             description: `A number of ${least} or more.`,
             message: `Expected a number of ${least} or more`
-          })
+          }
         ),
       atMost: (most) =>
         S.isLessThanOrEqualTo(
           most,
-          $I.annote("ValueRangeConstraintCheck", {
+          {
             title: "Value Range Constraint",
             description: `A number of ${most} or less.`,
             message: `Expected a number of ${most} or less`
-          })
+          }
         ),
       between: (least, most) =>
         S.isBetween(
           { minimum: least, maximum: most },
-          $I.annote("ValueRangeConstraintCheck", {
+          {
             title: "Value Range Constraint",
             description: `A number from ${least} to ${most}, both inclusive.`,
             message: `Expected a number from ${least} to ${most}`
-          })
+          }
         )
     })
   )
@@ -153,11 +150,11 @@ const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {
   const allowed = A.getSomes(options)
   return S.makeFilter<unknown>(
     (input) => A.some(allowed, Eq.equals(input)),
-    $I.annote("EnumConstraintCheck", {
+    {
       title: "Enum Constraint",
       description: `One of ${A.length(allowed)} allowed values.`,
       message: `Expected one of the ${A.length(allowed)} allowed values`
-    })
+    }
   )
 }
 

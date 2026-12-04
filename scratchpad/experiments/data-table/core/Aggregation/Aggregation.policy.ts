@@ -10,9 +10,9 @@ import * as Tuple from "effect/Tuple"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { PropertyTypeKind } from "../DataType/DataType.values.ts"
 import type { PropertyApiName } from "../Identifier/Identifier.model.ts"
 import { selectedType } from "../Property/Property.behavior.ts"
@@ -20,8 +20,6 @@ import type { PropertyDefinition } from "../Property/Property.model.ts"
 import { PropertySelector, PropertyType } from "../Property/Property.model.ts"
 import type { AggregationKind } from "./Aggregation.model.ts"
 import { Aggregation, GroupBy, GroupByKind, PropertyMetricKind } from "./Aggregation.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggregation.policy")
 
 // -----------------------------------------------------------------------------
 // Property type -> metrics
@@ -187,7 +185,7 @@ export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
  * @since 0.0.0
  */
 export const MetricResultKind = LiteralKit(["Integer", "Numeric", "SameAsProperty"]).pipe(
-  $I.annoteSchema("MetricResultKind", {
+  $I.annotate("MetricResultKind", {
     description: "What kind of value a metric produces, relative to the property it reads."
   })
 )
@@ -260,7 +258,7 @@ export class UnknownAggregatedProperty extends S.Opaque<UnknownAggregatedPropert
     }),
     property: PropertySelector.annotateKey({ description: "Selector that resolves to nothing." })
   }).pipe(
-    $I.annoteSchema("UnknownAggregatedProperty", {
+    $I.annotate("UnknownAggregatedProperty", {
       description: "A metric or a grouping reads a property, or a struct field, that the object type does not declare."
     })
   )
@@ -300,7 +298,7 @@ export class MetricNotAllowed extends S.Opaque<MetricNotAllowed, { readonly bran
     propertyType: PropertyTypeKind.annotateKey({ description: "Type tag of that property." }),
     allowed: S.Array(PropertyMetricKind).annotateKey({ description: "Metrics the property's type admits." })
   }).pipe(
-    $I.annoteSchema("MetricNotAllowed", {
+    $I.annotate("MetricNotAllowed", {
       description: "A request computes a metric that the property's type does not admit."
     })
   )
@@ -342,7 +340,7 @@ export class GroupingNotAllowed extends S.Opaque<GroupingNotAllowed, { readonly 
     propertyType: PropertyTypeKind.annotateKey({ description: "Type tag of that property." }),
     allowed: S.Array(GroupByKind).annotateKey({ description: "Ways of grouping the property's type admits." })
   }).pipe(
-    $I.annoteSchema("GroupingNotAllowed", {
+    $I.annotate("GroupingNotAllowed", {
       description: "A request groups by a property in a way its type does not admit."
     })
   )
@@ -402,7 +400,7 @@ export const AggregationViolation = AggregationViolationKind.mapMembers(() =>
   Tuple.make(UnknownAggregatedProperty, MetricNotAllowed, GroupingNotAllowed)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("AggregationViolation", {
+  $I.annotate("AggregationViolation", {
     description: "One way an aggregation request can disagree with the object type it is meant for."
   })
 )

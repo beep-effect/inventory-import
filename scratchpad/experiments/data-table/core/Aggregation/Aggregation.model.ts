@@ -11,14 +11,12 @@ import * as Tuple from "effect/Tuple"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { ObjectFilter } from "../Filter/Filter.model.ts"
 import { PropertyApiName } from "../Identifier/Identifier.model.ts"
 import { PropertySelector } from "../Property/Property.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggregation.model")
 
 // -----------------------------------------------------------------------------
 // Literal domains
@@ -36,7 +34,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggrega
  * @since 0.0.0
  */
 export const OrderDirection = LiteralKit(["Asc", "Desc"]).pipe(
-  $I.annoteSchema("OrderDirection", {
+  $I.annotate("OrderDirection", {
     description: "Direction in which result groups are sorted by a metric: smallest first or largest first."
   })
 )
@@ -81,7 +79,7 @@ export declare namespace OrderDirection {
  * @since 0.0.0
  */
 export const AggregationKind = LiteralKit(["Count", "Sum", "Avg", "Min", "Max", "ExactDistinct"]).pipe(
-  $I.annoteSchema("AggregationKind", {
+  $I.annotate("AggregationKind", {
     description: "Every metric an aggregation can compute over a set of objects."
   })
 )
@@ -128,7 +126,7 @@ export declare namespace AggregationKind {
  * @since 0.0.0
  */
 export const PropertyMetricKind = AggregationKind.omit(["Count"]).pipe(
-  $I.annoteSchema("PropertyMetricKind", {
+  $I.annotate("PropertyMetricKind", {
     description: "Metrics computed from the values of one property, as opposed to counting objects."
   })
 )
@@ -164,7 +162,7 @@ export declare namespace PropertyMetricKind {
  * @since 0.0.0
  */
 export const GroupByKind = LiteralKit(["Exact"]).pipe(
-  $I.annoteSchema("GroupByKind", {
+  $I.annotate("GroupByKind", {
     description: "Every way to divide objects into groups before aggregating them."
   })
 )
@@ -205,7 +203,7 @@ export declare namespace GroupByKind {
  */
 export const MetricName = S.NonEmptyString.pipe(
   S.brand("MetricName"),
-  $I.annoteSchema("MetricName", {
+  $I.annotate("MetricName", {
     description: "The name under which a metric's value comes back in each aggregation result row."
   })
 )
@@ -242,7 +240,7 @@ export declare namespace MetricName {
  */
 export const GroupKey = S.NonEmptyString.pipe(
   S.brand("GroupKey"),
-  $I.annoteSchema("GroupKey", {
+  $I.annotate("GroupKey", {
     description: "Key of one grouping in an aggregation result row, naming the property the row was grouped by."
   })
 )
@@ -306,7 +304,7 @@ const propertyMetric = <const Tag extends PropertyMetricKind>(tag: Tag) =>
  */
 export class CountAggregation extends S.Opaque<CountAggregation, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Count"), ...metricFields }).pipe(
-    $I.annoteSchema("CountAggregation", { description: "Counts the objects in each group." })
+    $I.annotate("CountAggregation", { description: "Counts the objects in each group." })
   )
 ) {}
 
@@ -338,7 +336,7 @@ export declare namespace CountAggregation {
  */
 export class SumAggregation extends S.Opaque<SumAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Sum").pipe(
-    $I.annoteSchema("SumAggregation", { description: "Adds up a numeric property over each group." })
+    $I.annotate("SumAggregation", { description: "Adds up a numeric property over each group." })
   )
 ) {}
 
@@ -371,7 +369,7 @@ export declare namespace SumAggregation {
  */
 export class AverageAggregation extends S.Opaque<AverageAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Avg").pipe(
-    $I.annoteSchema("AverageAggregation", { description: "Averages a numeric property over each group." })
+    $I.annotate("AverageAggregation", { description: "Averages a numeric property over each group." })
   )
 ) {}
 
@@ -404,7 +402,7 @@ export declare namespace AverageAggregation {
  */
 export class MinAggregation extends S.Opaque<MinAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Min").pipe(
-    $I.annoteSchema("MinAggregation", { description: "Takes the smallest value of a property in each group." })
+    $I.annotate("MinAggregation", { description: "Takes the smallest value of a property in each group." })
   )
 ) {}
 
@@ -437,7 +435,7 @@ export declare namespace MinAggregation {
  */
 export class MaxAggregation extends S.Opaque<MaxAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("Max").pipe(
-    $I.annoteSchema("MaxAggregation", { description: "Takes the largest value of a property in each group." })
+    $I.annotate("MaxAggregation", { description: "Takes the largest value of a property in each group." })
   )
 ) {}
 
@@ -473,7 +471,7 @@ export declare namespace MaxAggregation {
  */
 export class ExactDistinctAggregation extends S.Opaque<ExactDistinctAggregation, { readonly brand: unique symbol }>()(
   propertyMetric("ExactDistinct").pipe(
-    $I.annoteSchema("ExactDistinctAggregation", {
+    $I.annotate("ExactDistinctAggregation", {
       description: "Counts exactly how many distinct values a property takes in each group."
     })
   )
@@ -517,7 +515,7 @@ export const Aggregation = AggregationKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("Aggregation", { description: "One metric to compute over each group of objects." })
+  $I.annotate("Aggregation", { description: "One metric to compute over each group of objects." })
 )
 
 /**
@@ -578,7 +576,7 @@ export declare namespace Aggregation {
  * @since 0.0.0
  */
 export const GroupDefaultValue = S.String.pipe(
-  $I.annoteSchema("GroupDefaultValue", {
+  $I.annotate("GroupDefaultValue", {
     description: "The value an exact grouping files null property values under, always text."
   })
 )
@@ -641,14 +639,14 @@ export class ExactGrouping extends S.Opaque<ExactGrouping, { readonly brand: uni
     .check(
       S.makeFilter(
         ({ defaultValue, includeNullValues }) => O.isNone(defaultValue) || !O.contains(includeNullValues, true),
-        $I.annote("ExclusiveNullHandlingCheck", {
+        {
           title: "Exclusive null handling",
           description: "An exact grouping that sets a default value or keeps a null group, never both.",
           message: "An exact grouping cannot set both a default value and a null group"
-        })
+        }
       )
     )
-    .pipe($I.annoteSchema("ExactGrouping", { description: "Groups objects by the exact value of a property." }))
+    .pipe($I.annotate("ExactGrouping", { description: "Groups objects by the exact value of a property." }))
 ) {}
 
 /**
@@ -681,7 +679,7 @@ export declare namespace ExactGrouping {
  */
 export const GroupBy = GroupByKind.mapMembers(() => Tuple.make(ExactGrouping)).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("GroupBy", { description: "One way to divide objects into groups before aggregating them." })
+  $I.annotate("GroupBy", { description: "One way to divide objects into groups before aggregating them." })
 )
 
 /**
@@ -770,25 +768,25 @@ export const AggregationOrderingChecks = S.makeFilterGroup<{
   [
     S.makeFilter(
       ({ aggregations, groupBy }) => groupBy.length <= 1 || !ordersTheResult(aggregations),
-      $I.annote("OrderedBySingleGroupingCheck", {
+      {
         title: "Ordered by a single grouping",
         description: "An aggregation that sorts its result by a metric and has at most one grouping.",
         message: "A metric can order the result only when there is at most one grouping"
-      })
+      }
     ),
     S.makeFilter(
       ({ aggregations, groupBy }) => !A.some(groupBy, keepsNullGroup) || !ordersTheResult(aggregations),
-      $I.annote("OrderedWithoutNullGroupCheck", {
+      {
         title: "Ordered without a null group",
         description: "An aggregation that sorts its result by a metric and keeps no null group.",
         message: "A metric cannot order the result when a grouping keeps a null group"
-      })
+      }
     )
   ],
-  $I.annote("AggregationOrderingChecks", {
+  {
     title: "Aggregation ordering",
     description: "An aggregation whose ordering metrics are compatible with its groupings."
-  })
+  }
 )
 
 /**
@@ -813,7 +811,7 @@ export class AggregateRequest extends S.Opaque<AggregateRequest, { readonly bran
   })
     .check(AggregationOrderingChecks)
     .pipe(
-      $I.annoteSchema("AggregateRequest", {
+      $I.annotate("AggregateRequest", {
         description: "Body of an aggregation over the objects of one object type."
       })
     )
@@ -858,7 +856,7 @@ export class MetricResult extends S.Opaque<MetricResult, { readonly brand: uniqu
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "The computed value; absent when there was nothing to compute it from." })
     )
-  }).pipe($I.annoteSchema("MetricResult", { description: "The value of one metric in one aggregation result row." }))
+  }).pipe($I.annotate("MetricResult", { description: "The value of one metric in one aggregation result row." }))
 ) {}
 
 /**
@@ -893,7 +891,7 @@ export class AggregationRow extends S.Opaque<AggregationRow, { readonly brand: u
     }),
     metrics: S.Array(MetricResult).annotateKey({ description: "The metrics computed over the group, by name." })
   }).pipe(
-    $I.annoteSchema("AggregationRow", {
+    $I.annotate("AggregationRow", {
       description: "One row of an aggregation result: a group of objects and the metrics computed over it."
     })
   )
@@ -932,7 +930,7 @@ export class AggregateResponse extends S.Opaque<AggregateResponse, { readonly br
     ),
     data: S.Array(AggregationRow).annotateKey({ description: "One row per group; a single row without groupings." })
   }).pipe(
-    $I.annoteSchema("AggregateResponse", {
+    $I.annotate("AggregateResponse", {
       description: "What an aggregation returns: one row per group."
     })
   )
@@ -971,7 +969,7 @@ const MetricKeyKind = LiteralKit(["Count", "Property"])
  */
 export class CountKey extends S.Opaque<CountKey, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Count") }).pipe(
-    $I.annoteSchema("CountKey", { description: "Identifies the object count among a row's metrics." })
+    $I.annotate("CountKey", { description: "Identifies the object count among a row's metrics." })
   )
 ) {}
 
@@ -1005,7 +1003,7 @@ export class PropertyMetricKey extends S.Opaque<PropertyMetricKey, { readonly br
     property: PropertyApiName.annotateKey({ description: "The property the metric was computed from." }),
     metric: PropertyMetricKind.annotateKey({ description: "Which metric of the property." })
   }).pipe(
-    $I.annoteSchema("PropertyMetricKey", {
+    $I.annotate("PropertyMetricKey", {
       description: "Identifies one metric of one property among a row's metrics."
     })
   )
@@ -1053,7 +1051,7 @@ export declare namespace PropertyMetricKey {
  */
 export const MetricKey = MetricKeyKind.mapMembers(() => Tuple.make(CountKey, PropertyMetricKey)).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("MetricKey", {
+  $I.annotate("MetricKey", {
     description: "What a conventionally named metric stands for: the object count, or one metric of one property."
   })
 )
@@ -1097,7 +1095,7 @@ export class PropertyMetricValues extends S.Opaque<PropertyMetricValues, { reado
       )
     )
   ).pipe(
-    $I.annoteSchema("PropertyMetricValues", {
+    $I.annotate("PropertyMetricValues", {
       description: "The metrics computed from one property in one aggregation result row."
     })
   )
@@ -1146,7 +1144,7 @@ export class MetricLookup extends S.Opaque<MetricLookup, { readonly brand: uniqu
       S.annotateKey({ description: "Metrics whose names do not follow the convention, under their own names." })
     )
   }).pipe(
-    $I.annoteSchema("MetricLookup", {
+    $I.annotate("MetricLookup", {
       description: "A result row's metrics, regrouped into a lookup by property and metric."
     })
   )

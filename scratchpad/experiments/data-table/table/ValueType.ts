@@ -12,14 +12,11 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 
-import { $ScratchpadId } from "@beep/identity/packages"
-
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import type { AdmittedValue } from "../core/Value/Value.behavior.ts"
 import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/table/ValueType")
+import { $I } from "../internal/identity.ts"
 
 /**
  * Refuses `any`: `S.Any` would satisfy every tag, and its cell could read anything.
@@ -134,7 +131,7 @@ export const ValueTypeProblem = S.TaggedUnion({
       S.annotateKey({ description: "The filter inputs, metrics and groupings dropped, in the entry's order" })
     )
   }
-}).pipe($I.annoteSchema("ValueTypeProblem", { description: "A value type the table of value types did not take." }))
+}).pipe($I.annotate("ValueTypeProblem", { description: "A value type the table of value types did not take." }))
 
 /**
  * Runtime type of {@link ValueTypeProblem}.

@@ -1,12 +1,10 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { PropertyApiName } from "../Identifier/Identifier.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/Ordering/Ordering.model")
 
 /**
  * Direction of a sort over a property: smallest first or largest first.
@@ -30,7 +28,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Ordering/Ordering.m
  * @since 0.0.0
  */
 export const SortDirection = LiteralKit(["Asc", "Desc"]).pipe(
-  $I.annoteSchema("SortDirection", {
+  $I.annotate("SortDirection", {
     description: "Direction of a sort over a property: smallest first or largest first."
   })
 )
@@ -73,7 +71,7 @@ export class PropertyOrdering extends S.Opaque<PropertyOrdering, { readonly bran
       S.annotateKey({ description: "Direction to sort in, when specified." })
     )
   }).pipe(
-    $I.annoteSchema("PropertyOrdering", {
+    $I.annotate("PropertyOrdering", {
       description: "One key of a sort: a property and, optionally, the direction to sort it in."
     })
   )
@@ -109,7 +107,7 @@ export class OrderByFields extends S.Opaque<OrderByFields, { readonly brand: uni
     type: S.tag("Fields"),
     fields: S.Array(PropertyOrdering).annotateKey({ description: "Sort keys, most significant first." })
   }).pipe(
-    $I.annoteSchema("OrderByFields", {
+    $I.annotate("OrderByFields", {
       description: "Orders results by the listed properties, the first one deciding and each later one breaking ties."
     })
   )

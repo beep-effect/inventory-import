@@ -12,9 +12,9 @@ import * as Tuple from "effect/Tuple"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { PropertyTypeKind } from "../DataType/DataType.values.ts"
 import type { PropertyApiName } from "../Identifier/Identifier.model.ts"
 import { operandType, selectedType } from "../Property/Property.behavior.ts"
@@ -23,8 +23,6 @@ import { PropertySelector, PropertyType } from "../Property/Property.model.ts"
 import type { ScalarValue } from "../Value/Value.model.ts"
 import { foldFilter } from "./Filter.behavior.ts"
 import { ObjectFilter, PropertyFilter } from "./Filter.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/Filter/Filter.policy")
 
 // -----------------------------------------------------------------------------
 // Operators
@@ -42,7 +40,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Filter/Filter.polic
  * @since 0.0.0
  */
 export const FilterOperator = LiteralKit(ObjectFilter.discriminants).pipe(
-  $I.annoteSchema("FilterOperator", {
+  $I.annotate("FilterOperator", {
     description: "Every filter operator: the type tags of the filter union."
   })
 )
@@ -89,7 +87,7 @@ export declare namespace FilterOperator {
  * @since 0.0.0
  */
 export const PropertyOperator = FilterOperator.omit(["And", "Or", "Not"]).pipe(
-  $I.annoteSchema("PropertyOperator", {
+  $I.annotate("PropertyOperator", {
     description: "Operators that test one property: every filter operator except the logical combinators."
   })
 )
@@ -133,7 +131,7 @@ export declare namespace PropertyOperator {
  * @since 0.0.0
  */
 export const ComparisonOperator = FilterOperator.pick(["Lt", "Gt", "Lte", "Gte", "Eq"]).pipe(
-  $I.annoteSchema("ComparisonOperator", {
+  $I.annotate("ComparisonOperator", {
     description: "Operators that compare a property with one value: the four orderings and equality."
   })
 )
@@ -177,7 +175,7 @@ export declare namespace ComparisonOperator {
  * @since 0.0.0
  */
 export const MembershipOperator = FilterOperator.pick(["In", "IsNull", "Contains"]).pipe(
-  $I.annoteSchema("MembershipOperator", {
+  $I.annotate("MembershipOperator", {
     description: "Operators that test membership or presence: one of a list, null or not, array contains."
   })
 )
@@ -221,7 +219,7 @@ export declare namespace MembershipOperator {
  * @since 0.0.0
  */
 export const LogicalOperator = FilterOperator.pick(["And", "Or", "Not"]).pipe(
-  $I.annoteSchema("LogicalOperator", {
+  $I.annotate("LogicalOperator", {
     description: "Operators that combine filters rather than test a property."
   })
 )
@@ -357,7 +355,7 @@ export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator>
  * @since 0.0.0
  */
 export const OperandFamily = LiteralKit(["Text", "Number", "Boolean"]).pipe(
-  $I.annoteSchema("OperandFamily", {
+  $I.annotate("OperandFamily", {
     description: "The forms a comparison operand takes on the wire, one per JSON scalar."
   })
 )
@@ -471,7 +469,7 @@ export class UnknownProperty extends S.Opaque<UnknownProperty, { readonly brand:
     operator: PropertyOperator.annotateKey({ description: "Operator of the offending filter." }),
     property: PropertySelector.annotateKey({ description: "Selector that resolves to nothing." })
   }).pipe(
-    $I.annoteSchema("UnknownProperty", {
+    $I.annotate("UnknownProperty", {
       description: "A filter tests a property, or a struct field, that the object type does not declare."
     })
   )
@@ -511,7 +509,7 @@ export class OperatorNotAllowed extends S.Opaque<OperatorNotAllowed, { readonly 
     propertyType: PropertyTypeKind.annotateKey({ description: "Type tag of the tested property." }),
     allowed: S.Array(PropertyOperator).annotateKey({ description: "Operators the property's type admits." })
   }).pipe(
-    $I.annoteSchema("OperatorNotAllowed", {
+    $I.annotate("OperatorNotAllowed", {
       description: "A filter applies an operator that the property's type does not admit."
     })
   )
@@ -554,7 +552,7 @@ export class OperandMismatch extends S.Opaque<OperandMismatch, { readonly brand:
     operand: OperandFamily.annotateKey({ description: "Family of the operand that was given." }),
     expected: S.Array(OperandFamily).annotateKey({ description: "Families the property's type admits." })
   }).pipe(
-    $I.annoteSchema("OperandMismatch", {
+    $I.annotate("OperandMismatch", {
       description: "A filter compares a property with an operand of a family its type does not admit."
     })
   )
@@ -600,7 +598,7 @@ export class EmptyCombinator extends S.Opaque<EmptyCombinator, { readonly brand:
     type: S.tag("EmptyCombinator"),
     operator: S.Literals(["And", "Or"]).annotateKey({ description: "The combinator that has no operands." })
   }).pipe(
-    $I.annoteSchema("EmptyCombinator", {
+    $I.annotate("EmptyCombinator", {
       description: "An and or an or combines no filters at all."
     })
   )
@@ -649,7 +647,7 @@ export const FilterViolation = FilterViolationKind.mapMembers(() =>
   Tuple.make(UnknownProperty, OperatorNotAllowed, OperandMismatch, EmptyCombinator)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("FilterViolation", {
+  $I.annotate("FilterViolation", {
     description: "One way a filter can disagree with the object type it is meant for."
   })
 )

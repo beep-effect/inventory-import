@@ -12,10 +12,9 @@
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $ScratchpadId.create("experiments/data-table/core/ValueFormat/ValueFormat.values")
+import { $I } from "../../internal/identity.ts"
 
 // -----------------------------------------------------------------------------
 // Tag vocabularies
@@ -44,7 +43,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/ValueFormat/ValueFo
  * @since 0.0.0
  */
 export const ValueFormatKind = LiteralKit(["Number", "Timestamp", "Date", "Boolean", "KnownType"]).pipe(
-  $I.annoteSchema("ValueFormatKind", {
+  $I.annotate("ValueFormatKind", {
     description: "The kinds of value a display-formatting rule can print."
   })
 )
@@ -100,7 +99,7 @@ export const NumberFormatKind = LiteralKit([
   "Scale",
   "Ratio"
 ]).pipe(
-  $I.annoteSchema("NumberFormatKind", {
+  $I.annotate("NumberFormatKind", {
     description: "The ways a number can be printed: plain, labelled, with a unit, as a duration, scaled or as a ratio."
   })
 )
@@ -157,7 +156,7 @@ export declare namespace NumberFormatKind {
  * @since 0.0.0
  */
 export const NumberNotation = LiteralKit(["Standard", "Scientific", "Engineering", "Compact"]).pipe(
-  $I.annoteSchema("NumberNotation", {
+  $I.annotate("NumberNotation", {
     description: "How the magnitude of a number is written: in full, with an exponent or abbreviated."
   })
 )
@@ -213,7 +212,7 @@ export declare namespace NumberNotation {
  * @since 0.0.0
  */
 export const NumberRoundingMode = LiteralKit(["Ceil", "Floor", "RoundClosest"]).pipe(
-  $I.annoteSchema("NumberRoundingMode", {
+  $I.annotate("NumberRoundingMode", {
     description: "Which way a number is rounded when it has more digits than the format shows."
   })
 )
@@ -266,7 +265,7 @@ export declare namespace NumberRoundingMode {
  * @since 0.0.0
  */
 export const CurrencyStyle = LiteralKit(["Standard", "Compact"]).pipe(
-  $I.annoteSchema("CurrencyStyle", {
+  $I.annotate("CurrencyStyle", {
     description: "How a currency amount is abbreviated: written in full or compacted."
   })
 )
@@ -321,7 +320,7 @@ export declare namespace CurrencyStyle {
  * @since 0.0.0
  */
 export const NumberScale = LiteralKit(["Thousands", "Millions", "Billions"]).pipe(
-  $I.annoteSchema("NumberScale", {
+  $I.annotate("NumberScale", {
     description: "Power of ten a number is divided by before it is printed with a magnitude suffix."
   })
 )
@@ -377,7 +376,7 @@ export declare namespace NumberScale {
  * @since 0.0.0
  */
 export const NumberRatio = LiteralKit(["Percentage", "PerMille", "BasisPoints"]).pipe(
-  $I.annoteSchema("NumberRatio", {
+  $I.annotate("NumberRatio", {
     description: "Proportion a fraction is printed as: per hundred, per thousand or per ten thousand."
   })
 )
@@ -428,7 +427,7 @@ export declare namespace NumberRatio {
  * @since 0.0.0
  */
 export const DurationPrecision = LiteralKit(["Days", "Hours", "Minutes", "Seconds", "Auto"]).pipe(
-  $I.annoteSchema("DurationPrecision", {
+  $I.annotate("DurationPrecision", {
     description: "Finest unit a printed duration may show, or `auto` to leave the choice to the platform."
   })
 )
@@ -474,7 +473,7 @@ export declare namespace DurationPrecision {
  * @since 0.0.0
  */
 export const DurationInputUnit = LiteralKit(["Seconds", "Milliseconds"]).pipe(
-  $I.annoteSchema("DurationInputUnit", {
+  $I.annotate("DurationInputUnit", {
     description: "Unit the stored number of a duration property is counted in."
   })
 )
@@ -535,7 +534,7 @@ export const DatetimePreset = LiteralKit([
   "DateFormatTime",
   "DateFormatIsoInstant"
 ]).pipe(
-  $I.annoteSchema("DatetimePreset", {
+  $I.annotate("DatetimePreset", {
     description: "Predefined, locale-aware ways to print a calendar date or an instant."
   })
 )
@@ -582,7 +581,7 @@ export declare namespace DatetimePreset {
  * @since 0.0.0
  */
 export const KnownType = LiteralKit(["UserOrGroupId", "ResourceRid", "ArtifactGid"]).pipe(
-  $I.annoteSchema("KnownType", {
+  $I.annotate("KnownType", {
     description: "Kind of platform identifier a string property holds: a user or group, a resource or an artifact."
   })
 )

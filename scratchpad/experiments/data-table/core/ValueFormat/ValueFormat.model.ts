@@ -9,10 +9,10 @@ import * as Tuple from "effect/Tuple"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as R from "@beep/utils/Record"
 
+import { $I } from "../../internal/identity.ts"
 import { PropertyApiName } from "../Identifier/Identifier.model.ts"
 import {
   CurrencyStyle,
@@ -27,8 +27,6 @@ import {
   NumberScale,
   ValueFormatKind
 } from "./ValueFormat.values.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/ValueFormat/ValueFormat.model")
 
 // -----------------------------------------------------------------------------
 // Text that is fixed or read from the object
@@ -46,7 +44,7 @@ export class StringConstant extends S.Opaque<StringConstant, { readonly brand: u
   S.Struct({
     type: S.tag("Constant"),
     value: S.String.annotateKey({ description: "The text to use, verbatim." })
-  }).pipe($I.annoteSchema("StringConstant", { description: "Text that is the same for every object." }))
+  }).pipe($I.annotate("StringConstant", { description: "Text that is the same for every object." }))
 ) {}
 
 /**
@@ -87,7 +85,7 @@ export class PropertyLookup extends S.Opaque<PropertyLookup, { readonly brand: u
       description: "Sibling property whose value supplies the text."
     })
   }).pipe(
-    $I.annoteSchema("PropertyLookup", {
+    $I.annotate("PropertyLookup", {
       description: "Text read, at format time, from another property of the object being printed."
     })
   )
@@ -150,7 +148,7 @@ export const PropertyOrConstant = PropertyOrConstantKind.mapMembers(() =>
   Tuple.make(StringConstant, PropertyLookup)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("PropertyOrConstant", {
+  $I.annotate("PropertyOrConstant", {
     description: "Text a formatting rule needs: fixed, or read from a sibling property of the same object."
   })
 )
@@ -242,7 +240,7 @@ export class NumberFormatOptions extends S.Opaque<NumberFormatOptions, { readonl
       S.annotateKey({ description: "Which way excess digits are rounded, absent for the locale's default." })
     )
   }).pipe(
-    $I.annoteSchema("NumberFormatOptions", {
+    $I.annotate("NumberFormatOptions", {
       description: "Digit, grouping, notation and rounding settings applied to a number before any unit or affix."
     })
   )
@@ -322,47 +320,47 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
   [
     S.makeFilter(
       (options) => S.is(IntegerDigitCount)(options.minimumIntegerDigits),
-      $I.annote("IntegerDigitCountCheck", {
+      {
         title: "Integer Digit Count",
         description: "A minimum integer digit count that is a whole number from 1 to 21.",
         message: "minimumIntegerDigits must be a whole number from 1 to 21"
-      })
+      }
     ),
     S.makeFilter(
       (options) =>
         S.is(FractionDigitCount)(options.minimumFractionDigits) &&
         S.is(FractionDigitCount)(options.maximumFractionDigits),
-      $I.annote("FractionDigitCountCheck", {
+      {
         title: "Fraction Digit Count",
         description: "Fraction digit counts that are whole numbers from 0 to 100.",
         message: "minimumFractionDigits and maximumFractionDigits must be whole numbers from 0 to 100"
-      })
+      }
     ),
     S.makeFilter(
       (options) =>
         S.is(IntegerDigitCount)(options.minimumSignificantDigits) &&
         S.is(IntegerDigitCount)(options.maximumSignificantDigits),
-      $I.annote("SignificantDigitCountCheck", {
+      {
         title: "Significant Digit Count",
         description: "Significant digit counts that are whole numbers from 1 to 21.",
         message: "minimumSignificantDigits and maximumSignificantDigits must be whole numbers from 1 to 21"
-      })
+      }
     ),
     S.makeFilter(
       (options) =>
         isOrdered(options.minimumFractionDigits, options.maximumFractionDigits) &&
         isOrdered(options.minimumSignificantDigits, options.maximumSignificantDigits),
-      $I.annote("OrderedDigitCountCheck", {
+      {
         title: "Ordered Digit Counts",
         description: "Minimum digit counts that do not exceed their maximum.",
         message: "A minimum digit count must not exceed its maximum"
-      })
+      }
     )
   ],
-  $I.annote("IntlDigitBounds", {
+  {
     title: "Intl Digit Bounds",
     description: "Digit counts within the bounds Intl.NumberFormat enforces when a number is rendered."
-  })
+  }
 )
 
 const BaseFormatOptions = NumberFormatOptions.pipe(
@@ -407,7 +405,7 @@ export class Affix extends S.Opaque<Affix, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "Text printed directly after the number." })
     )
   }).pipe(
-    $I.annoteSchema("Affix", {
+    $I.annotate("Affix", {
       description: "Text printed directly before and after a number, with no separator added."
     })
   )
@@ -452,7 +450,7 @@ export class HumanReadableDuration extends S.Opaque<HumanReadableDuration, { rea
       S.annotateKey({ description: "Whether unit names are written in full rather than abbreviated." })
     )
   }).pipe(
-    $I.annoteSchema("HumanReadableDuration", {
+    $I.annotate("HumanReadableDuration", {
       description: "Duration printed as unit-labelled parts, such as 1h 1m 1s."
     })
   )
@@ -485,7 +483,7 @@ export declare namespace HumanReadableDuration {
  */
 export class TimecodeDuration extends S.Opaque<TimecodeDuration, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Timecode") }).pipe(
-    $I.annoteSchema("TimecodeDuration", {
+    $I.annotate("TimecodeDuration", {
       description: "Duration printed as a clock-style timecode, such as 01:01:01."
     })
   )
@@ -532,7 +530,7 @@ export const DurationFormatStyle = DurationFormatStyleKind.mapMembers(() =>
   Tuple.make(HumanReadableDuration, TimecodeDuration)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("DurationFormatStyle", {
+  $I.annotate("DurationFormatStyle", {
     description: "How the parts of a duration are laid out when it is printed."
   })
 )
@@ -576,7 +574,7 @@ export class NumberFormatStandard extends S.Opaque<NumberFormatStandard, { reado
     type: S.tag("Standard"),
     baseFormatOptions: BaseFormatOptions
   }).pipe(
-    $I.annoteSchema("NumberFormatStandard", {
+    $I.annotate("NumberFormatStandard", {
       description: "Number printed as it is, with no unit and no scaling."
     })
   )
@@ -604,11 +602,11 @@ export declare namespace NumberFormatStandard {
 const FixedValueKey = S.String.check(
   S.isPattern(
     /^-?[0-9]+$/,
-    $I.annote("FixedValueKeyCheck", {
+    {
       title: "Fixed Value Key",
       description: "An integer written in base ten, the stored number a label stands for.",
       message: "Expected an integer key such as 1 or -3"
-    })
+    }
   )
 )
 
@@ -618,11 +616,11 @@ const FixedValueLabels = S.Record(S.String, S.String)
   .check(
     S.isPropertyNames(
       FixedValueKey,
-      $I.annote("FixedValueKeysCheck", {
+      {
         title: "Fixed Value Keys",
         description: "A label table whose every key is an integer written in base ten.",
         message: "Every key of a fixed-value table must be an integer"
-      })
+      }
     )
   )
   .pipe(S.decodeTo(S.Record(FixedValueKey, S.String)))
@@ -646,7 +644,7 @@ export class NumberFormatFixedValues extends S.Opaque<NumberFormatFixedValues, {
       description: "Label for each stored integer, keyed by the integer written in base ten."
     })
   }).pipe(
-    $I.annoteSchema("NumberFormatFixedValues", {
+    $I.annotate("NumberFormatFixedValues", {
       description: "Number replaced by a label looked up in a fixed table of integers."
     })
   )
@@ -687,7 +685,7 @@ export class NumberFormatCurrency extends S.Opaque<NumberFormatCurrency, { reado
       description: "ISO 4217 code of the currency, fixed or read from a sibling property."
     })
   }).pipe(
-    $I.annoteSchema("NumberFormatCurrency", {
+    $I.annotate("NumberFormatCurrency", {
       description: "Number printed as an amount of money in a currency."
     })
   )
@@ -728,7 +726,7 @@ export class NumberFormatStandardUnit extends S.Opaque<NumberFormatStandardUnit,
       description: "Unit identifier understood by Intl.NumberFormat, fixed or read from a sibling property."
     })
   }).pipe(
-    $I.annoteSchema("NumberFormatStandardUnit", {
+    $I.annotate("NumberFormatStandardUnit", {
       description: "Number printed with a unit the locale knows how to write, such as meter or celsius."
     })
   )
@@ -768,7 +766,7 @@ export class NumberFormatCustomUnit extends S.Opaque<NumberFormatCustomUnit, { r
       description: "Free-text unit printed after the number, fixed or read from a sibling property."
     })
   }).pipe(
-    $I.annoteSchema("NumberFormatCustomUnit", {
+    $I.annotate("NumberFormatCustomUnit", {
       description: "Number printed with a free-text unit after it, such as 1,500 widgets."
     })
   )
@@ -812,7 +810,7 @@ export class NumberFormatAffix extends S.Opaque<NumberFormatAffix, { readonly br
     // Text printed directly before and after the number.
     // (Bare: annotating the key of a class would type the field as its un-branded record.)
     decoration: Affix
-  }).pipe($I.annoteSchema("NumberFormatAffix", { description: "Number printed between arbitrary text." }))
+  }).pipe($I.annotate("NumberFormatAffix", { description: "Number printed between arbitrary text." }))
 ) {}
 
 /**
@@ -857,7 +855,7 @@ export class NumberFormatDuration extends S.Opaque<NumberFormatDuration, { reado
     ),
     inputUnit: DurationInputUnit.annotateKey({ description: "Unit the stored number is counted in." })
   }).pipe(
-    $I.annoteSchema("NumberFormatDuration", {
+    $I.annotate("NumberFormatDuration", {
       description: "Number that counts seconds or milliseconds, printed as a duration."
     })
   )
@@ -896,7 +894,7 @@ export class NumberFormatScale extends S.Opaque<NumberFormatScale, { readonly br
     scaleType: NumberScale.annotateKey({ description: "Power of ten the number is divided by." }),
     baseFormatOptions: BaseFormatOptions
   }).pipe(
-    $I.annoteSchema("NumberFormatScale", {
+    $I.annotate("NumberFormatScale", {
       description: "Number divided by a power of ten and printed with a magnitude suffix."
     })
   )
@@ -934,7 +932,7 @@ export class NumberFormatRatio extends S.Opaque<NumberFormatRatio, { readonly br
     ratioType: NumberRatio.annotateKey({ description: "Proportion the fraction is printed as." }),
     baseFormatOptions: BaseFormatOptions
   }).pipe(
-    $I.annoteSchema("NumberFormatRatio", {
+    $I.annotate("NumberFormatRatio", {
       description: "Fraction multiplied up and printed as a proportion, such as a percentage."
     })
   )
@@ -1002,7 +1000,7 @@ export const NumberFormat = NumberFormatKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("NumberFormat", {
+  $I.annotate("NumberFormat", {
     description:
       "How a number is printed: plain, labelled, with a unit, between text, as a duration, scaled or as a ratio."
   })
@@ -1058,7 +1056,7 @@ export class DatetimeStringFormat extends S.Opaque<DatetimeStringFormat, { reado
     type: S.tag("StringFormat"),
     pattern: S.String.annotateKey({ description: "Date format pattern the value is printed with." })
   }).pipe(
-    $I.annoteSchema("DatetimeStringFormat", {
+    $I.annotate("DatetimeStringFormat", {
       description: "Date or instant printed with a custom pattern."
     })
   )
@@ -1099,7 +1097,7 @@ export class DatetimeLocalizedFormat extends S.Opaque<DatetimeLocalizedFormat, {
     type: S.tag("LocalizedFormat"),
     preset: DatetimePreset.annotateKey({ description: "Which predefined rendering to use." })
   }).pipe(
-    $I.annoteSchema("DatetimeLocalizedFormat", {
+    $I.annotate("DatetimeLocalizedFormat", {
       description: "Date or instant printed with one of the predefined, locale-aware presets."
     })
   )
@@ -1134,7 +1132,7 @@ export const DatetimeFormat = DatetimeFormatKind.mapMembers(() =>
   Tuple.make(DatetimeStringFormat, DatetimeLocalizedFormat)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("DatetimeFormat", {
+  $I.annotate("DatetimeFormat", {
     description: "How a calendar date or an instant is printed: by a custom pattern or by a locale-aware preset."
   })
 )
@@ -1178,7 +1176,7 @@ export class StaticTimezone extends S.Opaque<StaticTimezone, { readonly brand: u
       description: "IANA time zone identifier, fixed or read from a sibling property."
     })
   }).pipe(
-    $I.annoteSchema("StaticTimezone", {
+    $I.annotate("StaticTimezone", {
       description: "One fixed time zone for every viewer, given as text or read from a sibling property."
     })
   )
@@ -1211,7 +1209,7 @@ export declare namespace StaticTimezone {
  */
 export class UserTimezone extends S.Opaque<UserTimezone, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("User") }).pipe(
-    $I.annoteSchema("UserTimezone", { description: "The time zone of whoever is looking at the value." })
+    $I.annotate("UserTimezone", { description: "The time zone of whoever is looking at the value." })
   )
 ) {}
 
@@ -1255,7 +1253,7 @@ export declare namespace UserTimezone {
  */
 export const DatetimeTimezone = DatetimeTimezoneKind.mapMembers(() => Tuple.make(StaticTimezone, UserTimezone)).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("DatetimeTimezone", {
+  $I.annotate("DatetimeTimezone", {
     description: "Time zone an instant is printed in: one fixed zone, or each viewer's own."
   })
 )
@@ -1304,7 +1302,7 @@ export class NumberValueFormat extends S.Opaque<NumberValueFormat, { readonly br
     type: S.tag("Number"),
     format: NumberFormat.annotateKey({ description: "How the number is printed." })
   }).pipe(
-    $I.annoteSchema("NumberValueFormat", {
+    $I.annotate("NumberValueFormat", {
       description: "Rule that prints a numeric property with a number format."
     })
   )
@@ -1341,7 +1339,7 @@ export class TimestampValueFormat extends S.Opaque<TimestampValueFormat, { reado
     format: DatetimeFormat.annotateKey({ description: "How the instant is printed." }),
     displayTimezone: DatetimeTimezone.annotateKey({ description: "Time zone the instant is printed in." })
   }).pipe(
-    $I.annoteSchema("TimestampValueFormat", {
+    $I.annotate("TimestampValueFormat", {
       description: "Rule that prints an instant with a datetime format in a chosen time zone."
     })
   )
@@ -1378,7 +1376,7 @@ export class DateValueFormat extends S.Opaque<DateValueFormat, { readonly brand:
     type: S.tag("Date"),
     format: DatetimeFormat.annotateKey({ description: "How the date is printed." })
   }).pipe(
-    $I.annoteSchema("DateValueFormat", {
+    $I.annotate("DateValueFormat", {
       description: "Rule that prints a calendar date with a datetime format."
     })
   )
@@ -1415,7 +1413,7 @@ export class BooleanValueFormat extends S.Opaque<BooleanValueFormat, { readonly 
     valueIfTrue: S.String.annotateKey({ description: "Text printed for true." }),
     valueIfFalse: S.String.annotateKey({ description: "Text printed for false." })
   }).pipe(
-    $I.annoteSchema("BooleanValueFormat", {
+    $I.annotate("BooleanValueFormat", {
       description: "Rule that prints a boolean as one of two fixed texts."
     })
   )
@@ -1452,7 +1450,7 @@ export class KnownTypeValueFormat extends S.Opaque<KnownTypeValueFormat, { reado
     type: S.tag("KnownType"),
     knownType: KnownType.annotateKey({ description: "Kind of platform identifier the string holds." })
   }).pipe(
-    $I.annoteSchema("KnownTypeValueFormat", {
+    $I.annotate("KnownTypeValueFormat", {
       description: "Rule that prints a string holding a platform identifier as the thing it identifies."
     })
   )
@@ -1515,7 +1513,7 @@ export const ValueFormat = ValueFormatKind.mapMembers(() =>
   Tuple.make(NumberValueFormat, TimestampValueFormat, DateValueFormat, BooleanValueFormat, KnownTypeValueFormat)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("ValueFormat", {
+  $I.annotate("ValueFormat", {
     description: "The display-formatting rule of a property: how applications print its value."
   })
 )

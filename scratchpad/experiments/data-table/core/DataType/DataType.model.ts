@@ -3,10 +3,9 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-/** Scalar type descriptors for table properties. */
-import { $ScratchpadId } from "@beep/identity/packages"
+import { $I } from "../../internal/identity.ts"
 
-const $I = $ScratchpadId.create("experiments/data-table/core/DataType/DataType.model")
+/** Scalar type descriptors for table properties. */
 
 // -----------------------------------------------------------------------------
 // Scalars
@@ -29,7 +28,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/DataType/DataType.m
  */
 export class BooleanType extends S.Opaque<BooleanType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Boolean") }).pipe(
-    $I.annoteSchema("BooleanType", { description: "Type tag of a true-or-false value." })
+    $I.annotate("BooleanType", { description: "Type tag of a true-or-false value." })
   )
 ) {}
 
@@ -59,7 +58,7 @@ export declare namespace BooleanType {
  */
 export class ByteType extends S.Opaque<ByteType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Byte") }).pipe(
-    $I.annoteSchema("ByteType", { description: "Type tag of a signed 8-bit integer." })
+    $I.annotate("ByteType", { description: "Type tag of a signed 8-bit integer." })
   )
 ) {}
 
@@ -89,7 +88,7 @@ export declare namespace ByteType {
  */
 export class ShortType extends S.Opaque<ShortType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Short") }).pipe(
-    $I.annoteSchema("ShortType", { description: "Type tag of a signed 16-bit integer." })
+    $I.annotate("ShortType", { description: "Type tag of a signed 16-bit integer." })
   )
 ) {}
 
@@ -119,7 +118,7 @@ export declare namespace ShortType {
  */
 export class IntegerType extends S.Opaque<IntegerType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Integer") }).pipe(
-    $I.annoteSchema("IntegerType", { description: "Type tag of a signed 32-bit integer." })
+    $I.annotate("IntegerType", { description: "Type tag of a signed 32-bit integer." })
   )
 ) {}
 
@@ -149,7 +148,7 @@ export declare namespace IntegerType {
  */
 export class LongType extends S.Opaque<LongType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Long") }).pipe(
-    $I.annoteSchema("LongType", {
+    $I.annotate("LongType", {
       description: "Type tag of a signed 64-bit integer, which travels as a string."
     })
   )
@@ -181,7 +180,7 @@ export declare namespace LongType {
  */
 export class FloatType extends S.Opaque<FloatType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Float") }).pipe(
-    $I.annoteSchema("FloatType", { description: "Type tag of a 32-bit floating point number." })
+    $I.annotate("FloatType", { description: "Type tag of a 32-bit floating point number." })
   )
 ) {}
 
@@ -211,7 +210,7 @@ export declare namespace FloatType {
  */
 export class DoubleType extends S.Opaque<DoubleType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Double") }).pipe(
-    $I.annoteSchema("DoubleType", { description: "Type tag of a 64-bit floating point number." })
+    $I.annotate("DoubleType", { description: "Type tag of a 64-bit floating point number." })
   )
 ) {}
 
@@ -259,14 +258,14 @@ export class DecimalType extends S.Opaque<DecimalType, { readonly brand: unique 
             O.all([precision, scale]),
             O.match({ onNone: () => true, onSome: ([digits, fraction]) => fraction <= digits })
           ),
-        $I.annote("DecimalScaleWithinPrecisionCheck", {
+        {
           title: "Scale within precision",
           description: "When both are stated, the scale does not exceed the precision.",
           message: "Expected the decimal scale to be at most its precision"
-        })
+        }
       )
     ),
-    $I.annoteSchema("DecimalType", {
+    $I.annotate("DecimalType", {
       description: "Type tag of an arbitrary-precision decimal, optionally bounded by precision and scale."
     })
   )
@@ -299,7 +298,7 @@ export declare namespace DecimalType {
  * @since 0.0.0
  */
 export class StringType extends S.Opaque<StringType, { readonly brand: unique symbol }>()(
-  S.Struct({ type: S.tag("String") }).pipe($I.annoteSchema("StringType", { description: "Type tag of Unicode text." }))
+  S.Struct({ type: S.tag("String") }).pipe($I.annotate("StringType", { description: "Type tag of Unicode text." }))
 ) {}
 
 /**
@@ -328,7 +327,7 @@ export declare namespace StringType {
  */
 export class DateType extends S.Opaque<DateType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Date") }).pipe(
-    $I.annoteSchema("DateType", { description: "Type tag of a calendar date with no time of day and no zone." })
+    $I.annotate("DateType", { description: "Type tag of a calendar date with no time of day and no zone." })
   )
 ) {}
 
@@ -358,7 +357,7 @@ export declare namespace DateType {
  */
 export class TimestampType extends S.Opaque<TimestampType, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Timestamp") }).pipe(
-    $I.annoteSchema("TimestampType", { description: "Type tag of an instant on the UTC timeline." })
+    $I.annotate("TimestampType", { description: "Type tag of an instant on the UTC timeline." })
   )
 ) {}
 

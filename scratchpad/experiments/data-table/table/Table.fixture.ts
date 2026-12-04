@@ -8,16 +8,14 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Day } from "../core/Value/Value.model.ts"
 import { Day as DaySchema } from "../core/Value/Value.model.ts"
+import { $I } from "../internal/identity.ts"
 import type { CellProps } from "./Kit.ts"
 import { Kit } from "./Kit.ts"
 import { ValueType } from "./ValueType.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/table/Table.fixture")
 
 /**
  * A stock code: branded, and named by the identity composer, so the adapter finds it by identity.
@@ -26,7 +24,7 @@ const $I = $ScratchpadId.create("experiments/data-table/table/Table.fixture")
  */
 export const Sku = S.String.check(S.isPattern(/^[A-Z]{3}-[0-9]{4}$/)).pipe(
   S.brand("Sku"),
-  $I.annoteSchema("Sku", { description: "Three capitals, a hyphen, four digits" })
+  $I.annotate("Sku", { description: "Three capitals, a hyphen, four digits" })
 )
 
 /**
@@ -43,7 +41,7 @@ export type Sku = typeof Sku.Type
  */
 export const Cents = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   S.brand("Cents"),
-  $I.annoteSchema("Cents", { description: "A sum of money in whole US cents" })
+  $I.annotate("Cents", { description: "A sum of money in whole US cents" })
 )
 
 /**
@@ -54,21 +52,21 @@ export const Cents = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
 export type Cents = typeof Cents.Type
 
 const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
-  $I.annoteSchema("Category", { description: "What kind of item it is" })
+  $I.annotate("Category", { description: "What kind of item it is" })
 )
 
 // literal-case: units of measure are UN/ECE codes, written as the standard writes them
 const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
-  $I.annoteSchema("Uom", { description: "The unit an item is counted in" })
+  $I.annotate("Uom", { description: "The unit an item is counted in" })
 )
 
 class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
-  S.Struct({ _tag: S.tag("Active"), since: DaySchema }).pipe($I.annoteSchema("Active", { description: "Stocked" }))
+  S.Struct({ _tag: S.tag("Active"), since: DaySchema }).pipe($I.annotate("Active", { description: "Stocked" }))
 ) {}
 
 class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
   S.Struct({ _tag: S.tag("Retired"), reason: S.String }).pipe(
-    $I.annoteSchema("Retired", { description: "Not stocked" })
+    $I.annotate("Retired", { description: "Not stocked" })
   )
 ) {}
 
@@ -90,7 +88,7 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     reorderPoint: S.Int.pipe(S.annotateKey({ description: "Order more below this" }), S.optionalKey),
     firstReceivedOn: DaySchema.pipe(S.annotateKey({ description: "The day it first came in" }), S.OptionFromOptionalKey),
     stocking: S.Union([Active, Retired]).pipe(S.annotateKey({ description: "Whether it is stocked" }))
-  }).pipe($I.annoteSchema("ItemRow", { description: "An item as a list shows it" }))
+  }).pipe($I.annotate("ItemRow", { description: "An item as a list shows it" }))
 ) {}
 
 /**

@@ -16,8 +16,8 @@ import * as Str from "effect/String"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 
+import { $I } from "../../internal/identity.ts"
 import type { PropertyApiName } from "../Identifier/Identifier.model.ts"
 import { PropertyByName, PropertySelector } from "../Property/Property.model.ts"
 import type { AggregateResponse, AggregationRow, OrderDirection } from "./Aggregation.model.ts"
@@ -38,8 +38,6 @@ import {
   PropertyMetricValues,
   SumAggregation
 } from "./Aggregation.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/Aggregation/Aggregation.behavior")
 
 // -----------------------------------------------------------------------------
 // The metric-name convention
@@ -106,7 +104,7 @@ export const MetricKeyFromName = S.String.pipe(
       encode: flow(formatMetricKey, Effect.succeed)
     })
   ),
-  $I.annoteSchema("MetricKeyFromName", {
+  $I.annotate("MetricKeyFromName", {
     description: "A conventional metric name, parsed into the object count or one metric of one property."
   })
 )

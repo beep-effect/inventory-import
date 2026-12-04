@@ -8,12 +8,12 @@ import * as Tuple from "effect/Tuple"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "@beep/utils/Array"
 import * as O from "@beep/utils/Option"
 import * as R from "@beep/utils/Record"
 
+import { $I } from "../../internal/identity.ts"
 import {
   BooleanType,
   ByteType,
@@ -30,8 +30,6 @@ import { ValueTypeKind } from "../DataType/DataType.values.ts"
 import { PropertyApiName, ValueTypeApiName } from "../Identifier/Identifier.model.ts"
 import { ScalarValue } from "../Value/Value.model.ts"
 import { RecursiveArraySizeHint } from "../internal/RecursionHint.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/ValueType/ValueType.model")
 
 const suspendedFieldType = S.suspend((): S.Codec<ValueTypeFieldType, ValueTypeFieldType.Encoded> => ValueTypeFieldType)
 
@@ -62,7 +60,7 @@ const suspendedConstraint = S.suspend(
  */
 export const StructFieldName = S.NonEmptyString.pipe(
   S.brand("StructFieldName"),
-  $I.annoteSchema("StructFieldName", {
+  $I.annotate("StructFieldName", {
     description: "Name of a field inside a struct base type, as the platform's dataset layer spells it."
   })
 )
@@ -115,7 +113,7 @@ export declare namespace StructFieldName {
  */
 export const ValueTypeVersion = S.NonEmptyString.pipe(
   S.brand("ValueTypeVersion"),
-  $I.annoteSchema("ValueTypeVersion", {
+  $I.annotate("ValueTypeVersion", {
     description: "Version label of a value type; a semantic version by authoring convention only."
   })
 )
@@ -158,7 +156,7 @@ export declare namespace ValueTypeVersion {
  */
 export class ValueTypeDecimal extends S.Opaque<ValueTypeDecimal, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Decimal") }).pipe(
-    $I.annoteSchema("ValueTypeDecimal", {
+    $I.annotate("ValueTypeDecimal", {
       description: "Base type of an arbitrary-precision decimal, with no precision or scale of its own."
     })
   )
@@ -195,7 +193,7 @@ export class ValueTypeArray extends S.Opaque<ValueTypeArray, { readonly brand: u
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Base type of every element, when the platform states it." })
     )
-  }).pipe($I.annoteSchema("ValueTypeArray", { description: "Base type of a homogeneous list." }))
+  }).pipe($I.annotate("ValueTypeArray", { description: "Base type of a homogeneous list." }))
 ) {}
 
 /**
@@ -234,7 +232,7 @@ export class ValueTypeStructField extends S.Opaque<ValueTypeStructField, { reado
       S.annotateKey({ description: "Base type of the field's value, when the platform states it." })
     )
   }).pipe(
-    $I.annoteSchema("ValueTypeStructField", {
+    $I.annotate("ValueTypeStructField", {
       description: "One field of a struct base type: a name and the base type of its value."
     })
   )
@@ -272,7 +270,7 @@ export class ValueTypeStruct extends S.Opaque<ValueTypeStruct, { readonly brand:
       .check(RecursiveArraySizeHint)
       .annotateKey({ description: "Fields of the struct, in declaration order." })
   }).pipe(
-    $I.annoteSchema("ValueTypeStruct", {
+    $I.annotate("ValueTypeStruct", {
       description: "Base type of a record with named, individually typed fields."
     })
   )
@@ -341,7 +339,7 @@ export const ValueTypeFieldType = ValueTypeKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("ValueTypeFieldType", {
+  $I.annotate("ValueTypeFieldType", {
     description: "The base type a value type constrains: scalars, composites that nest freely and a reference."
   })
 )
@@ -416,7 +414,7 @@ export declare namespace ValueTypeFieldType {
  * @since 0.0.0
  */
 export const ValueTypeConstraintKind = LiteralKit(["Struct", "Regex", "Array", "Length", "Range", "Enum"]).pipe(
-  $I.annoteSchema("ValueTypeConstraintKind", {
+  $I.annotate("ValueTypeConstraintKind", {
     description: "The kinds of rule a value type can place on its base type."
   })
 )
@@ -463,7 +461,7 @@ export class StructConstraint extends S.Opaque<StructConstraint, { readonly bran
       description: "Value type each named field must conform to."
     })
   }).pipe(
-    $I.annoteSchema("StructConstraint", {
+    $I.annotate("StructConstraint", {
       description: "Requires each named field of a struct to conform to a value type of its own."
     })
   )
@@ -502,7 +500,7 @@ export class RegexConstraint extends S.Opaque<RegexConstraint, { readonly brand:
       description: "Whether a match anywhere in the text is enough; otherwise the whole text must match."
     })
   }).pipe(
-    $I.annoteSchema("RegexConstraint", {
+    $I.annotate("RegexConstraint", {
       description: "Requires text to match a regular expression, wholly or in part."
     })
   )
@@ -554,7 +552,7 @@ export class ArrayConstraint extends S.Opaque<ArrayConstraint, { readonly brand:
       S.annotateKey({ description: "Rule every element must satisfy." })
     )
   }).pipe(
-    $I.annoteSchema("ArrayConstraint", {
+    $I.annotate("ArrayConstraint", {
       description: "Bounds how many elements a list holds, whether they repeat, and what each must satisfy."
     })
   )
@@ -613,7 +611,7 @@ export class LengthConstraint extends S.Opaque<LengthConstraint, { readonly bran
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Longest length a value may have, inclusive." })
     )
-  }).pipe($I.annoteSchema("LengthConstraint", { description: "Bounds the length of a value, both ends inclusive." }))
+  }).pipe($I.annotate("LengthConstraint", { description: "Bounds the length of a value, both ends inclusive." }))
 ) {
   /**
    * A length of `minimum` or more.
@@ -724,16 +722,16 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
     .check(
       S.makeFilter(
         ({ minimumValue, maximumValue }) => O.isSome(minimumValue) || O.isSome(maximumValue),
-        $I.annote("ValueRangeBoundCheck", {
+        {
           title: "Value Range Bound",
           description: "A range that states a smallest value, a largest value or both.",
           expected: "a range with at least one bound",
           message: "A range constraint needs a minimum value, a maximum value or both"
-        })
+        }
       )
     )
     .pipe(
-      $I.annoteSchema("ValueRangeConstraint", {
+      $I.annotate("ValueRangeConstraint", {
         description: "Bounds a value from below, from above or both, each end inclusive."
       })
     )
@@ -809,7 +807,7 @@ export class EnumConstraint extends S.Opaque<EnumConstraint, { readonly brand: u
       S.Array,
       S.annotateKey({ description: "Allowed values; an absent entry means that having no value is allowed." })
     )
-  }).pipe($I.annoteSchema("EnumConstraint", { description: "Requires a value to be one of a fixed list of options." }))
+  }).pipe($I.annotate("EnumConstraint", { description: "Requires a value to be one of a fixed list of options." }))
 ) {}
 
 /**
@@ -841,7 +839,7 @@ export const ValueTypeConstraint = ValueTypeConstraintKind.mapMembers(() =>
   Tuple.make(StructConstraint, RegexConstraint, ArrayConstraint, LengthConstraint, ValueRangeConstraint, EnumConstraint)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("ValueTypeConstraint", {
+  $I.annotate("ValueTypeConstraint", {
     description: "A rule a value type places on values of its base type."
   })
 )
@@ -936,7 +934,7 @@ export class OntologyValueType extends S.Opaque<OntologyValueType, { readonly br
       S.annotateKey({ description: "Rules a value must satisfy, all at once, to conform." })
     )
   }).pipe(
-    $I.annoteSchema("OntologyValueType", {
+    $I.annotate("OntologyValueType", {
       description: "A value type as the ontology exposes it: a named, versioned base type with its constraints."
     })
   )

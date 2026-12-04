@@ -6,9 +6,6 @@ import * as S from "effect/Schema"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/internal/RecursionHint")
 
 /**
  * Caps derived arbitraries of a recursive child array at two elements without constraining decoding.
@@ -34,9 +31,9 @@ const $I = $ScratchpadId.create("experiments/data-table/core/internal/RecursionH
  */
 export const RecursiveArraySizeHint = S.makeFilter<ReadonlyArray<unknown>>(
   () => true,
-  $I.annote("RecursiveArraySizeHint", {
+  {
     title: "Recursive array size hint",
     description: "Caps derived arbitrary child arrays at two elements without constraining decoded values.",
     arbitraryConstraint: { maxLength: 2 }
-  })
+  }
 )

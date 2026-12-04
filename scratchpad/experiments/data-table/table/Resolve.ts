@@ -12,7 +12,6 @@ import * as O from "effect/Option"
 
 import * as React from "react"
 
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { GroupByKind, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
@@ -20,13 +19,12 @@ import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { PropertyType } from "../core/Property/Property.model.ts"
+import { $I } from "../internal/identity.ts"
 import type { CellProps, Component, Kit } from "./Kit.ts"
 import { Drawn } from "./Kit.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/table/Resolve")
 
 /**
  * The three levels of the match, most specific first.
@@ -34,7 +32,7 @@ const $I = $ScratchpadId.create("experiments/data-table/table/Resolve")
  * @category models
  */
 export const Level = LiteralKit(["Property", "ValueType", "DataType"]).pipe(
-  $I.annoteSchema("Level", { description: "Which level of the match gave a part of a column." })
+  $I.annotate("Level", { description: "Which level of the match gave a part of a column." })
 )
 
 /**

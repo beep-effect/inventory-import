@@ -6,15 +6,13 @@
  */
 import * as A from "effect/Array"
 
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { GroupByKind, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { OperatorOf, PropertyOperator } from "../core/Filter/Filter.policy.ts"
 import { allowedOperators } from "../core/Filter/Filter.policy.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/table/Offers")
+import { $I } from "../internal/identity.ts"
 
 // The text input (ContainsText, StartsWith, EndsWith) is not here: its three leaves come with the filter, in the
 // port's Filter model, in the slice that builds filtering.
@@ -24,7 +22,7 @@ const $I = $ScratchpadId.create("experiments/data-table/table/Offers")
  * @category models
  */
 export const FilterInput = LiteralKit(["Facet", "Range", "DateRange", "Toggle", "Blank", "Contains"]).pipe(
-  $I.annoteSchema("FilterInput", { description: "A control that writes filter leaves for one column." })
+  $I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." })
 )
 
 /**

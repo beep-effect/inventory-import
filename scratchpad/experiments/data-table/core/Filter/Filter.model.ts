@@ -2,14 +2,12 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 /** Comparison, membership, null tests and logical filters for table rows. */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { PropertySelector } from "../Property/Property.model.ts"
 import { ScalarValue } from "../Value/Value.model.ts"
 import { RecursiveArraySizeHint } from "../internal/RecursionHint.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/Filter/Filter.model")
 
 // -----------------------------------------------------------------------------
 // Literal domains
@@ -25,7 +23,7 @@ const comparandField = ScalarValue.annotateKey({ description: "Value the propert
  */
 export class LessThan extends S.Opaque<LessThan, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Lt"), property: PropertySelector, value: comparandField }).pipe(
-    $I.annoteSchema("LessThan", { description: "Matches objects whose property is less than a value." })
+    $I.annotate("LessThan", { description: "Matches objects whose property is less than a value." })
   )
 ) {}
 
@@ -57,7 +55,7 @@ export declare namespace LessThan {
  */
 export class GreaterThan extends S.Opaque<GreaterThan, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Gt"), property: PropertySelector, value: comparandField }).pipe(
-    $I.annoteSchema("GreaterThan", { description: "Matches objects whose property is greater than a value." })
+    $I.annotate("GreaterThan", { description: "Matches objects whose property is greater than a value." })
   )
 ) {}
 
@@ -89,7 +87,7 @@ export declare namespace GreaterThan {
  */
 export class LessThanOrEqual extends S.Opaque<LessThanOrEqual, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Lte"), property: PropertySelector, value: comparandField }).pipe(
-    $I.annoteSchema("LessThanOrEqual", {
+    $I.annotate("LessThanOrEqual", {
       description: "Matches objects whose property is less than or equal to a value."
     })
   )
@@ -123,7 +121,7 @@ export declare namespace LessThanOrEqual {
  */
 export class GreaterThanOrEqual extends S.Opaque<GreaterThanOrEqual, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Gte"), property: PropertySelector, value: comparandField }).pipe(
-    $I.annoteSchema("GreaterThanOrEqual", {
+    $I.annotate("GreaterThanOrEqual", {
       description: "Matches objects whose property is greater than or equal to a value."
     })
   )
@@ -157,7 +155,7 @@ export declare namespace GreaterThanOrEqual {
  */
 export class Equals extends S.Opaque<Equals, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("Eq"), property: PropertySelector, value: comparandField }).pipe(
-    $I.annoteSchema("Equals", { description: "Matches objects whose property equals a value." })
+    $I.annotate("Equals", { description: "Matches objects whose property equals a value." })
   )
 ) {}
 
@@ -196,7 +194,7 @@ export class OneOf extends S.Opaque<OneOf, { readonly brand: unique symbol }>()(
     type: S.tag("In"),
     property: PropertySelector,
     value: S.Array(ScalarValue).annotateKey({ description: "Values of which the property must equal one." })
-  }).pipe($I.annoteSchema("OneOf", { description: "Matches objects whose property equals any of the listed values." }))
+  }).pipe($I.annotate("OneOf", { description: "Matches objects whose property equals any of the listed values." }))
 ) {}
 
 /**
@@ -232,7 +230,7 @@ export class IsNull extends S.Opaque<IsNull, { readonly brand: unique symbol }>(
     value: S.Boolean.annotateKey({
       description: "True to match objects without a value, false to match those with one."
     })
-  }).pipe($I.annoteSchema("IsNull", { description: "Matches objects by whether their property has a value at all." }))
+  }).pipe($I.annotate("IsNull", { description: "Matches objects by whether their property has a value at all." }))
 ) {}
 
 /**
@@ -266,7 +264,7 @@ export class Contains extends S.Opaque<Contains, { readonly brand: unique symbol
     type: S.tag("Contains"),
     property: PropertySelector,
     value: ScalarValue.annotateKey({ description: "Value the array must contain." })
-  }).pipe($I.annoteSchema("Contains", { description: "Matches objects whose array property contains a value." }))
+  }).pipe($I.annotate("Contains", { description: "Matches objects whose array property contains a value." }))
 ) {}
 
 /**
@@ -303,7 +301,7 @@ export class And extends S.Opaque<And, { readonly brand: unique symbol }>()(
     filters: S.Array(suspendedObjectFilter)
       .check(RecursiveArraySizeHint)
       .annotateKey({ description: "Filters that must all match." })
-  }).pipe($I.annoteSchema("And", { description: "Matches objects that satisfy every listed filter." }))
+  }).pipe($I.annotate("And", { description: "Matches objects that satisfy every listed filter." }))
 ) {}
 
 /**
@@ -337,7 +335,7 @@ export class Or extends S.Opaque<Or, { readonly brand: unique symbol }>()(
     filters: S.Array(suspendedObjectFilter)
       .check(RecursiveArraySizeHint)
       .annotateKey({ description: "Filters of which one must match." })
-  }).pipe($I.annoteSchema("Or", { description: "Matches objects that satisfy at least one of the listed filters." }))
+  }).pipe($I.annotate("Or", { description: "Matches objects that satisfy at least one of the listed filters." }))
 ) {}
 
 /**
@@ -369,7 +367,7 @@ export class Not extends S.Opaque<Not, { readonly brand: unique symbol }>()(
   S.Struct({
     type: S.tag("Not"),
     filter: suspendedObjectFilter.annotateKey({ description: "Filter that must not match." })
-  }).pipe($I.annoteSchema("Not", { description: "Matches objects that do not satisfy a filter." }))
+  }).pipe($I.annotate("Not", { description: "Matches objects that do not satisfy a filter." }))
 ) {}
 
 /**
@@ -423,7 +421,7 @@ export const PropertyFilter = PropertyFilterKind.mapMembers(() =>
   Tuple.make(LessThan, GreaterThan, LessThanOrEqual, GreaterThanOrEqual, Equals, OneOf, IsNull, Contains)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("PropertyFilter", {
+  $I.annotate("PropertyFilter", {
     description: "A filter that tests exactly one property of an object."
   })
 )
@@ -470,7 +468,7 @@ export const ObjectFilter = ObjectFilterKind.mapMembers(() =>
   Tuple.make(LessThan, GreaterThan, LessThanOrEqual, GreaterThanOrEqual, Equals, OneOf, IsNull, Contains, And, Or, Not)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("ObjectFilter", {
+  $I.annotate("ObjectFilter", {
     description: "A predicate over the objects of one type: property tests combined with and, or and not."
   })
 )

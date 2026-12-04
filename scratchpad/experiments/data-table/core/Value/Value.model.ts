@@ -13,10 +13,9 @@ import * as Str from "effect/String"
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { CalendarDay, daysInMonth } from "@beep/schema/LocalDate"
 
-const $I = $ScratchpadId.create("experiments/data-table/core/Value/Value.model")
+import { $I } from "../../internal/identity.ts"
 
 // The wire documents that boolean, byte, short, integer, float and double "can also be encoded as
 // JSON strings" for backwards compatibility. Decoding accepts both; encoding always emits the JSON
@@ -27,11 +26,11 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Value/Value.model")
 const DecimalNumberText = S.String.check(
   S.isPattern(
     /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/,
-    $I.annote("DecimalNumberTextCheck", {
+    {
       title: "Decimal number text",
       description: "A base-10 number: optional sign, digits with an optional fraction, optional exponent.",
       message: "Expected a base-10 number such as 31, -2.5 or 1e3"
-    })
+    }
   )
 )
 
@@ -69,7 +68,7 @@ export const BooleanValue = S.Union([
     )
   )
 ]).pipe(
-  $I.annoteSchema("BooleanValue", {
+  $I.annotate("BooleanValue", {
     description: "Value of a boolean property: a JSON boolean, or the legacy true/false strings on decode."
   })
 )
@@ -101,11 +100,11 @@ export declare namespace BooleanValue {
 const ByteRange = S.Int.check(
   S.isBetween(
     { minimum: -128, maximum: 127 },
-    $I.annote("ByteRangeCheck", {
+    {
       title: "Signed 8-bit range",
       description: "An integer in the inclusive range -128 through 127.",
       message: "Expected a signed 8-bit integer between -128 and 127"
-    })
+    }
   )
 )
 
@@ -127,7 +126,7 @@ const ByteRange = S.Int.check(
  * @since 0.0.0
  */
 export const ByteValue = acceptingNumericString(ByteRange).pipe(
-  $I.annoteSchema("ByteValue", { description: "Value of a byte property: a signed 8-bit integer." })
+  $I.annotate("ByteValue", { description: "Value of a byte property: a signed 8-bit integer." })
 )
 
 /**
@@ -157,11 +156,11 @@ export declare namespace ByteValue {
 const ShortRange = S.Int.check(
   S.isBetween(
     { minimum: -32_768, maximum: 32_767 },
-    $I.annote("ShortRangeCheck", {
+    {
       title: "Signed 16-bit range",
       description: "An integer in the inclusive range -32768 through 32767.",
       message: "Expected a signed 16-bit integer between -32768 and 32767"
-    })
+    }
   )
 )
 
@@ -186,7 +185,7 @@ const ShortRange = S.Int.check(
  * @since 0.0.0
  */
 export const ShortValue = acceptingNumericString(ShortRange).pipe(
-  $I.annoteSchema("ShortValue", { description: "Value of a short property: a signed 16-bit integer." })
+  $I.annotate("ShortValue", { description: "Value of a short property: a signed 16-bit integer." })
 )
 
 /**
@@ -235,7 +234,7 @@ const IntegerRange = S.Int
  * @since 0.0.0
  */
 export const IntegerValue = acceptingNumericString(IntegerRange).pipe(
-  $I.annoteSchema("IntegerValue", { description: "Value of an integer property: a safe integer held as a number." })
+  $I.annotate("IntegerValue", { description: "Value of an integer property: a safe integer held as a number." })
 )
 
 /**
@@ -265,11 +264,11 @@ export declare namespace IntegerValue {
 const Int64FromString = S.BigIntFromString.check(
   S.isBetweenBigInt(
     { minimum: BigInt("-9223372036854775808"), maximum: BigInt("9223372036854775807") },
-    $I.annote("LongRangeCheck", {
+    {
       title: "Signed 64-bit range",
       description: "An integer in the inclusive signed 64-bit range.",
       message: "Expected a signed 64-bit integer"
-    })
+    }
   )
 )
 
@@ -295,7 +294,7 @@ export const LongValue = S.Union([
   Int64FromString,
   S.Int.pipe(S.decodeTo(Int64FromString, SchemaTransformation.numberFromString.flip()))
 ]).pipe(
-  $I.annoteSchema("LongValue", {
+  $I.annotate("LongValue", {
     description: "Value of a long property: a signed 64-bit integer that travels as a decimal string."
   })
 )
@@ -327,11 +326,11 @@ export declare namespace LongValue {
 const Float32Range = S.Finite.check(
   S.isBetween(
     { minimum: -3.4028234663852886e38, maximum: 3.4028234663852886e38 },
-    $I.annote("Float32RangeCheck", {
+    {
       title: "32-bit float range",
       description: "A finite number whose magnitude a 32-bit float can hold.",
       message: "Expected a finite number within the 32-bit float range"
-    })
+    }
   )
 )
 
@@ -358,7 +357,7 @@ const Float32Range = S.Finite.check(
  * @since 0.0.0
  */
 export const FloatValue = acceptingNumericString(Float32Range).pipe(
-  $I.annoteSchema("FloatValue", { description: "Value of a float property: a finite 32-bit floating point number." })
+  $I.annotate("FloatValue", { description: "Value of a float property: a finite 32-bit floating point number." })
 )
 
 /**
@@ -408,7 +407,7 @@ export declare namespace FloatValue {
  * @since 0.0.0
  */
 export const DoubleValue = acceptingNumericString(S.Finite).pipe(
-  $I.annoteSchema("DoubleValue", { description: "Value of a double property: a finite 64-bit floating point number." })
+  $I.annotate("DoubleValue", { description: "Value of a double property: a finite 64-bit floating point number." })
 )
 
 /**
@@ -458,11 +457,11 @@ const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
 const PlainDecimalText = S.String.check(
   S.isPattern(
     /^-?(?:\d+(?:\.\d*)?|\.\d+)$/,
-    $I.annote("PlainDecimalTextCheck", {
+    {
       title: "Plain decimal text",
       description: "A base-10 number written out in full: optional sign, digits, optional fraction, no exponent.",
       message: "Expected a plain decimal number such as 2.718281828"
-    })
+    }
   )
 )
 
@@ -471,11 +470,11 @@ const maximumDecimalScale = 4096
 const BoundedDecimal = S.BigDecimal.check(
   S.makeFilter(
     ({ scale }) => scale <= maximumDecimalScale && scale >= -maximumDecimalScale,
-    $I.annote("DecimalScaleBoundCheck", {
+    {
       title: "Bounded decimal scale",
       description: "A decimal whose scale is small enough to be written out in full.",
       message: "Expected a decimal whose scale is within 4096 digits"
-    })
+    }
   )
 )
 
@@ -528,7 +527,7 @@ export const DecimalValue = S.Union([
     )
   )
 ]).pipe(
-  $I.annoteSchema("DecimalValue", {
+  $I.annotate("DecimalValue", {
     description: "Value of a decimal property: an arbitrary-precision decimal that travels as a plain decimal string."
   })
 )
@@ -575,7 +574,7 @@ export declare namespace DecimalValue {
  * @since 0.0.0
  */
 export const StringValue = S.String.pipe(
-  $I.annoteSchema("StringValue", { description: "Value of a string property: any Unicode text, including empty." })
+  $I.annotate("StringValue", { description: "Value of a string property: any Unicode text, including empty." })
 )
 
 /**
@@ -613,7 +612,7 @@ export declare namespace StringValue {
  */
 export const Day = CalendarDay.pipe(
   S.brand("Day"),
-  $I.annoteSchema("Day", { description: "A day on the calendar, written year-month-day" })
+  $I.annotate("Day", { description: "A day on the calendar, written year-month-day" })
 )
 
 /**
@@ -661,7 +660,7 @@ export declare namespace Day {
  * @since 0.0.0
  */
 export const DateValue = Day.pipe(
-  $I.annoteSchema("DateValue", {
+  $I.annotate("DateValue", {
     description: "Value of a date property: a calendar day, written year-month-day on both sides."
   })
 )
@@ -727,24 +726,24 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
 export const TimestampValue = S.String.check(
   S.isPattern(
     /^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/,
-    $I.annote("IsoInstantCheck", {
+    {
       title: "ISO 8601 instant",
       description:
         "An ISO 8601 extended date-time with a time zone designator; years beyond 9999 use the signed six-digit form.",
       message: "Expected an ISO 8601 instant such as 2021-01-04T05:00:00Z"
-    })
+    }
   ),
   S.makeFilter(
     hasRealCalendarDay,
-    $I.annote("InstantCalendarDayCheck", {
+    {
       title: "Calendar day of an instant",
       description: "The date part names a day that exists in its month and year.",
       message: "Expected the date part of the instant to be a day that exists in its month"
-    })
+    }
   )
 ).pipe(
   S.decodeTo(S.DateTimeUtcFromString),
-  $I.annoteSchema("TimestampValue", {
+  $I.annotate("TimestampValue", {
     description: "Value of a timestamp property: an instant decoded from an ISO 8601 UTC string."
   })
 )
@@ -793,7 +792,7 @@ export declare namespace TimestampValue {
  * @since 0.0.0
  */
 export const ScalarValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
-  $I.annoteSchema("ScalarValue", {
+  $I.annotate("ScalarValue", {
     description: "A comparison operand as the wire carries it: a JSON string, a finite number or a boolean."
   })
 )

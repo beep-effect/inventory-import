@@ -1,8 +1,7 @@
 /** The type tags and subsets used by the table. */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $ScratchpadId.create("experiments/data-table/core/DataType/DataType.values")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Every `type` tag used by the table.
@@ -34,7 +33,7 @@ export const DataTypeKind = LiteralKit([
   "Array",
   "Struct"
 ]).pipe(
-  $I.annoteSchema("DataTypeKind", {
+  $I.annotate("DataTypeKind", {
     description: "Every type tag used by any ontology type descriptor, across all five type universes."
   })
 )
@@ -88,7 +87,7 @@ export const PropertyTypeKind = DataTypeKind.pick([
   "Array",
   "Struct"
 ]).pipe(
-  $I.annoteSchema("PropertyTypeKind", {
+  $I.annotate("PropertyTypeKind", {
     description: "Type tags a property of an object type may have."
   })
 )
@@ -138,7 +137,7 @@ export const ValueTypeKind = DataTypeKind.pick([
   "Array",
   "Struct"
 ]).pipe(
-  $I.annoteSchema("ValueTypeKind", {
+  $I.annotate("ValueTypeKind", {
     description: "Type tags a value type may be built from."
   })
 )
@@ -193,7 +192,7 @@ export declare namespace ValueTypeKind {
  * @since 0.0.0
  */
 export const NumericKind = DataTypeKind.pick(["Byte", "Short", "Integer", "Long", "Float", "Double", "Decimal"]).pipe(
-  $I.annoteSchema("NumericKind", {
+  $I.annotate("NumericKind", {
     description: "Type tags whose values are numbers for arithmetic, range comparison and numeric aggregation."
   })
 )
@@ -240,7 +239,7 @@ export declare namespace NumericKind {
  * @since 0.0.0
  */
 export const TemporalKind = DataTypeKind.pick(["Date", "Timestamp"]).pipe(
-  $I.annoteSchema("TemporalKind", {
+  $I.annotate("TemporalKind", {
     description: "Type tags whose values are points in time: a calendar date or an instant."
   })
 )
@@ -303,7 +302,7 @@ export const PrimaryKeyKind = DataTypeKind.pick([
   "Date",
   "Timestamp"
 ]).pipe(
-  $I.annoteSchema("PrimaryKeyKind", {
+  $I.annotate("PrimaryKeyKind", {
     description: "Type tags a primary key property may have."
   })
 )
@@ -372,7 +371,7 @@ export const SharedValueKind = DataTypeKind.pick([
   "Date",
   "Timestamp"
 ]).pipe(
-  $I.annoteSchema("SharedValueKind", {
+  $I.annotate("SharedValueKind", {
     description: "Type tags whose values every universe that has the tag reads with the same codec."
   })
 )

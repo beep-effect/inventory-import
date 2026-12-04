@@ -5,12 +5,9 @@
  */
 import * as S from "effect/Schema"
 
-import { $ScratchpadId } from "@beep/identity/packages"
-
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
-
-const $I = $ScratchpadId.create("experiments/data-table/table/UntypedField")
+import { $I } from "../internal/identity.ts"
 
 /**
  * Why the adapter could not give a field a data type. Each case says what it saw, and its line says what the person
@@ -65,7 +62,7 @@ export const UntypedReason = S.TaggedUnion({
   NotAField: {},
   /** The schema given is not a struct of named fields: give the row's struct schema. */
   NotARow: {}
-}).pipe($I.annoteSchema("UntypedReason", { description: "Why the adapter could not give a field a data type." }))
+}).pipe($I.annotate("UntypedReason", { description: "Why the adapter could not give a field a data type." }))
 
 /**
  * Runtime type of {@link UntypedReason}.
@@ -227,7 +224,7 @@ export class UntypedField extends S.Opaque<UntypedField, { readonly brand: uniqu
       S.annotateKey({ description: "The field's path from the row; an array element is []" })
     ),
     reason: UntypedReason.pipe(S.annotateKey({ description: "Why the field has no data type" }))
-  }).pipe($I.annoteSchema("UntypedField", { description: "A field the adapter could not give a data type." }))
+  }).pipe($I.annotate("UntypedField", { description: "A field the adapter could not give a data type." }))
 ) {}
 
 /**

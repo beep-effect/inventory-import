@@ -2,15 +2,16 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
+import type * as Identity from "@beep/identity/Identity"
+
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Cursor pagination: the request a caller sends and the page of results that comes back.
  *
  * @packageDocumentation
  * @since 0.0.0
  */
-import { $ScratchpadId } from "@beep/identity/packages"
-
-const $I = $ScratchpadId.create("experiments/data-table/core/Page/Page.model")
 
 // -----------------------------------------------------------------------------
 // Cursor and counters
@@ -41,7 +42,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Page/Page.model")
  */
 export const PageToken = S.NonEmptyString.pipe(
   S.brand("PageToken"),
-  $I.annoteSchema("PageToken", {
+  $I.annotate("PageToken", {
     description: "Opaque cursor naming where the next page starts, issued by the previous response."
   })
 )
@@ -96,14 +97,14 @@ export declare namespace PageToken {
 export const PageSize = S.Int.check(
   S.isGreaterThanOrEqualTo(
     1,
-    $I.annote("PageSizeCheck", {
+    {
       title: "Page Size",
       description: "A page size of at least one item.",
       message: "Expected a page size of at least one item"
-    })
+    }
   )
 ).pipe(
-  $I.annoteSchema("PageSize", {
+  $I.annotate("PageSize", {
     description: "Largest number of items a caller is willing to receive in one page."
   })
 )
@@ -173,14 +174,14 @@ export declare namespace PageSize {
 export const TotalCount = S.BigIntFromString.check(
   S.isGreaterThanOrEqualToBigInt(
     BigInt("0"),
-    $I.annote("TotalCountCheck", {
+    {
       title: "Total Count",
       description: "A count of items that is zero or more.",
       message: "Expected a total count of zero or more"
-    })
+    }
   )
 ).pipe(
-  $I.annoteSchema("TotalCount", {
+  $I.annotate("TotalCount", {
     description: "Number of items across every page of a listing, carried on the wire as a decimal string."
   })
 )
@@ -250,7 +251,7 @@ export class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique 
       S.annotateKey({ description: "Cursor from the previous response, absent on the first request." })
     )
   }).pipe(
-    $I.annoteSchema("PageRequest", {
+    $I.annotate("PageRequest", {
       description: "Paging arguments a caller sends with a list request."
     })
   )
@@ -279,9 +280,11 @@ export declare namespace PageRequest {
 // Response
 // -----------------------------------------------------------------------------
 
-const pageImpl = <const Identifier extends string, Item extends S.Constraint>(identifier: Identifier, item: Item) => {
-  const schemaIdentifier: string = identifier
-  return S.Struct({
+const pageImpl = <const Identifier extends string, Item extends S.Constraint>(
+  identifier: Identity.Name<Identifier>,
+  item: Item
+) =>
+  S.Struct({
     data: S.Array(item).annotateKey({ description: "Items of this page, in the order the endpoint returned them." }),
     nextPageToken: S.OptionFromOptionalKey(PageToken).pipe(
       S.withConstructorDefault(Effect.succeedNone),
@@ -292,11 +295,10 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(id
       S.annotateKey({ description: "Number of items across every page, when the endpoint reports it." })
     )
   }).pipe(
-    $I.annoteSchema(schemaIdentifier, {
+    $I.annotate(identifier, {
       description: "One page of a listing: its items, the cursor of the next page and the overall count."
     })
   )
-}
 
 /**
  * Builds the schema of one page of a listing whose items are decoded by `item`.
@@ -359,9 +361,11 @@ const pageImpl = <const Identifier extends string, Item extends S.Constraint>(id
 export const Page: {
   <Item extends S.Constraint>(
     item: Item
-  ): <const Identifier extends string>(identifier: Identifier) => ReturnType<typeof pageImpl<Identifier, Item>>
+  ): <const Identifier extends string>(
+    identifier: Identity.Name<Identifier>
+  ) => ReturnType<typeof pageImpl<Identifier, Item>>
   <const Identifier extends string, Item extends S.Constraint>(
-    identifier: Identifier,
+    identifier: Identity.Name<Identifier>,
     item: Item
   ): ReturnType<typeof pageImpl<Identifier, Item>>
 } = dual(2, pageImpl)

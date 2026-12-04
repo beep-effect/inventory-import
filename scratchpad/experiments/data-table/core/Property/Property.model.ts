@@ -4,9 +4,9 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 /** Table property definitions, types and selectors. */
-import { $ScratchpadId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import {
   BooleanType,
   ByteType,
@@ -25,8 +25,6 @@ import { PropertyApiName, StructFieldApiName, ValueTypeApiName } from "../Identi
 import { ValueFormat } from "../ValueFormat/ValueFormat.model.ts"
 import { RecursiveArraySizeHint } from "../internal/RecursionHint.ts"
 
-const $I = $ScratchpadId.create("experiments/data-table/core/Property/Property.model")
-
 const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.Encoded> => PropertyType)
 
 // -----------------------------------------------------------------------------
@@ -41,7 +39,7 @@ const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.E
  * @since 0.0.0
  */
 export const Presence = LiteralKit(["Required", "Optional", "Nullable"]).pipe(
-  $I.annoteSchema("Presence", {
+  $I.annotate("Presence", {
     description: "Whether a row always has the value, may lack the key, or may hold none."
   })
 )
@@ -90,7 +88,7 @@ export class ArrayType extends S.Opaque<ArrayType, { readonly brand: unique symb
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "Value type of every element, when the elements are a named domain value." })
     )
-  }).pipe($I.annoteSchema("ArrayType", { description: "Property type of a homogeneous list." }))
+  }).pipe($I.annotate("ArrayType", { description: "Property type of a homogeneous list." }))
 ) {}
 
 /**
@@ -130,7 +128,7 @@ export class StructFieldType extends S.Opaque<StructFieldType, { readonly brand:
     presence: requiredByDefault.pipe(
       S.annotateKey({ description: "Whether a value of the struct always has the field; Required unless said." })
     )
-  }).pipe($I.annoteSchema("StructFieldType", { description: "One named field of a struct property." }))
+  }).pipe($I.annotate("StructFieldType", { description: "One named field of a struct property." }))
 ) {}
 
 /**
@@ -169,16 +167,16 @@ export class StructType extends S.Opaque<StructType, { readonly brand: unique sy
         S.makeFilter(
           (fields: ReadonlyArray<StructFieldType>) =>
             A.length(A.dedupe(A.map(fields, (field) => field.apiName))) === A.length(fields),
-          $I.annote("UniqueStructFieldNamesCheck", {
+          {
             title: "Unique struct field names",
             description: "No two fields of a struct share an API name.",
             message: "Expected every struct field to have a distinct API name"
-          })
+          }
         )
       )
       .annotateKey({ description: "Fields of the struct, in declaration order." })
   }).pipe(
-    $I.annoteSchema("StructType", { description: "Property type of a record with named, individually typed fields." })
+    $I.annotate("StructType", { description: "Property type of a record with named, individually typed fields." })
   )
 ) {}
 
@@ -241,7 +239,7 @@ export const PropertyType = PropertyTypeKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("PropertyType", {
+  $I.annotate("PropertyType", {
     description: "Everything a property of an object type can hold: leaf types, arrays and structs."
   })
 )
@@ -354,7 +352,7 @@ export class PropertyDefinition extends S.Opaque<PropertyDefinition, { readonly 
       S.annotateKey({ description: "The values a literal union allows, in its order, when the property is one." })
     )
   }).pipe(
-    $I.annoteSchema("PropertyDefinition", {
+    $I.annotate("PropertyDefinition", {
       description: "A property as declared on an object type: its type plus everything that describes it."
     })
   )
@@ -396,7 +394,7 @@ export class PropertyByName extends S.Opaque<PropertyByName, { readonly brand: u
   S.Struct({
     type: S.tag("Property"),
     apiName: PropertyApiName.annotateKey({ description: "Name of the selected property." })
-  }).pipe($I.annoteSchema("PropertyByName", { description: "Selects a property by its API name." }))
+  }).pipe($I.annotate("PropertyByName", { description: "Selects a property by its API name." }))
 ) {}
 
 /**
@@ -429,7 +427,7 @@ export class StructFieldOfProperty extends S.Opaque<StructFieldOfProperty, { rea
     type: S.tag("StructField"),
     propertyApiName: PropertyApiName.annotateKey({ description: "Name of the struct property." }),
     structFieldApiName: StructFieldApiName.annotateKey({ description: "Name of the field within the struct." })
-  }).pipe($I.annoteSchema("StructFieldOfProperty", { description: "Selects one field of a struct property." }))
+  }).pipe($I.annotate("StructFieldOfProperty", { description: "Selects one field of a struct property." }))
 ) {}
 
 /**
@@ -460,7 +458,7 @@ export declare namespace StructFieldOfProperty {
  */
 export class TitleProperty extends S.Opaque<TitleProperty, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("TitleProperty") }).pipe(
-    $I.annoteSchema("TitleProperty", { description: "Selects whichever property is the object type's title." })
+    $I.annotate("TitleProperty", { description: "Selects whichever property is the object type's title." })
   )
 ) {}
 
@@ -490,7 +488,7 @@ export declare namespace TitleProperty {
  */
 export class PrimaryKeyProperty extends S.Opaque<PrimaryKeyProperty, { readonly brand: unique symbol }>()(
   S.Struct({ type: S.tag("PrimaryKeyProperty") }).pipe(
-    $I.annoteSchema("PrimaryKeyProperty", {
+    $I.annotate("PrimaryKeyProperty", {
       description: "Selects whichever property is the object type's primary key."
     })
   )
@@ -544,7 +542,7 @@ export const PropertySelector = PropertySelectorKind.mapMembers(() =>
   Tuple.make(PropertyByName, StructFieldOfProperty, TitleProperty, PrimaryKeyProperty)
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("PropertySelector", {
+  $I.annotate("PropertySelector", {
     description: "Addresses a property, a struct field, or a role (title, primary key) of an object type."
   })
 )

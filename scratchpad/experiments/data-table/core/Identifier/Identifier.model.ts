@@ -1,9 +1,8 @@
 import * as S from "effect/Schema"
 
-/** Names used by table metadata and property selectors. */
-import { $ScratchpadId } from "@beep/identity/packages"
+import { $I } from "../../internal/identity.ts"
 
-const $I = $ScratchpadId.create("experiments/data-table/core/Identifier/Identifier.model")
+/** Names used by table metadata and property selectors. */
 
 // -----------------------------------------------------------------------------
 // API names
@@ -28,7 +27,7 @@ const $I = $ScratchpadId.create("experiments/data-table/core/Identifier/Identifi
  */
 export const ObjectTypeApiName = S.NonEmptyString.pipe(
   S.brand("ObjectTypeApiName"),
-  $I.annoteSchema("ObjectTypeApiName", {
+  $I.annotate("ObjectTypeApiName", {
     description: "API name of an object type, unique within its ontology."
   })
 )
@@ -65,7 +64,7 @@ export declare namespace ObjectTypeApiName {
  */
 export const PropertyApiName = S.NonEmptyString.pipe(
   S.brand("PropertyApiName"),
-  $I.annoteSchema("PropertyApiName", {
+  $I.annotate("PropertyApiName", {
     description: "API name of a property, unique within the object or interface type that declares it."
   })
 )
@@ -102,7 +101,7 @@ export declare namespace PropertyApiName {
  */
 export const StructFieldApiName = S.NonEmptyString.pipe(
   S.brand("StructFieldApiName"),
-  $I.annoteSchema("StructFieldApiName", {
+  $I.annotate("StructFieldApiName", {
     description: "API name of one field inside a struct property."
   })
 )
@@ -139,7 +138,7 @@ export declare namespace StructFieldApiName {
  */
 export const ValueTypeApiName = S.NonEmptyString.pipe(
   S.brand("ValueTypeApiName"),
-  $I.annoteSchema("ValueTypeApiName", {
+  $I.annotate("ValueTypeApiName", {
     description: "API name of a value type, a reusable constrained base type that properties may reference."
   })
 )
