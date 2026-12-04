@@ -17,7 +17,7 @@
   "type": "module",
   "scripts": {
     "beep": "bun run packages/tooling/tool/cli/src/bin.main.ts --",
-    "build": "turbo run build",
+    "build": "bun packages/tooling/tool/cli/src/bin.main.ts check build --",
     "check": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier loop --",
     "check:changed": "bun packages/tooling/tool/cli/src/bin.main.ts check changed",
     "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier full --",
@@ -27,12 +27,12 @@
     "db:reset": "bun run --cwd apps/inventory db:reset",
     "dev": "bun run --cwd apps/inventory db:migrate && ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev packages/infra/src/InventoryLocal.stack.ts",
     "format": "oxfmt",
-    "lint": "turbo run lint @beep/repo-cli#cycles:check",
+    "lint": "bun packages/tooling/tool/cli/src/bin.main.ts check lint --",
     "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install",
     "purge": "bun packages/tooling/tool/cli/src/bin.main.ts purge",
     "start": "bun run --cwd apps/inventory preview",
-    "test": "turbo run test prove verify test:slow test:live",
+    "test": "bun packages/tooling/tool/cli/src/bin.main.ts check tests --",
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync"
   },
   "devDependencies": {
