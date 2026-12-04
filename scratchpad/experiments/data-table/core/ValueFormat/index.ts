@@ -19,3 +19,7 @@ export * from "./ValueFormat.values.ts"
  * @category policies
  */
 export * from "./ValueFormat.policy.ts"
+/**
+ * @category formatting
+ */
+export * from "./ValueFormat.behavior.ts"
