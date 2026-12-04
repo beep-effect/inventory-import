@@ -343,3 +343,16 @@ The earlier #1084 push was cancelled on its first attempt. GitHub's
 [package shard annotation](https://github.com/beep-effect/inventory-import/actions/runs/47406933319/job/145299877199)
 reports that it exceeded the 15-minute execution limit. This ends the twelve-push streak in first-parent order.
 The passing batched push at `4d47bf6d` starts the next streak at one.
+
+Three more first-attempt main push runs passed. The merge commits below follow `4d47bf6d` in first-parent
+order. GitHub removed each PR from the queue for reason `merged`. The two PRs removed at 19:53:37 UTC share
+one push CI run, so together they add one to the streak.
+
+| Pull request | Queue removal (UTC) | Merge commit | Passing merge-group CI | Passing ruleset receipt | Passing main CI |
+| --- | --- | --- | --- | --- | --- |
+| [#1091](https://github.com/beep-effect/inventory-import/pull/1091) | 19:48:47 | `d95012c33f4022966cf7c011980e26b3126e3b9a` | [47410811047](https://github.com/beep-effect/inventory-import/actions/runs/47410811047) | [5579711498](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579711498) | [47412168578](https://github.com/beep-effect/inventory-import/actions/runs/47412168578) |
+| [#1092](https://github.com/beep-effect/inventory-import/pull/1092) | 19:53:37 | `4254bf0664368ade97f8c1b514bb0df7b5691dec` | [47411395805](https://github.com/beep-effect/inventory-import/actions/runs/47411395805) | [5579779688](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579779688) | same push as #1093 |
+| [#1093](https://github.com/beep-effect/inventory-import/pull/1093) | 19:53:37 | `953b8ec263c69ad295e488a5436b0f3d1cbf97b4` | [47411492372](https://github.com/beep-effect/inventory-import/actions/runs/47411492372) | [5579793375](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5579793375) | [47412995598](https://github.com/beep-effect/inventory-import/actions/runs/47412995598) |
+| [#1095](https://github.com/beep-effect/inventory-import/pull/1095) | 20:08:02 | `3e50fcd05c02a49773f03c369eb966dd77239716` | [47413946649](https://github.com/beep-effect/inventory-import/actions/runs/47413946649) | [5580096622](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5580096622) | [47415447181](https://github.com/beep-effect/inventory-import/actions/runs/47415447181) |
+
+The streak now stands at four. The remote `reference` matched the latest passing push, `3e50fcd0`, at readback.
