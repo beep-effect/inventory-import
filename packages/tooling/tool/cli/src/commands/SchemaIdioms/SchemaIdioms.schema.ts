@@ -50,7 +50,7 @@ export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly bran
   }).pipe(
     $I.annoteSchema("SchemaIndexCodec", {
       description:
-        "A shipped schema value: its decoded and encoded type text, the first sentence of its JSDoc and its @category."
+        "A shipped schema value: its decoded and encoded type text, the first sentence of its JSDoc and its `@category`."
     })
   )
 ) {}
@@ -80,7 +80,7 @@ export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly bran
   }).pipe(
     $I.annoteSchema("SchemaIndexCheck", {
       description:
-        "A shipped check constructor: the input type its check accepts, the first sentence of its JSDoc and its @category."
+        "A shipped check constructor: the input type its check accepts, the first sentence of its JSDoc and its `@category`."
     })
   )
 ) {}

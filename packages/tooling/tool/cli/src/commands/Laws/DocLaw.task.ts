@@ -13,6 +13,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { CheckFailed } from "../../Cli.errors.ts"
@@ -24,9 +25,12 @@ import { emit, err, out } from "../../Report.schema.ts"
 import { checkRun } from "../Check/CheckRunner.task.ts"
 import type { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
+import { fixSource } from "../Docs/DocFix.rules.ts"
 import { linkResolver } from "../Docs/DocLinks.rules.ts"
 import { DocModel } from "../Docs/DocModel.schema.ts"
+import { leadFindings } from "./DocAnnotationLeads.check.ts"
 import { docBlocks } from "./DocBlocks.check.ts"
+import { categoryFindings, categoryRules } from "./DocCategories.check.ts"
 import type { DocPlace } from "./DocLaw.schema.ts"
 import { DocLinkTargets, DocPackageFindings } from "./DocLaw.schema.ts"
 import { docLayout } from "./DocLayout.check.ts"
@@ -35,7 +39,7 @@ import { docOverloads } from "./DocOverloads.check.ts"
 import { docTags } from "./DocTags.check.ts"
 import { ledgerAgainst, ledgerOnMain, ledgerShard, readLedger, writeLedger } from "./internal/ledger.ts"
 
-const checks = {
+const blockChecks = {
   "doc-blocks": docBlocks,
   "doc-layout": docLayout,
   "doc-links": docLinks,
@@ -44,10 +48,10 @@ const checks = {
 }
 
 /** The documentation laws that have package findings and a workspace ledger. */
-export const docLawNames: ReadonlyArray<DocLaw> = R.keys(checks)
+export const docLawNames: ReadonlyArray<DocLaw> = [...R.keys(blockChecks), "doc-categories", "doc-annotation-leads"]
 
 /** A documentation law that contributes to the workspace ledger gate. */
-export type DocLaw = keyof typeof checks
+export type DocLaw = keyof typeof blockChecks | "doc-categories" | "doc-annotation-leads"
 
 const modelWorkspaces = Effect.fn("DocLaw.modelWorkspaces")(function* (): Effect.fn.Return<
   ReadonlyArray<Workspace>,
@@ -87,6 +91,57 @@ const readArtifact = <Sch extends S.Constraint>(schema: Sch) =>
     }
     return yield* repo.json(schema)(path)
   })
+
+const categoryKey = (rule: (typeof categoryRules)[number]) => (file: string) => `${file}#@${rule}`
+
+const maintenancePlaces = Effect.fn("DocLaw.maintenancePlaces")(function* ({
+  law,
+  model
+}: {
+  readonly law: "doc-categories" | "doc-annotation-leads"
+  readonly model: DocModel.Encoded
+}): Effect.fn.Return<ReadonlyArray<DocPlace.Encoded>, RepoError, Repo> {
+  const repo = yield* Repo
+  const decoded = yield* S.decodeEffect(DocModel)(model).pipe(
+    Effect.mapError((cause) => RepoError.make({ path: ".data/docs/model.json", message: cause.message }))
+  )
+  if (law === "doc-annotation-leads") {
+    return A.flatMap(decoded.apis, (api) => {
+      const { file, range } = api.source
+      return A.map(leadFindings(api), ({ message }) => ({
+        file,
+        key: file,
+        offset: range[0],
+        message: `${api.apiFqn}: ${message}`
+      }))
+    })
+  }
+  const written = A.flatMap(decoded.apis, (api) => {
+    const { file, range } = api.source
+    return A.map(categoryFindings(api), ({ rule, message }) => ({
+      file,
+      key: categoryKey(rule)(file),
+      offset: range[0],
+      message: `${api.apiFqn}: ${message}`
+    }))
+  })
+  const documentedTwins = A.filter(decoded.apis, (api) => A.some(api.twins, (twin) => twin.hasBlock))
+  const hashes = R.fromEntries(A.map(decoded.modules, ({ file, hash }) => [file, hash] as const))
+  const twins = yield* Effect.forEach(
+    R.toEntries(A.groupBy(documentedTwins, (api) => api.source.file)),
+    Effect.fnUntraced(function* ([file, records]): Effect.fn.Return<ReadonlyArray<DocPlace.Encoded>, RepoError> {
+      const path = repo.join(repo.root, file)
+      const source = yield* repo.text(path)
+      const hash = yield* repo.sha256(new TextEncoder().encode(source))
+      if (hash !== hashes[file]) return yield* RepoError.make({ path, message: "Source changed since extraction" })
+      const plan = fixSource({ kind: "categories", file, source, records })
+      if (O.isSome(plan.problem)) return yield* RepoError.make({ path, message: plan.problem.value })
+      return A.map(plan.leftTwins, (place) => ({ ...place, file, key: categoryKey("twin-words")(file) }))
+    }),
+    { concurrency: 1 }
+  )
+  return [...written, ...A.flatten(twins)]
+})
 
 const placesOf = Effect.fn("DocLaw.places")(function* (input: {
   readonly law: DocLaw
@@ -132,7 +187,8 @@ const placesOf = Effect.fn("DocLaw.places")(function* (input: {
       apis: A.map(model.apis, (b) => linked(b)(b.namespacePath))
     })
   }
-  return checks[law](model)
+  if (law === "doc-categories" || law === "doc-annotation-leads") return yield* maintenancePlaces({ law, model })
+  return blockChecks[law](model)
 })
 
 const readModel = Effect.fn("DocLaw.readModel")(function* (
@@ -163,6 +219,47 @@ const cachedFindings = Effect.fn("DocLaw.cachedFindings")(function* (
   })
 })
 
+const shardsOf = (law: DocLaw) => (law === "doc-categories" ? A.map(categoryRules, (rule) => `${law}-${rule}`) : [law])
+
+const compareShard = Effect.fn("DocLaw.compareShard")(function* (input: {
+  readonly name: string
+  readonly findings: DocPackageFindings
+  readonly write: boolean
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const { name, findings, write } = input
+  const shard = ledgerShard(name)
+  const { files, places } = findings
+  const byKey = A.groupBy(places, (place) => place.key)
+  const counts = R.map(byKey, A.length)
+  if (write) {
+    yield* writeLedger({ shard, ledger: counts })
+    return [out(`${name}: wrote ${A.length(places)} places`)]
+  }
+  const read = yield* readLedger(shard)
+  if (Result.isFailure(read)) return [err(read.failure)]
+  const ledger = read.success
+  const keys = A.sort(A.dedupe([...R.keys(ledger), ...R.keys(counts)]), Order.String)
+  const changes = A.flatMap(keys, (key) => {
+    const held = ledger[key] ?? 0
+    const found = counts[key] ?? 0
+    return held === found
+      ? []
+      : [
+          err(
+            `${key}  ledger holds ${held}, found ${found}: ${found < held ? "lower the ledger" : "fix the new places"}`
+          ),
+          ...A.map(byKey[key] ?? [], (p) => err(`  ${p.offset}: ${p.message}`))
+        ]
+  })
+  const history = yield* ledgerAgainst({
+    path: shard,
+    now: ledger,
+    files,
+    ...(name === "doc-tags" ? { keySeparator: "#@" } : {})
+  })
+  return [...changes, ...A.map(history, err), out(`${name}: ${A.length(places)} places`)]
+})
+
 const findingsOf = (law: DocLaw) =>
   Effect.fn("DocLaw.check")(function* (options: {
     readonly local: boolean
@@ -170,8 +267,15 @@ const findingsOf = (law: DocLaw) =>
     readonly list: boolean
   }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
     const repo = yield* Repo
-    const shard = ledgerShard(law)
-    if (options.write && (options.local || (yield* ledgerOnMain(shard)))) {
+    const shards = shardsOf(law)
+    if (
+      options.write &&
+      (options.local ||
+        (yield* Effect.map(
+          Effect.findFirst(shards, (name) => ledgerOnMain(ledgerShard(name))),
+          O.isSome
+        )))
+    ) {
       return [err(`${law}: the initial ledger can only be written for the whole workspace before main holds it`)]
     }
     const findings = options.local ? yield* readModel(law) : yield* cachedFindings(law)
@@ -185,38 +289,31 @@ const findingsOf = (law: DocLaw) =>
       yield* repo.write(path, `${json}\n`)
       return [...lines, out(`${law}: extracted ${A.length(places)} places`)]
     }
-    const byKey = A.groupBy(places, (place) => place.key)
-    const counts = R.map(byKey, A.length)
-    if (options.write) {
-      yield* writeLedger({ shard, ledger: counts })
-      return [...lines, out(`${law}: wrote ${A.length(places)} places`)]
-    }
-    const read = yield* readLedger(shard)
-    if (Result.isFailure(read)) return [err(read.failure)]
-    const ledger = read.success
-    const keys = A.sort(A.dedupe([...R.keys(ledger), ...R.keys(counts)]), Order.String)
-    const changes = A.flatMap(keys, (key) => {
-      const held = ledger[key] ?? 0
-      const found = counts[key] ?? 0
-      return held === found
-        ? []
-        : [
-            err(
-              `${key}  ledger holds ${held}, found ${found}: ${found < held ? "lower the ledger" : "fix the new places"}`
-            ),
-            ...A.map(byKey[key] ?? [], (p) => err(`  ${p.offset}: ${p.message}`))
-          ]
-    })
-    const history = yield* ledgerAgainst({
-      path: shard,
-      now: ledger,
-      files,
-      ...(law === "doc-tags" ? { keySeparator: "#@" } : {})
-    })
-    return [...lines, ...changes, ...A.map(history, err), out(`${law}: ${A.length(places)} places`)]
+    const compared = yield* Effect.forEach(
+      shards,
+      (name) => {
+        const forShard =
+          law === "doc-categories"
+            ? DocPackageFindings.make({
+                files,
+                places: A.map(
+                  A.filter(places, (place) => Str.endsWith(`#@${Str.slice(law.length + 1)(name)}`)(place.key)),
+                  (place) => ({ ...place, key: place.file })
+                )
+              })
+            : findings
+        return compareShard({ name, findings: forShard, write: options.write })
+      },
+      { concurrency: 1 }
+    )
+    return [...lines, ...A.flatten(compared)]
   })
 
-/** Checks the ledger for each selected law from the package findings restored by Turbo. */
+/**
+ * Checks the ledger for each selected law from the package findings restored by Turbo.
+ *
+ * @category programs
+ */
 export const documentationLedgers = Effect.fn("DocLaw.workspace")(function* (flags: {
   readonly law: O.Option<DocLaw>
   readonly write: boolean

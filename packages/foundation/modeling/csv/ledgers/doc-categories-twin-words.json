@@ -1,0 +1,9 @@
+{
+  "packages/foundation/modeling/csv/src/CsvDiagnostic.schema.ts": 22,
+  "packages/foundation/modeling/csv/src/CsvError.errors.ts": 1,
+  "packages/foundation/modeling/csv/src/CsvOptions.schema.ts": 30,
+  "packages/foundation/modeling/csv/src/CsvPosition.schema.ts": 7,
+  "packages/foundation/modeling/csv/src/CsvRead.schema.ts": 21,
+  "packages/foundation/modeling/csv/src/CsvTable.schema.ts": 7,
+  "packages/foundation/modeling/csv/src/internal/machine.ts": 8
+}
