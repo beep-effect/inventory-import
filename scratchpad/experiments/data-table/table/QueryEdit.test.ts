@@ -50,6 +50,7 @@ import {
   setJoin,
   setOrderBy,
   setRange,
+  setRangeOf,
   updateSortKey,
   withConditions,
   setSearch,
@@ -451,6 +452,17 @@ describe("the slider and the calendar", () => {
     const moved = setRange(ranged, qty, O.some([20, 30] as const))
     expect(conditionsOf(moved)[1]).toEqual(toFilter(two("quantityOnHand", "Between", 20, 30)))
     expect(conditionsOf(setRange(moved, qty, O.none()))).toEqual([toFilter(several("category", "IsAnyOf", ["Supplies"]))])
+  })
+
+  // On a whole-number column the boxes can give 21.5: the range already set stays, and only Clear removes it.
+  it("keeps the range set when an end the slider gives is not one of the column's values; Clear removes it", () => {
+    const ranged = setRange(TableQuery.empty, qty, O.some([0, 1000] as const))
+    const quantity = column("quantityOnHand")
+    expect(setRangeOf(ranged, quantity, O.some([21.5, 1000] as const))).toEqual(Result.fail("Integer"))
+    expect(setRangeOf(ranged, quantity, O.some([20, 30] as const))).toEqual(
+      Result.succeed(setRange(ranged, qty, O.some([20, 30] as const)))
+    )
+    expect(setRangeOf(ranged, quantity, O.none())).toEqual(Result.succeed(setRange(ranged, qty, O.none())))
   })
 
   it("writes one day as 'is', a first and last day as 'is between', the same day twice as one day", () => {

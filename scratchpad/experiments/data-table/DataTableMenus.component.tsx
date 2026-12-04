@@ -46,7 +46,7 @@ import {
   setDays,
   setWithin,
   setOrderBy,
-  setRange,
+  setRangeOf,
   withinChosen
 } from "./table/QueryEdit.rules.ts"
 import { RelativeRange } from "./table/RelativeRange.ts"
@@ -243,19 +243,11 @@ const RangeSlider = (props: { readonly table: MenuBinding; readonly column: Menu
       unit={O.none()}
       bounds={bounds}
       value={O.map(rangeChosen(query, property), ([from, to]) => [Number(from), Number(to)] as const)}
+      // An end that is not one of the column's values keeps the range set (the box is marked); only Clear removes it.
       onChange={(range) =>
-        setQuery(
-          setRange(
-            query,
-            property,
-            O.flatMap(range, ([from, to]) =>
-              O.flatMap(operand(props.column, from), (start) =>
-                O.map(operand(props.column, to), (end) => [start, end] as const)
-              )
-            )
-          )
-        )
+        Result.match(setRangeOf(query, props.column, range), { onFailure: () => undefined, onSuccess: setQuery })
       }
+      readable={(value) => Result.isSuccess(operandOf(props.column, String(value)))}
     />
   )
 }

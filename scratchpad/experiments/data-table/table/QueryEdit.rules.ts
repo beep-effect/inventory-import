@@ -530,6 +530,42 @@ export const setRange: {
     )
 )
 
+/**
+ * Sets the range the slider's boxes give on a column, each end read as the column's value: an end it cannot read (21.5
+ * on a whole number) fails with the type it was read as, and the query keeps the range it had (the box is marked);
+ * none, which only Clear or the whole span gives, removes it.
+ *
+ * @category rules
+ */
+export const setRangeOf: {
+  (
+    column: { readonly property: PropertyDescription },
+    range: O.Option<readonly [number, number]>
+  ): (query: TableQuery) => Result.Result<TableQuery, PropertyTypeKind>
+  (
+    query: TableQuery,
+    column: { readonly property: PropertyDescription },
+    range: O.Option<readonly [number, number]>
+  ): Result.Result<TableQuery, PropertyTypeKind>
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    column: { readonly property: PropertyDescription },
+    range: O.Option<readonly [number, number]>
+  ): Result.Result<TableQuery, PropertyTypeKind> => {
+    const property = PropertyApiName.make(column.property.name)
+    return O.match(range, {
+      onNone: () => Result.succeed(setRange(query, property, O.none())),
+      onSome: ([from, to]) =>
+        Result.map(
+          Result.all([operandOf(column, String(from)), operandOf(column, String(to))]),
+          ([start, end]) => setRange(query, property, O.some([start, end] as const))
+        )
+    })
+  }
+)
+
 const dayOperators: ReadonlyArray<ConditionOperator> = ["Is", "Between"]
 
 /**
