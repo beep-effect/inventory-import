@@ -69,6 +69,16 @@ export const formatMoney = (value: BigDecimal.BigDecimal): string => throughDigi
 export const formatWhole = (value: number | bigint): string => plain.format(value)
 
 /**
+ * A calculation's count (Count, Filled, Distinct) as the totals row and a group's subtotal say it: "1,204".
+ *
+ * @category formatting
+ */
+// PROVISIONAL PT5 (asked of Benjamin: how a count under a column of money or units reads): a count is how many rows,
+// never a value of the column, so it is drawn as a plain whole number with thousands separators, never in the
+// column's format: 155, not $155.00 nor 155 EA.
+export const formatCount = (count: number): string => formatWhole(count)
+
+/**
  * The fewest digits that read back as the same single-precision number: 1.100000023841858 held in a float is the 1.1
  * that was typed. A number that is not a float's own keeps its digits.
  *

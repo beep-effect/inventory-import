@@ -41,6 +41,7 @@ import {
 } from "@inventory/ui/components/sortable"
 
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
+import { groupIconAlone } from "./GroupMenu.rules.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 
@@ -76,7 +77,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   const labelId = React.useId()
   const descriptionId = React.useId()
   const [open, setOpen] = useAtom(menuOpen(id))
-  const grouped = A.isReadonlyArrayNonEmpty(props.keys)
+  const grouped = !groupIconAlone(props.keys)
 
   // Worked out in each draw: the columns not grouping the rows yet, as the sort menu offers its own.
   const columns = A.filter(props.columns, (column) => !A.contains(props.keys, column.id))
@@ -141,9 +142,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
             </Button>
           </PopoverTrigger>
         ) : (
-          // PROVISIONAL PC1: until the rows are grouped, Group is its icon alone, named to a screen reader and on
-          // hover, so today's toolbar keeps its one line and nothing below it moves (build 2's bar); grouped, it
-          // widens to its name and count. Where Group belongs when the row is full is Benjamin's to say.
+          // Its icon alone while nothing is grouped (PC1, `groupIconAlone`).
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>

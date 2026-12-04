@@ -230,7 +230,8 @@ export const choiceOf: {
 
 // A group of a column keyed on its value and its unit (PG1) names its unit after the value when the chosen rule reads
 // none of its own (Number, Thousands), so the headings of 0 BX and 0 EA never read the same; a rule that reads the
-// sibling already says it.
+// sibling already says it. This rests on PROVISIONAL PG1 (`sameInItsUnit` in `Calculate.rules.ts`): were 10 EA and
+// 10 BX one value, the groups would not be keyed on the unit and this naming would go with it.
 const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
   O.match(unit, {
     onNone: () => drawn,

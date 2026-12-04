@@ -39,10 +39,10 @@ import { Button } from "@inventory/ui/components/button"
 import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
-import { HeadingMode } from "./DerivedTable.binding.ts"
+import { HeadingMode, headingHasMenu } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
 import * as Cell from "./primitives/Cell.component.tsx"
-import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
+import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
 import {
   DataTable,
   DataTableCell,
@@ -62,6 +62,8 @@ import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.t
 import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
 import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
+import { groupIconAlone } from "./primitives/GroupMenu.rules.ts"
+import { groupWords } from "./primitives/GroupWords.data.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
@@ -254,14 +256,14 @@ const drawnContent = (drawn: Drawn): React.ReactNode =>
     Refused: ({ reason, text }) => <Cell.Refused reason={reason} text={text} />
   })
 
-// What a calculation gave, as its cell reads it: a count in plain figures ("133 of 155" for Filled), a value in the
+// What a calculation gave, as its cell reads it: a count in plain figures (PT5, `formatCount`: "133 of 155" for Filled), a value in the
 // column's format (the chosen one, else its own), or why there is no number, muted.
 const totalContent = <Row,>(column: ResolvedColumn<Row>, result: TotalValue): React.ReactNode =>
   TotalValue.match(result, {
     Counted: ({ count, of }) =>
       O.match(of, {
-        onNone: () => formatWhole(count),
-        onSome: (rows) => `${formatWhole(count)} ${totalsWords.of} ${formatWhole(rows)}`
+        onNone: () => formatCount(count),
+        onSome: (rows) => `${formatCount(count)} ${totalsWords.of} ${formatCount(rows)}`
       }),
     Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit)),
     NotSet: () => <span className="text-muted-foreground">{totalsWords.notSet}</span>,
@@ -453,7 +455,7 @@ const DerivedTable = <Row,>(props: {
     )
     return (
       <DataTableHead key={name} column={place(slot)} sort={ariaSort}>
-        {HeadingMode.is.Label(kind) ? (
+        {!headingHasMenu(kind) ? (
           column.label
         ) : (
           <DataTableColumnHeader
@@ -553,10 +555,14 @@ const DerivedTable = <Row,>(props: {
         {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
         <React.Suspense
           fallback={
-            // Its icon alone, as the menu draws it while nothing is grouped (PC1).
-            <Button variant="outline" size="icon" disabled aria-label="Group">
-              <ListTree className="text-muted-foreground" />
-            </Button>
+            // Drawn as the menu draws it: its icon alone while nothing is grouped (PC1, `groupIconAlone`).
+            groupIconAlone(view.groupBy) ? (
+              <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
+                <ListTree className="text-muted-foreground" />
+              </Button>
+            ) : (
+              <StandIn icon={<ListTree className="text-muted-foreground" />} label={groupWords.group} />
+            )
           }
         >
           <LazyGroupMenu columns={binding.columns} view={binding.view} />

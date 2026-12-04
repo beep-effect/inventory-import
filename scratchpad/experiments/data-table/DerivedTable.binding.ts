@@ -44,6 +44,16 @@ export const HeadingMode = LiteralKit(["Menu", "MenuEnd", "Label"]).pipe(
 export type HeadingMode = typeof HeadingMode.Type
 
 /**
+ * Whether a heading opens today's heading menu (sort, hide, Format and Group by), or is its label alone.
+ *
+ * @category rules
+ */
+// PROVISIONAL PH1 (asked of Benjamin: should a column today's table does not sort from its heading still offer Format
+// and Group by there): a `Label` heading stays a plain label, as today's, so it offers no Format and no Group by
+// either; a column of them that groups is still grouped from the toolbar's Group menu.
+export const headingHasMenu = (kind: HeadingMode): boolean => !HeadingMode.is.Label(kind)
+
+/**
  * What the menus read of a column: never its cells.
  *
  * @category models
