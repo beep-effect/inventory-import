@@ -633,17 +633,24 @@ describe("the merge gate, when a check of the pull request has not reported", ()
 })
 
 describe("the gate's sentence when main moved since the run", () => {
-  const input = (landing: MainLanding, run: PrRun) =>
-    MergeInput.make({ number: 452, head: HEAD, run, main: greenMain, mainNow: MAIN_B, landing })
+  const input = (given: { readonly landing: MainLanding; readonly run: PrRun }) =>
+    MergeInput.make({
+      number: 452,
+      head: HEAD,
+      run: given.run,
+      main: greenMain,
+      mainNow: MAIN_B,
+      landing: given.landing
+    })
 
   it("with a merge queue: the run passed on main as it was, main is at X now, and the queue checks the merge", () => {
-    const verdict = mergeVerdict(input("Queue", passedOn(MAIN_A)))
+    const verdict = mergeVerdict(input({ landing: "Queue", run: passedOn(MAIN_A) }))
     expect(MergeVerdict.guards.Queue(verdict)).toBe(true)
     expect(verdict.sentence).toBe(
       "#452's run 2 passed on main as it was (aaaaaaaa); main is at bbbbbbbb now, and the merge queue checks dddddddd merged with it before it lands."
     )
     const unnamed = mergeVerdict(
-      input("Queue", PrRun.cases.Found.make({ runId: 2, jobs: required, testedMain: O.none() }))
+      input({ landing: "Queue", run: PrRun.cases.Found.make({ runId: 2, jobs: required, testedMain: O.none() }) })
     )
     expect(unnamed.sentence).toBe(
       "#452's run 2 passed, but it does not name the main it tested: the merge queue checks dddddddd merged with main (bbbbbbbb) before it lands."
@@ -651,7 +658,7 @@ describe("the gate's sentence when main moved since the run", () => {
   })
 
   it("with no merge queue: the check here, as before", () => {
-    const verdict = mergeVerdict(input("Direct", passedOn(MAIN_A)))
+    const verdict = mergeVerdict(input({ landing: "Direct", run: passedOn(MAIN_A) }))
     expect(MergeVerdict.guards.Recheck(verdict)).toBe(true)
     expect(verdict.sentence).toBe(
       "#452's run 2 passed on main as it was (aaaaaaaa); main is at bbbbbbbb now: checking dddddddd merged with it here first."
@@ -659,8 +666,8 @@ describe("the gate's sentence when main moved since the run", () => {
   })
 
   it("on the main there is now, merges whichever way main takes a merge", () => {
-    expect(MergeVerdict.guards.Merge(mergeVerdict(input("Queue", passedOn(MAIN_B))))).toBe(true)
-    expect(MergeVerdict.guards.Merge(mergeVerdict(input("Direct", passedOn(MAIN_B))))).toBe(true)
+    expect(MergeVerdict.guards.Merge(mergeVerdict(input({ landing: "Queue", run: passedOn(MAIN_B) })))).toBe(true)
+    expect(MergeVerdict.guards.Merge(mergeVerdict(input({ landing: "Direct", run: passedOn(MAIN_B) })))).toBe(true)
   })
 })
 

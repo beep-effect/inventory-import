@@ -301,7 +301,7 @@ class Queue extends S.Opaque<Queue, { readonly brand: unique symbol }>()(
     to: commit("The current `main`, which the merge queue merges the head with"),
     sentence
   }).pipe(
-    $I.annotate("QueueVerdict", {
+    $I.annotate("Queue", {
       description: "Submit to the merge queue, which checks the merge with the current main"
     })
   )
@@ -457,14 +457,14 @@ const SubmissionKind = LiteralKit(["Merged", "Queued", "ChecksPending"])
 /** GitHub merged the pull request: the merge commit it reports. */
 class Merged extends S.Opaque<Merged, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Merged"), commit: commit("The merge commit GitHub reports") }).pipe(
-    $I.annotate("SubmissionMerged", { description: "GitHub merged the pull request" })
+    $I.annotate("Merged", { description: "GitHub merged the pull request" })
   )
 ) {}
 
 /** GitHub took the merge request and still shows the pull request open: it is in the merge queue. */
 class Queued extends S.Opaque<Queued, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Queued") }).pipe(
-    $I.annotate("SubmissionQueued", {
+    $I.annotate("Queued", {
       description: "GitHub took the merge request and still shows the pull request open"
     })
   )
@@ -480,7 +480,7 @@ class ChecksPending extends S.Opaque<ChecksPending, { readonly brand: unique sym
     kind: S.tag("ChecksPending"),
     said: S.String.pipe(S.annotateKey({ description: "What gh said, on one line" }))
   }).pipe(
-    $I.annotate("SubmissionChecksPending", {
+    $I.annotate("ChecksPending", {
       description: "Not taken yet: the pull request is not ready for the merge queue"
     })
   )
