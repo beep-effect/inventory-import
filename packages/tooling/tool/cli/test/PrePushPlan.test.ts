@@ -37,7 +37,16 @@ import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.t
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
 import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
-import { Ceilings, HostRun, PushHost } from "../src/commands/Check/HostBudget.schema.ts"
+import {
+  Ceilings,
+  HostBudgetFile,
+  HostReadings,
+  HostRun,
+  PushHost,
+  ceilingsEnv,
+  runWidths,
+  widthText
+} from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { draftVerdict } from "../src/commands/Ci/PrePush.task.ts"
@@ -689,4 +698,69 @@ describe("the draft path", () => {
       refused
     )
   })
+})
+
+describe("the push's widths on this host's budget", () => {
+  /** The workstation's budget file (turbo 4, vitest 4) on its 48 CPUs, with a step's ceilings as the step reads them. */
+  const hostWith = (step: PrePushStep) => {
+    const env = O.match(O.fromNullishOr(step.ceilings), { onNone: () => ({}), onSome: ceilingsEnv })
+    return HostReadings.make({
+      turboVariable: O.none(),
+      vitestVariable: O.none(),
+      file: O.some(
+        HostBudgetFile.make({
+          schema: "fleet-host-budget/v1",
+          budget: { turbo_concurrency: 4, vitest_max_workers: 4 }
+        })
+      ),
+      cpus: 48,
+      memoryBytes: 128 * 1024 ** 3,
+      turboCeiling: R.get(env, "BEEP_TURBO_CEILING"),
+      vitestCeiling: R.get(env, "BEEP_VITEST_CEILING")
+    })
+  }
+  /** A step's two widths, beside `runs - 1` other check runs; check laws' root shard splits its part in two lanes. */
+  const widthsOf = (step: PrePushStep, runs: number): string => {
+    const widths = runWidths({
+      args: [],
+      host: hostWith(step),
+      run: HostRun.make({ runs, file: O.none() }),
+      lanes: step.name === "CI root laws" ? 2 : 1
+    })
+    return `${widthText(widths.turbo)}x${widthText(widths.vitest)}`
+  }
+
+  it.effect(
+    "never go above the budget file or the step's ceilings, alone or beside one other run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const plan = yield* planWith(false)
+      const table = A.map(plan, (step) =>
+        step.ceilings === undefined && !A.contains(step.args, "turbo")
+          ? [step.name, "no turbo", "no turbo"]
+          : [step.name, widthsOf(step, 1), widthsOf(step, 2)]
+      )
+      expect(table).toEqual([
+        ["CI documentation laws", "2x1", "2x1"],
+        // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
+        ["CI root laws", "3x1", "2x1"],
+        ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
+        ["CI packages (other workspaces)", "2x1", "2x1"],
+        ["CI catalog web", "2x1", "2x1"],
+        ["CI slow tests (1/2)", "2x2", "2x2"],
+        ["CI slow tests (2/2)", "2x2", "2x2"],
+        ["CI data grid", "no turbo", "no turbo"],
+        ["CI two reviewers", "no turbo", "no turbo"],
+        // Vitest's own default reached these before: no VITEST_MAX_WORKERS was given them.
+        ["CI model proofs", "2x4", "2x2"],
+        ["CI model search", "2x4", "2x2"],
+        ["CI model fold", "2x4", "2x2"],
+        ["CI model mutants", "2x4", "2x2"],
+        ["CI vocabulary reasoner", "4x4", "3x2"],
+        ["Fallow audit", "no turbo", "no turbo"],
+        ["Fallow security candidates (advisory findings)", "no turbo", "no turbo"],
+        ["Preview production bundle", "2x4", "2x2"],
+        ["Preview Wrangler bundle dry run", "no turbo", "no turbo"]
+      ])
+    })
+  )
 })
