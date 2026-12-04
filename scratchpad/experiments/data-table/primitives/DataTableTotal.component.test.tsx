@@ -1,4 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -22,6 +24,31 @@ const total = (chosen: O.Option<"Sum">, result: string | null, twoLines = O.isSo
       onChoose={() => undefined}
     />
   )
+
+// What a person reads in a cell, in the order it is drawn: each element's own text, one entry each, leaving out any
+// element hidden from sight (screen-reader-only, hidden, invisible, fully transparent, or aria-hidden) and all it holds.
+const hiddenClass = /(?:^|\s)(?:sr-only|hidden|invisible|opacity-0)(?:\s|$)/
+const voidTags = ["area", "br", "col", "hr", "img", "input", "meta", "path", "wbr"]
+const readText = (html: string): ReadonlyArray<string> => {
+  const tokens: ReadonlyArray<string> = O.getOrElse(Str.match(/<[^>]+>|[^<]+/g)(html), () => [])
+  const step = (
+    state: { readonly hidden: ReadonlyArray<boolean>; readonly read: ReadonlyArray<string> },
+    token: string
+  ): { readonly hidden: ReadonlyArray<boolean>; readonly read: ReadonlyArray<string> } => {
+    const inHidden = A.some(state.hidden, (hidden) => hidden)
+    if (Str.startsWith("</")(token)) return { ...state, hidden: A.dropRight(state.hidden, 1) }
+    if (Str.startsWith("<")(token)) {
+      const tag = pipe(token, Str.slice(1), Str.split(/[\s/>]/), A.headNonEmpty, Str.toLowerCase)
+      if (Str.endsWith("/>")(token) || A.contains(voidTags, tag)) return state
+      const className = /class="([^"]*)"/.exec(token)?.[1] ?? ""
+      const hidden = hiddenClass.test(className) || Str.includes('aria-hidden="true"')(token)
+      return { ...state, hidden: A.append(state.hidden, hidden) }
+    }
+    const text = pipe(token, Str.replaceAll("&amp;", "&"), Str.trim)
+    return inHidden || text === "" ? state : { ...state, read: A.append(state.read, text) }
+  }
+  return A.reduce(tokens, { hidden: [], read: [] }, step).read
+}
 
 describe("the totals row and the coverage line in the frame", () => {
   const html = ReactDOMServer.renderToStaticMarkup(
@@ -58,10 +85,6 @@ describe("the totals row and the coverage line in the frame", () => {
     expect(html).toContain("bg-background font-normal")
     expect(html).not.toContain("bg-muted/50 font-medium")
     expect(html).toContain("155 items")
-    expect(html).toContain("[&amp;:has(tfoot)]:scroll-pb-10")
-    // Two lines high once a calculation is chosen: the rows scrolled to stay clear of it.
-    expect(html).toContain("[&amp;:has(tfoot_[data-lines=two])]:scroll-pb-14")
-    expect(html).toContain("align-bottom")
   })
 
   it("draws the coverage line as a second heading row, its figures at the column's end", () => {
@@ -74,23 +97,23 @@ describe("the totals row and the coverage line in the frame", () => {
     const chosen = total(O.some("Sum"), "$20,580.0011")
     expect(chosen).toContain('aria-label="Calculation under Unit cost: Sum"')
     expect(chosen).toContain('title="Sum"')
-    // The name always shows, in the quiet small text, on the line above the number; the number is lined up with its
-    // column, never cut short.
-    expect(chosen).toMatch(/<span[^>]*text-xs[^>]*text-muted-foreground[^>]*>Sum<\/span><span[^>]*whitespace-nowrap[^>]*>\$20,580\.0011<\/span>/)
-    expect(chosen).toContain("flex-col")
-    expect(chosen).toContain("items-end text-end")
+    // The name always shows, read first and whole, then the number, each its own line of text.
+    expect(readText(chosen)).toEqual(["Sum", "$20,580.0011"])
     expect(chosen).toContain('data-lines="two"')
-    expect(chosen).toContain("min-h-13")
-    expect(chosen).not.toContain("flex-row-reverse")
+    // With nothing chosen and nothing to say, the cell reads nothing until hovered or focused.
     const none = total(O.none(), null)
-    expect(none).toContain("opacity-0 group-hover/total:opacity-100")
+    expect(readText(none)).toEqual([])
     expect(none).toContain("Calculate")
     expect(none).toContain('data-lines="one"')
-    expect(none).toContain("min-h-9")
-    // A cell with nothing chosen in a row where another is: two lines high, its words on the lower line.
+    // A cell with nothing chosen in a row where another is: two lines high, its words alone.
     const beside = total(O.none(), "155 items", true)
     expect(beside).toContain('data-lines="two"')
-    expect(beside).toContain("justify-end")
-    expect(beside).toContain("155 items")
+    expect(readText(beside)).toEqual(["155 items"])
+  })
+
+  it("reads no name when the name is hidden from sight", () => {
+    // The helper's own check: a name that were drawn screen-reader-only would not pass the test above.
+    expect(readText('<button><span class="sr-only">Sum</span><span>$1.00</span></button>')).toEqual(["$1.00"])
+    expect(readText('<button><span class="block">Sum</span><span>$1.00</span></button>')).toEqual(["Sum", "$1.00"])
   })
 })

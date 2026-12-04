@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -11,6 +12,7 @@ import { PropertyApiName, StructFieldApiName } from "../core/Identifier/Identifi
 import { StructFieldOfProperty } from "../core/Property/Property.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.tsx"
+import { everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
 import {
   Condition,
@@ -21,7 +23,7 @@ import {
   TwoValueOperator
 } from "./Condition.ts"
 import { FacetChoice } from "./Facet.ts"
-import { instantFilterOfDays } from "./DayOnInstant.rules.ts"
+import { queryOfRows, rowFrom } from "./FilterMenu.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import {
   DraftProblem,
@@ -496,20 +498,42 @@ describe("the slider and the calendar", () => {
     expect(O.isNone(setDays(range, day, O.none()).where)).toBe(true)
   })
 
-  // A column of instants: the calendar's days are written as the row path writes them, and read back as days.
-  it("writes days picked on a column of instants as the filter menu does, and reads them back as days", () => {
-    const at = name("createdAt")
-    const oneDay = setInstantDays(TableQuery.empty, at, O.some({ from: "2024-01-03", to: O.none() }))
-    expect(conditionsOf(oneDay)).toEqual([O.getOrThrow(instantFilterOfDays(at, "Is", ["2024-01-03"]))])
-    expect(instantDaysChosen(oneDay, at)).toEqual(O.some({ from: "2024-01-03", to: O.none() }))
-    const range = setInstantDays(oneDay, at, O.some({ from: "2024-01-03", to: O.some("2024-02-01") }))
-    expect(conditionsOf(range)).toEqual([
-      O.getOrThrow(instantFilterOfDays(at, "Between", ["2024-01-03", "2024-02-01"]))
-    ])
-    expect(instantDaysChosen(range, at)).toEqual(O.some({ from: "2024-01-03", to: O.some("2024-02-01") }))
-    expect(conditionsOf(setInstantDays(range, at, O.some({ from: "2024-01-03", to: O.some("2024-01-03") })))).toEqual([
-      O.getOrThrow(instantFilterOfDays(at, "Is", ["2024-01-03"]))
-    ])
+  // A column of instants: the calendar's days are written as the filter menu's row writes them (`rowFrom`, then
+  // `queryOfRows`), built apart here, and keep the same rows; they read back as days.
+  it("writes days picked on a column of instants as the filter menu's row does, keeping the same rows, and reads them back", () => {
+    const everyType = Result.getOrThrow(everyTypeTable)
+    const everyRows = Result.getOrThrow(everyTypeRows)
+    const instant = O.getOrThrow(A.findFirst(everyType.columns, (found) => found.property.name === "instant"))
+    const at = name("instant")
+    const kept = (asked: TableQuery) =>
+      Result.map(interpret(asked, everyRows, everyType.metadata, { locale: "en", search: [] }), (found) => found.rows)
+    const throughTheMenu = (operator: ConditionOperator, texts: ReadonlyArray<string>) =>
+      queryOfRows(TableQuery.empty, [rowFrom(instant, "row-0", { property: at, operator, texts })], "And")
+    const sameAsTheMenu = (picked: TableQuery, operator: ConditionOperator, texts: ReadonlyArray<string>) => {
+      const menu = throughTheMenu(operator, texts)
+      expect(conditionsOf(picked)).toEqual(conditionsOf(menu))
+      expect(A.isReadonlyArrayNonEmpty(conditionsOf(menu))).toBe(true)
+      expect(kept(picked)).toEqual(kept(menu))
+    }
+    // Each row's instant as the reader's own day, worked out by the platform's clock apart from both paths.
+    const twoDigits = (value: number) => pipe(`${value}`, Str.padStart(2, "0"))
+    const localDay = (row: (typeof everyRows)[number]): O.Option<string> =>
+      O.map(row.instant, (instantHeld) => {
+        const local = DateTime.toDate(instantHeld)
+        return `${local.getFullYear()}-${twoDigits(local.getMonth() + 1)}-${twoDigits(local.getDate())}`
+      })
+    const onDays = (keep: (day: string) => boolean) => A.filter(everyRows, (row) => O.exists(localDay(row), keep))
+    const picked = O.getOrThrow(A.findFirst(everyRows, localDay))
+    const oneDay = setInstantDays(TableQuery.empty, at, O.some({ from: picked, to: O.none() }))
+    sameAsTheMenu(oneDay, "Is", [picked])
+    expect(kept(oneDay)).toEqual(Result.succeed(onDays((day) => day === picked)))
+    expect(instantDaysChosen(oneDay, at)).toEqual(O.some({ from: picked, to: O.none() }))
+    const range = setInstantDays(oneDay, at, O.some({ from: "2024-01-15", to: O.some("2024-02-15") }))
+    sameAsTheMenu(range, "Between", ["2024-01-15", "2024-02-15"])
+    expect(kept(range)).toEqual(Result.succeed(onDays((day) => day >= "2024-01-15" && day <= "2024-02-15")))
+    expect(Result.map(kept(range), A.isReadonlyArrayNonEmpty)).toEqual(Result.succeed(true))
+    expect(instantDaysChosen(range, at)).toEqual(O.some({ from: "2024-01-15", to: O.some("2024-02-15") }))
+    sameAsTheMenu(setInstantDays(range, at, O.some({ from: picked, to: O.some(picked) })), "Is", [picked])
     expect(O.isNone(setInstantDays(range, at, O.none()).where)).toBe(true)
     // A quick choice replaces the days picked.
     expect(O.isNone(setWithin(range, at, O.some("Last7Days")).where)).toBe(true)
