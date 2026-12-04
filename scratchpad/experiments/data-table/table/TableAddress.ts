@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
@@ -87,4 +88,66 @@ export declare namespace AddressEntry {
    * @category type-level
    */
   export type Encoded = typeof AddressEntry.Encoded
+}
+
+/**
+ * The keys a table's query writes besides one key a filtered column (today's `sort`, `joinOperator`, `search`; a whole
+ * tree in `where`; the relative ranges in `within`). A column may not be named as one of them.
+ *
+ * @category models
+ */
+export const QueryKey = LiteralKit(["sort", "joinOperator", "search", "where", "within"]).pipe(
+  $I.annotate("QueryKey", { description: "A key of the address a table's query writes, other than a column's." })
+)
+
+/**
+ * Runtime type of {@link QueryKey}.
+ *
+ * @category models
+ */
+export type QueryKey = typeof QueryKey.Type
+
+/**
+ * Companion namespace for {@link QueryKey}.
+ *
+ * @category type-level
+ */
+export declare namespace QueryKey {
+  /**
+   * Encoded form of {@link QueryKey}.
+   *
+   * @category type-level
+   */
+  export type Encoded = typeof QueryKey.Encoded
+}
+
+/**
+ * The keys a table's view writes. A column may not be named as one of them either: its filter would be read as the
+ * view.
+ *
+ * @category models
+ */
+export const ViewKey = LiteralKit(["hide", "show", "pin", "format", "total", "coverage", "group", "closed"]).pipe(
+  $I.annotate("ViewKey", { description: "A key of the address a table's view writes." })
+)
+
+/**
+ * Runtime type of {@link ViewKey}.
+ *
+ * @category models
+ */
+export type ViewKey = typeof ViewKey.Type
+
+/**
+ * Companion namespace for {@link ViewKey}.
+ *
+ * @category type-level
+ */
+export declare namespace ViewKey {
+  /**
+   * Encoded form of {@link ViewKey}.
+   *
+   * @category type-level
+   */
+  export type Encoded = typeof ViewKey.Encoded
 }

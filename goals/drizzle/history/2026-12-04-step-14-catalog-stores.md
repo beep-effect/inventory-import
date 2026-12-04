@@ -32,6 +32,28 @@ provides `Drizzle.layer` itself, so it requires `D1Client` where it required `Sq
   - `apps/model`'s fast tests pass (110).
 - **Not checked:** the Result screen on screen. Hosted CI's journeys cover it.
 
+## ItemRowStore
+
+- **Moved:** every statement.
+  - The version lookup.
+  - The projection's writes: create (`ON CONFLICT … DO UPDATE` from `excluded`), the replaced copy, the restore mark,
+    the removal, the record of fields and version, and the projection marker.
+  - Each write is one `Drizzle.statement`, resolved once, with the organization, the event's place and the item in
+    its request. The raw store made a statement per write.
+  - The guard that the event was not written yet is a Drizzle `NOT EXISTS` select over `projectionMarker` in every
+    statement, as before.
+- **Stays raw, with a reason:**
+  - The version lookup's `item IN (SELECT value FROM json_each(?))`: one bound value for up to 500 items, which
+    keeps a piece under D1's 100 bound values.
+  - The create's and the copy's `(SELECT 1)` source.
+  - The create's `excluded.<column>` values.
+  - The restore's `(SELECT version …)` scalar subquery, wrapped in `sql` for its parentheses.
+- **Checked:**
+  - Type-checks pass.
+  - Slow tests pass: `ItemRowStore`, `ItemRowsRebuilt`, `HeldItems`, `TakeBack`, `TakeBackPreviewHosted`,
+    `ConfirmReplaceChanged` (23 tests).
+  - catalog-host's tests pass (213), and `apps/model`'s fast tests (111).
+
 ## HeldItems
 
 - **Moved:** both reads.
@@ -90,11 +112,71 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
     `ConfirmRefusedAfterModel` (31 tests).
   - catalog-host's tests pass (213), and `apps/model`'s fast tests (111).
 
+## ItemStore
+
+- **Moved:** every statement.
+  - The page and its count, in one `D1.batch` as before. Each is a `Drizzle.statement` resolved where the page is
+    read, on the store's own `Drizzle`, because its conditions and order are the page's own.
+  - The facets: the counts of each category, unit and flag, and the totals, in one `D1.batch`.
+  - The words-as-typed lookup and the item read after an edit wrote nothing, through `Drizzle.query`.
+  - The edit: the audit line, an `INSERT … SELECT` into access-host's `activity`, then the `UPDATE … RETURNING`,
+    both under the same `EXISTS` guard, built with `exists` over `item`.
+  - Every column a filter or a sort names is now `item`'s own Drizzle column, so a column that does not exist is
+    still a type error.
+- **Outside the store:**
+  - `Drizzle.statement` now accepts an expression answered under its own `.as` name, keyed by that name. Drizzle
+    writes `<expression> as "<key>"`, so D1 answers it under the key, as a column under its stored name. The
+    counts, the minimums and the maximums need it. A column under another key, or an expression without `.as`
+    or under another key, is still refused. A fast test refuses an expression under another key, and the slow test
+    counts rows through one.
+  - `internal/itemRow.ts` gains `itemSelection`, `item`'s columns keyed by their stored names. `itemColumns` stays
+    for `internal/importReads.ts`, ImportStore's, until that moves.
+- **Stays raw, with a reason:**
+  - The full-text search: `rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH …)`, and the
+    words-as-typed lookup's `EXISTS (… MATCH value …)` over `json_each`. The FTS5 table is not declared, by step 7.
+  - The `json_each` lists: a search word's LIKE patterns and a filter's list of values, one bound value each.
+  - The filters' text: `instr(lower(…))`, `IS NOT`, the empty tests and `CAST(unitCost AS REAL)`. Each is an `sql`
+    fragment over `item`'s columns, with every value bound.
+  - The orders: `COLLATE NOCASE`, `CAST … AS REAL` and `(column IS NULL) ASC`.
+  - The audit line's `json_object(…)` fact and its fixed `'ItemEdited'` and `''`.
+- **Checked:**
+  - `@beep/d1`, `catalog-host` (source and tests) and `apps/model` type-check.
+  - Both packages lint clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
+    boundaries, comment paths, collections, hazards and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs the Items slow tests, the d1 slow test and the
+  journeys.
+
+## ImportBatchStore
+
+- **Moved:** every statement.
+  - The six reads go through `Drizzle.query`: the import's organizations (a `UNION … LIMIT 2` of `importFileRow`
+    and `importBatchRow`), its file, the event's marker, the confirmer, the take-back's confirms and the outcomes.
+  - The writes are `Drizzle.statement`s, each resolved once where the Layer is built. The raw store made one per
+    write. The writes are the file, the confirm, the counts, the take-back, the walk's counts, the outcome and
+    change pieces, the Activity line and the marker. Each runs in the same `D1.batch` as before.
+  - Every write's request carries `MarkedAt`: its organization, its import and its event. The guard that the event
+    was not written yet is a Drizzle `NOT EXISTS` over `projectionMarker` in every statement, as in `ItemRowStore`.
+- **Stays raw, with a reason:**
+  - The outcome and change pieces' `json_each(?)` source and their `json_extract(value, …)` fields. One bound value
+    carries up to 500 rows.
+  - The outcome's `CASE WHEN json_type(…) = 'object' THEN 'Case' ELSE NULL END` reason format.
+  - The `(SELECT 1)` source of the file, confirm and line inserts, and the `excluded.<column>` values of the
+    outcome and file upserts.
+- **Checked:**
+  - `catalog-host` (source and tests), `apps/model` and `apps/inventory` type-check.
+  - `catalog-host` lints clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
+    boundaries, comment paths, collections, hazards and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs `ImportBatchStore`, `ImportBatchesHosted` and the
+  journeys.
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
 | --- | --- | --- |
 | `ImportResultStore` | the distinct count of `rowNumber \|\| '.' \|\| part` | no Drizzle builder for a distinct count over an expression; an `sql` fragment inside the select |
+| `ItemRowStore` | `json_each` lookup; `(SELECT 1)` sources; `excluded.*`; the version scalar subquery | one bound value per piece; no builder for a source-less select or `excluded`; a subquery as a value needs its parentheses |
 | `HeldItems` | `ORDER BY rowid` on `itemRowCopy` | `rowid` is no declared column; the write order has no other key |
 | `SuggestionStore` | the whole-suggestion condition | a `CASE` with a fixed cap; an `sql` fragment over the table's columns |
 | `ConfirmPlanStore` | the expiry page's row-value cursor; the piece insert's `(SELECT 1)` source | a row-value comparison and a select without a table; no builder writes either |
+| `ItemStore` | the FTS5 `MATCH` subqueries; `json_each` lists; filter and order fragments; the audit fact's `json_object` | `itemSearch` is not declared; one bound value per list; `instr`, `COLLATE NOCASE`, `CAST` and `IS NULL` ordering have no builder; all over `item`'s columns |
+| `ImportBatchStore` | the pieces' `json_each` source and `json_extract` fields; the reason-format `CASE`; `(SELECT 1)` sources; `excluded.*` | one bound value per piece of 500 rows; no builder for a JSON table source, a `CASE`, a source-less select or `excluded` |

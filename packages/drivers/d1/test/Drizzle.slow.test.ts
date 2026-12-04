@@ -4,8 +4,8 @@
  * row schema; a write refused by a named check dies with `D1CheckRefused` naming the table and the check, from
  * `D1.run` and `D1.batch` alike, and nothing of its batch lands and no bound value is kept, while an unnamed check, a
  * primary key and a NOT NULL column stay a `D1Error`; a
- * builder that throws sends nothing; a RETURNING answers columns under their stored names and an alias is refused
- * before anything is sent; more than 100 bound values are refused before sending, as workerd refuses them; and Better Auth's `date` and `bigint` columns store what its row schema encodes.
+ * builder that throws sends nothing; a RETURNING answers columns under their stored names, an expression answers under its own `.as`, and
+ * an alias is refused before anything is sent; more than 100 bound values are refused before sending, as workerd refuses them; and Better Auth's `date` and `bigint` columns store what its row schema encodes.
  *
  * @packageDocumentation
  */
@@ -23,7 +23,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, gte, inArray, like, lt } from "drizzle-orm"
+import { and, gte, inArray, like, lt, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
@@ -290,6 +290,17 @@ layer(Database)("Drizzle on D1", (it) => {
       expect(inBatch).toMatchObject({ stage: "Encode", statement: 1 })
       const rows = yield* read("returning-")
       expect(A.map(rows, (row) => row.id)).toEqual(["returning-one", "returning-two"])
+      const counted = yield* Drizzle.statement({
+        Request: S.String,
+        Result: S.Array(S.Struct({ n: S.Finite.pipe(S.annotateKey({ description: "The rows counted" })) })),
+        build: ({ request, db }) =>
+          db
+            .select({ n: sql<number>`count(*)`.as("n") })
+            .from(checked)
+            .where(like(checked.id, `${request}%`))
+      })
+      const [count] = yield* d1.batch([counted("returning-")])
+      expect(count).toEqual([{ n: 2 }])
     })
   )
 

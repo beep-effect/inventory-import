@@ -1,6 +1,6 @@
 /**
- * The sample selection, the rows read from the hosted scratch query, the table's query, the rows it leaves and the
- * quick facets' counts.
+ * The sample selection, the rows read from the hosted scratch query, the table's query, the rows it leaves, the quick
+ * facets' counts and the totals row's summary.
  */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -22,6 +22,7 @@ import {
   itemsTable,
   itemsWords
 } from "./DataTable.data.tsx"
+import { itemsDerived } from "./ItemsDerived.data.ts"
 import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
@@ -30,6 +31,8 @@ import { TableKeep } from "./table/TableAddress.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
+import type { TableView } from "./table/TableView.ts"
+import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
 
 /** The sample the screen reads, initially the messy file. */
 export const selectedSample = Atom.make<ItemSample>(ItemSample.Enum.Messy)
@@ -43,6 +46,17 @@ export const sampleRows = runtime.atom((get) => {
     Effect.flatMap((client) => Stream.runCollect(client.ScratchItems.entries({ sample })))
   )
 })
+
+/**
+ * The selected sample's items as the items table reads them: each stored item with Active and Discontinued derived
+ * from its stocking, computed once here.
+ */
+export const itemRows = runtime.atom(
+  Effect.fnUntraced(function* (get) {
+    const rows = yield* get.result(sampleRows)
+    return A.map(rows, itemsDerived.row)
+  })
+)
 
 /**
  * Where the items table keeps its query and view: in its own atoms here and in the tests; the page sets the address,
@@ -66,7 +80,7 @@ export const readerLocale = Atom.map(readerLanguage, intlLocaleOf)
 // The selected sample's rows held under the items source, through the tag only.
 const heldSource = runtime.atom(
   Effect.fnUntraced(function* (get) {
-    const rows = yield* get.result(sampleRows)
+    const rows = yield* get.result(itemRows)
     const locale = get(readerLocale)
     const metadata = yield* Effect.fromResult(
       Result.mapError(itemsMetadata, (fields) => ItemsMetadataRefused.make({ fields }))
@@ -109,3 +123,20 @@ export const facetsShown = runtime.atom(
     ).pipe(Effect.provideService(ItemsSource, source))
   })
 )
+
+/**
+ * The totals row's summary under the table's query and a view: how many rows it leaves, each calculation chosen under
+ * a column and, when the coverage line is on, each shown column's rows holding a value. Made once, for the view the
+ * page lays the table out by.
+ */
+export const summaryOf = (view: Atom.Atom<TableView>) =>
+  runtime.atom(
+    Effect.fnUntraced(function* (get) {
+      const source = yield* get.result(heldSource)
+      const query = get(tableQuery)
+      const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
+      return yield* ItemsSource.use((items) => items.summary(query, summaryRequestOf(get(view), columns))).pipe(
+        Effect.provideService(ItemsSource, source)
+      )
+    })
+  )

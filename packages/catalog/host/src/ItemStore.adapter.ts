@@ -23,17 +23,20 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import type * as Statement from "effect/sql/Statement"
 
-import type { Pending } from "@beep/d1/D1"
+import type { SQL } from "drizzle-orm"
+import { and, asc, desc, eq, exists, inArray, notInArray, or, sql } from "drizzle-orm"
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemPage, itemFilterVariants } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -58,25 +61,27 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { item } from "./Item.table.ts"
 import { $I } from "./internal/identity.ts"
-import { ItemRow, StoredItemFromRow, itemColumns } from "./internal/itemRow.ts"
+import { StoredItemFromRow, itemSelection } from "./internal/itemRow.ts"
 import { ownValue } from "./internal/ownValue.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { stockingColumns, stockingToColumns } from "./internal/stockingColumns.ts"
 import type { StorageFailure } from "./internal/storage.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
 // exist is a type error here rather than a query that fails, or matches nothing, at run time.
-const filterColumns: { readonly [K in ItemFilterColumn]: keyof ItemRow } = {
-  name: "name",
-  sku: "sku",
-  description: "description",
-  category: "category",
-  uom: "uom",
-  isActive: "isActive",
-  lotTracked: "lotTracked",
-  quantityOnHand: "quantityOnHand",
-  unitCost: "unitCost"
+const filterColumns: { readonly [K in ItemFilterColumn]: AnySQLiteColumn } = {
+  name: item.name,
+  sku: item.sku,
+  description: item.description,
+  category: item.category,
+  uom: item.uom,
+  isActive: item.isActive,
+  lotTracked: item.lotTracked,
+  quantityOnHand: item.quantityOnHand,
+  unitCost: item.unitCost
 }
 
 // `text` columns sort ignoring case, so "anchor" sits with "Anchor" and not after every capital letter.
@@ -91,25 +96,25 @@ type SortKind = Data.TaggedEnum<{
 const SortKind = Data.taggedEnum<SortKind>()
 
 const sortColumns: {
-  readonly [K in ItemSortColumn]: { readonly column: keyof ItemRow; readonly kind: SortKind }
+  readonly [K in ItemSortColumn]: { readonly column: AnySQLiteColumn; readonly kind: SortKind }
 } = {
-  name: { column: "name", kind: SortKind.Text() },
-  sku: { column: "sku", kind: SortKind.Text() },
-  category: { column: "category", kind: SortKind.Text() },
-  uom: { column: "uom", kind: SortKind.Text() },
-  unitCost: { column: "unitCost", kind: SortKind.Cost() },
-  quantityOnHand: { column: "quantityOnHand", kind: SortKind.Stored() },
-  reorderPoint: { column: "reorderPoint", kind: SortKind.EmptyLast() },
-  firstReceivedOn: { column: "firstReceivedOn", kind: SortKind.EmptyLast() },
-  createdAt: { column: "createdAt", kind: SortKind.Stored() }
+  name: { column: item.name, kind: SortKind.Text() },
+  sku: { column: item.sku, kind: SortKind.Text() },
+  category: { column: item.category, kind: SortKind.Text() },
+  uom: { column: item.uom, kind: SortKind.Text() },
+  unitCost: { column: item.unitCost, kind: SortKind.Cost() },
+  quantityOnHand: { column: item.quantityOnHand, kind: SortKind.Stored() },
+  reorderPoint: { column: item.reorderPoint, kind: SortKind.EmptyLast() },
+  firstReceivedOn: { column: item.firstReceivedOn, kind: SortKind.EmptyLast() },
+  createdAt: { column: item.createdAt, kind: SortKind.Stored() }
 }
 
 // With no order chosen the page is by code, as the full list is.
 const bySku: ReadonlyArray<ItemSort> = [ItemSort.make({ id: "sku", desc: false })]
 // What narrows the items: the search and the filters' group, either of which may be absent.
 type Narrowed = {
-  readonly search: O.Option<Statement.Fragment>
-  readonly filters: O.Option<Statement.Fragment>
+  readonly search: O.Option<SQL>
+  readonly filters: O.Option<SQL>
 }
 
 // The SQL comparison uses a number, even though the stored cost remains exact text.
@@ -335,11 +340,23 @@ export declare namespace EditRequest {
   }
 }
 
-/** `ItemStore` on D1: the page, the facets and the guarded edit, each statement as it was. */
+// Every condition in parentheses, joined by one word, so no condition's own AND or OR reaches past it.
+const joined: {
+  (word: "AND" | "OR"): (conditions: A.NonEmptyReadonlyArray<SQL>) => SQL
+  (conditions: A.NonEmptyReadonlyArray<SQL>, word: "AND" | "OR"): SQL
+} = dual(2, (conditions: A.NonEmptyReadonlyArray<SQL>, word: "AND" | "OR"): SQL =>
+  sql.join(
+    A.map(conditions, (condition) => sql`(${condition})`),
+    sql.raw(` ${word} `)
+  )
+)
+
+/** `ItemStore` on D1: the page, the facets and the guarded edit, each statement as it was, built with Drizzle. */
 export const ItemStoreD1 = Layer.effect(
   ItemStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
+    const drizzle = yield* Drizzle
     const d1 = yield* D1
     const { batch } = d1
     const random = yield* SecureRandom.SecureRandom
@@ -347,51 +364,52 @@ export const ItemStoreD1 = Layer.effect(
     // The organization's condition first, then the search, then the filters' group in parentheses after AND,
     // whatever joins the filters.
     const scoped: {
-      (narrowed: Narrowed): (org: string) => Statement.Fragment
-      (org: string, narrowed: Narrowed): Statement.Fragment
-    } = dual(2, (org: string, narrowed: Narrowed): Statement.Fragment =>
-      sql.and([
-        sql`organizationId = ${org}`,
-        ...O.toArray(narrowed.search),
-        ...O.match(narrowed.filters, { onNone: A.empty, onSome: (group) => [sql`(${group})`] })
-      ])
+      (narrowed: Narrowed): (org: string) => SQL
+      (org: string, narrowed: Narrowed): SQL
+    } = dual(2, (org: string, narrowed: Narrowed): SQL =>
+      joined([eq(item.organizationId, org), ...O.toArray(narrowed.search), ...O.toArray(narrowed.filters)], "AND")
     )
-    const pageRows: {
-      (
-        order: Statement.Fragment
-      ): (narrowed: Narrowed) => (request: PageRequest) => Pending<ReadonlyArray<StoredItemFromRow>>
-      (
-        narrowed: Narrowed,
-        order: Statement.Fragment
-      ): (request: PageRequest) => Pending<ReadonlyArray<StoredItemFromRow>>
-    } = dual(
-      2,
-      (
-        narrowed: Narrowed,
-        order: Statement.Fragment
-      ): ((request: PageRequest) => Pending<ReadonlyArray<StoredItemFromRow>>) =>
-        D1.statement({
-          Request: PageRequest,
-          Result: S.Array(StoredItemFromRow),
-          execute: (r) => sql`SELECT ${itemColumns(sql)}
-          FROM item WHERE ${scoped(r.org, narrowed)} ORDER BY ${order} LIMIT ${r.perPage} OFFSET ${r.offset}`
-        })
-    )
+    // A page's statements are built for its own conditions and order, so each is resolved where the page is read,
+    // on the store's own Drizzle.
+    const pageRows = (options: { readonly narrowed: Narrowed; readonly order: ReadonlyArray<SQL> }) =>
+      Drizzle.statement({
+        Request: PageRequest,
+        Result: S.Array(StoredItemFromRow),
+        build: ({ request: r, db }) =>
+          db
+            .select(itemSelection)
+            .from(item)
+            .where(scoped(r.org, options.narrowed))
+            .orderBy(...options.order)
+            .limit(r.perPage)
+            .offset(r.offset)
+      }).pipe(Effect.provideService(Drizzle, drizzle))
     const pageCount = (narrowed: Narrowed) =>
-      D1.statement({
+      Drizzle.statement({
         Request: OrganizationId,
         Result: PageCount,
-        execute: (org) => sql`SELECT COUNT(*) AS n FROM item WHERE ${scoped(org, narrowed)}`
-      })
+        build: ({ request: org, db }) =>
+          db
+            .select({ n: sql<number>`COUNT(*)`.as("n") })
+            .from(item)
+            .where(scoped(org, narrowed))
+      }).pipe(Effect.provideService(Drizzle, drizzle))
 
     // Which of the words long enough to be typos the organization's items hold as typed, read from the index.
     // MATCH takes each word as one FTS5 string from the JSON list, so a word is never query syntax.
     const asTyped = SqlSchema.findAll({
       Request: AsTypedRequest,
       Result: AsTyped,
-      execute: (r) => sql`SELECT value AS phrase, EXISTS (SELECT 1 FROM itemSearch
-          WHERE itemSearch MATCH value AND organizationId = ${r.org}) AS found
-        FROM json_each(${r.phrases})`
+      execute: (r) =>
+        query((db) =>
+          db
+            .select({
+              phrase: sql<string>`value`.as("phrase"),
+              found: sql<number>`EXISTS (SELECT 1 FROM itemSearch
+                WHERE itemSearch MATCH value AND organizationId = ${r.org})`.as("found")
+            })
+            .from(sql`json_each(${r.phrases})`)
+        )
     })
 
     // A word compared as text: one of its LIKE patterns in one of the columns. The patterns travel as one JSON
@@ -399,49 +417,49 @@ export const ItemStoreD1 = Layer.effect(
     const anyLike: {
       (
         // literal-case: names of searchable D1 columns
-        columns: ReadonlyArray<"name" | "sku" | "description">
-      ): (patterns: ReadonlyArray<string>) => Effect.Effect<Statement.Fragment>
+        columns: A.NonEmptyReadonlyArray<"name" | "sku" | "description">
+      ): (patterns: ReadonlyArray<string>) => Effect.Effect<SQL>
       (
         patterns: ReadonlyArray<string>,
         // literal-case: names of searchable D1 columns
-        columns: ReadonlyArray<"name" | "sku" | "description">
-      ): Effect.Effect<Statement.Fragment>
+        columns: A.NonEmptyReadonlyArray<"name" | "sku" | "description">
+      ): Effect.Effect<SQL>
     } = dual(
       2,
       Effect.fn("Items.anyLike")(function* (
         patterns: ReadonlyArray<string>,
         // literal-case: names of searchable D1 columns
-        columns: ReadonlyArray<"name" | "sku" | "description">
-      ): Effect.fn.Return<Statement.Fragment, never> {
+        columns: A.NonEmptyReadonlyArray<"name" | "sku" | "description">
+      ): Effect.fn.Return<SQL, never> {
         const json = yield* S.encodeEffect(StringList)(patterns).pipe(
           ownValue("Items.anyLike: the search patterns did not encode as a JSON list")
         )
-        const tests = A.map(columns, (column) => sql`${sql(column)} LIKE value ESCAPE '\\'`)
-        return sql`EXISTS (SELECT 1 FROM json_each(${json}) WHERE ${sql.or(tests)})`
+        const tests = A.map(columns, (column) => sql`${item[column]} LIKE value ESCAPE '\\'`)
+        return sql`EXISTS (SELECT 1 FROM json_each(${json}) WHERE ${joined(tests, "OR")})`
       })
     )
     // Items whose index row holds an FTS5 query, in this organization. The subquery is read once, not per item.
     const inIndex: {
-      (query: string): (org: string) => Statement.Fragment
-      (org: string, query: string): Statement.Fragment
+      (query: string): (org: string) => SQL
+      (org: string, query: string): SQL
     } = dual(
       2,
-      (org: string, query: string): Statement.Fragment =>
-        sql`rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH ${query} AND organizationId = ${org})`
+      (org: string, query: string): SQL =>
+        sql`${item}.rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH ${query} AND organizationId = ${org})`
     )
     // literal-case: names of searchable D1 columns
     const everywhere = ["name", "sku", "description"] as const
 
     // Every word must be found (word order does not matter); the indexed ones are one MATCH of all of them.
     const searchCondition: {
-      (org: OrganizationId): (words: ReadonlyArray<WordMatch>) => Effect.Effect<O.Option<Statement.Fragment>>
-      (words: ReadonlyArray<WordMatch>, org: OrganizationId): Effect.Effect<O.Option<Statement.Fragment>>
+      (org: OrganizationId): (words: ReadonlyArray<WordMatch>) => Effect.Effect<O.Option<SQL>>
+      (words: ReadonlyArray<WordMatch>, org: OrganizationId): Effect.Effect<O.Option<SQL>>
     } = dual(
       2,
       Effect.fn("Items.searchCondition")(function* (
         words: ReadonlyArray<WordMatch>,
         org: OrganizationId
-      ): Effect.fn.Return<O.Option<Statement.Fragment>, never> {
+      ): Effect.fn.Return<O.Option<SQL>, never> {
         const indexed = A.flatMap(
           words,
           WordMatch.match({ Indexed: (word) => [word.phrase], Contains: () => [], Close: () => [] })
@@ -457,7 +475,7 @@ export const ItemStoreD1 = Layer.effect(
           ...(A.isReadonlyArrayNonEmpty(indexed) ? [inIndex(org, A.join(indexed, " AND "))] : []),
           ...A.getSomes(texts)
         ]
-        return A.isReadonlyArrayNonEmpty(all) ? O.some(sql.and(all)) : O.none<Statement.Fragment>()
+        return A.isReadonlyArrayNonEmpty(all) ? O.some(joined(all, "AND")) : O.none<SQL>()
       })
     )
 
@@ -467,19 +485,19 @@ export const ItemStoreD1 = Layer.effect(
         readonly org: OrganizationId
         // literal-case: names of D1 columns used to rank search results
         readonly column: "name" | "sku"
-      }): (words: ReadonlyArray<WordMatch>) => Effect.Effect<Statement.Fragment>
+      }): (words: ReadonlyArray<WordMatch>) => Effect.Effect<SQL>
       (
         words: ReadonlyArray<WordMatch>,
         // literal-case: names of D1 columns used to rank search results
         options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
-      ): Effect.Effect<Statement.Fragment>
+      ): Effect.Effect<SQL>
     } = dual(
       2,
       Effect.fn("Items.hitsIn")(function* (
         words: ReadonlyArray<WordMatch>,
         // literal-case: names of D1 columns used to rank search results
         options: { readonly org: OrganizationId; readonly column: "name" | "sku" }
-      ): Effect.fn.Return<Statement.Fragment, never> {
+      ): Effect.fn.Return<SQL, never> {
         const { org, column } = options
         const asText = (word: { readonly patterns: ReadonlyArray<string> }) => anyLike(word.patterns, [column])
         const hits = yield* Effect.forEach(
@@ -491,39 +509,65 @@ export const ItemStoreD1 = Layer.effect(
           }),
           { concurrency: 1 }
         )
-        return sql.join(" + ", true, "0")(hits)
+        return A.isReadonlyArrayNonEmpty(hits)
+          ? sql`(${sql.join(
+              A.map(hits, (hit) => sql`(${hit})`),
+              sql.raw(" + ")
+            )})`
+          : sql`0`
       })
     )
     // literal-case: names of the D1 columns whose options are counted
     const countsOf = (column: "category" | "uom") =>
-      D1.statement({
+      Drizzle.statement({
         Request: OrganizationId,
         Result: Counts,
-        execute: (org) => sql`SELECT ${sql(column)} AS value, COUNT(*) AS count FROM item WHERE organizationId = ${org}
-          GROUP BY ${sql(column)} ORDER BY ${sql(column)}`
+        build: ({ request: org, db }) =>
+          db
+            .select({ value: sql<string>`${item[column]}`.as("value"), count: sql<number>`COUNT(*)`.as("count") })
+            .from(item)
+            .where(eq(item.organizationId, org))
+            .groupBy(item[column])
+            .orderBy(item[column])
       })
     // Active and lot tracked are stored as 1 and 0 and offered as "true" and "false", the words a filter sends back.
     // literal-case: names of the D1 flag columns whose options are counted
     const flagCountsOf = (column: "isActive" | "lotTracked") =>
-      D1.statement({
+      Drizzle.statement({
         Request: OrganizationId,
         Result: S.Array(S.Struct({ ...Counts.value.fields, value: S.flip(FlagOperand) })),
-        execute: (org) => sql`SELECT ${sql(column)} AS value, COUNT(*) AS count
-          FROM item WHERE organizationId = ${org} GROUP BY ${sql(column)} ORDER BY ${sql(column)} DESC`
+        build: ({ request: org, db }) =>
+          db
+            .select({ value: sql<number>`${item[column]}`.as("value"), count: sql<number>`COUNT(*)`.as("count") })
+            .from(item)
+            .where(eq(item.organizationId, org))
+            .groupBy(item[column])
+            .orderBy(desc(item[column]))
       })
-    const totals = D1.statement({
+    const categoryCounts = yield* countsOf("category")
+    const uomCounts = yield* countsOf("uom")
+    const activeCounts = yield* flagCountsOf("isActive")
+    const lotCounts = yield* flagCountsOf("lotTracked")
+    const totals = yield* Drizzle.statement({
       Request: OrganizationId,
       Result: Totals,
-      execute: (org) => sql`SELECT COUNT(*) AS total, MIN(quantityOnHand) AS quantityMin,
-          MAX(quantityOnHand) AS quantityMax, MIN(CAST(unitCost AS REAL)) AS costMin,
-          MAX(CAST(unitCost AS REAL)) AS costMax
-        FROM item WHERE organizationId = ${org}`
+      build: ({ request: org, db }) =>
+        db
+          .select({
+            total: sql<number>`COUNT(*)`.as("total"),
+            quantityMin: sql<number>`MIN(${item.quantityOnHand})`.as("quantityMin"),
+            quantityMax: sql<number>`MAX(${item.quantityOnHand})`.as("quantityMax"),
+            costMin: sql<number>`MIN(CAST(${item.unitCost} AS REAL))`.as("costMin"),
+            costMax: sql<number>`MAX(CAST(${item.unitCost} AS REAL))`.as("costMax")
+          })
+          .from(item)
+          .where(eq(item.organizationId, org))
     })
 
     const emptyCondition: {
-      (operator: FilterOperator): (column: Statement.Fragment) => O.Option<Statement.Fragment>
-      (column: Statement.Fragment, operator: FilterOperator): O.Option<Statement.Fragment>
-    } = dual(2, (column: Statement.Fragment, operator: FilterOperator): O.Option<Statement.Fragment> =>
+      (operator: FilterOperator): (column: SQL) => O.Option<SQL>
+      (column: SQL, operator: FilterOperator): O.Option<SQL>
+    } = dual(2, (column: SQL, operator: FilterOperator): O.Option<SQL> =>
       FilterOperator.is.isEmpty(operator)
         ? O.some(sql`(${column} IS NULL OR ${column} = '')`)
         : O.some(sql`(${column} IS NOT NULL AND ${column} <> '')`)
@@ -534,9 +578,9 @@ export const ItemStoreD1 = Layer.effect(
     // pattern over 50 bytes, which a filter of 200 characters can be. SQLite's `lower` folds ASCII letters only, as
     // LIKE does, so "bolt" finds "Bolt" but "é" does not find "É".
     const textCondition: {
-      (operand: FilterOperand): (column: Statement.Fragment) => O.Option<Statement.Fragment>
-      (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment>
-    } = dual(2, (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> =>
+      (operand: FilterOperand): (column: SQL) => O.Option<SQL>
+      (column: SQL, operand: FilterOperand): O.Option<SQL>
+    } = dual(2, (column: SQL, operand: FilterOperand): O.Option<SQL> =>
       FilterOperand.matchOrElse(
         operand,
         {
@@ -547,7 +591,7 @@ export const ItemStoreD1 = Layer.effect(
           eq: ({ value }) => O.some(sql`(${column} = ${value})`),
           ne: ({ value }) => O.some(sql`(${column} IS NOT ${value})`)
         },
-        () => O.none<Statement.Fragment>()
+        () => O.none<SQL>()
       )
     )
 
@@ -562,10 +606,10 @@ export const ItemStoreD1 = Layer.effect(
       operand,
       valueOf
     }: {
-      readonly column: Statement.Fragment
+      readonly column: SQL
       readonly operand: FilterOperand
       readonly valueOf: (value: string) => string
-    }): Effect.fn.Return<O.Option<Statement.Fragment>> {
+    }): Effect.fn.Return<O.Option<SQL>> {
       const { operator } = operand
       if (emptyOperand(operand)) return emptyCondition(column, operator)
       if (equalOperand(operand)) {
@@ -588,9 +632,9 @@ export const ItemStoreD1 = Layer.effect(
 
     // Unknown flags are dropped. Both flags in a list cover every item.
     const flagCondition: {
-      (operand: FilterOperand): (column: Statement.Fragment) => O.Option<Statement.Fragment>
-      (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment>
-    } = dual(2, (column: Statement.Fragment, operand: FilterOperand): O.Option<Statement.Fragment> => {
+      (operand: FilterOperand): (column: SQL) => O.Option<SQL>
+      (column: SQL, operand: FilterOperand): O.Option<SQL>
+    } = dual(2, (column: SQL, operand: FilterOperand): O.Option<SQL> => {
       const { operator } = operand
       if (equalOperand(operand)) {
         return O.map(readFlag(operand.value), (flag) =>
@@ -601,21 +645,19 @@ export const ItemStoreD1 = Layer.effect(
       const flags = A.dedupe(A.filterMap(operand.value, Filter.fromPredicateOption(readFlag)))
       if (!A.isReadonlyArrayNonEmpty(flags)) return O.none()
       return O.some(
-        FilterOperator.is.inArray(operator)
-          ? sql`(${column} IN ${sql.in(flags)})`
-          : sql`(${column} NOT IN ${sql.in(flags)})`
+        FilterOperator.is.inArray(operator) ? sql`(${inArray(column, flags)})` : sql`(${notInArray(column, flags)})`
       )
     })
 
     // A number: the quantity as typed, the unit cost in dollars. "Is not" includes a
     // item with no price, as it does for text.
     const numberCondition: {
-      (operand: FilterOperand, read: typeof costFilter): (column: Statement.Fragment) => O.Option<Statement.Fragment>
-      (column: Statement.Fragment, operand: FilterOperand, read: typeof costFilter): O.Option<Statement.Fragment>
+      (operand: FilterOperand, read: typeof costFilter): (column: SQL) => O.Option<SQL>
+      (column: SQL, operand: FilterOperand, read: typeof costFilter): O.Option<SQL>
     } = dual(
       3,
       // A list of numbers and a text match are no number filter.
-      (column: Statement.Fragment, operand: FilterOperand, read: typeof costFilter): O.Option<Statement.Fragment> =>
+      (column: SQL, operand: FilterOperand, read: typeof costFilter): O.Option<SQL> =>
         FilterOperand.matchOrElse(
           operand,
           {
@@ -624,10 +666,10 @@ export const ItemStoreD1 = Layer.effect(
             isBetween: ({ value }) =>
               O.flatMap(read.range(value), ([from, to]) => {
                 const clauses = [
-                  ...O.match(from, { onNone: A.empty, onSome: (cents) => [sql`${column} >= ${cents}`] }),
-                  ...O.match(to, { onNone: A.empty, onSome: (cents) => [sql`${column} <= ${cents}`] })
+                  ...A.fromOption(O.map(from, (cents) => sql`${column} >= ${cents}`)),
+                  ...A.fromOption(O.map(to, (cents) => sql`${column} <= ${cents}`))
                 ]
-                return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${sql.and(clauses)})`) : O.none()
+                return A.isReadonlyArrayNonEmpty(clauses) ? O.some(sql`(${joined(clauses, "AND")})`) : O.none()
               }),
             eq: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} = ${cents})`),
             ne: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} IS NOT ${cents})`),
@@ -636,17 +678,17 @@ export const ItemStoreD1 = Layer.effect(
             gt: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} > ${cents})`),
             gte: ({ value }) => O.map(read.amount(value), (cents) => sql`(${column} >= ${cents})`)
           },
-          () => O.none<Statement.Fragment>()
+          () => O.none<SQL>()
         )
     )
 
     // A filter is read by its column's variant, never by the variant the request claims for it.
     const condition = Effect.fn("Items.condition")(function* (
       filter: ItemFilter
-    ): Effect.fn.Return<O.Option<Statement.Fragment>, never> {
+    ): Effect.fn.Return<O.Option<SQL>, never> {
       const operand = readOperand(filter)
       if (O.isNone(operand)) return O.none()
-      const stored = sql(filterColumns[filter.id])
+      const stored = filterColumns[filter.id]
       // The cost is exact text in the table and a number in a comparison.
       const column = filter.id === "unitCost" ? sql`CAST(${stored} AS REAL)` : sql`${stored}`
       return yield* ItemFilterVariant.match(itemFilterVariants[filter.id], {
@@ -664,16 +706,16 @@ export const ItemStoreD1 = Layer.effect(
       })
     })
 
-    const orderBy = (entry: ItemSort): Statement.Fragment => {
+    const orderBy = (entry: ItemSort): SQL => {
       const { column, kind } = sortColumns[entry.id]
-      const direction = sql.literal(entry.desc ? "DESC" : "ASC")
+      const direction = entry.desc ? sql.raw("DESC") : sql.raw("ASC")
       // An item with no reorder point or date has nothing to be ordered by, so it goes after the ones that have
       // one whichever way they run. The cost is exact text, ordered as the number it says.
       return SortKind.$match(kind, {
-        Text: (): Statement.Fragment => sql`${sql(column)} COLLATE NOCASE ${direction}`,
-        Cost: (): Statement.Fragment => sql`CAST(${sql(column)} AS REAL) ${direction}`,
-        EmptyLast: (): Statement.Fragment => sql`(${sql(column)} IS NULL) ASC, ${sql(column)} ${direction}`,
-        Stored: (): Statement.Fragment => sql`${sql(column)} ${direction}`
+        Text: (): SQL => sql`${column} COLLATE NOCASE ${direction}`,
+        Cost: (): SQL => sql`CAST(${column} AS REAL) ${direction}`,
+        EmptyLast: (): SQL => sql`(${column} IS NULL) ASC, ${column} ${direction}`,
+        Stored: (): SQL => sql`${column} ${direction}`
       })
     }
 
@@ -682,17 +724,14 @@ export const ItemStoreD1 = Layer.effect(
     const searchPlan: {
       (
         organizationId: OrganizationId
-      ): (search: string) => Effect.Effect<ReadonlyArray<WordMatch>, S.SchemaError | SqlError.SqlError>
-      (
-        search: string,
-        organizationId: OrganizationId
-      ): Effect.Effect<ReadonlyArray<WordMatch>, S.SchemaError | SqlError.SqlError>
+      ): (search: string) => Effect.Effect<ReadonlyArray<WordMatch>, S.SchemaError | D1Error>
+      (search: string, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<WordMatch>, S.SchemaError | D1Error>
     } = dual(
       2,
       Effect.fn("Items.searchPlan")(function* (
         search: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<ReadonlyArray<WordMatch>, S.SchemaError | SqlError.SqlError> {
+      ): Effect.fn.Return<ReadonlyArray<WordMatch>, S.SchemaError | D1Error> {
         const words = searchWords(search)
         const checks = wordsToCheck(words)
         // The counts only: a word a person typed is theirs, and stays out of the spans and the logs.
@@ -744,12 +783,12 @@ export const ItemStoreD1 = Layer.effect(
       Effect.fn("Items.page")(function* (
         self: ItemQuery,
         organizationId: OrganizationId
-      ): Effect.fn.Return<ItemPage, S.SchemaError | SqlError.SqlError | D1Error> {
+      ): Effect.fn.Return<ItemPage, S.SchemaError | D1Error> {
         const read = yield* Effect.forEach(self.filters, condition, { concurrency: 1 })
         const conditions = A.getSomes(read)
         const filters = A.isReadonlyArrayNonEmpty(conditions)
-          ? O.some(self.joinOperator === "and" ? sql.and(conditions) : sql.or(conditions))
-          : O.none<Statement.Fragment>()
+          ? O.some(joined(conditions, self.joinOperator === "and" ? "AND" : "OR"))
+          : O.none<SQL>()
         const words = yield* searchPlan(self.search, organizationId)
         const search = yield* searchCondition(words, organizationId)
         const narrowed: Narrowed = { search, filters }
@@ -764,13 +803,15 @@ export const ItemStoreD1 = Layer.effect(
         const sorting = A.isReadonlyArrayNonEmpty(self.sorting) ? self.sorting : bySku
         // The id last, so items that tie on every chosen column keep one order and no page repeats or skips one. It
         // runs the way the last column does, so code Z to A is the index `record_org_code` read backwards, not a sort.
-        const tieBreak = A.last(sorting).pipe(O.exists((entry) => entry.desc)) ? sql`id DESC` : sql`id ASC`
-        const order = sql.csv([...ranked, ...A.map(sorting, orderBy), tieBreak])
+        const tieBreak = A.last(sorting).pipe(O.exists((entry) => entry.desc)) ? desc(item.id) : asc(item.id)
+        const order = [...ranked, ...A.map(sorting, orderBy), tieBreak]
         const offset = (self.page - 1) * self.perPage
+        const rowsOf = yield* pageRows({ narrowed, order })
+        const countOf = yield* pageCount(narrowed)
         // One batch, so the page and the count describe the same moment.
         const [data, count] = yield* batch([
-          pageRows(narrowed, order)(PageRequest.make({ org: organizationId, perPage: self.perPage, offset })),
-          pageCount(narrowed)(organizationId)
+          rowsOf(PageRequest.make({ org: organizationId, perPage: self.perPage, offset })),
+          countOf(organizationId)
         ])
         const total = yield* O.match(A.head(count), {
           onNone: () => Effect.die(Invariant.make({ message: "item count returned no row" })),
@@ -783,10 +824,10 @@ export const ItemStoreD1 = Layer.effect(
     const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(
       function* (organizationId: OrganizationId): Effect.fn.Return<ItemFacets, D1Error> {
         const [category, uom, isActive, lotTracked, summaries] = yield* batch([
-          countsOf("category")(organizationId),
-          countsOf("uom")(organizationId),
-          flagCountsOf("isActive")(organizationId),
-          flagCountsOf("lotTracked")(organizationId),
+          categoryCounts(organizationId),
+          uomCounts(organizationId),
+          activeCounts(organizationId),
+          lotCounts(organizationId),
           totals(organizationId)
         ])
         // An aggregate without GROUP BY always answers one row.
@@ -800,29 +841,67 @@ export const ItemStoreD1 = Layer.effect(
     const findItem = SqlSchema.findOneOption({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
       Result: StoredItemFromRow,
-      execute: ({ org, id }) => sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org} AND id = ${id}`
+      execute: ({ org, id }) =>
+        query((db) =>
+          db
+            .select(itemSelection)
+            .from(item)
+            .where(and(eq(item.organizationId, org), eq(item.id, id)))
+        )
     })
     // True while the item is at the revision the edit was made on and holds something other than the edit says.
-    const editable = (r: EditRequest.Encoded) => sql`EXISTS (SELECT 1 FROM item
-      WHERE organizationId = ${r.org} AND id = ${r.id} AND revision = ${r.edit.revision}
-        AND ${sql.or(A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${sql(column)} IS NOT ${value}`))})`
+    const editable = ({ db, r }: { readonly db: DrizzleBuilders; readonly r: EditRequest.Encoded }): SQL =>
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(item)
+          .where(
+            and(
+              eq(item.organizationId, r.org),
+              eq(item.id, r.id),
+              eq(item.revision, r.edit.revision),
+              or(...A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${item[column]} IS NOT ${value}`))
+            )
+          )
+      )
     // The audit line first, while the condition can still be true, then the change under the same condition.
-    const editedLine = D1.statement({
+    const editedLine = yield* Drizzle.statement({
       Request: EditRequest,
       Result: NoRows,
-      execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'ItemEdited', '', ${r.at},
-          json_object('_tag', 'ItemEdited', 'sku', sku, 'name', ${r.edit.columns.name})
-        FROM item WHERE organizationId = ${r.org} AND id = ${r.id} AND ${editable(r)}`
+      build: ({ request: r, db }) =>
+        db.insert(activity).select(
+          db
+            .select({
+              id: sql`${r.activity}`.as("id"),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              actorId: sql`${r.actor}`.as("actorId"),
+              actorName: sql`${r.name}`.as("actorName"),
+              action: sql`'ItemEdited'`.as("action"),
+              detail: sql`''`.as("detail"),
+              createdAt: sql`${r.at}`.as("createdAt"),
+              fact: sql`json_object('_tag', 'ItemEdited', 'sku', ${item.sku}, 'name', ${r.edit.columns.name})`.as(
+                "fact"
+              )
+            })
+            .from(item)
+            .where(and(eq(item.organizationId, r.org), eq(item.id, r.id), editable({ db, r })))
+        )
     })
-    const editItem = D1.statement({
+    const editItem = yield* Drizzle.statement({
       Request: EditRequest,
       Result: S.Array(StoredItemFromRow),
-      execute: (r) => sql`UPDATE item SET
-          ${sql.join(", ", false)(A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${sql(column)} = ${value}`))},
-          revision = revision + 1, updatedById = ${r.actor}, updatedBy = ${r.name}, updatedAt = ${r.at}
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND ${editable(r)}
-        RETURNING ${itemColumns(sql)}`
+      build: ({ request: r, db }) =>
+        db
+          .update(item)
+          .set({
+            ...r.edit.columns,
+            revision: sql`${item.revision} + 1`,
+            updatedById: r.actor,
+            updatedBy: r.name,
+            updatedAt: r.at
+          })
+          .where(and(eq(item.organizationId, r.org), eq(item.id, r.id), editable({ db, r })))
+          .returning(itemSelection)
     })
     const editHandler: {
       (options: { readonly actor: Member; readonly change: ItemEdit }): (self: string) => Effect.Effect<EditOutcome>
@@ -833,7 +912,7 @@ export const ItemStoreD1 = Layer.effect(
         function* (
           self: string,
           options: { readonly actor: Member; readonly change: ItemEdit }
-        ): Effect.fn.Return<EditOutcome, S.SchemaError | SqlError.SqlError | D1Error> {
+        ): Effect.fn.Return<EditOutcome, S.SchemaError | D1Error> {
           const { actor, change } = options
           const at = yield* DateTime.now
           const activity = yield* random.uuidV4()
@@ -866,4 +945,4 @@ export const ItemStoreD1 = Layer.effect(
     )
     return ItemStore.of({ page, facets, edit })
   })
-).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+).pipe(Layer.provide(SecureRandom.layerWebCrypto), Layer.provide(Drizzle.layer))

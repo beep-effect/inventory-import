@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -11,6 +12,7 @@ import { CalendarDay } from "@beep/schema/LocalDate"
 
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
 import type { PropertyType } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
@@ -333,6 +335,26 @@ describe("the catalog's StoredItem", () => {
       property("firstReceivedOn").presence,
       property("firstReceivedOn").valueTypeApiName
     ]).toEqual(["Date", "Nullable", O.fromUndefinedOr(isoDateIdentity)])
+  })
+
+  it("states the cost's decimals as the most its value type's schema admits", () => {
+    const cost = property("unitCost").dataType
+    const scale = cost.type === "Decimal" ? cost.scale : O.none()
+    const isCost = S.is(S.toType(UnitCost))
+    const withDecimals = (decimals: number) => BigDecimal.make(10n ** BigInt(decimals) + 1n, decimals)
+    expect(O.map(scale, (decimals) => [isCost(withDecimals(decimals)), isCost(withDecimals(decimals + 1))])).toEqual(
+      O.some([true, false])
+    )
+  })
+
+  it("reads no decimals from a decimal schema that bounds none, and the most from one that does", () => {
+    const Bounded = S.BigDecimal.check(S.makeFilter((value) => value.scale <= 2)).annotate({ identifier: "Bounded" })
+    const Open = S.BigDecimal.annotate({ identifier: "Open" })
+    expect([
+      ValueType.of(Bounded, { dataType: "Decimal" }).decimals,
+      ValueType.of(Open, { dataType: "Decimal" }).decimals,
+      ValueType.of(S.Int.annotate({ identifier: "Whole" }), { dataType: "Integer" }).decimals
+    ]).toEqual([O.some(2), O.none(), O.none()])
   })
 
   it("reads tags, dimensions and vendors by their structure", () => {

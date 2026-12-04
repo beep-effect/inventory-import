@@ -31,11 +31,14 @@ import {
   TwoValueOperator
 } from "./Condition.ts"
 import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
+import { daysOfInstantFilter, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import { FacetChoice } from "./Facet.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
 import { sortable } from "./Order.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import type { RelativeRange } from "./RelativeRange.ts"
+import { WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 
 type ObjectFilter = Filter.ObjectFilter
@@ -47,12 +50,14 @@ const withParts = (
     readonly where?: O.Option<ObjectFilter>
     readonly orderBy?: ReadonlyArray<PropertyOrdering>
     readonly search?: string
+    readonly within?: ReadonlyArray<WithinRange>
   }
 ): TableQuery =>
   TableQuery.make({
     where: parts.where ?? query.where,
     orderBy: parts.orderBy ?? query.orderBy,
-    search: parts.search ?? query.search
+    search: parts.search ?? query.search,
+    within: parts.within ?? query.within
   })
 
 // -----------------------------------------------------------------------------
@@ -144,16 +149,18 @@ const contained = (
   return Filter.ObjectFilter.guards.Or(filter) ? containsAll(filter.filters, 2) : O.none()
 }
 
-// At least `least` `Contains` leaves on one property, and nothing else: an `Or` needs two (one value is a bare
-// `Contains`), an `And` one ("has all of" one value is an `And` of one).
+// At least `least` `Contains` leaves on one property, each naming it, and nothing else: an `Or` needs two (one value
+// is a bare `Contains`), an `And` one ("has all of" one value is an `And` of one). A leaf on a field of a group of
+// fields names no property, so a tree that holds one is no list condition (read as one, it would be dropped).
 const containsAll = (
   filters: ReadonlyArray<ObjectFilter>,
   least: number
 ): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
   const leaves = A.filter(filters, isContains)
-  const names = A.dedupe(A.flatMap(leaves, (leaf) => O.toArray(byName(leaf))))
+  const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
+  const names = A.dedupe(named)
   const values = A.map(leaves, (leaf) => leaf.value)
-  return filters.length >= least && leaves.length === filters.length && names.length === 1
+  return filters.length >= least && leaves.length === filters.length && named.length === leaves.length && names.length === 1
     ? O.flatMap(A.head(leaves), (leaf) =>
         A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()
       )
@@ -332,11 +339,13 @@ export const withConditions: {
 export const clearFilters = (query: TableQuery): TableQuery => withParts(query, { where: O.none() })
 
 /**
- * Today's Reset: every filter and the search cleared (the join goes with the filters); the sort is kept.
+ * Today's Reset: every filter, each relative range and the search cleared (the join goes with the filters); the sort
+ * is kept.
  *
  * @category rules
  */
-export const clearAll = (query: TableQuery): TableQuery => withParts(query, { where: O.none(), search: "" })
+export const clearAll = (query: TableQuery): TableQuery =>
+  withParts(query, { where: O.none(), search: "", within: [] })
 
 // -----------------------------------------------------------------------------
 // The quick facets
@@ -382,6 +391,33 @@ export const facetChosen: {
   (query: TableQuery, property: PropertyApiName): FacetChoice
 } = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice =>
   O.getOrElse(A.findFirst(conditionsOf(query), facetChoiceOf(property)), () => nothingChosen)
+)
+
+/**
+ * What a quick facet has ticked after a tick in its list, given the keys the list gives back (each value by its text,
+ * "Not set" by `notSetKey`): every value chosen or listed whose key is still ticked, the chosen ones first. A value
+ * chosen that the list does not show (held by no row now, past the list's length, or the list not read yet) stays
+ * chosen until it is unticked; only the value unticked goes.
+ *
+ * @category rules
+ */
+export const tickedChoice: {
+  (
+    listed: ReadonlyArray<ScalarValue>,
+    keys: ReadonlyArray<string>,
+    notSetKey: string
+  ): (chosen: FacetChoice) => FacetChoice
+  (chosen: FacetChoice, listed: ReadonlyArray<ScalarValue>, keys: ReadonlyArray<string>, notSetKey: string): FacetChoice
+} = dual(
+  4,
+  (chosen: FacetChoice, listed: ReadonlyArray<ScalarValue>, keys: ReadonlyArray<string>, notSetKey: string): FacetChoice =>
+    FacetChoice.make({
+      values: A.filter(
+        A.dedupeWith(A.appendAll(chosen.values, listed), (one, other) => String(one) === String(other)),
+        (value) => A.contains(keys, String(value))
+      ),
+      blank: A.contains(keys, notSetKey)
+    })
 )
 
 /**
@@ -446,20 +482,26 @@ const ownedBy = (
 
 // Writes a quick control's condition in its place: added at the end when it had none, removed when there is none
 // now, the other conditions and the join kept.
+const writeOwned = (
+  query: TableQuery,
+  owned: O.Option<{ readonly index: number }>,
+  next: O.Option<ObjectFilter>
+): TableQuery =>
+  O.match(owned, {
+    onNone: () => O.match(next, { onNone: () => query, onSome: (filter) => addCondition(query, filter) }),
+    onSome: ({ index }) =>
+      O.match(next, {
+        onNone: () => removeCondition(query, index),
+        onSome: (filter) => replaceCondition(query, index, filter)
+      })
+  })
+
 const setOwned = (
   query: TableQuery,
   property: PropertyApiName,
   operators: ReadonlyArray<ConditionOperator>,
   next: O.Option<Condition>
-): TableQuery =>
-  O.match(ownedBy(query, property, operators), {
-    onNone: () => O.match(next, { onNone: () => query, onSome: (condition) => addCondition(query, toFilter(condition)) }),
-    onSome: ({ index }) =>
-      O.match(next, {
-        onNone: () => removeCondition(query, index),
-        onSome: (condition) => replaceCondition(query, index, toFilter(condition))
-      })
-  })
+): TableQuery => writeOwned(query, ownedBy(query, property, operators), O.map(next, toFilter))
 
 const rangeOperators: ReadonlyArray<ConditionOperator> = ["Between"]
 
@@ -497,6 +539,42 @@ export const setRange: {
     )
 )
 
+/**
+ * Sets the range the slider's boxes give on a column, each end read as the column's value: an end it cannot read (21.5
+ * on a whole number) fails with the type it was read as, and the query keeps the range it had (the box is marked);
+ * none, which only Clear or the whole span gives, removes it.
+ *
+ * @category rules
+ */
+export const setRangeOf: {
+  (
+    column: { readonly property: PropertyDescription },
+    range: O.Option<readonly [number, number]>
+  ): (query: TableQuery) => Result.Result<TableQuery, PropertyTypeKind>
+  (
+    query: TableQuery,
+    column: { readonly property: PropertyDescription },
+    range: O.Option<readonly [number, number]>
+  ): Result.Result<TableQuery, PropertyTypeKind>
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    column: { readonly property: PropertyDescription },
+    range: O.Option<readonly [number, number]>
+  ): Result.Result<TableQuery, PropertyTypeKind> => {
+    const property = PropertyApiName.make(column.property.name)
+    return O.match(range, {
+      onNone: () => Result.succeed(setRange(query, property, O.none())),
+      onSome: ([from, to]) =>
+        Result.map(
+          Result.all([operandOf(column, String(from)), operandOf(column, String(to))]),
+          ([start, end]) => setRange(query, property, O.some([start, end] as const))
+        )
+    })
+  }
+)
+
 const dayOperators: ReadonlyArray<ConditionOperator> = ["Is", "Between"]
 
 /**
@@ -522,6 +600,41 @@ export const daysChosen: {
     })
   )
 )
+
+/**
+ * The relative range a calendar filter keeps a property within, when one is chosen.
+ *
+ * @category getters
+ */
+export const withinChosen: {
+  (property: PropertyApiName): (query: TableQuery) => O.Option<RelativeRange>
+  (query: TableQuery, property: PropertyApiName): O.Option<RelativeRange>
+} = dual(2, (query: TableQuery, property: PropertyApiName): O.Option<RelativeRange> =>
+  O.map(
+    A.findFirst(query.within, (within) => within.property === property),
+    (within) => within.range
+  )
+)
+
+/**
+ * Keeps a property within a relative range, as a calendar filter's quick choice does, or none: the days the calendar
+ * picked on it go, since a column is kept within one range of days at a time. The range is kept, never its days.
+ *
+ * @category rules
+ */
+export const setWithin: {
+  (property: PropertyApiName, range: O.Option<RelativeRange>): (query: TableQuery) => TableQuery
+  (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery
+} = dual(3, (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery => {
+  const others = A.filter(query.within, (within) => within.property !== property)
+  const withoutDays = setInstantDays(setDays(query, property, O.none()), property, O.none())
+  return withParts(O.isSome(range) ? withoutDays : query, {
+    within: O.match(range, {
+      onNone: () => others,
+      onSome: (chosen) => A.append(others, WithinRange.make({ property, range: chosen }))
+    })
+  })
+})
 
 /**
  * Sets the days today's calendar filter writes on a property: one day as "is", a first and a last as "is between"
@@ -556,6 +669,76 @@ export const setDays: {
           {
             onNone: (): Condition => Condition.cases.One.make({ property, operator: "Is", value: from }),
             onSome: (last): Condition => Condition.cases.Two.make({ property, operator: "Between", from, to: last })
+          }
+        )
+      )
+    )
+)
+
+// The first condition the calendar wrote on a column of instants: one that reads back as one day or a first and a
+// last day on it, as the filter menu reads it.
+const instantDaysOwned = (
+  query: TableQuery,
+  property: PropertyApiName
+): O.Option<{ readonly index: number; readonly days: ReadonlyArray<string> }> =>
+  A.findFirst(conditionsOf(query), (filter, index) =>
+    pipe(
+      daysOfInstantFilter(filter),
+      O.filter((draft) => draft.property === property && A.contains(dayOperators, draft.operator)),
+      O.map((draft) => ({ index, days: draft.texts }))
+    )
+  )
+
+/**
+ * The days today's calendar shows chosen on a column of instants (a Timestamp): the day or days a condition it wrote
+ * reads back as, as the filter menu reads them.
+ *
+ * @category rules
+ */
+export const instantDaysChosen: {
+  (property: PropertyApiName): (
+    query: TableQuery
+  ) => O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  (query: TableQuery, property: PropertyApiName): O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+} = dual(2, (query: TableQuery, property: PropertyApiName) =>
+  O.flatMap(instantDaysOwned(query, property), ({ days }) =>
+    O.map(A.get(days, 0), (from) => ({ from, to: A.get(days, 1) }))
+  )
+)
+
+/**
+ * Sets the days today's calendar writes on a column of instants, as the filter menu writes a day there: one day as
+ * "is" (from its start to the start of the next), a first and a last as "is between" (the start of the first to the
+ * end of the last), the same day twice as one day; none removes it.
+ *
+ * @category rules
+ */
+export const setInstantDays: {
+  (
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  ): (query: TableQuery) => TableQuery
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  ): TableQuery
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  ): TableQuery =>
+    writeOwned(
+      query,
+      instantDaysOwned(query, property),
+      O.flatMap(days, ({ from, to }) =>
+        O.match(
+          O.filter(to, (last) => last !== from),
+          {
+            onNone: () => instantFilterOfDays(property, "Is", [from]),
+            onSome: (last) => instantFilterOfDays(property, "Between", [from, last])
           }
         )
       )
