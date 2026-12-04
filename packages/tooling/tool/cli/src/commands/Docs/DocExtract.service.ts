@@ -49,7 +49,7 @@ import { kindOfFile } from "./DocFacets.rules.ts"
 import { linkResolver } from "./DocLinks.rules.ts"
 import type { DocApi, DocDiagnostic, DocLink, DocSeeTag } from "./DocModel.schema.ts"
 import { DocLinkResolution, DocModel } from "./DocModel.schema.ts"
-import type { ModuleParts, SourceContext } from "./DocSource.rules.ts"
+import type { FingerprintSource, ModuleParts, SourceContext } from "./DocSource.rules.ts"
 import { moduleOf, readSource } from "./DocSource.rules.ts"
 
 const $I = $RepoCliId.create("commands/Docs/DocExtract.service")
@@ -92,6 +92,8 @@ export declare namespace DocPackage {
 export interface DocExtractorShape {
   /** Every package the extractor can read, in the order of their folders. */
   readonly packages: Effect.Effect<ReadonlyArray<DocPackage>, RepoError>
+  /** Reads the source pairs for each documented export of one package. */
+  readonly fingerprintSources: (pkg: DocPackage) => Effect.Effect<ReadonlyArray<FingerprintSource>, RepoError>
   /** Hashes the workspace files and configs that any package's model could read. */
   readonly workspaceHash: (workspace: ReadonlyArray<DocPackage>) => Effect.Effect<string, RepoError>
   /** Hashes the workspace fingerprint and the files the packages' compiler programs actually read. */
@@ -123,6 +125,34 @@ const hashVersion = "docs-model/5"
 const isOwnSource = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) && !Str.endsWith(".d.ts")(file)
 
+/**
+ * Reads fingerprints from a historical file under its current package and source path. A standalone compiler program
+ * resolves local bindings while keeping other files out of the historical snapshot.
+ *
+ * @category converting
+ */
+export const historicalFingerprints = (input: {
+  readonly pkg: DocPackage
+  readonly root: string
+  readonly file: string
+  readonly text: string
+}): ReadonlyArray<FingerprintSource> => {
+  const { pkg, root, file, text } = input
+  const project = new Project({ compilerOptions: { noLib: true, noResolve: true } })
+  const sourceFile = project.createSourceFile(`${root}/${file}`, text, { overwrite: true }).compilerNode
+  const program = project.getProgram().compilerObject
+  const named = moduleOf({
+    packageName: pkg.name,
+    exports: pkg.exports,
+    underSrc: Str.slice(`${pkg.dir}/src/`.length)(file)
+  })
+  return readSource({
+    sourceFile,
+    captureFingerprints: true,
+    context: { root, file, moduleName: named.moduleName, exported: named.exported, checker: program.getTypeChecker() }
+  }).fingerprintSources
+}
+
 const byDir: Order.Order<DocPackage> = Order.mapInput(Order.String, (pkg: DocPackage) => pkg.dir)
 
 // One file read: its module record's parts and its records, each link still unresolved.
@@ -133,6 +163,7 @@ interface ReadModule {
   readonly hash: string
   readonly parts: ModuleParts
   readonly apis: ReadonlyArray<DocApi.Encoded>
+  readonly fingerprintSources: ReadonlyArray<FingerprintSource>
   readonly diagnostics: ReadonlyArray<DocDiagnostic.Encoded>
 }
 
@@ -193,7 +224,8 @@ const extendedOf = (first: string): ReadonlyArray<string> => {
 const readPackage = (input: {
   readonly root: string
   readonly pkg: DocPackage
-  readonly hashes: ReadonlyArray<string>
+  readonly hashes?: ReadonlyArray<string>
+  readonly captureFingerprints?: boolean
 }): ReadonlyArray<ReadModule> => {
   const { root, pkg } = input
   const configs = configsOf(`${root}/${pkg.dir}/tsconfig.json`)
@@ -208,7 +240,7 @@ const readPackage = (input: {
     const absolute = `${root}/${file}`
     const underSrc = Str.slice(`${pkg.dir}/src/`.length)(file)
     const named = moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc })
-    const hash = O.getOrElse(A.get(input.hashes, index), () => "")
+    const hash = O.getOrElse(A.get(input.hashes ?? [], index), () => "")
     const found = A.findFirst(configs, (config) => {
       const program = programOf(config)
       return O.map(O.fromNullishOr(program.getSourceFile(absolute)), (sourceFile) => ({ program, sourceFile }))
@@ -221,6 +253,7 @@ const readPackage = (input: {
         hash,
         parts: unreadModule(file),
         apis: [],
+        fingerprintSources: [],
         diagnostics: [
           { code: "tsconfig", message: `${file} is in no program of ${pkg.dir}/tsconfig.json`, range: [0, 0] }
         ]
@@ -234,7 +267,7 @@ const readPackage = (input: {
           checker: program.getTypeChecker(),
           program
         }
-        const reading = readSource({ context, sourceFile })
+        const reading = readSource({ context, sourceFile, captureFingerprints: input.captureFingerprints === true })
         return {
           file,
           moduleName: named.moduleName,
@@ -242,6 +275,7 @@ const readPackage = (input: {
           hash,
           parts: reading.module,
           apis: reading.apis,
+          fingerprintSources: reading.fingerprintSources,
           diagnostics: reading.diagnostics
         }
       }
@@ -490,24 +524,45 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       return yield* repo.sha256(encoder.encode(A.join([hashVersion, workspaceHash, ...asked, ...program], "\n")))
     })
 
+    const read = (input: Omit<Parameters<typeof readPackage>[0], "root">) =>
+      Effect.try({
+        try: () => readPackage({ root: repo.root, ...input }),
+        catch: (cause) =>
+          RepoError.make({
+            path: `${input.pkg.dir}/tsconfig.json`,
+            message: `${input.pkg.dir} could not be read by TypeScript: ${Formatter.format(cause)}`
+          })
+      })
+    const fingerprintSources: DocExtractorShape["fingerprintSources"] = Effect.fn("DocExtractor.fingerprintSources")(
+      function* (pkg): Effect.fn.Return<ReadonlyArray<FingerprintSource>, RepoError> {
+        const modules = yield* read({ pkg, captureFingerprints: true })
+        const unread = A.flatMap(modules, (module) => A.filter(module.diagnostics, (one) => one.code === "tsconfig"))
+        if (A.isReadonlyArrayNonEmpty(unread))
+          return yield* RepoError.make({
+            path: pkg.dir,
+            message: A.join(
+              A.map(unread, (one) => one.message),
+              "\n"
+            )
+          })
+        return A.dedupeWith(
+          A.flatMap(modules, (module) => module.fingerprintSources),
+          (self, that) => self.id === that.id
+        )
+      }
+    )
+
     const model: DocExtractorShape["model"] = Effect.fn("DocExtractor.model")(function* (input: {
       readonly packages: ReadonlyArray<DocPackage>
       readonly generatedAt: O.Option<DateTime.Utc>
       readonly inputHash?: string
     }): Effect.fn.Return<DocModel, RepoError> {
       const chosen = input.packages
-      const read = yield* Effect.forEach(
+      const modules = yield* Effect.forEach(
         chosen,
         Effect.fnUntraced(function* (pkg): Effect.fn.Return<ReadonlyArray<ReadModule>, RepoError> {
           const hashes = yield* Effect.forEach(pkg.files, hashOf, { concurrency: 16 })
-          return yield* Effect.try({
-            try: () => readPackage({ root: repo.root, pkg, hashes }),
-            catch: (cause) =>
-              RepoError.make({
-                path: `${pkg.dir}/tsconfig.json`,
-                message: `${pkg.dir} could not be read by TypeScript: ${Formatter.format(cause)}`
-              })
-          })
+          return yield* read({ pkg, hashes })
         }),
         { concurrency: 1 }
       )
@@ -518,7 +573,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
           Effect.flatMap((workspaceHash) => inputHash({ packages: chosen, workspaceHash }))
         ))
       const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
-      const encoded = modelOf({ modules: A.flatten(read), generatedAt: DateTime.formatIso(now), inputHash: hash })
+      const encoded = modelOf({ modules: A.flatten(modules), generatedAt: DateTime.formatIso(now), inputHash: hash })
       return yield* S.decodeEffect(DocModel)(encoded).pipe(
         Effect.mapError((cause) =>
           RepoError.make({
@@ -529,7 +584,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       )
     })
 
-    return DocExtractor.of({ packages, workspaceHash, inputHash, model })
+    return DocExtractor.of({ packages, fingerprintSources, workspaceHash, inputHash, model })
   })
 )
 

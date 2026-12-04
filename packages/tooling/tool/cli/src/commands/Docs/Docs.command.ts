@@ -40,6 +40,7 @@ import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
 import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsModel, modelSentence } from "./DocModel.task.ts"
+import { docsStaleCommand } from "./DocStale.command.ts"
 import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
 import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
@@ -594,6 +595,7 @@ export const docsCommand = (root: () => Command.Command.Any) =>
       docsPacketCommand,
       docsLinksCommand,
       docsRetypeCommand,
+      docsStaleCommand,
       docsUnitsCommand,
       docsReworkCommand
     ])

@@ -1,0 +1,19 @@
+{
+  "base": "8e93159cc00358de489a71c5de1089f567e92f33",
+  "exports": {
+    "RootDeclaration:Type:@beep/identity-next/Identity.Annotated": "09659a893e7f03104e678b6c730a2661a03247c3786898a813931c2b2a399007:ded9e831b28c23aac2a250438a4bfe2aa870e9f9699af7ba7b6fc8585907fd3d",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Annotation": "8ebfceefc870ec0a49c898080e6b49ea9cd7eceae91764308692c19bfde74a66:cae4cb59c0c5e24a142f964e1c124789d755894f98cba3c0ca6f10909c549f2b",
+    "RootDeclaration:Type:@beep/identity-next/Identity.BlockExtras": "069670431089d9bb99bed6b228cc96c7c8adff97088f4672851e8e8a8207a7ef:bed0c4428f4708b2e69bb3789c00fade76b6637d491035d6da0cab6cd608fc5e",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Composer": "15172b8a1c3b29b9daeb9cc50e4a7c9f8967cb03a549d94e01210413b073838e:8a5ae4da295aee7b44049e3f99560e083a9dd48f56768353ca7ef30826109262",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Described": "602ea8f3ed4aa8a8c07e991056d92ab3c8dbc02c280c8a3560de5128a9d956f7:db767be008ed4678818ad94d9a7c0f456ff6b7185c2a1b64a6c1e33cd1be6ea3",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Identifier": "7b98a7a9876eda4056feaffb9aa3ebc8feff94c7ff78207cd91f11ea54173302:e366156a743455e6303c66e4210432898b330cbc3bc56cebcdac456ce9f87366",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Name": "666397d52c344397afb929f92375043e3f52fbaad8ccaa6734a8d86029901e77:20f68fbfdcde42f2c5e822e03c1915e335c6a381b0e429e54b852c671e8bba96",
+    "RootDeclaration:Type:@beep/identity-next/Identity.NameProblem": "4ea37d7cb37d0b3cd715cd9a34049273e985bb6134c2d7546d22c818458b92ee:51f55e829d41c6ed5d07c3e0a5beea78cc16752d484c61f8c5e9d3b916fd5a29",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Named": "0aa8f80b035127271aeaefc16574cae57a383114bf14243279825960b85aa498:e8e8b058a55a4f0084582357132f0b676c655ab800f5e3478983ba6e58e94bce",
+    "RootDeclaration:Type:@beep/identity-next/Identity.PackageNameProblem": "72887f33675a439880bd409967c4c4720821f6165ea5454abb2e32f6070050a4:ec6f1d9691b13e3ac38a6e4f088ee0710c517836ff2fe58f320f52572271291d",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Refuse": "cbb23a409717b9f4ddc43995bcf90cb440cbbe0c8180527397abd7b0803031df:079ab627bd99eb6910cc95daccfca6d27c4b9306766a5cace1a7f48e80b3d344",
+    "RootDeclaration:Type:@beep/identity-next/Identity.Refused": "aa48e7629fbe046b0beedcad4790cab58e2cec8f27d702c300a38f32fb4c9370:1e9d82e3c89e098758d5f6c2f532d616d5e077dbc3b351ff60db39e74aaedbda",
+    "RootDeclaration:Type:@beep/identity-next/Identity.SchemaExtras": "ed36d88ef5b85000a8ddc12aab794078ecfdbadd20fc1e198d04b1434818d061:0c28e2b666b8ce5e99fab896ece8ba30c0fb0c7dca941cad935d6de5ce941df5",
+    "RootDeclaration:Value:@beep/identity-next/Identity.make": "69cb25565b6888d85750dd5decc4abfd62520adc7fc55484637a119242a8967f:59dc45eeebc5686b2c64ff290919c8bc81d563624e362803c621dcabbfa0e76b"
+  }
+}
