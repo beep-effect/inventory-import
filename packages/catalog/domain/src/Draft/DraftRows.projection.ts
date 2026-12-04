@@ -502,6 +502,7 @@ const factsOf: {
         act: event.change,
         step: event.step,
         label: event.label,
+        notice: event.notice,
         actor: event.actor,
         actorName: event.actorName,
         redoes: O.fromUndefinedOr(event.redoes),
@@ -531,6 +532,7 @@ const factsOf: {
         byName: event.byName,
         madeOn: event.madeOn,
         label: event.label,
+        notice: event.notice,
         patch: event.patch,
         rows: event.rows
       })

@@ -35,6 +35,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
@@ -89,7 +90,6 @@ import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rule
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"

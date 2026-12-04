@@ -20,6 +20,7 @@ import {
   Columns3Icon,
   DownloadIcon,
   HistoryIcon,
+  LoaderCircleIcon,
   Redo2Icon,
   Rows2Icon,
   Rows3Icon,
@@ -62,8 +63,8 @@ import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-gr
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
-import { Primary, confirmLine, heldLine, primary, result } from "../Draft/Confirm.rules.ts"
-import { filterWord, importSummary } from "../Draft/DraftWords.rules.ts"
+import { Primary, confirmLine, heldLineFor, primary, result } from "../Draft/Confirm.rules.ts"
+import { filterWord, importSummaryFor } from "../Draft/DraftWords.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import type { Act } from "../Draft/values/Act.value.ts"
 import { Action } from "../Draft/values/Action.value.ts"
@@ -79,8 +80,12 @@ import { ReviewQueue } from "../Queue/ReviewQueue.component.tsx"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
 import { ActivityPanel } from "./ActivityPanel.component.tsx"
 import { facetColumn } from "./FacetColumn.rules.ts"
+import type { DeliverHeldCsv } from "./HeldDownload.browser.ts"
 import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
+import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
+import type { RegionReader } from "./RegionReader.atoms.ts"
+import { ReaderScope } from "./RegionReader.atoms.ts"
 import { TableScope } from "./RegionTable.atoms.ts"
 import type { RegionTable } from "./RegionTable.runtime.ts"
 import {
@@ -97,7 +102,6 @@ import {
 import type { CellEditor, RowAction } from "./ReviewRegion.rules.ts"
 import { LoadState, RegionMode } from "./ReviewRegion.rules.ts"
 import type { Region } from "./ReviewRegion.runtime.ts"
-import { densityWords } from "./ReviewWords.data.ts"
 import { ToolButton } from "./ToolButton.component.tsx"
 import { WorkList } from "./WorkList.component.tsx"
 import type { Activity } from "./values/Activity.value.ts"
@@ -118,7 +122,6 @@ const isPrimaryImport = Primary.$is("Import")
 const isPrimaryIdle = Primary.$is("Idle")
 const isPrimaryDone = Primary.$is("Done")
 
-const whole = new Intl.NumberFormat("en-US")
 /** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
 // An Apple platform names its keys with symbols. A schema of the platform's name, read with its guard.
 const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
@@ -127,6 +130,7 @@ const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
 /** What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms. */
 export type ReviewRegionProps = {
+  readonly reader?: Atom.Atom<RegionReader>
   /** The page's `h1`: the job and the file ("Review items.csv"). */
   readonly title: string
   /** What a row is called, singular and plural. */
@@ -205,6 +209,10 @@ export type ReviewRegionProps = {
    * line of what they did. Never the filled button.
    */
   readonly summaryAction?: React.ReactNode
+  /** Delivers the prepared CSV for a caller that records its own receipt before saving it. */
+  readonly deliverHeldCsv?: DeliverHeldCsv
+  /** The first two headings of the held-row CSV in the reader's language. */
+  readonly heldCsvHeadings?: readonly [row: string, reason: string]
   /**
    * What happens to the rules' own lossless fixes (`row.applied`). "Propose" (the default) asks first: they are
    * proposals the person takes in one click, counted under Needs you until then. "Apply" puts them in force on
@@ -284,7 +292,15 @@ export function ReviewRegion(props: ReviewRegionProps) {
         id
       }}
     >
-      <RegionWithTable {...props} />
+      {props.reader === undefined ? (
+        <ReaderScope.Provider>
+          <RegionWithTable {...props} />
+        </ReaderScope.Provider>
+      ) : (
+        <ReaderScope.Context.Provider value={props.reader}>
+          <RegionWithTable {...props} />
+        </ReaderScope.Context.Provider>
+      )}
     </RegionScope.Provider>
   )
 }
@@ -292,6 +308,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
 /** One table instance: sorting, hidden columns, faceted filters and search come from the data-table parts. */
 function RegionWithTable(props: ReviewRegionProps) {
   const region = useAtomValue(RegionScope.use())
+  const reader = ReaderScope.use()
   const { table } = useDataTable({
     data: useAtomValue(region.tableData),
     columns: useAtomValue(region.columnDefs),
@@ -300,7 +317,7 @@ function RegionWithTable(props: ReviewRegionProps) {
     getRowId: (view) => view.row.id
   })
   return (
-    <TableScope.Provider value={{ region, table }}>
+    <TableScope.Provider value={{ region, table, reader }}>
       <RegionWithGrid {...props} region={region} table={table} />
     </TableScope.Provider>
   )
@@ -322,6 +339,9 @@ function RegionWithGrid(props: WithTable) {
 }
 
 function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
+  const reader = useAtomValue(ReaderScope.use())
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
   const { region, table, regionTable } = props
   // On its own page the region has an import button and a confirm step; inside another page it has neither.
   const standalone = RegionMode.$match(props.mode, {
@@ -406,6 +426,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const density = useAtomValue(keptDensity)
   const chooseDensity = useAtomSet(keptDensity)
   const main = primary({
+    reader: reader.words,
     columns,
     counts,
     noun: props.noun,
@@ -465,7 +486,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     (item) => item.kind.label
   )
   const statusCaption = `${props.title}: ${ReviewText.word(filterWord(words, filter))}`
-  const countCaption = `${whole.format(ordered.length)} ${ordered.length === 1 ? props.noun[0] : noun}`
+  const countCaption = say(c.CountNoun.make({ count: ordered.length, one: props.noun[0], many: noun }))
   const caption = O.match(activeLabel, {
     onNone: () => `${statusCaption}, ${countCaption}`,
     onSome: (label) => `${statusCaption}, ${label}, ${countCaption}`
@@ -484,24 +505,26 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       : []),
     { id: "All", label: words.all, n: counts.total }
   ]
+  const wordStep = (step: { readonly label: string; readonly notice: O.Option<RegionControl> }): string =>
+    O.match(step.notice, { onNone: () => step.label, onSome: say })
   const lastStep = O.isNone(region.input.history)
-    ? O.map(A.last(state.undo), (step) => step.label)
-    : O.map(A.head(stacks.undo), (step) => step.label)
+    ? O.map(A.last(state.undo), wordStep)
+    : O.map(A.head(stacks.undo), wordStep)
   const nextRedo = O.isNone(region.input.history)
-    ? O.map(A.last(state.redo), (step) => step.label)
-    : O.map(A.head(stacks.redo), (step) => step.label)
+    ? O.map(A.last(state.redo), wordStep)
+    : O.map(A.head(stacks.redo), wordStep)
   const held = notImported(counts)
 
   const showAll = (
     <Button variant="link" size="sm" onClick={() => chooseFilter("All")}>
-      Show all {whole.format(counts.total)}
+      {say(c.All.make({ count: counts.total }))}
     </Button>
   )
   const empty: React.ReactNode = A.isReadonlyArrayEmpty(rows) ? (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>No rows in this file</EmptyTitle>
-        <EmptyDescription>The file has a header and nothing under it.</EmptyDescription>
+        <EmptyTitle>{say(c.Empty.make({}))}</EmptyTitle>
+        <EmptyDescription>{say(c.EmptyNote.make({}))}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>{props.emptyAction}</EmptyContent>
     </Empty>
@@ -509,12 +532,12 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     <span className="inline-flex items-center gap-1">
       {FilterId.is.Needs(filter) && Str.isEmpty(search)
         ? counts.needs > 0 && O.isSome(activeLabel)
-          ? `Nothing left under ${activeLabel.value}.`
-          : "Nothing left to decide."
-        : `No ${noun} here.`}
+          ? say(c.NoneUnder.make({ label: activeLabel.value }))
+          : say(c.Decided.make({}))
+        : say(c.NoRows.make({ noun }))}
       {FilterId.is.Needs(filter) && counts.needs > 0 && Str.isEmpty(search) ? (
         <Button variant="link" size="sm" onClick={() => step(false)}>
-          Next problem
+          {say(c.Next.make({}))}
         </Button>
       ) : (
         showAll
@@ -527,10 +550,13 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const undoButton = readOnly ? null : (
     <>
       <ToolButton
-        label={O.match(lastStep, { onNone: () => "Undo", onSome: (step) => `Undo: ${step}` })}
+        label={O.match(lastStep, {
+          onNone: () => say(c.Undo.make({})),
+          onSome: (step) => say(c.UndoStep.make({ step }))
+        })}
         tip={O.match(lastStep, {
-          onNone: () => "Nothing to undo",
-          onSome: (step) => `Undo: ${ReviewText.word(step)} (${undoKeys})`
+          onNone: () => say(c.CannotUndo.make({})),
+          onSome: (step) => say(c.UndoShortcut.make({ step: ReviewText.word(step), keys: undoKeys }))
         })}
         narrow={narrow}
         disabled={O.isNone(lastStep)}
@@ -539,10 +565,13 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         <Undo2Icon aria-hidden />
       </ToolButton>
       <ToolButton
-        label={O.match(nextRedo, { onNone: () => "Redo", onSome: (step) => `Redo: ${step}` })}
+        label={O.match(nextRedo, {
+          onNone: () => say(c.Redo.make({})),
+          onSome: (step) => say(c.RedoStep.make({ step }))
+        })}
         tip={O.match(nextRedo, {
-          onNone: () => "Nothing to redo",
-          onSome: (step) => `Redo: ${ReviewText.word(step)} (${redoKeys})`
+          onNone: () => say(c.CannotRedo.make({})),
+          onSome: (step) => say(c.RedoShortcut.make({ step: ReviewText.word(step), keys: redoKeys }))
         })}
         narrow={narrow}
         disabled={O.isNone(nextRedo)}
@@ -558,7 +587,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       type="single"
       variant="outline"
       size={narrow ? "lg" : "sm"}
-      aria-label="Show"
+      aria-label={say(c.ShowRows.make({}))}
       value={FilterId.is.Auto(filter) ? "" : filter}
       onValueChange={(next) => {
         if (S.is(FilterId)(next)) chooseFilter(next)
@@ -573,13 +602,15 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
           <ToggleGroupItem key={entry.id} value={entry.id} className="h-11 min-w-fit flex-1">
             <span className="flex flex-col items-center">
               <span className="leading-4 whitespace-nowrap">{entry.label}</span>
-              <span className="text-xs leading-4 text-muted-foreground tabular-nums">{whole.format(entry.n)}</span>
+              <span className="text-xs leading-4 text-muted-foreground tabular-nums">
+                {reader.formatters.count(entry.n)}
+              </span>
             </span>
           </ToggleGroupItem>
         ) : (
           <ToggleGroupItem key={entry.id} value={entry.id}>
             {entry.label}
-            <span className="text-muted-foreground tabular-nums">{whole.format(entry.n)}</span>
+            <span className="text-muted-foreground tabular-nums">{reader.formatters.count(entry.n)}</span>
           </ToggleGroupItem>
         )
       )}
@@ -592,12 +623,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const matchButton =
     props.onShowMatching === undefined ? null : (
       <ToolButton
-        label={
-          unmatched > 0
-            ? `Matched columns: ${unmatched} ${unmatched === 1 ? "column" : "columns"} to match`
-            : "Matched columns"
-        }
-        tip={unmatched > 0 ? `${unmatched} to match: open the matched columns` : "Which file column fills each field"}
+        label={unmatched > 0 ? say(c.MatchCount.make({ count: unmatched })) : say(c.Matched.make({}))}
+        tip={unmatched > 0 ? say(c.MatchHint.make({ count: unmatched })) : say(c.MatchedHint.make({}))}
         variant={unmatched > 0 ? "attention" : "ghost"}
         narrow={narrow}
         onClick={props.onShowMatching}
@@ -607,7 +634,19 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     )
   const columnsMenu = (
     <>
-      {narrow ? null : <DataTableViewOptions table={table} align="end" />}
+      {narrow ? null : (
+        <DataTableViewOptions
+          table={table}
+          align="end"
+          labels={{
+            view: say(c.View.make({})),
+            trigger: say(c.ViewColumns.make({})),
+            dialog: say(c.Columns.make({})),
+            search: say(c.SearchColumns.make({})),
+            empty: say(c.NoColumns.make({}))
+          }}
+        />
+      )}
       {matchButton}
     </>
   )
@@ -634,6 +673,13 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                   }))
               })}
               title={facet.column.label}
+              labels={{
+                dialog: say(c.FacetFilter.make({ field: facet.column.label })),
+                empty: say(c.NoFilterResults.make({})),
+                clear: say(c.ClearFilters.make({})),
+                selected: (count) => say(c.FacetSelected.make({ count })),
+                count: reader.formatters.count
+              }}
               options={A.map(facet.options, (option) => ({
                 label: option.label,
                 value: option.key,
@@ -652,12 +698,16 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`Row height: ${densityWords[density]}`}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={say(density === "Compact" ? c.HeightCompact.make({}) : c.HeightComfortable.make({}))}
+            >
               {density === "Compact" ? <Rows3Icon aria-hidden /> : <Rows2Icon aria-hidden />}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>Row height</TooltipContent>
+        <TooltipContent>{say(c.Height.make({}))}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup
@@ -666,8 +716,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
             if (S.is(Density)(next)) chooseDensity(next)
           }}
         >
-          <DropdownMenuRadioItem value="Compact">Compact</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="Comfortable">Comfortable</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="Compact">{say(c.Compact.make({}))}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="Comfortable">{say(c.Comfortable.make({}))}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -675,16 +725,40 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   // The rows that will not be imported, as a file with a reason on each line: written out when the person asks for
   // it, never while they decide. Nothing to download while none is held.
-  const saveHeld = () => region.saveNotImported(heldFileName)
-  const heldWords = `Download the ${whole.format(held)} ${held === 1 ? "row" : "rows"} not imported (CSV)`
+  const saveHeld = () =>
+    region.saveNotImported({
+      fileName: heldFileName,
+      deliver: props.deliverHeldCsv,
+      headings: props.heldCsvHeadings,
+      reader: reader.words
+    })
+  const downloading = useAtomValue(region.downloading)
+  const heldWords = say(c.Download.make({ count: held }))
+  const downloadingWords = say(c.Downloading.make({}))
+  const heldIcon = downloading ? (
+    <LoaderCircleIcon aria-hidden className="animate-spin" />
+  ) : (
+    <DownloadIcon aria-hidden />
+  )
   const download =
-    held === 0 ? (
-      <ToolButton label="Download the rows not imported" tip="Every row will be imported" narrow={narrow} disabled>
+    held === 0 && !downloading ? (
+      <ToolButton
+        label={say(c.DownloadEmpty.make({}))}
+        tip={say(c.EverythingImported.make({}))}
+        narrow={narrow}
+        disabled
+      >
         <DownloadIcon aria-hidden />
       </ToolButton>
     ) : (
-      <ToolButton label={heldWords} narrow={narrow} onClick={saveHeld}>
-        <DownloadIcon aria-hidden />
+      <ToolButton
+        label={downloading ? downloadingWords : heldWords}
+        narrow={narrow}
+        aria-busy={downloading}
+        disabled={downloading}
+        onClick={saveHeld}
+      >
+        {heldIcon}
       </ToolButton>
     )
 
@@ -693,8 +767,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const whyButton =
     props.explain === undefined || loading ? null : (
       <ToolButton
-        label="Why flagged?"
-        tip={`Why flagged: every reason for the ${flaggedOnScreen.length} flagged ${flaggedOnScreen.length === 1 ? "row" : "rows"} on screen`}
+        label={say(c.Why.make({}))}
+        tip={say(c.FlagHint.make({ count: flaggedOnScreen.length }))}
         narrow={narrow}
         onClick={() => setWhyOpen(true)}
       >
@@ -704,13 +778,13 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const whyPanel =
     props.explain === undefined ? null : (
       <Sheet open={whyOpen} onOpenChange={setWhyOpen}>
-        <SheetContent className="overflow-y-auto">
+        <SheetContent className="overflow-y-auto" closeLabel={say(c.Close.make({}))}>
           <SheetHeader>
-            <SheetTitle>Why flagged?</SheetTitle>
+            <SheetTitle>{say(c.Why.make({}))}</SheetTitle>
             <SheetDescription>
               {A.isReadonlyArrayEmpty(flaggedOnScreen)
-                ? "No row on screen is flagged. Choose another view, or clear the search."
-                : `The ${flaggedOnScreen.length} flagged ${flaggedOnScreen.length === 1 ? "row" : "rows"} on screen, each with every reason. Narrow the view or search to ask about fewer.`}
+                ? say(c.NoneFlagged.make({}))
+                : say(c.FlagExplain.make({ count: flaggedOnScreen.length }))}
             </SheetDescription>
           </SheetHeader>
           {whyOpen && A.isReadonlyArrayNonEmpty(flaggedOnScreen) ? (
@@ -724,8 +798,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     props.activity === undefined ? null : (
       <ToolButton
         ref={activityReturn}
-        label="Activity"
-        tip="Activity: what the review did before you saw it"
+        label={say(c.Activity.make({}))}
+        tip={say(c.ActivityHint.make({}))}
         narrow={narrow}
         onClick={() => setActivityOpen(true)}
       >
@@ -736,9 +810,9 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   // Every row that is not imported, the ones already there too: the same number the confirm and the download say.
   const skipped = held
   const importLabel = importing
-    ? `Importing ${whole.format(counts.ready)}`
+    ? say(c.Importing.make({ count: counts.ready }))
     : counts.ready > 0 && skipped > 0 && isPrimaryImport(main)
-      ? `Import ${whole.format(counts.ready)}, skip ${whole.format(skipped)}`
+      ? say(c.ImportSkip.make({ count: counts.ready, skipped }))
       : main.label
   // With nothing to import and nothing to decide there is no button to press: the words say so, and the caller's
   // next step (`emptyAction`, "Choose another file") stands beside them.
@@ -775,7 +849,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         )
 
   // The one line under the title: what the run found, and the rules' own fixes when they arrived applied.
-  const facts = A.isReadonlyArrayNonEmpty(props.summary) ? props.summary : [`${whole.format(counts.total)} rows`]
+  const facts = A.isReadonlyArrayNonEmpty(props.summary) ? props.summary : [say(c.Rows.make({ count: counts.total }))]
   const titleLine = (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
       <span className="min-w-0">{A.join(facts, " · ")}</span>
@@ -793,7 +867,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
           }
         >
           <CheckIcon aria-hidden />
-          {whole.format(counts.applied)} auto-fixed
+          {say(c.AutoFixed.make({ count: counts.applied }))}
         </Button>
       )}
       {readOnly || loading ? null : props.summaryAction}
@@ -810,17 +884,22 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         : A.join(
             A.filter(
               [
-                heldLine(counts, words),
+                heldLineFor(reader.words)(counts, words),
                 // The caller's sums are of the rows it will import, so they are said as that.
                 // With nothing to import there is nothing to add up.
                 ...A.fromOption(
                   O.map(
                     O.filter(totals, () => counts.ready > 0),
                     (totals) =>
-                      `${whole.format(counts.ready)} to import: ${A.join(
-                        A.map(totals, (total) => `${total.label} ${total.value}`),
-                        ", "
-                      )}`
+                      say(
+                        c.ReadyTotal.make({
+                          count: counts.ready,
+                          totals: A.join(
+                            A.map(totals, (total) => `${total.label} ${total.value}`),
+                            ", "
+                          )
+                        })
+                      )
                   )
                 )
               ],
@@ -844,22 +923,28 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
           ([id, n]) =>
             n === 0 ? null : (
               <Button key={id} variant="outline" size={narrow ? "touch" : "sm"} onClick={() => lookAt(id)}>
-                Show {filterWord(words, id)} {whole.format(n)}
+                {say(c.ShowFilter.make({ name: filterWord(words, id), count: n }))}
               </Button>
             )
         )}
       </div>
       <ul className="flex flex-col gap-1">
-        {A.map(importSummary(views), (line) => (
+        {A.map(importSummaryFor(reader.words)(views), (line) => (
           <li key={line.label} className="flex justify-between gap-6">
             <span className="text-muted-foreground">{line.label}</span>
-            <span className="tabular-nums">{whole.format(line.count)}</span>
+            <span className="tabular-nums">{reader.formatters.count(line.count)}</span>
           </li>
         ))}
       </ul>
-      <Button variant="outline" size={narrow ? "touch" : "sm"} onClick={saveHeld}>
-        <DownloadIcon aria-hidden />
-        {heldWords}
+      <Button
+        variant="outline"
+        size={narrow ? "touch" : "sm"}
+        disabled={downloading}
+        aria-busy={downloading}
+        onClick={saveHeld}
+      >
+        {heldIcon}
+        {downloading ? downloadingWords : heldWords}
       </Button>
     </div>
   ) : null
@@ -871,8 +956,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       </InputGroupAddon>
       <InputGroupInput
         type="search"
-        aria-label={`Search ${noun}`}
-        placeholder="Search"
+        aria-label={say(c.SearchFor.make({ noun }))}
+        placeholder={say(c.Search.make({}))}
         value={search}
         onChange={(event) => {
           setSearch(event.target.value)
@@ -897,14 +982,14 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     onSome: ({ error, onRetry }) => (
       <div className="p-4">
         <Alert variant="destructive" className="max-w-xl">
-          <AlertTitle>The review could not be prepared</AlertTitle>
+          <AlertTitle>{say(c.ReviewFailed.make({}))}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
         {O.match(onRetry, {
           onNone: () => null,
           onSome: (onRetry) => (
             <Button variant="outline" size={narrow ? "touch" : "sm"} className="mt-3" onClick={onRetry}>
-              Try again
+              {say(c.Retry.make({}))}
             </Button>
           )
         })}
@@ -926,8 +1011,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   // The confirm step's one sentence, the same in the phone's drawer and the dialog: the counts, then the caller's note.
   const confirmDescription = O.match(importNote, {
-    onNone: () => confirmLine({ counts, noun: props.noun, words }),
-    onSome: (note) => `${confirmLine({ counts, noun: props.noun, words })} ${note}`
+    onNone: () => confirmLine({ reader: reader.words, counts, noun: props.noun, words }),
+    onSome: (note) => `${confirmLine({ reader: reader.words, counts, noun: props.noun, words })} ${note}`
   })
 
   const confirmStep = narrow ? (
@@ -944,7 +1029,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
               {main.label}
             </Button>
             <Button variant="outline" size="touch" onClick={() => setConfirmOpen(false)}>
-              Keep reviewing
+              {say(c.Keep.make({}))}
             </Button>
           </>
         }
@@ -961,7 +1046,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         </AlertDialogHeader>
         {summary}
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+          <AlertDialogCancel>{say(c.Keep.make({}))}</AlertDialogCancel>
           <AlertDialogAction onClick={confirm}>{main.label}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1128,7 +1213,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                   <>
                     <span className="flex-none text-muted-foreground tabular-nums">
                       {/* Rows, as the tab counts them: a group of the same fix settles several in one press. */}
-                      {whole.format(counts.needs)} {counts.needs === 1 ? "row" : "rows"} to decide
+                      {say(c.Remaining.make({ count: counts.needs }))}
                     </span>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -1141,10 +1226,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                             requestAnimationFrame(() => step(false))
                           }}
                         >
-                          Next problem
+                          {say(c.Next.make({}))}
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent>J goes to the next row that needs a decision, K to the one before</TooltipContent>
+                      <TooltipContent>{say(c.DecisionKeys.make({}))}</TooltipContent>
                     </Tooltip>
                   </>
                 )}

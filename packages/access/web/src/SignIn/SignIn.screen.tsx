@@ -23,8 +23,8 @@ import { Field, FieldGroup } from "@inventory/ui/components/field"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
-import { accountPressed, formPressed, preloadAuth, shownForm } from "./SignIn.atoms.ts"
-import { shortestPassword, signInForm, signUpForm } from "./SignIn.form.ts"
+import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
+import { shortestPassword } from "./SignIn.form.ts"
 import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
 import { ShownForm } from "./values/ShownForm.value.ts"
 
@@ -36,6 +36,7 @@ export type SignInProps = { readonly features: O.Option<SignInFeatures> }
  * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
  */
 export function SignIn(props: SignInProps) {
+  const { signInForm, signUpForm } = useAtomValue(readerSignInForms)
   const [current, setShown] = useAtom(shownForm)
   const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })
   const signUpBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })

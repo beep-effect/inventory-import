@@ -28,7 +28,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { Activity } from "@inventory/kernel/Activity"
-import type { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -96,10 +96,10 @@ export const draftTries = 6
  * @category services
  */
 export interface ImportStoreShape {
-  /** Records the exact file issued for this press while its result revision stands. */
+  /** Records the CSV digest for this press while its Review or Result revision stands. */
   readonly recordDownload: (write: {
     readonly audit: Activity
-    readonly fact: Extract<ActivityFact, { readonly _tag: "Downloaded" }>
+    readonly fact: DownloadFact
   }) => Effect.Effect<boolean, StorageUnavailable>
   /**
    * Starts an upload: stores the file's head and how many rows will follow, and answers its id. A begin with a key

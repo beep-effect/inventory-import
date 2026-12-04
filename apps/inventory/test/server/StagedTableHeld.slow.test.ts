@@ -29,12 +29,13 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"

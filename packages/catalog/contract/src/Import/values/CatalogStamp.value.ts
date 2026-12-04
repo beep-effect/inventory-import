@@ -37,13 +37,20 @@ export declare namespace CatalogStamp {
   }
 }
 
-const catalogHash = catalogEditionOf({
+/**
+ * The import catalog books shared by browser and server.
+ *
+ * @category constants
+ */
+export const importCatalogBooks = {
   activity: activityBooks,
   row: rowReasonBooks,
   proposal: proposalEvidenceBooks,
   failure: reviewFailureBooks,
   review: { reviewNotices, modelTroubles, suggestionFallback, suggestionAnswer, suggestionLine, changeHowBook }
-})
+}
+
+const catalogHash = catalogEditionOf(importCatalogBooks)
 
 /** Pair the requested language with the hash of the current import catalogs. */
 export const stampFor = (locale: LocaleTag): CatalogStamp => CatalogStamp.make({ locale, catalogHash })

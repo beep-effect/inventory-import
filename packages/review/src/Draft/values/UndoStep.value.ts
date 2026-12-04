@@ -6,10 +6,12 @@
  */
 
 import * as HashMap from "effect/HashMap"
-import * as O from "effect/Option"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { $ReviewId } from "../../internal/identity.ts"
+import type { ReviewActionNotice } from "./ReviewActionNotice.value.ts"
+import { reviewActionNoticeField } from "./ReviewActionNotice.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 
@@ -33,6 +35,7 @@ export const undoLabelMax = 200
 /** One thing the person did, as undo holds it: the decisions its rows had before, and where focus returns. */
 export const UndoStep = S.Struct({
   label: S.String.pipe(S.annotateKey({ description: "What the step did, in the words its undo button says" })),
+  notice: reviewActionNoticeField,
   before: S.HashMap(RowKey, S.Option(ReviewDecision)).pipe(
     S.annotateKey({ description: "The decisions these rows had before the step; none for a row that had none." })
   ),
@@ -45,6 +48,7 @@ export type UndoStep = typeof UndoStep.Type
 export declare namespace UndoStep {
   export interface Encoded {
     readonly label: string
+    readonly notice?: ReviewActionNotice.Encoded
     readonly before: HashMap.HashMap<RowKey.Encoded, O.Option<ReviewDecision.Encoded>>
     readonly focus: O.Option<RowKey.Encoded>
   }

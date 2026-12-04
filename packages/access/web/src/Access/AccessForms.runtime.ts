@@ -11,8 +11,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import * as English from "@beep/locale/English"
 import { formIssueFormatter } from "@beep/locale/IssueWords"
+import type { WordsShape } from "@beep/locale/Words"
 
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { failureOf, formIssuesOfRequest, sayCause } from "@inventory/client/SayError.rules"
@@ -23,19 +23,22 @@ import { $AccessWebId } from "../internal/identity.ts"
 const $I = $AccessWebId.create("Forms")
 
 /** The `make` of every form of the access screens. */
-export const accessForms = makeForms({
-  formatIssue: formIssueFormatter(English.words),
-  // A defect of a write is said as one that may have gone through, as every screen says it (`failureOf`), and a
-  // failure on our side keeps its reference, which the form's alert draws under the sentence.
-  // A piece of the page's code that did not load is said with its title in the sentence ("A newer version is out.
-  // Reload to carry on."): the sign-in form draws its problem as a line with no title, where "Reload to carry on."
-  // alone would not say why.
-  say: (cause) =>
-    O.map(sayCause(cause, { fields: {} }), (said) =>
-      O.exists(failureOf(cause), S.is(ChunkNotLoaded)) ? { ...said, sentence: `${said.title}. ${said.sentence}` } : said
-    ),
-  issues: formIssuesOfRequest
-})
+export const accessFormsFor = (words: WordsShape) =>
+  makeForms({
+    formatIssue: formIssueFormatter(words),
+    // A defect of a write is said as one that may have gone through, as every screen says it (`failureOf`), and a
+    // failure on our side keeps its reference, which the form's alert draws under the sentence.
+    // A piece of the page's code that did not load is said with its title in the sentence ("A newer version is out.
+    // Reload to carry on."): the sign-in form draws its problem as a line with no title, where "Reload to carry on."
+    // alone would not say why.
+    say: (cause) =>
+      O.map(sayCause(cause, { fields: {} }), (said) =>
+        O.exists(failureOf(cause), S.is(ChunkNotLoaded))
+          ? { ...said, sentence: `${said.title}. ${said.sentence}` }
+          : said
+      ),
+    issues: formIssuesOfRequest
+  })
 
 const formPressFailedTag = "FormPressFailed"
 

@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
+import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
 import { replacingSentence } from "@inventory/catalog-web/Review/ReplacedItems.rules"
 
@@ -15,6 +16,7 @@ describe("what a refused confirm would replace", () => {
   it("names the SKU, then each value as Items holds it and as the file has it", () => {
     expect(
       replacingSentence({
+        words: englishWords,
         sku: "SHH-9574",
         stored: [
           { field: "name", stored: "Oak Foam Insert, edited", file: "Oak Foam Insert XL" },
@@ -30,8 +32,16 @@ describe("what a refused confirm would replace", () => {
     const said =
       "SHH-9574 (Oak Foam Insert) changed since this review, so nothing was changed. Look at it again before you confirm."
     expect([
-      heldBackSentence({ why: { read: true, apart: 0, accepts: [], said: O.some(said) }, accepts: "" }),
-      heldBackSentence({ why: { read: false, apart: 0, accepts: [], said: O.none() }, accepts: "" })
+      heldBackSentence({
+        why: { read: true, apart: 0, accepts: [], said: O.some(said) },
+        accepts: "",
+        words: englishWords
+      }),
+      heldBackSentence({
+        why: { read: false, apart: 0, accepts: [], said: O.none() },
+        accepts: "",
+        words: englishWords
+      })
     ]).toEqual([
       said,
       "Nothing was imported: the import changed while you were reviewing. Its newer version is being read; import again once it is shown."

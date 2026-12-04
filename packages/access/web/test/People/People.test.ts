@@ -25,7 +25,7 @@ import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
-import { drawnFormOf } from "@inventory/access-web/People/AddPerson.atoms"
+import { drawnFormOf, readerAddPersonForm } from "@inventory/access-web/People/AddPerson.atoms"
 import { addOpen, changeRole, people, peopleRows, remove, setRole } from "@inventory/access-web/People/People.atoms"
 import { PeoplePage } from "@inventory/access-web/People/PeoplePage.screen"
 import type { PersonRow } from "@inventory/access-web/People/values/PersonRow.value"
@@ -38,7 +38,6 @@ import type { ListTable } from "@inventory/ui/ListTable.component"
 import * as Dialogs from "@inventory/ui/components/dialog"
 import { NativeSelect } from "@inventory/ui/components/native-select"
 
-import { addPersonForm } from "../../src/People/AddPerson.form.ts"
 import { accessRegistry, mount } from "../Fixtures.ts"
 
 const toast = vi.hoisted(() => vi.fn())
@@ -362,6 +361,7 @@ it.effect(
     const content = vi
       .spyOn(Dialogs, "DialogContent")
       .mockImplementation(({ children }) => React.createElement(React.Fragment, null, children))
+    const addPersonForm = registry.get(readerAddPersonForm)
     const form = vi.spyOn(addPersonForm, "useForm")
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {

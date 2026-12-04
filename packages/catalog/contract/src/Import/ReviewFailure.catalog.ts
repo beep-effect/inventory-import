@@ -63,6 +63,7 @@ export const reviewFailures = {
     MissingUpload:
       "This upload is no longer on the server: it was cancelled or left unfinished. Choose the file again.",
     MovedDownload: "Open the current result and download its rows again.",
+    MovedReviewDownload: "Open the current review and download its rows again.",
     MovedConfirm:
       "Someone else changed this import while you were reviewing it. Nothing was imported: look at what changed, then confirm again.",
     Ahead:
@@ -297,6 +298,13 @@ export const reviewFailures = {
       sourceHash: "d32f13f97132538119793ad160f2444a90df764726c6c8e728481ebb91170865",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    MovedReviewDownload: modelEntry({
+      text: "Abra la revisión actual y vuelva a descargar sus filas.",
+      sourceHash: "d37cface65e643feec734e236d0aec57c133f7ec6daa9fd3625080adfdb03fea",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-04",
       reviewed: false
     })
   },

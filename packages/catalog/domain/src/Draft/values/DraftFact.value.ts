@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
+import { ActionNotice, actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
 import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -61,6 +62,7 @@ export const DraftFact = S.TaggedUnion({
     act: Change.pipe(S.annotateKey({ description: "The change of the act" })),
     step: Step.annotateKey({ description: "The step of the act" }),
     label: Label.annotateKey({ description: "The label of the act" }),
+    notice: actionNoticeField,
     actorName: S.String.pipe(
       absentAsNone({ description: "The actor’s display name at the press" }),
       S.withConstructorDefault(Effect.succeedNone)
@@ -84,6 +86,7 @@ export const DraftFact = S.TaggedUnion({
     ),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
     label: Label.annotateKey({ description: "The label of the group decision" }),
+    notice: actionNoticeField,
     patch: Patch.pipe(S.annotateKey({ description: "What it does to each of its rows, as one text" })),
     rows: Rows.pipe(S.annotateKey({ description: "The rows it names, as one text" }))
   },
@@ -156,6 +159,7 @@ export declare namespace DraftFact {
       readonly act: number
       readonly step: string
       readonly label: string
+      readonly notice?: ActionNotice.Encoded
       readonly actor: string
       readonly actorName?: string
       readonly redoes?: number
@@ -190,6 +194,7 @@ export declare namespace DraftFact {
       readonly byName?: string
       readonly madeOn: number
       readonly label: string
+      readonly notice?: ActionNotice.Encoded
       readonly patch: string
       readonly rows: string
     }

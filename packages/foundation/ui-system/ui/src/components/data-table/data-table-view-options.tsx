@@ -32,12 +32,28 @@ import {
 interface DataTableViewOptionsProps<TData extends RowData> extends React.ComponentProps<typeof FacetedContent> {
   table: ReactTable<DataTableFeatures, TData, unknown>
   disabled?: boolean
+  readonly labels?: {
+    readonly view: string
+    readonly trigger: string
+    readonly dialog: string
+    readonly search: string
+    readonly empty: string
+  }
+}
+
+const english = {
+  view: "View",
+  trigger: "View columns",
+  dialog: "Columns",
+  search: "Search columns...",
+  empty: "No columns found."
 }
 
 export function DataTableViewOptions<TData extends RowData>({
   table,
   disabled,
   className,
+  labels = english,
   ...props
 }: DataTableViewOptionsProps<TData>) {
   const dir = useDirection()
@@ -59,15 +75,21 @@ export function DataTableViewOptions<TData extends RowData>({
           )}
         >
           <FacetedTrigger asChild>
-            <Button aria-label="View columns" variant="outline" className="ms-auto" disabled={disabled}>
+            <Button aria-label={labels.trigger} variant="outline" className="ms-auto" disabled={disabled}>
               <Settings2 className="text-muted-foreground" />
-              View
+              {labels.view}
             </Button>
           </FacetedTrigger>
-          <FacetedContent aria-label="Columns" dir={dir} align="center" className={cn("w-44", className)} {...props}>
-            <FacetedInput placeholder="Search columns..." />
+          <FacetedContent
+            aria-label={labels.dialog}
+            dir={dir}
+            align="center"
+            className={cn("w-44", className)}
+            {...props}
+          >
+            <FacetedInput placeholder={labels.search} />
             <FacetedList>
-              <FacetedEmpty>No columns found.</FacetedEmpty>
+              <FacetedEmpty>{labels.empty}</FacetedEmpty>
               <FacetedGroup>
                 {A.map(columns, (column) => (
                   <FacetedItem key={column.id} value={column.id} onSelect={() => column.toggleVisibility()}>

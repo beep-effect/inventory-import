@@ -23,7 +23,7 @@ import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import type { RequestId } from "@inventory/kernel/Ids"
-import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
+import { HistoryStep, decodeActionNotice } from "@inventory/review/Draft/values/HistoryStep.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 
 import type { ReviewRead } from "./ReviewPressAct.rules.ts"
@@ -156,7 +156,8 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
     madeOn: matchingOf(read),
     redoes: selected.change,
     step: commandId,
-    label: selected.label
+    label: selected.label,
+    ...R.getSomes({ notice: selected.notice })
   }
   if (DecisionStep.guards.Group(selected)) {
     const groups = yield* groupActs({ ...input, changes: [selected.change] })
@@ -201,13 +202,16 @@ export const readReviewHistory = (
           offered,
           Effect.fnUntraced(function* (entry): Effect.fn.Return<O.Option<HistoryStep>, S.SchemaError> {
             const { step, change, label } = entry
+            const notice = O.flatMap(entry.notice, decodeActionNotice)
             if (DecisionStep.guards.Row(entry)) {
-              return O.some(HistoryStep.make({ step, change, label, kind: "Row", rows: [entry.row] }))
+              return O.some(HistoryStep.make({ step, change, label, notice, kind: "Row", rows: [entry.row] }))
             }
             const group = MutableHashMap.get(groupsByChange, change)
             if (O.isNone(group) || group.value.step !== step) return O.none()
             const rows = yield* decodeGroupRows(group.value.rows)
-            return O.some(HistoryStep.make({ step, change, label, kind: "Group", rows: A.dedupe(A.flatten(rows)) }))
+            return O.some(
+              HistoryStep.make({ step, change, label, notice, kind: "Group", rows: A.dedupe(A.flatten(rows)) })
+            )
           }),
           { concurrency: 1 }
         )

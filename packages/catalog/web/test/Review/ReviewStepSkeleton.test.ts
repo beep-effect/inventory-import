@@ -7,7 +7,10 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { afterAll, expect, it, vi } from "vitest"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import { ReviewStepSkeleton } from "@inventory/catalog-web/Review/ReviewStepSkeleton.component"
+import { readerLanguage } from "@inventory/client/Reader.atoms"
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })
@@ -40,4 +43,26 @@ it("draws the review step's skeleton as the kit drew it, on a desk and on a phon
   expect(drawn(h(ReviewStepSkeleton, { title: "Review items_messy.csv" }), 1440)).toEqual([124112, -567953712])
   expect(drawn(h(ReviewStepSkeleton, {}), 390)).toEqual([1243, 165089309])
   expect(drawn(h(ReviewStepSkeleton, { title: "Review items_messy.csv" }), 390)).toEqual([1259, -801894285])
+})
+
+it.each([
+  [readerTags.spanish, "La revisión, cargando", "Filas del archivo, cargando", "Filas del archivo"],
+  [
+    readerTags.preview,
+    "[Thé révíéw, lóádíñg ~~~~~~~]",
+    "[Róws óf thé fílé, lóádíñg ~~~~~~~~~]",
+    "[Róws óf thé fílé ~~~~~~]"
+  ]
+] as const)("gives both loading regions complete accessible names in %s", (tag, section, grid, caption) => {
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
+  const registry = AtomRegistry.make()
+  registry.set(readerLanguage, tag)
+  const markup = ReactDOMServer.renderToStaticMarkup(
+    h(RegistryContext.Provider, { value: registry }, h(ReviewStepSkeleton))
+  )
+  registry.dispose()
+  expect(markup).toContain(`aria-label="${section}"`)
+  expect(markup).toContain(`aria-label="${grid}"`)
+  expect(markup).toContain(`${caption}</caption>`)
+  expect(markup).not.toContain(", loading")
 })

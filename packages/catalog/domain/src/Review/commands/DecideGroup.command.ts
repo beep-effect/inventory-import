@@ -37,6 +37,7 @@ import { Step } from "../../values/Step.value.ts"
 import type { ReviewRefusal } from "../Review.rejection.ts"
 import { openReview } from "../Review.rejection.ts"
 import { replyToGroup } from "../ReviewReply.rules.ts"
+import { ActionNotice } from "../values/ActionNotice.value.ts"
 import { GroupPatches } from "../values/GroupPatches.value.ts"
 import { GroupRows } from "../values/GroupRows.value.ts"
 
@@ -80,6 +81,9 @@ export class Command extends Domain.Command(
       rows: Rows.pipe(commandText(GroupRows)),
       count: Size,
       label: Label,
+      notice: S.optional(ActionNotice).annotateKey({
+        description: "The recorded action label's message case and parameters"
+      }),
       redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
     },
     events: [GroupDecided.Event, GroupCounted.Event],
@@ -110,6 +114,7 @@ export declare namespace Command {
     readonly rows: string
     readonly count: number
     readonly label: string
+    readonly notice?: ActionNotice.Encoded | undefined
     readonly redoes?: number | undefined
   }
 }
@@ -247,6 +252,7 @@ export const decide: {
           count: cmd.count,
           madeOn: cmd.madeOn,
           label: cmd.label,
+          notice: O.fromUndefinedOr(cmd.notice),
           under: life.state.topGroup
         })
       ),

@@ -29,8 +29,7 @@ import {
 } from "@inventory/ui/components/dialog"
 import { FieldGroup } from "@inventory/ui/components/field"
 
-import { itemEditForm } from "./ItemEdit.form.ts"
-import { itemEditorOf, keepDraftOf, openEditorOf, saveEditorOf, saveOutOf } from "./ItemEditor.atoms.ts"
+import { itemEditorOf, keepDraftOf, openEditorOf, readerItemForm, saveEditorOf, saveOutOf } from "./ItemEditor.atoms.ts"
 import { closedEditor } from "./ItemEditor.atoms.ts"
 import { costOf, dimensionsText } from "./ItemText.rules.ts"
 import { EditorState } from "./values/EditorState.value.ts"
@@ -86,6 +85,7 @@ function ItemEditorFromTheFile(props: { readonly item: StoredItem }) {
 
 /** The editor's boxes, opened on a stored item or on what the person typed before a refusal. */
 function ItemEditorDialog({ base, initial, problems, notice }: EditorState.Open) {
+  const itemEditForm = useAtomValue(readerItemForm)
   const save = useAtomSet(saveEditorOf(base.id))
   const remember = useAtomSet(keepDraftOf(base.id))
   const form = itemEditForm.useForm({ initial, problems, onDone: save, onChange: remember })

@@ -1,0 +1,64 @@
+/**
+ * A decision's message case, saved with the undo and redo step.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { RegionControl } from "../../Region/RegionControls.catalog.ts"
+import { $ReviewId } from "../../internal/identity.ts"
+
+/**
+ * The outcome of one Review decision.
+ *
+ * @category models
+ */
+export const ReviewActionNotice = S.Union([
+  RegionControl.cases.ActionAccepted,
+  RegionControl.cases.ActionKept,
+  RegionControl.cases.ActionSet,
+  RegionControl.cases.ActionLeftOut,
+  RegionControl.cases.ActionPutBack,
+  RegionControl.cases.ActionChanged,
+  RegionControl.cases.ActionFixUndone,
+  RegionControl.cases.ActionProposalRejected,
+  RegionControl.cases.ActionFixesUndone
+]).pipe($ReviewId.annoteSchema("ReviewActionNotice", { description: "The outcome of one Review decision." }))
+
+export type ReviewActionNotice = typeof ReviewActionNotice.Type
+
+export declare namespace ReviewActionNotice {
+  /**
+   * A Review action's message tag and its plain parameters.
+   *
+   * @category models
+   */
+  export type Encoded = Extract<
+    RegionControl.Encoded,
+    {
+      readonly _tag:
+        | "ActionAccepted"
+        | "ActionKept"
+        | "ActionSet"
+        | "ActionLeftOut"
+        | "ActionPutBack"
+        | "ActionChanged"
+        | "ActionFixUndone"
+        | "ActionProposalRejected"
+        | "ActionFixesUndone"
+    }
+  >
+}
+
+/**
+ * A typed outcome when the saved step includes one.
+ *
+ * @category models
+ */
+export const reviewActionNoticeField = ReviewActionNotice.pipe(
+  S.annotateKey({ description: "The action message when this step was recorded as a case" }),
+  S.OptionFromOptionalKey,
+  S.withConstructorDefault(Effect.succeedNone)
+)

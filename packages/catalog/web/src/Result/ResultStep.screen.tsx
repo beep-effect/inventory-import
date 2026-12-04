@@ -20,6 +20,7 @@ import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportSt
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { apiNow, invalidate, press } from "@inventory/client/Api.runtime"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { toastCause } from "@inventory/client/Toast.browser"
 import { when } from "@inventory/ui/Dates.rules"
 import {
@@ -50,7 +51,7 @@ import { catalogKeys } from "../Catalog.data.ts"
 import { leftOverLines } from "../Draft/LeftOver.rules.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importWords } from "../Import/ImportWords.data.ts"
-import { notImportedColumn } from "../Import/ImportWords.rules.ts"
+import { importRefusalFor, notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { reopenImport, takeBackImport } from "../Import/Imports.atoms.ts"
 import { followDraftOf, namingLeftOverOf, rowsLeftOverOf } from "../Review/ReviewDraft.atoms.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
@@ -79,6 +80,8 @@ export function ResultStep(props: ResultStepProps) {
   const filter = filterOf({ view, result, chosen })
   const setFilter = (next: ResultFilter) => choose(O.some(next))
   const registry = useAtomValue(registryOf)
+  const reader = useAtomValue(readerWording)
+  const refusal = importRefusalFor(reader)
   const now = apiNow(registry)
   const showEvent = eventLine(now)
   const reopening = useAtomValue(reopenImport).waiting
@@ -90,7 +93,7 @@ export function ResultStep(props: ResultStepProps) {
       ended: (exit) =>
         Exit.match(exit, {
           onSuccess: (reopened) => navigate(importAddress(reopened.id, "review"), { replace: false }),
-          onFailure: (cause) => toastCause(cause, { lead: O.none() })
+          onFailure: (cause) => toastCause(cause, { lead: O.none(), reader, refusal })
         })
     })
   const saveNow = useAtomSet(saveNotImported)
@@ -103,7 +106,7 @@ export function ResultStep(props: ResultStepProps) {
       ended: (exit) =>
         Exit.match(exit, {
           onFailure: (cause) => {
-            toastCause(cause, { lead: O.none() })
+            toastCause(cause, { lead: O.none(), reader, refusal })
             invalidate(catalogKeys.import(view.id))
           },
           onSuccess: (done) => {

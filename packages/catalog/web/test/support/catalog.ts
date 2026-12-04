@@ -115,6 +115,8 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
         putChunk: unused,
         finishUpload: unused,
         discardUpload: unused,
+        download: unused,
+        recordReviewDownload: unused,
         get: unused,
         table: unused,
         match: unused,

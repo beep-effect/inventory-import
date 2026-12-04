@@ -2,30 +2,57 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { toast } from "sonner"
+import { vi } from "vitest"
+
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import {
+  englishReason,
+  englishReviewFormatters,
+  englishWords
+} from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
+import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
-import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import {
+  Problem as ImportProblem,
+  firstDecisions,
+  itemsOfRow,
+  noHistory,
+  review
+} from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
 import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
 import {
+  readerRegionProblem,
   reasonShown,
   regionColumns,
   regionKinds,
   toRegionDecisions,
   toRegionRows
 } from "@inventory/catalog-web/Review/ImportReview.rules"
+import { saveReviewCsv } from "@inventory/catalog-web/Review/ReviewDownload.atoms"
+import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
 import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
@@ -36,6 +63,7 @@ import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { saveHeldRows } from "@inventory/review/Region/HeldDownload.browser"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import { ProblemKind } from "@inventory/review/Region/values/ProblemKind.value"
@@ -43,13 +71,52 @@ import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
+import { saveCsv } from "@inventory/ui/SaveFile.browser"
 
+import { ReviewScreen, reviewScreen } from "../../src/Review/ReviewScreen.catalog.ts"
 // What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
 // built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
 // own layout check.
+import { registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import { sample, stage } from "../support/files.ts"
+
+vi.mock("@inventory/ui/SaveFile.browser", () => ({ saveCsv: vi.fn() }))
+
+it("words a boolean choice in the preview language and keeps the accepted file values on the buttons", () => {
+  const registry = AtomRegistry.make()
+  registry.set(readerLanguage, readerTags.preview)
+  const words = registry.get(readerWording)
+  const issue = ImportProblem.make({
+    kind: "Boolean",
+    tone: "Decision",
+    field: O.some("isActive"),
+    reason: RowReason.cases.InvalidBoolean.make({ field: "isActive", cell: "maybe" }),
+    ask: O.some("Choose true or false"),
+    choices: ["true", "false"]
+  })
+  const problem = readerRegionProblem({ problem: issue, words, withoutRivals: false, stored: [] })
+  expect(O.toArray(problem.ask)).toEqual([expect.stringMatching(/^\[/)])
+  expect(problem.answer).toMatchObject({
+    kind: "Pick",
+    column: "isActive",
+    choices: [
+      { label: "true", value: "true" },
+      { label: "false", value: "false" }
+    ]
+  })
+})
+
+it("attributes the review summary's fixes to automatic rules in Spanish", () => {
+  const registry = AtomRegistry.make()
+  registry.set(readerLanguage, readerTags.spanish)
+  const words = registry.get(readerWording)
+  expect(words.say(ReviewScreen.cases.Fixed.make({ count: 20 }), reviewScreen)).toBe(
+    "20 valores corregidos automáticamente"
+  )
+  registry.dispose()
+})
 
 type SampleRows = {
   readonly current: Review
@@ -165,7 +232,7 @@ describe("a second load after a confirm that took accepted proposals", () => {
       expect(heldLine(counts, words)).toBe(
         "200 won't be imported: Needs a decision 18, Cannot import 21, Already there 161"
       )
-      expect(confirmLine({ counts, noun: ["item", "items"], words })).toBe(
+      expect(confirmLine({ reader: englishWords, counts, noun: ["item", "items"], words })).toBe(
         "200 items won't be imported (Needs a decision 18, Cannot import 21, Already there 161). Your file is not changed."
       )
     })
@@ -282,7 +349,14 @@ describe("rows that cannot be fixed here", () => {
 
   it("do not hold the import back", () => {
     expect(
-      primary({ closing: O.none(), words: defaultReviewWords, columns, counts: count(views), noun: ["item", "items"] })
+      primary({
+        reader: englishWords,
+        closing: O.none(),
+        words: defaultReviewWords,
+        columns,
+        counts: count(views),
+        noun: ["item", "items"]
+      })
     ).toEqual(Primary.Import({ label: "Import 1 item" }))
   })
 })
@@ -307,9 +381,9 @@ describe("a button that could do nothing is never offered", () => {
         state: emptyState
       })
     )
-    expect(primary({ closing: O.none(), words: defaultReviewWords, columns, counts, noun })).toEqual(
-      Primary.Idle({ label: "No items ready yet" })
-    )
+    expect(
+      primary({ reader: englishWords, closing: O.none(), words: defaultReviewWords, columns, counts, noun })
+    ).toEqual(Primary.Idle({ label: "No items ready yet" }))
   })
 
   it("gives way to words when only rows nothing here can fix are left", () => {
@@ -323,9 +397,9 @@ describe("a button that could do nothing is never offered", () => {
         fixable: fixableBy(kinds)
       })
     )
-    expect(primary({ closing: O.none(), words: defaultReviewWords, columns, counts, noun })).toEqual(
-      Primary.Done({ label: defaultReviewWords.nothingToImport })
-    )
+    expect(
+      primary({ reader: englishWords, closing: O.none(), words: defaultReviewWords, columns, counts, noun })
+    ).toEqual(Primary.Done({ label: defaultReviewWords.nothingToImport }))
   })
 
   it.effect(
@@ -340,9 +414,9 @@ describe("a button that could do nothing is never offered", () => {
         viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: emptyState })
       )
       expect(counts.stored).toBe(25)
-      expect(primary({ closing: O.none(), words: defaultReviewWords, columns, counts, noun })).toEqual(
-        Primary.Done({ label: "Nothing new: this file is already in" })
-      )
+      expect(
+        primary({ reader: englishWords, closing: O.none(), words: defaultReviewWords, columns, counts, noun })
+      ).toEqual(Primary.Done({ label: "Nothing new: this file is already in" }))
     })
   )
 })
@@ -373,6 +447,113 @@ describe("status words", () => {
     expect(csv).not.toContain(defaultReviewWords.out)
     expect(heldLine(count(views), words)).toBe("3 won't be imported: Waiting on you 1, Skipped 1, In stock already 1")
   })
+
+  it.effect(
+    "records the exact CSV from an unsaved Review choice before saving it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaError, Scope.Scope> {
+      const rows = [row(2, {}), row(3, {})]
+      const state = act({
+        columns,
+        recheck: O.none(),
+        fixable: fixableBy([]),
+        rejects: false,
+        rows,
+        state: emptyState,
+        action: { type: "LeaveOut", rowIds: ["row-3"] }
+      }).state
+      const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state })
+      const held = {
+        views,
+        columns,
+        problemKinds: kinds,
+        words: ReviewWords.make({ out: "Excluida" }),
+        headings: ["Fila", "Motivo"] as const
+      }
+      const view = viewAt({ revision: 7 })
+      const recorded = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const receipt = vi.fn()
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {
+          imports: {
+            recordReviewDownload: Effect.fnUntraced(function* ({ params, payload }): Effect.fn.Return<void> {
+              receipt(params.id, payload)
+              yield* Deferred.succeed(recorded, undefined)
+              yield* Deferred.await(release)
+            })
+          }
+        }
+      })
+      const fileName = "not-imported.csv"
+      registry.set(readerLanguage, readerTags.spanish)
+      const csv = heldCsv({ ...held, reader: registry.get(readerWording) })
+      const hash = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv)))
+      const csvHash = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(hash))
+      const saved = yield* Effect.forkChild(
+        saveHeldRows({
+          fileName,
+          held,
+          reader: registry.get(readerWording),
+          writer: Effect.succeed({ heldCsv }),
+          deliver: (file) =>
+            Effect.sync(() => registry.set(saveReviewCsv, { view, file, stamp: stampFor(readerTags.spanish) })).pipe(
+              Effect.andThen(AtomRegistry.getResult(registry, saveReviewCsv, { suspendOnWaiting: true }))
+            )
+        }),
+        { startImmediately: true }
+      )
+      yield* Deferred.await(recorded)
+      expect(receipt).toHaveBeenCalledExactlyOnceWith(
+        view.id,
+        expect.objectContaining({
+          revision: view.revision,
+          ...stampFor(readerTags.spanish),
+          csvHash,
+          rows: 1
+        })
+      )
+      expect(saveCsv).not.toHaveBeenCalled()
+      yield* Deferred.succeed(release, undefined)
+      yield* Fiber.join(saved)
+      expect(csv).toContain("Fila,Motivo,Name")
+      expect(csv).toContain("3,Ha omitido esta fila.,Item 3")
+      expect(csv).not.toContain("Item 2")
+      expect(saveCsv).toHaveBeenCalledExactlyOnceWith(fileName, csv)
+    })
+  )
+
+  it.effect(
+    "describes a stale Review download in Spanish and keeps its CSV unsaved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const notify = vi.spyOn(toast, "error").mockImplementation(() => "test-toast")
+      vi.mocked(saveCsv).mockClear()
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {
+          imports: {
+            recordReviewDownload: () =>
+              Effect.fail(DraftMoved.make({ detail: ReviewFailure.cases.MovedReviewDownload.make({}), revision: 8 }))
+          }
+        }
+      })
+      registry.set(readerLanguage, readerTags.spanish)
+      registry.set(saveReviewCsv, {
+        view: viewAt({ revision: 7 }),
+        file: { fileName: "not-imported.csv", csv: "Fila,Motivo\n3,Excluida", rows: 1 },
+        stamp: stampFor(readerTags.spanish)
+      })
+      yield* AtomRegistry.getResult(registry, saveReviewCsv, { suspendOnWaiting: true })
+      expect(saveCsv).not.toHaveBeenCalled()
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        "Eso no funcionó.",
+        expect.objectContaining({
+          description: "El archivo no se guardó. Abra la revisión actual y vuelva a descargar sus filas."
+        })
+      )
+      notify.mockRestore()
+    })
+  )
 
   it("keep the current words as defaults, each said once", () => {
     const values = R.values(defaultReviewWords)

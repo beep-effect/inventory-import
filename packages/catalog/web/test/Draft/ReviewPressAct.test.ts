@@ -5,7 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -13,12 +16,14 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { queueReviewPress } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-import type { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
 import { storedChoice } from "@inventory/catalog-web/Review/ImportReview.data"
 import { RequestId } from "@inventory/kernel/Ids"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
+import { decodeActionNotice } from "@inventory/review/Draft/values/HistoryStep.value"
 import { Patch } from "@inventory/review/Draft/values/Patch.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 
@@ -34,6 +39,51 @@ const at = {
   covered: true,
   asItReads: false
 }
+
+type NoticeTag = ActionNotice["_tag"] | O.Option.Value<ReturnType<typeof decodeActionNotice>>["_tag"]
+
+const notices = {
+  ActionAccepted: ActionNotice.cases.ActionAccepted.make({ count: 1 }),
+  ActionKept: ActionNotice.cases.ActionKept.make({ count: 0 }),
+  ActionSet: ActionNotice.cases.ActionSet.make({ count: 2, value: "Métrico" }),
+  ActionLeftOut: ActionNotice.cases.ActionLeftOut.make({ count: 2 }),
+  ActionPutBack: ActionNotice.cases.ActionPutBack.make({}),
+  ActionChanged: ActionNotice.cases.ActionChanged.make({}),
+  ActionFixUndone: ActionNotice.cases.ActionFixUndone.make({}),
+  ActionProposalRejected: ActionNotice.cases.ActionProposalRejected.make({}),
+  ActionFixesUndone: ActionNotice.cases.ActionFixesUndone.make({ count: 2 })
+} satisfies { readonly [Tag in NoticeTag]: Extract<ActionNotice, { readonly _tag: Tag }> }
+
+it.effect(
+  "round-trips every notice from a Review press through the stored queue and back to Review",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const codec = S.fromJsonString(QueuedReviewAct)
+    for (const notice of R.values(notices)) {
+      const press = Act.cases.Row.make({
+        type: "Row",
+        step: "press-1",
+        row: "row-2",
+        label: "Label captured at the press",
+        notice: O.some(notice),
+        decision: ReviewDecision.make({ edits: { [storedChoice]: "Replace" } })
+      })
+      const queued = yield* queueReviewPress({ ...at, press })
+      const kept = yield* S.encodeEffect(codec)(queued)
+      const restored = yield* S.decodeEffect(codec)(kept)
+      expect(restored).toEqual(queued)
+      assertTrue(S.is(DecideRow.Command)(restored.command))
+      expect(decodeActionNotice(restored.command.notice)).toEqual(O.some(notice))
+    }
+  })
+)
+
+it("validates the persisted notice's action, count and value independently of the fallback label", () => {
+  const accepts = S.decodeUnknownOption(ActionNotice)
+  expect(S.decodeOption(S.fromJsonString(ActionNotice))('{"_tag":"ActionRedone","step":"name"}')).toEqual(O.none())
+  expect(accepts({ ...notices.ActionSet, count: 50_001 })).toEqual(O.none())
+  expect(accepts({ ...notices.ActionSet, value: Str.repeat(121)("a") })).toEqual(O.none())
+  expect(accepts({ ...notices.ActionSet, value: { nested: "value" } })).toEqual(O.none())
+})
 
 it.effect(
   "keeps the row's last seen acts, the matching and its new stored-item answer",

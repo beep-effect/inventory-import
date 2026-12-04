@@ -66,6 +66,7 @@ export const queueReviewPress = (input: {
       step,
       row,
       label,
+      notice,
       decision
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const rowId = yield* S.decodeEffect(RowId)(row)
@@ -75,6 +76,7 @@ export const queueReviewPress = (input: {
         row: rowId,
         step,
         label,
+        ...R.getSomes({ notice }),
         opening: input.opening,
         madeOn: input.madeOn,
         sawGroup: input.sawGroup,
@@ -89,6 +91,7 @@ export const queueReviewPress = (input: {
     Group: Effect.fn("ReviewPress.group")(function* ({
       step,
       label,
+      notice,
       parts,
       count
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
@@ -98,6 +101,7 @@ export const queueReviewPress = (input: {
         importId: input.importId,
         step,
         label,
+        ...R.getSomes({ notice }),
         opening: input.opening,
         madeOn: input.madeOn,
         seen: input.seen,

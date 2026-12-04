@@ -153,7 +153,9 @@ it.effect(
     const empty = DecisionHistory.make({ by: "ana", entry, under: O.none() })
     const under = UndoLevel.make({ row: RowKey.make("row-2"), next: noLevel, below: "" })
     const populated = DecisionHistory.make({ ...empty, under: O.some(under) })
-    const wire = { by: "ana", entry }
+    const wireEntry = yield* S.encodeEffect(DecisionStep)(entry)
+    expect(wireEntry).not.toHaveProperty("notice")
+    const wire = { by: "ana", entry: wireEntry }
     const codec = new TestSchema.Asserts(DecisionHistory)
     const doc = S.toJsonSchemaDocument(DecisionHistory)
     expect(doc.schema).toMatchObject({

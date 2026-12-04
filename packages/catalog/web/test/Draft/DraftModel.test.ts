@@ -28,6 +28,7 @@ import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { catalogModel } from "@inventory/catalog-web/Catalog.runtime"
 import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedReviewAct.rules"
@@ -286,14 +287,15 @@ it.effect(
     const world = yield* staged
     const firstTab = yield* world.memberAs(ana)
     const other = yield* world.memberAs(dana)
-    yield* firstTab.DecideRow(press, { commandId: firstId }).pipe(Effect.orDie)
+    const notice = ActionNotice.cases.ActionChanged.make({})
+    yield* firstTab.DecideRow({ ...press, notice }, { commandId: firstId }).pipe(Effect.orDie)
     yield* world.drain
 
     const client = yield* world.memberAs(ana)
     const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
     expect(history).toMatchObject({ undo: [{ step: press.step, kind: "Row", rows: [press.row] }], redo: [] })
     const selected = yield* Effect.fromOption(A.head(history.undo)).pipe(Effect.orDie)
-    expect(selected).toMatchObject({ step: press.step, change: 1 })
+    expect(selected).toMatchObject({ step: press.step, change: 1, notice: O.some(notice) })
     const read = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     const undo = yield* queueHistoryPress({
       client,
@@ -312,7 +314,7 @@ it.effect(
     expect(undone.own).toEqual({})
     const afterUndo = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
     const offered = yield* Effect.fromOption(A.head(afterUndo.redo)).pipe(Effect.orDie)
-    expect(offered).toMatchObject({ change: 1, rows: [press.row] })
+    expect(offered).toMatchObject({ change: 1, rows: [press.row], notice: O.some(notice) })
     const redo = yield* queueHistoryPress({
       client,
       importId,
@@ -322,12 +324,14 @@ it.effect(
       direction: "Redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     assertTrue(S.is(DecideRow.Command)(redo.command))
-    expect(redo.command).toMatchObject({ redoes: 1, flags: press.flags, sawUndone: 1 })
+    expect(redo.command).toMatchObject({ redoes: 1, flags: press.flags, sawUndone: 1, notice })
     expect(redo.command).not.toMatchObject({ step: press.step })
     yield* sendQueuedReviewAct({ client, act: redo }).pipe(Effect.orDie)
     yield* world.drain
     const redone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     expect(redone.own).toMatchObject({ "row-2": { change: 3, by: ana.id } })
+    const reloaded = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
+    expect(reloaded.undo).toMatchObject([{ step: redoId, change: 3, notice: O.some(notice) }])
     yield* client
       .UndoRowStep({
         importId,
@@ -384,17 +388,19 @@ it.effect(
       patch: '[{"kind":"LeaveOut"}]',
       rows: '[["row-2"]]',
       count: 1,
-      label: "Leave out group"
+      label: "Historical group text"
     }
     yield* client.DecideGroup(group).pipe(Effect.orDie)
     yield* world.drain
-    const newer = { ...group, step: "group-2", seen: 1, patch: '[{"kind":"PutBack"}]' }
+    const notice = ActionNotice.cases.ActionPutBack.make({})
+    const newer = { ...group, step: "group-2", seen: 1, patch: '[{"kind":"PutBack"}]', notice }
     yield* client.DecideGroup(newer).pipe(Effect.orDie)
     yield* world.drain
     const page = yield* client.MySteps({ importId }).pipe(Effect.orDie)
     const olderStep = yield* Effect.fromOption(A.findFirst(page.entries, (step) => step.change === 1)).pipe(
       Effect.orDie
     )
+    expect(olderStep).toMatchObject({ label: "Historical group text", notice: O.none() })
     const top = yield* Effect.fromOption(A.head(page.entries)).pipe(Effect.orDie)
     const read = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     const blocked = yield* queueHistoryPress({
@@ -421,7 +427,9 @@ it.effect(
     yield* world.drain
     const history = yield* readReviewHistory({ client, importId }).pipe(Effect.orDie)
     const offered = yield* Effect.fromOption(A.head(history.redo)).pipe(Effect.orDie)
-    expect(history.redo).toMatchObject([{ step: newer.step, change: 2, kind: "Group", rows: ["row-2"] }])
+    expect(history.redo).toMatchObject([
+      { step: newer.step, change: 2, kind: "Group", rows: ["row-2"], notice: O.some(notice) }
+    ])
     const undone = yield* client.ImportReview({ importId }).pipe(Effect.orDie)
     const redo = yield* queueHistoryPress({
       client,
@@ -436,13 +444,16 @@ it.effect(
       redoes: 2,
       patch: newer.patch,
       rows: newer.rows,
-      count: newer.count
+      count: newer.count,
+      notice
     })
     expect(redo.command).not.toMatchObject({ step: newer.step })
     yield* sendQueuedReviewAct({ client, act: redo }).pipe(Effect.orDie)
     yield* world.drain
     const redone = yield* client.MySteps({ importId }).pipe(Effect.orDie)
-    expect(redone.entries).toContainEqual(expect.objectContaining({ step: redoId, change: 4, inForce: true }))
+    expect(redone.entries).toContainEqual(
+      expect.objectContaining({ step: redoId, change: 4, inForce: true, notice: O.some(notice) })
+    )
   })
 )
 

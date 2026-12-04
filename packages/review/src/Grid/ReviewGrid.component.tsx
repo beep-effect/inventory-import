@@ -32,8 +32,10 @@ import {
   StickyTableRow
 } from "@inventory/ui/components/sticky-table"
 
-import { choicesOf, rowsWord } from "../Draft/DraftWords.rules.ts"
+import { choicesOf } from "../Draft/DraftWords.rules.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
+import { RegionControl } from "../Region/RegionControls.catalog.ts"
+import { useControls } from "../Region/RegionReader.hook.ts"
 import { TableScope } from "../Region/RegionTable.atoms.ts"
 import { RegionScope } from "../Region/ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../Region/ReviewRegion.component.tsx"
@@ -59,13 +61,15 @@ function MatchSelect(props: {
     (columnId: string, source: string): void
   }
 }) {
+  const say = useControls()
+  const c = RegionControl.cases
   return O.match(O.filter(props.column.match, isColumnMatchUnmatched), {
     onNone: () => null,
     onSome: (match) => (
       <NativeSelect
         size="sm"
         id={`review-match-${props.column.id}`}
-        aria-label={`File column for ${props.column.label}`}
+        aria-label={say(c.FileColumnFor.make({ field: props.column.label }))}
         defaultValue=""
         className="w-full"
         onChange={(event) => {
@@ -73,7 +77,7 @@ function MatchSelect(props: {
         }}
       >
         <NativeSelectOption value="" disabled>
-          Match {props.column.label}
+          {say(c.MatchColumn.make({ field: props.column.label }))}
         </NativeSelectOption>
         {A.map(match.candidates, (candidate) => (
           <NativeSelectOption key={candidate.source} value={candidate.source}>
@@ -106,6 +110,8 @@ export type ReviewGridProps = {
  * is in (`RegionScope`, `TableScope`, `GridScope`): the lines, the rows, the actions.
  */
 export function ReviewGrid(props: ReviewGridProps) {
+  const say = useControls()
+  const c = RegionControl.cases
   const region = useAtomValue(RegionScope.use())
   const regionTable = useAtomValue(TableScope.use())
   const grid = useAtomValue(GridScope.use())
@@ -171,7 +177,8 @@ export function ReviewGrid(props: ReviewGridProps) {
         <StickyTableHeader>
           <StickyTableRow aria-rowindex={1}>
             {A.map(columns, (column, index) => {
-              const sortable = column.id === reasonColumn.id ? O.none() : TanStackTable.column(props.table, column.id)
+              const sourceColumn = O.liftPredicate(column, (column) => column.id !== reasonColumn.id)
+              const sortable = O.flatMap(sourceColumn, (source) => TanStackTable.column(props.table, source.id))
               return (
                 <React.Fragment key={column.id}>
                   <StickyTableColumn
@@ -192,29 +199,41 @@ export function ReviewGrid(props: ReviewGridProps) {
                         {index === 0 && A.isReadonlyArrayNonEmpty(folded) ? (
                           <span aria-hidden className="w-6 flex-none" />
                         ) : null}
-                        {index === 0 ? <span className="mr-0.5 w-7 flex-none text-right text-xs">Row</span> : null}
-                        {O.isNone(sortable) ? (
-                          column.label
-                        ) : (
-                          <DataTableColumnHeader
-                            column={sortable.value}
-                            label={column.label}
-                            {...R.getSomes({ unit: column.unit })}
-                            // The sort mark sits beside its own label, never at the cell's far edge, where it read
-                            // as the next column's.
-                            {...(O.contains(column.align, "right")
-                              ? { className: "justify-end", alignEnd: true }
-                              : { className: "justify-start" })}
-                          />
-                        )}
+                        {index === 0 ? (
+                          <span className="mr-0.5 w-7 flex-none text-right text-xs">{say(c.Row.make({}))}</span>
+                        ) : null}
+                        {O.match(sortable, {
+                          onNone: () =>
+                            O.match(sourceColumn, {
+                              onNone: () => say(c.Reason.make({})),
+                              onSome: (source) => source.label
+                            }),
+                          onSome: (tableColumn) => (
+                            <DataTableColumnHeader
+                              column={tableColumn}
+                              label={column.label}
+                              labels={{
+                                ascending: say(c.Ascending.make({})),
+                                descending: say(c.Descending.make({})),
+                                hide: say(c.Hide.make({}))
+                              }}
+                              {...R.getSomes({ unit: column.unit })}
+                              // The sort mark sits beside its own label, never at the cell's far edge, where it read
+                              // as the next column's.
+                              {...(O.contains(column.align, "right")
+                                ? { className: "justify-end", alignEnd: true }
+                                : { className: "justify-start" })}
+                            />
+                          )
+                        })}
                       </span>
                     )}
                   </StickyTableColumn>
-                  {index === 0 && showStatus ? <StickyTableColumn>Status</StickyTableColumn> : null}
+                  {index === 0 && showStatus ? <StickyTableColumn>{say(c.Status.make({}))}</StickyTableColumn> : null}
                 </React.Fragment>
               )
             })}
-            <StickyTableColumn pin="end">Resolve</StickyTableColumn>
+            <StickyTableColumn pin="end">{say(c.Resolve.make({}))}</StickyTableColumn>
           </StickyTableRow>
         </StickyTableHeader>
         <StickyTableBody>
@@ -272,7 +291,7 @@ export function ReviewGrid(props: ReviewGridProps) {
                   Rest: ({ count }) => (
                     <StickyTableBand key={`rest:${item.index}`} span={span} aria-rowindex={item.index + 2}>
                       <span className="pl-6 text-sm text-muted-foreground">
-                        {rowsWord(count)} to settle one at a time
+                        {say(c.SettleRows.make({ rows: say(c.Rows.make({ count })) }))}
                       </span>
                     </StickyTableBand>
                   ),

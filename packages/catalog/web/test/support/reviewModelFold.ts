@@ -1480,6 +1480,7 @@ export const liveReview = (input: {
     })
     return {
       label: "as the model has it",
+      notice: O.none(),
       before: HashMap.fromIterable(A.map(rows, (row) => [row, HashMap.get(before, row)] as const)),
       focus: O.none()
     }
