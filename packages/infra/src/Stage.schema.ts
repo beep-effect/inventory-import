@@ -888,7 +888,7 @@ export class AuthAccessPlan extends S.Opaque<AuthAccessPlan, { readonly brand: u
     // literal-case: the stage name passed to Alchemy
     stage: S.tag("auth-access").pipe(S.annotateKey({ description: "The dedicated access trial" })),
     address: rehearsal.address
-  }).pipe($I.annotate("AuthAccessPlan", { description: "The isolated access trial on workers.dev" }))
+  }).pipe($I.annotate("AuthAccessPlan", { description: "The isolated access trial on workers.dev." }))
 ) {}
 
 /**

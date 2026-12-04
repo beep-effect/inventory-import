@@ -43,7 +43,9 @@ const read =
   <A, E, R>(task: Effect.Effect<A, E, R>) =>
     Effect.mapError(task, () => failed(operation))
 
-const fixturePassword = Effect.fn("auth.fixturePassword")(function* (variable: string) {
+const fixturePassword = Effect.fn("auth.fixturePassword")(function* (
+  variable: string
+): Effect.fn.Return<string, CommandFailed | Config.ConfigError> {
   const secret = yield* Config.Redacted(variable)
   if (Redacted.value(secret).length < 20) return yield* failed(`Supply at least twenty characters for ${variable}.`)
   return yield* Effect.tryPromise({
@@ -145,8 +147,16 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   yield* Console.log("Prepared the two synthetic identities and the Prairie directory binding.")
 }, Effect.scoped)
 
+type TrialSite = {
+  readonly site: string
+  readonly hostname: string
+  readonly mailbox: Redacted.Redacted<string>
+}
+
 /** Verify the provider address before checking the Worker or writing any fixtures. */
-const emailSite = Effect.fn("auth.emailSite")(function* (accountId: string) {
+const emailSite = Effect.fn("auth.emailSite")(function* (
+  accountId: string
+): Effect.fn.Return<TrialSite, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const zone = yield* Config.NonEmptyString("AUTH_INTEGRATION_ZONE")
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
   const hostname = `auth-integration.${zone}`
@@ -172,7 +182,9 @@ const emailSite = Effect.fn("auth.emailSite")(function* (accountId: string) {
   return { site: site.value.service, hostname, mailbox }
 })
 
-const accessSite = Effect.fn("auth.accessSite")(function* (accountId: string) {
+const accessSite = Effect.fn("auth.accessSite")(function* (
+  accountId: string
+): Effect.fn.Return<TrialSite, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const site = yield* Config.NonEmptyString("AUTH_INTEGRATION_SITE_WORKER")
   const domain = yield* Workers.getSubdomain({ accountId }).pipe(
     read("Cloudflare could not read the account Worker address.")
@@ -189,11 +201,15 @@ const accessSite = Effect.fn("auth.accessSite")(function* (accountId: string) {
 })
 
 /** Check the provider's actual D1 and Hyperdrive identifiers on each side of the service binding. */
-const hasTrialStores = (
-  bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList,
-  databaseId: string,
-  hyperdriveId: string
-) =>
+const hasTrialStores = ({
+  bindings,
+  databaseId,
+  hyperdriveId
+}: {
+  readonly bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+  readonly databaseId: string
+  readonly hyperdriveId: string
+}) =>
   A.some(bindings, (binding) => binding.type === "d1" && binding.name === "DB" && binding.databaseId === databaseId) &&
   A.some(
     bindings,
@@ -201,11 +217,15 @@ const hasTrialStores = (
   )
 
 /** The real-inbox trial restricts the site to the selected sender and recipient. */
-const hasTrialSender = (
-  bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList,
-  hostname: string,
-  mailbox: Redacted.Redacted<string>
-) =>
+const hasTrialSender = ({
+  bindings,
+  hostname,
+  mailbox
+}: {
+  readonly bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+  readonly hostname: string
+  readonly mailbox: Redacted.Redacted<string>
+}) =>
   A.some(
     bindings,
     (binding) =>
@@ -253,7 +273,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   )
   if (O.isNone(model)) return yield* failed("The site has no private model service binding.")
   const modelBindings = yield* bindingsFor(model.value.service)
-  if (!A.every([siteBindings, modelBindings], (bindings) => hasTrialStores(bindings, databaseId, hyperdriveId)))
+  if (!A.every([siteBindings, modelBindings], (bindings) => hasTrialStores({ bindings, databaseId, hyperdriveId })))
     return yield* failed("The two Workers must bind the same stage roster and Hyperdrive.")
   if (A.some(modelBindings, (b) => b.type === "send_email" || b.name === "AUTH_SCIM_TOKEN"))
     return yield* failed("The private model has a site-only mail or SCIM binding.")
@@ -270,7 +290,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
       A.some(siteBindings, (b) => b.type === "send_email" || b.name === "AUTH_EMAIL_FROM")
     )
       return yield* failed("The access trial requires its dedicated marker, disabled email and a private model.")
-  } else if (!hasTrialSender(siteBindings, hostname, mailbox)) {
+  } else if (!hasTrialSender({ bindings: siteBindings, hostname, mailbox })) {
     return yield* failed("The send binding differs from the controlled inbox trial.")
   }
   return model.value.service
@@ -327,10 +347,17 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
   return Redacted.make(connection.uri)
 })
 
-const trial = Effect.fn("auth.trial")(function* (
-  seed: boolean,
-  accessOnly: boolean
-): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
+const trial = Effect.fn("auth.trial")(function* ({
+  prepare: seed,
+  accessOnly
+}: {
+  readonly prepare: boolean
+  readonly accessOnly: boolean
+}): Effect.fn.Return<
+  void,
+  CommandFailed | Config.ConfigError,
+  CfCredentials | NeonCredentials | HttpClient.HttpClient
+> {
   const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
   const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
   const projectId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PROJECT_ID")
@@ -362,7 +389,7 @@ export const authTrialCommand = Command.make(
       Flag.withDescription("Create the synthetic fixture after verifying the deployed stage")
     )
   },
-  ({ prepare, accessOnly }) => trial(prepare, accessOnly)
+  trial
 ).pipe(
   Command.provide(Layer.mergeAll(cloudflareCredentials, neonCredentials, FetchHttpClient.layer)),
   Command.withDescription("Verify the deployed integration hostname, both Worker bindings and the trial branch."),

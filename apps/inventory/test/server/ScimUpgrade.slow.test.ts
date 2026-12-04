@@ -547,9 +547,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const post = Effect.fnUntraced(function* ({
         path,
         data,
-        site = trial
+        site
       }: {
-        readonly site?: typeof trial
+        readonly site: typeof trial
         readonly path: string
         readonly data: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
@@ -575,13 +575,18 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         data: { email: address, type: "sign-in" }
       })
       expect(accessCode.status).toBe(404)
-      const asked = yield* post({ path: "email-otp/send-verification-otp", data: { email: address, type: "sign-in" } })
+      const asked = yield* post({
+        site: trial,
+        path: "email-otp/send-verification-otp",
+        data: { email: address, type: "sign-in" }
+      })
       expect(asked.status).toBe(200)
       const messages = yield* Context.get(mail, SyntheticMailbox).received
       expect(messages).toHaveLength(1)
       const [message] = messages
       assert.isDefined(message)
       const redeemed = yield* post({
+        site: trial,
         path: "sign-in/email-otp",
         data: { email: address, otp: Redacted.value(message.code) }
       })
