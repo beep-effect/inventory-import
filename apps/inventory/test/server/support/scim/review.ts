@@ -34,10 +34,15 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
   const matches = A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))
   const encode = S.encodeEffect(ColumnsText)
   const columns = yield* encode(fieldColumnsOf(matches))
-  const selected = yield* encode(fieldColumnsOf([
-    ...matches,
-    ColumnMatch.cases.Heading.make({ field: "sku", column: ColumnPick.make({ index: 0, header: "SKU", examples: [] }) })
-  ]))
+  const selected = yield* encode(
+    fieldColumnsOf([
+      ...matches,
+      ColumnMatch.cases.Heading.make({
+        field: "sku",
+        column: ColumnPick.make({ index: 0, header: "SKU", examples: [] })
+      })
+    ])
+  )
   const editor = { headers: { cookie: input.editor }, consistency: "strong" } as const
   const staged = yield* server.StageImport({ importId, fileName: "review.csv", rows: 1, columns }, editor)
   const frames = yield* Queue.unbounded<unknown>()
@@ -49,13 +54,15 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
   )
   const initial = yield* Queue.take(frames)
   expect(initial).toMatchObject({ state: { status: "Open", organizationId: "org_prairie" } })
-  return Effect.gen(function* () {
-    const changed = yield* member.MatchColumn({ importId, columns: selected, saw: 0, opening: 0 }, editor)
-    const next = yield* member.ImportStatus.get(importId, { headers: editor.headers, atLeast: [staged, changed] })
-    expect(next).toMatchObject({ status: "Open", changes: 1 })
-    const ended = yield* Fiber.join(watching)
-    expect(Result.isFailure(ended) && S.is(ImportNotFound)(ended.failure)).toBe(true)
-    const queued = yield* Queue.size(frames)
-    expect(queued).toBe(0)
-  }).pipe(Effect.orDie)
+  return {
+    assertClosed: Effect.gen(function* () {
+      const changed = yield* member.MatchColumn({ importId, columns: selected, saw: 0, opening: 0 }, editor)
+      const next = yield* member.ImportStatus.get(importId, { headers: editor.headers, atLeast: [staged, changed] })
+      expect(next).toMatchObject({ status: "Open", changes: 1 })
+      const ended = yield* Fiber.join(watching)
+      expect(Result.isFailure(ended) && S.is(ImportNotFound)(ended.failure)).toBe(true)
+      const queued = yield* Queue.size(frames)
+      expect(queued).toBe(0)
+    }).pipe(Effect.orDie)
+  }
 }, Effect.orDie)

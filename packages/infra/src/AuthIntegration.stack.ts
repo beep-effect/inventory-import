@@ -32,6 +32,7 @@ const TrialZone = Hostname.check(
 export const authIntegration = Effect.gen(function* () {
   const zoneName = yield* Config.schema(TrialZone, "AUTH_INTEGRATION_ZONE")
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
+  const credential = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
   const hostname = `auth-integration.${zoneName}`
   const sendingDomain = `mail.${hostname}`
   const sender = `noreply@${sendingDomain}`
@@ -55,5 +56,13 @@ export const authIntegration = Effect.gen(function* () {
     allowedSenderAddresses: [sender],
     destinationAddress: Redacted.value(mailbox)
   })
-  return { domain: { name: hostname, zoneName }, origin: `https://${hostname}`, connection, mail, sender, subdomain }
+  return {
+    domain: { name: hostname, zoneName },
+    origin: `https://${hostname}`,
+    connection,
+    credential,
+    mail,
+    sender,
+    subdomain
+  }
 }).pipe(Effect.withSpan("AuthIntegration.stack"))

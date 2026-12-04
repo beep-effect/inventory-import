@@ -15,7 +15,7 @@ import { $I } from "../internal/identity.ts"
 import type { SignInCodeMessage } from "./values/SignInCode.value.ts"
 
 /**
- * A sign-in code was not accepted for sending.
+ * A sign-in code was not accepted for sending
  *
  * @category errors
  */
@@ -28,7 +28,7 @@ export class SignInCodeUndelivered extends S.TaggedError<SignInCodeUndelivered, 
 ) {}
 
 /**
- * A sign-in code was not accepted for sending.
+ * A sign-in code was not accepted for sending
  *
  * @category errors
  */

@@ -40,3 +40,5 @@ The model Worker is unchanged: it builds from `authRules`, never `withSignInCode
 Better Auth's own rule for an unverified account (every account made by sign-up) deletes its password and ends its sessions at its first code sign-in. Benjamin chose [verified accounts only](../../../decisions/2026-12-04-email-codes-serve-verified-accounts-only.md): such an account is sent no code, and a hook before `/sign-in/email-otp` refuses it with the answer an unknown address gets, before Better Auth checks the code. With the hook taken out, the same test signs the account in with the right code, so the test checks the hook.
 
 The integration stage's provider, its sender readiness, inbox delivery and the sign-in screen's code form are steps 6 and 7. Unknown provider availability and account entitlements stay unverified.
+
+On the integrated PR at `149fadaea`, hosted CI ran all eight cases in `SignInCode.slow.test.ts`, including the correct-code refusal and checks on the unverified account’s password and earlier session. The suite took 1.27 seconds. [Hosted test output](https://github.com/beep-effect/inventory-import/actions/runs/47282762928/job/144872510843)

@@ -33,7 +33,11 @@
     "./Session.table": "./src/Session.table.ts",
     "./User.table": "./src/User.table.ts",
     "./Verification.table": "./src/Verification.table.ts",
-    "./Auth.relations": "./src/Auth.relations.ts"
+    "./Auth.relations": "./src/Auth.relations.ts",
+    "./TrialSchema": "./src/TrialAuth.table.ts",
+    "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
+    "./TrialPostgres": "./src/TrialPostgres.config.ts",
+    "./TrialSignIn": "./src/TrialSignIn.layer.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -59,18 +63,21 @@
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@better-auth/drizzle-adapter": "catalog:",
+    "@better-auth/scim": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@inventory/access-contract": "workspace:*",
     "@inventory/access-domain": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "pg": "catalog:"
   },
   "devDependencies": {
     "@better-auth/core": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "vitest": "catalog:"
   },
   "beep": {

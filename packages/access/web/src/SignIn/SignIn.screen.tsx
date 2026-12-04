@@ -23,6 +23,7 @@ import { Field, FieldGroup } from "@inventory/ui/components/field"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
 import { shortestPassword } from "./SignIn.form.ts"
 import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
@@ -224,6 +225,9 @@ export function SignIn(props: SignInProps) {
               )
             })}
           </form>
+          {current === "SignIn" && O.exists(props.features, (features) => features.emailCode === true) ? (
+            <EmailCodeSignIn />
+          ) : null}
         </CardContent>
       </Card>
 

@@ -335,7 +335,8 @@ export const inventory = Effect.gen(function* () {
       }),
       ...O.match(trial, {
         onNone: () => ({}),
-        onSome: ({ connection, mail, sender }) => ({
+        onSome: ({ connection, credential, mail, sender }) => ({
+          AUTH_SCIM_TOKEN: credential,
           AUTH_DATABASE: connection,
           AUTH_EMAIL: mail,
           AUTH_EMAIL_FROM: sender

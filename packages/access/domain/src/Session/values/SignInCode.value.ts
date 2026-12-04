@@ -12,7 +12,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A sign-in code of exactly six digits.
+ * A sign-in code of exactly six digits
  *
  * @category models
  */
@@ -21,13 +21,13 @@ export const SignInCodeDigits = S.String.check(
 ).pipe($I.annotate("SignInCodeDigits", { description: "A sign-in code of exactly six digits" }))
 
 /**
- * A sign-in code of exactly six digits.
+ * A sign-in code of exactly six digits
  *
  * @category models
  */
 export type SignInCodeDigits = typeof SignInCodeDigits.Type
 /**
- * A sign-in code of exactly six digits.
+ * A sign-in code of exactly six digits
  *
  * @category models
  */
@@ -41,7 +41,7 @@ export declare namespace SignInCodeDigits {
 }
 
 /**
- * A sign-in code, redacted once decoded.
+ * A sign-in code, redacted once decoded
  *
  * @category models
  */
@@ -50,13 +50,13 @@ export const SignInCode = S.RedactedFromValue(SignInCodeDigits, { label: "SignIn
 )
 
 /**
- * A sign-in code, redacted once decoded.
+ * A sign-in code, redacted once decoded
  *
  * @category models
  */
 export type SignInCode = typeof SignInCode.Type
 /**
- * A sign-in code, redacted once decoded.
+ * A sign-in code, redacted once decoded
  *
  * @category models
  */
@@ -70,7 +70,7 @@ export declare namespace SignInCode {
 }
 
 /**
- * One sign-in code on its way to an account's mailbox.
+ * One sign-in code on its way to an account's mailbox
  *
  * @category models
  */
@@ -82,7 +82,7 @@ export class SignInCodeMessage extends S.Opaque<SignInCodeMessage, { readonly br
 ) {}
 
 /**
- * One sign-in code on its way to an account's mailbox.
+ * One sign-in code on its way to an account's mailbox
  *
  * @category models
  */

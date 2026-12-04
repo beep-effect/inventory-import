@@ -1,3 +1,9 @@
+/**
+ * A transaction-bound directory change, its current-membership guard, and its replay through the Access authority.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -29,13 +35,19 @@ import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
+
+/**
+ * The operator-approved link, its desired role and the last revision applied to D1.
+ *
+ * @category constants
+ */
 export const directoryLink = pgTable(
   "directoryLink",
   {
@@ -58,7 +70,11 @@ export const directoryLink = pgTable(
   ]
 )
 
-/** The plugin's database callback can access this app-owned record on its own active transaction. */
+/**
+ * The plugin's database callback can access this app-owned record on its own active transaction.
+ *
+ * @category constants
+ */
 export const directoryRecords = {
   id: "inventory-directory-trial",
   schema: {
@@ -82,7 +98,11 @@ export const directoryRecords = {
 type Link = typeof directoryLink.$inferSelect
 const notBound = () => new APIError("FORBIDDEN", { message: "Directory identity has no approved organization binding" })
 
-/** Only an operator-bound directory subject may link an existing account. Its email is never a lookup key. */
+/**
+ * Only an operator-bound directory subject may link an existing account. Its email is never a lookup key.
+ *
+ * @category constants
+ */
 export const linkedDirectory: Pick<SCIMOptions, "identity" | "projection"> = {
   identity: {
     resolveUser: Effect.fnUntraced(
@@ -155,8 +175,12 @@ export const linkedDirectory: Pick<SCIMOptions, "identity" | "projection"> = {
   }
 }
 
-/** The directory can hold a D1 authorization decision; only D1 supplies the member and role. */
-export const trialDirectory = (pool: Pool) =>
+/**
+ * The directory can hold a D1 authorization decision; only D1 supplies the member and role.
+ *
+ * @category layers
+ */
+export const trialDirectory = (connection: Effect.Effect<Pool, never, Scope.Scope>) =>
   Layer.effect(
     MemberDirectory,
     Effect.gen(function* () {
@@ -167,7 +191,8 @@ export const trialDirectory = (pool: Pool) =>
       }: {
         readonly member: Member
         readonly userId: O.Option<string>
-      }): Effect.fn.Return<boolean, StorageUnavailable> {
+      }): Effect.fn.Return<boolean, StorageUnavailable, Scope.Scope> {
+        const pool = yield* connection
         const result = yield* Effect.tryPromise({
           try: () =>
             pool.query<{ readonly allowed: boolean }>(
@@ -185,7 +210,10 @@ export const trialDirectory = (pool: Pool) =>
         O.match(maybe, {
           onNone: () => Effect.succeedNone,
           onSome: (member) =>
-            available({ member, userId }).pipe(Effect.map((ok) => (ok ? O.some(member) : O.none<Member>())))
+            available({ member, userId }).pipe(
+              Effect.scoped,
+              Effect.map((ok) => (ok ? O.some(member) : O.none<Member>()))
+            )
         })
       const byId: MemberDirectoryShape["byId"] = directory.byId
       const organizationsOf: MemberDirectoryShape["organizationsOf"] = directory.organizationsOf
@@ -201,8 +229,12 @@ export const trialDirectory = (pool: Pool) =>
     })
   ).pipe(Layer.provide(MemberDirectoryD1))
 
-/** Apply a durable intent by ID through the normal People operation. The Activity row and role change share its D1 batch. */
-export const applyDirectoryRole = Effect.fn("test.applyDirectoryRole")(function* (input: {
+/**
+ * Apply a durable intent by ID through the normal People operation. The Activity row and role change share its D1 batch.
+ *
+ * @category programs
+ */
+export const applyDirectoryIntent = Effect.fn("Access.applyDirectoryIntent")(function* (input: {
   readonly pool: Pool
   readonly bindingId: string
 }): Effect.fn.Return<

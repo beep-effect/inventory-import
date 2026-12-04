@@ -621,9 +621,19 @@ type WithSignInCodes<Rules extends AuthRules> = ReturnType<typeof signInCodesAdd
  * @category constructors
  */
 export const withSignInCodes: {
-  /** Data-last, with the sign-in rules supplied in a pipe. */
+  /**
+   * Data-last, with the sign-in rules supplied in a pipe.
+   *
+   * @example
+   * withSignInCodes(delivery)(rules)
+   */
   (delivery: SignInCodeDeliveryShape): <Rules extends AuthRules>(rules: Rules) => WithSignInCodes<Rules>
-  /** Data-first, supplying both the sign-in rules and the delivery service. */
+  /**
+   * Data-first, supplying both the sign-in rules and the delivery service.
+   *
+   * @example
+   * withSignInCodes(rules, delivery)
+   */
   <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules>
 } = dual(2, <Rules extends AuthRules>(rules: Rules, delivery: SignInCodeDeliveryShape): WithSignInCodes<Rules> =>
   signInCodesAdded({ rules, delivery })

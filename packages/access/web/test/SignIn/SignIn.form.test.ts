@@ -371,6 +371,8 @@ const page = Effect.fn("SignInTest.page")(function* (
     ...answers
   }
   const auth: BetterAuthClient<never> = {
+    requestCode: () => Effect.void,
+    redeemCode: () => Effect.void,
     preload: Effect.void,
     signIn: (sent) =>
       Effect.suspend(() => {

@@ -15,20 +15,26 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1 } from "@beep/d1/D1"
 
-import { AccessLive } from "@inventory/access-host/Host"
+import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
+import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
+import { trialConnection } from "@inventory/access-host/TrialPostgres"
+import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
+import { emailSignInDelivery } from "./SignInCodeDelivery.adapter.ts"
 import { collector } from "./Telemetry.layer.ts"
 
 const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))
@@ -52,21 +58,46 @@ const { models, settled } = O.match(O.fromUndefinedOr(env.MODEL), {
         }
 })
 
+const database = D1.layer({ db: env.DB })
+const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (binding) =>
+  trialConnection(Effect.sync(() => binding.connectionString))
+)
+const auth = O.match(trial, {
+  onNone: () =>
+    signIn({
+      database: env.DB,
+      production: import.meta.env.PROD,
+      backgroundTasks: O.some(waitUntil),
+      rateLimit: true,
+      signInCodes: O.none()
+    }),
+  onSome: (connection) =>
+    env.AUTH_EMAIL && env.AUTH_EMAIL_FROM && env.AUTH_SCIM_TOKEN
+      ? trialSignIn({
+          connection,
+          d1: env.DB,
+          production: import.meta.env.PROD,
+          credential: Redacted.make(env.AUTH_SCIM_TOKEN),
+          delivery: emailSignInDelivery(env.AUTH_EMAIL, env.AUTH_EMAIL_FROM)
+        })
+      : Layer.effect(
+          BetterAuth,
+          Effect.die(Invariant.make({ message: "The authentication trial is missing a required binding." }))
+        )
+})
+
 const app = makeApp({
-  access: AccessLive,
-  database: D1.layer({ db: env.DB }),
-  // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
+  access: (build) =>
+    O.match(trial, {
+      onNone: () => AccessLive(build),
+      onSome: (connection) =>
+        accessServices({ ...build, emailCode: true }).pipe(
+          Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection)))
+        )
+    }),
+  database,
   identity: SessionIdentityLive,
-  // Better Auth takes the D1 binding itself. Its work after an answer (rate-limit updates, cleanup) is handed to
-  // `waitUntil`, so the answer does not wait for it and the Worker is not stopped before it is done.
-  auth: signIn({
-    database: env.DB,
-    production: import.meta.env.PROD,
-    backgroundTasks: O.some(waitUntil),
-    rateLimit: true,
-    // No sign-in by code on a deployed Worker: no provider that really sends a code is configured yet.
-    signInCodes: O.none()
-  }),
+  auth,
   production: import.meta.env.PROD,
   docs: import.meta.env.DEV,
   // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).

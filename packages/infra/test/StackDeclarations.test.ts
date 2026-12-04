@@ -464,7 +464,11 @@ const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 layer(
   declarationLayer({
     stage: "auth-integration",
-    env: { AUTH_INTEGRATION_ZONE: "example.test", AUTH_INTEGRATION_MAILBOX: "recipient@example.test" }
+    env: {
+      AUTH_INTEGRATION_ZONE: "example.test",
+      AUTH_INTEGRATION_MAILBOX: "recipient@example.test",
+      AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential"
+    }
   })
 )("auth integration inventory", (it) => {
   it.effect(

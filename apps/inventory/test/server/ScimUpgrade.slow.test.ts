@@ -1,6 +1,7 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -16,19 +17,34 @@ import * as HttpClient from "effect/http/HttpClient"
 import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
-import { drizzle } from "drizzle-orm/node-postgres"
-import { pgTable } from "drizzle-orm/pg-core"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { D1, D1Binding } from "@beep/d1/D1"
 
+import { SignInCodeDelivery, SyntheticMailbox } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import {
+  applyDirectoryIntent,
+  directoryLink,
+  directoryRecords,
+  linkedDirectory,
+  trialDirectory
+} from "@inventory/access-host/DirectoryHandoff"
 import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-host/Host"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+import {
+  directoryAdapterOptions,
+  directorySessionView,
+  trialAdapterOptions,
+  trialBrowserDatabase,
+  trialDatabase
+} from "@inventory/access-host/TrialPostgres"
+import * as schema from "@inventory/access-host/TrialSchema"
+import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -46,19 +62,11 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
-import {
-  applyDirectoryRole,
-  directoryLink,
-  directoryRecords,
-  linkedDirectory,
-  trialDirectory
-} from "./support/scim/handoff.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
 import { trialPostgres } from "./support/scim/postgres.ts"
 import { openReview } from "./support/scim/review.ts"
-import * as schema from "./support/scim/schema.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
 
 layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the two-store upgrade", (it) => {
@@ -189,15 +197,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const repeat = yield* upgradeTrialAccounts(pool)
       expect(repeat).toEqual({ users: 0, accounts: 0, sessions: 0 })
 
-      const db = drizzle({ client: pool, relations: schema.authRelations })
-      const adapterOptions = {
-        provider: "pg",
-        transaction: true,
-        camelCase: true,
-        schema: { ...schema, directoryLink }
-      } as const
-      const adapter = drizzleAdapter(db, adapterOptions)
-      const guarded = trialDirectory(pool)
+      const db = trialDatabase(pool)
+      const adapterOptions = trialAdapterOptions
+      const adapter = trialBrowserDatabase(pool, source)
+      const guarded = trialDirectory(Effect.succeed(pool))
       const credential = SecureRandom.uuidV4Unsafe()
       yield* Effect.promise(() =>
         db.insert(directoryLink).values({
@@ -216,16 +219,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const secret = Redacted.make(testSettings.BETTER_AUTH_SECRET)
       // The SCIM instance sees only sessions attached to a disabled directory link. The browser and
       // model use the full session table, including for an explicit account-wide sign-out.
-      yield* Effect.promise(() =>
-        pool.query(`CREATE VIEW "directorySession" AS SELECT s.* FROM session s
-          WHERE EXISTS (SELECT 1 FROM "directoryLink" d WHERE d."userId"=s."userId"
-            AND d."organizationId"=s."activeOrganizationId" AND NOT d.active)
-          WITH LOCAL CHECK OPTION`)
-      )
-      const directoryDatabase = drizzleAdapter(db, {
-        ...adapterOptions,
-        schema: { ...adapterOptions.schema, session: pgTable("directorySession", schema.sessionColumns()) }
-      })
+      yield* Effect.promise(() => pool.query(directorySessionView))
+      const directoryDatabase = drizzleAdapter(db, directoryAdapterOptions)
       const authSettings = BetterAuthSettings.make({
         secret: O.some(secret),
         publicUrl: O.some(new URL(testOrigin)),
@@ -255,14 +250,15 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const newAuth = Layer.effect(
         BetterAuth,
         Effect.gen(function* () {
-          const browser = yield* BetterAuth.pipe(Effect.provide(browserAuth))
-          const directory = yield* BetterAuth.pipe(Effect.provide(directoryAuth))
+          const browser = Context.get(yield* Layer.build(browserAuth), BetterAuth)
+          const directory = Context.get(yield* Layer.build(directoryAuth), BetterAuth)
           return BetterAuth.of({
             ...browser,
-            handle: (request) =>
-              new URL(request.url).pathname.startsWith("/api/auth/scim/v2/")
+            handle: Effect.fn("BetterAuth.handle")((request: Request) =>
+              Str.startsWith("/api/auth/scim/v2/")(new URL(request.url).pathname)
                 ? directory.handle(request)
                 : browser.handle(request)
+            )
           })
         })
       )
@@ -376,7 +372,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const authority = yield* Layer.build(
         Layer.merge(AccessAdaptersD1.pipe(Layer.provide(shared.database)), SecureRandom.layerWebCrypto)
       )
-      const reconcile = applyDirectoryRole({ pool, bindingId: "prairie-staff-1" }).pipe(
+      const reconcile = applyDirectoryIntent({ pool, bindingId: "prairie-staff-1" }).pipe(
         Effect.provideContext(authority),
         Effect.orDie
       )
@@ -392,15 +388,16 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(modelAfter).toEqual(initialModel)
       // Northline has an independent D1 membership and keeps its pre-existing browser session.
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
-      const deactivate = () => send({
-        method: "PATCH",
-        path: "Users/" + linked.id,
-        resource: {
-          schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
-          Operations: [{ op: "replace", path: "active", value: false }]
-        }
-      })
-      const assertReviewClosed = yield* openReview({ http: newTransport, cookie, editor: editorCookie })
+      const deactivate = () =>
+        send({
+          method: "PATCH",
+          path: "Users/" + linked.id,
+          resource: {
+            schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+            Operations: [{ op: "replace", path: "active", value: false }]
+          }
+        })
+      const review = yield* openReview({ http: newTransport, cookie, editor: editorCookie })
       const beforeRemoval = yield* productRows(source)
       const directoryResponse = yield* deactivate()
       expect(directoryResponse.status).toBe(200)
@@ -425,12 +422,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(staleConfirm.status).toBe(401)
       const afterRefusal = yield* productRows(source)
       expect(afterRefusal).toEqual(beforeRemoval)
-      yield* assertReviewClosed
+      yield* review.assertClosed
       const afterDeactivation = yield* modelRead
       expect(Result.isFailure(afterDeactivation) && S.is(NotSignedIn)(afterDeactivation.failure)).toBe(true)
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
       const remaining = yield* Effect.promise(() =>
-        pool.query<{ readonly count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', ["usr_dana"])
+        pool.query<{ readonly count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', [
+          "usr_dana"
+        ])
       )
       expect(remaining.rows).toEqual([{ count: 1 }])
       const membership = yield* Effect.promise(() =>
@@ -450,9 +449,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const interrupted = yield* Effect.exit(reconcile)
       expect(interrupted._tag).toBe("Failure")
       const removed = () =>
-        Effect.promise(() =>
-          source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first()
-        )
+        Effect.promise(() => source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first())
       const tombstone = yield* removed()
       expect(tombstone).toMatchObject({ userId: null, removedAt: expect.any(String) })
       yield* Effect.promise(() => pool.query('DROP TRIGGER interrupt_ack ON "directoryLink"'))
@@ -493,6 +490,61 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         source.prepare("SELECT actorId,actorName FROM activity WHERE action='RoleChanged'").all()
       )
       expect(audit.results).toEqual([{ actorId: "mem_directory", actorName: "Prairie directory" }])
+      // The dedicated stage's browser handler reads credentials from PostgreSQL and chooses the user's
+      // surviving D1 membership. The local recipient keeps the code redacted until the redemption request.
+      const mail = yield* Layer.build(SignInCodeDelivery.synthetic)
+      const trial = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          toServe(
+            makeApp({
+              ...shared,
+              access: (build) =>
+                accessServices({ ...build, emailCode: true }).pipe(
+                  Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
+                ),
+              auth: trialSignIn({
+                d1: source,
+                connection: Effect.succeed(pool),
+                production: false,
+                credential: Redacted.make(credential),
+                delivery: Context.get(mail, SignInCodeDelivery)
+              })
+            }).pipe(Layer.provide(settings))
+          )
+        ),
+        (site) => site.dispose
+      )
+      const post = Effect.fnUntraced(function* (path: string, data: unknown) {
+        const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(data)
+        return yield* trial.serve(
+          new Request(testOrigin + "/api/auth/" + path, {
+            method: "POST",
+            headers: { origin: testOrigin, "content-type": "application/json" },
+            body
+          })
+        )
+      })
+      const address = "dana@example-works.test"
+      const asked = yield* post("email-otp/send-verification-otp", { email: address, type: "sign-in" })
+      expect(asked.status).toBe(200)
+      const messages = yield* Context.get(mail, SyntheticMailbox).received
+      expect(messages).toHaveLength(1)
+      const [message] = messages
+      assert.isDefined(message)
+      const redeemed = yield* post("sign-in/email-otp", { email: address, otp: Redacted.value(message.code) })
+      expect(redeemed.status).toBe(200)
+      const signedInCookie = A.join(
+        A.map(redeemed.headers.getSetCookie(), (line) => A.headNonEmpty(Str.split(line, ";"))),
+        "; "
+      )
+      const signedIn = yield* trial.serve(
+        new Request(testOrigin + "/api/v1/identity/me", {
+          headers: { cookie: signedInCookie }
+        })
+      )
+      expect(signedIn.status).toBe(200)
+      const current = yield* Effect.promise(() => signedIn.json())
+      expect(current).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
     }),
     60000
   )
