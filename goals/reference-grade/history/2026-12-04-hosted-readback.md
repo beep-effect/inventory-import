@@ -109,8 +109,9 @@ mutation job that failed the night before. This is the first passing night in th
 
 ## Fresh-agent trial route
 
-The orchestrator recorded Benjamin's choice **Draft PR, closed after**. Each inside trial starts from
-`167afaf9487247d5a11a61e90e6c063a6b0c5f3c` in its own fresh clone and uses a draft for hosted validation.
+Benjamin chose [Draft PR, closed after](../decisions/2026-12-04-trial-check-route.md). The first set of inside
+trials started from `167afaf9487247d5a11a61e90e6c063a6b0c5f3c`. Each trial uses its own fresh clone and a draft
+for hosted validation.
 The orchestrator closes each draft unmerged after collecting its receipt. The outside trial uses the same
 reference commit as its reading copy and runs the kit's laws in the new local app. No external repository
 publication was authorized. Each trial records commands, results and any refusals it meets.
