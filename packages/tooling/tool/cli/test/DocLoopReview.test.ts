@@ -6,12 +6,16 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { docGotchas } from "../src/commands/Docs/DocBlock.rules.ts"
 import { validateDocFindings, validateDocVerdicts } from "../src/commands/Docs/DocLoopReview.rules.ts"
 import type { DocReviewTarget } from "../src/commands/Docs/DocLoopReview.schema.ts"
@@ -79,7 +83,12 @@ describe("documentation loop findings", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const unrelated = { ...finding, suggestion: "Remove the whole Gotchas section." }
       const result = yield* Effect.result(validateDocFindings({ targets: [block], payload: { findings: [unrelated] } }))
-      expect(Result.isFailure(result)).toBe(true)
+      assertFailure(
+        Result.mapError(result, (error) =>
+          error.message.startsWith("The documentation lens returned an invalid report.")
+        ),
+        true
+      )
     })
   )
 
@@ -225,13 +234,17 @@ describe("documentation loop verdicts", () => {
 })
 
 layer(NodeServices.layer)("documentation review providers", (it) => {
-  it.effect("skips both provider calls when the only review target is a hazard", () =>
-    Effect.gen(function* () {
-      const input = { cwd: ".", targets: [hazard] }
-      const findings = yield* reviewDocTargets(input)
-      expect(findings).toEqual([])
-      const verdicts = yield* verifyDocFindings({ ...input, findings })
-      expect(verdicts).toEqual([])
-    }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" })))
+  it.effect(
+    "skips both provider calls when the only review target is a hazard",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, RepoError | Config.ConfigError, ChildProcessSpawner.ChildProcessSpawner> {
+        const input = { cwd: ".", targets: [hazard] }
+        const findings = yield* reviewDocTargets(input)
+        expect(findings).toEqual([])
+        const verdicts = yield* verifyDocFindings({ ...input, findings })
+        expect(verdicts).toEqual([])
+      },
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CI: "true" }))
+    )
   )
 })

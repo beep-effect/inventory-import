@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -142,9 +143,7 @@ const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: 
   const auth = yield* claudeProcess({ cwd: call.cwd, args: ["auth", "status", "--json"] }).pipe(
     Effect.timeout("30 seconds"),
     Effect.mapError((error) =>
-      error._tag === "TimeoutError"
-        ? unavailable("Claude Code authentication status timed out after 30 seconds.")
-        : error
+      Cause.isTimeoutError(error) ? unavailable("Claude Code authentication status timed out after 30 seconds.") : error
     )
   )
   if (auth.code !== 0) return yield* unavailable(`Claude Code authentication status exited ${auth.code}.`)
@@ -190,7 +189,7 @@ const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: 
   }).pipe(
     Effect.timeout("5 minutes"),
     Effect.mapError((error) =>
-      error._tag === "TimeoutError" ? unavailable(`The ${call.purpose} timed out after five minutes.`) : error
+      Cause.isTimeoutError(error) ? unavailable(`The ${call.purpose} timed out after five minutes.`) : error
     )
   )
   const diagnostic = Str.trim(answer.stderr)
