@@ -1,0 +1,107 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+import * as ReactDOMServer from "react-dom/server"
+
+import { itemsTable } from "../DataTable.data.tsx"
+import { GroupedValue } from "../table/Group.ts"
+import { drawKey } from "../table/GroupHeading.rules.ts"
+import { Drawn } from "../table/Kit.ts"
+import { DataTableGroupRow, DataTableGroupToggle } from "./DataTable.component.tsx"
+import { DataTableCards } from "./DataTableCards.component.tsx"
+import { DataTableGroupMenu } from "./DataTableGroupMenu.component.tsx"
+
+const nameColumn = { id: "name", width: 200, pin: "Start", offset: 0 } as const
+const costColumn = { id: "unitCost", width: 120, pin: "None", offset: 0 } as const
+
+const toggle = (open: boolean) => (
+  <DataTableGroupToggle label="Category" value="Packaging" count="28 items" open={open} onToggle={() => undefined} />
+)
+
+const columns = Result.getOrThrow(itemsTable).columns
+const columnNamed = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
+const keyText = (name: string, key: GroupedValue) =>
+  Drawn.$match(drawKey(columnNamed(name), key), {
+    Blank: () => "BLANK",
+    Missing: () => "MISSING",
+    Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
+    Mismatch: () => "MISMATCH",
+    Refused: () => "REFUSED"
+  })
+
+describe("a group's row, its button and its heading", () => {
+  it("is a button that says whether the group is open, with its column, value and count", () => {
+    const open = ReactDOMServer.renderToStaticMarkup(toggle(true))
+    expect(open).toContain('aria-expanded="true"')
+    expect(open).toContain("Category: ")
+    expect(open).toContain("Packaging")
+    expect(open).toContain("· 28 items")
+    expect(ReactDOMServer.renderToStaticMarkup(toggle(false))).toContain('aria-expanded="false"')
+  })
+
+  it("puts the button in the first column, a step in a level, and each subtotal under its column", () => {
+    const html = ReactDOMServer.renderToStaticMarkup(
+      <table>
+        <tbody>
+          <DataTableGroupRow
+            columns={[nameColumn, costColumn]}
+            depth={1}
+            toggle={toggle(true)}
+            cells={[null, "$205.67"]}
+            end={[false, true]}
+          />
+        </tbody>
+      </table>
+    )
+    expect(html).toContain("padding-inline-start:1rem")
+    expect(html).toContain("$205.67")
+    expect(A.length(Str.split(html, "<td"))).toBe(3)
+  })
+
+  it("draws the value with no row, as the column's cell draws it", () => {
+    const value = (operand: string | number, unit?: string) =>
+      GroupedValue.cases.Value.make({ value: operand, unit: O.fromUndefinedOr(unit) })
+    // A code in its owner's words, a quantity in its group's unit, a day as written, Not set blank.
+    expect(keyText("category", value("RawMaterials"))).toBe("raw-materials")
+    expect(keyText("quantityOnHand", value(3911, "BX"))).toContain("3,911 BX")
+    expect(keyText("firstReceivedOn", value("2019-01-02"))).toContain("2019-01-02")
+    expect(keyText("firstReceivedOn", GroupedValue.cases.NotSet.make({}))).toBe("BLANK")
+    expect(keyText("category", value("Foo"))).toBe("MISMATCH")
+  })
+
+  it("puts a group's heading above its cards, a step in a level", () => {
+    const html = ReactDOMServer.renderToStaticMarkup(
+      <DataTableCards
+        label="Items"
+        empty="No items"
+        rows={[
+          { key: "group:Packaging", depth: 0, heading: toggle(true) },
+          { key: "1", heading: "Box", lines: [] },
+          { key: "group:Packaging\u001fBX", depth: 1, heading: toggle(false) }
+        ]}
+      />
+    )
+    expect(A.length(Str.split(html, 'aria-expanded="true"'))).toBe(2)
+    expect(html).toContain("calc(1rem + 0.75rem)")
+    expect(html).toContain("Box")
+  })
+
+  it("lists no grouping as the sort menu lists no sorting", () => {
+    const html = ReactDOMServer.renderToStaticMarkup(
+      <DataTableGroupMenu columns={[{ id: "category", label: "Category" }]} keys={[]} onChange={() => undefined} />
+    )
+    expect(html).toContain("Group")
+    const grouped = ReactDOMServer.renderToStaticMarkup(
+      <DataTableGroupMenu
+        columns={[{ id: "category", label: "Category" }]}
+        keys={["category"]}
+        onChange={() => undefined}
+      />
+    )
+    // The badge counts the columns grouping the rows.
+    expect(grouped).toContain(">1<")
+  })
+})

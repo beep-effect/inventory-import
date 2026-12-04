@@ -4,7 +4,8 @@
  * that says why there are none, and the columns held at the start or the end as it scrolls sideways (sticky over the
  * background, the row's hover colour mixed in, no edge shadow). The classes are today's; the paging and the selection
  * are not here (the page footer is the one removal, and no list today selects rows). Added: a second heading row held
- * with the headings (the coverage line), and the totals row held at the foot of the region over a hairline.
+ * with the headings (the coverage line), the totals row held at the foot of the region over a hairline, and a group's
+ * row: its button in the first column, indented a step a level, its subtotals under the other columns.
  *
  * @packageDocumentation
  */
@@ -12,8 +13,10 @@ import * as A from "effect/Array"
 import * as Num from "effect/Number"
 
 import { cn } from "cn"
+import { ChevronRight } from "lucide-react"
 import type * as React from "react"
 
+import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Table,
@@ -279,4 +282,89 @@ export const DataTableFootCell = (props: DataTableFootCellProps) => (
   >
     {props.children}
   </TableCell>
+)
+
+/**
+ * What {@link DataTableGroupToggle} takes.
+ *
+ * @category models
+ */
+export interface DataTableGroupToggleProps {
+  /** The group's column, for a screen reader ("Category"). */
+  readonly label: string
+  /** The value its rows hold, drawn as its cell would, or "Not set". */
+  readonly value: React.ReactNode
+  /** How many rows it holds, in the table's noun ("29 items"). */
+  readonly count: string
+  readonly open: boolean
+  readonly onToggle: () => void
+}
+
+/**
+ * A group's button: a chevron that turns as it opens, the value its rows hold and their count, with `aria-expanded`.
+ *
+ * @category components
+ */
+export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
+  <Button
+    variant="ghost"
+    size="sm"
+    aria-expanded={props.open}
+    onClick={props.onToggle}
+    className="h-7 max-w-full min-w-0 justify-start gap-1.5 px-1 font-medium"
+  >
+    <ChevronRight className={cn("transition-transform rtl:-scale-x-100", props.open && "rotate-90 rtl:scale-x-100")} />
+    <span className="sr-only">{props.label}: </span>
+    <span className="min-w-0 truncate">{props.value}</span>
+    <span className="shrink-0 font-normal text-muted-foreground tabular-nums">· {props.count}</span>
+  </Button>
+)
+
+/**
+ * What {@link DataTableGroupRow} takes.
+ *
+ * @category models
+ */
+export interface DataTableGroupRowProps {
+  readonly columns: ReadonlyArray<FrameColumn>
+  /** How deep the group is: 0 outermost. */
+  readonly depth: number
+  /** The group's button ({@link DataTableGroupToggle}). */
+  readonly toggle: React.ReactNode
+  /** Under each column, the totals row's calculation over the group's rows, or nothing. */
+  readonly cells: ReadonlyArray<React.ReactNode>
+  /** Lined up at the end, as each column's numbers are. */
+  readonly end: ReadonlyArray<boolean>
+}
+
+/**
+ * A group's row: its button in the first column, a step in a level, the first column's subtotal after it; under each
+ * other column its subtotal. The row is tinted as a heading, whether it is open or closed.
+ *
+ * @category components
+ */
+export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
+  // Tinted open or closed alike (the row's own tint marks only an open one, as it marks an open menu), held cells too.
+  <TableRow className="group/row">
+    {A.map(props.columns, (column, index) => (
+      <TableCell
+        key={column.id}
+        className={cn(
+          placeClass(column),
+          "bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] py-1 tabular-nums",
+          props.end[index] === true && "text-end"
+        )}
+        style={placeStyle(column)}
+      >
+        {index === 0 ? (
+          <div className="flex min-w-0 items-center justify-between gap-2" style={{ paddingInlineStart: `${props.depth}rem` }}>
+            {props.toggle}
+            {props.cells[0] ?? null}
+          </div>
+        ) : (
+          (props.cells[index] ?? null)
+        )}
+      </TableCell>
+    ))}
+  </TableRow>
 )

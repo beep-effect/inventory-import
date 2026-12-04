@@ -168,6 +168,13 @@ export interface ResolvedColumn<Row> {
    */
   readonly drawTotal: (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>) => Drawn
   /**
+   * Draws one value the column holds, with no row, as its cell would: a group's heading. Through the rule given (the
+   * chosen format, else the column's own) with the unit given as the sibling it reads; with none, by the cell `draw`
+   * uses, except that an override's cell is never called, since it may read the row: its words stand in (a code reads
+   * in its owner's words), else the value type's cell or the floor's. Blank and a value not of the column's own are said as `draw` says them.
+   */
+  readonly drawValue: (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>) => Drawn
+  /**
    * The column's format choices, its catalogue, which the Format menu lists and an address's choice is read against;
    * set by the table, which knows the column's siblings.
    */
@@ -357,6 +364,32 @@ export const resolveReader: {
             })
       }
     })
+  const drawValue = (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
+    isBlank(O.some(value))
+      ? Drawn.Blank()
+      : !isOwn(value)
+        ? Drawn.Mismatch({ expected: tag })
+        : O.match(O.orElse(rule, () => format), {
+            onSome: (found) => drawFormatted({ tag, value }, found, { ...readerSettings(), sibling: () => unit }),
+            onNone: () => {
+              // The cell the column draws with when no override's cell does: the same as `draw`.
+              const ownCell = () =>
+                O.match(byType, {
+                  onNone: () => kit.drawByDataType(tag, value, property),
+                  onSome: (entry) => entry.draw(value, property, kit.byDataType)
+                })
+              // An override's cell may read the row, so its words stand in for it (a code reads in its owner's words).
+              return cell === undefined
+                ? ownCell()
+                : O.match(
+                    O.flatMap(words, (say) => say(value)),
+                    {
+                      onSome: (text) => Drawn.Shown({ element: React.createElement(React.Fragment, null, text) }),
+                      onNone: ownCell
+                    }
+                  )
+            }
+          })
   return {
     property,
     label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
@@ -367,6 +400,7 @@ export const resolveReader: {
     drawAs,
     previewAs,
     drawTotal,
+    drawValue,
     formats: [],
     filters: removing(lower.filters, override.without?.filters),
     metrics: removing(lower.metrics, override.without?.metrics),

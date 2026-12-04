@@ -237,7 +237,8 @@ export const withFormat: {
         onSome: (choice) => ({
           ...column,
           draw: (row: Row) => column.drawAs(row, choice.rule),
-          drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit)
+          drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
+          drawValue: (value, _rule, unit) => column.drawValue(value, O.some(choice.rule), unit)
         })
       }
     )

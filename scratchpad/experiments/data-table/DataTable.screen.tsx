@@ -2,21 +2,26 @@
  * The screen: a derived table over the rows the scratch query reads, in today's frame (the search, Reset, the quick
  * filters with their counts, the Sort and Filter menus, View, and a sort menu on each heading; on a phone, today's
  * cards), a totals row held at the foot (the row count under the first column, a calculation's menu under each) and a
- * coverage line under the headings switched on from View (on a phone the totals as one block after the cards), a strip
+ * coverage line under the headings switched on from View (on a phone the totals as one block after the cards), the rows
+ * grouped from the Group menu or a heading's "Group by" (a row for each group that opens and closes, its count and its
+ * subtotals; on a phone a heading above its cards), a strip
  * of today's slider and calendar filters, the count of the rows the query leaves in the header, what
  * could not be typed, a "Today's" tab with today's own table for comparison, and an "Every type" tab with one column
  * of each data type.
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
+import * as N from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
-import { ArrowDownUp, CirclePlus, ListFilter, Settings2 } from "lucide-react"
+import { ArrowDownUp, CirclePlus, ListFilter, ListTree, Settings2 } from "lucide-react"
 import * as React from "react"
 
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
@@ -42,6 +47,8 @@ import {
   DataTableCell,
   DataTableEmpty,
   DataTableFootCell,
+  DataTableGroupRow,
+  DataTableGroupToggle,
   DataTableHead,
   DataTableRow,
   DataTableSubhead
@@ -50,6 +57,7 @@ import type { HeadingFormats } from "./primitives/DataTableColumnHeader.componen
 import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
 import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.tsx"
 import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
+import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.tsx"
 import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
 import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
@@ -70,6 +78,9 @@ import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Facet, FacetChoice } from "./table/Facet.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { withFormat } from "./table/FormatChoice.rules.ts"
+import type { GroupPath } from "./table/Group.ts"
+import { groups, pathOf } from "./table/Group.rules.ts"
+import { drawKey } from "./table/GroupHeading.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import {
   chooseOrder,
@@ -87,15 +98,18 @@ import {
   chooseFormat,
   chooseTotal,
   hideColumn,
+  isClosed,
   placeHeld,
   shownColumns,
   shownWidths,
   switchCoverage,
-  toggleColumn
+  toggleColumn,
+  toggleGroup,
+  toggleGroupBy
 } from "./table/TableView.rules.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
-import type { Calculation, TableSummary } from "./table/Totals.ts"
+import type { Calculation, GroupNode, TableSummary } from "./table/Totals.ts"
 import { TotalValue } from "./table/Totals.ts"
 
 const isRefused = S.is(QueryRefused)
@@ -112,6 +126,7 @@ const menus = () => import("./DataTableMenus.component.tsx")
 const LazySortMenu = React.lazy(() => menus().then((module) => ({ default: module.SortMenu })))
 const LazyFilterMenu = React.lazy(() => menus().then((module) => ({ default: module.FilterMenu })))
 const LazyRangeStrip = React.lazy(() => menus().then((module) => ({ default: module.RangeStrip })))
+const LazyGroupMenu = React.lazy(() => menus().then((module) => ({ default: module.GroupMenu })))
 const LazyViewOptions = React.lazy(() =>
   import("./primitives/DataTableViewOptions.component.tsx").then((module) => ({ default: module.DataTableViewOptions }))
 )
@@ -298,6 +313,17 @@ type Slot<Row> =
       readonly display: DisplayColumn<Row>
     }
 
+// What the body lists in order: a group's row (with the path the view names it by and how deep it is), or a row.
+type Entry<Row> =
+  | {
+      readonly kind: "Group"
+      readonly node: GroupNode
+      readonly path: GroupPath
+      readonly depth: number
+      readonly open: boolean
+    }
+  | { readonly kind: "Row"; readonly row: Row }
+
 // The shown columns in their places: the view's at their widths, then the display-only ones, each held where it says.
 const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const view = useAtomValue(binding.view)
@@ -442,6 +468,14 @@ const DerivedTable = <Row,>(props: {
             }
             onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
             formats={formats()}
+            {...(groups(column)
+              ? {
+                  grouping: {
+                    grouped: A.contains(view.groupBy, name),
+                    onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
+                  }
+                }
+              : {})}
             {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
           />
         )}
@@ -511,6 +545,10 @@ const DerivedTable = <Row,>(props: {
         </React.Suspense>
         <React.Suspense fallback={<StandIn icon={<ListFilter className="text-muted-foreground" />} label="Filter" />}>
           <LazyFilterMenu table={binding} />
+        </React.Suspense>
+        {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
+        <React.Suspense fallback={<StandIn icon={<ListTree className="text-muted-foreground" />} label="Group" />}>
+          <LazyGroupMenu columns={binding.columns} view={binding.view} />
         </React.Suspense>
       </DataTableToolbar>
     )
@@ -610,6 +648,94 @@ const DerivedTable = <Row,>(props: {
           )
     )
   )
+  // The rows grouped, when the view groups them and the summary has its groups: each group's row, then (when open) its
+  // inner groups or its rows, in the query's order; else every row in that order.
+  const placed = HashMap.fromIterable(A.map(props.rows, (row, at) => [binding.rowKey(row), { row, at }] as const))
+  const queryOrder = Order.mapInput(N.Order, (found: { readonly at: number }) => found.at)
+  const rowsOf = (node: GroupNode): ReadonlyArray<Row> =>
+    A.map(
+      A.sort(
+        A.filterMap(node.rows, (key) => Result.fromOption(HashMap.get(placed, key), () => undefined)),
+        queryOrder
+      ),
+      (found) => found.row
+    )
+  const entriesOf = (nodes: ReadonlyArray<GroupNode>, above: ReadonlyArray<string>, depth: number): ReadonlyArray<Entry<Row>> =>
+    A.flatMap(nodes, (node) => {
+      const path = pathOf(above, node.key)
+      const open = !isClosed(view, path)
+      const inner: ReadonlyArray<Entry<Row>> = !open
+        ? []
+        : A.isReadonlyArrayNonEmpty(node.groups)
+          ? entriesOf(node.groups, path, depth + 1)
+          : A.map(rowsOf(node), (row): Entry<Row> => ({ kind: "Row", row }))
+      return A.prepend(inner, { kind: "Group", node, path, depth, open })
+    })
+  const grouping = A.isReadonlyArrayNonEmpty(view.groupBy)
+    ? O.filter(
+        O.map(summary, (found) => found.groups),
+        A.isReadonlyArrayNonEmpty
+      )
+    : O.none()
+  const entries: ReadonlyArray<Entry<Row>> = O.match(grouping, {
+    onNone: () => A.map(props.rows, (row): Entry<Row> => ({ kind: "Row", row })),
+    onSome: (nodes) => entriesOf(nodes, [], 0)
+  })
+  // A group's button: its column's label, its value drawn as the column's cell draws it (in the chosen format), its
+  // count in the table's noun.
+  const toggleOf = (entry: Extract<Entry<Row>, { readonly kind: "Group" }>) => {
+    const column = O.map(columnNamed(binding, entry.node.property), (found) =>
+      withFormat(
+        found,
+        O.flatMap(
+          A.findFirst(view.columns, (viewed) => viewed.property === entry.node.property),
+          (viewed) => viewed.format
+        )
+      )
+    )
+    const value = O.match(column, {
+      onNone: () => null,
+      onSome: (found) => {
+        const drawnKey = drawKey(found, entry.node.key)
+        return Drawn.$is("Blank")(drawnKey) ? queryWords.notSet : drawnContent(drawnKey)
+      }
+    })
+    return (
+      <DataTableGroupToggle
+        label={O.match(column, { onNone: () => entry.node.property, onSome: (found) => found.label })}
+        value={value}
+        count={rowCount(entry.node.count, binding.words.noun)}
+        open={entry.open}
+        onToggle={() => setView(toggleGroup(view, entry.path))}
+      />
+    )
+  }
+  // Under each column of a group's row, the totals row's calculation over the group's rows.
+  const subtotalOf = (node: GroupNode, slot: Slot<Row>): React.ReactNode =>
+    slot.kind === "Display"
+      ? null
+      : O.getOrNull(
+          O.flatMap(chosenOf(slot.column), () =>
+            O.map(
+              A.findFirst(node.subtotals, (total) => total.property === slot.column.property.name),
+              (total) => totalContent(slot.column, total.result)
+            )
+          )
+        )
+  const groupKey = (path: GroupPath) => `group:${A.join(path, "\u001f")}`
+  const card = (row: Row): CardRow => ({
+    key: binding.rowKey(row),
+    heading: O.match(A.head(slots), { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
+    lines: A.filterMap(A.drop(slots, 1), (slot) =>
+      isBlank(slot, row)
+        ? Result.failVoid
+        : Result.succeed({
+            id: slot.id,
+            label: slot.kind === "Display" ? slot.display.label : slot.column.label,
+            content: drawn(slot, row)
+          })
+    )
+  })
   if (narrow)
     return (
       // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
@@ -619,19 +745,13 @@ const DerivedTable = <Row,>(props: {
           label={binding.label}
           empty={empty}
           after={{ heading: count, lines: phoneTotals }}
-          rows={A.map(props.rows, (row) => ({
-            key: binding.rowKey(row),
-            heading: O.match(A.head(slots), { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
-            lines: A.filterMap(A.drop(slots, 1), (slot) =>
-              isBlank(slot, row)
-                ? Result.failVoid
-                : Result.succeed({
-                    id: slot.id,
-                    label: slot.kind === "Display" ? slot.display.label : slot.column.label,
-                    content: drawn(slot, row)
-                  })
-            )
-          }))}
+          rows={A.map(
+            entries,
+            (entry): CardRow | CardGroup =>
+              entry.kind === "Row"
+                ? card(entry.row)
+                : { key: groupKey(entry.path), depth: entry.depth, heading: toggleOf(entry) }
+          )}
         />
       </div>
     )
@@ -648,22 +768,34 @@ const DerivedTable = <Row,>(props: {
       {A.isReadonlyArrayEmpty(props.rows) ? (
         <DataTableEmpty columns={slots.length}>{empty}</DataTableEmpty>
       ) : (
-        A.map(props.rows, (row) => (
-          <DataTableRow key={binding.rowKey(row)}>
-            {A.map(slots, (slot) => {
-              const refused =
-                slot.kind === "Property" &&
-                (Drawn.$is("Mismatch")(slot.column.draw(row)) ||
-                  Drawn.$is("Missing")(slot.column.draw(row)) ||
-                  Drawn.$is("Refused")(slot.column.draw(row)))
-              return (
-                <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
-                  {drawn(slot, row)}
-                </DataTableCell>
-              )
-            })}
-          </DataTableRow>
-        ))
+        A.map(entries, (entry) =>
+          entry.kind === "Group" ? (
+            <DataTableGroupRow
+              key={groupKey(entry.path)}
+              columns={A.map(slots, place)}
+              depth={entry.depth}
+              toggle={toggleOf(entry)}
+              cells={A.map(slots, (slot) => subtotalOf(entry.node, slot))}
+              end={A.map(slots, (slot) => slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType))}
+            />
+          ) : (
+            <DataTableRow key={binding.rowKey(entry.row)}>
+              {A.map(slots, (slot) => {
+                const row = entry.row
+                const refused =
+                  slot.kind === "Property" &&
+                  (Drawn.$is("Mismatch")(slot.column.draw(row)) ||
+                    Drawn.$is("Missing")(slot.column.draw(row)) ||
+                    Drawn.$is("Refused")(slot.column.draw(row)))
+                return (
+                  <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
+                    {drawn(slot, row)}
+                  </DataTableCell>
+                )
+              })}
+            </DataTableRow>
+          )
+        )
       )}
     </DataTable>
   )

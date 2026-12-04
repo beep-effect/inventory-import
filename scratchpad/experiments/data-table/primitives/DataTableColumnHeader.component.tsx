@@ -1,7 +1,8 @@
 /**
  * Today's column heading (`data-table-column-header.tsx`), carried over the table's own query and view: a menu with
  * Asc, Desc and Hide, the sort mark beside the label, and after them a Format submenu listing Default and the column's
- * format choices, each beside the column's first value drawn in it. The heading only says what was chosen; the screen
+ * format choices, each beside the column's first value drawn in it, then "Group by", ticked while the rows are grouped by
+ * the column (never on a column that may not group them). The heading only says what was chosen; the screen
  * sorts with today's rule (`sortFirst`: the column first, the other keys kept, its own direction again clears it) and
  * draws with the chosen format. No row reaches the heading: the screen hands it each preview as drawn.
  *
@@ -11,7 +12,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { cn } from "cn"
-import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, Type } from "lucide-react"
+import { ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, ListTree, Type } from "lucide-react"
 import type * as React from "react"
 
 import {
@@ -26,6 +27,7 @@ import {
 
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { formatWords } from "./FormatWords.data.ts"
+import { groupWords } from "./GroupWords.data.ts"
 
 /**
  * One choice of the Format submenu: its id, its words, and the column's first value drawn in it (none when that value
@@ -67,6 +69,8 @@ export interface DataTableColumnHeaderProps {
   readonly onHide: () => void
   /** The Format submenu; none (or no choices) gives the menu no Format entry. */
   readonly formats?: HeadingFormats
+  /** "Group by": whether the rows are grouped by the column, and what ticking it does; none where it may not group. */
+  readonly grouping?: { readonly grouped: boolean; readonly onToggle: () => void }
   /** Today's `justify-end` for a column of numbers. */
   readonly className?: string
   /** Today's word overrides for the menu's three items. */
@@ -129,7 +133,7 @@ const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingForm
  * @category components
  */
 export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) =>
-  !props.canSort && !props.canHide && !hasFormats(props.formats) ? (
+  !props.canSort && !props.canHide && !hasFormats(props.formats) && props.grouping === undefined ? (
     <div className={cn("truncate", props.className)}>{props.label}</div>
   ) : (
     <DropdownMenu>
@@ -175,6 +179,16 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) =>
           </DropdownMenuCheckboxItem>
         )}
         {hasFormats(props.formats) && <FormatMenu formats={props.formats} />}
+        {props.grouping !== undefined && (
+          <DropdownMenuCheckboxItem
+            className={menuItem}
+            checked={props.grouping.grouped}
+            onClick={props.grouping.onToggle}
+          >
+            <ListTree />
+            {groupWords.groupBy}
+          </DropdownMenuCheckboxItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
