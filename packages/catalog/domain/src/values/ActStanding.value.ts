@@ -12,16 +12,19 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * Whether an act is in force or was undone.
  *
  * @category models
  * @since 0.0.0
  */
-export const ActStandingKind = LiteralKit(["InForce", "Undone"]).annotate({
-  identifier: "ActStandingKind",
-  description: "Whether an act still gives its rows what it decided, or was undone"
-})
+export const ActStandingKind = LiteralKit(["InForce", "Undone"]).pipe(
+  $I.annotate("ActStandingKind", {
+    description: "Whether an act still gives its rows what it decided, or was undone"
+  })
+)
 export type ActStandingKind = typeof ActStandingKind.Type
 export declare namespace ActStandingKind {
   export type Encoded = "InForce" | "Undone"
@@ -52,10 +55,11 @@ const readStanding = <const Current extends string, const Legacy extends string>
  * @since 0.0.0
  */
 export class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: readStanding({ current: "InForce", legacy: "inForce" }) }).annotate({
-    identifier: "InForce",
-    description: "An act that still gives its rows what it decided"
-  })
+  S.Struct({ kind: readStanding({ current: "InForce", legacy: "inForce" }) }).pipe(
+    $I.annotate("InForce", {
+      description: "An act that still gives its rows what it decided"
+    })
+  )
 ) {}
 export declare namespace InForce {
   export interface Encoded {
@@ -75,7 +79,7 @@ export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>(
     at: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The change that undid the act, from 1" })
     )
-  }).annotate({ identifier: "Undone", description: "An act that was undone, and the change that undid it" })
+  }).pipe($I.annotate("Undone", { description: "An act that was undone, and the change that undid it" }))
 ) {}
 export declare namespace Undone {
   export interface Encoded {
@@ -90,7 +94,12 @@ export declare namespace Undone {
  * @category models
  * @since 0.0.0
  */
-export const ActStanding = ActStandingKind.mapMembers(() => Tuple.make(InForce, Undone)).pipe(S.toTaggedUnion("kind"))
+export const ActStanding = ActStandingKind.mapMembers(() => Tuple.make(InForce, Undone)).pipe(
+  $I.annotate("ActStanding", {
+    description: "Whether an act is in force or undone, read with the union's own `match` and `guards`."
+  }),
+  S.toTaggedUnion("kind")
+)
 export type ActStanding = typeof ActStanding.Type
 export declare namespace ActStanding {
   export type Encoded = InForce.Encoded | Undone.Encoded
@@ -121,10 +130,11 @@ export const ActStandingFromUndoneAt = S.Union([
       encode: SchemaGetter.transform(({ at }: Undone.Encoded) => at)
     })
   )
-]).annotate({
-  identifier: "ActStandingFromUndoneAt",
-  description: "An act's undoneAt read as in force (0) or undone at a change"
-})
+]).pipe(
+  $I.annotate("ActStandingFromUndoneAt", {
+    description: "An act's undoneAt read as in force (0) or undone at a change"
+  })
+)
 export type ActStandingFromUndoneAt = typeof ActStandingFromUndoneAt.Type
 export declare namespace ActStandingFromUndoneAt {
   export type Encoded = number

@@ -49,10 +49,8 @@ import {
   WorkFileNotWritten,
   robotPin
 } from "./Reason.service.ts"
-import { $OntologyId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { ProcessResult } from "./internal/processResult.ts"
-
-const $I = $OntologyId.create("ReasonMachine")
 
 const vendorFolder = "/usr/lib/jvm"
 
@@ -66,7 +64,7 @@ class LaunchRefused extends S.Opaque<LaunchRefused, { readonly brand: unique sym
     // literal-case: the syscall reported by Node's subprocess error
     syscall: S.Literal("spawn").pipe(S.annotateKey({ description: "The system call that refused" })),
     code: S.String.pipe(S.annotateKey({ description: "The system's error code, as ENOTDIR" }))
-  }).pipe($I.annoteSchema("LaunchRefused", { description: "A spawn the system refused to start" }))
+  }).pipe($I.annotate("LaunchRefused", { description: "A spawn the system refused to start" }))
 ) {}
 const isLaunchRefused = S.is(LaunchRefused)
 

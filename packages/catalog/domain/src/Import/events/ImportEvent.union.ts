@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import type { Change } from "../../values/Change.value.ts"
 import type { Columns } from "../values/Columns.value.ts"
 import * as ActCounted from "./ActCounted.event.ts"
@@ -71,9 +72,10 @@ export const ImportEvent = S.Union([
   ItemsTakenBack.Event,
   ImportReopened.Event,
   ImportRemoved.Event
-])
-  .annotate({ description: "An event the import folds, its own or one a decision records on it" })
-  .pipe(S.toTaggedUnion("_tag"))
+]).pipe(
+  $I.annotate("ImportEvent", { description: "An event the import folds, its own or one a decision records on it" }),
+  S.toTaggedUnion("_tag")
+)
 export type ImportEvent = typeof ImportEvent.Type
 export declare namespace ImportEvent {
   export type Encoded =

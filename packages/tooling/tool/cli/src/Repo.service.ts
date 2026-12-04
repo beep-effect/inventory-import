@@ -29,26 +29,32 @@ import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "./Cli.errors.ts"
 import { Manifest } from "./Repo.schema.ts"
-
-const $I = $RepoCliId.create("Repo.service")
+import { $I } from "./internal/identity.ts"
 
 /** One workspace: its folder (absolute) and its decoded `package.json`. */
 class Workspace extends S.Opaque<Workspace, { readonly brand: unique symbol }>()(
   S.Struct({
     dir: S.String,
     manifest: Manifest
-  }).pipe($I.annoteSchema("Workspace", { description: "One workspace folder and its decoded manifest" }))
+  }).pipe($I.annotate("Workspace", { description: "One workspace folder and its decoded manifest" }))
 ) {}
 
 /** Schema fields for a tool's text streams and exit status. */
 export const toolAnswerFields = {
-  stdout: S.String.pipe(S.annotateKey({ description: "Standard output decoded as text" })),
-  stderr: S.String.pipe(S.annotateKey({ description: "Standard error decoded as text" })),
-  code: S.Int.pipe(S.annotateKey({ description: "The tool’s exit code" }))
+  stdout: S.String.pipe(
+    $I.annotate("Stdout", { description: "Standard output decoded as text" }),
+    S.annotateKey({ description: "Standard output decoded as text" })
+  ),
+  stderr: S.String.pipe(
+    $I.annotate("Stderr", { description: "Standard error decoded as text" }),
+    S.annotateKey({ description: "Standard error decoded as text" })
+  ),
+  code: S.Int.pipe(
+    $I.annotate("Code", { description: "The tool’s exit code" }),
+    S.annotateKey({ description: "The tool’s exit code" })
+  )
 }
 
 /** What a tool answered: its two streams as text and its exit code. */
@@ -56,7 +62,7 @@ class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>
   S.Struct({
     bytes: S.Uint8Array.pipe(S.annotateKey({ description: "Standard output as the bytes the tool wrote" })),
     ...toolAnswerFields
-  }).pipe($I.annoteSchema("ToolAnswer", { description: "A tool’s output and exit code" }))
+  }).pipe($I.annotate("ToolAnswer", { description: "A tool’s output and exit code" }))
 ) {}
 
 /** Constructs a process answer from its captured streams and status. */
@@ -80,7 +86,7 @@ class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>
       S.annotateKey({ description: "Environment variables added to the inherited environment" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("RunOptions", { description: "Settings supplied when starting a tool" }))
+  }).pipe($I.annotate("RunOptions", { description: "Settings supplied when starting a tool" }))
 ) {}
 
 interface RunOptionsInput {
@@ -97,7 +103,7 @@ class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
     name: S.String,
     path: S.String,
     directory: S.Boolean
-  }).pipe($I.annoteSchema("Entry", { description: "A directory entry and its absolute path" }))
+  }).pipe($I.annotate("Entry", { description: "A directory entry and its absolute path" }))
 ) {}
 
 const decoder = new TextDecoder()
@@ -175,7 +181,7 @@ export interface RepoShape {
  *
  * @category services
  */
-export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
+export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
   /**
    * The repository around a starting folder (the process's own when none is given): the nearest folder upward whose
    * `package.json` has `workspaces`.

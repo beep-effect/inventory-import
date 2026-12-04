@@ -16,9 +16,7 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
-import { $AccessHostId } from "./identity.ts"
-
-const $I = $AccessHostId.create("AuthRows")
+import { $I } from "./identity.ts"
 
 /** A text column that may be NULL, read as an Option. */
 const optionalText = (description: string) => S.String.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
@@ -50,7 +48,7 @@ export class OrganizationRow extends S.Opaque<OrganizationRow, { readonly brand:
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the organization was made" })),
     metadata: optionalText("The plugin's metadata as JSON text, or none"),
     defaultLanguage: optionalText("The language its people read in when they have chosen none, or none")
-  }).pipe($I.annoteSchema("OrganizationRow", { description: "One organization row as D1 stores it" }))
+  }).pipe($I.annotate("OrganizationRow", { description: "One organization row as D1 stores it" }))
 ) {}
 
 /**
@@ -87,7 +85,7 @@ export class MemberRow extends S.Opaque<MemberRow, { readonly brand: unique symb
     role: Role.pipe(S.annotateKey({ description: "What the member may do" })),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the member joined" })),
     removedAt: optionalMoment("When the member was removed. None: still in the organization")
-  }).pipe($I.annoteSchema("MemberRow", { description: "One member row as D1 stores it" }))
+  }).pipe($I.annotate("MemberRow", { description: "One member row as D1 stores it" }))
 ) {}
 
 /**
@@ -123,7 +121,7 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When the account last changed" })),
     language: optionalText("The language the person chose to read in, or none"),
     timeZone: optionalText("The named time zone the person's dates are shown in, or none")
-  }).pipe($I.annoteSchema("UserRow", { description: "One user row as D1 stores it" }))
+  }).pipe($I.annotate("UserRow", { description: "One user row as D1 stores it" }))
 ) {}
 
 /**
@@ -164,7 +162,7 @@ export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique sy
       S.annotateKey({ description: "The organization it acts in. None: none chosen yet" }),
       S.OptionFromNullOr
     )
-  }).pipe($I.annoteSchema("SessionRow", { description: "One session row as D1 stores it" }))
+  }).pipe($I.annotate("SessionRow", { description: "One session row as D1 stores it" }))
 ) {}
 
 /**
@@ -206,7 +204,7 @@ export class AuthAccountRow extends S.Opaque<AuthAccountRow, { readonly brand: u
     password: optionalSecret("The password's hash, for a credential account"),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the account was linked" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
-  }).pipe($I.annoteSchema("AuthAccountRow", { description: "One account row as D1 stores it" }))
+  }).pipe($I.annotate("AuthAccountRow", { description: "One account row as D1 stores it" }))
 ) {}
 
 /**
@@ -245,7 +243,7 @@ export class VerificationRow extends S.Opaque<VerificationRow, { readonly brand:
     expiresAt: D1Instant.pipe(S.annotateKey({ description: "When the value stops being accepted" })),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was made" })),
     updatedAt: D1Instant.pipe(S.annotateKey({ description: "When it last changed" }))
-  }).pipe($I.annoteSchema("VerificationRow", { description: "One verification row as D1 stores it" }))
+  }).pipe($I.annotate("VerificationRow", { description: "One verification row as D1 stores it" }))
 ) {}
 
 /**
@@ -279,7 +277,7 @@ export class InvitationRow extends S.Opaque<InvitationRow, { readonly brand: uni
     expiresAt: D1Instant.pipe(S.annotateKey({ description: "When the invitation ends" })),
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When it was sent" })),
     inviterId: UserId.pipe(S.annotateKey({ description: "Who sent it" }))
-  }).pipe($I.annoteSchema("InvitationRow", { description: "One invitation row as D1 stores it" }))
+  }).pipe($I.annotate("InvitationRow", { description: "One invitation row as D1 stores it" }))
 ) {}
 
 /**
@@ -313,7 +311,7 @@ export class RateLimitRow extends S.Opaque<RateLimitRow, { readonly brand: uniqu
     lastRequest: S.DateTimeUtcFromMillis.pipe(
       S.annotateKey({ description: "The last request, stored in milliseconds since 1970" })
     )
-  }).pipe($I.annoteSchema("RateLimitRow", { description: "One rateLimit row as D1 stores it" }))
+  }).pipe($I.annotate("RateLimitRow", { description: "One rateLimit row as D1 stores it" }))
 ) {}
 
 /**

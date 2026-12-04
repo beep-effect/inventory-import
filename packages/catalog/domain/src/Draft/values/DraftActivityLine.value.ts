@@ -11,6 +11,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { DraftActivity } from "./DraftActivity.value.ts"
 import { DraftMatchActivity } from "./DraftMatchActivity.value.ts"
 import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
@@ -21,10 +22,11 @@ import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
  * @category models
  * @since 0.0.0
  */
-export const DraftActivityKind = LiteralKit(["Upload", "Import", "Match"]).annotate({
-  identifier: "DraftActivityKind",
-  description: "An upload's Activity line, a reopen's or a removal's, or a match's"
-})
+export const DraftActivityKind = LiteralKit(["Upload", "Import", "Match"]).pipe(
+  $I.annotate("DraftActivityKind", {
+    description: "An upload's Activity line, a reopen's or a removal's, or a match's"
+  })
+)
 export type DraftActivityKind = typeof DraftActivityKind.Type
 export declare namespace DraftActivityKind {
   export type Encoded = "Upload" | "Import" | "Match"
@@ -38,7 +40,12 @@ export declare namespace DraftActivityKind {
  */
 export const DraftActivityLine = DraftActivityKind.mapMembers(() =>
   Tuple.make(DraftUploadActivity, DraftActivity, DraftMatchActivity)
-).pipe(S.toTaggedUnion("kind"))
+).pipe(
+  $I.annotate("DraftActivityLine", {
+    description: "An Activity line of a draft, read with the union's own `match` and `guards`."
+  }),
+  S.toTaggedUnion("kind")
+)
 export type DraftActivityLine = typeof DraftActivityLine.Type
 export declare namespace DraftActivityLine {
   export type Encoded = DraftUploadActivity.Encoded | DraftActivity.Encoded | DraftMatchActivity.Encoded

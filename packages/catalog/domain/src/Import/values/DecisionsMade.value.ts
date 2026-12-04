@@ -13,6 +13,7 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 
 import { Part } from "../../Review/values/Part.value.ts"
 import type { Patch } from "../../Review/values/Patch.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 
 // Every decision of one import's review with the matching it was made on: each row's own decision and every act on a
@@ -50,7 +51,11 @@ export class DecisionsMade extends S.Opaque<DecisionsMade, { readonly brand: uni
         )
       }).annotate({ description: "One act on a group and the matching it was made on" })
     ).pipe(S.annotateKey({ description: "Every act on a group of the import, in any order" }))
-  }).annotate({ description: "Every decision of one import's review, with the matching it was made on" })
+  }).pipe(
+    $I.annotate("DecisionsMade", {
+      description: "Every decision of one import's review, with the matching it was made on"
+    })
+  )
 ) {}
 export declare namespace DecisionsMade {
   export interface Encoded {

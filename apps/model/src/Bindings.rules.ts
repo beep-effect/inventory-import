@@ -25,6 +25,8 @@ import type { D1Database } from "@cloudflare/workers-types"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
+import { $I } from "./internal/identity.ts"
+
 /** The binding the site's D1 database is under, on this Worker as on the site's. */
 export const databaseBinding = "DB"
 
@@ -64,10 +66,9 @@ export const modelWorkerEnv = (bound: {
  *
  * @category references
  */
-export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>(
-  "@inventory/model-app/Bindings/ModelWorkerEnv",
-  { defaultValue: () => ({}) }
-)
+export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>($I.id("ModelWorkerEnv"), {
+  defaultValue: () => ({})
+})
 
 /**
  * The name the stack gives the model's Worker: on a personal stage a fixed one, so a restart of `bun run dev` finds
@@ -75,7 +76,7 @@ export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>(
  *
  * @category references
  */
-export const ModelWorkerName = Context.Reference<O.Option<string>>("@inventory/model-app/Bindings/ModelWorkerName", {
+export const ModelWorkerName = Context.Reference<O.Option<string>>($I.id("ModelWorkerName"), {
   defaultValue: O.none
 })
 

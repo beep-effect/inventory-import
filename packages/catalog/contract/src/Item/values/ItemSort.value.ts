@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ItemSortColumn } from "./ItemSortColumn.value.ts"
 
 /** One column of the order: its id, and whether it runs from high to low. */
@@ -14,10 +15,11 @@ export class ItemSort extends S.Opaque<ItemSort, { readonly brand: unique symbol
   S.Struct({
     id: ItemSortColumn,
     desc: S.Boolean.annotateKey({ description: "True: from high to low, Z to A" })
-  }).annotate({
-    identifier: "ItemSort",
-    description: "One column of the order: its id, and whether it runs from high to low"
-  })
+  }).pipe(
+    $I.annotate("ItemSort", {
+      description: "One column of the order: its id, and whether it runs from high to low"
+    })
+  )
 ) {}
 /** `ItemSort` on the wire. */
 export declare namespace ItemSort {

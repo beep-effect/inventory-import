@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { Cell } from "./Cell.value.ts"
 import { ExtraCell } from "./ExtraCell.value.ts"
 
@@ -34,7 +35,11 @@ export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "True when the row is hidden in Excel." }),
       emptyWhenLeftOut({ empty: false, isEmpty: (hidden) => !hidden })
     )
-  }).annotate({ description: "One data row, numbered as the person sees it in Excel, with one cell per column." })
+  }).pipe(
+    $I.annotate("ReadingRow", {
+      description: "One data row, numbered as the person sees it in Excel, with one cell per column."
+    })
+  )
 ) {}
 export declare namespace Row {
   export interface Encoded {

@@ -41,9 +41,9 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { Unread, unreadable } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
@@ -52,15 +52,13 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/unionsCode")
-
 /**
  * Which form a place has: a `switch`, a discriminator compared by hand, or a union of structs left open.
  *
  * @category schemas
  */
 export const UnionsForm = LiteralKit(["Switch", "Compare", "Union"]).pipe(
-  $I.annoteSchema("UnionsForm", {
+  $I.annotate("UnionsForm", {
     description: "A switch statement, a discriminator compared by hand, or an S.Union of structs with no toTaggedUnion"
   })
 )

@@ -23,10 +23,8 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { $AccessHostId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
-
-const $I = $AccessHostId.create("ReaderPreferences")
 
 /** Read a signed-in account's preferences, or save the language for the member who chose it. */
 export interface ReaderPreferencesShape {
@@ -38,7 +36,7 @@ export interface ReaderPreferencesShape {
 }
 
 export class ReaderPreferences extends Context.Service<ReaderPreferences, ReaderPreferencesShape>()(
-  $I`ReaderPreferences`
+  $I.id("ReaderPreferences")
 ) {}
 
 /** Looks up the same active or earliest membership as the member directory. */

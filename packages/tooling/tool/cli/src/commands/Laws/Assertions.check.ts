@@ -53,7 +53,6 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -62,6 +61,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { decisionOf, field } from "../Decisions/Decisions.rules.ts"
 import type { DecisionState } from "../Decisions/Decisions.schema.ts"
 import { silencings } from "./internal/directives.ts"
@@ -82,8 +82,6 @@ import {
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/Assertions.rules")
-
 /** The configuration oxlint runs the ban with, from the root. */
 export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 
@@ -103,7 +101,7 @@ class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Counted").pipe(S.annotateKey({ description: "An approval that is its count alone" })),
     count: UnsafeCount.pipe(S.annotateKey({ description: "The calls with this reason the file holds" }))
-  }).pipe($I.annoteSchema("CountedApproval", { description: "An unsafe-assert approval written as its count" }))
+  }).pipe($I.annotate("Counted", { description: "An unsafe-assert approval written as its count" }))
 ) {}
 
 /** An approval with the decision file, from the root, that let it in. */
@@ -114,9 +112,7 @@ class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }>()(
     decision: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The decision file that let the approval in, from the root" })
     )
-  }).pipe(
-    $I.annoteSchema("DecidedApproval", { description: "An unsafe-assert approval with the decision that gave it" })
-  )
+  }).pipe($I.annotate("Decided", { description: "An unsafe-assert approval with the decision that gave it" }))
 ) {}
 
 /** A decided approval as its part writes it: its count and its decision, with no kind. */
@@ -126,7 +122,7 @@ class DecidedWritten extends S.Opaque<DecidedWritten, { readonly brand: unique s
     decision: S.NonEmptyString.pipe(
       S.annotateKey({ description: "The decision file that let the approval in, from the root" })
     )
-  }).pipe($I.annoteSchema("DecidedApprovalWritten", { description: "A decided approval as its part writes it" }))
+  }).pipe($I.annotate("DecidedWritten", { description: "A decided approval as its part writes it" }))
 ) {}
 
 /**
@@ -158,7 +154,7 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("UnsafeApproval", {
+  $I.annotate("UnsafeApproval", {
     description: "An unsafe-assert approval: its count, or its count with the decision that let it in"
   })
 )
@@ -177,7 +173,7 @@ const ApprovingDecisionPath = S.String.check(
     expected: "a file of decisions/, explorations/<packet>/decisions/ or goals/<goal>/decisions/"
   })
 ).pipe(
-  $I.annoteSchema("ApprovingDecisionPath", {
+  $I.annotate("ApprovingDecisionPath", {
     description: "A decision file an unsafe-assert approval may name, from the root"
   })
 )
@@ -212,7 +208,7 @@ const DecisionStanding = Data.taggedEnum<DecisionStanding>()
  */
 const UnsafeModuleSpecifier = S.String.check(
   S.isPattern(/(?:^@beep\/unsafe-assert$|(?:^|\/)unsafe-assert(?:\/|$)|\/unsafeAssert(?:\.[cm]?[jt]s)?$)/)
-).pipe($I.annoteSchema("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }))
+).pipe($I.annotate("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }))
 
 const isUnsafeModule = S.is(UnsafeModuleSpecifier)
 
@@ -445,7 +441,11 @@ class Override extends S.Opaque<Override, { readonly brand: unique symbol }>()(
     rules: S.Struct({ "typescript/consistent-type-assertions": S.Literal("off") }).pipe(
       S.annotateKey({ description: "The rule, off, and no other" })
     )
-  })
+  }).pipe(
+    $I.annotate("Override", {
+      description: "An override that turns the rule off for the files it lists, and nothing else."
+    })
+  )
 ) {}
 
 /**
@@ -464,7 +464,12 @@ class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol 
       // literal-case: oxlint configuration value
       "typescript/no-non-null-assertion": S.Literal("off")
     }).pipe(S.annotateKey({ description: "The two rules, off, and no other" }))
-  })
+  }).pipe(
+    $I.annotate("KitOverride", {
+      description:
+        "The vendored kit's list: both rules off, since its files are beep-effect's as published and one of them writes `x!`."
+    })
+  )
 ) {}
 
 /**
@@ -527,9 +532,7 @@ const Profile = jsoncOf(
         description: "The three lists: the vendored kit, the registry's components, the sole compiler-claim helper"
       })
     )
-  }).pipe(
-    $I.annoteSchema("AssertionsProfile", { description: "The type-assertion ban's configuration, as it must be" })
-  )
+  }).pipe($I.annotate("AssertionsProfile", { description: "The type-assertion ban's configuration, as it must be" }))
 )
 
 /** Whether a directive turns the rule off: it names it, under either plugin's spelling. */
@@ -608,7 +611,7 @@ export const AssertionsFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file and line that reaches `cast`, as file:line" }))
   }
 }).pipe(
-  $I.annoteSchema("AssertionsFinding", {
+  $I.annotate("AssertionsFinding", {
     description: "The type-assertion ban's lists only shrink and name only files that still hold one"
   })
 )

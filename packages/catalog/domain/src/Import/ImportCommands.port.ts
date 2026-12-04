@@ -21,6 +21,7 @@ import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
+import { $I } from "../internal/identity.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
 import type { HasItemsInForce } from "./commands/RemoveImport.command.ts"
@@ -135,6 +136,4 @@ export interface ImportCommandsShape {
  *
  * @category services
  */
-export class ImportCommands extends Context.Service<ImportCommands, ImportCommandsShape>()(
-  "@inventory/catalog-domain/Import/ImportCommands.port/ImportCommands"
-) {}
+export class ImportCommands extends Context.Service<ImportCommands, ImportCommandsShape>()($I.id("ImportCommands")) {}

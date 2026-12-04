@@ -15,6 +15,7 @@ import type * as Effect from "effect/Effect"
 
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import type { BatchStaged } from "./values/BatchStaged.value.ts"
 import type { BatchTookBack } from "./values/BatchTookBack.value.ts"
@@ -65,5 +66,5 @@ export interface ImportBatchStoreShape {
  * @since 0.0.0
  */
 export class ImportBatchStore extends Context.Service<ImportBatchStore, ImportBatchStoreShape>()(
-  "@inventory/catalog-domain/Draft/ImportBatchStore.port/ImportBatchStore"
+  $I.id("ImportBatchStore")
 ) {}

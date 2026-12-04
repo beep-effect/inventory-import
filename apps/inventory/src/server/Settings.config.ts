@@ -28,6 +28,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
 
 import { OptionalUrl } from "../api/Settings.schema.ts"
+import { $I } from "../internal/identity.ts"
 
 /** An address setting: unset or empty is none, anything else must be a URL. */
 export const optionalUrl = (name: string) => Config.schema(OptionalUrl, name).pipe(Config.withDefault(O.none<URL>()))
@@ -40,10 +41,11 @@ export const optionalUrl = (name: string) => Config.schema(OptionalUrl, name).pi
 export const devToolsSettings = optionalUrl("EFFECT_DEVTOOLS_URL")
 
 /** Blank detection preserves the exact secret; only its presence is classified. */
-const NonBlankKey = S.String.check(S.isPattern(/\S/)).annotate({
-  identifier: "NonBlankKey",
-  description: "A model key containing at least one non-whitespace character."
-})
+const NonBlankKey = S.String.check(S.isPattern(/\S/)).pipe(
+  $I.annotate("NonBlankKey", {
+    description: "A model key containing at least one non-whitespace character."
+  })
+)
 
 /** The model key: one that is set but blank (`OPENROUTER_API_KEY=" "`) is the same as no key; a key is kept exactly. */
 const OpenRouterKey = S.String.pipe(

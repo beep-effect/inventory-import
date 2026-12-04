@@ -13,6 +13,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 
 /**
@@ -39,5 +40,5 @@ export interface SuggestionStoreShape {
  * @category services
  */
 export class SuggestionStore extends Context.Service<SuggestionStore, SuggestionStoreShape>()(
-  "@inventory/catalog-domain/Suggestion/SuggestionStore.port/SuggestionStore"
+  $I.id("SuggestionStore")
 ) {}

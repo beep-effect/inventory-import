@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import type { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as ItemCreated from "./ItemCreated.event.ts"
 import * as ItemRemoved from "./ItemRemoved.event.ts"
@@ -20,9 +21,10 @@ import * as ItemRestored from "./ItemRestored.event.ts"
  * @category models
  * @since 0.0.0
  */
-export const ItemEvent = S.Union([ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event])
-  .annotate({ description: "An event the item folds" })
-  .pipe(S.toTaggedUnion("_tag"))
+export const ItemEvent = S.Union([ItemCreated.Event, ItemReplaced.Event, ItemRestored.Event, ItemRemoved.Event]).pipe(
+  $I.annotate("ItemEvent", { description: "An event the item folds" }),
+  S.toTaggedUnion("_tag")
+)
 export type ItemEvent = typeof ItemEvent.Type
 export declare namespace ItemEvent {
   export type Encoded =

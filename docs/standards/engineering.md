@@ -165,7 +165,6 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   person can see it) on API payload fields a person can leave out and on fields whose name is unclear. The
   descriptions reach the OpenAPI document and the model's JSON Schema. Check: the OpenAPI document has a description
   on each schema.
-  A package not yet swept still uses the old composer.
 - **Required on every new schema**: everything the starter brought already has them. The description is also the
   lead of the schema's doc block, written there by a fixer ([documentation.md](documentation.md), DOC-11).
 - **The API reference works**: the HttpApi's Scalar page (`HttpApiScalar`) in development, the OpenAPI document in

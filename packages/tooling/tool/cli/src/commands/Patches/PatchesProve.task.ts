@@ -25,18 +25,15 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { patchHeader, patchPreparation } from "./Patches.schema.ts"
 import { TestRun, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
 import { firstLine, gitApply, headerOf, installedAt, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
-
-const $I = $RepoCliId.create("commands/Patches/PatchesProve.rules")
 
 const patch = S.String.pipe(S.annotateKey({ description: "The patch file, from the root" }))
 const test = S.String.pipe(S.annotateKey({ description: "Its test, from the root" }))
@@ -62,7 +59,7 @@ export const PatchesProveFinding = S.TaggedUnion({
   DidNotRun: { patch, test, said: S.String.pipe(S.annotateKey({ description: "What the run said" })) },
   Unread: { folder: S.String.pipe(S.annotateKey({ description: "The package's folder of patches, from the root" })) },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many patches are not proved needed" })) }
-}).pipe($I.annoteSchema("PatchesProveFinding", { description: "A patch's test, run without the patch" }))
+}).pipe($I.annotate("PatchesProveFinding", { description: "A patch's test, run without the patch" }))
 
 /**
  * The decoded value of `PatchesProveFinding`.

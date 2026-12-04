@@ -16,9 +16,12 @@ import { toast } from "sonner"
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
 
 import type * as HeldCsv from "../Draft/HeldCsv.rules.ts"
+import { $I } from "../internal/identity.ts"
 
 /** The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter. */
-export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { readonly brand: unique symbol }>()(
+export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { readonly brand: unique symbol }>(
+  $I.id("HeldWriterNotLoaded")
+)(
   "HeldWriterNotLoaded",
   { cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" }) },
   { description: "The chunk of the not-imported rows' writer that the browser could not load" }

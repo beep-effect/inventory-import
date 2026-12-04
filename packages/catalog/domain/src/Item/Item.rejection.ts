@@ -9,6 +9,8 @@ import type * as LogLevel from "effect/LogLevel"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * **Details**
  *
@@ -23,7 +25,10 @@ import * as Domain from "@alchemy.run/domain"
 export class ItemNotFound extends Domain.Rejection(
   "ItemNotFound",
   {},
-  { description: "No item is stored under this key in the sender's organization", httpApiStatus: 404 }
+  $I.named("ItemNotFound", {
+    description: "No item is stored under this key in the sender's organization",
+    httpApiStatus: 404
+  })
 ) {
   /**
    * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a

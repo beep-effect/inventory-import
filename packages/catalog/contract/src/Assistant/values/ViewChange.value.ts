@@ -11,6 +11,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { ColumnId } from "./ColumnId.value.ts"
 import { ViewOperator } from "./ViewOperator.value.ts"
 
@@ -23,7 +24,7 @@ export class SortChange extends S.Opaque<SortChange, { readonly brand: unique sy
     kind: S.tag("Sort"),
     column: ColumnId,
     direction: S.Literals(["Asc", "Desc"]).annotateKey({ description: "asc: A to Z, low to high. Desc: the reverse" })
-  }).annotate({ description: "Order the table by one column, replacing the order it had" })
+  }).pipe($I.annotate("SortChange", { description: "Order the table by one column, replacing the order it had" }))
 ) {}
 /** `SortChange` on the wire. */
 export declare namespace SortChange {
@@ -44,7 +45,11 @@ export class FilterChange extends S.Opaque<FilterChange, { readonly brand: uniqu
       description:
         'What to compare with. One entry for text and number; "true" or "false" for boolean; one or more of the column\'s values for select; none for isEmpty and isNotEmpty'
     })
-  }).annotate({ description: "Keep only rows whose column passes a comparison, replacing any filter the column had" })
+  }).pipe(
+    $I.annotate("FilterChange", {
+      description: "Keep only rows whose column passes a comparison, replacing any filter the column had"
+    })
+  )
 ) {}
 /** `FilterChange` on the wire. */
 export declare namespace FilterChange {
@@ -70,7 +75,11 @@ export class SearchChange extends S.Opaque<SearchChange, { readonly brand: uniqu
       description:
         'The words to put in the search box, as the person would type them ("m8 washer"); empty to stop searching'
     })
-  }).annotate({ description: "Search the table: the words are found in any order, ignoring case and accents" })
+  }).pipe(
+    $I.annotate("SearchChange", {
+      description: "Search the table: the words are found in any order, ignoring case and accents"
+    })
+  )
 ) {}
 /** `SearchChange` on the wire. */
 export declare namespace SearchChange {
@@ -85,7 +94,7 @@ export class ShowChange extends S.Opaque<ShowChange, { readonly brand: unique sy
   S.Struct({
     kind: S.tag("Show"),
     column: ColumnId
-  }).annotate({ description: "Show one column" })
+  }).pipe($I.annotate("ShowChange", { description: "Show one column" }))
 ) {}
 /** `ShowChange` on the wire. */
 export declare namespace ShowChange {
@@ -100,7 +109,7 @@ export class HideChange extends S.Opaque<HideChange, { readonly brand: unique sy
   S.Struct({
     kind: S.tag("Hide"),
     column: ColumnId
-  }).annotate({ description: "Hide one column" })
+  }).pipe($I.annotate("HideChange", { description: "Hide one column" }))
 ) {}
 /** `HideChange` on the wire. */
 export declare namespace HideChange {
@@ -115,7 +124,7 @@ export class ClearChange extends S.Opaque<ClearChange, { readonly brand: unique 
   S.Struct({
     kind: S.tag("Clear"),
     what: S.Literals(["Everything", "Filters", "Sorting", "Search", "Columns"])
-  }).annotate({ description: "Put part of the view back as the table opens" })
+  }).pipe($I.annotate("ClearChange", { description: "Put part of the view back as the table opens" }))
 ) {}
 /** `ClearChange` on the wire. */
 export declare namespace ClearChange {
@@ -126,9 +135,11 @@ export declare namespace ClearChange {
 }
 
 /** The six changes a view can take. */
-export const ViewChangeKind = LiteralKit(["Sort", "Filter", "Search", "Show", "Hide", "Clear"]).annotate({
-  description: "What a change to a view does: sort, filter, search, show a column, hide a column, or clear"
-})
+export const ViewChangeKind = LiteralKit(["Sort", "Filter", "Search", "Show", "Hide", "Clear"]).pipe(
+  $I.annotate("ViewChangeKind", {
+    description: "What a change to a view does: sort, filter, search, show a column, hide a column, or clear"
+  })
+)
 /** The decoded value of `ViewChangeKind`. */
 export type ViewChangeKind = typeof ViewChangeKind.Type
 /** `ViewChangeKind` on the wire. */
@@ -143,7 +154,7 @@ export declare namespace ViewChangeKind {
 export const ViewChange = ViewChangeKind.mapMembers(() =>
   Tuple.make(SortChange, FilterChange, SearchChange, ShowChange, HideChange, ClearChange)
 ).pipe(
-  S.annotate({
+  $I.annotate("ViewChange", {
     description: "One change to a table's view: sort, filter, search, show or hide a column, or clear"
   }),
   S.toTaggedUnion("kind")

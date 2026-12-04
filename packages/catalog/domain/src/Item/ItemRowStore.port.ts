@@ -15,6 +15,7 @@ import type * as HashMap from "effect/HashMap"
 
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { Version } from "./ItemText.schema.ts"
 import type { ItemInstance } from "./values/ItemInstance.value.ts"
 import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
@@ -71,6 +72,4 @@ export interface ItemRowStoreShape {
  * @category services
  * @since 0.0.0
  */
-export class ItemRowStore extends Context.Service<ItemRowStore, ItemRowStoreShape>()(
-  "@inventory/catalog-domain/Item/ItemRowStore.port/ItemRowStore"
-) {}
+export class ItemRowStore extends Context.Service<ItemRowStore, ItemRowStoreShape>()($I.id("ItemRowStore")) {}

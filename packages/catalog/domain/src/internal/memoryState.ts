@@ -25,6 +25,7 @@ import type { Member } from "@inventory/kernel/Member"
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemConfirm, MemDraft } from "../CatalogRows.memory.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
+import { $I } from "./identity.ts"
 
 /**
  * What each part of the import store in memory is built on: the state the twins share, and where an id comes from.
@@ -37,10 +38,11 @@ export type TwinParts = {
 }
 
 /** @category models */
-export const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString).annotate({
-  identifier: "ChoicesJson",
-  description: "Saved mapping choices, stored as JSON text."
-})
+export const ChoicesJson = MappingChoice.pipe(
+  S.Array,
+  S.fromJsonString,
+  $I.annotate("ChoicesJson", { description: "Saved mapping choices, stored as JSON text." })
+)
 export type ChoicesJson = typeof ChoicesJson.Type
 export declare namespace ChoicesJson {
   export type Encoded = string

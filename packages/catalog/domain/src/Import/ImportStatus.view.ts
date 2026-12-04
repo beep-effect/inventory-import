@@ -31,6 +31,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
+import { $I } from "../internal/identity.ts"
 import { Import } from "./Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
 import * as ImportState from "./Import.state.ts"
@@ -105,7 +106,9 @@ export class ImportStatus extends Domain.View(
     // it with any change to what the view computes: an event's `evolve`, the import's state, or the events it reads.
     version: 0
   },
-  { description: "Where one import is in its life: its status, the number of its last change, and its counts" }
+  $I.named("ImportStatus", {
+    description: "Where one import is in its life: its status, the number of its last change, and its counts"
+  })
 ) {}
 
 /**

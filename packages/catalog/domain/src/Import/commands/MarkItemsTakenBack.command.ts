@@ -11,6 +11,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NotPermitted, requireOwnedImport } from "../Import.rejection.ts"
@@ -40,7 +41,9 @@ export class Command extends Domain.Command(
     events: [ItemsTakenBack.Event],
     rejects: [NotPermitted, ImportNotFound]
   },
-  { description: "Record what the walk of a take-back's items removed, put back and kept" }
+  $I.named("MarkItemsTakenBack", {
+    description: "Record what the walk of a take-back's items removed, put back and kept"
+  })
 ) {}
 
 export declare namespace Command {

@@ -7,14 +7,21 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * A group's `rows` text: the rows that got each patch, in the order of `GroupPatches`, as JSON.
  *
  * @category models
  */
-export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString).annotate({
-  description: "The rows that got each of a group's patches, as the text the group holds"
-})
+export const GroupRows = S.String.pipe(
+  S.Array,
+  S.Array,
+  S.fromJsonString,
+  $I.annotate("GroupRows", {
+    description: "The rows that got each of a group's patches, as the text the group holds"
+  })
+)
 export type GroupRows = typeof GroupRows.Type
 export declare namespace GroupRows {
   export type Encoded = string

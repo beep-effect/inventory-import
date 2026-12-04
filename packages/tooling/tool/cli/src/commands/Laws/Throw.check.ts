@@ -19,9 +19,7 @@
  * What is not read, each by name and each a named exception (`throwLeftOut`): `.agents/` and `scratchpad/`, as for the
  * `try` law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`,
  * `packages/foundation/ui-system/ui/src/hooks/`), whose throws fire only on a mistake the first render shows; the
- * kit's defect helper, the one throw of the four packages vendored from beep-effect, which beep-effect owns and which
- * is not edited here; and the
- * test helper's own file, which holds the one throw a test double may need.
+ * kit's local defect helper for builder misuse during module definition, and the helper a test double calls.
  *
  * @packageDocumentation
  */
@@ -31,26 +29,23 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import { ThrowForm, readThrow, throwHelper } from "./internal/throwCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Throw.rules")
 
 /** The file that holds the one allowed `throw`: the function a test double calls to fail as the platform does. */
 export const throwHelperFile = "packages/foundation/testing/test-throw/src/throwInTest.ts"
 
 /**
  * The vendored kit's one `throw`: the defect its builders raise when misused while a module is being defined, a misuse
- * no type can refuse. beep-effect owns it; every other vendored file is read.
+ * no type can refuse. Every other vendored file is read.
  */
-export const kitDefectFile = "packages/foundation/modeling/identity/src/Defect.ts"
+export const kitDefectFile = "packages/foundation/modeling/utils/src/Defect.ts"
 
 /**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. Anything else git
@@ -96,7 +91,7 @@ export const ThrowFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file and line that names the helper, as file:line" }))
   }
 }).pipe(
-  $I.annoteSchema("ThrowFinding", {
+  $I.annotate("ThrowFinding", {
     description: "No `throw` statement is written, or a refusal and each place one is, or why that could not be told"
   })
 )

@@ -16,6 +16,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"
+import { $I } from "../internal/identity.ts"
 import {
   AGroupIsTakenBackOnce,
   AGroupsUndoDoesNotReachPastAConfirm,
@@ -69,5 +70,7 @@ export class UndoingGroup extends Domain.Decision(
       AViewerChangesNoGroup
     }
   },
-  { description: "The undo of one act on a group of rows, recorded on the import and on the group, or on neither" }
+  $I.named("UndoingGroup", {
+    description: "The undo of one act on a group of rows, recorded on the import and on the group, or on neither"
+  })
 ) {}

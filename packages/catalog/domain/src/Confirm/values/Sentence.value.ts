@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * One sentence of a reason: at least one character that is not a space.
  *
@@ -15,6 +17,8 @@ import * as S from "effect/Schema"
 export const Sentence = S.String.check(
   S.isMinLength(1),
   S.isPattern(/\S/, { expected: "a reason with at least one character that is not a space" })
+).pipe(
+  $I.annotate("Sentence", { description: "One sentence of a reason: at least one character that is not a space." })
 )
 export type Sentence = typeof Sentence.Type
 export declare namespace Sentence {

@@ -9,6 +9,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
 
@@ -28,7 +29,9 @@ export class HeldByImport extends S.Opaque<HeldByImport, { readonly brand: uniqu
     replaced: S.Array(ReplacedCopy).annotateKey({
       description: "The copies the import's replaces put aside and no take-back put back, oldest first"
     })
-  }).annotate({ description: "What one import's confirms wrote that a take-back can still reach" })
+  }).pipe(
+    $I.annotate("HeldByImport", { description: "What one import's confirms wrote that a take-back can still reach" })
+  )
 ) {}
 export declare namespace HeldByImport {
   export interface Encoded {

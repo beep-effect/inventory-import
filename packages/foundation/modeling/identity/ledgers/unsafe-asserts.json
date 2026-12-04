@@ -1,0 +1,8 @@
+{
+  "packages/foundation/modeling/identity/src/Identity.ts": {
+    "annotate copied the source schema's statics onto Effect's rebuilt schema; a copy of property descriptors is not visible to the type-checker.": {
+      "count": 1,
+      "decision": "explorations/identity/decisions/2026-12-03-carry-the-composer-approval-to-its-final-path.md"
+    }
+  }
+}

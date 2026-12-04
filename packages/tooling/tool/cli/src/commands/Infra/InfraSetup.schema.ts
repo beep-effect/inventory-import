@@ -14,10 +14,9 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * How much to set up, smallest first.
@@ -26,7 +25,7 @@ const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
  */
 // literal-case: typed on the command line as the flags --test-stage, --staging and --production
 export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pipe(
-  $I.annoteSchema("SetupSize", {
+  $I.annotate("SetupSize", {
     description:
       "How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself"
   })
@@ -42,7 +41,7 @@ export declare namespace SetupSize {
  * @category schemas
  */
 export const Role = LiteralKit(["Preview", "Production"]).pipe(
-  $I.annoteSchema("Role", {
+  $I.annotate("Role", {
     description: "The account that holds previews, test stages and staging, or the one that holds production"
   })
 )
@@ -63,7 +62,7 @@ export const roleWords: (role: Role) => string = Role.match({
  * @category schemas
  */
 export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe(
-  $I.annoteSchema("Target", {
+  $I.annotate("Target", {
     description: "The owner's test stage, the repository's settings on GitHub, or the production stage"
   })
 )
@@ -97,7 +96,7 @@ export const Step = S.TaggedUnion({
   StateStore: { role: Role.pipe(S.annotateKey({ description: "The account whose state store is made sure of" })) },
   GitHubLogin: {},
   Deploy: { target: Target.pipe(S.annotateKey({ description: "What is planned, shown, asked about and deployed" })) }
-}).pipe($I.annoteSchema("Step", { description: "One step of infra setup: what it looks for and what it may start" }))
+}).pipe($I.annotate("Step", { description: "One step of infra setup: what it looks for and what it may start" }))
 export type Step = typeof Step.Type
 export declare namespace Step {
   /** The Profile step: the account an Alchemy profile is for, and what else it must reach. */
@@ -118,7 +117,7 @@ export declare namespace Step {
  */
 // literal-case: Alchemy's names for a profile's providers (1Password begins with a digit)
 export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
-  $I.annoteSchema("Provider", { description: "A provider an Alchemy profile connects to" })
+  $I.annotate("Provider", { description: "A provider an Alchemy profile connects to" })
 )
 export type Provider = typeof Provider.Type
 export declare namespace Provider {
@@ -139,7 +138,7 @@ class SetupOptions extends S.Opaque<SetupOptions, { readonly brand: unique symbo
     previewProfile: S.String.pipe(S.annotateKey({ description: "The Alchemy profile for previews" })),
     productionProfile: S.String.pipe(S.annotateKey({ description: "The Alchemy profile for production" })),
     approver: S.Option(S.String).pipe(S.annotateKey({ description: "The specified GitHub approver when given" }))
-  }).pipe($I.annoteSchema("SetupOptions", { description: "The owner’s command-line options for infrastructure setup" }))
+  }).pipe($I.annotate("SetupOptions", { description: "The owner’s command-line options for infrastructure setup" }))
 ) {}
 
 /**
@@ -147,10 +146,10 @@ class SetupOptions extends S.Opaque<SetupOptions, { readonly brand: unique symbo
  *
  * @category errors
  */
-export class SetupStopped extends S.TaggedError<SetupStopped, { readonly brand: unique symbol }>($I`SetupStopped`)(
+export class SetupStopped extends S.TaggedError<SetupStopped, { readonly brand: unique symbol }>($I.id("SetupStopped"))(
   "SetupStopped",
   { message: S.String.pipe(S.annotateKey({ description: "Why the setup stopped and what the owner does next" })) },
-  $I.annoteError<SetupStopped>("SetupStopped", { description: "An infra setup that stopped before finishing" })
+  { description: "An infra setup that stopped before finishing" }
 ) {}
 export declare namespace SetupStopped {
   export interface Encoded {
@@ -164,7 +163,7 @@ class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
   S.Struct({
     command: S.String.pipe(S.annotateKey({ description: "The executable" })),
     args: S.Array(S.String).pipe(S.annotateKey({ description: "The arguments passed to it" }))
-  }).pipe($I.annoteSchema("Call", { description: "One tool and its arguments" }))
+  }).pipe($I.annotate("Call", { description: "One tool and its arguments" }))
 ) {}
 
 /**
@@ -173,7 +172,7 @@ class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
  * @category schemas
  */
 export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference"]).pipe(
-  $I.annoteSchema("ReferenceState", {
+  $I.annotate("ReferenceState", {
     description:
       "A variable of op.env: no line that is not a comment, a line that is an op:// reference, or a line that is something else"
   })
@@ -195,7 +194,7 @@ export const TakenLine = S.TaggedUnion({
   Missing: {},
   Reference: { file: takenFrom },
   NotAReference: { file: takenFrom }
-}).pipe($I.annoteSchema("TakenLine", { description: "The line a stack takes for a variable, and its file" }))
+}).pipe($I.annotate("TakenLine", { description: "The line a stack takes for a variable, and its file" }))
 
 /**
  * The decoded value of `TakenLine`.
@@ -246,7 +245,7 @@ export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>(
       S.withDecodingDefaultKey(Effect.succeed(development)),
       S.annotateKey({ description: "The mode Bun loads its files for" })
     )
-  }).pipe($I.annoteSchema("BunEnv", { description: "NODE_ENV as Bun reads it" }))
+  }).pipe($I.annotate("BunEnv", { description: "NODE_ENV as Bun reads it" }))
 ) {}
 
 /** The encoded value of `BunEnv`, written out. */
@@ -262,7 +261,7 @@ export declare namespace BunEnv {
  * @category schemas
  */
 // literal-case: Node's NODE_ENV value
-export const TestMode = S.Literal("test").pipe($I.annoteSchema("TestMode", { description: "NODE_ENV=test" }))
+export const TestMode = S.Literal("test").pipe($I.annotate("TestMode", { description: "NODE_ENV=test" }))
 
 /** The decoded value of `TestMode`. */
 export type TestMode = typeof TestMode.Type
@@ -288,7 +287,7 @@ export const EnvLine = S.TaggedUnion({
     text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" }))
   },
   Other: { text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" })) }
-}).pipe($I.annoteSchema("EnvLine", { description: "One line of an env file" }))
+}).pipe($I.annotate("EnvLine", { description: "One line of an env file" }))
 
 /**
  * The decoded value of `EnvLine`.
@@ -373,7 +372,7 @@ export const EnvFile = S.String.pipe(
     decode: SchemaGetter.transform(envLinesOf),
     encode: SchemaGetter.transform(envTextOf)
   }),
-  $I.annoteSchema("EnvFile", { description: "An env file, line by line" })
+  $I.annotate("EnvFile", { description: "An env file, line by line" })
 )
 
 /** The decoded value of `EnvFile`. */
@@ -403,7 +402,7 @@ export const takenState: (line: TakenLine) => ReferenceState = TakenLine.match({
  * @category schemas
  */
 export const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
-  $I.annoteSchema("CloudflareId", { description: "A Cloudflare account's or token's id: 32 lower-case hex digits" })
+  $I.annotate("CloudflareId", { description: "A Cloudflare account's or token's id: 32 lower-case hex digits" })
 )
 export type CloudflareId = typeof CloudflareId.Type
 export declare namespace CloudflareId {
@@ -417,7 +416,7 @@ export declare namespace CloudflareId {
  * @category schemas
  */
 export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pipe(
-  $I.annoteSchema("StageName", { description: "A stage's name, as the stack takes it" })
+  $I.annotate("StageName", { description: "A stage's name, as the stack takes it" })
 )
 export type StageName = typeof StageName.Type
 export declare namespace StageName {
@@ -431,7 +430,7 @@ export declare namespace StageName {
  * @category schemas
  */
 export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
-  $I.annoteSchema("OnePasswordId", {
+  $I.annotate("OnePasswordId", {
     description: "A 1Password vault's or item's id: 26 lower-case letters and digits"
   })
 )
@@ -445,12 +444,12 @@ export declare namespace OnePasswordId {
  *
  * @category schemas
  */
-export class Account extends S.Class<Account, { readonly brand: unique symbol }>($I`Account`)(
+export class Account extends S.Class<Account, { readonly brand: unique symbol }>($I.id("Account"))(
   {
     id: CloudflareId.pipe(S.annotateKey({ description: "The account's id, which a stack and a token name it by" })),
     name: S.String.pipe(S.annotateKey({ description: "The account's name, as its owner reads it" }))
   },
-  $I.annote("Account", { description: "One Cloudflare account the logged-in person can use" })
+  { description: "One Cloudflare account the logged-in person can use" }
 ) {}
 export declare namespace Account {
   export interface Encoded {
@@ -462,7 +461,7 @@ export declare namespace Account {
 /** How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
  * it refused, or words that settle none of them. */
 export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", "Unclear"]).pipe(
-  $I.annoteSchema("OnePasswordFailure", {
+  $I.annotate("OnePasswordFailure", {
     description:
       "How a failure of op reads: the app never reached, the app not letting the call through, a reference refused, or none of these said"
   })
@@ -483,7 +482,7 @@ class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbo
       S.annotateKey({ description: "The account held by the production profile" }),
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("HeldAccounts", { description: "Account ids found in existing profiles" }))
+  }).pipe($I.annotate("HeldAccounts", { description: "Account ids found in existing profiles" }))
 ) {}
 
 /**
@@ -500,7 +499,7 @@ export const PreviewAccount = S.TaggedUnion({
     account: Account.pipe(S.annotateKey({ description: "The chosen preview account" }))
   },
   Unchosen: {}
-}).pipe($I.annoteSchema("PreviewAccount", { description: "How the previews' account is known, if it is" }))
+}).pipe($I.annotate("PreviewAccount", { description: "How the previews' account is known, if it is" }))
 
 /** The decoded value of `PreviewAccount`. */
 export type PreviewAccount = typeof PreviewAccount.Type
@@ -566,7 +565,7 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The account discovered in each profile" }),
       S.withConstructorDefault(Effect.sync(() => HeldAccounts.make({})))
     )
-  }).pipe($I.annoteSchema("Found", { description: "The state discovered by the setup steps" }))
+  }).pipe($I.annotate("SetupFound", { description: "The state discovered by the setup steps" }))
 ) {}
 
 export type { Call, Found, SetupOptions }

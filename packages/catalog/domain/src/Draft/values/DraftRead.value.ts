@@ -9,6 +9,7 @@
 import * as S from "effect/Schema"
 
 import { TakenBack } from "../../Import/values/TakenBack.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { DecisionRow } from "./DecisionRow.value.ts"
 import { DraftPlace } from "./DraftPlace.value.ts"
 import { DraftStart } from "./DraftStart.value.ts"
@@ -35,9 +36,11 @@ export class DraftRead extends S.Opaque<DraftRead, { readonly brand: unique symb
     takenBack: S.Array(TakenBack).pipe(S.annotateKey({ description: "The parts the import's matches took back" })),
     place: DraftPlace,
     start: DraftStart.pipe(S.OptionFromOptionalKey)
-  }).annotate({
-    description: "The draft's start, its rows, what its matches took back and its place"
-  })
+  }).pipe(
+    $I.annotate("DraftRead", {
+      description: "The draft's start, its rows, what its matches took back and its place"
+    })
+  )
 ) {}
 export declare namespace DraftRead {
   export interface Encoded {

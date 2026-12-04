@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
 
+import { $I } from "../internal/identity.ts"
 import { fieldLabels, fieldWords } from "../values/Field.value.ts"
 import { englishWords, excerpt } from "./RowReason.catalog.ts"
 import { ProposalEvidence } from "./values/ProposalEvidence.value.ts"
@@ -21,7 +22,7 @@ const Quantity = S.TaggedUnion({
   Costs: { count: S.Natural },
   Dates: { count: S.Natural },
   Peers: { count: S.Natural }
-})
+}).pipe($I.annotate("Quantity", { description: "A count cited as evidence for a suggested change." }))
 const quantities = {
   cases: Quantity,
   en: {

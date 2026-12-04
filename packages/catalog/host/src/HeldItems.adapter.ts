@@ -22,12 +22,15 @@ import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 
 import { heldItemRows } from "./internal/heldItemRows.ts"
+import { $I } from "./internal/identity.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: ItemRow.fields.organizationId, importId: ItemRow.fields.importId }).annotate({
-    description: "One organization and one of its imports, whose held items are read"
-  })
+  S.Struct({ organizationId: ItemRow.fields.organizationId, importId: ItemRow.fields.importId }).pipe(
+    $I.annotate("ImportAsked", {
+      description: "One organization and one of its imports, whose held items are read"
+    })
+  )
 ) {}
 
 /**

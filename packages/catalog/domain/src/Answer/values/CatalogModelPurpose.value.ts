@@ -6,15 +6,18 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What the catalog takes a model call for: reading a table request, or suggesting for an import.
  *
  * @category models
  */
-export const CatalogModelPurpose = LiteralKit(["View", "Suggest"]).annotate({
-  identifier: "CatalogModelPurpose",
-  description: "What a model call of the catalog is for: a table view, or suggestions for an import"
-})
+export const CatalogModelPurpose = LiteralKit(["View", "Suggest"]).pipe(
+  $I.annotate("CatalogModelPurpose", {
+    description: "What a model call of the catalog is for: a table view, or suggestions for an import"
+  })
+)
 export type CatalogModelPurpose = typeof CatalogModelPurpose.Type
 export declare namespace CatalogModelPurpose {
   export type Encoded = "View" | "Suggest"

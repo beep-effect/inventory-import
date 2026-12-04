@@ -15,9 +15,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $XlsxId } from "./internal/identity.ts"
-
-const $I = $XlsxId.create("XlsxAddress")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The last column a worksheet has, 0-based: `XFD`.
@@ -39,7 +37,7 @@ export const MAX_ROW = 1_048_576
  * @category schemas
  */
 export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COLUMN })).pipe(
-  $I.annoteSchema("XlsxColumn", { description: "A 0-based worksheet column, A being 0 and XFD 16,383" })
+  $I.annotate("XlsxColumn", { description: "A 0-based worksheet column, A being 0 and XFD 16,383" })
 )
 
 /**
@@ -60,7 +58,7 @@ export declare namespace XlsxColumn {
  * @category schemas
  */
 export const XlsxRowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_ROW })).pipe(
-  $I.annoteSchema("XlsxRowNumber", { description: "A worksheet row as Excel numbers it, from 1 to 1,048,576" })
+  $I.annotate("XlsxRowNumber", { description: "A worksheet row as Excel numbers it, from 1 to 1,048,576" })
 )
 
 /**
@@ -102,7 +100,7 @@ export const columnLetters = (column: XlsxColumn): string => {
 
 const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
   S.decode(SchemaTransformation.toUpperCase()),
-  $I.annoteSchema("ColumnLetters", { description: "Column reference letters in uppercase" })
+  $I.annotate("ColumnLetters", { description: "Column reference letters in uppercase" })
 )
 
 /**
@@ -146,7 +144,7 @@ const columnOfLetters = SchemaGetter.transformEffect<number, string>((uppercase)
  */
 export const XlsxColumnFromLetters = ColumnLetters.pipe(
   S.decodeTo(XlsxColumn, { decode: columnOfLetters, encode: SchemaGetter.transform(columnLetters) }),
-  $I.annoteSchema("XlsxColumnFromLetters", { description: "A 0-based worksheet column from its letters" })
+  $I.annotate("XlsxColumnFromLetters", { description: "A 0-based worksheet column from its letters" })
 )
 
 /**
@@ -181,7 +179,7 @@ export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique 
   S.Struct({
     column: XlsxColumn.pipe(S.annotateKey({ description: "The cell's 0-based column" })),
     row: XlsxRowNumber.pipe(S.annotateKey({ description: "The cell's row, from 1" }))
-  }).pipe($I.annoteSchema("XlsxAddress", { description: "One cell's place on a sheet" }))
+  }).pipe($I.annotate("XlsxAddress", { description: "One cell's place on a sheet" }))
 ) {
   /** The address a reference such as `B7` or `$B$7` names, when it is on the sheet. */
   static readonly parse = (reference: string): O.Option<XlsxAddress> =>
@@ -219,7 +217,7 @@ const addressOfReference = SchemaGetter.transformEffect<XlsxAddress.Encoded, str
  */
 export const XlsxAddressFromReference = S.String.pipe(
   S.decodeTo(XlsxAddress, { decode: addressOfReference, encode: SchemaGetter.transform(XlsxAddress.format) }),
-  $I.annoteSchema("XlsxAddressFromReference", { description: "A cell's address from its reference, such as B7" })
+  $I.annotate("XlsxAddressFromReference", { description: "A cell's address from its reference, such as B7" })
 )
 
 /**
@@ -254,7 +252,7 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
   S.Struct({
     first: XlsxAddress.pipe(S.annotateKey({ description: "One corner: the top-left one, once ordered" })),
     last: XlsxAddress.pipe(S.annotateKey({ description: "The opposite corner: the bottom-right one, once ordered" }))
-  }).pipe($I.annoteSchema("XlsxRange", { description: "A rectangle of cells, by two opposite corners" }))
+  }).pipe($I.annotate("XlsxRange", { description: "A rectangle of cells, by two opposite corners" }))
 ) {
   /** The same rectangle with its top-left corner first and its bottom-right corner last. */
   static readonly ordered = (range: XlsxRange.Encoded): XlsxRange =>
@@ -321,7 +319,7 @@ const rangeOfReference = SchemaGetter.transformEffect<XlsxRange.Encoded, string>
  */
 export const XlsxRangeFromReference = S.String.pipe(
   S.decodeTo(XlsxRange, { decode: rangeOfReference, encode: SchemaGetter.transform(XlsxRange.format) }),
-  $I.annoteSchema("XlsxRangeFromReference", { description: "A range from its reference, such as A1:C3" })
+  $I.annotate("XlsxRangeFromReference", { description: "A range from its reference, such as A1:C3" })
 )
 
 /**

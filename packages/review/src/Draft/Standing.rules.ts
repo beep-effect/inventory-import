@@ -22,7 +22,7 @@ import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
 import { RowStanding } from "../Region/values/RowStanding.value.ts"
-import { $ReviewId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import type { CellMark } from "./values/CellMark.value.ts"
 import { appliedMark, proposalMark, typedMark } from "./values/CellMark.value.ts"
 import type { Decided } from "./values/Decided.value.ts"
@@ -93,14 +93,8 @@ const viewUntouched: {
 const noColumns: ReadonlyArray<string> = []
 const noEdits: Readonly<Record<string, string>> = {}
 
-/**
- * Where a rival stands, as the row that shares a column's value with it reads it: gone (left out, or given a new
- * value in the column they shared), kept over the others, decided on purpose some other way (a typed value), or
- * undecided, which is also a rival whose only decisions are accepted or undone fixes.
- */
-const $I = $ReviewId.create("Standing")
 const Standing = LiteralKit(["Gone", "Kept", "Decided", "Undecided"]).pipe(
-  $I.annoteSchema("Standing", { description: "Whether a rival still contends for the same key" })
+  $I.annotate("Standing", { description: "Whether a rival still contends for the same key" })
 )
 type Standing = typeof Standing.Type
 

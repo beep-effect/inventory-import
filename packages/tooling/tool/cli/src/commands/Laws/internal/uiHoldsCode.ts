@@ -79,9 +79,9 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { SpecifierKind, UiHolds } from "../Kinds.schema.ts"
 import { boundBy } from "./atomNamesCode.ts"
 import type { Stopped } from "./budget.ts"
@@ -92,8 +92,6 @@ import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 import { CapitalName, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/uiHoldsCode")
 
 /**
  * What one exported value of a UI file is, as its syntax tells it: see the module's header.
@@ -111,7 +109,7 @@ export const ExportForm = LiteralKit([
   "Jsx",
   "Constant",
   "Value"
-]).pipe($I.annoteSchema("ExportForm", { description: "What one exported value of a UI file is, by its syntax" }))
+]).pipe($I.annotate("ExportForm", { description: "What one exported value of a UI file is, by its syntax" }))
 
 /**
  * The decoded value of `ExportForm`.
@@ -141,7 +139,7 @@ export declare namespace ExportForm {
  * @category schemas
  */
 export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
-  $I.annoteSchema("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
+  $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
 )
 
 /** The decoded value of `OwnForm`. */
@@ -179,7 +177,7 @@ export const UiExport = S.TaggedUnion({
     line: S.Int.pipe(S.annotateKey({ description: "The line it is exported on, from one" })),
     from: S.String.pipe(S.annotateKey({ description: "The specifier it is handed on from, as written" }))
   }
-}).pipe($I.annoteSchema("UiExport", { description: "One value a UI file exports, and what it is" }))
+}).pipe($I.annotate("UiExport", { description: "One value a UI file exports, and what it is" }))
 
 /** The decoded value of `UiExport`. */
 export type UiExport = typeof UiExport.Type

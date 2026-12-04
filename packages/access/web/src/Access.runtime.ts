@@ -16,9 +16,7 @@ import type { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { $AccessWebId } from "./internal/identity.ts"
-
-const $I = $AccessWebId.create("Access")
+import { $I } from "./internal/identity.ts"
 
 /**
  * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts
@@ -38,7 +36,7 @@ export type AccessApiClient = HttpApiClient.Client<
 export interface AccessClientShape extends AccessApiClient {}
 
 /** The access client, as the app's runtime provides it (from its one client for the whole API). */
-export class AccessClient extends Context.Service<AccessClient, AccessClientShape>()($I`AccessClient`) {}
+export class AccessClient extends Context.Service<AccessClient, AccessClientShape>()($I.id("AccessClient")) {}
 
 /** Reads, writes and the write retries against the access groups, as atoms on the app's one runtime. */
 export const accessApi = makeApiAtoms(AccessClient)

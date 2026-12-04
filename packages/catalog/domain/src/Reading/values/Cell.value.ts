@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { CellType } from "./CellType.value.ts"
 
 /**
@@ -33,9 +34,11 @@ export class Cell extends S.Opaque<Cell, { readonly brand: unique symbol }>()(
     formula: S.optionalKey(S.String).annotateKey({
       description: "The cell's formula (=C5*D5) when it has one. `text` is the result the file stored for it."
     })
-  }).annotate({
-    description: "One cell as the file holds it: its type, its text with nothing coerced, and how it shows."
-  })
+  }).pipe(
+    $I.annotate("Cell", {
+      description: "One cell as the file holds it: its type, its text with nothing coerced, and how it shows."
+    })
+  )
 ) {}
 export declare namespace Cell {
   export interface Encoded {

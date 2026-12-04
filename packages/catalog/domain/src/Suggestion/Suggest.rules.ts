@@ -43,6 +43,7 @@ import { Field, fieldLabels } from "@inventory/catalog-contract/values/Field.val
 import { isCategory } from "../Review/CellReading.rules.ts"
 import { cellValue, filledAt, isBlank, nameFromDescription, wordsIn } from "../Review/CellRules.rules.ts"
 import type { Review, ReviewedRow } from "../Review/Review.rules.ts"
+import { $I } from "../internal/identity.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 /**
@@ -97,7 +98,7 @@ export class SuggestDigest extends S.Opaque<SuggestDigest, { readonly brand: uni
     categories: S.Array(Category),
     fieldsWithoutColumn: S.Array(S.Struct({ field: Field, label: S.String })),
     unusedHeadings: S.Array(S.Struct({ heading: S.String, filled: S.Natural, examples: S.Array(S.String) }))
-  }).annotate({ identifier: "SuggestDigest", description: "Open questions about one import, sent to the model." })
+  }).pipe($I.annotate("SuggestDigest", { description: "Open questions about one import, sent to the model." }))
 ) {}
 
 export declare namespace SuggestDigest {
@@ -211,10 +212,11 @@ export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
  * @category models
  */
 export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
-  S.Struct({ what: S.String, why: S.String }).annotate({
-    identifier: "Refused",
-    description: "A model suggestion the guard turned down, and why."
-  })
+  S.Struct({ what: S.String, why: S.String }).pipe(
+    $I.annotate("Refused", {
+      description: "A model suggestion the guard turned down, and why."
+    })
+  )
 ) {}
 export declare namespace Refused {
   export interface Encoded {
@@ -224,24 +226,27 @@ export declare namespace Refused {
 }
 
 class ProposedName extends S.Opaque<ProposedName, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.Name.fields, ["id"])).annotate({
-    identifier: "ProposedName",
-    description: "A name suggestion before a storage identity is assigned."
-  })
+  S.Struct(Struct.omit(Suggestion.cases.Name.fields, ["id"])).pipe(
+    $I.annotate("ProposedName", {
+      description: "A name suggestion before a storage identity is assigned."
+    })
+  )
 ) {}
 
 class ProposedCategory extends S.Opaque<ProposedCategory, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.Category.fields, ["id"])).annotate({
-    identifier: "ProposedCategory",
-    description: "A category suggestion before a storage identity is assigned."
-  })
+  S.Struct(Struct.omit(Suggestion.cases.Category.fields, ["id"])).pipe(
+    $I.annotate("ProposedCategory", {
+      description: "A category suggestion before a storage identity is assigned."
+    })
+  )
 ) {}
 
 class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique symbol }>()(
-  S.Struct(Struct.omit(Suggestion.cases.Column.fields, ["id"])).annotate({
-    identifier: "ProposedColumn",
-    description: "A column suggestion before a storage identity is assigned."
-  })
+  S.Struct(Struct.omit(Suggestion.cases.Column.fields, ["id"])).pipe(
+    $I.annotate("ProposedColumn", {
+      description: "A column suggestion before a storage identity is assigned."
+    })
+  )
 ) {}
 
 /**
@@ -252,7 +257,7 @@ class ProposedColumn extends S.Opaque<ProposedColumn, { readonly brand: unique s
 export const ProposedSuggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(ProposedName, ProposedCategory, ProposedColumn)
 ).pipe(
-  S.annotate({ identifier: "ProposedSuggestion", description: "A checked suggestion before storage." }),
+  $I.annotate("ProposedSuggestion", { description: "A checked suggestion before storage." }),
   S.toTaggedUnion("kind")
 )
 export type ProposedSuggestion = typeof ProposedSuggestion.Type

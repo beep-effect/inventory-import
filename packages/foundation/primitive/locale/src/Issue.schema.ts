@@ -12,6 +12,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as SchemaIssue from "effect/SchemaIssue"
 
+import { $I } from "./internal/identity.ts"
+
 /** A check's stable representation, or a leaf of Effect's issue tree. */
 export const Issue = S.TaggedUnion({
   Check: {
@@ -25,7 +27,7 @@ export const Issue = S.TaggedUnion({
   Forbidden: {},
   OneOf: {},
   AnyOf: {}
-}).annotate({ identifier: "LocaleIssue", description: "The schema check or leaf that failed" })
+}).pipe($I.annotate("Issue", { description: "The schema check or leaf that failed" }))
 export type Issue = typeof Issue.Type
 export declare namespace Issue {
   export type Check = Extract<Issue, { readonly _tag: "Check" }>
@@ -89,7 +91,7 @@ export class LocatedIssue extends S.Opaque<LocatedIssue, { readonly brand: uniqu
       .check(S.isMaxLength(maxPathSegments))
       .annotateKey({ description: "The location of the rejected value in the request" }),
     issue: Issue.annotateKey({ description: "The check or leaf at this location" })
-  }).annotate({ identifier: "LocatedIssue", description: "One validation issue at the location of its value" })
+  }).pipe($I.annotate("LocatedIssue", { description: "One validation issue at the location of its value" }))
 ) {}
 export declare namespace LocatedIssue {
   export interface Encoded {

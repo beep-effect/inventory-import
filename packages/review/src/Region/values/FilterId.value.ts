@@ -1,6 +1,5 @@
 /**
- * `FilterId`, as `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `FilterId`, as `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -8,13 +7,11 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RowStatus } from "../../Draft/values/RowView.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /** The views of the rows a person can pick: each status, the rows the rules fixed, and all of them. */
 export const FilterId = LiteralKit([...RowStatus.literals, "Auto", "All"]).pipe(
-  $I.annoteSchema("FilterId", { description: "A view of the rows: a status, the rows the rules fixed, or all" })
+  $I.annotate("FilterId", { description: "A view of the rows: a status, the rows the rules fixed, or all" })
 )
 
 /** The decoded value of `FilterId`. */

@@ -12,11 +12,8 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../internal/identity.ts"
 import { PrNumber } from "./Provenance.schema.ts"
-
-const $I = $RepoCliId.create("commands/Pr/Sources.schema")
 
 const jsonOption =
   <Value extends S.Constraint>(value: Value) =>
@@ -38,13 +35,13 @@ const jsonOption =
  *
  * @category errors
  */
-export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: unique symbol }>($I`LookupFailed`)(
+export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: unique symbol }>($I.id("LookupFailed"))(
   "LookupFailed",
   {
     lookup: S.String.pipe(S.annotateKey({ description: "The lookup, as a person reads it: `t3 thread show`" })),
     reason: S.String.pipe(S.annotateKey({ description: "What failed, in one line" }))
   },
-  $I.annote("LookupFailed", { description: "A source of a session's title, name or model could not be read" })
+  { description: "A source of a session's title, name or model could not be read" }
 ) {}
 
 /**
@@ -71,7 +68,7 @@ export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol
     title: jsonOption(S.String)({ description: "The thread's title" }),
     parentThreadId: jsonOption(S.String)({ description: "The thread that spawned it, for a sub-agent's thread" }),
     model: jsonOption(S.String)({ description: "The thread's model" })
-  }).pipe($I.annoteSchema("T3Thread", { description: "A T3 thread, as far as provenance reads it" }))
+  }).pipe($I.annotate("T3Thread", { description: "A T3 thread, as far as provenance reads it" }))
 ) {}
 
 /**
@@ -96,7 +93,7 @@ export declare namespace T3Thread {
 export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: unique symbol }>()(
   // The key is not annotated: `annotateKey` on an `S.Opaque` class rebuilds it as its plain struct, losing the class.
   S.Struct({ thread: T3Thread }).pipe(
-    $I.annoteSchema("T3ThreadShow", { description: "The answer of `t3 thread show --json`" })
+    $I.annotate("T3ThreadShow", { description: "The answer of `t3 thread show --json`" })
   )
 ) {}
 
@@ -121,7 +118,7 @@ export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique 
     sessionId: S.String.pipe(S.annotateKey({ description: "The session the process runs" })),
     name: jsonOption(S.String)({ description: "The session's name" }),
     entrypoint: jsonOption(S.String)({ description: "How the session was started" })
-  }).pipe($I.annoteSchema("ClaudeIndex", { description: "A live Claude Code session's index file" }))
+  }).pipe($I.annotate("ClaudeIndex", { description: "A live Claude Code session's index file" }))
 ) {}
 
 /**
@@ -144,7 +141,7 @@ export declare namespace ClaudeIndex {
  */
 export class ClaudeCustomTitle extends S.Opaque<ClaudeCustomTitle, { readonly brand: unique symbol }>()(
   S.Struct({ customTitle: S.String.pipe(S.annotateKey({ description: "The title the session was given" })) }).pipe(
-    $I.annoteSchema("ClaudeCustomTitle", { description: "A Claude Code session's title sidecar" })
+    $I.annotate("ClaudeCustomTitle", { description: "A Claude Code session's title sidecar" })
   )
 ) {}
 
@@ -172,7 +169,7 @@ export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { reado
         model: jsonOption(S.String)({ description: "The model that wrote the message" })
       })
     )({ description: "The message" })
-  }).pipe($I.annoteSchema("ClaudeTranscriptLine", { description: "A transcript line's kind and model" }))
+  }).pipe($I.annotate("ClaudeTranscriptLine", { description: "A transcript line's kind and model" }))
 ) {}
 
 /**
@@ -199,7 +196,7 @@ export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: u
     name: jsonOption(S.String)({ description: "The name a person gave it" }),
     model: jsonOption(S.String)({ description: "Its model" }),
     source: jsonOption(S.String)({ description: "How it was started: cli, exec, vscode…" })
-  }).pipe($I.annoteSchema("CodexThreadRow", { description: "A Codex thread's row, without its prompt" }))
+  }).pipe($I.annotate("CodexThreadRow", { description: "A Codex thread's row, without its prompt" }))
 ) {}
 
 /**
@@ -225,7 +222,7 @@ export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: u
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The thread's id" })),
     thread_name: jsonOption(S.String)({ description: "The thread's name" })
-  }).pipe($I.annoteSchema("CodexIndexLine", { description: "A line of Codex's session index" }))
+  }).pipe($I.annotate("CodexIndexLine", { description: "A line of Codex's session index" }))
 ) {}
 
 /**
@@ -252,7 +249,7 @@ export class PullRequest extends S.Opaque<PullRequest, { readonly brand: unique 
     body: S.String.pipe(S.annotateKey({ description: "Its body as it stands" })),
     baseRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges into" })),
     headRefName: S.String.pipe(S.annotateKey({ description: "Its branch" }))
-  }).pipe($I.annoteSchema("PullRequest", { description: "A pull request, as far as provenance reads it" }))
+  }).pipe($I.annotate("PullRequest", { description: "A pull request, as far as provenance reads it" }))
 ) {}
 
 /**

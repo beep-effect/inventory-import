@@ -122,7 +122,6 @@
     "@beep/agent-record-model": "workspace:*",
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "effect": "catalog:",

@@ -25,10 +25,8 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { $AccessHostId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { readRefused } from "./internal/storage.ts"
-
-const $I = $AccessHostId.create("AuditTrailStore")
 
 /** A historical literal line or a recorded fact, with its original actor and time. */
 export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: unique symbol }>()(
@@ -36,7 +34,7 @@ export class StoredActivity extends S.Opaque<StoredActivity, { readonly brand: u
     ...Struct.omit(Activity.fields, ["actionLabel"]),
     fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
   }).pipe(
-    $I.annoteSchema("StoredActivity", {
+    $I.annotate("StoredActivity", {
       description: "The columns of an Activity line before wording it for the reader"
     })
   )
@@ -61,7 +59,7 @@ export declare namespace StoredActivity {
 class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
   S.Struct({
     n: S.Natural.pipe(S.annotateKey({ description: "The number of audit lines returned by COUNT(*)" }))
-  }).pipe($I.annoteSchema("ActivityCount", { description: "The total number of audit lines in one organization" }))
+  }).pipe($I.annotate("ActivityCount", { description: "The total number of audit lines in one organization" }))
 ) {}
 
 /**

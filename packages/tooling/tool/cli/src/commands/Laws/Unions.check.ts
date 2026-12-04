@@ -25,12 +25,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
@@ -48,8 +47,6 @@ import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } f
 import { isVendoredUi } from "./internal/uiPackages.ts"
 import type { UnionsRead } from "./internal/unionsCode.ts"
 import { UnionsForm, readUnions } from "./internal/unionsCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Unions.rules")
 
 /** The ledger's file, from the root. */
 export const unionsLedger = ledgerShard("unions")
@@ -84,7 +81,7 @@ export const UnionsFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("UnionsFinding", {
+  $I.annotate("UnionsFinding", {
     description: "No union told apart by hand or left open, or a refusal and each place"
   })
 )

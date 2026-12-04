@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /** One recorded step that can be taken back or brought back. */
 export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -14,7 +16,7 @@ export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique 
     label: S.String.annotateKey({ description: "What the step did, as recorded at the press" }),
     kind: S.Literals(["Row", "Group"]).annotateKey({ description: "Whether the decision was on one row or a group" }),
     rows: S.Array(S.String).annotateKey({ description: "The rows the recorded decision named" })
-  }).annotate({ description: "A step in the review's Undo or Redo history" })
+  }).pipe($I.annotate("HistoryStep", { description: "A step in the review's Undo or Redo history" }))
 ) {}
 
 export declare namespace HistoryStep {

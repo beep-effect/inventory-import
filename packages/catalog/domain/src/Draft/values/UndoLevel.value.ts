@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Below } from "../../values/Below.value.ts"
 import { Level } from "../../values/Level.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
@@ -20,7 +21,7 @@ export class UndoLevel extends S.Opaque<UndoLevel, { readonly brand: unique symb
     row: RowKey.annotateKey({ description: "The row the step decided" }),
     next: Level,
     below: Below.annotateKey({ description: "The history sealed below the level the undo brings" })
-  }).annotate({ description: "The history to bring to an undo of a row's decision" })
+  }).pipe($I.annotate("UndoLevel", { description: "The history to bring to an undo of a row's decision" }))
 ) {}
 
 export declare namespace UndoLevel {

@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { patchVocabulary } from "../../internal/pascalReviewText.ts"
 import { Patch } from "./Patch.value.ts"
 
@@ -17,10 +18,11 @@ import { Patch } from "./Patch.value.ts"
  */
 export const GroupPatches = S.String.pipe(
   S.decodeTo(S.String, patchVocabulary),
-  S.decodeTo(Patch.pipe(S.Array, S.fromJsonString))
-).annotate({
-  description: "A group's distinct patches, as the text the group holds"
-})
+  S.decodeTo(Patch.pipe(S.Array, S.fromJsonString)),
+  $I.annotate("GroupPatches", {
+    description: "A group's distinct patches, as the text the group holds"
+  })
+)
 export type GroupPatches = typeof GroupPatches.Type
 export declare namespace GroupPatches {
   export type Encoded = string

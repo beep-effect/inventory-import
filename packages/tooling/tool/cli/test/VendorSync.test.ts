@@ -7,6 +7,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { ExportsOnly, VendorRecord } from "../src/commands/Vendor/Vendor.schema.ts"
 import { entries, packages, sourcePatches, tests } from "../src/commands/Vendor/VendorSubset.data.ts"
@@ -85,6 +86,8 @@ describe("vendor sync", () => {
             }
             const written = yield* repo.json(VendorRecord)(at("vendor.json"))
             expect(A.filter(written.local, (path) => path !== "test/support/fcRuns.ts")).toEqual(own)
+            const manifest = yield* repo.json(Manifest)(at("package.json"))
+            expect(manifest.scripts["docs:model"]).toBe("beep-cli docs model --package . --force --use-prepared-inputs")
             const exported = yield* repo.json(ExportsOnly)(at("package.json"))
             const wire = O.flatMap(exported.exports, (map) =>
               P.hasProperty(map, "./Wire") ? O.some(map["./Wire"]) : O.none()

@@ -18,9 +18,7 @@ import { AlchemyContext } from "alchemy/AlchemyContext"
 import { PersonalStageName, StageName, StagePlan } from "./Stage.schema.ts"
 import type { UnknownStage } from "./StagePlan.rules.ts"
 import { planFor } from "./StagePlan.rules.ts"
-import { $InfraId } from "./internal/identity.ts"
-
-const $I = $InfraId.create("InfraStage")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The stage is one of this app's, but it runs on a person's own machine and is never deployed.
@@ -28,13 +26,13 @@ const $I = $InfraId.create("InfraStage")
  * @category errors
  */
 export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly brand: unique symbol }>(
-  $I`StageNotDeployed`
+  $I.id("StageNotDeployed")
 )(
   "StageNotDeployed",
   { stage: PersonalStageName.pipe(S.annotateKey({ description: "The name that was given" })) },
-  $I.annoteError<StageNotDeployed>("StageNotDeployed", {
+  {
     description: "A personal stage, which runs on a person's own machine and is never deployed"
-  })
+  }
 ) {
   /** What to do about it. */
   override get message(): string {
@@ -61,13 +59,13 @@ export declare namespace StageNotDeployed {
  * @category errors
  */
 export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly brand: unique symbol }>(
-  $I`NotOnThisMachine`
+  $I.id("NotOnThisMachine")
 )(
   "NotOnThisMachine",
   { stage: StageName.pipe(S.annotateKey({ description: "The name that was given" })) },
-  $I.annoteError<NotOnThisMachine>("NotOnThisMachine", {
+  {
     description: "The personal stage's stack, started by anything but `alchemy dev` for a dev_<user> stage"
-  })
+  }
 ) {
   /** What to do about it. */
   override get message(): string {
@@ -92,7 +90,7 @@ export declare namespace NotOnThisMachine {
  *
  * @category services
  */
-export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I`InfraStage`) {
+export class InfraStage extends Context.Service<InfraStage, StagePlan>()($I.id("InfraStage")) {
   /**
    * Reads Alchemy's stage name and decides its plan. An unknown name, or a personal stage, is refused: the person
    * fixes it by the stage they name, and the refusal says how. A stack hands it to Alchemy as a `ConfigError`

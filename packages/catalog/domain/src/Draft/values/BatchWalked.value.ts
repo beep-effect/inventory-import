@@ -11,6 +11,7 @@ import type * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
 import { TakeBackWalk } from "../../Import/values/TakeBackWalk.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
@@ -38,7 +39,11 @@ export class BatchWalked extends S.Opaque<BatchWalked, { readonly brand: unique 
     ),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the walk of the take-back's items was recorded" })),
     walk: TakeBackWalk.annotateKey({ description: "What the walk removed, put back and kept, and each kept row" })
-  }).annotate({ description: "A take-back's items walked: its counts, its rows' outcomes and its line" })
+  }).pipe(
+    $I.annotate("BatchWalked", {
+      description: "A take-back's items walked: its counts, its rows' outcomes and its line"
+    })
+  )
 ) {}
 export declare namespace BatchWalked {
   export interface Encoded {

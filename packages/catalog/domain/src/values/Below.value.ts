@@ -13,6 +13,8 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * What a row may keep below its decisions, in characters. Past it the oldest are let go and an undo stops there, so
  * nobody is ever refused a decision because of the history, and the state stays far from the largest value an object
@@ -74,8 +76,7 @@ export const SealedHistoryText = S.String.pipe(
     decode: SchemaGetter.transform(canonicalHistory),
     encode: SchemaGetter.transform(canonicalHistory)
   }),
-  S.annotate({
-    identifier: "SealedHistoryText",
+  $I.annotate("SealedHistoryText", {
     description: "History text as read from a row, an undo, or an earlier snapshot."
   })
 )
@@ -93,9 +94,11 @@ export declare namespace SealedHistoryText {
  * @category models
  * @since 0.0.0
  */
-export const Below = SealedHistoryText.check(S.isMaxLength(MOST_BELOW)).annotate({
-  description: "A sealed history as a command brings it: at most MOST_BELOW characters"
-})
+export const Below = SealedHistoryText.check(S.isMaxLength(MOST_BELOW)).pipe(
+  $I.annotate("Below", {
+    description: "A sealed history as a command brings it: at most MOST_BELOW characters"
+  })
+)
 export type Below = typeof Below.Type
 export declare namespace Below {
   export type Encoded = string
@@ -108,10 +111,11 @@ export declare namespace Below {
  * @category models
  * @since 0.0.0
  */
-export const BelowKind = LiteralKit(["Nothing", "Cut", "Sealed"]).annotate({
-  identifier: "BelowKind",
-  description: "What a row keeps below its decisions: nothing, a history let go, or a sealed history"
-})
+export const BelowKind = LiteralKit(["Nothing", "Cut", "Sealed"]).pipe(
+  $I.annotate("BelowKind", {
+    description: "What a row keeps below its decisions: nothing, a history let go, or a sealed history"
+  })
+)
 export type BelowKind = typeof BelowKind.Type
 export declare namespace BelowKind {
   export type Encoded = "Nothing" | "Cut" | "Sealed"
@@ -124,10 +128,11 @@ export declare namespace BelowKind {
  * @since 0.0.0
  */
 export class NothingBelow extends S.Opaque<NothingBelow, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Nothing") }).annotate({
-    identifier: "NothingBelow",
-    description: "Nothing below a row's decisions"
-  })
+  S.Struct({ kind: S.tag("Nothing") }).pipe(
+    $I.annotate("NothingBelow", {
+      description: "Nothing below a row's decisions"
+    })
+  )
 ) {}
 export declare namespace NothingBelow {
   export interface Encoded {
@@ -142,10 +147,11 @@ export declare namespace NothingBelow {
  * @since 0.0.0
  */
 export class CutBelow extends S.Opaque<CutBelow, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Cut") }).annotate({
-    identifier: "CutBelow",
-    description: "A history below a row that was let go"
-  })
+  S.Struct({ kind: S.tag("Cut") }).pipe(
+    $I.annotate("CutBelow", {
+      description: "A history below a row that was let go"
+    })
+  )
 ) {}
 export declare namespace CutBelow {
   export interface Encoded {
@@ -165,7 +171,7 @@ export class SealedBelow extends S.Opaque<SealedBelow, { readonly brand: unique 
     seal: S.String.check(S.isPattern(/^-?[0-9]/, { expected: "a seal, which starts with a number" })).pipe(
       S.annotateKey({ description: "The sealed history, as `seal` wrote it" })
     )
-  }).annotate({ identifier: "SealedBelow", description: "A sealed history below a row's decisions" })
+  }).pipe($I.annotate("SealedBelow", { description: "A sealed history below a row's decisions" }))
 ) {}
 export declare namespace SealedBelow {
   export interface Encoded {
@@ -181,6 +187,9 @@ export declare namespace SealedBelow {
  * @since 0.0.0
  */
 export const BelowState = BelowKind.mapMembers(() => Tuple.make(NothingBelow, CutBelow, SealedBelow)).pipe(
+  $I.annotate("BelowState", {
+    description: "What a row keeps below its decisions, as a union read with its own `match`."
+  }),
   S.toTaggedUnion("kind")
 )
 export type BelowState = typeof BelowState.Type
@@ -214,10 +223,11 @@ export const BelowStateFromText = S.Union([
       encode: SchemaGetter.transform(({ seal }: SealedBelow.Encoded) => seal)
     })
   )
-]).annotate({
-  identifier: "BelowStateFromText",
-  description: "A row's below text read as nothing, a history let go, or a sealed history"
-})
+]).pipe(
+  $I.annotate("BelowStateFromText", {
+    description: "A row's below text read as nothing, a history let go, or a sealed history"
+  })
+)
 export type BelowStateFromText = typeof BelowStateFromText.Type
 export declare namespace BelowStateFromText {
   export type Encoded = string

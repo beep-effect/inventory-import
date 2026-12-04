@@ -12,6 +12,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
 import { Level, letGo, noLevel } from "./Level.value.ts"
 
 /**
@@ -20,10 +21,11 @@ import { Level, letGo, noLevel } from "./Level.value.ts"
  * @category models
  * @since 0.0.0
  */
-export const LevelKind = LiteralKit(["None", "LetGo", "Kept"]).annotate({
-  identifier: "LevelKind",
-  description: "What lies under a row's decision: nothing, a level let go, or a decision kept in full"
-})
+export const LevelKind = LiteralKit(["None", "LetGo", "Kept"]).pipe(
+  $I.annotate("LevelKind", {
+    description: "What lies under a row's decision: nothing, a level let go, or a decision kept in full"
+  })
+)
 export type LevelKind = typeof LevelKind.Type
 export declare namespace LevelKind {
   export type Encoded = "None" | "LetGo" | "Kept"
@@ -36,10 +38,11 @@ export declare namespace LevelKind {
  * @since 0.0.0
  */
 export class NoLevel extends S.Opaque<NoLevel, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("None") }).annotate({
-    identifier: "NoLevel",
-    description: "Nothing under a row's decision"
-  })
+  S.Struct({ kind: S.tag("None") }).pipe(
+    $I.annotate("NoLevel", {
+      description: "Nothing under a row's decision"
+    })
+  )
 ) {}
 export declare namespace NoLevel {
   export interface Encoded {
@@ -54,10 +57,11 @@ export declare namespace NoLevel {
  * @since 0.0.0
  */
 export class LetGo extends S.Opaque<LetGo, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("LetGo") }).annotate({
-    identifier: "LetGo",
-    description: "A level under a row's decision that was let go"
-  })
+  S.Struct({ kind: S.tag("LetGo") }).pipe(
+    $I.annotate("LetGo", {
+      description: "A level under a row's decision that was let go"
+    })
+  )
 ) {}
 export declare namespace LetGo {
   export interface Encoded {
@@ -80,7 +84,7 @@ export class KeptLevel extends S.Opaque<KeptLevel, { readonly brand: unique symb
     kind: S.tag("Kept"),
     ...Level.fields,
     change: ChangeFromOne.pipe(S.annotateKey({ description: "The change that recorded it, from 1" }))
-  }).annotate({ identifier: "KeptLevel", description: "A decision kept in full under the current one" })
+  }).pipe($I.annotate("KeptLevel", { description: "A decision kept in full under the current one" }))
 ) {}
 export declare namespace KeptLevel {
   export interface Encoded {
@@ -105,6 +109,9 @@ export declare namespace KeptLevel {
  * @since 0.0.0
  */
 export const LevelState = LevelKind.mapMembers(() => Tuple.make(NoLevel, LetGo, KeptLevel)).pipe(
+  $I.annotate("LevelState", {
+    description: "What lies under a row's decision, as a union read with its own `match` and `guards`."
+  }),
   S.toTaggedUnion("kind")
 )
 export type LevelState = typeof LevelState.Type
@@ -125,7 +132,7 @@ class NoLevelFields extends S.Opaque<NoLevelFields, { readonly brand: unique sym
     stepSize: S.Literal(noLevel.stepSize),
     flagsSize: S.Literal(noLevel.flagsSize),
     labelSize: S.Literal(noLevel.labelSize)
-  }).annotate({ identifier: "NoLevelFields", description: "The level noLevel writes, field by field" })
+  }).pipe($I.annotate("NoLevelFields", { description: "The level noLevel writes, field by field" }))
 ) {}
 /** `NoLevelFields` on the wire. */
 declare namespace NoLevelFields {
@@ -156,7 +163,7 @@ class LetGoFields extends S.Opaque<LetGoFields, { readonly brand: unique symbol 
     stepSize: S.Literal(letGo.stepSize),
     flagsSize: S.Literal(letGo.flagsSize),
     labelSize: S.Literal(letGo.labelSize)
-  }).annotate({ identifier: "LetGoFields", description: "The level letGo writes, field by field" })
+  }).pipe($I.annotate("LetGoFields", { description: "The level letGo writes, field by field" }))
 ) {}
 /** `LetGoFields` on the wire. */
 declare namespace LetGoFields {
@@ -176,10 +183,11 @@ declare namespace LetGoFields {
 
 /** A level whose change names a decision, from 1. */
 class KeptFields extends S.Opaque<KeptFields, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Level.fields, change: ChangeFromOne }).annotate({
-    identifier: "KeptFields",
-    description: "A level whose change names a decision, from 1"
-  })
+  S.Struct({ ...Level.fields, change: ChangeFromOne }).pipe(
+    $I.annotate("KeptFields", {
+      description: "A level whose change names a decision, from 1"
+    })
+  )
 ) {}
 /** `KeptFields` on the wire. */
 declare namespace KeptFields {
@@ -229,10 +237,11 @@ export const LevelStateFromLevel = S.Union([
       encode: SchemaGetter.transform(({ kind: _kind, ...level }: KeptLevel.Encoded) => KeptFields.make(level))
     })
   )
-]).annotate({
-  identifier: "LevelStateFromLevel",
-  description: "A row's level read as nothing under, a level let go, or a decision kept in full"
-})
+]).pipe(
+  $I.annotate("LevelStateFromLevel", {
+    description: "A row's level read as nothing under, a level let go, or a decision kept in full"
+  })
+)
 export type LevelStateFromLevel = typeof LevelStateFromLevel.Type
 export declare namespace LevelStateFromLevel {
   export type Encoded = Level.Encoded

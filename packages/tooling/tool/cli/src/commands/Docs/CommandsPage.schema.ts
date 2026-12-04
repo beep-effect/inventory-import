@@ -12,9 +12,8 @@
 import * as S from "effect/Schema"
 
 import { HelpTree } from "@beep/cli-help/HelpTree"
-import { $RepoCliId } from "@beep/identity/packages"
 
-const $I = $RepoCliId.create("commands/Docs/CommandsPage.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * One row of a generated table: its two cells, in Markdown.
@@ -25,7 +24,7 @@ export class PageRow extends S.Opaque<PageRow, { readonly brand: unique symbol }
   S.Struct({
     command: S.NonEmptyString.pipe(S.annotateKey({ description: "The first cell: what is typed, in backticks" })),
     does: S.String.pipe(S.annotateKey({ description: "The second cell: what it does, from --help" }))
-  }).pipe($I.annoteSchema("PageRow", { description: "One generated row of docs/commands.md" }))
+  }).pipe($I.annotate("PageRow", { description: "One generated row of docs/commands.md" }))
 ) {}
 /** The encoded value of `PageRow`, written out. */
 export declare namespace PageRow {
@@ -49,7 +48,7 @@ export class PageSection extends S.Opaque<PageSection, { readonly brand: unique 
     ),
     rows: S.Array(PageRow).pipe(S.annotateKey({ description: "The table's rows; none leaves the table out" })),
     after: S.String.pipe(S.annotateKey({ description: "The words after the table, in Markdown; empty for none" }))
-  }).pipe($I.annoteSchema("PageSection", { description: "One section of docs/commands.md" }))
+  }).pipe($I.annotate("PageSection", { description: "One section of docs/commands.md" }))
 ) {}
 /** The encoded value of `PageSection`, written out. */
 export declare namespace PageSection {
@@ -78,7 +77,7 @@ export class ScriptsSource extends S.Opaque<ScriptsSource, { readonly brand: uni
     after: S.String.pipe(
       S.annotateKey({ description: "The words after the table, on the lines that run a tool; empty for none" })
     )
-  }).pipe($I.annoteSchema("ScriptsSource", { description: "A package.json the commands page tables" }))
+  }).pipe($I.annotate("ScriptsSource", { description: "A package.json the commands page tables" }))
 ) {}
 /** The encoded value of `ScriptsSource`, written out. */
 export declare namespace ScriptsSource {
@@ -105,7 +104,7 @@ export class LineTarget extends S.Opaque<LineTarget, { readonly brand: unique sy
     ),
     // The CLI's help: a class schema keeps its brand here only without a key annotation.
     tree: HelpTree
-  }).pipe($I.annoteSchema("LineTarget", { description: "A CLI a package.json line may run" }))
+  }).pipe($I.annotate("LineTarget", { description: "A CLI a package.json line may run" }))
 ) {}
 /** The encoded value of `LineTarget`, written out. */
 export declare namespace LineTarget {
@@ -139,7 +138,7 @@ export const CommandsPageFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The page, from the repository's root" })),
     rows: S.Int.pipe(S.annotateKey({ description: "How many rows its tables hold" }))
   }
-}).pipe($I.annoteSchema("CommandsPageFinding", { description: "What the commands page's check finds" }))
+}).pipe($I.annotate("CommandsPageFinding", { description: "What the commands page's check finds" }))
 /** The decoded value of `CommandsPageFinding`. */
 export type CommandsPageFinding = typeof CommandsPageFinding.Type
 /** Each case of `CommandsPageFinding`, and the encoded values written out. */

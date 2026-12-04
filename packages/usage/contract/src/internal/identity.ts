@@ -1,13 +1,14 @@
 /**
- * The usage contract's identity composer. The vendored `@beep/identity` makes every root under `@beep`, so the
- * identifiers read `@beep/inventory/usage/contract/...` (decision "kernel identity").
+ * The identity composer for `@inventory/usage-contract`.
  *
  * @packageDocumentation
  */
 
-import * as Id from "@beep/identity/Id"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@inventory/usage-contract`. */
-export const $UsageContractId = Id.make("inventory")
-  .$InventoryId.compose("usage")
-  .$UsageId.compose("contract").$ContractId
+/**
+ * Names the declarations in `@inventory/usage-contract`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@inventory/usage-contract")

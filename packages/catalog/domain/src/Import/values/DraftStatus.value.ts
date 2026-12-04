@@ -6,16 +6,19 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Where a stored import stands: still open to review, imported by a confirm, or taken back after one. The same list
  * as the contract's import status, so the stored column and the wire keep one set of words.
  *
  * @category models
  */
-export const DraftStatus = LiteralKit(["Open", "Imported", "TakenBack"]).annotate({
-  identifier: "DraftStatus",
-  description: "Where a stored import stands: open, imported, or taken back"
-})
+export const DraftStatus = LiteralKit(["Open", "Imported", "TakenBack"]).pipe(
+  $I.annotate("DraftStatus", {
+    description: "Where a stored import stands: open, imported, or taken back"
+  })
+)
 export type DraftStatus = typeof DraftStatus.Type
 export declare namespace DraftStatus {
   export type Encoded = "Open" | "Imported" | "TakenBack"

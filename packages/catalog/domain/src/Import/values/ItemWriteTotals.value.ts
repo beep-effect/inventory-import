@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 
 /**
@@ -16,9 +17,11 @@ import { RowKey } from "../../values/RowKey.id.ts"
  *
  * @category models
  */
-export const ItemWriteSkipReason = LiteralKit(["ChangedSince", "AlreadyThere"]).annotate({
-  description: "The stored item changed, or another import had already created the item"
-})
+export const ItemWriteSkipReason = LiteralKit(["ChangedSince", "AlreadyThere"]).pipe(
+  $I.annotate("ItemWriteSkipReason", {
+    description: "The stored item changed, or another import had already created the item"
+  })
+)
 export type ItemWriteSkipReason = typeof ItemWriteSkipReason.Type
 export declare namespace ItemWriteSkipReason {
   export type Encoded = "ChangedSince" | "AlreadyThere"
@@ -30,9 +33,11 @@ export declare namespace ItemWriteSkipReason {
  * @category models
  */
 export class ItemWriteSkip extends S.Opaque<ItemWriteSkip, { readonly brand: unique symbol }>()(
-  S.Struct({ row: RowKey, why: ItemWriteSkipReason }).annotate({
-    description: "A row skipped when a confirmed plan wrote its items"
-  })
+  S.Struct({ row: RowKey, why: ItemWriteSkipReason }).pipe(
+    $I.annotate("ItemWriteSkip", {
+      description: "A row skipped when a confirmed plan wrote its items"
+    })
+  )
 ) {}
 
 export declare namespace ItemWriteSkip {
@@ -52,7 +57,7 @@ export class ItemWriteTotals extends S.Opaque<ItemWriteTotals, { readonly brand:
     created: S.Natural.annotateKey({ description: "The number of new items created" }),
     updated: S.Natural.annotateKey({ description: "The number of stored items replaced" }),
     skipped: S.Array(ItemWriteSkip).annotateKey({ description: "Each planned write that did not change the catalog" })
-  }).annotate({ description: "The actual writes and skipped rows of a confirmed plan" })
+  }).pipe($I.annotate("ItemWriteTotals", { description: "The actual writes and skipped rows of a confirmed plan" }))
 ) {}
 
 export declare namespace ItemWriteTotals {

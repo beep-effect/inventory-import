@@ -48,7 +48,7 @@ import type { RowView } from "../Draft/values/RowView.value.ts"
 import { openProblem } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
-import { $ReviewId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
 import { loadHeldWriter, saveHeldRows } from "./HeldDownload.browser.ts"
 import type { Wanted } from "./Moves.rules.ts"
@@ -111,8 +111,6 @@ export interface RegionInput {
   readonly id: string
 }
 
-const $I = $ReviewId.create("ReviewRegionAtoms")
-
 /** What the region owns and draws besides the decisions: where the person is in the review. */
 class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -127,7 +125,7 @@ class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
     split: S.HashSet(S.String).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
     facetPicked: S.Record(S.String, S.Array(S.String)).pipe(S.withConstructorDefault(Effect.sync(() => ({}))))
   }).pipe(
-    $I.annoteSchema("RegionUi", {
+    $I.annotate("RegionUi", {
       description: "The tab, panels, search and other controls owned by one review region"
     })
   )
@@ -136,7 +134,7 @@ class RegionUi extends S.Opaque<RegionUi, { readonly brand: unique symbol }>()(
 /** A single choice in a facet, with the original spellings it matches. */
 class FacetOption extends S.Opaque<FacetOption, { readonly brand: unique symbol }>()(
   S.Struct({ key: S.String, label: S.String, values: S.Array(S.String), n: S.Natural }).pipe(
-    $I.annoteSchema("FacetOption", { description: "One facet key with its display spelling and matching row count" })
+    $I.annotate("FacetOption", { description: "One facet key with its display spelling and matching row count" })
   )
 ) {}
 
@@ -150,7 +148,7 @@ export interface Facet {
 /** What the region opened on: the first view with something in it, and how much there was to decide. */
 class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
   S.Struct({ filter: FilterId, needs: S.Natural, decisions: S.Natural }).pipe(
-    $I.annoteSchema("Opened", { description: "The initial tab and its decision counts when the first rows arrived" })
+    $I.annotate("Opened", { description: "The initial tab and its decision counts when the first rows arrived" })
   )
 ) {}
 

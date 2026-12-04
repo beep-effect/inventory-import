@@ -15,15 +15,18 @@ import { CsvFormat } from "../Reading/values/CsvFormat.value.ts"
 import { Note } from "../Reading/values/Note.value.ts"
 import { Row } from "../Reading/values/Row.value.ts"
 import { WorkbookFormat } from "../Reading/values/WorkbookFormat.value.ts"
+import { $I } from "../internal/identity.ts"
 
 /**
  * The two formats the importer reads. `.xls` (Excel 97-2003) is refused with a way out (`fileProblem.oldExcel`).
  *
  * @category models
  */
-export const FileKind = LiteralKit(["Csv", "Xlsx"]).annotate({
-  description: "The file's format, from its contents rather than its name: csv or xlsx."
-})
+export const FileKind = LiteralKit(["Csv", "Xlsx"]).pipe(
+  $I.annotate("FileKind", {
+    description: "The file's format, from its contents rather than its name: csv or xlsx."
+  })
+)
 export type FileKind = typeof FileKind.Type
 export declare namespace FileKind {
   export type Encoded = "Csv" | "Xlsx"
@@ -54,13 +57,16 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
         ({ kind, format }) =>
           Match.valueTags(format, { Csv: () => FileKind.is.Csv(kind), Xlsx: () => FileKind.is.Xlsx(kind) }),
         {
-          identifier: "SpreadsheetKindMatchesFormat",
           title: "A table's kind and its format agree",
           description: "A csv table has a csv format and an xlsx table a workbook format"
         }
       )
     )
-    .annotate({ description: "An uploaded file read into one table, whatever its format: columns, rows and notes." })
+    .pipe(
+      $I.annotate("SpreadsheetTable", {
+        description: "An uploaded file read into one table, whatever its format: columns, rows and notes."
+      })
+    )
 ) {}
 export declare namespace SpreadsheetTable {
   export interface Encoded {

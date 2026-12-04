@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * One stored item the review compared with, at the revision it read.
  *
@@ -19,10 +21,11 @@ export class ItemAsRead extends S.Opaque<ItemAsRead, { readonly brand: unique sy
   S.Struct({
     id: ItemId.annotateKey({ description: "The stored item's id" }),
     revision: S.Int.annotateKey({ description: "The item's revision when the review read it" })
-  }).annotate({
-    identifier: "ItemAsRead",
-    description: "One stored item the review compared with, at the revision it read"
-  })
+  }).pipe(
+    $I.annotate("ItemAsRead", {
+      description: "One stored item the review compared with, at the revision it read"
+    })
+  )
 ) {}
 export declare namespace ItemAsRead {
   export interface Encoded {
@@ -42,10 +45,11 @@ export class CreatedAsRead extends S.Opaque<CreatedAsRead, { readonly brand: uni
       description: "The file's row an earlier confirm of this import created an item from"
     }),
     part: S.Int.annotateKey({ description: "Which of the row's items it is, 0 when the row is one item" })
-  }).annotate({
-    identifier: "CreatedAsRead",
-    description: "One row of the file an earlier confirm of this import created an item from, as the review read it"
-  })
+  }).pipe(
+    $I.annotate("CreatedAsRead", {
+      description: "One row of the file an earlier confirm of this import created an item from, as the review read it"
+    })
+  )
 ) {}
 export declare namespace CreatedAsRead {
   export interface Encoded {
@@ -62,10 +66,11 @@ class SkippedComparison extends S.Opaque<SkippedComparison, { readonly brand: un
     items: S.Tuple([]),
     created: S.Tuple([]),
     suggestions: S.Tuple([])
-  }).annotate({
-    identifier: "SkippedComparison",
-    description: "A judgement that read nothing, with empty lists for the store's write format"
-  })
+  }).pipe(
+    $I.annotate("SkippedComparison", {
+      description: "A judgement that read nothing, with empty lists for the store's write format"
+    })
+  )
 ) {}
 
 class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand: unique symbol }>()(
@@ -82,10 +87,11 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
     suggestions: S.Array(SuggestionId).annotateKey({
       description: "Every suggestion stored for the import when the review read them"
     })
-  }).annotate({
-    identifier: "PerformedComparison",
-    description: "The read set a judgement used to compare against stored items"
-  })
+  }).pipe(
+    $I.annotate("PerformedComparison", {
+      description: "The read set a judgement used to compare against stored items"
+    })
+  )
 ) {}
 
 /**
@@ -96,8 +102,7 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
  * @example ItemsAsRead.cases.performed.make({ keys, items, created, suggestions })
  */
 export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pipe(
-  S.annotate({
-    identifier: "ItemsAsRead",
+  $I.annotate("ItemsAsRead", {
     description: "Whether the review was asked, and the read set its judgement depends on"
   }),
   S.toTaggedUnion("kind")

@@ -43,7 +43,7 @@ import {
 } from "@beep/vocabulary/Pointer"
 
 import { projectFields } from "./Project.rules.ts"
-import { $OntologyId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import {
   Property,
   classOf,
@@ -55,15 +55,13 @@ import {
   storesNoId
 } from "./internal/terms.ts"
 
-const $I = $OntologyId.create("Pointers")
-
 // ---------------------------------------------------------------------------------------------------------------
 // The enrolment list
 // ---------------------------------------------------------------------------------------------------------------
 
 // literal-case: entry names people write in ontology enrolment.json
 const EntryKind = LiteralKit(["record", "scheme", "collection", "noTerm"]).pipe(
-  $I.annoteSchema("EntryKind", { description: "A record, scheme, collection, or deliberately unplaced schema" })
+  $I.annotate("EntryKind", { description: "A record, scheme, collection, or deliberately unplaced schema" })
 )
 
 const entryFields = {
@@ -81,7 +79,7 @@ export class RecordEntry extends S.Opaque<RecordEntry, { readonly brand: unique 
     ...entryFields,
     // literal-case: the entry name people write in ontology enrolment.json
     as: S.tag("record")
-  }).pipe($I.annoteSchema("RecordEntry", { description: "An enrolled record that points at one class" }))
+  }).pipe($I.annotate("RecordEntry", { description: "An enrolled record that points at one class" }))
 ) {}
 /** `RecordEntry` on the wire. */
 export declare namespace RecordEntry {
@@ -99,7 +97,7 @@ export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique 
     ...entryFields,
     // literal-case: the entry name people write in ontology enrolment.json
     as: S.tag("scheme")
-  }).pipe($I.annoteSchema("SchemeEntry", { description: "An enrolled union of literals that points at one scheme" }))
+  }).pipe($I.annotate("SchemeEntry", { description: "An enrolled union of literals that points at one scheme" }))
 ) {}
 /** `SchemeEntry` on the wire. */
 export declare namespace SchemeEntry {
@@ -119,7 +117,7 @@ class CollectionTarget extends S.Opaque<CollectionTarget, { readonly brand: uniq
     variant: S.String.check(S.isPattern(/^[a-zA-Z]{1,32}$/)).pipe(
       S.annotateKey({ description: "The variant name within the enrolled export" })
     )
-  }).pipe($I.annoteSchema("CollectionTarget", { description: "The two parts of a collection's variant reference" }))
+  }).pipe($I.annotate("CollectionTarget", { description: "The two parts of a collection's variant reference" }))
 ) {}
 
 // literal-case: picks property keys on CollectionTarget
@@ -138,7 +136,7 @@ const CollectionReference = S.String.check(S.isPattern(/^[^#]+#[A-Z][A-Za-z0-9]{
       encode: encodeCollectionReference
     })
   ),
-  $I.annoteSchema("CollectionReference", { description: "An enrolled variant written as file#Export.variant" })
+  $I.annotate("CollectionReference", { description: "An enrolled variant written as file#Export.variant" })
 )
 
 /** An enrolled collection: an array of one variant of an enrolled record, carrying no mark of its own. */
@@ -148,7 +146,7 @@ export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand:
     // literal-case: the entry name people write in ontology enrolment.json
     as: S.tag("collection"),
     of: CollectionReference
-  }).pipe($I.annoteSchema("CollectionEntry", { description: "An enrolled array of one record's variant" }))
+  }).pipe($I.annotate("CollectionEntry", { description: "An enrolled array of one record's variant" }))
 ) {}
 /** `CollectionEntry` on the wire. */
 export declare namespace CollectionEntry {
@@ -171,7 +169,7 @@ export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique 
     ...entryFields,
     // literal-case: the entry name people write in ontology enrolment.json
     as: S.tag("noTerm")
-  }).pipe($I.annoteSchema("NoTermEntry", { description: "An enrolled export that stands for no term, and says why" }))
+  }).pipe($I.annotate("NoTermEntry", { description: "An enrolled export that stands for no term, and says why" }))
 ) {}
 /** `NoTermEntry` on the wire. */
 export declare namespace NoTermEntry {
@@ -197,7 +195,7 @@ export const EnrolmentEntry = EntryKind.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("as"),
-  $I.annoteSchema("EnrolmentEntry", { description: "One enrolled export and what it is enrolled as" }),
+  $I.annotate("EnrolmentEntry", { description: "One enrolled export and what it is enrolled as" }),
   withStatics(() => ({
     keyOf: (entry: RecordEntry | SchemeEntry | CollectionEntry | NoTermEntry): string => `${entry.file}#${entry.export}`
   }))
@@ -211,7 +209,7 @@ export declare namespace EnrolmentEntry {
 
 /** The committed enrolment list, in the order it is written. */
 export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One enrolled export" })).pipe(
-  $I.annoteSchema("Enrolment", { description: "Every export gate 5 reads, and what each is enrolled as" })
+  $I.annotate("Enrolment", { description: "Every export gate 5 reads, and what each is enrolled as" })
 )
 /** Runtime type of {@link Enrolment}. */
 export type Enrolment = typeof Enrolment.Type
@@ -244,7 +242,7 @@ export const PointerRule = LiteralKit([
   "P13",
   "P14",
   "P15"
-]).pipe($I.annoteSchema("PointerRule", { description: "A rule of gate 5" }))
+]).pipe($I.annotate("PointerRule", { description: "A rule of gate 5" }))
 /** Runtime type of {@link PointerRule}. */
 export type PointerRule = typeof PointerRule.Type
 /** `PointerRule` on the wire. */
@@ -274,7 +272,7 @@ export class PointerFinding extends S.Opaque<PointerFinding, { readonly brand: u
     entry: S.String.pipe(S.annotateKey({ description: "The enrolment entry, file#export, or vocabulary" })),
     field: S.Option(S.String).pipe(S.annotateKey({ description: "The field, or for P11 the property, it names" })),
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
-  }).pipe($I.annoteSchema("PointerFinding", { description: "One broken rule of gate 5" }))
+  }).pipe($I.annotate("PointerFinding", { description: "One broken rule of gate 5" }))
 ) {}
 /** `PointerFinding` on the wire. */
 export declare namespace PointerFinding {
@@ -292,7 +290,7 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
     entry: S.String.pipe(S.annotateKey({ description: "The record's file#export" })),
     field: S.String.pipe(S.annotateKey({ description: "The field's name" })),
     mark: MarkReading.pipe(S.annotateKey({ description: "The mark the field must carry" }))
-  }).pipe($I.annoteSchema("Placement", { description: "The mark one field of an enrolled record must carry" }))
+  }).pipe($I.annotate("Placement", { description: "The mark one field of an enrolled record must carry" }))
 ) {}
 /** `Placement` on the wire. */
 export declare namespace Placement {
@@ -319,7 +317,7 @@ export class PointerInput extends S.Opaque<PointerInput, { readonly brand: uniqu
     placements: S.Array(
       Placement.annotateKey({ description: "One expected field placement" }).pipe(S.Opaque<Placement>())
     ).pipe(S.annotateKey({ description: "The expected field placements" }))
-  }).pipe($I.annoteSchema("PointerInput", { description: "The vocabulary and metadata inspected by gate 5" }))
+  }).pipe($I.annotate("PointerInput", { description: "The vocabulary and metadata inspected by gate 5" }))
 ) {}
 /** `PointerInput` on the wire. */
 export declare namespace PointerInput {
@@ -385,7 +383,7 @@ export class ConceptName extends S.Opaque<ConceptName, { readonly brand: unique 
     notation: S.String.check(S.isPattern(/^.+$/)).pipe(
       S.annotateKey({ description: "The concept's notation within its scheme" })
     )
-  }).pipe($I.annoteSchema("ConceptName", { description: "The two parts of a concept's local name" }))
+  }).pipe($I.annotate("ConceptName", { description: "The two parts of a concept's local name" }))
 ) {}
 
 /** `ConceptName` on the wire. */
@@ -396,7 +394,13 @@ export declare namespace ConceptName {
   }
 }
 
-/** A concept's local name, `<SchemeKey>-<notation>`, read as its scheme key and its notation. */
+/**
+ * A concept's local name decoded as its scheme key and notation
+ *
+ * **Details**
+ *
+ * Its spelling is `<SchemeKey>-<notation>`.
+ */
 export const ConceptLocal = S.String.check(
   S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme-.+$/, { expected: "a concept's local name, <SchemeKey>-<notation>" })
 ).pipe(
@@ -408,7 +412,8 @@ export const ConceptLocal = S.String.check(
       decode: (local) => ({ scheme: Str.replace(/-.*$/, "")(local), notation: Str.replace(/^[^-]*-/, "")(local) }),
       encode: ({ scheme, notation }) => `${scheme}-${notation}`
     })
-  )
+  ),
+  $I.annotate("ConceptLocal", { description: "A concept's local name decoded as its scheme key and notation" })
 )
 /** Runtime type of {@link ConceptLocal}. */
 export type ConceptLocal = typeof ConceptLocal.Type
@@ -857,10 +862,10 @@ const noTermFindings: {
   return [...own, ...fields]
 })
 
-/** The six variants of a `Model.Class`, by the names `Model` gives them. */
+/** The variants supplied by a Model.Class */
 // literal-case: these names are members of Effect's Model.Class
 export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "jsonCreate", "jsonUpdate"]).pipe(
-  $I.annoteSchema("ModelVariant", { description: "The variants supplied by a Model.Class" })
+  $I.annotate("ModelVariant", { description: "The variants supplied by a Model.Class" })
 )
 /** Runtime type of a model variant name. */
 export type ModelVariant = typeof ModelVariant.Type

@@ -7,11 +7,15 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */
 export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
 
 /** The checked text shared by row ids and unbranded draft keys. */
-export const rowIdText = S.String.check(S.isPattern(rowIdPattern))
+export const rowIdText = S.String.check(S.isPattern(rowIdPattern)).pipe(
+  $I.annotate("RowIdText", { description: "The checked text shared by row ids and unbranded draft keys." })
+)
 /** A row id's text without the brand. */
 export type rowIdText = typeof rowIdText.Type
 /** The unbranded row id on the wire. */
@@ -25,8 +29,7 @@ export declare namespace rowIdText {
  */
 export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
   S.brand("RowId"),
-  S.annotate({
-    identifier: "RowId",
+  $I.annotate("RowId", {
     description: "One item of a file: its row's number, and its part when the row holds several"
   })
 )

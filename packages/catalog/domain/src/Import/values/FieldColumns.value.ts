@@ -18,6 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../../internal/identity.ts"
 import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
 
 /**
@@ -26,9 +27,11 @@ import { columnsVocabulary } from "../../internal/pascalReviewText.ts"
  * @category models
  * @since 0.0.0
  */
-export const FieldColumnKind = LiteralKit(["Column", "NoneOnPurpose", "NotMatched"]).annotate({
-  description: "column: a file column fills the field. noneOnPurpose: a person chose none. notMatched: none was found"
-})
+export const FieldColumnKind = LiteralKit(["Column", "NoneOnPurpose", "NotMatched"]).pipe(
+  $I.annotate("FieldColumnKind", {
+    description: "column: a file column fills the field. noneOnPurpose: a person chose none. notMatched: none was found"
+  })
+)
 export type FieldColumnKind = typeof FieldColumnKind.Type
 export declare namespace FieldColumnKind {
   export type Encoded = "Column" | "NoneOnPurpose" | "NotMatched"
@@ -44,7 +47,9 @@ export class ColumnAt extends S.Opaque<ColumnAt, { readonly brand: unique symbol
     index: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The file column's position, from 0" })
     )
-  }).annotate({ description: "A file column fills the field, whether its heading or a person gave it" })
+  }).pipe(
+    $I.annotate("ColumnAt", { description: "A file column fills the field, whether its heading or a person gave it" })
+  )
 ) {}
 export declare namespace ColumnAt {
   export interface Encoded {
@@ -58,7 +63,9 @@ export declare namespace ColumnAt {
  * @since 0.0.0
  */
 export class NoneOnPurpose extends S.Opaque<NoneOnPurpose, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("NoneOnPurpose") }).annotate({ description: "A person chose that no column fills the field" })
+  S.Struct({ kind: S.tag("NoneOnPurpose") }).pipe(
+    $I.annotate("NoneOnPurpose", { description: "A person chose that no column fills the field" })
+  )
 ) {}
 export declare namespace NoneOnPurpose {
   export interface Encoded {
@@ -71,9 +78,11 @@ export declare namespace NoneOnPurpose {
  * @since 0.0.0
  */
 export class NotMatched extends S.Opaque<NotMatched, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("NotMatched") }).annotate({
-    description: "No heading names the field and nobody chose a column for it"
-  })
+  S.Struct({ kind: S.tag("NotMatched") }).pipe(
+    $I.annotate("NotMatched", {
+      description: "No heading names the field and nobody chose a column for it"
+    })
+  )
 ) {}
 export declare namespace NotMatched {
   export interface Encoded {
@@ -91,7 +100,7 @@ export declare namespace NotMatched {
  * @since 0.0.0
  */
 export const FieldColumn = FieldColumnKind.mapMembers(() => Tuple.make(ColumnAt, NoneOnPurpose, NotMatched)).pipe(
-  S.annotate({ description: "What fills one field: a file column, none on purpose, or none found" }),
+  $I.annotate("FieldColumn", { description: "What fills one field: a file column, none on purpose, or none found" }),
   S.toTaggedUnion("kind")
 )
 export type FieldColumn = typeof FieldColumn.Type
@@ -108,9 +117,11 @@ export declare namespace FieldColumn {
  * @category models
  * @since 0.0.0
  */
-export const FieldColumns = S.Record(Field, FieldColumn).annotate({
-  description: "What fills each of an item's fields"
-})
+export const FieldColumns = S.Record(Field, FieldColumn).pipe(
+  $I.annotate("FieldColumns", {
+    description: "What fills each of an item's fields"
+  })
+)
 export type FieldColumns = typeof FieldColumns.Type
 export declare namespace FieldColumns {
   export type Encoded = { readonly [K in Field.Encoded]: FieldColumn.Encoded }
@@ -127,10 +138,11 @@ export declare namespace FieldColumns {
  */
 export const ColumnsText = S.String.pipe(
   S.decodeTo(S.String, columnsVocabulary),
-  S.decodeTo(S.fromJsonString(FieldColumns))
-).annotate({
-  description: "What fills each of an item's fields, as the one text an import holds"
-})
+  S.decodeTo(S.fromJsonString(FieldColumns)),
+  $I.annotate("ColumnsText", {
+    description: "What fills each of an item's fields, as the one text an import holds"
+  })
+)
 export type ColumnsText = typeof ColumnsText.Type
 export declare namespace ColumnsText {
   export type Encoded = string

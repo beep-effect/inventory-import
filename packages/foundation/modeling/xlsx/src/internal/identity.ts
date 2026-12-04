@@ -1,12 +1,14 @@
 /**
- * The package's identity composer. beep-effect's `@beep/identity/packages` (vendored byte for byte) has no `xlsx`
- * entry, so it is composed here from the same root and yields the same `@beep/xlsx/...` identifiers it would.
- * It moves into `packages.ts` when `@beep/xlsx` is promoted to beep-effect.
+ * The identity composer for `@beep/xlsx`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/xlsx`. */
-export const $XlsxId = $I.compose("xlsx").$XlsxId
+/**
+ * Names the declarations in `@beep/xlsx`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/xlsx")

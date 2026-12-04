@@ -25,6 +25,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
+import { $I } from "../internal/identity.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import type { ImportBatchStoreShape } from "./ImportBatchStore.port.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
@@ -338,7 +339,7 @@ export interface ImportBatchesMemoryShape {
  * @since 0.0.0
  */
 export class ImportBatchesMemory extends Context.Service<ImportBatchesMemory, ImportBatchesMemoryShape>()(
-  "@inventory/catalog-domain/Draft/ImportBatchStore.memory/ImportBatchesMemory"
+  $I.id("ImportBatchesMemory")
 ) {
   /** Nothing written. */
   static readonly layer: Layer.Layer<ImportBatchesMemory> = Layer.effect(

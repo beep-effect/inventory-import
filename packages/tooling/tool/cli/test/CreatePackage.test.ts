@@ -873,7 +873,7 @@ describe("create-package writes", () => {
           ])
         )
         const manifest = packagesPricingWebPackageJson
-        expect(manifest).toContain('"@beep/identity-next": "workspace:*"')
+        expect(manifest).toContain('"@beep/identity": "workspace:*"')
         expect(manifest).toContain('"name": "@inventory/pricing-web"')
         expect(manifest).toContain('"description": "Prices, on screen"')
         expect(manifest).toContain('"modules": [\n      "Prices"\n    ]')
@@ -882,6 +882,8 @@ describe("create-package writes", () => {
         expect(printed(report)).toContain(
           "out:   next  write the Prices module's first screen or component in packages/pricing/web/src/Prices/, beside its data file Prices.data.ts, its tests in packages/pricing/web/test/Prices/, and each further module as a folder of its own listed in beep.modules"
         )
+        expect(packagesPricingWebSrcInternalIdentityTs).toContain('import * as Identity from "@beep/identity/Identity"')
+        expect(packagesPricingWebSrcInternalIdentityTs).toContain(" * @category constants")
         expect(packagesPricingWebSrcInternalIdentityTs).toContain(
           'export const $I = Identity.make("@inventory/pricing-web")'
         )

@@ -487,7 +487,7 @@ export const identityCommand = Command.make(
 ).pipe(
   Command.withDescription("Checks that each declaration takes its name from its package composer"),
   examples([
-    { does: "Checks source declarations in covered packages" },
+    { does: "Checks source declarations in every owned workspace" },
     { words: "--write", does: "Repairs mechanical naming changes" },
     { words: "--write --tests", does: "Converts test calls of the old composer" },
     { words: "--census", does: "Counts names and missing composers across workspaces" }

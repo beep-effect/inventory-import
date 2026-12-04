@@ -8,11 +8,9 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { DecisionFlags, decisionFromFlags, flagsFromDecision } from "./DecisionFlags.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
-
-const $I = $ReviewId.create("ReviewDecision")
 
 /**
  * A decision read from and written to its stored flags: the codec a saved draft uses.
@@ -30,7 +28,7 @@ export const ReviewDecisionFromFlags = DecisionFlags.pipe(
       )
     })
   ),
-  $I.annoteSchema("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" })
+  $I.annotate("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" })
 )
 
 /**

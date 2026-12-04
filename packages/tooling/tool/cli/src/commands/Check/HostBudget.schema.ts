@@ -24,9 +24,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Check/HostBudget.schema")
+import { $I } from "../../internal/identity.ts"
 
 /** A count of at least one. */
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
@@ -39,7 +37,7 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
  */
 export const WidthText = S.String.check(
   S.isPattern(/^[1-9][0-9]*%?$/, { expected: "a count of at least 1, or a percentage such as 50%" })
-).pipe($I.annoteSchema("WidthText", { description: "A width as turbo's --concurrency and VITEST_MAX_WORKERS take it" }))
+).pipe($I.annotate("WidthText", { description: "A width as turbo's --concurrency and VITEST_MAX_WORKERS take it" }))
 
 /** A width as turbo and vitest take it. */
 export type WidthText = typeof WidthText.Type
@@ -59,7 +57,7 @@ export declare namespace WidthText {
 export const WorkerCountText = S.String.check(
   S.isPattern(/^[1-9][0-9]*$/, { expected: "a count of at least 1 (vitest reads no percentage from the variable)" })
 ).pipe(
-  $I.annoteSchema("WorkerCountText", {
+  $I.annotate("WorkerCountText", {
     description: "A worker count as vitest reads VITEST_MAX_WORKERS: no percentage"
   })
 )
@@ -93,7 +91,7 @@ export const Width = S.TaggedUnion({
     count: Count.pipe(S.annotateKey({ description: "This run's part of the width one run alone would use" })),
     runs: Count.pipe(S.annotateKey({ description: "The check runs on the host it is shared between, this one too" }))
   }
-}).pipe($I.annoteSchema("Width", { description: "A width of a check run and where it came from" }))
+}).pipe($I.annotate("Width", { description: "A width of a check run and where it came from" }))
 
 /** A width of a check run and where it came from. */
 export type Width = typeof Width.Type
@@ -172,7 +170,7 @@ export class HostBudgetFile extends S.Opaque<HostBudgetFile, { readonly brand: u
       turbo_concurrency: Count.pipe(S.annotateKey({ description: "How many tasks turbo starts at once" })),
       vitest_max_workers: Count.pipe(S.annotateKey({ description: "How many workers each vitest run starts" }))
     }).pipe(S.annotateKey({ description: "The widths of one check run on this host" }))
-  }).pipe($I.annoteSchema("HostBudgetFile", { description: "The host's budget file, fleet-host-budget/v1" }))
+  }).pipe($I.annotate("HostBudgetFile", { description: "The host's budget file, fleet-host-budget/v1" }))
 ) {}
 
 /** The encoded value of `HostBudgetFile`, written out. */
@@ -212,7 +210,7 @@ export class HostReadings extends S.Opaque<HostReadings, { readonly brand: uniqu
     memoryBytes: S.Finite.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The host's memory in bytes: os.totalmem()" })
     )
-  }).pipe($I.annoteSchema("HostReadings", { description: "What the host says about a check run's widths" }))
+  }).pipe($I.annotate("HostReadings", { description: "What the host says about a check run's widths" }))
 ) {}
 
 /** The encoded value of `HostReadings`, written out. */
@@ -235,7 +233,7 @@ export class CheckWidths extends S.Opaque<CheckWidths, { readonly brand: unique 
   S.Struct({
     turbo: Width.pipe(S.annotateKey({ description: "How many tasks turbo starts at once" })),
     vitest: Width.pipe(S.annotateKey({ description: "How many workers each vitest run starts" }))
-  }).pipe($I.annoteSchema("CheckWidths", { description: "The two widths of one check run" }))
+  }).pipe($I.annotate("CheckWidths", { description: "The two widths of one check run" }))
 ) {}
 
 /** The encoded value of `CheckWidths`, written out. */

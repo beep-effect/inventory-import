@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { DraftStanding } from "./DraftStanding.value.ts"
 
@@ -22,7 +23,11 @@ export class DraftPlace extends S.Opaque<DraftPlace, { readonly brand: unique sy
   S.Struct({
     change: Change.pipe(S.annotateKey({ description: "The last change written whole; 0 as staged" })),
     standing: DraftStanding
-  }).annotate({ description: "The last change of an import written whole, and where the import stood there" })
+  }).pipe(
+    $I.annotate("DraftPlace", {
+      description: "The last change of an import written whole, and where the import stood there"
+    })
+  )
 ) {}
 export declare namespace DraftPlace {
   export interface Encoded {

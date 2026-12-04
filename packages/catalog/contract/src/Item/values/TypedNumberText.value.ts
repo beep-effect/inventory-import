@@ -6,15 +6,19 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * A number as a person typed it into a filter's box, read without the spaces round it: "  12 " filters as 12. A box
  * that is only spaces reads as empty, which leaves that end of a range open.
  *
  * @example S.decodeUnknownOption(TypedNumberText)(" 12.50 ") // O.some("12.50")
  */
-export const TypedNumberText = S.Trim.annotate({
-  description: "A number typed into a filter, without the spaces round it"
-})
+export const TypedNumberText = S.Trim.pipe(
+  $I.annotate("TypedNumberText", {
+    description: "A number typed into a filter, without the spaces round it"
+  })
+)
 /** The decoded value of `TypedNumberText`. */
 export type TypedNumberText = typeof TypedNumberText.Type
 /** The encoded value of `TypedNumberText`, written out. */

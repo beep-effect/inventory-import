@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * An import's id as the model's commands take it: the text of the contract's `ImportId`, under the same brand. The
  * contract checks that an id is a UUID where a request arrives. The prover does not read that check: it tries values
@@ -14,9 +16,10 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const ImportKey = S.String.check(S.isMinLength(1), S.isMaxLength(64))
-  .pipe(S.brand("ImportId"))
-  .annotate({ description: "An import's id, as the model's commands take it" })
+export const ImportKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  S.brand("ImportId"),
+  $I.annotate("ImportKey", { description: "An import's id, as the model's commands take it" })
+)
 export type ImportKey = typeof ImportKey.Type
 export declare namespace ImportKey {
   export type Encoded = string

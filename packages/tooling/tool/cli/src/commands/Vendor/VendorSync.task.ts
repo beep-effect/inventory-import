@@ -1,5 +1,5 @@
 /**
- * Copies the used subset of beep-effect's private kit packages (`@beep/types`, `@beep/identity`, `@beep/schema`,
+ * Copies the used subset of beep-effect's private kit packages (`@beep/types`, `@beep/schema`,
  * `@beep/utils`) into `packages/foundation/`, from one beep-effect commit, and records every file's source hash in
  * the package's `vendor.json`. `vendor check` then fails whenever a vendored file stops matching its source.
  *
@@ -30,9 +30,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
+import { Manifest } from "../../Repo.schema.ts"
 import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -40,6 +39,7 @@ import { out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
 import { readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
@@ -55,8 +55,6 @@ import {
   tests
 } from "./VendorSubset.data.ts"
 
-const $I = $RepoCliId.create("commands/Vendor/VendorSync.rules")
-
 /**
  * What `vendor sync` says: each package it wrote, then the commit it copied from.
  *
@@ -69,9 +67,7 @@ export const VendorSyncFinding = S.TaggedUnion({
     tests: S.Int.pipe(S.annotateKey({ description: "How many tests were copied" }))
   },
   From: { commit: S.String.pipe(S.annotateKey({ description: "The beep-effect commit the files were copied at" })) }
-}).pipe(
-  $I.annoteSchema("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" })
-)
+}).pipe($I.annotate("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" }))
 
 /**
  * The decoded value of `VendorSyncFinding`.
@@ -178,7 +174,7 @@ class UpstreamManifest extends S.Opaque<UpstreamManifest, { readonly brand: uniq
       S.annotateKey({ description: "The exports map; a target that is no string names no file" }),
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
-  }).pipe($I.annoteSchema("UpstreamManifest", { description: "What a vendored package's package.json gives the copy" }))
+  }).pipe($I.annotate("UpstreamManifest", { description: "What a vendored package's package.json gives the copy" }))
 ) {}
 const fromManifestJson = S.decodeEffect(S.fromJsonString(UpstreamManifest))
 
@@ -265,11 +261,17 @@ const vendorClosure = Effect.fnUntraced(function* ({
     chosen = A.append(chosen, next)
     const dir = byName[next.pkg]?.dir ?? ""
     const bytes = yield* show(`${dir}/${next.file}`)
-    for (const specifier of importsOf(decoder.decode(bytes))) {
+    const source = decoder.decode(bytes)
+    const patches = A.filter(sourcePatches, (patch) => patch.pkg === next.pkg && patch.file === next.file)
+    const patched = A.reduce(patches, source, (text, patch) => Str.replace(patch.from, patch.to)(text))
+    const retained = importsOf(patched)
+    for (const specifier of importsOf(source)) {
+      // A relative upstream file is unnecessary when the patched module imports a local replacement.
+      if (Str.startsWith(".")(specifier) && !A.contains(retained, specifier)) continue
       if (Str.startsWith("effect")(specifier)) continue
       const resolved = yield* resolve(next, specifier)
       if (O.isSome(resolved)) queue = A.append(queue, resolved.value)
-      else outside = A.append(outside, specifier)
+      else if (A.contains(retained, specifier)) outside = A.append(outside, specifier)
     }
   }
   const stray = A.findFirst(A.dedupe(outside), (specifier) => !A.contains(allowedOutside, specifier))
@@ -489,6 +491,8 @@ export const vendorSync: {
             byLocale
           )
         )
+        const packagePath = repo.join(target, "package.json")
+        const scripts = (yield* repo.exists(packagePath)) ? (yield* repo.json(Manifest)(packagePath)).scripts : {}
         const packageJson = yield* pretty({
           name: pkg.name,
           version: upstream.version,
@@ -500,6 +504,7 @@ export const vendorSync: {
           beep: upstream.beep,
           exports: exportsMap,
           scripts: {
+            ...scripts,
             "encoded:write": "beep-cli laws encoded --write --package .",
             "examples:write": "beep-cli docs examples --write --package .",
             check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

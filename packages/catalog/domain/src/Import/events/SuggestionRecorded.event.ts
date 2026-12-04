@@ -10,6 +10,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
@@ -31,7 +32,7 @@ export class Event extends Domain.Event(
       absentAsNone({ description: "The agent that asked for the person, left out when the person asked" })
     )
   },
-  { description: "A suggestion was recorded; it writes nothing" }
+  $I.named("SuggestionRecorded", { description: "A suggestion was recorded; it writes nothing" })
 ) {}
 
 /**

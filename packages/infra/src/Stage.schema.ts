@@ -17,9 +17,7 @@ import * as Tuple from "effect/Tuple"
 import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $InfraId } from "./internal/identity.ts"
-
-const $I = $InfraId.create("Stage")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The name of production's stage: `prod`, and no other.
@@ -28,7 +26,7 @@ const $I = $InfraId.create("Stage")
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
 export const ProductionStageName = S.Literal("prod").pipe(
-  $I.annoteSchema("ProductionStageName", { description: "Production's stage name: prod" })
+  $I.annotate("ProductionStageName", { description: "Production's stage name: prod" })
 )
 
 /**
@@ -55,7 +53,7 @@ export declare namespace ProductionStageName {
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
 export const StagingStageName = S.Literal("staging").pipe(
-  $I.annoteSchema("StagingStageName", { description: "Staging's stage name: staging" })
+  $I.annotate("StagingStageName", { description: "Staging's stage name: staging" })
 )
 
 /**
@@ -81,7 +79,7 @@ export declare namespace StagingStageName {
  * @category schemas
  */
 export const PreviewStageName = S.String.check(S.isPattern(/^pr-[1-9][0-9]{0,8}$/)).pipe(
-  $I.annoteSchema("PreviewStageName", { description: "A preview's stage name: pr- and the pull request's number" })
+  $I.annotate("PreviewStageName", { description: "A preview's stage name: pr- and the pull request's number" })
 )
 
 /**
@@ -106,7 +104,7 @@ export declare namespace PreviewStageName {
  * @category schemas
  */
 export const TestStageName = S.String.check(S.isPattern(/^test_[a-z0-9][-_a-z0-9]{0,40}$/)).pipe(
-  $I.annoteSchema("TestStageName", { description: "A test stage's name: test_ and its owner's user name" })
+  $I.annotate("TestStageName", { description: "A test stage's name: test_ and its owner's user name" })
 )
 
 /**
@@ -131,7 +129,7 @@ export declare namespace TestStageName {
  * @category schemas
  */
 export const PersonalStageName = S.String.check(S.isPattern(/^dev_[a-z0-9][-_a-z0-9]{0,40}$/)).pipe(
-  $I.annoteSchema("PersonalStageName", { description: "A personal stage's name: dev_ and the user name" })
+  $I.annotate("PersonalStageName", { description: "A personal stage's name: dev_ and the user name" })
 )
 
 /**
@@ -163,7 +161,7 @@ export const StageName = S.Union([
   PreviewStageName,
   TestStageName,
   PersonalStageName
-]).pipe($I.annoteSchema("StageName", { description: "A stage's name: one of the app's five kinds of stage" }))
+]).pipe($I.annotate("StageName", { description: "A stage's name: one of the app's five kinds of stage" }))
 
 /**
  * Runtime type of {@link StageName}.
@@ -192,7 +190,7 @@ export declare namespace StageName {
  * @category schemas
  */
 export const Hostname = S.String.check(S.isMaxLength(253), S.isPattern(/^([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/)).pipe(
-  $I.annoteSchema("Hostname", { description: "A host name, lower case, without scheme or path" })
+  $I.annotate("Hostname", { description: "A host name, lower case, without scheme or path" })
 )
 
 /**
@@ -217,7 +215,7 @@ export declare namespace Hostname {
  * @category schemas
  */
 export const VariableName = S.String.check(S.isMaxLength(64), S.isPattern(/^[A-Z][A-Z0-9_]*$/)).pipe(
-  $I.annoteSchema("VariableName", { description: "An environment variable's name, upper case" })
+  $I.annotate("VariableName", { description: "An environment variable's name, upper case" })
 )
 
 /**
@@ -244,7 +242,7 @@ export declare namespace VariableName {
  * @category schemas
  */
 export const StageKind = LiteralKit(["Personal", "Test", "Preview", "Staging", "Production"]).pipe(
-  $I.annoteSchema("StageKind", { description: "What a stage is for" })
+  $I.annotate("StageKind", { description: "What a stage is for" })
 )
 
 /**
@@ -270,7 +268,7 @@ export declare namespace StageKind {
  */
 // literal-case: these members name SQL files in the seed directory
 export const Seed = LiteralKit(["organizations", "accounts"]).pipe(
-  $I.annoteSchema("Seed", { description: "A seed file: the two test organizations, or the test accounts" })
+  $I.annotate("Seed", { description: "A seed file: the two test organizations, or the test accounts" })
 )
 
 /**
@@ -298,7 +296,7 @@ export declare namespace Seed {
  * @category schemas
  */
 export const TestPassword = LiteralKit(["None", "Minted", "Given"]).pipe(
-  $I.annoteSchema("TestPassword", { description: "Where a stage's test accounts get their password" })
+  $I.annotate("TestPassword", { description: "Where a stage's test accounts get their password" })
 )
 
 /**
@@ -320,7 +318,7 @@ export declare namespace TestPassword {
 /** The stage answers at the address Cloudflare gives every Worker, on `workers.dev`. */
 export class OnWorkersDev extends S.Opaque<OnWorkersDev, { readonly brand: unique symbol }>()(
   S.Struct({ at: S.tag("WorkersDev") }).pipe(
-    $I.annoteSchema("OnWorkersDev", { description: "The Worker's own workers.dev address" })
+    $I.annotate("OnWorkersDev", { description: "The Worker's own workers.dev address" })
   )
 ) {}
 
@@ -341,7 +339,7 @@ export class OnHostname extends S.Opaque<OnHostname, { readonly brand: unique sy
     at: S.tag("Hostname"),
     hostname: Hostname.pipe(S.annotateKey({ description: "The address people open" })),
     zone: Hostname.pipe(S.annotateKey({ description: "The zone the host name is on" }))
-  }).pipe($I.annoteSchema("OnHostname", { description: "A host name on an existing zone" }))
+  }).pipe($I.annotate("OnHostname", { description: "A host name on an existing zone" }))
 ) {}
 
 /**
@@ -364,7 +362,7 @@ export declare namespace OnHostname {
  */
 export const StageAddress = LiteralKit(["WorkersDev", "Hostname"])
   .mapMembers(() => Tuple.make(OnWorkersDev, OnHostname))
-  .pipe(S.toTaggedUnion("at"), $I.annoteSchema("StageAddress", { description: "Where a stage answers" }))
+  .pipe(S.toTaggedUnion("at"), $I.annotate("StageAddress", { description: "Where a stage answers" }))
 
 /**
  * Runtime type of {@link StageAddress}.
@@ -385,7 +383,7 @@ export declare namespace StageAddress {
 /** The stage has no such value: the app's own default holds (the rules answer; sign-up is closed). */
 export class NotGiven extends S.Opaque<NotGiven, { readonly brand: unique symbol }>()(
   S.Struct({ from: S.tag("Nowhere") }).pipe(
-    $I.annoteSchema("NotGiven", { description: "No value: the app's default holds" })
+    $I.annotate("NotGiven", { description: "No value: the app's default holds" })
   )
 ) {}
 
@@ -408,7 +406,7 @@ class ProductionAddress extends S.Opaque<ProductionAddress, { readonly brand: un
     hostname: S.tag("inventory.beep-effect.com").pipe(S.annotateKey({ description: "The address people open" })),
     // literal-case: the deployed DNS name
     zone: S.tag("beep-effect.com").pipe(S.annotateKey({ description: "The zone the host name is on" }))
-  }).pipe($I.annoteSchema("ProductionAddress", { description: "Production's host name on its zone" }))
+  }).pipe($I.annotate("ProductionAddress", { description: "Production's host name on its zone" }))
 ) {}
 
 type DeployVariable<Name extends string> = S.withConstructorDefault<
@@ -473,7 +471,7 @@ const rehearsalSeeds = rehearsalSeedTuple.pipe(
  */
 export class SendsNothing extends S.Opaque<SendsNothing, { readonly brand: unique symbol }>()(
   S.Struct({ to: S.tag("Nowhere") }).pipe(
-    $I.annoteSchema("SendsNothing", { description: "No destination: the telemetry stays in Cloudflare's dashboard" })
+    $I.annotate("SendsNothing", { description: "No destination: the telemetry stays in Cloudflare's dashboard" })
   )
 ) {}
 
@@ -505,7 +503,7 @@ export class ToCollector extends S.Opaque<ToCollector, { readonly brand: unique 
     authorization: S.tag("TELEMETRY_COLLECTOR_AUTHORIZATION").pipe(
       S.annotateKey({ description: "The variable that holds the collector's authorization header, a secret" })
     )
-  }).pipe($I.annoteSchema("ToCollector", { description: "A collector named by the deploy's environment" }))
+  }).pipe($I.annotate("ToCollector", { description: "A collector named by the deploy's environment" }))
 ) {}
 
 /**
@@ -532,7 +530,7 @@ export const TelemetrySource = LiteralKit(["Nowhere", "Collector"])
   .mapMembers(() => Tuple.make(SendsNothing, ToCollector))
   .pipe(
     S.toTaggedUnion("to"),
-    $I.annoteSchema("TelemetrySource", { description: "Where Cloudflare's telemetry of a stage is sent" })
+    $I.annotate("TelemetrySource", { description: "Where Cloudflare's telemetry of a stage is sent" })
   )
 
 /**
@@ -575,7 +573,7 @@ export const CollectorAddress = S.Trim.pipe(
       encode: (address: string) => address
     })
   ),
-  $I.annoteSchema("CollectorAddress", { description: "An OTLP collector's https address, without a trailing slash" })
+  $I.annotate("CollectorAddress", { description: "An OTLP collector's https address, without a trailing slash" })
 )
 
 /**
@@ -617,7 +615,7 @@ const toTheCollector = ToCollector.pipe(
  * Access compares the address a visitor proves they own with this one.
  */
 const AccessEmail = Email.pipe(
-  $I.annoteSchema("AccessEmail", { description: "One email that may open a preview, lower case" })
+  $I.annotate("AccessEmail", { description: "One email that may open a preview, lower case" })
 )
 const isSignUpMode = S.is(S.String.check(S.isPattern(/^(?:open|closed)$/i)))
 
@@ -632,9 +630,7 @@ export const SignUpSettingText = S.String.check(
       onSome: (index) => `SIGN_UP entry ${index + 1} is not a valid email address. Correct that entry and deploy again.`
     })
   })
-).pipe(
-  $I.annoteSchema("SignUpSettingText", { description: "The sign-up setting as supplied, with every entry validated" })
-)
+).pipe($I.annotate("SignUpSettingText", { description: "The sign-up setting as supplied, with every entry validated" }))
 
 /** Validated setting text. */
 export type SignUpSettingText = typeof SignUpSettingText.Type
@@ -662,7 +658,7 @@ export const AccessEmails = S.String.check(S.isMaxLength(4000)).pipe(
       encode: (emails: A.NonEmptyReadonlyArray<string>) => A.join(emails, ",")
     })
   ),
-  $I.annoteSchema("AccessEmails", { description: "The emails that may open a preview, from a comma-separated list" })
+  $I.annotate("AccessEmails", { description: "The emails that may open a preview, from a comma-separated list" })
 )
 
 /**
@@ -730,7 +726,7 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
     access: openToAnyone,
     telemetry: toTheCollector,
     deployed: S.tag(true)
-  }).pipe($I.annoteSchema("ProductionPlan", { description: "What production gets" }))
+  }).pipe($I.annotate("ProductionPlan", { description: "What production gets" }))
 ) {}
 
 /**
@@ -777,7 +773,7 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
     signUp: fromVariable(signUpVariable, "The emails that may sign up, read from this variable at deploy; unset, none"),
     telemetry: toTheCollector,
     deployed: S.tag(true)
-  }).pipe($I.annoteSchema("StagingPlan", { description: "What staging gets" }))
+  }).pipe($I.annotate("StagingPlan", { description: "What staging gets" }))
 ) {}
 
 /**
@@ -826,7 +822,7 @@ export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique 
     ...rehearsal,
     access: previewAccess,
     deployed: S.tag(true)
-  }).pipe($I.annoteSchema("PreviewPlan", { description: "What a preview gets" }))
+  }).pipe($I.annotate("PreviewPlan", { description: "What a preview gets" }))
 ) {}
 
 /**
@@ -860,7 +856,7 @@ export class TestPlan extends S.Opaque<TestPlan, { readonly brand: unique symbol
     stage: TestStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     deployed: S.tag(true)
-  }).pipe($I.annoteSchema("TestPlan", { description: "What a test stage gets" }))
+  }).pipe($I.annotate("TestPlan", { description: "What a test stage gets" }))
 ) {}
 
 /**
@@ -893,7 +889,7 @@ export class PersonalPlan extends S.Opaque<PersonalPlan, { readonly brand: uniqu
     stage: PersonalStageName.pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     deployed: S.tag(false)
-  }).pipe($I.annoteSchema("PersonalPlan", { description: "What a personal stage gets" }))
+  }).pipe($I.annotate("PersonalPlan", { description: "What a personal stage gets" }))
 ) {}
 
 /**
@@ -923,7 +919,7 @@ export declare namespace PersonalPlan {
  */
 export const StagePlan = StageKind.mapMembers(() =>
   Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, ProductionPlan)
-).pipe(S.toTaggedUnion("kind"), $I.annoteSchema("StagePlan", { description: "What one stage gets" }))
+).pipe(S.toTaggedUnion("kind"), $I.annotate("StagePlan", { description: "What one stage gets" }))
 
 /**
  * Runtime type of {@link StagePlan}.
@@ -959,7 +955,7 @@ export const PlanSource = LiteralKit(["Nowhere", "Environment"])
       variable: VariableName.pipe(S.annotateKey({ description: "The variable the setting is read from" }))
     }
   })
-  .pipe($I.annoteSchema("PlanSource", { description: "Where a stage's plan reads one setting from" }))
+  .pipe($I.annotate("PlanSource", { description: "Where a stage's plan reads one setting from" }))
 
 /**
  * Runtime type of {@link PlanSource}.

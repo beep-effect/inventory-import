@@ -1,6 +1,5 @@
 /**
- * `AppliedHow`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `AppliedHow`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -11,17 +10,15 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Fix } from "../../Region/values/Fix.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { MarkSource } from "./MarkSource.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /**
  * How a value in force came to be there: the person typed or picked it, the person accepted a fix, or a rule put a
  * fix in force by itself.
  */
 export const AppliedHowKind = LiteralKit(["Typed", "Accepted", "Ruled"]).pipe(
-  $I.annoteSchema("AppliedHowKind", {
+  $I.annotate("AppliedHowKind", {
     description: "How a value in force came there: typed by the person, a fix they accepted, or a rule's own fix"
   })
 )
@@ -47,7 +44,7 @@ export const AppliedHow = AppliedHowKind.toTaggedUnion("kind")({
     by: MarkSource.pipe(S.annotateKey({ description: "Who prepared the fix" })),
     fix: S.suspend(() => Fix).pipe(S.annotateKey({ description: "The fix the rule put in force" }))
   }
-}).pipe($I.annoteSchema("AppliedHow", { description: "How a value in force came there" }))
+}).pipe($I.annotate("AppliedHow", { description: "How a value in force came there" }))
 
 /** The decoded value of `AppliedHow`. */
 export type AppliedHow = typeof AppliedHow.Type

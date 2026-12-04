@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { SheetChoiceReason } from "./SheetChoiceReason.value.ts"
 
 /**
@@ -30,12 +31,15 @@ export class SheetChoice extends S.Opaque<SheetChoice, { readonly brand: unique 
   })
     .check(
       S.makeFilter((choice) => choice.position <= choice.sheetCount, {
-        identifier: "SheetChoicePosition",
         title: "Sheet position in the workbook",
         description: "The chosen position is within the workbook's sheet count"
       })
     )
-    .annotate({ description: "Which sheet the table came from and why, so the choice is never silent." })
+    .pipe(
+      $I.annotate("SheetChoice", {
+        description: "Which sheet the table came from and why, so the choice is never silent."
+      })
+    )
 ) {}
 export declare namespace SheetChoice {
   export interface Encoded {

@@ -22,12 +22,9 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
+import { $I } from "../../internal/identity.ts"
 import { RunnerLine } from "./Ci.schema.ts"
-
-const $I = $RepoCliId.create("commands/Ci/Runner.service")
 
 /**
  * What a step hands the runner.
@@ -48,7 +45,7 @@ export interface RunnerShape {
  *
  * @category services
  */
-export class Runner extends Context.Service<Runner, RunnerShape>()($I`Runner`) {}
+export class Runner extends Context.Service<Runner, RunnerShape>()($I.id("Runner")) {}
 
 /** A line as the file holds it. */
 const written: (line: RunnerLine) => string = RunnerLine.match({

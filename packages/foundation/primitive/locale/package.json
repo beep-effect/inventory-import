@@ -40,7 +40,6 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@noble/hashes": "2.4.0",
     "effect": "catalog:",

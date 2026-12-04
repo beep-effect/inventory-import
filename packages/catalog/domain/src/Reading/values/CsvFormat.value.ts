@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { CsvDelimiter, CsvEncodingName } from "@beep/csv/CsvOptions"
 
+import { $I } from "../../internal/identity.ts"
+
 // literal-case: WHATWG encoding names are used by the CSV reader.
 const CatalogCsvEncoding = CsvEncodingName.pick(["utf-8", "windows-1252"])
 
@@ -22,7 +24,7 @@ export class CsvFormat extends S.Opaque<CsvFormat, { readonly brand: unique symb
     encoding: CatalogCsvEncoding.annotateKey({
       description: "windows-1252 only when the bytes are not valid UTF-8; a Note then asks the person to check accents."
     })
-  }).annotate({ description: "How a CSV was read: its separator and its text encoding." })
+  }).pipe($I.annotate("CsvFormat", { description: "How a CSV was read: its separator and its text encoding." }))
 ) {}
 export declare namespace CsvFormat {
   export interface Encoded {

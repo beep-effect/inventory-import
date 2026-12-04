@@ -14,6 +14,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { TakenBack } from "../../Import/values/TakenBack.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { DecisionHistory } from "./DecisionHistory.value.ts"
@@ -33,10 +34,11 @@ import { InputPlace } from "./InputPlace.value.ts"
  * @category models
  * @since 0.0.0
  */
-export const DraftWriteKindName = LiteralKit(["Staged", "Acted", "Reopened", "Removed"]).annotate({
-  identifier: "DraftWriteKindName",
-  description: "Whether a write stages the import, records an act, reopens it or removes it"
-})
+export const DraftWriteKindName = LiteralKit(["Staged", "Acted", "Reopened", "Removed"]).pipe(
+  $I.annotate("DraftWriteKindName", {
+    description: "Whether a write stages the import, records an act, reopens it or removes it"
+  })
+)
 export type DraftWriteKindName = typeof DraftWriteKindName.Type
 export declare namespace DraftWriteKindName {
   export type Encoded = "Staged" | "Acted" | "Reopened" | "Removed"
@@ -53,7 +55,7 @@ export class StagedWrite extends S.Opaque<StagedWrite, { readonly brand: unique 
     kind: S.tag("Staged"),
     start: DraftStart,
     fromUpload: S.Boolean.pipe(S.annotateKey({ description: "Whether staging must consume an unfinished upload" }))
-  }).annotate({ identifier: "StagedWrite", description: "A write that stages the import" })
+  }).pipe($I.annotate("StagedWrite", { description: "A write that stages the import" }))
 ) {}
 export declare namespace StagedWrite {
   export interface Encoded {
@@ -70,10 +72,11 @@ export declare namespace StagedWrite {
  * @since 0.0.0
  */
 export class ActedWrite extends S.Opaque<ActedWrite, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Acted") }).annotate({
-    identifier: "ActedWrite",
-    description: "A write of an ordinary input of the review"
-  })
+  S.Struct({ kind: S.tag("Acted") }).pipe(
+    $I.annotate("ActedWrite", {
+      description: "A write of an ordinary input of the review"
+    })
+  )
 ) {}
 export declare namespace ActedWrite {
   export interface Encoded {
@@ -91,7 +94,7 @@ export class ReopenedWrite extends S.Opaque<ReopenedWrite, { readonly brand: uni
   S.Struct({
     kind: S.tag("Reopened"),
     activity: DraftActivity
-  }).annotate({ identifier: "ReopenedWrite", description: "A write that reopens the import" })
+  }).pipe($I.annotate("ReopenedWrite", { description: "A write that reopens the import" }))
 ) {}
 export declare namespace ReopenedWrite {
   export interface Encoded {
@@ -110,7 +113,7 @@ export class RemovedWrite extends S.Opaque<RemovedWrite, { readonly brand: uniqu
   S.Struct({
     kind: S.tag("Removed"),
     activity: DraftActivity
-  }).annotate({ identifier: "RemovedWrite", description: "A write that removes the import's draft rows" })
+  }).pipe($I.annotate("RemovedWrite", { description: "A write that removes the import's draft rows" }))
 ) {}
 export declare namespace RemovedWrite {
   export interface Encoded {
@@ -127,7 +130,13 @@ export declare namespace RemovedWrite {
  */
 export const DraftWriteKind = DraftWriteKindName.mapMembers(() =>
   Tuple.make(StagedWrite, ActedWrite, ReopenedWrite, RemovedWrite)
-).pipe(S.toTaggedUnion("kind"))
+).pipe(
+  $I.annotate("DraftWriteKind", {
+    description:
+      "Which kind of input a write is, with what that kind alone carries, read with the union's own `match` and `guards`."
+  }),
+  S.toTaggedUnion("kind")
+)
 export type DraftWriteKind = typeof DraftWriteKind.Type
 export declare namespace DraftWriteKind {
   export type Encoded = StagedWrite.Encoded | ActedWrite.Encoded | ReopenedWrite.Encoded | RemovedWrite.Encoded
@@ -170,7 +179,7 @@ export class DraftWrite extends S.Opaque<DraftWrite, { readonly brand: unique sy
       S.annotateKey({ description: "The parts a match took back that the input names, the match's place passed" })
     ),
     at: DraftPlace
-  }).annotate({ description: "What one input of an import's review writes" })
+  }).pipe($I.annotate("DraftWrite", { description: "What one input of an import's review writes" }))
 ) {
   /** The draft's start a staging write carries; none for every other kind. */
   static readonly startOf = (write: DraftWrite): O.Option<DraftStart> =>

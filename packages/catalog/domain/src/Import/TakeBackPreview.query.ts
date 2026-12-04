@@ -32,6 +32,7 @@ import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { ImportBatches } from "../Draft/ImportBatches.projection.ts"
 import { ItemRows } from "../Item/ItemRows.projection.ts"
+import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Import } from "./Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
@@ -65,10 +66,10 @@ export class TakeBackPreview extends Domain.Query(
     middleware: [Session],
     rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
-  {
+  $I.named("TakeBackPreview", {
     description:
       "What taking an import back would do now: the items it removes and puts back, the changed items it keeps, named and counted, and the items earlier take-backs kept"
-  }
+  })
 ) {}
 
 /**

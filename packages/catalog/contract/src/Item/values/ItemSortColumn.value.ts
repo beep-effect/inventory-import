@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The columns the Items table can be sorted by, by the id the table gives each. */
 export const itemSortColumns = [
   "name",
@@ -20,9 +22,11 @@ export const itemSortColumns = [
 ] as const
 /** A column the Items table can be sorted by. */
 // literal-case: table column ids used in the Items URL
-export const ItemSortColumn = LiteralKit(itemSortColumns).annotate({
-  description: "A column the Items table can be sorted by"
-})
+export const ItemSortColumn = LiteralKit(itemSortColumns).pipe(
+  $I.annotate("ItemSortColumn", {
+    description: "A column the Items table can be sorted by"
+  })
+)
 /** The decoded value of `ItemSortColumn`: a column the Items table can be sorted by. */
 export type ItemSortColumn = typeof ItemSortColumn.Type
 /** The encoded value of `ItemSortColumn`, written out. */

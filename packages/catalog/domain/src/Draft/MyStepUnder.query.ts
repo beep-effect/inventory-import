@@ -15,6 +15,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
+import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { accessToDraft } from "./DraftAccess.rules.ts"
@@ -38,7 +39,9 @@ export class MyStepUnder extends Domain.Query(
     middleware: [Session],
     rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
-  { description: "The sealed history to bring to an undo of the member's current row decision" }
+  $I.named("MyStepUnder", {
+    description: "The sealed history to bring to an undo of the member's current row decision"
+  })
 ) {}
 
 /**

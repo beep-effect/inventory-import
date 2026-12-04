@@ -1,12 +1,14 @@
 /**
- * The package's identity composer. beep-effect's `@beep/identity/packages` (vendored byte for byte) has no `csv`
- * entry, so it is composed here from the same root and yields the same `@beep/csv/...` identifiers it would.
- * It moves into `packages.ts` when `@beep/csv` is promoted to beep-effect.
+ * The identity composer for `@beep/csv`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/csv`. */
-export const $CsvId = $I.compose("csv").$CsvId
+/**
+ * Names the declarations in `@beep/csv`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/csv")

@@ -20,6 +20,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { Activity } from "@inventory/kernel/Activity"
 
+import { $I } from "../../internal/identity.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../../values/PlannedRow.value.ts"
 import { ItemsAsRead } from "./ItemsAsRead.value.ts"
@@ -57,7 +58,9 @@ const confirmWriteFields = {
 
 // A confirm's fields as they are written, with no check across them: what a write is decoded from.
 class ConfirmWriteFields extends S.Opaque<ConfirmWriteFields, { readonly brand: unique symbol }>()(
-  S.Struct(confirmWriteFields)
+  S.Struct(confirmWriteFields).pipe(
+    $I.annotate("ConfirmWriteFields", { description: "The rows, counts and item IDs accepted for a confirmed import." })
+  )
 ) {}
 // A write as plain values, not the wire class: what `ConfirmWrite` decodes to, so the handler builds one as it is.
 type WriteShape = S.Struct.Type<typeof ConfirmWriteFields.fields>
@@ -67,7 +70,11 @@ const isWrite: (input: unknown) => input is WriteShape = S.is(ConfirmWriteFields
 // are then counted and one id given to each (a drawn one while they last), so every write generated is one a store
 // can be handed: a plan and ids drawn on their own almost never agree.
 class ConfirmWriteSource extends S.Opaque<ConfirmWriteSource, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Struct.omit(confirmWriteFields, ["itemIds"]), drawnIds: confirmWriteFields.itemIds })
+  S.Struct({ ...Struct.omit(confirmWriteFields, ["itemIds"]), drawnIds: confirmWriteFields.itemIds }).pipe(
+    $I.annotate("ConfirmWriteSource", {
+      description: "The fields used to generate a confirm write with consistent item IDs."
+    })
+  )
 ) {}
 
 // The id a generated write gives its `index`th created row once the drawn ids run out: a version 4 UUID of its own.
@@ -76,25 +83,26 @@ const generatedItemId = (index: number): ItemId =>
 
 // The fields, decoded: a declaration only for what it generates. What it accepts is the fields' own, and the check
 // across them stays on the write below, in its own words.
-const WriteFields = S.declare(isWrite, {
-  identifier: "ConfirmWriteFields",
-  description: "A confirm's fields, decoded",
-  toCodecArbitrary: () =>
-    S.link<WriteShape>()(ConfirmWriteSource, {
-      decode: SchemaGetter.transform((source: ConfirmWriteSource) => {
-        const { drawnIds, ...fields } = source
-        const itemIds = A.map(A.filter(source.plan.rows, PlannedRow.guards.Ready), (_, index) =>
-          O.match(A.get(drawnIds, index), {
-            // Past the drawn ids, the row is given an id of its own.
-            onNone: () => generatedItemId(index),
-            onSome: identity
-          })
-        )
-        return { ...fields, itemIds }
-      }),
-      encode: SchemaGetter.forbiddenEncoding
-    })
-})
+const WriteFields = S.declare(isWrite).pipe(
+  $I.annotate("WriteFields", {
+    description: "A confirm's fields, decoded",
+    toCodecArbitrary: () =>
+      S.link<WriteShape>()(ConfirmWriteSource, {
+        decode: SchemaGetter.transform((source: ConfirmWriteSource) => {
+          const { drawnIds, ...fields } = source
+          const itemIds = A.map(A.filter(source.plan.rows, PlannedRow.guards.Ready), (_, index) =>
+            O.match(A.get(drawnIds, index), {
+              // Past the drawn ids, the row is given an id of its own.
+              onNone: () => generatedItemId(index),
+              onSome: identity
+            })
+          )
+          return { ...fields, itemIds }
+        }),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  })
+)
 
 /**
  * One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch.
@@ -110,7 +118,7 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
         description: "One id for each row the plan creates"
       })
     )
-    .annotate({ identifier: "ConfirmWrite", description: "One confirm of an import, as it is written" })
+    .pipe($I.annotate("ConfirmWrite", { description: "One confirm of an import, as it is written" }))
 ) {}
 export declare namespace ConfirmWrite {
   export interface Encoded {

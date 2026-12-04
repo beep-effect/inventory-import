@@ -207,7 +207,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/eventPropsCode.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/failuresCode.ts": 13,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityChains.ts": 40,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/identityCode.ts": 8,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/identityCode.ts": 7,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityFix.ts": 4,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityModels.ts": 11,
   "packages/tooling/tool/cli/src/commands/Laws/internal/identityPackage.ts": 6,

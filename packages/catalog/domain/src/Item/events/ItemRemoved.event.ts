@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ItemState from "../Item.state.ts"
 
@@ -21,7 +22,7 @@ import * as ItemState from "../Item.state.ts"
 export class Event extends Domain.Event(
   "ItemRemoved",
   { importId: ImportKey.pipe(S.annotateKey({ description: "The import whose create was taken back" })) },
-  { description: "A take-back removed the item its import had created" }
+  $I.named("ItemRemoved", { description: "A take-back removed the item its import had created" })
 ) {}
 
 /**

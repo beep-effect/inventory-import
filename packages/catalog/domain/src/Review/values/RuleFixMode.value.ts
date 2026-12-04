@@ -6,15 +6,18 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * propose: each lossless rule fix waits for the person. apply: each is in force until the person undoes it.
  *
  * @category models
  */
-export const RuleFixMode = LiteralKit(["Propose", "Apply"]).annotate({
-  identifier: "RuleFixMode",
-  description: "Whether the lossless rule fixes are proposed to the person or applied for them"
-})
+export const RuleFixMode = LiteralKit(["Propose", "Apply"]).pipe(
+  $I.annotate("RuleFixMode", {
+    description: "Whether the lossless rule fixes are proposed to the person or applied for them"
+  })
+)
 export type RuleFixMode = typeof RuleFixMode.Type
 export declare namespace RuleFixMode {
   export type Encoded = "Propose" | "Apply"

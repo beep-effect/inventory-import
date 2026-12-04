@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What a model answers with: a value per row it was shown, and a heading per field. No rating: the guard rates.
  *
@@ -33,7 +35,11 @@ export class SuggestAnswer extends S.Opaque<SuggestAnswer, { readonly brand: uni
         heading: S.String.annotateKey({ description: "A heading from unusedHeadings, exactly as written" })
       })
     )
-  }).annotate({ description: "A model's suggestions for an import: names, categories and columns, with no rating" })
+  }).pipe(
+    $I.annotate("SuggestAnswer", {
+      description: "A model's suggestions for an import: names, categories and columns, with no rating"
+    })
+  )
 ) {}
 export declare namespace SuggestAnswer {
   export interface Encoded {

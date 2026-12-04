@@ -8,6 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { ActStanding, InForce } from "../values/ActStanding.value.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
@@ -29,16 +30,46 @@ import { Step } from "../values/Step.value.ts"
  * @since 0.0.0
  */
 export const act = {
-  importId: ImportKey.pipe(S.annotateKey({ description: "The import the act belongs to" })),
-  organizationId: S.String.pipe(S.annotateKey({ description: "The organization of that import" })),
-  change: Change.pipe(S.annotateKey({ description: "The change of its import that recorded it" })),
-  by: S.String.pipe(S.annotateKey({ description: "The member who made it" })),
-  step: Step.pipe(S.annotateKey({ description: "The step it was made in, which names the group" })),
-  patch: Patch.pipe(S.annotateKey({ description: "What it does to each of its rows, as one text" })),
-  rows: Rows.pipe(S.annotateKey({ description: "The rows it names, as one text" })),
-  count: Size.pipe(S.annotateKey({ description: "How many rows it says it covers" })),
-  madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
-  label: Label.pipe(S.annotateKey({ description: "What the act was called on screen" }))
+  importId: ImportKey.pipe(
+    $I.annotate("ImportId", { description: "The import the act belongs to" }),
+    S.annotateKey({ description: "The import the act belongs to" })
+  ),
+  organizationId: S.String.pipe(
+    $I.annotate("OrganizationId", { description: "The organization of that import" }),
+    S.annotateKey({ description: "The organization of that import" })
+  ),
+  change: Change.pipe(
+    $I.annotate("GroupChange", { description: "The change of its import that recorded it" }),
+    S.annotateKey({ description: "The change of its import that recorded it" })
+  ),
+  by: S.String.pipe(
+    $I.annotate("By", { description: "The member who made it" }),
+    S.annotateKey({ description: "The member who made it" })
+  ),
+  step: Step.pipe(
+    $I.annotate("GroupStep", { description: "The step it was made in, which names the group" }),
+    S.annotateKey({ description: "The step it was made in, which names the group" })
+  ),
+  patch: Patch.pipe(
+    $I.annotate("GroupActPatch", { description: "What it does to each of its rows, as one text" }),
+    S.annotateKey({ description: "What it does to each of its rows, as one text" })
+  ),
+  rows: Rows.pipe(
+    $I.annotate("GroupActRows", { description: "The rows it names, as one text" }),
+    S.annotateKey({ description: "The rows it names, as one text" })
+  ),
+  count: Size.pipe(
+    $I.annotate("Count", { description: "How many rows it says it covers" }),
+    S.annotateKey({ description: "How many rows it says it covers" })
+  ),
+  madeOn: S.Int.pipe(
+    $I.annotate("MadeOn", { description: "The import's matching it was made on" }),
+    S.annotateKey({ description: "The import's matching it was made on" })
+  ),
+  label: Label.pipe(
+    $I.annotate("GroupLabel", { description: "What the act was called on screen" }),
+    S.annotateKey({ description: "What the act was called on screen" })
+  )
 }
 
 /**
@@ -48,7 +79,7 @@ export const act = {
 export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Untouched")
-  }).annotate({ description: "A group no act was decided for" })
+  }).pipe($I.annotate("GroupUntouched", { description: "A group no act was decided for" }))
 ) {}
 export declare namespace Untouched {
   export interface Encoded {
@@ -101,7 +132,11 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
     under: Change.pipe(
       S.annotateKey({ description: "The last group in force on the import when this one was decided; 0 for none" })
     )
-  }).annotate({ description: "An act on a group of rows as it was decided, in force or taken back" })
+  }).pipe(
+    $I.annotate("GroupStateDecided", {
+      description: "An act on a group of rows as it was decided, in force or taken back"
+    })
+  )
 ) {}
 export declare namespace Decided {
   export interface Encoded {
@@ -142,7 +177,7 @@ export const inForce = (group: Decided): boolean => ActStanding.guards.InForce(g
  * @since 0.0.0
  */
 export const State = S.Union([Untouched, Decided]).pipe(
-  S.annotate({ description: "What one act on a group of rows holds" }),
+  $I.annotate("GroupState", { description: "What one act on a group of rows holds" }),
   S.toTaggedUnion("status")
 )
 export type State = typeof State.Type

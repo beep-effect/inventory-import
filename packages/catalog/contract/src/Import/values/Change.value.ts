@@ -15,6 +15,7 @@ import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { storedEvidence } from "../ProposalEvidence.catalog.ts"
 import { ChangeSource } from "./ChangeSource.value.ts"
@@ -22,11 +23,12 @@ import { Confidence } from "./Confidence.value.ts"
 import { ProposalEvidence, recordedEvidence } from "./ProposalEvidence.value.ts"
 
 /** The three ways a value that differs from the file came to stand. */
-export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed"]).annotate({
-  identifier: "ChangeHow",
-  description:
-    "appliedByRule: a form-only rule wrote it and nobody undid it. AcceptedProposal: the person accepted a rule's or a model's proposal. Typed: the person typed or chose it"
-})
+export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed"]).pipe(
+  $I.annotate("ChangeHow", {
+    description:
+      "appliedByRule: a form-only rule wrote it and nobody undid it. AcceptedProposal: the person accepted a rule's or a model's proposal. Typed: the person typed or chose it"
+  })
+)
 /** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
 /** `ChangeHow` on the wire. */
@@ -53,10 +55,11 @@ const proposalConfidence = Confidence.pipe(
 )
 
 class AppliedByRule extends S.Opaque<AppliedByRule, { readonly brand: unique symbol }>()(
-  S.Struct({ how: S.tag("AppliedByRule"), ...changed, basis: proposalBasis, confidence: proposalConfidence }).annotate({
-    identifier: "AppliedByRule",
-    description: "A form-only rule wrote the value, and nobody undid it"
-  })
+  S.Struct({ how: S.tag("AppliedByRule"), ...changed, basis: proposalBasis, confidence: proposalConfidence }).pipe(
+    $I.annotate("AppliedByRule", {
+      description: "A form-only rule wrote the value, and nobody undid it"
+    })
+  )
 ) {}
 
 class AcceptedProposal extends S.Opaque<AcceptedProposal, { readonly brand: unique symbol }>()(
@@ -68,14 +71,15 @@ class AcceptedProposal extends S.Opaque<AcceptedProposal, { readonly brand: uniq
     ),
     basis: proposalBasis,
     confidence: proposalConfidence
-  }).annotate({ identifier: "AcceptedProposal", description: "The person accepted a rule's or a model's proposal" })
+  }).pipe($I.annotate("AcceptedProposal", { description: "The person accepted a rule's or a model's proposal" }))
 ) {}
 
 class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>()(
-  S.Struct({ how: S.tag("Typed"), ...changed }).annotate({
-    identifier: "TypedValue",
-    description: "The person typed or chose the value"
-  })
+  S.Struct({ how: S.tag("Typed"), ...changed }).pipe(
+    $I.annotate("TypedValue", {
+      description: "The person typed or chose the value"
+    })
+  )
 ) {}
 
 /**
@@ -83,30 +87,28 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
  * or the person typed it. Only a value that came from a proposal has a basis and a confidence; `changeSource` and
  * `changeDecidedBy` answer who was behind it in each case.
  */
-export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue))
-  .annotate({
-    identifier: "Change",
+export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue)).pipe(
+  $I.annotate("Change", {
     description: "One value that differs from the file, and how it came to stand"
+  }),
+  S.toTaggedUnion("how"),
+  withStatics((Cases) => {
+    type Cases = typeof Cases.Type
+    return {
+      changeSource: (change: Cases): ChangeSource =>
+        Cases.match(change, {
+          AppliedByRule: (): ChangeSource => "Rule",
+          AcceptedProposal: (accepted): ChangeSource => accepted.source,
+          Typed: (): ChangeSource => "Person"
+        }),
+      changeDecidedBy: (change: Cases): "Rule" | "Person" => (Cases.guards.AppliedByRule(change) ? "Rule" : "Person"),
+      changeBasis: (change: Cases): O.Option<ProposalEvidence> =>
+        Cases.guards.Typed(change) ? O.none() : O.some(change.basis),
+      changeConfidence: (change: Cases): O.Option<Confidence> =>
+        Cases.guards.Typed(change) ? O.none() : change.confidence
+    }
   })
-  .pipe(
-    S.toTaggedUnion("how"),
-    withStatics((Cases) => {
-      type Cases = typeof Cases.Type
-      return {
-        changeSource: (change: Cases): ChangeSource =>
-          Cases.match(change, {
-            AppliedByRule: (): ChangeSource => "Rule",
-            AcceptedProposal: (accepted): ChangeSource => accepted.source,
-            Typed: (): ChangeSource => "Person"
-          }),
-        changeDecidedBy: (change: Cases): "Rule" | "Person" => (Cases.guards.AppliedByRule(change) ? "Rule" : "Person"),
-        changeBasis: (change: Cases): O.Option<ProposalEvidence> =>
-          Cases.guards.Typed(change) ? O.none() : O.some(change.basis),
-        changeConfidence: (change: Cases): O.Option<Confidence> =>
-          Cases.guards.Typed(change) ? O.none() : change.confidence
-      }
-    })
-  )
+)
 /** The decoded value of `Change`: one value that differs from the file, and how it came to stand. */
 export type Change = typeof Change.Type
 /** `Change` on the wire. */
@@ -156,7 +158,9 @@ export const ChangeHowWords = S.Literals([
   changeHowWords.AppliedByRule,
   changeHowWords.AcceptedProposal,
   changeHowWords.Typed
-])
+]).pipe(
+  $I.annotate("ChangeHowWords", { description: "The English action labels persisted before PascalCase storage." })
+)
 export type ChangeHowWords = typeof ChangeHowWords.Type
 export declare namespace ChangeHowWords {
   /** The historical wording retained for how a change was made. */
@@ -239,11 +243,20 @@ const persistedBasis = S.Union([ProposalEvidence, legacyBasis]).pipe(
     SchemaTransformation.transform({ decode: (basis) => basis, encode: recordedEvidence })
   )
 )
+/**
+ * A change decoded from its stored JSON representation.
+ *
+ * @category models
+ */
 export const StoredJsonChange = S.Union([
   S.Struct({ ...AppliedByRule.fields, basis: persistedBasis }),
   S.Struct({ ...AcceptedProposal.fields, basis: persistedBasis }),
   TypedValue
-]).pipe(S.toTaggedUnion("how"), S.decodeTo(S.toType(Change)))
+]).pipe(
+  S.toTaggedUnion("how"),
+  S.decodeTo(S.toType(Change)),
+  $I.annotate("StoredJsonChange", { description: "A change decoded from its stored JSON representation." })
+)
 export type StoredJsonChange = typeof StoredJsonChange.Type
 export declare namespace StoredJsonChange {
   export type Encoded =

@@ -9,15 +9,12 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { builtText, readPatches } from "./PatchesRead.task.ts"
-
-const $I = $RepoCliId.create("commands/Patches/PatchesBuild.rules")
 
 /**
  * What `patches build` did: each file it wrote, or that every file already was what its patches say.
@@ -30,7 +27,7 @@ export const PatchesBuildFinding = S.TaggedUnion({
     patches: S.Int.pipe(S.annotateKey({ description: "How many patches it now holds" }))
   },
   Unchanged: { files: S.Int.pipe(S.annotateKey({ description: "How many files were compared" })) }
-}).pipe($I.annoteSchema("PatchesBuildFinding", { description: "A file bun reads, written from its patches" }))
+}).pipe($I.annotate("PatchesBuildFinding", { description: "A file bun reads, written from its patches" }))
 
 /**
  * The decoded value of `PatchesBuildFinding`.

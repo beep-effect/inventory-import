@@ -2,6 +2,5 @@
   "packages/infra/src/OpReferences.rules.ts#@example": 2,
   "packages/infra/src/Stage.schema.ts#@example": 2,
   "packages/infra/src/StagePlan.rules.ts#@example": 14,
-  "packages/infra/src/TurboCache.rules.ts#@example": 3,
-  "packages/infra/src/internal/identity.ts#@beep": 1
+  "packages/infra/src/TurboCache.rules.ts#@example": 3
 }

@@ -9,12 +9,16 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * A change named by its number, or 0 for none.
  *
  * @category models
  */
-export const Change = S.Int.annotate({ description: "A change of an import's review, named by its number; 0 for none" })
+export const Change = S.Int.pipe(
+  $I.annotate("Change", { description: "A change of an import's review, named by its number; 0 for none" })
+)
 export type Change = typeof Change.Type
 export declare namespace Change {
   export type Encoded = number
@@ -48,7 +52,7 @@ export const HeldChange = S.Union([
       encode: SchemaGetter.transformOptional(O.flatten)
     })
   )
-]).annotate({ description: "The change of the decision a row holds, or none: 0 on the wire" })
+]).pipe($I.annotate("HeldChange", { description: "The change of the decision a row holds, or none: 0 on the wire" }))
 export type HeldChange = typeof HeldChange.Type
 export declare namespace HeldChange {
   export type Encoded = number

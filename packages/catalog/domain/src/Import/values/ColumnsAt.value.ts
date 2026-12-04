@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { FieldColumns, columnRead } from "./FieldColumns.value.ts"
 
@@ -32,7 +33,7 @@ export class MatchingColumns extends S.Opaque<MatchingColumns, { readonly brand:
     ),
     change: Change.pipe(S.annotateKey({ description: "The change that recorded the match; 0 for the staging" })),
     columns: FieldColumns.pipe(S.annotateKey({ description: "What filled each field from this matching on" }))
-  }).annotate({ description: "What filled each field from one matching of an import on" })
+  }).pipe($I.annotate("MatchingColumns", { description: "What filled each field from one matching of an import on" }))
 ) {}
 export declare namespace MatchingColumns {
   export interface Encoded {
@@ -50,9 +51,11 @@ export declare namespace MatchingColumns {
  * @category models
  * @since 0.0.0
  */
-export const ColumnsAt = S.Array(MatchingColumns).annotate({
-  description: "What filled each field at every matching of one import, oldest first"
-})
+export const ColumnsAt = S.Array(MatchingColumns).pipe(
+  $I.annotate("ColumnsAt", {
+    description: "What filled each field at every matching of one import, oldest first"
+  })
+)
 export type ColumnsAt = typeof ColumnsAt.Type
 export declare namespace ColumnsAt {
   export type Encoded = ReadonlyArray<MatchingColumns.Encoded>

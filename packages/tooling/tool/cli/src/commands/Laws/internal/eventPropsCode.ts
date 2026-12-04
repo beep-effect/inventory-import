@@ -52,10 +52,10 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { collapsedLine } from "../../../Text.schema.ts"
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
@@ -63,15 +63,13 @@ import type { Node } from "./tryCode.ts"
 import { child, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/eventPropsCode")
-
 /**
  * What a prop named `on<X>` is when the law refuses it: an atom, or another type that is not a function.
  *
  * @category schemas
  */
 export const EventPropKind = LiteralKit(["Atom", "NotFunction"]).pipe(
-  $I.annoteSchema("EventPropKind", { description: "What a prop named on<X> is, when it is not a function" })
+  $I.annotate("EventPropKind", { description: "What a prop named on<X> is, when it is not a function" })
 )
 
 /**
@@ -97,7 +95,7 @@ export class EventPropAt extends S.Opaque<EventPropAt, { readonly brand: unique 
     prop: S.String.pipe(S.annotateKey({ description: "The prop's name, as written" })),
     kind: EventPropKind.pipe(S.annotateKey({ description: "What it is: an atom, or another type" })),
     written: S.String.pipe(S.annotateKey({ description: "Its declared type, as written, on one line" }))
-  }).pipe($I.annoteSchema("EventPropAt", { description: "One prop named on<X> that is not a function" }))
+  }).pipe($I.annotate("EventPropAt", { description: "One prop named on<X> that is not a function" }))
 ) {}
 
 /** The encoded value of `EventPropAt`, written out. */
@@ -134,7 +132,7 @@ const isPropsName = (name: string): boolean => Str.endsWith("Props")(name)
 
 /** What a type is, for the rule: a function, an atom, something else, or a type the law cannot read. */
 const Verdict = LiteralKit(["Function", "Atom", "NotFunction", "Unread"]).pipe(
-  $I.annoteSchema("Verdict", { description: "What a prop's type is: a function, an atom, another type, or unread" })
+  $I.annotate("Verdict", { description: "What a prop's type is: a function, an atom, another type, or unread" })
 )
 
 /** The decoded value of `Verdict`. */

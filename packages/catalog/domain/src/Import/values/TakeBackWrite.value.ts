@@ -11,6 +11,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { Activity } from "@inventory/kernel/Activity"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * One take-back, as it is written: the confirms it reverses and its audit line, in one atomic batch.
  *
@@ -27,7 +29,7 @@ export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: uni
     audit: Activity.pipe(
       S.annotateKey({ description: '"TookBackAnImport": its detail is filled in by the batch from what it counted' })
     )
-  }).annotate({ identifier: "TakeBackWrite", description: "One take-back of an import, as it is written" })
+  }).pipe($I.annotate("TakeBackWrite", { description: "One take-back of an import, as it is written" }))
 ) {}
 export declare namespace TakeBackWrite {
   export interface Encoded {

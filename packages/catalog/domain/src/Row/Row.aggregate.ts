@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../internal/identity.ts"
 import * as RowState from "./Row.state.ts"
 import {
   ARowIsUndecidedOnlyWhenNothingWasUnder,
@@ -57,5 +58,7 @@ export class Row extends Domain.Aggregate(
     events: [RowDecided.Event, StepUndone.Event],
     evolve: { RowDecided: RowDecided.evolve, StepUndone: StepUndone.evolve }
   },
-  { description: "One row of one import's review: its decision, the one under it, and the rest sealed" }
+  $I.named("Row", {
+    description: "One row of one import's review: its decision, the one under it, and the rest sealed"
+  })
 ) {}

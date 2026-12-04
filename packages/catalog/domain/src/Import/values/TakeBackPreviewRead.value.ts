@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import type { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 
+import { $I } from "../../internal/identity.ts"
 import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
 
 /**
@@ -48,10 +49,11 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
     changedReplacedCount: S.Natural.annotateKey({
       description: "Of `changedCount`, the stored items those confirms replaced: the take-back's `keptReplaced`"
     })
-  }).annotate({
-    identifier: "TakeBackPreviewRead",
-    description: "What taking the import back would do now, over every confirm still in force"
-  })
+  }).pipe(
+    $I.annotate("TakeBackPreviewRead", {
+      description: "What taking the import back would do now, over every confirm still in force"
+    })
+  )
 ) {
   /**
    * The preview from what a take-back would do now and the two counts of the changed items, read at one moment.

@@ -28,6 +28,7 @@ import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatches } from "./ImportBatches.projection.ts"
 import { ImportResultStore } from "./ImportResultStore.port.ts"
@@ -52,10 +53,10 @@ export class ImportOutcomes extends Domain.Query(
     middleware: [Session],
     rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
-  {
+  $I.named("ImportOutcomes", {
     description:
       "The rows of one import's file with what its confirm's items came to and why, by row, once they are written"
-  }
+  })
 ) {}
 
 /**

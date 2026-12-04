@@ -28,9 +28,9 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Budget, Stopped } from "./budget.ts"
 import {
   Unread,
@@ -46,8 +46,6 @@ import {
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/tagsCode")
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter }))
@@ -80,11 +78,7 @@ export const HowKind = LiteralKit([
   "Key",
   "ObjectLiteral",
   "IsTagged"
-]).pipe(
-  $RepoCliId
-    .create("commands/Laws/internal/tagsCode")
-    .annoteSchema("HowKind", { description: "How a _tag is told apart or built by hand" })
-)
+]).pipe($I.annotate("HowKind", { description: "How a _tag is told apart or built by hand" }))
 
 /**
  * The decoded value of `HowKind`.
@@ -885,7 +879,7 @@ class ByHand extends S.Opaque<ByHand, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
     how: HowKind.pipe(S.annotateKey({ description: "The syntax used to construct or distinguish a tag" }))
-  }).pipe($I.annoteSchema("ByHand", { description: "One tag told apart or built by hand" }))
+  }).pipe($I.annotate("ByHand", { description: "One tag told apart or built by hand" }))
 ) {}
 
 /** What reading one file gives: the places, or where and why the law stopped; and what it spent, either way. */
@@ -895,7 +889,7 @@ export const TagsRead = S.TaggedUnion({
     ...scanSpent
   },
   Stopped: { ...scanStopped, ...scanSpent }
-}).pipe($I.annoteSchema("TagsRead", { description: "A file’s tag findings and budget evidence" }))
+}).pipe($I.annotate("TagsRead", { description: "A file’s tag findings and budget evidence" }))
 
 /** The decoded value of `TagsRead`. */
 export type TagsRead = typeof TagsRead.Type

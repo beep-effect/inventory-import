@@ -12,13 +12,16 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { Uuid } from "../values/Uuid.value.ts"
 
 /** The number of an import's change, as its model numbers them: 0 before any change. Never negative. */
-export const SeenChange = S.Int.check(S.isGreaterThanOrEqualTo(0)).annotate({
-  description: "The number of the import's last change the screen had received: `ImportView.press.seen`",
-  examples: [3]
-})
+export const SeenChange = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+  $I.annotate("SeenChange", {
+    description: "The number of the import's last change the screen had received: `ImportView.press.seen`",
+    examples: [3]
+  })
+)
 /** The decoded value of `SeenChange`. */
 export type SeenChange = typeof SeenChange.Type
 /** `SeenChange` on the wire. */
@@ -27,10 +30,12 @@ export declare namespace SeenChange {
 }
 
 /** The digest of what every row of a confirm becomes, as the screen had it: `ImportView.press.shown`. */
-export const ShownDigest = S.String.check(S.isMaxLength(200)).annotate({
-  description: "What every row becomes at the confirm, as one digest the server made when it read the import",
-  examples: ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]
-})
+export const ShownDigest = S.String.check(S.isMaxLength(200)).pipe(
+  $I.annotate("ShownDigest", {
+    description: "What every row becomes at the confirm, as one digest the server made when it read the import",
+    examples: ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]
+  })
+)
 /** The decoded value of `ShownDigest`. */
 export type ShownDigest = typeof ShownDigest.Type
 /** `ShownDigest` on the wire. */
@@ -46,10 +51,11 @@ export class PressPicture extends S.Opaque<PressPicture, { readonly brand: uniqu
   S.Struct({
     seen: SeenChange,
     shown: ShownDigest
-  }).annotate({
-    identifier: "PressPicture",
-    description: "The import's last change as its stored rows had it, and what a confirm would do now, as one digest"
-  })
+  }).pipe(
+    $I.annotate("PressPicture", {
+      description: "The import's last change as its stored rows had it, and what a confirm would do now, as one digest"
+    })
+  )
 ) {}
 /** `PressPicture` on the wire. */
 export declare namespace PressPicture {
@@ -78,10 +84,11 @@ const pressId = Uuid.annotateKey({
 
 /** The displayed result revision and the id of one download press. */
 export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand: unique symbol }>()(
-  S.Struct({ commandId: pressId, revision: S.Natural }).annotate({
-    identifier: "DownloadRequest",
-    description: "The result shown when the reader asked for its left-out rows"
-  })
+  S.Struct({ commandId: pressId, revision: S.Natural }).pipe(
+    $I.annotate("DownloadRequest", {
+      description: "The result shown when the reader asked for its left-out rows"
+    })
+  )
 ) {}
 export declare namespace DownloadRequest {
   /** The command ID and import revision sent when a reader requests the CSV. */
@@ -99,10 +106,11 @@ export class TakeBackRequest extends S.Opaque<TakeBackRequest, { readonly brand:
       description: "The import's last change as the Result step had it (`ImportView.press.seen`)",
       messageMissingKey: "Send `seen`: the import's last change as this screen last read it."
     })
-  }).annotate({
-    identifier: "TakeBackRequest",
-    description: "A take-back of everything the import has in force, naming the last change its screen received"
-  })
+  }).pipe(
+    $I.annotate("TakeBackRequest", {
+      description: "A take-back of everything the import has in force, naming the last change its screen received"
+    })
+  )
 ) {}
 /** `TakeBackRequest` on the wire. */
 export declare namespace TakeBackRequest {
@@ -120,10 +128,11 @@ export class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: uni
       description: "The import's last change as the screen had it (`ImportView.press.seen`)",
       messageMissingKey: "Send `seen`: the import's last change as this screen last read it."
     })
-  }).annotate({
-    identifier: "RemoveRequest",
-    description: "The removal of an open import with nothing in force, naming the last change its screen received"
-  })
+  }).pipe(
+    $I.annotate("RemoveRequest", {
+      description: "The removal of an open import with nothing in force, naming the last change its screen received"
+    })
+  )
 ) {}
 /** `RemoveRequest` on the wire. */
 export declare namespace RemoveRequest {

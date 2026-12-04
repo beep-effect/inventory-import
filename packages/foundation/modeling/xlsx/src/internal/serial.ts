@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $XlsxId } from "./identity.ts"
+import { $I } from "./identity.ts"
 
 /** What a serial means on the sheet's calendar, with what rendering needs beside the six calendar fields. */
 class SerialParts extends S.Opaque<SerialParts, { readonly brand: unique symbol }>()(
@@ -26,7 +26,7 @@ class SerialParts extends S.Opaque<SerialParts, { readonly brand: unique symbol 
     second: S.Int.annotateKey({ description: "Whole second within the minute" }),
     fraction: S.Finite.annotateKey({ description: "The fraction of a second, zero below one millionth" }),
     weekday: S.Int.annotateKey({ description: "Excel weekday, from Sunday at 0 through Saturday at 6" })
-  }).pipe($XlsxId.annoteSchema("SerialParts", { description: "Calendar arithmetic result used to render a serial" }))
+  }).pipe($I.annotate("SerialParts", { description: "Calendar arithmetic result used to render a serial" }))
 ) {}
 
 /** Days from 1970-01-01 to a civil date (proleptic Gregorian). */

@@ -15,6 +15,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { EditOutcome } from "./values/EditOutcome.value.ts"
 
 /**
@@ -53,6 +54,4 @@ export interface ItemStoreShape {
  *
  * @category services
  */
-export class ItemStore extends Context.Service<ItemStore, ItemStoreShape>()(
-  "@inventory/catalog-domain/Item/ItemStore.port/ItemStore"
-) {}
+export class ItemStore extends Context.Service<ItemStore, ItemStoreShape>()($I.id("ItemStore")) {}

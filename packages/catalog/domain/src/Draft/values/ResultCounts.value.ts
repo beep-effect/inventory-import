@@ -15,16 +15,19 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Instant } from "@inventory/kernel/Text"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The three answers: no confirm is recorded, its items are being written, or they are written and counted.
  *
  * @category models
  * @since 0.0.0
  */
-export const ResultCountsKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).annotate({
-  identifier: "ResultCountsKind",
-  description: "No confirm is recorded yet, the confirm's items are being written, or they are written and counted"
-})
+export const ResultCountsKind = LiteralKit(["NotConfirmed", "Writing", "Written"]).pipe(
+  $I.annotate("ResultCountsKind", {
+    description: "No confirm is recorded yet, the confirm's items are being written, or they are written and counted"
+  })
+)
 export type ResultCountsKind = typeof ResultCountsKind.Type
 export declare namespace ResultCountsKind {
   export type Encoded = "NotConfirmed" | "Writing" | "Written"
@@ -36,17 +39,19 @@ const importedBy = S.String.check(S.isMinLength(1)).pipe(
 const importedAt = Instant.pipe(S.annotateKey({ description: "When the confirm was recorded" }))
 
 class NotConfirmed extends S.Opaque<NotConfirmed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("NotConfirmed") }).annotate({
-    identifier: "ResultNotConfirmed",
-    description: "No confirm of the import is recorded: there is no result to show"
-  })
+  S.Struct({ kind: S.tag("NotConfirmed") }).pipe(
+    $I.annotate("NotConfirmed", {
+      description: "No confirm of the import is recorded: there is no result to show"
+    })
+  )
 ) {}
 
 class Writing extends S.Opaque<Writing, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).annotate({
-    identifier: "ResultWriting",
-    description: "The confirm is recorded and its items are being written: who and when, and no count until they are"
-  })
+  S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).pipe(
+    $I.annotate("Writing", {
+      description: "The confirm is recorded and its items are being written: who and when, and no count until they are"
+    })
+  )
 ) {}
 
 const count = (description: string) => S.Natural.pipe(S.annotateKey({ description }))
@@ -71,16 +76,16 @@ class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
           written.created + written.updated + written.already + written.notImported + written.takenBack ===
             written.rows && written.fixedRows <= written.fixedCells,
         {
-          identifier: "ResultWrittenAddsUp",
           description: "The five counts add up to the rows, and the values a rule changed fill at least their rows",
           expected: "counts that add up to the rows, and fixed cells at least the fixed rows"
         }
       )
     )
-    .annotate({
-      identifier: "ResultWritten",
-      description: "The confirm's items are written: what each row came to, counted from what is stored"
-    })
+    .pipe(
+      $I.annotate("Written", {
+        description: "The confirm's items are written: what each row came to, counted from what is stored"
+      })
+    )
 ) {}
 
 /**
@@ -90,8 +95,7 @@ class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
  * @since 0.0.0
  */
 export const ResultCounts = ResultCountsKind.mapMembers(() => Tuple.make(NotConfirmed, Writing, Written)).pipe(
-  S.annotate({
-    identifier: "ResultCounts",
+  $I.annotate("ResultCounts", {
     description: "The Result step's numbers: none before a confirm, none while its items are written, then the counts"
   }),
   S.toTaggedUnion("kind")

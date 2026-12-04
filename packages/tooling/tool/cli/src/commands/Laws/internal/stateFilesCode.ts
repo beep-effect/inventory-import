@@ -26,14 +26,11 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../../internal/identity.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nodes } from "./tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/internal/stateFilesCode")
 
 /**
  * The names a web state file exports at least, in the order the decision gives them: one machine.
@@ -58,7 +55,7 @@ export const ModuleRead = S.TaggedUnion({
     names: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "The names re-exported from it, as exported" }))
   },
   Spread: {}
-}).pipe($I.annoteSchema("ModuleRead", { description: "How one import or re-export reads a module" }))
+}).pipe($I.annotate("ModuleRead", { description: "How one import or re-export reads a module" }))
 
 /**
  * The decoded value of `ModuleRead`.
@@ -111,7 +108,7 @@ export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: uniqu
     line: S.Int.pipe(S.annotateKey({ description: "The statement's line, from one" })),
     typeOnly: S.Boolean.pipe(S.annotateKey({ description: "Whether it is `import type` or `export type`" })),
     read: ModuleRead.pipe(S.annotateKey({ description: "How it reads the module" }))
-  }).pipe($I.annoteSchema("ModuleImport", { description: "One module a file reads, and how" }))
+  }).pipe($I.annotate("ModuleImport", { description: "One module a file reads, and how" }))
 ) {}
 
 /** The encoded value of `ModuleImport`, written out. */

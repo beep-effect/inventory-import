@@ -6,22 +6,20 @@
 
 import * as S from "effect/Schema"
 
-import { $OntologyId } from "./identity.ts"
-
-const $I = $OntologyId.create("ReasonMachine")
+import { $I } from "./identity.ts"
 
 class Exited extends S.Opaque<Exited, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Exited", {
     code: S.Int.pipe(S.annotateKey({ description: "The subprocess exit code" })),
     stdout: S.String.pipe(S.annotateKey({ description: "The contents of standard output" })),
     stderr: S.String.pipe(S.annotateKey({ description: "The contents of standard error" }))
-  }).pipe($I.annoteSchema("Exited", { description: "A subprocess that returned an exit code" }))
+  }).pipe($I.annotate("Exited", { description: "A subprocess that returned an exit code" }))
 ) {}
 
 class Stopped extends S.Opaque<Stopped, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Stopped", {
     reason: S.String.pipe(S.annotateKey({ description: "Why the subprocess could not finish" }))
-  }).pipe($I.annoteSchema("Stopped", { description: "A subprocess that did not reach an exit code" }))
+  }).pipe($I.annotate("Stopped", { description: "A subprocess that did not reach an exit code" }))
 ) {}
 
 /** The two outcomes the machine reads from a subprocess. */
@@ -30,7 +28,7 @@ export const ProcessResult = S.Union([
   Stopped.annotateKey({ description: "A timeout or another stop without an exit code" }).pipe(S.Opaque<Stopped>())
 ]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annoteSchema("ProcessResult", { description: "The subprocess output or the reason it stopped" })
+  $I.annotate("ProcessResult", { description: "The subprocess output or the reason it stopped" })
 )
 
 /** Runtime type of {@link ProcessResult}. */

@@ -10,9 +10,7 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Lint/LintFix.schema")
+import { $I } from "../../internal/identity.ts"
 
 /** One tool run over a batch of files, from the repository's root. */
 export class LintFixStep extends S.Opaque<LintFixStep, { readonly brand: unique symbol }>()(
@@ -20,7 +18,7 @@ export class LintFixStep extends S.Opaque<LintFixStep, { readonly brand: unique 
     label: S.NonEmptyString.pipe(S.annotateKey({ description: "What the step fixes, printed before it runs" })),
     tool: S.NonEmptyString.pipe(S.annotateKey({ description: "The executable under node_modules/.bin" })),
     args: S.Array(S.String).pipe(S.annotateKey({ description: "Its flags, then the files it is given" }))
-  }).pipe($I.annoteSchema("LintFixStep", { description: "One fixer run over a batch of files" }))
+  }).pipe($I.annotate("LintFixStep", { description: "One fixer run over a batch of files" }))
 ) {}
 /** `LintFixStep` on the wire. */
 export declare namespace LintFixStep {
@@ -36,7 +34,7 @@ export class LintFixInput extends S.Opaque<LintFixInput, { readonly brand: uniqu
   S.Struct({
     files: S.Array(S.String).pipe(S.annotateKey({ description: "Paths from the repository's root" })),
     full: S.Boolean.pipe(S.annotateKey({ description: "Every file git knows, not only the changed ones" }))
-  }).pipe($I.annoteSchema("LintFixInput", { description: "The files lint:fix is given" }))
+  }).pipe($I.annotate("LintFixInput", { description: "The files lint:fix is given" }))
 ) {}
 /** `LintFixInput` on the wire. */
 export declare namespace LintFixInput {
@@ -51,7 +49,7 @@ export class LintFixPlan extends S.Opaque<LintFixPlan, { readonly brand: unique 
   S.Struct({
     steps: S.Array(LintFixStep).pipe(S.annotateKey({ description: "Every fixer run, in order" })),
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before the steps" }))
-  }).pipe($I.annoteSchema("LintFixPlan", { description: "What lint:fix runs and over which files" }))
+  }).pipe($I.annotate("LintFixPlan", { description: "What lint:fix runs and over which files" }))
 ) {}
 /** `LintFixPlan` on the wire. */
 export declare namespace LintFixPlan {

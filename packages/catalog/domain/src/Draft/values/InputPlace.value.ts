@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Where an event is in its stream: the stream and the event's number in it. A write is made once for each.
  *
@@ -21,7 +23,9 @@ export class InputPlace extends S.Opaque<InputPlace, { readonly brand: unique sy
     seq: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The event's number in that stream, from 1" })
     )
-  }).annotate({ description: "Where an event is in its stream: what makes each write happen once" })
+  }).pipe(
+    $I.annotate("InputPlace", { description: "Where an event is in its stream: what makes each write happen once" })
+  )
 ) {}
 export declare namespace InputPlace {
   export interface Encoded {

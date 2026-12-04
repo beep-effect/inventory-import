@@ -11,9 +11,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { lineCharacterAt } from "@beep/utils/Text"
 
-import { $CsvId } from "./internal/identity.ts"
-
-const $I = $CsvId.create("CsvPosition")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The longest string a JavaScript engine holds (V8: 2^29 - 24 units); it bounds every text position, so generated
@@ -38,7 +36,7 @@ export const MAX_TEXT_UNITS = 536_870_888
  * @category schemas
  */
 export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_UNITS })).pipe(
-  $I.annoteSchema("CsvIndex", {
+  $I.annotate("CsvIndex", {
     description: "A 0-based position or count in decoded text, within the length a JavaScript string can have"
   })
 )
@@ -61,7 +59,7 @@ export declare namespace CsvIndex {
  * @category schemas
  */
 export const CsvByteOffset = S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })).pipe(
-  $I.annoteSchema("CsvByteOffset", { description: "A 0-based offset into the input bytes" })
+  $I.annotate("CsvByteOffset", { description: "A 0-based offset into the input bytes" })
 )
 
 /**
@@ -97,7 +95,7 @@ export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique 
     length: CsvIndex.pipe(S.annotateKey({ description: "UTF-16 units the span covers" })),
     line: CsvIndex.pipe(S.annotateKey({ description: "0-based physical line of the first unit" })),
     character: CsvIndex.pipe(S.annotateKey({ description: "0-based unit of the first unit within its line" }))
-  }).pipe($I.annoteSchema("CsvTextSpan", { description: "Where something is in the decoded text" }))
+  }).pipe($I.annotate("CsvTextSpan", { description: "Where something is in the decoded text" }))
 ) {
   /** The span at `offset`, its line and character counted from `text` (`\n`, `\r` and `\r\n` each break a line). */
   static readonly locate: {
@@ -130,7 +128,7 @@ export declare namespace CsvTextSpan {
  * @category schemas
  */
 export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
-  $I.annoteSchema("CsvRecordEnd", { description: "How a record ended in the source" })
+  $I.annotate("CsvRecordEnd", { description: "How a record ended in the source" })
 )
 
 /**

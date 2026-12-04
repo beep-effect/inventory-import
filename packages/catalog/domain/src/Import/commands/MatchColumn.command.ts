@@ -14,6 +14,7 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
 import { ConfirmedSince, ImportNotFound, MatchedSince, NotOpen, NotPermitted, openImport } from "../Import.rejection.ts"
@@ -39,7 +40,7 @@ export class Command extends Domain.Command(
     events: [ColumnMatched.Event],
     rejects: [NotPermitted, ImportNotFound, NotOpen, ConfirmedSince, MatchedSince]
   },
-  { description: "Match a column to a field, naming the last match the sender saw" }
+  $I.named("MatchColumn", { description: "Match a column to a field, naming the last match the sender saw" })
 ) {}
 
 /**

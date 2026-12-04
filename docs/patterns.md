@@ -376,7 +376,6 @@ and `Schema.annotateKey({ description })` on a field: write them for the person 
 the 400 for a missing field and does not reach the page. A description on the decoded side of a schema that
 transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded($I.named("Name", { description }))`.
 
-A package not yet swept still uses the old composer.
 
 - **Every endpoint** has an `OpenApi.Summary` and an `OpenApi.Description`: what it does, what is safe to send
   again, what answers 200 with a problem as data, and the role a write needs ("Needs the editor role"). Every group

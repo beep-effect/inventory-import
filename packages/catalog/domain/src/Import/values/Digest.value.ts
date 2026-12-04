@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What every row becomes at a confirm, as one digest: the screen's of what it draws, and the plan's of what it will
  * write. The import compares the two and never reads inside them. It is a hash, never the rows themselves, so it is
@@ -13,9 +15,11 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const Digest = S.String.check(S.isMaxLength(200)).annotate({
-  description: "What every row becomes at a confirm, as one digest"
-})
+export const Digest = S.String.check(S.isMaxLength(200)).pipe(
+  $I.annotate("Digest", {
+    description: "What every row becomes at a confirm, as one digest"
+  })
+)
 export type Digest = typeof Digest.Type
 export declare namespace Digest {
   export type Encoded = string

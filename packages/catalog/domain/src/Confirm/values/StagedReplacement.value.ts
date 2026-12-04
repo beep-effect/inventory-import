@@ -14,6 +14,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { Version } from "../../Item/ItemText.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
 
 /**
@@ -37,7 +38,11 @@ export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly br
       S.decodeTo(Version.pipe(S.toType, S.Option), SchemaTransformation.optionFromNullOr()),
       S.withDecodingDefaultTypeKey(Effect.succeedNone)
     )
-  }).annotate({ description: "A replacement in the staged plan, with the item's version when it was staged" })
+  }).pipe(
+    $I.annotate("StagedReplacement", {
+      description: "A replacement in the staged plan, with the item's version when it was staged"
+    })
+  )
 ) {}
 
 export declare namespace StagedReplacement {

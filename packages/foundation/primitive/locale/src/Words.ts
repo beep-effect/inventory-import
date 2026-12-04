@@ -26,9 +26,7 @@ import type { Translated } from "./LocaleTag.schema.ts"
 import { LocaleTag, intlLocaleOf } from "./LocaleTag.schema.ts"
 import { pseudo } from "./Pseudo.rules.ts"
 import { ReaderLocale } from "./ReaderLocale.ts"
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("Words")
+import { $I } from "./internal/identity.ts"
 
 /** A book as `say` reads it, whatever its cases: a parameter's words take any value its case holds. */
 type SayingBook = {
@@ -154,7 +152,7 @@ export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
  *
  * @category services
  */
-export class Words extends Context.Service<Words, WordsShape>()($I`Words`) {
+export class Words extends Context.Service<Words, WordsShape>()($I.id("Words")) {
   /** The words of the reader's locale. */
   static readonly layer: Layer.Layer<Words, never, ReaderLocale> = Layer.effect(
     Words,

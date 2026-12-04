@@ -12,14 +12,16 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
+import { $I } from "../internal/identity.ts"
 import { RowNumber } from "./RowNumber.value.ts"
 
 /** The part of a row that holds several items: from 1, and no higher than a row id can carry. */
-export const RowPart = S.Int.check(S.isBetween({ minimum: 1, maximum: 9999 })).annotate({
-  identifier: "RowPart",
-  description: "Which item of a row that holds several: from 1",
-  examples: [2]
-})
+export const RowPart = S.Int.check(S.isBetween({ minimum: 1, maximum: 9999 })).pipe(
+  $I.annotate("RowPart", {
+    description: "Which item of a row that holds several: from 1",
+    examples: [2]
+  })
+)
 /** The decoded value of `RowPart`. */
 export type RowPart = typeof RowPart.Type
 /** The encoded value of `RowPart`, written out. */
@@ -44,10 +46,11 @@ const partText = S.String.check(S.isPattern(/^[1-9][0-9]{0,3}$/)).pipe(
 export const RowIdParts = S.Union([
   S.TemplateLiteralParser(["row-", rowNumberText]),
   S.TemplateLiteralParser(["row-", rowNumberText, ".", partText])
-]).annotate({
-  identifier: "RowIdParts",
-  description: "A row id read into its row's number and, for one item of several, its part"
-})
+]).pipe(
+  $I.annotate("RowIdParts", {
+    description: "A row id read into its row's number and, for one item of several, its part"
+  })
+)
 /** The decoded value of `RowIdParts`. */
 export type RowIdParts = typeof RowIdParts.Type
 /** `RowIdParts` on the wire: the row id's text. */
@@ -60,10 +63,11 @@ export class RowPosition extends S.Opaque<RowPosition, { readonly brand: unique 
   S.Struct({
     rowNumber: RowNumber,
     part: S.Option(RowPart).pipe(S.annotateKey({ description: "Which item of the row; none for a row of one item" }))
-  }).annotate({
-    identifier: "RowPosition",
-    description: "Where an item is in the file: its row's number, and its part when the row holds several"
-  })
+  }).pipe(
+    $I.annotate("RowPosition", {
+      description: "Where an item is in the file: its row's number, and its part when the row holds several"
+    })
+  )
 ) {}
 /** `RowPosition` in memory: the same fields. */
 export declare namespace RowPosition {
@@ -89,11 +93,11 @@ export const RowPositionFromRowId = RowIdParts.pipe(
         onSome: (item): RowIdParts => Tuple.make("row-", rowNumber, ".", item)
       })
     )
+  }),
+  $I.annotate("RowPositionFromRowId", {
+    description: "A row id's text read as where its item is in the file"
   })
-).annotate({
-  identifier: "RowPositionFromRowId",
-  description: "A row id's text read as where its item is in the file"
-})
+)
 /** The decoded value of `RowPositionFromRowId`. */
 export type RowPositionFromRowId = typeof RowPositionFromRowId.Type
 /** `RowPositionFromRowId` on the wire: the row id's text. */

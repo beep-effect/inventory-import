@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow.
  *
@@ -20,7 +22,7 @@ export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>(
     headJson: S.String,
     rowCount: S.Int,
     chunkCount: S.Int
-  }).annotate({ description: "An unfinished upload, without its pieces" })
+  }).pipe($I.annotate("Upload", { description: "An unfinished upload, without its pieces" }))
 ) {}
 export declare namespace Upload {
   export interface Encoded {

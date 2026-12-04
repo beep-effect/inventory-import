@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * One row's saved decision as a store reads it back: the decision, who made it (name and member id), the revision it
  * was saved at, and who last saved the row and on which revision. A row stored before who last saved it was kept has
@@ -29,7 +31,7 @@ export class SavedDecisionRow extends S.Opaque<SavedDecisionRow, { readonly bran
     savedAt: S.Finite,
     lastSavedBy: S.Option(S.String),
     lastSavedOn: S.Finite
-  }).annotate({ identifier: "SavedDecisionRow", description: "One row's saved decision, as a store reads it back" })
+  }).pipe($I.annotate("SavedDecisionRow", { description: "One row's saved decision, as a store reads it back" }))
 ) {}
 export declare namespace SavedDecisionRow {
   export interface Encoded {
@@ -74,7 +76,7 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
       S.withDecodingDefaultKey(Effect.succeed(0)),
       S.withConstructorDefault(Effect.succeed(0))
     )
-  }).annotate({ description: "The saved draft, its authors and save revisions." })
+  }).pipe($I.annotate("StoredDecisions", { description: "The saved draft, its authors and save revisions." }))
 ) {
   /**
    * The saved draft from its rows as a store reads them, and the count of saves when the import is stored.

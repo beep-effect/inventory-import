@@ -20,6 +20,7 @@ import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/S
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type * as ImportStaged from "../Import/events/ImportStaged.event.ts"
+import { $I } from "../internal/identity.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
@@ -106,6 +107,4 @@ export interface DraftStoreShape {
  * @category services
  * @since 0.0.0
  */
-export class DraftStore extends Context.Service<DraftStore, DraftStoreShape>()(
-  "@inventory/catalog-domain/Draft/DraftStore.port/DraftStore"
-) {}
+export class DraftStore extends Context.Service<DraftStore, DraftStoreShape>()($I.id("DraftStore")) {}

@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 
 import { Digest } from "../../Import/values/Digest.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { StagedReplacement } from "./StagedReplacement.value.ts"
@@ -27,9 +28,12 @@ export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly br
     digest: Digest,
     plan: ConfirmPlan,
     replacements: S.Array(StagedReplacement)
-  }).annotate({
-    description: "The press and its plan as first staged, with the stored revisions and item versions it would replace"
-  })
+  }).pipe(
+    $I.annotate("StagedConfirmPlan", {
+      description:
+        "The press and its plan as first staged, with the stored revisions and item versions it would replace"
+    })
+  )
 ) {}
 
 export declare namespace StagedConfirmPlan {

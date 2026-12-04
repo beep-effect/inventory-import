@@ -1,10 +1,14 @@
 /**
- * The access screens' identity composer: identifiers read `@beep/inventory/access/web/...`.
+ * The identity composer for `@inventory/access-web`.
  *
  * @packageDocumentation
  */
 
-import * as Id from "@beep/identity/Id"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@inventory/access-web`. */
-export const $AccessWebId = Id.make("inventory").$InventoryId.compose("access").$AccessId.compose("web").$WebId
+/**
+ * Names the declarations in `@inventory/access-web`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@inventory/access-web")

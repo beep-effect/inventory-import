@@ -96,7 +96,6 @@ Use `$I.id("Name")` for the identifier and keep the error's short tag. Give a pl
 `$I.annotate("Name", { description })` in its pipe. A block's record and a wire-side annotation
 take `$I.named("Name", { description })`.
 
-A package not yet swept still uses the old composer.
 
 ### Terse behavior & tests
 

@@ -32,7 +32,7 @@ import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
@@ -55,6 +55,10 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { memoryOnTestClock } from "./memory.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
+
+it("keeps the catalog request context key", () => {
+  expect(CurrentActor.key).toBe("@inventory/catalog-domain/Actor/CurrentActor")
+})
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")

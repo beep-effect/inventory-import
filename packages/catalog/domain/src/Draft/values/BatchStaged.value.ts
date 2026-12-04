@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
@@ -26,7 +27,9 @@ export class BatchStaged extends S.Opaque<BatchStaged, { readonly brand: unique 
     importId: ImportKey.pipe(S.annotateKey({ description: "The import staged" })),
     organizationId,
     fileName: S.String.pipe(S.annotateKey({ description: "The staged file's name, for the lines" }))
-  }).annotate({ description: "An import staged: its organization and file name, kept for its lines" })
+  }).pipe(
+    $I.annotate("BatchStaged", { description: "An import staged: its organization and file name, kept for its lines" })
+  )
 ) {}
 export declare namespace BatchStaged {
   export interface Encoded {

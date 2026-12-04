@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../internal/identity.ts"
 import * as GroupState from "./Group.state.ts"
 import {
   ADecidedGroupStaysDecided,
@@ -64,5 +65,7 @@ export class Group extends Domain.Aggregate(
     events: [GroupDecided.Event, GroupUndone.Event],
     evolve: { GroupDecided: GroupDecided.evolve, GroupUndone: GroupUndone.evolve }
   },
-  { description: "One act on a group of rows: its rows, what it does to each, whose it is, and when it was taken back" }
+  $I.named("Group", {
+    description: "One act on a group of rows: its rows, what it does to each, whose it is, and when it was taken back"
+  })
 ) {}

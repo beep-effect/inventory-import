@@ -50,9 +50,8 @@ import {
 } from "./CaptureLedger.schema.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { toEnrollment } from "./LocalEnrollment.schema.ts"
-import { $AgentRecordId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
-const $I = $AgentRecordId.create("Capture")
 const $Natural = S.Natural
 
 /**
@@ -70,7 +69,7 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     segments: $Natural.pipe(S.annotateKey({ description: "Segments written" })),
     size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Bytes written in segments" })),
     unjudged: $Natural.pipe(S.annotateKey({ description: "Sessions left out: their repository could not be told" }))
-  }).pipe($I.annoteSchema("CaptureSummary", { description: "What a capture run did" }))
+  }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
 ) {}
 
 /** `CaptureSummary` on the wire. */

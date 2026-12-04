@@ -85,7 +85,7 @@ const pathsSource = `// Read by internal/ledger.ts, beside it.
 export const a = 1
 `
 
-const pathsClean = `// Imported from effect/Array and @beep/identity/packages.
+const pathsClean = `// Imported from effect/Array and @beep/identity/Identity.
 // See https://github.com/Effect-TS/effect/blob/main/packages/effect/src/Schema.ts for its source.
 // The package's key ./internal/* closes its folder.
 // Read or write, and/or both.

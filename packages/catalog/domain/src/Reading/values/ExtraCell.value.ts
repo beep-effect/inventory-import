@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Cell } from "./Cell.value.ts"
 
 /**
@@ -19,9 +20,11 @@ export class ExtraCell extends S.Opaque<ExtraCell, { readonly brand: unique symb
       description: "The spreadsheet's column letter of the cell (H), past the last named column."
     }),
     cell: Cell
-  }).annotate({
-    description: "A non-empty cell to the right of the named columns, kept so nothing in the file is lost."
-  })
+  }).pipe(
+    $I.annotate("ExtraCell", {
+      description: "A non-empty cell to the right of the named columns, kept so nothing in the file is lost."
+    })
+  )
 ) {}
 export declare namespace ExtraCell {
   export interface Encoded {

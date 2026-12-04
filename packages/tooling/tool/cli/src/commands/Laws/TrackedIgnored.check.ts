@@ -18,15 +18,12 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/TrackedIgnored.check")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * What `laws tracked-ignored` finds: nothing, or a refusal and each file tracked that `.gitignore` names.
@@ -38,7 +35,7 @@ export const TrackedIgnoredFinding = S.TaggedUnion({
   Refused: {},
   At: { file: S.String.pipe(S.annotateKey({ description: "The tracked file, from the repository's root" })) }
 }).pipe(
-  $I.annoteSchema("TrackedIgnoredFinding", {
+  $I.annotate("TrackedIgnoredFinding", {
     description: "No tracked file that .gitignore names, or a refusal and each such file"
   })
 )

@@ -25,6 +25,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Import } from "../Import/Import.aggregate.ts"
 import { Row } from "../Row/Row.aggregate.ts"
+import { $I } from "../internal/identity.ts"
 import {
   ADecisionIsMadeOnAScreenThatHasTheRowsLastUndo,
   ADecisionIsReplacedOnlyByAnActThatSawIt,
@@ -100,5 +101,5 @@ export class Deciding extends Domain.Decision(
       AViewerChangesNoRow
     }
   },
-  { description: "One act of the review, recorded on the import and on the row, or on neither" }
+  $I.named("Deciding", { description: "One act of the review, recorded on the import and on the row, or on neither" })
 ) {}

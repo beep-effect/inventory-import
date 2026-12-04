@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { $I } from "../internal/identity.ts"
 import { SealedHistoryText } from "../values/Below.value.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
@@ -42,7 +43,7 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
   S.Struct({
     status: S.tag("Untouched"),
     undone: Undone
-  }).annotate({ description: "A row no act has reached" })
+  }).pipe($I.annotate("Untouched", { description: "A row no act has reached" }))
 ) {}
 export declare namespace Untouched {
   export interface Encoded {
@@ -60,7 +61,7 @@ export class Undecided extends S.Opaque<Undecided, { readonly brand: unique symb
     status: S.tag("Undecided"),
     ...reached,
     undone: Undone
-  }).annotate({ description: "A row whose only decision was taken back" })
+  }).pipe($I.annotate("Undecided", { description: "A row whose only decision was taken back" }))
 ) {}
 export declare namespace Undecided {
   export interface Encoded {
@@ -101,7 +102,7 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
       })),
       encode: SchemaGetter.transform((row) => ({ ...row, belowSize: O.some(row.belowSize) }))
     }),
-    S.annotate({ description: "A row that holds a decision" })
+    $I.annotate("RowStateDecided", { description: "A row that holds a decision" })
   )
 ) {}
 export declare namespace Decided {
@@ -133,7 +134,7 @@ export declare namespace Decided {
  * @since 0.0.0
  */
 export const State = S.Union([Untouched, Undecided, Decided]).pipe(
-  S.annotate({ description: "What one row of an import's review holds" }),
+  $I.annotate("State", { description: "What one row of an import's review holds" }),
   S.toTaggedUnion("status")
 )
 export type State = typeof State.Type

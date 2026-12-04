@@ -55,6 +55,7 @@ import { StoredDifference } from "../Review/Review.rules.ts"
 import { carryDecisions, readsAsItem, review, ruleFixes } from "../Review/Review.rules.ts"
 import { applyPatch } from "../Review/ReviewFold.rules.ts"
 import { Patch as GroupPatch } from "../Review/values/Patch.value.ts"
+import { $I } from "../internal/identity.ts"
 import { ImportEvent } from "./events/ImportEvent.union.ts"
 import type { ColumnsAt } from "./values/ColumnsAt.value.ts"
 import { MatchingColumns } from "./values/ColumnsAt.value.ts"
@@ -257,10 +258,11 @@ export class ComparisonQuestion extends S.Opaque<ComparisonQuestion, { readonly 
     decided: S.Finite,
     then: RowDecision,
     now: RowDecision
-  }).annotate({
-    identifier: "ComparisonQuestion",
-    description: "One question about a row comparison across a re-match."
-  })
+  }).pipe(
+    $I.annotate("ComparisonQuestion", {
+      description: "One question about a row comparison across a re-match."
+    })
+  )
 ) {}
 export declare namespace ComparisonQuestion {
   export interface Encoded {
@@ -281,10 +283,11 @@ export class ComparisonChanged extends S.Opaque<ComparisonChanged, { readonly br
   S.Struct({
     rowId: S.String,
     field: Field
-  }).annotate({
-    identifier: "ComparisonChanged",
-    description: "A row whose comparison changed and the field that names it."
-  })
+  }).pipe(
+    $I.annotate("ComparisonChanged", {
+      description: "A row whose comparison changed and the field that names it."
+    })
+  )
 ) {}
 export declare namespace ComparisonChanged {
   export interface Encoded {
@@ -1005,7 +1008,7 @@ export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol
   S.Struct({
     question: ComparisonQuestion,
     changed: S.Boolean
-  }).annotate({ identifier: "Answered", description: "The outcome of a comparison question on one try." })
+  }).pipe($I.annotate("Answered", { description: "The outcome of a comparison question on one try." }))
 ) {}
 export declare namespace Answered {
   export interface Encoded {
@@ -1094,7 +1097,7 @@ class ColumnsAsked extends S.Opaque<ColumnsAsked, { readonly brand: unique symbo
     moves: S.Array(ColumnMove.mapFields(Struct.pick(["field", "was", "column"]))).annotateKey({
       description: "Every move that led there: the field, the column it read before and the one it reads now"
     })
-  }).annotate({ description: "The columns a try was asked with" })
+  }).pipe($I.annotate("ColumnsAsked", { description: "The columns a try was asked with" }))
 ) {}
 declare namespace ColumnsAsked {
   export interface Encoded {
@@ -1117,7 +1120,7 @@ export class HeldTries extends S.Opaque<HeldTries, { readonly brand: unique symb
   S.Struct({
     columns: ColumnsAsked,
     answered: S.Array(Answered)
-  }).annotate({ identifier: "HeldTries", description: "Earlier tries and the columns their comparisons used." })
+  }).pipe($I.annotate("HeldTries", { description: "Earlier tries and the columns their comparisons used." }))
 ) {}
 export declare namespace HeldTries {
   export interface Encoded {
@@ -1168,7 +1171,7 @@ export class Compared extends S.Opaque<Compared, { readonly brand: unique symbol
   S.Struct({
     changed: S.Array(ComparisonChanged),
     read: ItemsAsRead
-  }).annotate({ identifier: "Compared", description: "The changed comparisons and what the review read." })
+  }).pipe($I.annotate("Compared", { description: "The changed comparisons and what the review read." }))
 ) {}
 export declare namespace Compared {
   export interface Encoded {

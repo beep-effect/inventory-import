@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { flagsVocabulary } from "../internal/pascalReviewText.ts"
 
 /**
@@ -15,9 +16,12 @@ import { flagsVocabulary } from "../internal/pascalReviewText.ts"
  *
  * @category models
  */
-export const Flags = S.String.pipe(S.decodeTo(S.String.check(S.isMaxLength(600_000)), flagsVocabulary)).annotate({
-  description: "A row's decision as text: the flags the contract's RowDecision is stored as"
-})
+export const Flags = S.String.pipe(
+  S.decodeTo(S.String.check(S.isMaxLength(600_000)), flagsVocabulary),
+  $I.annotate("Flags", {
+    description: "A row's decision as text: the flags the contract's RowDecision is stored as"
+  })
+)
 export type Flags = typeof Flags.Type
 export declare namespace Flags {
   export type Encoded = string

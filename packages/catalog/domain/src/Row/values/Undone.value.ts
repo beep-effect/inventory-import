@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 
 /**
@@ -23,7 +24,7 @@ export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>(
     change: Change.pipe(S.annotateKey({ description: "The change the undo took back; 0 when the row took no undo" })),
     step: S.String.pipe(S.annotateKey({ description: "The step the undo was pressed in" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who pressed it" }))
-  }).annotate({ description: "The last undo a row took" })
+  }).pipe($I.annotate("RowUndone", { description: "The last undo a row took" }))
 ) {}
 export declare namespace Undone {
   export interface Encoded {

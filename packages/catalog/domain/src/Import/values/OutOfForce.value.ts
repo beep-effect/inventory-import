@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
+import { $I } from "../../internal/identity.ts"
 import { TakenBack } from "./TakenBack.value.ts"
 
 /**
@@ -30,7 +31,7 @@ export class OutOfForce extends S.Opaque<OutOfForce, { readonly brand: unique sy
     takenBack: S.Array(TakenBack.pipe(S.annotateKey({ description: "One part a match took back" }))).pipe(
       S.annotateKey({ description: "Every part a match put out of force, oldest match first" })
     )
-  }).annotate({ description: "What the matches of one import put out of force" })
+  }).pipe($I.annotate("OutOfForce", { description: "What the matches of one import put out of force" }))
 ) {}
 export declare namespace OutOfForce {
   export interface Encoded {

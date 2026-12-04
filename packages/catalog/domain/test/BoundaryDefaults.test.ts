@@ -28,6 +28,7 @@ import { RowPart } from "@inventory/catalog-domain/Review/values/RowPart.value"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
+import { $I } from "../src/internal/identity.ts"
 import { RowKey } from "../src/values/RowKey.id.ts"
 import { unstocked } from "./confirmFixture.ts"
 
@@ -156,7 +157,7 @@ it.effect(
     const wire = { by: "ana", entry }
     const codec = new TestSchema.Asserts(DecisionHistory)
     const doc = S.toJsonSchemaDocument(DecisionHistory)
-    expect(doc.schema).toMatchObject({
+    expect(doc.definitions[$I.id("DecisionHistory")]).toMatchObject({
       properties: { under: { allOf: [{ description: "The undo input for the current decision on a row" }] } }
     })
     yield* codec.decoding().succeedEffect({ ...wire, under: null }, empty)

@@ -10,9 +10,7 @@ import * as S from "effect/Schema"
 import { ReviewDecisionFromFlags } from "../../Draft/values/ReviewDecisionFromFlags.value.ts"
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
 import { undoLabelMax } from "../../Draft/values/UndoStep.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("SavedProgress")
+import { $I } from "../../internal/identity.ts"
 
 /** One step of the undo or redo history as stored: the rows' decisions before it, and where focus returns. */
 export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique symbol }>()(
@@ -24,7 +22,7 @@ export class StoredStep extends S.Opaque<StoredStep, { readonly brand: unique sy
       S.annotateKey({ description: "The decisions the step's rows had before it; null for a row with none" })
     ),
     focus: S.OptionFromNullOr(RowKey).pipe(S.annotateKey({ description: "The row focus returns to; null for none" }))
-  }).pipe($I.annoteSchema("StoredStep", { description: "One step of the undo or redo history" }))
+  }).pipe($I.annotate("StoredStep", { description: "One step of the undo or redo history" }))
 ) {}
 /** `StoredStep` as it is stored. */
 export declare namespace StoredStep {

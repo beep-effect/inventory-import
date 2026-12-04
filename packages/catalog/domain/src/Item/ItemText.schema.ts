@@ -11,6 +11,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * The key a SKU is compared by, as the item's commands take it: the text the contract's `skuKey` gives (no spaces,
  * upper case), bounded and not matched against the SKU's pattern, for the reason `ImportKey` gives.
@@ -18,9 +20,11 @@ import * as S from "effect/Schema"
  * @category models
  * @since 0.0.0
  */
-export const SkuKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
-  description: "The key a SKU is compared by: the SKU with no spaces, in upper case"
-})
+export const SkuKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annotate("SkuKey", {
+    description: "The key a SKU is compared by: the SKU with no spaces, in upper case"
+  })
+)
 export type SkuKey = typeof SkuKey.Type
 export declare namespace SkuKey {
   export type Encoded = string
@@ -33,9 +37,11 @@ export declare namespace SkuKey {
  * @category models
  * @since 0.0.0
  */
-export const OrganizationKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
-  description: "The text of an organization's id: one to 64 characters"
-})
+export const OrganizationKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annotate("OrganizationKey", {
+    description: "The text of an organization's id: one to 64 characters"
+  })
+)
 export type OrganizationKey = typeof OrganizationKey.Type
 export declare namespace OrganizationKey {
   export type Encoded = string
@@ -68,9 +74,11 @@ export const itemKeyOf = (item: { readonly organizationId: string; readonly sku:
  * @category models
  * @since 0.0.0
  */
-export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
-  description: "The id of the change that made an item's record what it is; never a counter"
-})
+export const Version = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annotate("Version", {
+    description: "The id of the change that made an item's record what it is; never a counter"
+  })
+)
 export type Version = typeof Version.Type
 export declare namespace Version {
   export type Encoded = string
@@ -89,9 +97,11 @@ export declare namespace Version {
  * @category models
  * @since 0.0.0
  */
-export const Fields = S.String.check(S.isMaxLength(600_000)).annotate({
-  description: "An item's whole record, as one text"
-})
+export const Fields = S.String.check(S.isMaxLength(600_000)).pipe(
+  $I.annotate("Fields", {
+    description: "An item's whole record, as one text"
+  })
+)
 export type Fields = typeof Fields.Type
 export declare namespace Fields {
   export type Encoded = string
@@ -103,9 +113,11 @@ export declare namespace Fields {
  * @category models
  * @since 0.0.0
  */
-export const ConfirmKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
-  description: "One confirm of an import, as its sender names it"
-})
+export const ConfirmKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annotate("ConfirmKey", {
+    description: "One confirm of an import, as its sender names it"
+  })
+)
 export type ConfirmKey = typeof ConfirmKey.Type
 export declare namespace ConfirmKey {
   export type Encoded = string
@@ -117,9 +129,11 @@ export declare namespace ConfirmKey {
  * @category models
  * @since 0.0.0
  */
-export const SourceRow = S.Int.check(S.isGreaterThanOrEqualTo(1)).annotate({
-  description: "The number of the file's row an item came from"
-})
+export const SourceRow = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+  $I.annotate("SourceRow", {
+    description: "The number of the file's row an item came from"
+  })
+)
 export type SourceRow = typeof SourceRow.Type
 export declare namespace SourceRow {
   export type Encoded = number
@@ -131,9 +145,11 @@ export declare namespace SourceRow {
  * @category models
  * @since 0.0.0
  */
-export const SourcePart = S.Int.check(S.isGreaterThanOrEqualTo(0)).annotate({
-  description: "Which item of its row this is; 0 when the row holds one"
-})
+export const SourcePart = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+  $I.annotate("SourcePart", {
+    description: "Which item of its row this is; 0 when the row holds one"
+  })
+)
 export type SourcePart = typeof SourcePart.Type
 export declare namespace SourcePart {
   export type Encoded = number

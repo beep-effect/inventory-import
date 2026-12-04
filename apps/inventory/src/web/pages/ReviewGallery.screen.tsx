@@ -49,6 +49,7 @@ import {
 
 import { AppShell } from "@/components/app/AppShell.component"
 
+import { $I } from "../../internal/identity.ts"
 import { JobsReview } from "./gallery/JobsReview.screen.tsx"
 
 /** The gallery's cases, one at a time in the region. */
@@ -98,7 +99,7 @@ class GallerySelection extends S.Opaque<GallerySelection, { readonly brand: uniq
       S.annotateKey({ description: "The gallery case selected by its address" }),
       S.withConstructorDefault(Effect.succeed<GalleryState>("default"))
     )
-  }).annotate({ description: "The gallery's selected example" })
+  }).pipe($I.annotate("GallerySelection", { description: "The gallery's selected example" }))
 ) {}
 
 const readState = (): GalleryState =>
@@ -209,7 +210,7 @@ class MonthCheck extends S.Opaque<MonthCheck, { readonly brand: unique symbol }>
       S.annotateKey({ description: "New stock cell, otherwise the row's stock cell, empty when both are absent" }),
       S.withConstructorDefault(Effect.succeed(""))
     )
-  }).annotate({ description: "The complete monthly stock comparison requested by the review" })
+  }).pipe($I.annotate("MonthCheck", { description: "The complete monthly stock comparison requested by the review" }))
 ) {}
 
 const belowZero: {

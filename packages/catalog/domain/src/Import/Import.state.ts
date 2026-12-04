@@ -11,6 +11,7 @@ import type * as Types from "effect/Types"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
 import { ConfirmPlanHistory, unrecordedPlanHistory } from "./values/ConfirmPlanHistory.value.ts"
@@ -123,7 +124,7 @@ declare namespace Staged {
 export class Unstaged extends S.Opaque<Unstaged, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag("Unstaged")
-  }).annotate({ description: "An import no file was staged for" })
+  }).pipe($I.annotate("Unstaged", { description: "An import no file was staged for" }))
 ) {}
 export declare namespace Unstaged {
   export interface Encoded {
@@ -187,7 +188,7 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "How many suggestions were recorded in this opening" }),
       S.withConstructorDefault(zero)
     )
-  }).annotate({ description: "An import that is open for review" })
+  }).pipe($I.annotate("Open", { description: "An import that is open for review" }))
 ) {}
 export declare namespace Open {
   export interface Encoded extends Staged.Encoded {
@@ -215,7 +216,7 @@ export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol
     updated: S.Natural.pipe(S.annotateKey({ description: "Rows its confirm replaced an item with" })),
     already: S.Natural.pipe(S.annotateKey({ description: "Rows whose item was already as the file says" })),
     notImported: S.Natural.pipe(S.annotateKey({ description: "Rows its confirm did not import" }))
-  }).annotate({ description: "An import that was confirmed: what its confirm did with each row" })
+  }).pipe($I.annotate("Imported", { description: "An import that was confirmed: what its confirm did with each row" }))
 ) {}
 export declare namespace Imported {
   export interface Encoded extends Staged.Encoded {
@@ -247,7 +248,11 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
     ...staged,
     removed: S.Natural.pipe(S.annotateKey({ description: "Items the take-back removed" })),
     kept: S.Natural.pipe(S.annotateKey({ description: "Items the take-back kept in force" }))
-  }).annotate({ description: "An import that was taken back: what was removed and what was kept" })
+  }).pipe(
+    $I.annotate("ImportStateTakenBack", {
+      description: "An import that was taken back: what was removed and what was kept"
+    })
+  )
 ) {}
 export declare namespace TakenBack {
   export interface Encoded extends Staged.Encoded {
@@ -281,7 +286,7 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
     status: S.tag("Removed"),
     planHistory: staged.planHistory,
     organizationId: staged.organizationId
-  }).annotate({ description: "An import that was removed" })
+  }).pipe($I.annotate("ImportStateRemoved", { description: "An import that was removed" }))
 ) {}
 export declare namespace Removed {
   export interface Encoded {
@@ -318,7 +323,9 @@ export declare namespace Removed {
  * @since 0.0.0
  */
 export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed]).pipe(
-  S.annotate({ description: "Where one import is in its life, with its counts and the number of its last change" }),
+  $I.annotate("ImportState", {
+    description: "Where one import is in its life, with its counts and the number of its last change"
+  }),
   S.toTaggedUnion("status")
 )
 export type State = typeof State.Type
@@ -375,9 +382,11 @@ export const isAnyOf = State.isAnyOf
  * @category models
  * @since 0.0.0
  */
-export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).annotate({
-  description: "Where an import is in its life, as a status"
-})
+export const Status = LiteralKit(["Unstaged", "Open", "Imported", "TakenBack", "Removed"]).pipe(
+  $I.annotate("Status", {
+    description: "Where an import is in its life, as a status"
+  })
+)
 export type Status = typeof Status.Type
 
 const statusMatchesState: Types.Equals<Status, State["status"]> = true

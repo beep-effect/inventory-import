@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -37,7 +38,7 @@ export const DecisionStep = S.TaggedUnion({
     ...fields,
     group: Change.annotateKey({ description: "The change that recorded the group" })
   }
-}).annotate({ description: "One decision in a person's review history" })
+}).pipe($I.annotate("DecisionStep", { description: "One decision in a person's review history" }))
 
 export type DecisionStep = typeof DecisionStep.Type
 

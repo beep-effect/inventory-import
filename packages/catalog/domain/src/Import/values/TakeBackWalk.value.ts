@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 
 /**
@@ -21,9 +22,11 @@ import { RowKey } from "../../values/RowKey.id.ts"
  * @category models
  * @since 0.0.0
  */
-export const ItemKeptReason = LiteralKit(["CreatedChangedSince", "ReplacedChangedSince"]).annotate({
-  description: "An item the import created, or one it replaced, that someone changed since: the take-back kept it"
-})
+export const ItemKeptReason = LiteralKit(["CreatedChangedSince", "ReplacedChangedSince"]).pipe(
+  $I.annotate("ItemKeptReason", {
+    description: "An item the import created, or one it replaced, that someone changed since: the take-back kept it"
+  })
+)
 export type ItemKeptReason = typeof ItemKeptReason.Type
 export declare namespace ItemKeptReason {
   export type Encoded = "CreatedChangedSince" | "ReplacedChangedSince"
@@ -40,7 +43,7 @@ export class ItemKept extends S.Opaque<ItemKept, { readonly brand: unique symbol
   S.Struct({
     row: RowKey.annotateKey({ description: "The row of the file the kept item came from" }),
     why: ItemKeptReason.annotateKey({ description: "Whether the import created it or replaced it" })
-  }).annotate({ description: "An item a take-back kept because someone changed it since" })
+  }).pipe($I.annotate("ItemKept", { description: "An item a take-back kept because someone changed it since" }))
 ) {}
 export declare namespace ItemKept {
   export interface Encoded {
@@ -65,7 +68,7 @@ export class TakeBackWalk extends S.Opaque<TakeBackWalk, { readonly brand: uniqu
     kept: S.Natural.annotateKey({ description: "Items the import created that the walk kept, changed since" }),
     keptReplaced: S.Natural.annotateKey({ description: "Replacements the walk kept, the item changed since" }),
     keptRows: S.Array(ItemKept).annotateKey({ description: "The row of each item the walk kept, and why" })
-  }).annotate({ description: "What a take-back's walk of the items did" })
+  }).pipe($I.annotate("TakeBackWalk", { description: "What a take-back's walk of the items did" }))
 ) {}
 export declare namespace TakeBackWalk {
   export interface Encoded {

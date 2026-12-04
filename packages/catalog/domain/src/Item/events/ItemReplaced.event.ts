@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ItemState from "../Item.state.ts"
 import { ConfirmKey, Fields, Version } from "../ItemText.schema.ts"
@@ -36,7 +37,7 @@ export class Event extends Domain.Event(
     wasVersion: Version.pipe(S.annotateKey({ description: "The version of the record the replace put aside" })),
     by: S.String.pipe(S.annotateKey({ description: "The member whose confirm replaced it" }))
   },
-  { description: "An import's confirm replaced the stored item with the file's row" }
+  $I.named("ItemReplaced", { description: "An import's confirm replaced the stored item with the file's row" })
 ) {}
 
 /**

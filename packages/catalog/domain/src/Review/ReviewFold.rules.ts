@@ -24,6 +24,7 @@ import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/Row
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 
+import { $I } from "../internal/identity.ts"
 import { Part } from "./values/Part.value.ts"
 import { Patch } from "./values/Patch.value.ts"
 
@@ -48,7 +49,7 @@ export class Own extends S.Opaque<Own, { readonly brand: unique symbol }>()(
   S.Struct({
     change: S.Int.annotateKey({ description: "The change that recorded the decision" }),
     decision: RowDecision.annotateKey({ description: "The row's own decision, as its instance holds it" })
-  }).annotate({ description: "A row's own decision and the change that recorded it" })
+  }).pipe($I.annotate("Own", { description: "A row's own decision and the change that recorded it" }))
 ) {}
 export declare namespace Own {
   export interface Encoded {
@@ -72,7 +73,7 @@ export class GroupUnit extends S.Opaque<GroupUnit, { readonly brand: unique symb
       .annotateKey({
         description: "The group's rows, split by the exact patch each got"
       })
-  }).annotate({ description: "One group act, as its instance holds it" })
+  }).pipe($I.annotate("GroupUnit", { description: "One group act, as its instance holds it" }))
 ) {}
 export declare namespace GroupUnit {
   export interface Encoded {
@@ -99,7 +100,7 @@ export class Instances extends S.Opaque<Instances, { readonly brand: unique symb
     groups: GroupUnit.annotateKey({ description: "One group act" }).pipe(S.Opaque<GroupUnit>(), S.Array).annotateKey({
       description: "Every group act of the import, in any order"
     })
-  }).annotate({ description: "The review's instances of one import, as the fold reads them" })
+  }).pipe($I.annotate("Instances", { description: "The review's instances of one import, as the fold reads them" }))
 ) {}
 export declare namespace Instances {
   export interface Encoded {

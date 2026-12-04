@@ -11,6 +11,7 @@ import type * as DateTime from "effect/DateTime"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 
@@ -34,7 +35,7 @@ export class BatchCounts extends S.Opaque<BatchCounts, { readonly brand: unique 
     notImported: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The import's rows not imported" })
     )
-  }).annotate({ description: "What a confirm did, counted from what is stored" })
+  }).pipe($I.annotate("BatchCounts", { description: "What a confirm did, counted from what is stored" }))
 ) {}
 export declare namespace BatchCounts {
   export interface Encoded {
@@ -62,7 +63,9 @@ export class TakeBackCounts extends S.Opaque<TakeBackCounts, { readonly brand: u
     kept: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "The items kept because someone changed them since" })
     )
-  }).annotate({ description: "What a take-back did, counted from what is stored" })
+  }).pipe(
+    $I.annotate("ImportBatchTakeBackCounts", { description: "What a take-back did, counted from what is stored" })
+  )
 ) {}
 export declare namespace TakeBackCounts {
   export interface Encoded {
@@ -100,7 +103,7 @@ export class BatchTakeBack extends S.Opaque<BatchTakeBack, { readonly brand: uni
     counts: S.Option(TakeBackCounts).pipe(
       S.annotateKey({ description: "What its walk did across every confirm it reversed; none until the walk is done" })
     )
-  }).annotate({ description: "The take-back that reversed a confirm" })
+  }).pipe($I.annotate("BatchTakeBack", { description: "The take-back that reversed a confirm" }))
 ) {}
 export declare namespace BatchTakeBack {
   export interface Encoded {
@@ -141,7 +144,9 @@ export class ImportBatch extends S.Opaque<ImportBatch, { readonly brand: unique 
     takeBack: S.Option(BatchTakeBack).pipe(
       S.annotateKey({ description: "The take-back that reversed it; none while it is in force" })
     )
-  }).annotate({ description: "One confirm of an import: who, when, what it did, and its take-back" })
+  }).pipe(
+    $I.annotate("ImportBatch", { description: "One confirm of an import: who, when, what it did, and its take-back" })
+  )
 ) {}
 export declare namespace ImportBatch {
   export interface Encoded {

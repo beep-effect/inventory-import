@@ -1,6 +1,5 @@
 /**
- * `Act`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Act`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -15,18 +14,16 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { ActPart } from "./ActPart.value.ts"
 import { Count } from "./Count.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { Step } from "./Step.value.ts"
 
-const $I = $ReviewId.create("ReviewRegion")
-
 /** A press is handed on as one row's decision, or as one act on a group of rows. */
 export const ActType = LiteralKit(["Row", "Group"]).pipe(
-  $I.annoteSchema("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
+  $I.annotate("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
 )
 
 /** The decoded value of `ActType`. */
@@ -82,12 +79,10 @@ const ActShape = ActType.toTaggedUnion("type")({
 })
 const GroupActData = ActShape.cases.Group.check(
   S.makeFilter(({ count, parts }) => count === groupRowCount(parts), {
-    identifier: "GroupActCount",
     title: "Group act row count",
     description: "The count equals the number of rows in the patches"
   }),
   S.makeFilter(({ parts }) => eachRowOnce(parts), {
-    identifier: "GroupActRowsOnce",
     title: "Group act rows once",
     description: "No row is named in two parts, or twice in one: a press writes one patch per row"
   })
@@ -119,7 +114,7 @@ const GroupAct = GroupActData.pipe(
  */
 export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
   S.toTaggedUnion("type"),
-  $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }),
+  $I.annotate("Act", { description: "One press on the review, as it is handed to the caller" }),
   withStatics((schema) => ({
     /** Builds one group act with the count derived from its ordered parts. */
     group: (input: Pick<GroupActData, "step" | "label" | "parts">): GroupActData =>

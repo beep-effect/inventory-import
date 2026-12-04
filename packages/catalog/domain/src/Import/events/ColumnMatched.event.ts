@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 import { Columns } from "../values/Columns.value.ts"
@@ -35,7 +36,7 @@ export class Event extends Domain.Event(
       S.withConstructorDefault(Effect.succeedNone)
     )
   },
-  { description: "A column was matched to a field: every field's column after it" }
+  $I.named("ColumnMatched", { description: "A column was matched to a field: every field's column after it" })
 ) {}
 
 /**

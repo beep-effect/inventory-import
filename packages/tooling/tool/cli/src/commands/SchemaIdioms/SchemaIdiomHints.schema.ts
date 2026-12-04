@@ -3,12 +3,10 @@
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { SchemaWireType } from "./SchemaIdioms.schema.ts"
-
-const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdiomHints.schema")
 
 /**
  * A path the hint reads: a TypeScript source file (`.ts`, `.tsx`, `.mts` or `.cts`), and not a declaration,
@@ -27,7 +25,7 @@ export const HintablePath = S.String.check(
       ),
     { expected: "no declaration, generated or test file" }
   )
-).pipe($I.annoteSchema("HintablePath", { description: "A TypeScript source file the schema idiom hint reads" }))
+).pipe($I.annotate("HintablePath", { description: "A TypeScript source file the schema idiom hint reads" }))
 
 /** The decoded value of `HintablePath`. */
 export type HintablePath = typeof HintablePath.Type
@@ -47,7 +45,7 @@ export const SchemaIdiomKind = LiteralKit([
   "Port",
   "Version"
 ]).pipe(
-  $I.annoteSchema("SchemaIdiomKind", {
+  $I.annotate("SchemaIdiomKind", {
     description:
       "Kind of richer value a schema field's name reads as: an instant, a duration, a byte size, a URL, a network address, a port or a version."
   })
@@ -87,7 +85,7 @@ export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonl
     decodes: SchemaWireType.pipe(S.annotateKey({ description: "The decoded primitive type" })),
     wire: SchemaWireType.pipe(S.annotateKey({ description: "The type read on the wire" }))
   }).pipe(
-    $I.annoteSchema("SchemaPrimitiveHead", {
+    $I.annotate("SchemaPrimitiveHead", {
       description:
         "A shipped effect/Schema value that decodes to a primitive string, number or Date, with the wire type it reads."
     })
@@ -116,7 +114,7 @@ export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand:
       S.annotateKey({ description: "The Effect schema exports to suggest" })
     )
   }).pipe(
-    $I.annoteSchema("SchemaIdiomTell", {
+    $I.annotate("SchemaIdiomTell", {
       description:
         "One row of the name-tell table: the field-name pattern, the primitive decoded types it fires over, and the effect/Schema exports to suggest."
     })
@@ -151,7 +149,7 @@ export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand:
       S.annotateKey({ description: "The Effect schema exports to suggest" })
     )
   }).pipe(
-    $I.annoteSchema("SchemaIdiomHint", {
+    $I.annotate("SchemaIdiomHint", {
       description:
         "Advisory hint: a schema field on a 1-based line whose name reads as a richer value while its schema (followed through one same-file identifier when named) decodes to a primitive read from the given wire type."
     })
@@ -183,7 +181,7 @@ export class SchemaIdiomHintInput extends S.Opaque<SchemaIdiomHintInput, { reado
       S.annotateKey({ description: "The fragments just written, when the scan is limited to an edit" })
     )
   }).pipe(
-    $I.annoteSchema("SchemaIdiomHintInput", {
+    $I.annotate("SchemaIdiomHintInput", {
       description:
         "A TypeScript file's path and full text, and optionally the fragments just written into it. With fragments, a field is hinted only when it lies wholly inside a fragment that occurs exactly once in the text; without them the whole file is hinted."
     })

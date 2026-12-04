@@ -15,12 +15,10 @@ import { Rule } from "./Claim.schema.ts"
 import { RepositoryName } from "./Common.schema.ts"
 import { CommitId } from "./Outcome.schema.ts"
 import { SessionKey } from "./Witness.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("Link")
+import { $I } from "./internal/identity.ts"
 
 const TargetKind = LiteralKit(["Merge", "Unit"]).pipe(
-  $I.annoteSchema("TargetKind", { description: "What a session is linked to" })
+  $I.annotate("TargetKind", { description: "What a session is linked to" })
 )
 
 /**
@@ -33,7 +31,7 @@ export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }
     kind: S.tag(TargetKind.Enum.Merge),
     repository: RepositoryName.pipe(S.annotateKey({ description: "The repository" })),
     merge: CommitId.pipe(S.annotateKey({ description: "The merge commit" }))
-  }).pipe($I.annoteSchema("ToMerge", { description: "A link to a merge" }))
+  }).pipe($I.annotate("ToMerge", { description: "A link to a merge" }))
 ) {}
 
 /** `ToMerge` on the wire. */
@@ -56,7 +54,7 @@ export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>(
     repository: RepositoryName.pipe(S.annotateKey({ description: "The repository" })),
     unitKind: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's kind" })),
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The unit's id" }))
-  }).pipe($I.annoteSchema("ToUnit", { description: "A link to a unit of work" }))
+  }).pipe($I.annotate("ToUnit", { description: "A link to a unit of work" }))
 ) {}
 
 /** `ToUnit` on the wire. */
@@ -76,7 +74,7 @@ export declare namespace ToUnit {
  */
 export const LinkTarget = TargetKind.mapMembers(() => Tuple.make(ToMerge, ToUnit)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("LinkTarget", { description: "What a session is linked to" })
+  $I.annotate("LinkTarget", { description: "What a session is linked to" })
 )
 export type LinkTarget = typeof LinkTarget.Type
 export declare namespace LinkTarget {
@@ -90,7 +88,7 @@ export declare namespace LinkTarget {
  * @category models
  */
 export const EvidenceKind = LiteralKit(["GitFact", "Footer", "Crosswalk"]).pipe(
-  $I.annoteSchema("EvidenceKind", { description: "Where a piece of evidence for a link came from" })
+  $I.annotate("EvidenceKind", { description: "Where a piece of evidence for a link came from" })
 )
 export type EvidenceKind = typeof EvidenceKind.Type
 export declare namespace EvidenceKind {
@@ -106,7 +104,7 @@ export class LinkEvidence extends S.Opaque<LinkEvidence, { readonly brand: uniqu
   S.Struct({
     kind: EvidenceKind.pipe(S.annotateKey({ description: "Where it came from" })),
     detail: S.NonEmptyString.pipe(S.annotateKey({ description: "What it says, in words" }))
-  }).pipe($I.annoteSchema("LinkEvidence", { description: "One piece of evidence for a link" }))
+  }).pipe($I.annotate("LinkEvidence", { description: "One piece of evidence for a link" }))
 ) {}
 
 /** `LinkEvidence` on the wire. */
@@ -124,7 +122,7 @@ export declare namespace LinkEvidence {
  */
 export const Confidence = S.Finite.check(
   S.isBetween({ minimum: 0, maximum: 1 }, { expected: "a confidence from 0 to 1" })
-).pipe(S.brand("Confidence"), $I.annoteSchema("Confidence", { description: "A confidence from 0 to 1" }))
+).pipe(S.brand("Confidence"), $I.annotate("Confidence", { description: "A confidence from 0 to 1" }))
 export type Confidence = typeof Confidence.Type
 export declare namespace Confidence {
   export type Encoded = number
@@ -142,7 +140,7 @@ export class Link extends S.Opaque<Link, { readonly brand: unique symbol }>()(
     evidence: S.NonEmptyArray(LinkEvidence).pipe(S.annotateKey({ description: "The evidence for the link" })),
     confidence: Confidence.pipe(S.annotateKey({ description: "How sure the rule is" })),
     rule: Rule.pipe(S.annotateKey({ description: "The rule that made the link" }))
-  }).pipe($I.annoteSchema("Link", { description: "A session belongs to a merge or a unit of work" }))
+  }).pipe($I.annotate("Link", { description: "A session belongs to a merge or a unit of work" }))
 ) {}
 
 /** `Link` on the wire. */

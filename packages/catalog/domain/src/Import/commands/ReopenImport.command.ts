@@ -11,6 +11,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import {
@@ -36,7 +37,11 @@ import { ItemsStillBeingWritten } from "./TakeBackImport.command.ts"
  * @category errors
  * @since 0.0.0
  */
-export class NotClosed extends Domain.Rejection("NotClosed", {}, { description: "The import is still open" }) {}
+export class NotClosed extends Domain.Rejection(
+  "NotClosed",
+  {},
+  $I.named("NotClosed", { description: "The import is still open" })
+) {}
 
 /**
  * **Details**
@@ -55,7 +60,7 @@ export class Command extends Domain.Command(
     events: [ImportReopened.Event],
     rejects: [NotPermitted, ImportNotFound, NotClosed, StillBeingTakenBack, ReviewMovedOn, ItemsStillBeingWritten]
   },
-  { description: "Open a confirmed or taken-back import again, naming its last change" }
+  $I.named("ReopenImport", { description: "Open a confirmed or taken-back import again, naming its last change" })
 ) {}
 
 /**

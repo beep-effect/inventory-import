@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
@@ -21,7 +22,7 @@ import * as ImportState from "../Import.state.ts"
 export class Event extends Domain.Event(
   "ImportReopened",
   { change: Change, by: S.String },
-  { description: "A confirmed or taken-back import was opened again" }
+  $I.named("ImportReopened", { description: "A confirmed or taken-back import was opened again" })
 ) {}
 
 /**

@@ -32,6 +32,7 @@ import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
 import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatches } from "./ImportBatches.projection.ts"
 import { resultCountsOf } from "./ImportResult.rules.ts"
@@ -58,10 +59,10 @@ export class ImportResultCounts extends Domain.Query(
     middleware: [Session],
     rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
-  {
+  $I.named("ImportResultCounts", {
     description:
       "The Result step's numbers for one import: none before a confirm, who and when while its items are written, then what each row came to, counted from what is stored"
-  }
+  })
 ) {}
 
 /**

@@ -18,6 +18,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The longest search a person can type, in characters. The box stops there and the server refuses more. */
 export const maxSearch = 200
 
@@ -37,10 +39,12 @@ export const closeFrom = 4
 export const likeBytes = 50
 
 /** What a person typed into the search box. Empty when they are not searching. */
-export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).annotate({
-  description:
-    "Words to find in an item's name, SKU or description, in any order, ignoring case and accents; empty for no search"
-})
+export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).pipe(
+  $I.annotate("ItemSearchText", {
+    description:
+      "Words to find in an item's name, SKU or description, in any order, ignoring case and accents; empty for no search"
+  })
+)
 /** The decoded value of `ItemSearchText`. */
 export type ItemSearchText = typeof ItemSearchText.Type
 /** The encoded value of `ItemSearchText`, written out. */

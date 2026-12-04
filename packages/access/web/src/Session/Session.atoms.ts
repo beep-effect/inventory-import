@@ -39,7 +39,7 @@ import type { Member } from "@inventory/kernel/Member"
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { leavePage, rememberEnded, sayChanged, wasSignedIn } from "./Session.browser.ts"
 import { changedKey } from "./Session.data.ts"
 import type { SessionFailure } from "./Session.runtime.ts"
@@ -47,8 +47,6 @@ import { askSession, settled } from "./Session.runtime.ts"
 import { OrganizationSwitch, SwitchStep } from "./values/OrganizationSwitch.value.ts"
 import { SessionView } from "./values/SessionView.value.ts"
 import { StalePage } from "./values/StalePage.value.ts"
-
-const $I = $AccessWebId.create("Session")
 
 /**
  * Set once the session's answer is not this page's member any more (Benjamin, 2026-11-29: a stale page says so before
@@ -208,7 +206,7 @@ export const signedInAsked: Atom.Atom<boolean> = Atom.readable(
 
 const Some = S.Option(S.Unknown).pipe(
   S.refine(O.isSome),
-  $I.annoteSchema("Some", { description: "A present Option for the shell." })
+  $I.annotate("Some", { description: "A present Option for the shell." })
 )
 const some = <A>(value: A): O.Some<A> => {
   const present = O.some(value)
@@ -289,10 +287,12 @@ export const askedWhenChangedElsewhere: Atom.Atom<void> = Atom.readable((get) =>
  * Better Auth refused a switch of organization. `reason` is the sentence the person reads: the app's for the refusal's
  * code (`authSentence`), never Better Auth's own text.
  */
-export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>()(
+export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand: unique symbol }>(
+  $I.id("SwitchRefused")
+)(
   "SwitchRefused",
   { reason: S.String.pipe(S.annotateKey({ description: "The app's sentence for the refusal" })) },
-  $I.annote("SwitchRefused", { description: "Better Auth refused a switch of organization." })
+  { description: "Better Auth refused a switch of organization." }
 ) {}
 /** `SwitchRefused` encoded. */
 export declare namespace SwitchRefused {

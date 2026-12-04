@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { SuggestionByKind } from "../../Suggestion/values/SuggestionBy.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { SuggestionId } from "../../values/SuggestionId.id.ts"
 import { Confidence } from "./Confidence.value.ts"
@@ -44,7 +45,7 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
       S.annotateKey({ description: "Choice targets in order, when the choices affect different fields" })
     ),
     group: S.String.annotateKey({ description: "Which changes a single acceptance can settle" })
-  }).annotate({ identifier: "Proposal", description: "The review's Proposal record." })
+  }).pipe($I.annotate("Proposal", { description: "The review's Proposal record." }))
 ) {}
 export declare namespace Proposal {
   export interface Encoded {

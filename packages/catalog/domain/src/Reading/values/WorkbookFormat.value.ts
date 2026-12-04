@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { $I } from "../../internal/identity.ts"
 import { SheetChoice } from "./SheetChoice.value.ts"
 import { SheetSummary } from "./SheetSummary.value.ts"
 
@@ -16,7 +17,7 @@ class WorkbookFields extends S.Opaque<WorkbookFields, { readonly brand: unique s
   S.TaggedStruct("Xlsx", {
     sheets: S.Array(SheetSummary).check(S.isNonEmpty()),
     chosen: SheetChoice
-  }).annotate({ identifier: "WorkbookFields", description: "The listed sheets and selected sheet" })
+  }).pipe($I.annotate("WorkbookFields", { description: "The listed sheets and selected sheet" }))
 ) {}
 
 class WorkbookDraw extends S.Opaque<WorkbookDraw, { readonly brand: unique symbol }>()(
@@ -25,29 +26,30 @@ class WorkbookDraw extends S.Opaque<WorkbookDraw, { readonly brand: unique symbo
     index: S.Natural,
     reason: SheetChoice.fields.reason,
     explanation: SheetChoice.fields.explanation
-  }).annotate({ identifier: "WorkbookDraw", description: "Sheets and a seed for choosing one of them" })
+  }).pipe($I.annotate("WorkbookDraw", { description: "Sheets and a seed for choosing one of them" }))
 ) {}
 
 type WorkbookShape = S.Struct.Type<typeof WorkbookFields.fields>
 const isWorkbook: (input: unknown) => input is WorkbookShape = S.is(WorkbookFields)
 
 // Draw the choice from the same list so generation never has to guess a matching name or position.
-const GeneratedWorkbook = S.declare(isWorkbook, {
-  identifier: "GeneratedWorkbook",
-  description: "A workbook's sheet list and the choice drawn from it",
-  toCodecArbitrary: () =>
-    S.link<WorkbookShape>()(WorkbookDraw, {
-      decode: SchemaGetter.transform(({ sheets, index, reason, explanation }: WorkbookDraw) => {
-        const position = (index % sheets.length) + 1
-        const selected = A.getUnsafe(sheets, position - 1)
-        return WorkbookFields.make({
-          sheets: A.map(sheets, (sheet, i) => SheetSummary.make({ ...sheet, position: i + 1 })),
-          chosen: SheetChoice.make({ name: selected.name, position, sheetCount: sheets.length, reason, explanation })
-        })
-      }),
-      encode: SchemaGetter.forbiddenEncoding
-    })
-})
+const GeneratedWorkbook = S.declare(isWorkbook).pipe(
+  $I.annotate("GeneratedWorkbook", {
+    description: "A workbook's sheet list and the choice drawn from it",
+    toCodecArbitrary: () =>
+      S.link<WorkbookShape>()(WorkbookDraw, {
+        decode: SchemaGetter.transform(({ sheets, index, reason, explanation }: WorkbookDraw) => {
+          const position = (index % sheets.length) + 1
+          const selected = A.getUnsafe(sheets, position - 1)
+          return WorkbookFields.make({
+            sheets: A.map(sheets, (sheet, i) => SheetSummary.make({ ...sheet, position: i + 1 })),
+            chosen: SheetChoice.make({ name: selected.name, position, sheetCount: sheets.length, reason, explanation })
+          })
+        }),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  })
+)
 
 /**
  * How a workbook was read: every sheet, and the one the table came from.
@@ -65,16 +67,16 @@ export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: u
             (sheet) => sheet.position === chosen.position && sheet.name === chosen.name
           ),
         {
-          identifier: "ChosenWorkbookSheet",
           title: "Choice of a listed workbook sheet",
           description: "The chosen sheet's position, name and count agree with the workbook's sheet list"
         }
       )
     )
-    .annotate({
-      identifier: "WorkbookFormat",
-      description: "How a workbook was read: every sheet, and which one the table came from and why."
-    })
+    .pipe(
+      $I.annotate("WorkbookFormat", {
+        description: "How a workbook was read: every sheet, and which one the table came from and why."
+      })
+    )
 ) {
   /** Build a workbook from its listed and selected sheets. */
   static readonly fromSheets = (input: Pick<WorkbookFields, "sheets" | "chosen">): WorkbookFormat =>

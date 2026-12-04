@@ -6,11 +6,14 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../internal/identity.ts"
+
 /** Where a step of a run stands. */
-export const RunStatus = LiteralKit(["Running", "Done", "Failed"]).annotate({
-  identifier: "RunStatus",
-  description: "Where a step of an agent or rules run stands."
-})
+export const RunStatus = LiteralKit(["Running", "Done", "Failed"]).pipe(
+  $I.annotate("RunStatus", {
+    description: "Where a step of an agent or rules run stands."
+  })
+)
 
 /** The decoded value of `RunStatus`. */
 export type RunStatus = typeof RunStatus.Type

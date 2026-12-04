@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
@@ -44,7 +45,7 @@ export class Event extends Domain.Event(
       S.withDecodingDefaultTypeKey(Effect.succeed(0))
     )
   },
-  { description: "The import was taken back: what was removed, put back and kept" }
+  $I.named("ImportTakenBack", { description: "The import was taken back: what was removed, put back and kept" })
 ) {}
 
 /**

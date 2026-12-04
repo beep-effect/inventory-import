@@ -6,12 +6,16 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * What an act is called on screen, kept with the act for the history: at most 200 characters.
  *
  * @category models
  */
-export const Label = S.String.check(S.isMaxLength(200)).annotate({ description: "What an act is called on screen" })
+export const Label = S.String.check(S.isMaxLength(200)).pipe(
+  $I.annotate("Label", { description: "What an act is called on screen" })
+)
 export type Label = typeof Label.Type
 export declare namespace Label {
   export type Encoded = string

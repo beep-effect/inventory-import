@@ -6,11 +6,15 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The three things a suggestion can be for. */
-export const SuggestionKind = LiteralKit(["Name", "Category", "Column"]).annotate({
-  identifier: "SuggestionKind",
-  description: "A name for a row with none, a category for a row whose category is not listed, or a column for a field"
-})
+export const SuggestionKind = LiteralKit(["Name", "Category", "Column"]).pipe(
+  $I.annotate("SuggestionKind", {
+    description:
+      "A name for a row with none, a category for a row whose category is not listed, or a column for a field"
+  })
+)
 /** The decoded value of `SuggestionKind`. */
 export type SuggestionKind = typeof SuggestionKind.Type
 /** The encoded value of `SuggestionKind`, written out. */

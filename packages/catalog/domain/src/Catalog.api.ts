@@ -10,6 +10,7 @@
 import * as Domain from "@alchemy.run/domain"
 
 import { Catalog } from "./Catalog.model.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * Every command of the model, for Verify's search and the nightly walks: no story sends through it. What a browser and what the server may send
@@ -20,5 +21,5 @@ import { Catalog } from "./Catalog.model.ts"
 export class CatalogApi extends Domain.Api(
   "CatalogApi",
   { model: Catalog },
-  { description: "Every command of the catalog's model, for its search" }
+  $I.named("CatalogApi", { description: "Every command of the catalog's model, for its search" })
 ) {}

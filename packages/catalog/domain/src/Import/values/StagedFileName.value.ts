@@ -7,6 +7,8 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The staged file's name, trimmed when decoded and required to contain a value.
  *
@@ -16,10 +18,12 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
  * @category models
  * @since 0.0.0
  */
-export const StagedFileName = S.String.pipe(S.decodeTo(S.NonEmptyString, SchemaTransformation.trim())).annotate({
-  identifier: "StagedFileName",
-  description: "The staged file's name"
-})
+export const StagedFileName = S.String.pipe(
+  S.decodeTo(S.NonEmptyString, SchemaTransformation.trim()),
+  $I.annotate("StagedFileName", {
+    description: "The staged file's name"
+  })
+)
 
 export type StagedFileName = typeof StagedFileName.Type
 

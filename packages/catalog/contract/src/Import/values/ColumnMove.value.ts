@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 
 import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 
 const ColumnIndex = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -31,7 +32,6 @@ const movesItsField = S.makeFilter(
     !Eq.equals(move.was, move.column) &&
     O.match(move.knownFrom, { onNone: () => true, onSome: (from) => from < move.at }),
   {
-    identifier: "MovesItsField",
     title: "A move moves its field",
     description: "The field reads another column than it did, and `knownFrom` is a revision before the move",
     expected: "a move to another column, known from a revision before it"
@@ -65,10 +65,11 @@ export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique sy
           "Only on the first move of a field matched before moves were kept: the revision of that match, the first one `was` is known for. Absent when `was` is known for every revision since the move before"
       })
     )
-  }).annotate({
-    identifier: "ColumnMove",
-    description: "A field that began to read another column at a match, and the column it read before"
-  })
+  }).pipe(
+    $I.annotate("ColumnMove", {
+      description: "A field that began to read another column at a match, and the column it read before"
+    })
+  )
 ) {
   /**
    * A move as a match writes it: the field reads another column than it did, and `knownFrom`, when there, is a

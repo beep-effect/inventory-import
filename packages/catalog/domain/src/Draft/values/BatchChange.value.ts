@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 
 const rowNumber = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The row of the file" }))
@@ -36,7 +37,7 @@ export class BatchChange extends S.Opaque<BatchChange, { readonly brand: unique 
       S.annotateKey({ description: "Who accepted or typed it; none when a rule applied it" })
     ),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the items were written" }))
-  }).annotate({ description: "One value a confirm wrote that differs from the file" })
+  }).pipe($I.annotate("BatchChange", { description: "One value a confirm wrote that differs from the file" }))
 ) {}
 export declare namespace BatchChange {
   export interface Encoded {

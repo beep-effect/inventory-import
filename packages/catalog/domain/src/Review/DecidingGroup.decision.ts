@@ -13,6 +13,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Group } from "../Group/Group.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"
+import { $I } from "../internal/identity.ts"
 import {
   AGroupDecidedIsTheLastInForce,
   AGroupIsDecidedOnlyOnAnOpenImport,
@@ -76,5 +77,7 @@ export class DecidingGroup extends Domain.Decision(
       AViewerChangesNoGroup
     }
   },
-  { description: "One act on a group of rows, recorded on the import and on the group, or on neither" }
+  $I.named("DecidingGroup", {
+    description: "One act on a group of rows, recorded on the import and on the group, or on neither"
+  })
 ) {}

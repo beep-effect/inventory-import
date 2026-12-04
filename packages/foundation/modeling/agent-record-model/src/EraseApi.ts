@@ -12,9 +12,8 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 
 import { Sha256 } from "./Common.schema.ts"
 import { Erased, Manifest } from "./Evidence.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
-const $I = $AgentRecordModelId.create("EraseApi")
 const evidencePath = S.String.check(
   S.isPattern(
     /^evidence\/[a-zA-Z0-9-]+\/[a-z0-9-]+\/\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[a-f0-9]{6}\/(?:manifest\.json|receipts\.json|segments\/[a-f0-9]{64}\.seg)$/
@@ -27,7 +26,7 @@ export class EraseEdit extends S.Opaque<EraseEdit, { readonly brand: unique symb
     key: evidencePath,
     before: Sha256,
     retained: S.optionalKey(Manifest)
-  }).pipe($I.annoteSchema("EraseEdit", { description: "A checked deletion or a retained manifest" }))
+  }).pipe($I.annotate("EraseEdit", { description: "A checked deletion or a retained manifest" }))
 ) {}
 export declare namespace EraseEdit {
   /**
@@ -51,7 +50,7 @@ export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique sy
     erased: Erased,
     reason: S.NonEmptyString,
     edits: S.NonEmptyArray(EraseEdit)
-  }).pipe($I.annoteSchema("EraseBatch", { description: "The evidence changes for one recoverable erase" }))
+  }).pipe($I.annotate("EraseBatch", { description: "The evidence changes for one recoverable erase" }))
 ) {}
 export declare namespace EraseBatch {
   /**
@@ -72,7 +71,7 @@ export declare namespace EraseBatch {
 /** An active operation can be resumed by the same command after an interrupted write or rebuild. */
 export class EraseStatus extends S.Opaque<EraseStatus, { readonly brand: unique symbol }>()(
   S.Struct({ operation: S.optionalKey(Sha256), request: S.optionalKey(Sha256), revision: S.optionalKey(Sha256) }).pipe(
-    $I.annoteSchema("EraseStatus", { description: "The active erase operation and its request fingerprint" })
+    $I.annotate("EraseStatus", { description: "The active erase operation and its request fingerprint" })
   )
 ) {}
 export declare namespace EraseStatus {

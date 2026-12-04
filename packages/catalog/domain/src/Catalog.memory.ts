@@ -77,6 +77,7 @@ import { EditOutcome } from "./Item/values/EditOutcome.value.ts"
 import type { SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
+import { $I } from "./internal/identity.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
@@ -101,7 +102,7 @@ export class CatalogState extends S.Opaque<CatalogState, { readonly brand: uniqu
       S.Struct({ id: S.String, organizationId: S.String, actorId: S.String, fact: ActivityFact.cases.Downloaded })
     ).pipe(S.withConstructorDefault(Effect.sync(() => []))),
     activity: S.Array(Activity).pipe(S.withConstructorDefault(Effect.sync(A.empty<Activity>)))
-  }).annotate({ identifier: "CatalogState", description: "The records held by the catalog's memory adapters." })
+  }).pipe($I.annotate("CatalogState", { description: "The records held by the catalog's memory adapters." }))
 ) {}
 export declare namespace CatalogState {
   export interface Encoded {
@@ -147,7 +148,7 @@ export interface CatalogMemoryRefShape extends Ref.Ref<CatalogState> {}
  * @category services
  */
 export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogMemoryRefShape>()(
-  "@inventory/catalog-domain/Catalog.memory/CatalogMemoryRef"
+  $I.id("CatalogMemoryRef")
 ) {
   /** An empty catalog. */
   static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(CatalogState.make({})))

@@ -13,6 +13,7 @@ import type * as Effect from "effect/Effect"
 
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { HeldByImport } from "./values/HeldByImport.value.ts"
 
@@ -45,6 +46,4 @@ export interface HeldItemsShape {
  * @category services
  * @since 0.0.0
  */
-export class HeldItems extends Context.Service<HeldItems, HeldItemsShape>()(
-  "@inventory/catalog-domain/Item/HeldItems.port/HeldItems"
-) {}
+export class HeldItems extends Context.Service<HeldItems, HeldItemsShape>()($I.id("HeldItems")) {}

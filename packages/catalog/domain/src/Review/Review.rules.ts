@@ -51,6 +51,7 @@ import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/F
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { plural } from "../Words.rules.ts"
+import { $I } from "../internal/identity.ts"
 import {
   canonicalTags,
   compared,
@@ -175,7 +176,7 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
     note: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
     proposal: S.Option(Proposal).pipe(S.withConstructorDefault(Effect.succeedNone)),
     rivals: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([])))
-  }).annotate({ identifier: "Problem", description: "The review's Problem record." })
+  }).pipe($I.annotate("Problem", { description: "The review's Problem record." }))
 ) {}
 export declare namespace Problem {
   export interface Encoded {
@@ -219,7 +220,7 @@ export class StoredDifference extends S.Opaque<StoredDifference, { readonly bran
     field: Field,
     stored: S.String,
     file: S.String
-  }).annotate({ identifier: "StoredDifference", description: "The review's StoredDifference record." })
+  }).pipe($I.annotate("StoredDifference", { description: "The review's StoredDifference record." }))
 ) {}
 export declare namespace StoredDifference {
   export interface Encoded {
@@ -332,7 +333,7 @@ class ReviewedReady extends S.Opaque<ReviewedReady, { readonly brand: unique sym
     outcome: S.tag("Ready"),
     item: itemPresent,
     update: S.Boolean
-  }).annotate({ identifier: "ReviewedReady", description: "A review row with the ready outcome." })
+  }).pipe($I.annotate("ReviewedReady", { description: "A review row with the ready outcome." }))
 ) {}
 
 class ReviewedDecision extends S.Opaque<ReviewedDecision, { readonly brand: unique symbol }>()(
@@ -342,7 +343,7 @@ class ReviewedDecision extends S.Opaque<ReviewedDecision, { readonly brand: uniq
     outcome: S.tag("Decision"),
     item: itemAbsent,
     update: S.tag(false)
-  }).annotate({ identifier: "ReviewedDecision", description: "A review row with the decision outcome." })
+  }).pipe($I.annotate("ReviewedDecision", { description: "A review row with the decision outcome." }))
 ) {}
 
 class ReviewedCannot extends S.Opaque<ReviewedCannot, { readonly brand: unique symbol }>()(
@@ -352,7 +353,7 @@ class ReviewedCannot extends S.Opaque<ReviewedCannot, { readonly brand: unique s
     outcome: S.tag("Cannot"),
     item: itemAbsent,
     update: S.tag(false)
-  }).annotate({ identifier: "ReviewedCannot", description: "A review row with the cannot outcome." })
+  }).pipe($I.annotate("ReviewedCannot", { description: "A review row with the cannot outcome." }))
 ) {}
 
 class ReviewedOut extends S.Opaque<ReviewedOut, { readonly brand: unique symbol }>()(
@@ -362,7 +363,7 @@ class ReviewedOut extends S.Opaque<ReviewedOut, { readonly brand: unique symbol 
     outcome: S.tag("Out"),
     item: itemAbsent,
     update: S.tag(false)
-  }).annotate({ identifier: "ReviewedOut", description: "A review row with the out outcome." })
+  }).pipe($I.annotate("ReviewedOut", { description: "A review row with the out outcome." }))
 ) {}
 
 class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique symbol }>()(
@@ -372,7 +373,7 @@ class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique
     outcome: S.tag("Already"),
     item: itemAbsent,
     update: S.tag(false)
-  }).annotate({ identifier: "ReviewedAlready", description: "A review row with the already outcome." })
+  }).pipe($I.annotate("ReviewedAlready", { description: "A review row with the already outcome." }))
 ) {}
 
 /**
@@ -383,7 +384,7 @@ class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique
 export const ReviewedRow = RowOutcome.mapMembers(() =>
   Tuple.make(ReviewedReady, ReviewedDecision, ReviewedCannot, ReviewedOut, ReviewedAlready)
 ).pipe(
-  S.annotate({ identifier: "ReviewedRow", description: "One item of the file as the review reads it." }),
+  $I.annotate("ReviewedRow", { description: "One item of the file as the review reads it." }),
   S.toTaggedUnion("outcome")
 )
 export type ReviewedRow = typeof ReviewedRow.Type
@@ -463,7 +464,7 @@ export class UnitTotal extends S.Opaque<UnitTotal, { readonly brand: unique symb
   S.Struct({
     unit: S.String,
     quantity: S.Finite
-  }).annotate({ identifier: "UnitTotal", description: "The review's UnitTotal record." })
+  }).pipe($I.annotate("UnitTotal", { description: "The review's UnitTotal record." }))
 ) {}
 export declare namespace UnitTotal {
   export interface Encoded {
@@ -496,7 +497,7 @@ export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>(
     }),
     fixed: S.Struct({ rows: S.Natural, cells: S.Natural }),
     sums: S.Struct({ fileStockValue: S.String, readyStockValue: S.String, readyQuantities: S.Array(UnitTotal) })
-  }).annotate({ identifier: "Review", description: "The review's Review record." })
+  }).pipe($I.annotate("Review", { description: "The review's Review record." }))
 ) {}
 export declare namespace Review {
   export interface Encoded {
@@ -590,10 +591,11 @@ type Rival = { readonly id: string; readonly place: ReturnType<typeof placeOf>; 
  *
  * @category models
  */
-export const RivalStanding = LiteralKit(["LeftOut", "Kept", "Decided", "Undecided"]).annotate({
-  identifier: "RivalStanding",
-  description: "Where a row that shares its SKU with others stands, from its own decision alone"
-})
+export const RivalStanding = LiteralKit(["LeftOut", "Kept", "Decided", "Undecided"]).pipe(
+  $I.annotate("RivalStanding", {
+    description: "Where a row that shares its SKU with others stands, from its own decision alone"
+  })
+)
 export type RivalStanding = typeof RivalStanding.Type
 export declare namespace RivalStanding {
   export type Encoded = "LeftOut" | "Kept" | "Decided" | "Undecided"

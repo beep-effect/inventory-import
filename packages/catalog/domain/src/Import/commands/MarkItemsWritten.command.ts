@@ -13,6 +13,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NotPermitted, requireOwnedImport } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
@@ -36,7 +37,7 @@ export class Command extends Domain.Command(
     events: [ItemsWritten.Event],
     rejects: [NotPermitted, ImportNotFound]
   },
-  { description: "Record completion of the item writes for the import's confirmed plan" }
+  $I.named("MarkItemsWritten", { description: "Record completion of the item writes for the import's confirmed plan" })
 ) {}
 
 export declare namespace Command {

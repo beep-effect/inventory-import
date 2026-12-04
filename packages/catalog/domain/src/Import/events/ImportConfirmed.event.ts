@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 import {
@@ -36,7 +37,9 @@ export class Event extends Domain.Event(
     notImported: S.Natural,
     by: S.String
   },
-  { description: "The import was confirmed: how many rows were created, updated, already there and not imported" }
+  $I.named("ImportConfirmed", {
+    description: "The import was confirmed: how many rows were created, updated, already there and not imported"
+  })
 ) {}
 
 /**

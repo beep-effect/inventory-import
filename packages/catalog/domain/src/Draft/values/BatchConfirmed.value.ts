@@ -8,6 +8,7 @@
 import type * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { InputPlace } from "./InputPlace.value.ts"
 
@@ -37,7 +38,7 @@ export class BatchConfirmed extends S.Opaque<BatchConfirmed, { readonly brand: u
       })
     ),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the confirm was recorded" }))
-  }).annotate({ description: "A confirm recorded: written as writing, with no count" })
+  }).pipe($I.annotate("BatchConfirmed", { description: "A confirm recorded: written as writing, with no count" }))
 ) {}
 export declare namespace BatchConfirmed {
   export interface Encoded {

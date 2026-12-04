@@ -10,6 +10,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The header a server call names its agent in. Read on the catalog's server Api only.
  *
@@ -23,10 +25,11 @@ export const actingAgentHeader = "x-inventory-acting-agent"
  *
  * @category models
  */
-export const ActingAgent = LiteralKit(["Suggestions"]).annotate({
-  identifier: "ActingAgent",
-  description: "Which of the server's agents a call to the catalog's server Api is made by"
-})
+export const ActingAgent = LiteralKit(["Suggestions"]).pipe(
+  $I.annotate("ActingAgent", {
+    description: "Which of the server's agents a call to the catalog's server Api is made by"
+  })
+)
 export type ActingAgent = typeof ActingAgent.Type
 export declare namespace ActingAgent {
   export type Encoded = "Suggestions"

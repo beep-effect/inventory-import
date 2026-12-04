@@ -22,11 +22,11 @@ import * as Str from "effect/String"
 import type { SourceFile, Type } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { collapsedLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
 import { readPackageManifest } from "../IdiomIndex/IdiomIndex.task.ts"
 import type { SchemaIndexEntry } from "./SchemaIdioms.schema.ts"
@@ -39,11 +39,9 @@ import {
   SchemaIndexCombinator
 } from "./SchemaIdioms.schema.ts"
 
-const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdioms.extract")
-
 class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { readonly brand: unique symbol }>()(
   S.Struct({ version: S.SemVerFromString }).pipe(
-    $I.annoteSchema("EffectPackageManifest", {
+    $I.annotate("SchemaIndexEffectPackageManifest", {
       description: "The installed effect package.json fields the schema index records."
     })
   )
@@ -181,7 +179,7 @@ export const jsDocSummary = (description: string): O.Option<string> =>
 
 class SchemaDoc extends S.Opaque<SchemaDoc, { readonly brand: unique symbol }>()(
   S.Struct({ summary: S.Option(S.String), category: S.Option(S.String) }).pipe(
-    $I.annoteSchema("SchemaDoc", {
+    $I.annotate("SchemaDoc", {
       description: "The JSDoc summary sentence and @category read for one exported declaration."
     })
   )

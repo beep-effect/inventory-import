@@ -27,6 +27,7 @@ import { SameOrigin } from "@inventory/kernel/SameOrigin"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { ModelCallsUncounted, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
+import { $I } from "../../internal/identity.ts"
 import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
 
@@ -46,7 +47,7 @@ export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }
     fallbackModels: S.Array(S.String).annotateKey({
       description: "Models this provider tries, in order, when the first one fails (OpenRouter's models list)."
     })
-  }).annotate({ identifier: "AiRoute", description: "One provider in the order the server tries them." })
+  }).pipe($I.annotate("AiRoute", { description: "One provider in the order the server tries them." }))
 ) {}
 
 /** The encoded form of `AiRoute`. */
@@ -72,10 +73,11 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
     reason: S.String.annotateKey({
       description: "One sentence for the screen: why AI is off, or what will answer when it is on."
     })
-  }).annotate({
-    identifier: "AiStatus",
-    description: "What will answer a model call, so nobody waits on a missing key."
-  })
+  }).pipe(
+    $I.annotate("AiStatus", {
+      description: "What will answer a model call, so nobody waits on a missing key."
+    })
+  )
 ) {}
 
 /** The encoded form of `AiStatus`. */
@@ -100,10 +102,11 @@ export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: uniqu
       })
     }).annotateKey({ description: "Whether the database answers, and one count read from it" }),
     ai: AiStatus
-  }).annotate({
-    identifier: "SystemStatus",
-    description: "Whether the database answers and what will answer a model call."
-  })
+  }).pipe(
+    $I.annotate("SystemStatus", {
+      description: "Whether the database answers and what will answer a model call."
+    })
+  )
 ) {}
 
 /** The encoded form of `SystemStatus`. */
@@ -124,10 +127,11 @@ export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }
       examples: [840]
     }).pipe(S.decodeTo(S.Duration, SchemaTransformation.durationFromMillis)),
     answeredBy: AnsweredBy
-  }).annotate({
-    identifier: "AiCheck",
-    description: "The model's answer to a short test prompt, and how long it took."
-  })
+  }).pipe(
+    $I.annotate("AiCheck", {
+      description: "The model's answer to a short test prompt, and how long it took."
+    })
+  )
 ) {}
 
 /** The encoded form of `AiCheck`. */

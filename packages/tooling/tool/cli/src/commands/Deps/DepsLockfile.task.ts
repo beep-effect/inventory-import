@@ -25,14 +25,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { Line, err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { FileSpec } from "../Patches/Patches.schema.ts"
-
-const $I = $RepoCliId.create("commands/Deps/DepsLockfile.task")
 
 /**
  * Where the copy is resolved, from the root: inside node_modules, which git and every turbo input leave out.
@@ -48,7 +45,7 @@ const named = S.Record(S.String, S.Unknown)
  *
  * @category schemas
  */
-export class LockInputs extends S.Class<LockInputs, { readonly brand: unique symbol }>($I`LockInputs`)(
+export class LockInputs extends S.Class<LockInputs, { readonly brand: unique symbol }>($I.id("LockInputs"))(
   {
     patchedDependencies: S.Record(S.String, S.String).pipe(
       S.annotateKey({ description: "Each patched package and the patch file bun applies to it" }),
@@ -71,7 +68,7 @@ export class LockInputs extends S.Class<LockInputs, { readonly brand: unique sym
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     )
   },
-  $I.annote("LockInputs", { description: "What in the root's package.json names a file bun reads to resolve" })
+  { description: "What in the root's package.json names a file bun reads to resolve" }
 ) {}
 
 /** The encoded value of `LockInputs`, written out. */
@@ -101,7 +98,7 @@ export const LockfileFinding = S.TaggedUnion({
   Unresolved: {
     output: S.String.pipe(S.annotateKey({ description: "What bun said, its last lines" }))
   }
-}).pipe($I.annoteSchema("LockfileFinding", { description: "Whether bun.lock holds what every package.json asks" }))
+}).pipe($I.annotate("LockfileFinding", { description: "Whether bun.lock holds what every package.json asks" }))
 
 /**
  * The decoded value of `LockfileFinding`.

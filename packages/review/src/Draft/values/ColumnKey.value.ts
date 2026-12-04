@@ -6,9 +6,7 @@
 
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewDecision")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A column's id as the caller gives it ("unitCost").
@@ -16,7 +14,7 @@ const $I = $ReviewId.create("ReviewDecision")
  * @category schemas
  */
 export const ColumnKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
-  $I.annoteSchema("ColumnKey", { description: "A column's id as the screen gives it", examples: ["unitCost"] })
+  $I.annotate("ColumnKey", { description: "A column's id as the screen gives it", examples: ["unitCost"] })
 )
 
 /**

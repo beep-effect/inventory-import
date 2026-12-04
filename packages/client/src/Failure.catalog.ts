@@ -9,6 +9,13 @@ import * as S from "effect/Schema"
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 
+import { $I } from "./internal/identity.ts"
+
+/**
+ * Messages for client, transport and request failures.
+ *
+ * @category models
+ */
 export const FailureText = S.TaggedUnion({
   MissingImport: {},
   Unhandled: {},
@@ -46,7 +53,7 @@ export const FailureText = S.TaggedUnion({
   FieldRefused: { label: S.String },
   SeveralProblems: { count: S.Natural },
   Reference: { id: S.String }
-})
+}).pipe($I.annotate("FailureText", { description: "Messages for client, transport and request failures." }))
 export type FailureText = typeof FailureText.Type
 export declare namespace FailureText {
   export type Encoded =

@@ -522,7 +522,6 @@ copied tests included, with no override.
 `console`; service keys from the package composer (`$I.id("Activities")`); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
 `effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
-A package not yet swept still uses the old composer.
 
 **How a ledger line follows its file** (`Laws/internal/ledger.ts`, for every law whose ledger lists a number of
 places a file; its tests are `packages/tooling/tool/cli/test/LedgerCarry.test.ts`). A ledger only falls, and it is
@@ -800,8 +799,7 @@ ledger part, so a base from before the marker is still a base.
   wildcard reaches into either folder, so a component the shadcn CLI adds cannot be forgotten. The kit's house files
   are `laws pattern-keys`'. Its tests are `packages/tooling/tool/cli/test/Exports.test.ts`.
 - **`laws identity`** (`identity:check`) checks the [eight identity rules](standards/identity.md) in the source of
-  each workspace that uses the new maker in `src/internal/identity.ts`. A maker elsewhere in unswept source
-  gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
+  every owned workspace. A maker outside `src/internal/identity.ts` gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed
   files. Before writing source, it checks all proposed names together. Declarations that would share a name
   stay for their author to distinguish. Both write modes check the resulting package source and report outstanding work. `--write --tests` converts
   old composer calls in the package's own `test/` and an app's `cli/test/`. Source comes from its `src/` and an app's `cli/src/` with the

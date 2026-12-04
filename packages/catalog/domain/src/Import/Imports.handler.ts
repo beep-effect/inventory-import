@@ -109,6 +109,7 @@ import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
+import { $I } from "../internal/identity.ts"
 import { ownValue } from "../internal/ownValue.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
@@ -266,9 +267,12 @@ const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
 type SaveAsked = Pick<SaveRequest, "madeOn" | "set" | "clear"> & { readonly over: Over }
 
 /** How many tries a save has left, what overtook the earlier ones, and what they answered. */
-class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>()(
+class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>(
+  $I.id("DraftContention")
+)(
   "DraftContention",
-  {}
+  {},
+  { description: "How many tries a save has left, what overtook the earlier ones, and what they answered." }
 ) {}
 
 const contentionRetry = {

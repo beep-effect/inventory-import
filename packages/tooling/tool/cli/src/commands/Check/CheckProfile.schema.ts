@@ -13,12 +13,10 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
 import { globFits } from "../Laws/ModelInputs.check.ts"
-
-const $I = $RepoCliId.create("commands/Check/CheckProfile.schema")
 
 /**
  * Why a path is on the always-run list: `Install` is what every workspace is built or installed from, so turbo's
@@ -28,7 +26,7 @@ const $I = $RepoCliId.create("commands/Check/CheckProfile.schema")
  * @category schemas
  */
 export const AlwaysRunKind = LiteralKit(["Install", "Rules"]).pipe(
-  $I.annoteSchema("AlwaysRunKind", { description: "What every install reads, or what decides a skip" })
+  $I.annotate("AlwaysRunKind", { description: "What every install reads, or what decides a skip" })
 )
 
 /**
@@ -64,7 +62,7 @@ export const AlwaysRunPath = S.TaggedUnion({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The file's name, in whichever folder it is" })),
     kind
   }
-}).pipe($I.annoteSchema("AlwaysRunPath", { description: "A path whose change runs every job" }))
+}).pipe($I.annotate("AlwaysRunPath", { description: "A path whose change runs every job" }))
 
 /**
  * The decoded value of `AlwaysRunPath`.
@@ -184,7 +182,7 @@ export class DocumentsTable extends S.Opaque<DocumentsTable, { readonly brand: u
     extensions: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "File endings that are documents, each with its dot" })
     )
-  }).pipe($I.annoteSchema("DocumentsTable", { description: "Which paths are documents and not code" }))
+  }).pipe($I.annotate("DocumentsTable", { description: "Which paths are documents and not code" }))
 ) {}
 
 /** The encoded value of `DocumentsTable`, written out. */
@@ -231,7 +229,7 @@ export const ProfileJob = LiteralKit([
   "two-reviewers",
   "preview",
   "fallow"
-]).pipe($I.annoteSchema("ProfileJob", { description: "A job that runs or skips by the change's profile" }))
+]).pipe($I.annotate("ProfileJob", { description: "A job that runs or skips by the change's profile" }))
 
 /**
  * The decoded value of `ProfileJob`.
@@ -280,7 +278,7 @@ export const ChangeKind = S.TaggedUnion({
   },
   Documents: { files },
   Code: { files }
-}).pipe($I.annoteSchema("ChangeKind", { description: "What a change is, for the checks" }))
+}).pipe($I.annotate("ChangeKind", { description: "What a change is, for the checks" }))
 
 /**
  * The decoded value of `ChangeKind`.
@@ -352,7 +350,7 @@ export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: uni
     change: ChangeKind.pipe(S.annotateKey({ description: "What the change is" })),
     run: S.Boolean.pipe(S.annotateKey({ description: "Whether the job's own work runs" })),
     sentence: S.String.pipe(S.annotateKey({ description: "What the job prints before it runs or skips" }))
-  }).pipe($I.annoteSchema("ChangeProfile", { description: "A change's kind and what one job does about it" }))
+  }).pipe($I.annotate("ChangeProfile", { description: "A change's kind and what one job does about it" }))
 ) {}
 
 /** The encoded value of `ChangeProfile`, written out. */
@@ -376,7 +374,7 @@ export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: u
       S.annotateKey({ description: "Runtime, development and peer dependency names" })
     ),
     scripts: S.Array(S.String).pipe(S.annotateKey({ description: "The names of its scripts" }))
-  }).pipe($I.annoteSchema("ProfilePackage", { description: "A workspace's folder, scripts and dependency edges" }))
+  }).pipe($I.annotate("ProfilePackage", { description: "A workspace's folder, scripts and dependency edges" }))
 ) {}
 
 /** The encoded value of `ProfilePackage`, written out. */
@@ -404,7 +402,7 @@ export const TaskRead = S.TaggedUnion({
   Every: {
     glob: S.NonEmptyString.pipe(S.annotateKey({ description: "The files, as a glob from the repository's root" }))
   }
-}).pipe($I.annoteSchema("TaskRead", { description: "An input a task reads from outside its workspace" }))
+}).pipe($I.annotate("TaskRead", { description: "An input a task reads from outside its workspace" }))
 
 /**
  * The decoded value of `TaskRead`.
@@ -450,7 +448,7 @@ export const JobRule = S.TaggedUnion({
       S.annotateKey({ description: "The turbo tasks the job runs in every workspace that has them" })
     )
   }
-}).pipe($I.annoteSchema("JobRule", { description: "Which workspaces a job exercises" }))
+}).pipe($I.annotate("JobRule", { description: "Which workspaces a job exercises" }))
 
 /** A job's rule. */
 export type JobRule = typeof JobRule.Type
@@ -524,7 +522,7 @@ export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: uniqu
     changedFiles: S.Array(S.String).pipe(
       S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
     )
-  }).pipe($I.annoteSchema("ProfileInput", { description: "A change and the job that asks about it" }))
+  }).pipe($I.annotate("ProfileInput", { description: "A change and the job that asks about it" }))
 ) {}
 
 /** The encoded value of `ProfileInput`, written out. */

@@ -14,18 +14,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The five words as they are written: one a row, and they add up to the file's rows. */
 // literal-case: OpenTelemetry span attributes and metrics retain their published values.
-const OutcomeWordText = LiteralKit([
-  "ready",
-  "needs_a_decision",
-  "cannot_import",
-  "left_out",
-  "already_there"
-]).annotate({
-  identifier: "OutcomeWord",
-  description: "One of the five outcomes a review's row has, as the spans and the metric say it"
-})
+const OutcomeWordText = LiteralKit(["ready", "needs_a_decision", "cannot_import", "left_out", "already_there"]).pipe(
+  $I.annotate("OutcomeWordText", {
+    description: "One of the five outcomes a review's row has, as the spans and the metric say it"
+  })
+)
 
 /** The words of `OutcomeWordText`. */
 type OutcomeWordText = typeof OutcomeWordText.Type
@@ -61,8 +58,7 @@ export const OutcomeWord = OutcomeWordText.pipe(
     ),
     encode: SchemaGetter.transform(outcomeWord)
   }),
-  S.annotate({
-    identifier: "OutcomeWordFromText",
+  $I.annotate("OutcomeWord", {
     description: "A review's outcome, written as the word the spans and the metric say it by"
   })
 )

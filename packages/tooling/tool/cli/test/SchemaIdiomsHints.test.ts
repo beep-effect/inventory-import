@@ -45,14 +45,14 @@ const hintsOf = (text: string) => hintsAt(text, "src/Fixture.ts", O.none())
 
 const OPUS_O3_REDUCED = A.join(
   [
-    'import { $CiopsId } from "@beep/identity/packages";',
+    'import { $I } from "../internal/identity.ts";',
     'import { Port } from "@beep/schema/Port";',
     'import { SemanticVersion } from "@beep/schema/SemanticVersion";',
     'import { HttpsUrl } from "@beep/schema/URL";',
     'import * as S from "effect/Schema";',
     'import * as SchemaTransformation from "effect/SchemaTransformation";',
     "",
-    'const $I = $CiopsId.create("fleet/RunnerFleet");',
+    "",
     "",
     "/**",
     " * **Example** (Decode a runner)",
@@ -63,7 +63,7 @@ const OPUS_O3_REDUCED = A.join(
     " */",
     "export const RunnerHost = S.Trim.check(S.isNonEmpty()).pipe(",
     '  S.brand("RunnerHost"),',
-    '  $I.annoteSchema("RunnerHost", {',
+    '  $I.annotate("RunnerHost", {',
     '    description: "Address or host name a runner listens on.",',
     "  })",
     ");",
@@ -74,10 +74,10 @@ const OPUS_O3_REDUCED = A.join(
     "",
     "export const DiskFreeBytes = S.Natural.pipe(",
     '  S.brand("DiskFreeBytes"),',
-    '  $I.annoteSchema("DiskFreeBytes", { description: "Free disk space in bytes." })',
+    '  $I.annotate("DiskFreeBytes", { description: "Free disk space in bytes." })',
     ");",
     "",
-    "export class Runner extends S.Class<Runner>($I`Runner`)({",
+    'export class Runner extends S.Class<Runner>($I.id("Runner"))({',
     "  lastHeartbeatAt: S.DateTimeUtcFromString,",
     "  startedAt: S.DateTimeUtcFromMillis,",
     "  heartbeatTimeout: HeartbeatTimeout,",
@@ -478,7 +478,7 @@ describe("schema idiom hints", () => {
           "  pollInterval: S.Number.pipe(...combinators),",
           '  waitMs: S.Number.pipe(S.brand?.("Wait")),',
           "  retryMs: S.Number.pipe(S.Struct.fields),",
-          '  graceMs: S.Number.pipe(helper.annoteSchema("x")),',
+          '  graceMs: S.Number.pipe(helper.annotate("x")),',
           "  idleMs: S.Number.pipe(S.mutable),",
           "  fromMillisMs: S.Number.pipe(durations.fromMillis()),",
           "  localDecodeMs: S.Number.pipe(local.decodeTo(S.Duration)),",
@@ -489,9 +489,9 @@ describe("schema idiom hints", () => {
     expect(
       hintsOf(
         lines(
-          "const $I = { annoteSchema: (name: string) => name };",
+          "const $I = { annotate: (name: string) => name };",
           "export const Wire = S.Struct({",
-          '  timeoutMs: S.Number.pipe(S.check(S.isGreaterThan(0)), S.brand("Timeout"), $I.annoteSchema("T")),',
+          '  timeoutMs: S.Number.pipe(S.check(S.isGreaterThan(0)), S.brand("Timeout"), $I.annotate("T")),',
           "  delayMs: S.Number.pipe(S.annotate({}), S.annotateKey({}), S.withConstructorDefault(make)),",
           "  ttl: S.Number.pipe(S.withDecodingDefault(make), S.withDecodingDefaultKey(make), S.optionalKey),",
           "  waitMs: S.Number.pipe(S.withDecodingDefaultType(make), S.withDecodingDefaultTypeKey(make)),",
@@ -510,35 +510,35 @@ describe("schema idiom hints", () => {
     expect(
       hintsOf(
         lines(
-          "const helper = {annoteSchema: (_: string) => (_: typeof S.Number) => S.DurationFromMillis};",
-          'export const Wire = S.Struct({timeoutMs: S.Number.pipe(helper.annoteSchema("Timeout"))});'
+          "const helper = {annotate: (_: string) => (_: typeof S.Number) => S.DurationFromMillis};",
+          'export const Wire = S.Struct({timeoutMs: S.Number.pipe(helper.annotate("Timeout"))});'
         )
       )
     ).toEqual([])
     expect(
       hintsOf(
         lines(
-          "const helper = {annote: () => (_: typeof S.Number) => S.DurationFromMillis}; export const Wire=S.Struct({timeoutMs:S.Number.pipe(helper.annote())});"
+          "const helper = {annotate: () => (_: typeof S.Number) => S.DurationFromMillis}; export const Wire=S.Struct({timeoutMs:S.Number.pipe(helper.annotate())});"
         )
       )
     ).toEqual([])
     expect(
       hintsOf(
         lines(
-          "const $I = { annoteSchema: (name: string) => name };",
-          'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annoteSchema("T")) });',
+          "const $I = { annotate: (name: string) => name };",
+          'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annotate("T")) });',
           "export const make = ($I: unknown) => $I;"
         )
       )
     ).toEqual([])
     expect(
-      hintsOf(lines('export const Wire = S.Struct({ timeoutMs: S.Number.pipe($Undeclared.annoteSchema("T")) });'))
+      hintsOf(lines('export const Wire = S.Struct({ timeoutMs: S.Number.pipe($Undeclared.annotate("T")) });'))
     ).toEqual([])
     expect(
       hintsOf(
         lines(
-          'const $I = $RepoCliId.create("demo");',
-          'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annoteSchema("T")) });'
+          'import { $I } from "../internal/identity.ts";',
+          'export const Wire = S.Struct({ timeoutMs: S.Number.pipe($I.annotate("T")) });'
         )
       )
     ).toEqual(["L3 timeoutMs Duration number"])
@@ -639,17 +639,17 @@ describe("schema idiom hints", () => {
     expect(
       hintsOf(
         lines(
-          'const $I = $RepoCliId.create("demo");',
-          'export const Wire = S.Struct({ timeoutMs: S.Number }).pipe($I.annoteSchema("Wire")).mapFields(rewrite);'
+          'import { $I } from "../internal/identity.ts";',
+          'export const Wire = S.Struct({ timeoutMs: S.Number }).pipe($I.annotate("Wire")).mapFields(rewrite);'
         )
       )
     ).toEqual([])
     expect(
       hintsOf(
         lines(
-          'const $I = $RepoCliId.create("demo");',
+          'import { $I } from "../internal/identity.ts";',
           "export class Wire extends S.Opaque<Wire, { readonly brand: unique symbol }>()(",
-          '  S.Struct({ timeoutMs: S.Number }).pipe($I.annoteSchema("Wire"), S.annotate({}))',
+          '  S.Struct({ timeoutMs: S.Number }).pipe($I.annotate("Wire"), S.annotate({}))',
           ") {}",
           'export const Checked = pipe(S.Struct({ listenPort: S.Int }), S.brand("Checked"));',
           "export const Annotated = S.Struct({ sizeBytes: S.Number }).annotate({}).check(S.makeFilter(isValid));",

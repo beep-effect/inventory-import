@@ -8,6 +8,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -37,7 +38,7 @@ export class HistoryRow extends S.Opaque<HistoryRow, { readonly brand: unique sy
     actor: S.String.pipe(S.annotateKey({ description: "The member who pressed the act" })),
     flags: Flags.pipe(S.annotateKey({ description: "That decision, as its flags' text" })),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching that decision was made on" }))
-  }).annotate({ description: "One act on one row, as the import counted it" })
+  }).pipe($I.annotate("HistoryRow", { description: "One act on one row, as the import counted it" }))
 ) {}
 export declare namespace HistoryRow {
   export interface Encoded {

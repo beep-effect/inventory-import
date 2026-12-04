@@ -5,10 +5,9 @@
  * @packageDocumentation
  */
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("Group.schema")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A group of `beep`, as the first word of a call names it.
@@ -44,7 +43,7 @@ export const Group = LiteralKit([
   "vendor",
   "version-sync"
 ]).pipe(
-  $I.annoteSchema("Group", {
+  $I.annotate("Group", {
     description: "A group of the repository's command line, named by the first word of a call"
   })
 )

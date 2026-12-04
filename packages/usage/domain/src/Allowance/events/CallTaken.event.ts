@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
+import { $I } from "../../internal/identity.ts"
 import { IdText } from "../../values/IdText.value.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 
@@ -56,7 +57,7 @@ export class Event extends Domain.Event(
     by: IdText.pipe(S.annotateKey({ description: "The member who asked for the call" })),
     purpose: recordedPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
   },
-  { description: "One model call was taken from an organization's allowance for the day" }
+  $I.named("CallTaken", { description: "One model call was taken from an organization's allowance for the day" })
 ) {}
 
 /**

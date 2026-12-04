@@ -42,6 +42,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { isDecisionFile, isNamed, slugOfFile } from "../Decisions/Decisions.rules.ts"
 import { GovernsLine, governsLines } from "./Comments.schema.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
@@ -352,7 +353,11 @@ export const hazardsSentence = listedSentence(hazardsSpec)
 export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
 
 /**
- * What `laws comment-ledgers` did with one law's ledger: wrote it, found main holding it, or could not list the
+ * What the comment-ledgers command did with a law's ledger.
+ *
+ * **Details**
+ *
+ * It wrote the ledger, found main holding it, or could not list the
  * files.
  *
  * @category schemas
@@ -371,7 +376,7 @@ export const LedgerWritten = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git or the ledger said, so nothing was written" }))
   }
-})
+}).pipe($I.annotate("LedgerWritten", { description: "What the comment-ledgers command did with a law's ledger." }))
 
 /**
  * The decoded value of `LedgerWritten`.

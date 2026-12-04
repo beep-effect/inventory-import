@@ -6,7 +6,6 @@
   "packages/foundation/ui-system/form/src/Form.runtime.ts": 6,
   "packages/foundation/ui-system/form/src/FormApp.hook.ts": 1,
   "packages/foundation/ui-system/form/src/FormFocus.browser.ts": 3,
-  "packages/foundation/ui-system/form/src/internal/identity.ts": 1,
   "packages/foundation/ui-system/form/src/values/ErrorMessage.value.ts": 2,
   "packages/foundation/ui-system/form/src/values/FormSentence.value.ts": 2,
   "packages/foundation/ui-system/form/src/values/NoBoxIssues.value.ts": 2,

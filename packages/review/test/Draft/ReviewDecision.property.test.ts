@@ -242,7 +242,7 @@ it("documents optional review fields on the encoded keys", () => {
   ]
   for (const { schema, name, key, description } of fields) {
     const document = S.toJsonSchemaDocument(schema)
-    expect(document.definitions[`@beep/inventory/review/ReviewRegion/${name}`]).toMatchObject({
+    expect(document.definitions[`@inventory/review/${name}`]).toMatchObject({
       properties: { [key]: { allOf: expect.arrayContaining([{ description }]) } }
     })
   }

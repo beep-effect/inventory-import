@@ -118,9 +118,10 @@ Each finding prints the file, the line, the rule and the line to write instead.
 - [ ] `bun run beep laws identity --census` prints, for every owned workspace, 0 declarations named by a literal,
       0 not named, 0 named through the old composer, 0 blocks with a bare record, and 0 workspaces that declare
       something without `src/internal/identity.ts`.
-- [ ] `rg -n 'annoteSchema|annoteError|annoteKey|\$[A-Za-z]+Id\.(create|compose|make|annote)\(|\$[A-Za-z]*Id`|@beep/identity/(packages|Id|Root|Vocab|Defect)' apps packages -g '*.ts' -g '*.tsx'`
-      finds nothing outside the identity law's own test fixtures; the other tools' tests that held the old names
-      went with their matchers.
+- [ ] No application or package declaration uses the former composer or its retired subpath imports.
+      The census counts an old call and the fixer converts it in their tests. The pull request accounts
+      for matches in the migration tool and its fixtures, as
+      [Benjamin decided](../../explorations/identity/decisions/2026-12-03-keep-the-identity-fixers-migration-support.md).
 - [ ] Each rule refuses: for rules 1 to 8, a fixture in the law's test, and one shown by hand (an unnamed
       exported schema added to `packages/kernel`, the sentence `bun run check` prints read back in the pull
       request).

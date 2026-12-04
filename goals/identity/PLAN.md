@@ -111,33 +111,33 @@ left for a person as descriptions / names that differ / names given twice.
 
 | # | Package | Files | Tests | For a person | Status |
 | --- | --- | --- | --- | --- | --- |
-| 3 | `packages/access/contract` | 14 | 1 | none | todo |
-| 4 | `packages/access/domain` | 16 | 1 | none | todo |
-| 5 | `packages/drivers/better-auth` | 7 | 2 | none | todo |
-| 6 | `packages/drivers/d1` | 5 | 4 | none | todo |
-| 7 | `packages/drivers/openrouter` | 7 | 1 | none | todo |
-| 8 | `packages/foundation/browser/browser` | 1 | 1 | none | todo |
-| 9 | `packages/foundation/modeling/csv` | 11 | 1 | none | todo |
-| 10 | `packages/foundation/modeling/vocabulary` | 4 | 1 | none | todo |
-| 11 | `packages/foundation/ui-system/form` | 7 | 3 | none | todo |
-| 12 | `packages/infra` | 10 | 0 | none | todo |
-| 13 | `packages/usage/contract` | 4 | 0 | none | todo |
-| 14 | `packages/foundation/primitive/observability` | 3 | 2 | 1 / 0 / 0 | todo |
-| 15 | `apps/model` | 7 | 0 | 1 / 0 / 0 | todo |
-| 16 | `packages/usage/domain` | 13 | 0 | 1 / 0 / 0 | todo |
-| 17 | `packages/access/web` | 20 | 1 | 1 / 0 / 0 | todo |
-| 18 | `packages/foundation/modeling/xlsx` | 14 | 3 | 1 / 1 / 0 | todo |
-| 19 | `packages/access/host` | 11 | 3 | 0 / 1 / 2 | todo |
-| 20 | `packages/ontology` | 13 | 6 | 2 / 0 / 2 | todo |
-| 21 | `packages/client` | 16 | 0 | 5 / 0 / 0 | todo |
-| 22 | `packages/foundation/ui-system/ui` | 15 | 0 | 4 / 0 / 1 | todo |
-| 23 | `packages/review` | 83 | 2 | 4 / 3 / 0 | todo |
+| 3 | `packages/access/contract` | 14 | 1 | none | done |
+| 4 | `packages/access/domain` | 16 | 1 | none | done |
+| 5 | `packages/drivers/better-auth` | 7 | 2 | none | done |
+| 6 | `packages/drivers/d1` | 5 | 4 | none | done |
+| 7 | `packages/drivers/openrouter` | 7 | 1 | none | done |
+| 8 | `packages/foundation/browser/browser` | 1 | 1 | none | done |
+| 9 | `packages/foundation/modeling/csv` | 11 | 1 | none | doing |
+| 10 | `packages/foundation/modeling/vocabulary` | 4 | 1 | none | doing |
+| 11 | `packages/foundation/ui-system/form` | 7 | 3 | none | doing |
+| 12 | `packages/infra` | 10 | 0 | none | doing |
+| 13 | `packages/usage/contract` | 4 | 0 | none | doing |
+| 14 | `packages/foundation/primitive/observability` | 3 | 2 | 1 / 0 / 0 | doing |
+| 15 | `apps/model` | 7 | 0 | 1 / 0 / 0 | doing |
+| 16 | `packages/usage/domain` | 13 | 0 | 1 / 0 / 0 | doing |
+| 17 | `packages/access/web` | 20 | 1 | 1 / 0 / 0 | doing |
+| 18 | `packages/foundation/modeling/xlsx` | 14 | 3 | 1 / 1 / 0 | doing |
+| 19 | `packages/access/host` | 11 | 3 | 0 / 1 / 2 | doing |
+| 20 | `packages/ontology` | 13 | 6 | 2 / 0 / 2 | doing |
+| 21 | `packages/client` | 16 | 0 | 5 / 0 / 0 | doing |
+| 22 | `packages/foundation/ui-system/ui` | 15 | 0 | 4 / 0 / 1 | doing |
+| 23 | `packages/review` | 83 | 2 | 4 / 3 / 0 | doing |
 | 24 | `packages/catalog/web` | 35 | 0 | 7 / 0 / 0 | todo |
-| 25 | `apps/inventory` | 22 | 0 | 14 / 0 / 0 | todo |
-| 26 | `packages/catalog/host` | 19 | 0 | 14 / 1 / 3 | todo |
-| 27 | `packages/catalog/contract` | 89 | 0 | 14 / 2 / 2, and one hand-written check identifier | todo |
-| 28 | `packages/tooling/tool/cli` | 162 | 2 | 8 / 5 / 14 | todo |
-| 29 | `packages/catalog/domain` | 233 | 0 | 14 / 12 / 16 | todo |
+| 25 | `apps/inventory` | 22 | 0 | 14 / 0 / 0 | doing |
+| 26 | `packages/catalog/host` | 19 | 0 | 14 / 1 / 3 | doing |
+| 27 | `packages/catalog/contract` | 89 | 0 | 14 / 2 / 2, and one hand-written check identifier | doing |
+| 28 | `packages/tooling/tool/cli` | 162 | 2 | 8 / 5 / 14 | doing |
+| 29 | `packages/catalog/domain` | 233 | 0 | 14 / 12 / 16 | doing |
 
 Notes on single rows:
 
@@ -173,7 +173,7 @@ no `identity.ts`.
 
 | # | Step | What it does | Status |
 | --- | --- | --- | --- |
-| 30 | The close | See "Step 30" below. | todo |
+| 30 | The close | See "Step 30" below. | doing |
 
 ### Step 30
 

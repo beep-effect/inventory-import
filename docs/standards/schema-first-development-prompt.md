@@ -210,12 +210,11 @@ complete. Report the exact commands and outcomes.
   overload surfaces, and genuinely type-level machinery.
 - Name the value for the domain concept it models.
 
-In `src/internal/identity.ts`, import `* as Identity` from `@beep/identity-next/Identity` and write
+In `src/internal/identity.ts`, import `* as Identity` from `@beep/identity/Identity` and write
 `export const $I = Identity.make("<npm name>")` with the name from `package.json`. Import that
 file from each declaration. Use `$I.id("Name")` for a class or service identifier,
 `$I.annotate("Name", { description })` in a plain schema's pipe, and `$I.named("Name", { description })`
 for a domain block's record or a wire-side annotation.
-A package not yet swept still uses the old composer.
 
 ### Precision carries invariants
 

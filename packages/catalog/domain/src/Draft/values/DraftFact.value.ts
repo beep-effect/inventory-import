@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -103,7 +104,7 @@ export const DraftFact = S.TaggedUnion({
     change: Change.pipe(S.annotateKey({ description: "The change from which the import stood so" })),
     standing: DraftStanding
   }
-}).annotate({ description: "One thing an import's events said that its rows are read from" })
+}).pipe($I.annotate("DraftFact", { description: "One thing an import's events said that its rows are read from" }))
 export type DraftFact = typeof DraftFact.Type
 export declare namespace DraftFact {
   export type Matched = Extract<DraftFact, { readonly _tag: "Matched" }>

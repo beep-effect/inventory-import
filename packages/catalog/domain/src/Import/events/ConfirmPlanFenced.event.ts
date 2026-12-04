@@ -9,6 +9,7 @@ import { dual } from "effect/Function"
 import * as Domain from "@alchemy.run/domain"
 
 import { ConfirmKey } from "../../Item/ItemText.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import * as ImportState from "../Import.state.ts"
 import { ConfirmPlanHistory, planToken } from "../values/ConfirmPlanHistory.value.ts"
 
@@ -20,7 +21,7 @@ import { ConfirmPlanHistory, planToken } from "../values/ConfirmPlanHistory.valu
 export class Event extends Domain.Event(
   "ConfirmPlanFenced",
   { plan: ConfirmKey },
-  { description: "A confirm id can no longer be accepted for this import" }
+  $I.named("ConfirmPlanFenced", { description: "A confirm id can no longer be accepted for this import" })
 ) {}
 
 /**

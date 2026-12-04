@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
 
@@ -22,7 +23,7 @@ import * as ImportState from "../Import.state.ts"
 export class Event extends Domain.Event(
   "ImportRemoved",
   { change: Change, by: S.String },
-  { description: "An import with nothing in force was removed" }
+  $I.named("ImportRemoved", { description: "An import with nothing in force was removed" })
 ) {}
 
 /**

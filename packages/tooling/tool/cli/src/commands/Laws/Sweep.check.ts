@@ -16,13 +16,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import {
   dualGeneratorsSpec,
   dualPlainSpec,
@@ -40,8 +39,6 @@ import type { Ledger } from "./internal/ledger.ts"
 import { readLedger, writeLedger } from "./internal/ledger.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Sweep.check")
 
 /**
  * The laws the sweep reads. After a law’s ledger is deleted, only the exceptions in its specification apply.
@@ -94,7 +91,7 @@ export const SweepFinding = S.TaggedUnion({
   Done: {
     said: S.String.pipe(S.annotateKey({ description: "What the tool did, in words" }))
   }
-}).pipe($I.annoteSchema("SweepFinding", { description: "What the sweep's tools find" }))
+}).pipe($I.annotate("SweepFinding", { description: "What the sweep's tools find" }))
 
 /**
  * The decoded value of `SweepFinding`.

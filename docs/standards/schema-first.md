@@ -20,7 +20,6 @@ under the repository's full type-check profile. The sources these rules come fro
 In the examples, `S` is `effect/Schema` and `$I` comes from the package's `src/internal/identity.ts`
 ([Identity](identity.md)).
 
-A package not yet swept still uses the old composer.
 
 ## SF-1. A key, an element or a member is annotated as a key
 

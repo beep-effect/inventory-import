@@ -24,7 +24,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Problem } from "../Region/values/Problem.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
-import { $ReviewId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { appliedGroups } from "./Counts.rules.ts"
 import { columnFor, labelValue, plural } from "./DraftWords.rules.ts"
 import { waitingGroups } from "./Groups.rules.ts"
@@ -42,8 +42,6 @@ import { RowView, openProblem } from "./values/RowView.value.ts"
 import type { Step } from "./values/Step.value.ts"
 import type { UndoStep } from "./values/UndoStep.value.ts"
 import { undoStepsKept } from "./values/UndoStep.value.ts"
-
-const $I = $ReviewId.create("ReviewDraft")
 
 /**
  * What one press came to. `Unchanged`: nothing changed, nothing to announce. `Travelled`: an undo or a redo, with the
@@ -137,7 +135,7 @@ const swap: {
 
 /** Which way a step of history goes: back (undo) or forward again (redo). */
 const TravelWay = LiteralKit(["Undo", "Redo"]).pipe(
-  $I.annoteSchema("TravelWay", { description: "Which way a step of history goes: undo or redo" })
+  $I.annotate("TravelWay", { description: "Which way a step of history goes: undo or redo" })
 )
 type TravelWay = typeof TravelWay.Type
 

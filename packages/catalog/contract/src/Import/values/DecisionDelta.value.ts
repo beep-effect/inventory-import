@@ -11,6 +11,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 
 import { Issue, maxRequestIssues } from "@beep/locale/Issue"
 
+import { $I } from "../../internal/identity.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { SavedDecisions } from "./SavedDecisions.value.ts"
 
@@ -37,11 +38,18 @@ export const clearsNoRowItSets = S.makeFilter(
     return conflicts
   },
   {
-    identifier: "ClearsNoRowItSets",
     title: "Disjoint set and clear rows",
     description: "A row can be set or cleared, but cannot be in both sets.",
     expected: "no row both in `set` and in `clear`"
   }
+)
+
+const NewSavedDecisions = SavedDecisions.pipe(
+  $I.annotate("NewSavedDecisions", { description: "Decisions that are new or different, by row id (`row-7`)" }),
+  // The wire example contains only the flags that say something.
+  S.annotateEncoded({
+    examples: [{ "row-55": { accepted: ["unitCost"] }, "row-142": { edits: { name: "Steel Tube 1in" } } }]
+  })
 )
 
 /**
@@ -50,13 +58,7 @@ export const clearsNoRowItSets = S.makeFilter(
  */
 export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: unique symbol }>()(
   S.Struct({
-    set: SavedDecisions.pipe(
-      // On the wire side: the example is what a caller sends, each row with only the flags that say something.
-      S.annotateEncoded({
-        description: "Decisions that are new or different, by row id (`row-7`)",
-        examples: [{ "row-55": { accepted: ["unitCost"] }, "row-142": { edits: { name: "Steel Tube 1in" } } }]
-      })
-    ).annotateKey({
+    set: NewSavedDecisions.annotateKey({
       description: "The rows decided since the last save, each with its whole decision",
       messageMissingKey: "Send `set`: the decisions that are new, by row id, or {} for none."
     }),
@@ -72,11 +74,12 @@ export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: uni
       })
   })
     .check(clearsNoRowItSets)
-    .annotate({
-      identifier: "DecisionDelta",
-      description:
-        "What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose decision was taken back"
-    })
+    .pipe(
+      $I.annotate("DecisionDelta", {
+        description:
+          "What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose decision was taken back"
+      })
+    )
 ) {}
 /** `DecisionDelta` on the wire. */
 export declare namespace DecisionDelta {

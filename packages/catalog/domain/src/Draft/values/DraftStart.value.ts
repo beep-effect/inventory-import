@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { StagedFileName } from "../../Import/values/StagedFileName.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { DraftUploadActivity } from "./DraftUploadActivity.value.ts"
 
 /**
@@ -28,7 +29,7 @@ export class DraftStart extends S.Opaque<DraftStart, { readonly brand: unique sy
       S.annotateKey({ description: "Rows that needed a decision when the file was staged" })
     ),
     activity: DraftUploadActivity
-  }).annotate({ description: "The draft's starting details and upload Activity" })
+  }).pipe($I.annotate("DraftStart", { description: "The draft's starting details and upload Activity" }))
 ) {}
 export declare namespace DraftStart {
   export interface Encoded {

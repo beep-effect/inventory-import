@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * What kind of thing a Note reports. The screen may group or filter by it.
  *
@@ -40,7 +42,7 @@ export const NoteKind = LiteralKit([
   "WrongExtension",
   // Written when a file is staged, not by the reader: more notes than a staged file keeps (`stageTable`).
   "NotesNotKept"
-]).annotate({ description: "What a Note is about, so the screen can group or filter notes." })
+]).pipe($I.annotate("NoteKind", { description: "What a Note is about, so the screen can group or filter notes." }))
 export type NoteKind = typeof NoteKind.Type
 export declare namespace NoteKind {
   export type Encoded =

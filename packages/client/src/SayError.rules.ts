@@ -36,6 +36,7 @@ import { FileMoved } from "./File.browser.ts"
 import { moreRequestIssues, sayLocatedIssue } from "./RequestIssue.catalog.ts"
 import { installedRefusals, installedReporting, installedTroubles } from "./SayError.runtime.ts"
 import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 /** A failure as the person reads it: a short title, an explanation, and the separate problems when there are several. */
 export type Said = {
@@ -72,14 +73,24 @@ const troubleSentence = (kind: string): string =>
 // shape, checked whole (its tag and every field read from it), never a tag looked at alone. The API's own problem
 // documents are Effect's classes, checked by class.
 class ModelTrouble extends S.Opaque<ModelTrouble, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("AiUnavailable", { kind: S.String })
+  S.TaggedStruct("AiUnavailable", { kind: S.String }).pipe(
+    $I.annotate("ModelTrouble", { description: "A model refusal with the kind of trouble it encountered." })
+  )
 ) {}
-class DraftBusy extends S.Opaque<DraftBusy, { readonly brand: unique symbol }>()(S.TaggedStruct("DraftBusy", {})) {}
+class DraftBusy extends S.Opaque<DraftBusy, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("DraftBusy", {}).pipe(
+    $I.annotate("DraftBusy", { description: "A request refused because the draft is busy." })
+  )
+) {}
 class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("FileProblem", { problem: S.String, todo: S.String })
+  S.TaggedStruct("FileProblem", { problem: S.String, todo: S.String }).pipe(
+    $I.annotate("FileProblem", { description: "A file problem with the action the reader can take." })
+  )
 ) {}
 class ReadFailed extends S.Opaque<ReadFailed, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("ReadFailed", { message: S.String })
+  S.TaggedStruct("ReadFailed", { message: S.String }).pipe(
+    $I.annotate("ReadFailed", { description: "A failed read with the message that explains it." })
+  )
 ) {}
 /**
  * A defect as it travels to `sayError`: the whole cause, kept for the console, under a tag of its own so it is said
@@ -91,10 +102,12 @@ class Unexpected extends S.Opaque<Unexpected, { readonly brand: unique symbol }>
     cause: S.Cause(S.Unknown, S.Defect({ includeStack: true })).annotateKey({
       description: "The whole cause the defect came in"
     })
-  }).annotate({ description: "A defect met in the browser, with the cause it came in." })
+  }).pipe($I.annotate("Unexpected", { description: "A defect met in the browser, with the cause it came in." }))
 ) {}
 class FileNotKept extends S.Opaque<FileNotKept, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("FileNotKept", {})
+  S.TaggedStruct("FileNotKept", {}).pipe(
+    $I.annotate("FileNotKept", { description: "The browser could not keep or read the chosen file." })
+  )
 ) {}
 
 /**
@@ -172,15 +185,19 @@ export const sayRequestIssue: {
 
 /** A refused request's issues, as its problem document lists them. */
 class RequestIssues extends S.Opaque<RequestIssues, { readonly brand: unique symbol }>()(
-  S.Struct({ errors: S.Array(S.Unknown) }).annotate({
-    description: "The issues a refused request's problem document lists."
-  })
+  S.Struct({ errors: S.Array(S.Unknown) }).pipe(
+    $I.annotate("RequestIssues", {
+      description: "The issues a refused request's problem document lists."
+    })
+  )
 ) {}
 /** One issue of a refused request, by the path to the value refused. */
 class IssuePath extends S.Opaque<IssuePath, { readonly brand: unique symbol }>()(
-  S.Struct({ path: S.Array(S.Union([S.String, S.Int])) }).annotate({
-    description: "The path to the value one issue of a refused request names."
-  })
+  S.Struct({ path: S.Array(S.Union([S.String, S.Int])) }).pipe(
+    $I.annotate("IssuePath", {
+      description: "The path to the value one issue of a refused request names."
+    })
+  )
 ) {}
 
 // Effect's legacy problem can carry entries without a path. Only its located issues are shown.
@@ -249,7 +266,11 @@ class ReasonWithHeaders extends S.Opaque<ReasonWithHeaders, { readonly brand: un
     response: S.Struct({
       headers: S.declare(Headers.isHeaders).annotate({ description: "An answer's headers" })
     })
-  }).annotate({ description: "The reason of an HTTP client's error, holding the answer's headers." })
+  }).pipe(
+    $I.annotate("ReasonWithHeaders", {
+      description: "The reason of an HTTP client's error, holding the answer's headers."
+    })
+  )
 ) {}
 
 /** The reference a 5xx answer carries in `referenceHeader`, read from the reason of an HTTP client's error. */
@@ -589,9 +610,11 @@ const LostLiveRead = S.String.check(S.isPattern(/^Live read \S+ lost its connect
 
 /** The reason of an HTTP client's error that holds an answer: its status. */
 class ReasonWithStatus extends S.Opaque<ReasonWithStatus, { readonly brand: unique symbol }>()(
-  S.Struct({ response: S.Struct({ status: S.Int }) }).annotate({
-    description: "The reason of an HTTP client's error, holding the answer's status."
-  })
+  S.Struct({ response: S.Struct({ status: S.Int }) }).pipe(
+    $I.annotate("ReasonWithStatus", {
+      description: "The reason of an HTTP client's error, holding the answer's status."
+    })
+  )
 ) {}
 
 /** What an HTTP client's reason met: no answer for a transport's failure, else the status of an answer it holds. */
@@ -644,9 +667,11 @@ class Undeclared extends S.Opaque<Undeclared, { readonly brand: unique symbol }>
   S.Struct({
     // literal-case: the message returned by Alchemy's internalError
     message: S.tag("Internal server error")
-  }).annotate({
-    description: "The defect a model's server sends for a failure its Api does not declare."
-  })
+  }).pipe(
+    $I.annotate("Undeclared", {
+      description: "The defect a model's server sends for a failure its Api does not declare."
+    })
+  )
 ) {}
 const isUndeclared = (error: unknown): boolean => error instanceof Error && S.is(Undeclared)(error)
 

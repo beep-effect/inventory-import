@@ -1,4 +1,3 @@
 {
-  "packages/drivers/duckdb/src/WitnessTables.service.ts": 1,
-  "packages/drivers/duckdb/src/internal/identity.ts": 1
+  "packages/drivers/duckdb/src/WitnessTables.service.ts": 1
 }

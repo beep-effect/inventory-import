@@ -16,6 +16,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
+import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { accessToDraft } from "./DraftAccess.rules.ts"
 import { DraftRows } from "./DraftRows.projection.ts"
@@ -38,7 +39,7 @@ export class MySteps extends Domain.Query(
     middleware: [Session],
     rejects: [ImportNotFound, NotPermitted, StorageUnavailable]
   },
-  { description: "The member's decisions on this import, with their Undo and Redo status" }
+  $I.named("MySteps", { description: "The member's decisions on this import, with their Undo and Redo status" })
 ) {}
 
 /** A cursor this query handed out: the change the next page starts below. */

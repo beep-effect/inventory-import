@@ -27,11 +27,10 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as Base64 from "effect/encoding/Base64"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { ReleaseFiles } from "./AlchemyCeiling.rules.ts"
 import {
   alchemyModule,
@@ -47,8 +46,6 @@ import { AlchemyRelease } from "./AlchemyCeiling.schema.ts"
 import { AlchemyRegistry } from "./AlchemyRegistry.service.ts"
 import { tarMembers } from "./AlchemyTar.rules.ts"
 import { Deflate } from "./Deflate.service.ts"
-
-const $I = $RepoCliId.create("commands/Alchemy/AlchemyCeiling.task")
 
 /**
  * The folders whose TypeScript is not read: not the code's own (`vendor/`, `scratchpad/`, `.repos/`), and the patches'
@@ -111,7 +108,7 @@ const packagesOf = (blocks: ReadonlyArray<AlchemyBlock>): ReadonlyArray<string> 
 /** A package's version, as its manifest states it. */
 class Versioned extends S.Opaque<Versioned, { readonly brand: unique symbol }>()(
   S.Struct({ version: S.String }).pipe(
-    $I.annoteSchema("Versioned", { description: "The part of a package's manifest that states its version" })
+    $I.annotate("Versioned", { description: "The part of a package's manifest that states its version" })
   )
 ) {}
 

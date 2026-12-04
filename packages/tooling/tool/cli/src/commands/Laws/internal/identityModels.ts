@@ -6,10 +6,9 @@
 
 import * as O from "effect/Option"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Laws/internal/identityModels")
+import { $I } from "../../../internal/identity.ts"
 
 /**
  * The rules of the identity law.
@@ -17,7 +16,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/identityModels")
  * @category schemas
  */
 export const IdentityRule = LiteralKit(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]).pipe(
-  $I.annoteSchema("IdentityRule", { description: "A rule of the identity law" })
+  $I.annotate("IdentityRule", { description: "A rule of the identity law" })
 )
 
 /** One rule of the identity law. */
@@ -47,7 +46,7 @@ export const DeclarationKind = LiteralKit([
   "Block",
   "Check",
   "Factory"
-]).pipe($I.annoteSchema("DeclarationKind", { description: "What declares a name: a class, a schema, a key, a block" }))
+]).pipe($I.annotate("DeclarationKind", { description: "What declares a name: a class, a schema, a key, a block" }))
 
 /** One kind of declaration. */
 export type DeclarationKind = typeof DeclarationKind.Type
@@ -94,7 +93,7 @@ export declare namespace DeclarationKind {
  * @category schemas
  */
 export const Naming = LiteralKit(["Composer", "OldComposer", "Literal", "None"]).pipe(
-  $I.annoteSchema("Naming", { description: "Where a declaration's name comes from" })
+  $I.annotate("Naming", { description: "Where a declaration's name comes from" })
 )
 
 /** One way of being named. */
@@ -111,7 +110,7 @@ export declare namespace Naming {
  * @category schemas
  */
 export const Described = LiteralKit(["Literal", "Computed", "Missing"]).pipe(
-  $I.annoteSchema("Described", { description: "Whether a declaration carries a description, and how it is written" })
+  $I.annotate("Described", { description: "Whether a declaration carries a description, and how it is written" })
 )
 
 /** One state of a description. */
