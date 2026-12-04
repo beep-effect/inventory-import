@@ -68,9 +68,17 @@ describe("the totals row and the coverage line in the frame", () => {
 
   it("names the calculation before its result, and offers Calculate only on hover when nothing is chosen", () => {
     const chosen = total(O.some("Sum"), "$20,580.0011")
-    expect(chosen).toContain('aria-label="Calculation under Unit cost"')
+    expect(chosen).toContain('aria-label="Calculation under Unit cost: Sum"')
     expect(chosen).toContain(">Sum</span>")
     expect(chosen).toContain("$20,580.0011")
+    // The name is whole or not drawn: on one line, it wraps out of sight before it is cut ("S…"), and says itself on
+    // hover; the number comes first in the source so it keeps the line.
+    expect(chosen).toContain("flex-row-reverse flex-wrap")
+    expect(chosen).toContain("flex h-5 w-full")
+    expect(chosen).toContain("gap-x-1.5 overflow-hidden")
+    expect(chosen).toContain('title="Sum"')
+    expect(chosen).not.toContain("truncate text-xs")
+    expect(chosen).toMatch(/\$20,580\.0011<\/span><span[^>]*>Sum<\/span>/)
     const none = total(O.none(), null)
     expect(none).toContain("opacity-0 group-hover/total:opacity-100")
     expect(none).toContain("Calculate")
