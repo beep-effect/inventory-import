@@ -195,7 +195,11 @@ const groupActInput: Act.Encoded = {
 }
 
 it.effect("decodes a group act whose count agrees with its rows", () =>
-  new TestSchema.Asserts(Act).decoding().succeedEffect(groupActInput)
+  new TestSchema.Asserts(Act).decoding().succeedEffect(groupActInput, {
+    ...groupActInput,
+    parts: A.map(groupActInput.parts, (part) => ActPart.make(part)),
+    notice: O.none()
+  })
 )
 
 it.effect("refuses a group act with the wrong row count", () =>

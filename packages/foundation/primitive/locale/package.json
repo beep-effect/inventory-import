@@ -12,6 +12,8 @@
     "./English": "./src/English.ts",
     "./Issue": "./src/Issue.schema.ts",
     "./IssueWords": "./src/IssueWords.ts",
+    "./RequestValidation": "./src/RequestValidation.ts",
+    "./RequestValidationLayer": "./src/RequestValidationLayer.ts",
     "./Reader": "./src/Reader.schema.ts",
     "./ReaderRequest": "./src/ReaderRequest.ts",
     "./Entry": "./src/Entry.schema.ts",

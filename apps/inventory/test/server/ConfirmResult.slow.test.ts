@@ -32,6 +32,8 @@ import * as TestClock from "effect/testing/TestClock"
 import * as Aggregate from "@alchemy.run/domain/Aggregate"
 import type { AtLeastInput } from "@alchemy.run/domain/Query"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import type { ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -53,7 +55,6 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"

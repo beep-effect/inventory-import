@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { absentAsNone } from "@beep/schema/Wire"
 
+import { ActionNoticeText, actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
 import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
@@ -37,6 +38,7 @@ export class Event extends Domain.Event(
     step: Step,
     row: RowKey,
     label: Label,
+    notice: actionNoticeField,
     holds: HeldChange,
     by: S.String,
     actor: S.String,
@@ -63,6 +65,7 @@ export declare namespace Event {
     readonly step: string
     readonly row: string
     readonly label: string
+    readonly notice?: ActionNoticeText.Encoded
     readonly holds: number
     readonly by: string
     readonly actor: string

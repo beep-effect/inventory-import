@@ -8,13 +8,13 @@ import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"

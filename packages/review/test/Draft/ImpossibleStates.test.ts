@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -15,6 +16,7 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { Act } from "@inventory/review/Draft/values/Act.value"
+import { ActPart } from "@inventory/review/Draft/values/ActPart.value"
 import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
 import { ImportChange, changeFromMark } from "@inventory/review/Region/values/ImportChange.value"
 
@@ -41,7 +43,11 @@ const change = (input: { readonly how: string; readonly source: string; readonly
 
 describe("a group act names each row once (answer 19)", () => {
   it.effect("decodes a group act whose parts name different rows", () =>
-    new TestSchema.Asserts(Act).decoding().succeedEffect(groupAct)
+    new TestSchema.Asserts(Act).decoding().succeedEffect(groupAct, {
+      ...groupAct,
+      parts: A.map(groupAct.parts, (part) => ActPart.make(part)),
+      notice: O.none()
+    })
   )
 
   it.effect("refuses one act that both keeps and leaves out the same row", () =>

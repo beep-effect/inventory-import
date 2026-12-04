@@ -1,7 +1,6 @@
 {
   "packages/catalog/web/src/Activity/PastImports.component.tsx": 1,
-  "packages/catalog/web/src/Draft/LeftOver.rules.ts": 3,
-  "packages/catalog/web/src/Import/ImportWords.rules.ts": 4,
+  "packages/catalog/web/src/Import/ImportWords.rules.ts": 3,
   "packages/catalog/web/src/Items/ItemsPage.screen.tsx": {
     "places": 2,
     "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
@@ -14,15 +13,6 @@
     "from": ["packages/catalog/web/src/ResultStep.screen.tsx"]
   },
   "packages/catalog/web/src/Result/ResultStep.screen.tsx": 10,
-  "packages/catalog/web/src/Review/MatchTakeBacks.component.tsx": {
-    "places": 1,
-    "from": ["packages/catalog/web/src/ReviewStep.screen.tsx"]
-  },
-  "packages/catalog/web/src/Review/ReaderWarnings.component.tsx": {
-    "places": 1,
-    "from": ["packages/catalog/web/src/ReviewStep.screen.tsx"]
-  },
-  "packages/catalog/web/src/Review/WhyFlagged.component.tsx": 1,
   "packages/catalog/web/src/Upload/SheetChooser.component.tsx": {
     "places": 1,
     "from": ["packages/catalog/web/src/internal/SheetChooser.tsx"]

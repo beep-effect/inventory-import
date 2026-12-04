@@ -289,13 +289,13 @@ const build: {
     }
 
     // Left out by the caller's rule, or by this one: the sentence that says why, naming the kept row.
-    const ruled: O.Option<string> = leftOutRow(decision)
-      ? O.none()
-      : O.orElse(ReviewRow.leftOutOf(row), () => O.map(keeper, (kept) => leftOutForKept(rivals.name(kept))))
+    const supplied = ReviewRow.leftOutOf(row)
+    const keptBy = leftOutRow(decision) || O.isSome(supplied) ? O.none() : O.map(keeper, rivals.name)
+    const ruled = leftOutRow(decision) ? O.none() : O.orElse(supplied, () => O.map(keptBy, leftOutForKept))
     const common = { row, cells: complete, original, written: cells, marks: R.fromEntries(marked) }
     if (leftOutRow(decision) || O.isSome(ruled))
       // What a row left out by a keep still offers. It is not asked and not counted.
-      return { ...common, status: "Out", problem, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
+      return { ...common, status: "Out", problem, keptBy, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
     if (O.isSome(problem)) {
       // A problem nothing here can settle is counted apart from the ones the person can decide.
       if (!fixable(problem.value.kind)) return { ...common, status: "Cannot", problem: problem.value }

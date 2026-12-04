@@ -19,7 +19,8 @@ import { typedItemQueryParams } from "@inventory/catalog-contract/Catalog.contra
  */
 export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
   ...UrlParams.CurrentRedactedNames.defaultValue(),
-  ...typedItemQueryParams
+  ...typedItemQueryParams,
+  "row"
 ])
 
 /**
@@ -44,7 +45,7 @@ export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
  * with their request. In Node (tests), `HttpRouter.toWebHandler`'s `dispose` closes the layer and runs finalizers.
  *
  * And it keeps what a person typed out of the request's span: Effect's HTTP span records the query string, so the
- * parameters that hold a search or a filter's value are redacted there (`RedactedParams`).
+ * search, filters and row selectors are redacted there (`RedactedParams`), including malformed query values.
  *
  * Not here: anything that sends spans out of the Worker. A client or exporter built once for the isolate keeps a
  * connection and a batching fiber that belong to the first request, and the Workers runtime will not let a later

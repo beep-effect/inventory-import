@@ -58,7 +58,6 @@
   "packages/catalog/web/src/Reading/values/StagedRows.value.ts": 1,
   "packages/catalog/web/src/Reading/values/WorkbookDetails.value.ts": 2,
   "packages/catalog/web/src/Result/values/ResultFilter.value.ts": 1,
-  "packages/catalog/web/src/Review/Dimensions.form.ts": 1,
   "packages/catalog/web/src/Review/Vendors.form.ts": 1,
   "packages/catalog/web/src/Review/values/DimensionsDraft.value.ts": 1,
   "packages/catalog/web/src/Review/values/ReviewLocal.value.ts": 1,

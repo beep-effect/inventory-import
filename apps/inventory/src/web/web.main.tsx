@@ -7,13 +7,14 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"
 
 import { installPageRuntime } from "@beep/browser/PageRuntime.runtime"
 
-import { modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { modelSentences, modelTroubles } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { installReviewActFailures } from "@inventory/catalog-web/Draft/ReviewActFailure.rules"
 import { prefetchChunk } from "@inventory/client/Chunk.browser"
 import { installFailureReporting, installTroubleSentences } from "@inventory/client/SayError.runtime"
@@ -33,7 +34,7 @@ if (import.meta.env.DEV) {
 }
 
 // Install the model and Review messages before drawing the app.
-installTroubleSentences(modelSentences)
+installTroubleSentences((reader) => R.map(modelSentences, (_english, kind) => reader.say(kind, modelTroubles)))
 installReviewActFailures()
 
 // Work that is not an atom's (a timer, a chunk fetched ahead, a file handed over) runs on the page's one runtime, in

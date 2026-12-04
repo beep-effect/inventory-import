@@ -12,6 +12,9 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { SourceHash } from "@beep/locale/Entry"
+import { LocaleTag } from "@beep/locale/LocaleTag"
+
 import { Uuid } from "../values/Uuid.value.ts"
 
 /** The number of an import's change, as its model numbers them: 0 before any change. Never negative. */
@@ -88,6 +91,37 @@ export declare namespace DownloadRequest {
   export interface Encoded {
     readonly commandId: string
     readonly revision: number
+  }
+}
+
+/**
+ * Receipt metadata for a browser-generated Review CSV
+ *
+ * @category models
+ */
+export class ReviewDownloadRequest extends S.Opaque<ReviewDownloadRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...DownloadRequest.fields,
+    locale: LocaleTag.annotateKey({ description: "The display language of the browser-generated file" }),
+    catalogHash: SourceHash.annotateKey({ description: "The catalog edition used in the browser-generated file" }),
+    csvHash: SourceHash.annotateKey({ description: "SHA-256 of the UTF-8 bytes the browser prepared for download" }),
+    rows: S.Natural.annotateKey({ description: "The number of CSV data rows, as counted by the browser" })
+  }).annotate({
+    identifier: "ReviewDownloadRequest",
+    description: "Receipt metadata for a browser-generated Review CSV"
+  })
+) {}
+export declare namespace ReviewDownloadRequest {
+  /**
+   * The revision, display language, catalog edition, digest and row count sent by the browser.
+   *
+   * @category models
+   */
+  export interface Encoded extends DownloadRequest.Encoded {
+    readonly locale: LocaleTag.Encoded
+    readonly catalogHash: SourceHash.Encoded
+    readonly csvHash: SourceHash.Encoded
+    readonly rows: number
   }
 }
 
