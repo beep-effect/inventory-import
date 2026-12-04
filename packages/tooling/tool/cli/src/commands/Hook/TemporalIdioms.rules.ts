@@ -73,17 +73,47 @@ const unwrapped = (expression: Expression): Expression =>
     ? unwrapped(expression.expression)
     : expression
 
+const isGlobalName = ({
+  expression,
+  name,
+  scope
+}: {
+  readonly expression: Expression
+  readonly name: string
+  readonly scope: Scope
+}): boolean =>
+  expression.type === syntaxNodeTypes.Identifier && expression.name === name && O.isNone(findBinding({ name, scope }))
+
 const isGlobalDate = ({ expression, scope }: { readonly expression: Expression; readonly scope: Scope }): boolean =>
-  (expression.type === syntaxNodeTypes.Identifier &&
-    expression.name === "Date" &&
-    O.isNone(findBinding({ name: "Date", scope }))) ||
+  isGlobalName({ expression, name: "Date", scope }) ||
   (expression.type === "MemberExpression" &&
     !expression.computed &&
-    expression.object.type === syntaxNodeTypes.Identifier &&
-    expression.object.name === "globalThis" &&
     expression.property.type === syntaxNodeTypes.Identifier &&
     expression.property.name === "Date" &&
-    O.isNone(findBinding({ name: "globalThis", scope })))
+    isGlobalName({ expression: expression.object, name: "globalThis", scope }))
+
+const projectionOrigin = ({
+  object,
+  method,
+  scope
+}: {
+  readonly object: Expression
+  readonly method: string
+  readonly scope: Scope
+}): O.Option<Origin> => {
+  if (object.type !== syntaxNodeTypes.Identifier) return O.none()
+  return O.flatMap(findBinding({ name: object.name, scope }), (binding) => {
+    if (!Binding.$is("Module")(binding)) return O.none()
+    if (Origin.is.Instant(binding.origin) && (method === "toEpochMillis" || method === "toEpochSeconds"))
+      return O.some(binding.origin)
+    if (
+      Origin.is.Duration(binding.origin) &&
+      /^to(?:Millis|Micros|Seconds|Minutes|Hours|Days|Weeks|NanosUnsafe)$/.test(method)
+    )
+      return O.some(binding.origin)
+    return O.none()
+  })
+}
 
 const callOrigin = ({
   expression,
@@ -101,18 +131,7 @@ const callOrigin = ({
   if (method === "getTime" && object.type === "NewExpression" && isGlobalDate({ expression: object.callee, scope }))
     return O.some(A.isReadonlyArrayEmpty(object.arguments) ? "WallClock" : "Instant")
 
-  if (object.type !== syntaxNodeTypes.Identifier) return O.none()
-  return O.flatMap(findBinding({ name: object.name, scope }), (binding) => {
-    if (!Binding.$is("Module")(binding)) return O.none()
-    if (Origin.is.Instant(binding.origin) && (method === "toEpochMillis" || method === "toEpochSeconds"))
-      return O.some(binding.origin)
-    if (
-      Origin.is.Duration(binding.origin) &&
-      /^to(?:Millis|Micros|Seconds|Minutes|Hours|Days|Weeks|NanosUnsafe)$/.test(method)
-    )
-      return O.some(binding.origin)
-    return O.none()
-  })
+  return projectionOrigin({ object, method, scope })
 }
 
 const originOf = ({
