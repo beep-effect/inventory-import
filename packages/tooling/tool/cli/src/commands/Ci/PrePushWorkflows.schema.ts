@@ -39,11 +39,11 @@ export declare namespace Sha256Hex {
  *
  * **Details**
  *
- * The name alone, with no folder of its own.
+ * The name alone, with no folder of its own. A bare `.yml` is one too: the folder may hold it, and the hook reports it.
  *
  * @category models
  */
-export const WorkflowFileName = S.String.check(S.isPattern(/^[^/]+\.ya?ml$/)).pipe(
+export const WorkflowFileName = S.String.check(S.isPattern(/^[^/]*\.ya?ml$/)).pipe(
   $I.annotate("WorkflowFileName", { description: "The name of a .yml or .yaml file in the workflows folder" })
 )
 

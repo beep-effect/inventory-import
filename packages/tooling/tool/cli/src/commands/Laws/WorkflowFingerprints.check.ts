@@ -30,13 +30,12 @@ import { Sha256Hex, WorkflowDrift, WorkflowFileName } from "../Ci/PrePushWorkflo
 /** The folder of the workflow files, from the root. */
 const workflowsFolder = ".github/workflows"
 
-/** A workflow file's name: what the hook has always read in the folder. */
-const isWorkflowName = (name: string) => /\.ya?ml$/.test(name)
+/** A workflow file's name, read by the schema itself, so the folder's filter and the drift it makes cannot disagree. */
+const isWorkflowName = S.is(WorkflowFileName)
 
 /**
- * How the workflow files in `folder` differ from the fingerprints `planned` holds: a planned file whose bytes have
- * another SHA-256, then a planned file the folder does not hold, in the plan's order; then each workflow file the plan
- * does not name, by name. Nothing when they agree.
+ * How the workflow files in `folder` differ from the fingerprints `planned` holds: each planned file that changed or
+ * is missing, in the plan's order; then each workflow file the plan does not name, by name. Nothing when they agree.
  *
  * @category programs
  */

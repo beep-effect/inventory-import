@@ -24,12 +24,14 @@ import { inTree, printed } from "./support/tree.ts"
 const folder = ".github/workflows"
 const stale = Str.repeat("0", 64)
 
-// ci.yml was reviewed as it is; deploy.yml changed since; new.yml was never reviewed; gone.yml left the folder.
+// ci.yml was reviewed as it is; deploy.yml changed since; new.yml and a bare .yml were never reviewed; gone.yml left
+// the folder.
 // notes.md and a folder are no workflow files.
 const tree = {
   [`${folder}/ci.yml`]: "name: CI\n",
   [`${folder}/deploy.yml`]: "name: Deploy\n# changed\n",
   [`${folder}/new.yml`]: "name: New\n",
+  [`${folder}/.yml`]: "name: Bare\n",
   [`${folder}/notes.md`]: "not a workflow\n",
   [`${folder}/nested/inner.yml`]: "name: Inner\n"
 }
@@ -67,6 +69,7 @@ describe("laws workflow-fingerprints", () => {
       expect(drifts).toEqual([
         WorkflowDrift.cases.Changed.make({ file: "deploy.yml", planned: stale, actual: deploy }),
         WorkflowDrift.cases.Missing.make({ file: "gone.yml" }),
+        WorkflowDrift.cases.Unplanned.make({ file: ".yml" }),
         WorkflowDrift.cases.Unplanned.make({ file: "new.yml" })
       ])
     })
@@ -147,6 +150,10 @@ describe("laws workflow-fingerprints", () => {
       // Every drift the law reports, the hook names, with the fingerprint to write.
       const named = A.filter(drifts, (drift) => Str.includes(drift.file)(message))
       expect(named).toEqual(drifts)
+      const written = A.filter(drifts, (drift) =>
+        WorkflowDrift.guards.Changed(drift) ? Str.includes(drift.actual)(message) : true
+      )
+      expect(written).toEqual(drifts)
     })
   )
 })
