@@ -14,13 +14,19 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import type * as Statement from "effect/sql/Statement"
+
+import type { SQL } from "drizzle-orm"
+import { and, desc, eq, exists, inArray, not, notExists, or, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/sqlite-core"
 
 import type { Pending } from "@beep/d1/D1"
-import { D1, NoRows } from "@beep/d1/D1"
+import { NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import type { ComparedAt } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -36,25 +42,277 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import type { ImportStoreKit, ItemsGuard } from "./importKit.ts"
-import { ListName, listCodecs } from "./importKit.ts"
+import { importBatch } from "../ImportBatch.table.ts"
+import { importDecision } from "../ImportDecision.table.ts"
+import { importDraft } from "../ImportDraft.table.ts"
+import { importOutcome } from "../ImportOutcome.table.ts"
+import { importSuggestion } from "../ImportSuggestion.table.ts"
+import { importWriteList } from "../ImportWriteList.table.ts"
+import { item } from "../Item.table.ts"
+import type { ImportStoreKit } from "./importKit.ts"
+import { ItemsGuard, ListName, Scope, listCodecs } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
 import { storageRefused } from "./storage.ts"
-import { wholeSuggestion } from "./suggestionRows.ts"
+import { wholeSuggestionWhere } from "./suggestionRows.ts"
 
-/** The write lists and their guard, and the members that save, reopen and list. */
-export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">) => {
+// One of a write's lists, as a FROM clause and its condition: `j.value` is one value of it, `importWriteList` the
+// piece it is in.
+const listSource = sql`${importWriteList}, json_each(${importWriteList.piece}) AS j`
+const listed = (input: { readonly org: string; readonly write: string; readonly list: ListName }): SQL | undefined =>
+  and(
+    eq(importWriteList.organizationId, input.org),
+    eq(importWriteList.writeId, input.write),
+    eq(importWriteList.list, input.list)
+  )
+// The values of one of a write's lists, for an `IN`.
+const listValues = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly write: string
+  readonly list: ListName
+}) =>
+  input.db
+    .select({ value: sql`j.value` })
+    .from(listSource)
+    .where(listed(input))
+// A value of a write's list exists for which `where` holds.
+const anyListed = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly write: string
+  readonly list: ListName
+  readonly where?: SQL
+}): SQL =>
+  exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(listSource)
+      .where(and(listed(input), input.where))
+  )
+
+// A decision differs from what is stored when the row has none yet, or a different one.
+const differs = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly write: string }): SQL =>
+  anyListed({
+    ...input,
+    list: "Sets",
+    where: notExists(
+      input.db
+        .select({ one: sql`1` })
+        .from(importDecision)
+        .where(
+          and(
+            eq(importDecision.organizationId, importWriteList.organizationId),
+            eq(importDecision.importId, importWriteList.importId),
+            eq(importDecision.rowId, sql`json_extract(j.value, '$.rowId')`),
+            eq(importDecision.decisionJson, sql`json_extract(j.value, '$.json')`)
+          )
+        )
+    )
+  })
+const clears = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+  readonly write: string
+}): SQL =>
+  exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(importDecision)
+      .where(
+        and(
+          eq(importDecision.organizationId, input.org),
+          eq(importDecision.importId, input.id),
+          inArray(importDecision.rowId, listValues({ ...input, list: "Clears" }))
+        )
+      )
+  )
+
+/** The guard of a write: its marker and the counts of what its judgement read. */
+export const guardOf: {
+  (read: ItemsAsRead): (write: string) => ItemsGuard
+  (write: string, read: ItemsAsRead): ItemsGuard
+} = dual(2, (write: string, read: ItemsAsRead): ItemsGuard =>
+  ItemsGuard.make({
+    write,
+    asked: read.asked,
+    found: read.items.length,
+    createdCount: read.created.length,
+    suggestionCount: read.suggestions.length
+  })
+)
+
+/**
+ * What the judgement read of import `id` is still so: the organization's items under those keys exactly the ones
+ * read, each still at the revision read (one edited, replaced, created or taken back since makes this false); the
+ * import's created rows exactly those read (a take-back marks them); its suggestions exactly those read (a request
+ * for suggestions stores more, and storing one moves no revision). A count and a check of each, so nothing is
+ * missed.
+ */
+export const itemsAsRead = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+  readonly guard: ItemsGuard.Encoded
+}): SQL | undefined => {
+  const { db, org, id, guard } = input
+  if (guard.asked === 0) return sql`1=1`
+  const write = guard.write
+  // Every value of the list is there: none of it for which `there` is false.
+  const eachThere = (each: { readonly list: ListName; readonly there: SQL }): SQL =>
+    not(anyListed({ db, org, write, list: each.list, where: not(each.there) }))
+  const count = sql`COUNT(*)`
+  const items = sql`${db
+    .select({ n: count })
+    .from(item)
+    .where(
+      and(eq(item.organizationId, org), inArray(item.skuKey, listValues({ db, org, write, list: "Keys" })))
+    )} = ${guard.found}`
+  const created = sql`${db
+    .select({ n: count })
+    .from(importOutcome)
+    .where(
+      and(
+        eq(importOutcome.organizationId, org),
+        eq(importOutcome.importId, id),
+        eq(importOutcome.outcome, sql`'Created'`)
+      )
+    )} = ${guard.createdCount}`
+  // Only the rows that read as a whole suggestion (`wholeSuggestionWhere`), the rows the judgement can have read: a
+  // stored row that is never shown is never counted, or the import would read as busy for good.
+  const suggestions = sql`${db
+    .select({ n: count })
+    .from(importSuggestion)
+    .where(
+      and(eq(importSuggestion.organizationId, org), eq(importSuggestion.importId, id), wholeSuggestionWhere)
+    )} = ${guard.suggestionCount}`
+  return and(
+    items,
+    eachThere({
+      list: "Items",
+      there: exists(
+        db
+          .select({ one: sql`1` })
+          .from(item)
+          .where(
+            and(
+              eq(item.organizationId, importWriteList.organizationId),
+              eq(item.id, sql`json_extract(j.value, '$.id')`),
+              eq(item.revision, sql`json_extract(j.value, '$.revision')`)
+            )
+          )
+      )
+    }),
+    created,
+    eachThere({
+      list: "Created",
+      there: exists(
+        db
+          .select({ one: sql`1` })
+          .from(importOutcome)
+          .where(
+            and(
+              eq(importOutcome.organizationId, importWriteList.organizationId),
+              eq(importOutcome.importId, importWriteList.importId),
+              eq(importOutcome.outcome, sql`'Created'`),
+              eq(importOutcome.rowNumber, sql`json_extract(j.value, '$.rowNumber')`),
+              eq(importOutcome.part, sql`json_extract(j.value, '$.part')`)
+            )
+          )
+      )
+    }),
+    suggestions,
+    eachThere({
+      list: "Suggestions",
+      there: exists(
+        db
+          .select({ one: sql`1` })
+          .from(importSuggestion)
+          .where(
+            and(
+              eq(importSuggestion.organizationId, importWriteList.organizationId),
+              eq(importSuggestion.importId, importWriteList.importId),
+              eq(importSuggestion.id, sql`j.value`)
+            )
+          )
+      )
+    })
+  )
+}
+
+// The draft is open, its column choices are still those the save's decisions were judged against, and the stored
+// items that judgement read are as read: a match or an item change since writes nothing of the save. Part of every
+// statement that writes it, so neither falls in between.
+const sameChoices = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+  readonly choices: string
+  readonly guard: ItemsGuard.Encoded
+}): SQL | undefined =>
+  and(
+    exists(
+      input.db
+        .select({ one: sql`1` })
+        .from(importDraft)
+        .where(
+          and(
+            eq(importDraft.organizationId, input.org),
+            eq(importDraft.id, input.id),
+            eq(importDraft.status, sql`'Open'`),
+            eq(importDraft.choicesJson, input.choices)
+          )
+        )
+    ),
+    itemsAsRead(input)
+  )
+
+type ListPiece<Name extends ListName> = (typeof listCodecs)[Name]["Type"]
+/** One piece of one of a write's lists, put at a revision and a count of saves (none holds at any). */
+type ListPut<Name extends ListName> = (request: {
+  readonly org: OrganizationId
+  readonly id: string
+  readonly write: string
+  readonly seq: number
+  readonly piece: ListPiece<Name>
+  readonly expected: O.Option<number>
+  readonly expectedSaves: O.Option<number>
+}) => Pending<readonly []>
+
+/** What `listsOf` gives: the members that save, reopen and list, and what the match and the confirm share of it. */
+export interface ImportLists extends Pick<ImportStoreShape, "decide" | "reopen" | "listOpen" | "listPast"> {
+  readonly dropLists: (request: { readonly org: OrganizationId; readonly write: string }) => Pending<readonly []>
+  readonly putRead: {
+    (
+      read: ItemsAsRead
+    ): (scope: {
+      readonly org: OrganizationId
+      readonly id: string
+      readonly write: string
+    }) => Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
+    (
+      scope: { readonly org: OrganizationId; readonly id: string; readonly write: string },
+      read: ItemsAsRead
+    ): Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
+  }
+  readonly openRevision: (
+    request: Scope
+  ) => Pending<ReadonlyArray<{ readonly revision: number; readonly saves: number }>>
+}
+
+/** The write lists and their guard, and the members that save, reopen and list, their statements resolved once. */
+export const listsOf = Effect.fnUntraced(function* (
+  deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">
+): Effect.fn.Return<ImportLists, never, Drizzle> {
   const {
-    sql,
+    query,
     batch,
     run,
     random,
     now,
-    Scope,
     ItemRead,
     CreatedRead,
-    ItemsGuard,
     SaveWrite,
     ReopenRequest,
     textPieces,
@@ -96,10 +354,11 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   //
   // A list given a revision is put only while the draft is at it, before anything in the batch moves it: at another
   // one there is nothing to write from, so nothing of the save is written.
-  type ListPiece<Name extends ListName> = (typeof listCodecs)[Name]["Type"]
-  const putListOf = <Name extends ListName>(list: Name) => {
+  const putListOf = Effect.fnUntraced(function* <Name extends ListName>(
+    list: Name
+  ): Effect.fn.Return<ListPut<Name>, never, Drizzle> {
     const codec: S.Codec<ListPiece<ListName>, string> = listCodecs[list]
-    const put = D1.statement({
+    const put = yield* Drizzle.statement({
       Request: S.Struct({
         org: OrganizationId,
         id: S.String,
@@ -112,87 +371,46 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       }),
       Result: NoRows,
       // A revision or a count of saves that is none holds at any: NULL leaves the column compared with itself.
-      execute: (r) => sql`INSERT INTO importWriteList (organizationId, importId, writeId, list, seq, piece)
-          SELECT organizationId, id, ${r.write}, ${r.list}, ${r.seq}, ${r.piece} FROM importDraft
-          WHERE organizationId = ${r.org} AND id = ${r.id} AND revision = coalesce(${r.expected}, revision)
-            AND saves = coalesce(${r.expectedSaves}, saves)`
+      build: ({ request: r, db }) =>
+        db.insert(importWriteList).select(
+          db
+            .select({
+              organizationId: importDraft.organizationId,
+              importId: importDraft.id,
+              writeId: sql`${r.write}`.as("writeId"),
+              list: sql`${r.list}`.as("list"),
+              seq: sql`${r.seq}`.as("seq"),
+              piece: sql`${r.piece}`.as("piece")
+            })
+            .from(importDraft)
+            .where(
+              and(
+                eq(importDraft.organizationId, r.org),
+                eq(importDraft.id, r.id),
+                eq(importDraft.revision, sql`coalesce(${r.expected}, ${importDraft.revision})`),
+                eq(importDraft.saves, sql`coalesce(${r.expectedSaves}, ${importDraft.saves})`)
+              )
+            )
+        )
     })
-    return (
-      request: Omit<Parameters<typeof put>[0], "list" | "piece"> & {
-        readonly piece: ListPiece<Name>
-      }
-    ) => put({ ...request, list })
-  }
-  const putSets = putListOf(ListName.Enum.Sets)
-  const putClears = putListOf(ListName.Enum.Clears)
-  const putKeys = putListOf(ListName.Enum.Keys)
-  const putItems = putListOf(ListName.Enum.Items)
-  const putCreated = putListOf(ListName.Enum.Created)
-  const putSuggestions = putListOf(ListName.Enum.Suggestions)
-  const dropLists = D1.statement({
+    return (request) => put({ ...request, list })
+  })
+  const putSets = yield* putListOf(ListName.Enum.Sets)
+  const putClears = yield* putListOf(ListName.Enum.Clears)
+  const putKeys = yield* putListOf(ListName.Enum.Keys)
+  const putItems = yield* putListOf(ListName.Enum.Items)
+  const putCreated = yield* putListOf(ListName.Enum.Created)
+  const putSuggestions = yield* putListOf(ListName.Enum.Suggestions)
+  const dropLists = yield* Drizzle.statement({
     Request: S.Struct({ org: OrganizationId, write: S.String }),
     Result: NoRows,
-    execute: (r) => sql`DELETE FROM importWriteList WHERE organizationId = ${r.org} AND writeId = ${r.write}`
+    build: ({ request: r, db }) =>
+      db
+        .delete(importWriteList)
+        .where(and(eq(importWriteList.organizationId, r.org), eq(importWriteList.writeId, r.write)))
   })
-  // One of a write's lists, as a FROM clause and its condition: `j.value` is one value of it, `w` the piece it is in.
-  const inList: {
-    (write: string, list: ListName): (org: string) => Statement.Fragment
-    (org: string, write: string, list: ListName): Statement.Fragment
-  } = dual(
-    3,
-    (
-      org: string,
-      write: string,
-      list: ListName
-    ): Statement.Fragment => sql`importWriteList AS w, json_each(w.piece) AS j
-      WHERE w.organizationId = ${org} AND w.writeId = ${write} AND w.list = ${list}`
-  )
-
-  // A decision differs from what is stored when the row has none yet, or a different one.
-  const differs: {
-    (write: string): (org: string) => Statement.Fragment
-    (org: string, write: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, write: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM ${inList(org, write, "Sets")}
-      AND NOT EXISTS (SELECT 1 FROM importDecision d WHERE d.organizationId = w.organizationId
-        AND d.importId = w.importId AND d.rowId = json_extract(j.value, '$.rowId')
-        AND d.decisionJson = json_extract(j.value, '$.json')))`
-  )
-  const clears: {
-    (id: string, write: string): (org: string) => Statement.Fragment
-    (org: string, id: string, write: string): Statement.Fragment
-  } = dual(
-    3,
-    (org: string, id: string, write: string): Statement.Fragment => sql`EXISTS (SELECT 1 FROM importDecision
-      WHERE organizationId = ${org} AND importId = ${id} AND rowId IN (SELECT j.value FROM ${inList(org, write, "Clears")}))`
-  )
-  const guardOf: {
-    (read: ItemsAsRead): (write: string) => ItemsGuard
-    (write: string, read: ItemsAsRead): ItemsGuard
-  } = dual(2, (write: string, read: ItemsAsRead): ItemsGuard =>
-    ItemsGuard.make({
-      write,
-      asked: read.asked,
-      found: read.items.length,
-      createdCount: read.created.length,
-      suggestionCount: read.suggestions.length
-    })
-  )
-  // The statements that put what a judgement read where the guard below reads it, at whatever revision the draft is.
-  const putRead: {
-    (
-      read: ItemsAsRead
-    ): (scope: {
-      readonly org: OrganizationId
-      readonly id: string
-      readonly write: string
-    }) => Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
-    (
-      scope: { readonly org: OrganizationId; readonly id: string; readonly write: string },
-      read: ItemsAsRead
-    ): Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
-  } = dual(
+  // The statements that put what a judgement read where the guard reads it, at whatever revision the draft is.
+  const putRead: ImportLists["putRead"] = dual(
     2,
     Effect.fnUntraced(function* (
       scope: { readonly org: OrganizationId; readonly id: string; readonly write: string },
@@ -213,143 +431,184 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       ]
     })
   )
-  // What the judgement read of import `id` is still so: the organization's items under those keys exactly the ones
-  // read, each still at the revision read (one edited, replaced, created or taken back since makes this false); the
-  // import's created rows exactly those read (a take-back marks them); its suggestions exactly those read (a request
-  // for suggestions stores more, and storing one moves no revision). A count and a check of each, so nothing is
-  // missed.
-  const itemsAsRead: {
-    (id: string, guard: ItemsGuard.Encoded): (org: string) => Statement.Fragment
-    (org: string, id: string, guard: ItemsGuard.Encoded): Statement.Fragment
-  } = dual(3, (org: string, id: string, guard: ItemsGuard.Encoded): Statement.Fragment => {
-    if (guard.asked === 0) return sql`1=1`
-    const eachThere: {
-      (there: Statement.Fragment): (list: ListName) => Statement.Fragment
-      (list: ListName, there: Statement.Fragment): Statement.Fragment
-    } = dual(
-      2,
-      (list: ListName, there: Statement.Fragment): Statement.Fragment =>
-        sql`NOT EXISTS (SELECT 1 FROM ${inList(org, guard.write, list)} AND NOT ${there})`
-    )
-    const created = sql`(SELECT COUNT(*) FROM importOutcome WHERE organizationId = ${org} AND importId = ${id}
-        AND outcome = 'Created') = ${guard.createdCount}`
-    // Only the rows that read as a whole suggestion (`wholeSuggestion`), the rows the judgement can have read: a
-    // stored row that is never shown is never counted, or the import would read as busy for good.
-    const suggestions = sql`(SELECT COUNT(*) FROM importSuggestion WHERE organizationId = ${org}
-        AND importId = ${id} AND ${wholeSuggestion(sql)}) = ${guard.suggestionCount}`
-    const items = sql`(SELECT COUNT(*) FROM item WHERE organizationId = ${org}
-        AND skuKey IN (SELECT j.value FROM ${inList(org, guard.write, "Keys")})) = ${guard.found}`
-    return sql.and([
-      items,
-      eachThere(
-        "Items",
-        sql`EXISTS (SELECT 1 FROM item i WHERE i.organizationId = w.organizationId
-            AND i.id = json_extract(j.value, '$.id') AND i.revision = json_extract(j.value, '$.revision'))`
-      ),
-      created,
-      eachThere(
-        "Created",
-        sql`EXISTS (SELECT 1 FROM importOutcome o WHERE o.organizationId = w.organizationId
-            AND o.importId = w.importId AND o.outcome = 'Created'
-            AND o.rowNumber = json_extract(j.value, '$.rowNumber') AND o.part = json_extract(j.value, '$.part'))`
-      ),
-      suggestions,
-      eachThere(
-        "Suggestions",
-        sql`EXISTS (SELECT 1 FROM importSuggestion s WHERE s.organizationId = w.organizationId
-            AND s.importId = w.importId AND s.id = j.value)`
-      )
-    ])
-  })
 
-  // The draft is open, its column choices are still those the save's decisions were judged against, and the stored
-  // items that judgement read are as read: a match or an item change since writes nothing of the save. Part of every
-  // statement that writes it, so neither falls in between.
-  const sameChoices: {
-    (id: string, choices: string, guard: ItemsGuard.Encoded): (org: string) => Statement.Fragment
-    (org: string, id: string, choices: string, guard: ItemsGuard.Encoded): Statement.Fragment
-  } = dual(
-    4,
-    (org: string, id: string, choices: string, guard: ItemsGuard.Encoded): Statement.Fragment =>
-      sql`EXISTS (SELECT 1 FROM importDraft
-      WHERE organizationId = ${org} AND id = ${id} AND status = 'Open' AND choicesJson = ${choices})
-      AND ${itemsAsRead(org, id, guard)}`
-  )
   // Bumps the revision only when the save changes something, before the writes below make it true.
-  const bumpRevision = D1.statement({
+  const bumpRevision = yield* Drizzle.statement({
     Request: SaveWrite,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importDraft SET revision = revision + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open' AND choicesJson = ${r.choices}
-          AND ${itemsAsRead(r.org, r.id, r)} AND (${differs(r.org, r.write)} OR ${clears(r.org, r.id, r.write)})`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDraft)
+        .set({ revision: sql`${importDraft.revision} + 1` })
+        .where(
+          and(
+            eq(importDraft.organizationId, r.org),
+            eq(importDraft.id, r.id),
+            eq(importDraft.status, sql`'Open'`),
+            eq(importDraft.choicesJson, r.choices),
+            itemsAsRead({ db, org: r.org, id: r.id, guard: r }),
+            or(differs({ db, org: r.org, write: r.write }), clears({ db, org: r.org, id: r.id, write: r.write }))
+          )
+        )
   })
+  // The revision the draft is at, as a value inside a statement.
+  const draftRevision = (input: {
+    readonly db: DrizzleBuilders
+    readonly org: SQL | string
+    readonly id: SQL | string
+  }) =>
+    sql`${input.db
+      .select({ revision: importDraft.revision })
+      .from(importDraft)
+      .where(and(eq(importDraft.organizationId, input.org), eq(importDraft.id, input.id)))}`
   // Every stored row the save names was last saved by its sender, on the revision the draft is at before the save
   // moves it, whether or not the save changes it: a person who sends exactly what is stored decided the row too.
   // Before the revision is moved, so it reads the revision the save was made on.
-  const touchDecisions = D1.statement({
+  const touchDecisions = yield* Drizzle.statement({
     Request: S.Struct({ ...SaveWrite.fields, ...Acting.fields }),
     Result: NoRows,
-    execute: (r) => sql`UPDATE importDecision SET lastSavedById = ${r.actor},
-          lastSavedRevision = (SELECT d.revision FROM importDraft d
-            WHERE d.organizationId = ${r.org} AND d.id = ${r.id})
-        WHERE organizationId = ${r.org} AND importId = ${r.id}
-          AND rowId IN (SELECT json_extract(j.value, '$.rowId') FROM ${inList(r.org, r.write, "Sets")})
-          AND ${sameChoices(r.org, r.id, r.choices, r)}`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDecision)
+        .set({ lastSavedById: r.actor, lastSavedRevision: draftRevision({ db, org: r.org, id: r.id }) })
+        .where(
+          and(
+            eq(importDecision.organizationId, r.org),
+            eq(importDecision.importId, r.id),
+            inArray(
+              importDecision.rowId,
+              db
+                .select({ rowId: sql`json_extract(j.value, '$.rowId')` })
+                .from(listSource)
+                .where(listed({ org: r.org, write: r.write, list: "Sets" }))
+            ),
+            sameChoices({ db, org: r.org, id: r.id, choices: r.choices, guard: r })
+          )
+        )
   })
   // One more save has named a row of the draft: what a save whose rows waited checks it was compared at.
-  const countSave = D1.statement({
+  const countSave = yield* Drizzle.statement({
     Request: SaveWrite,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importDraft SET saves = saves + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open' AND choicesJson = ${r.choices}
-          AND ${itemsAsRead(r.org, r.id, r)}
-          AND (EXISTS (SELECT 1 FROM ${inList(r.org, r.write, "Sets")})
-            OR EXISTS (SELECT 1 FROM ${inList(r.org, r.write, "Clears")}))`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDraft)
+        .set({ saves: sql`${importDraft.saves} + 1` })
+        .where(
+          and(
+            eq(importDraft.organizationId, r.org),
+            eq(importDraft.id, r.id),
+            eq(importDraft.status, sql`'Open'`),
+            eq(importDraft.choicesJson, r.choices),
+            itemsAsRead({ db, org: r.org, id: r.id, guard: r }),
+            or(
+              anyListed({ db, org: r.org, write: r.write, list: "Sets" }),
+              anyListed({ db, org: r.org, write: r.write, list: "Clears" })
+            )
+          )
+        )
   })
-  const upsertDecisions = D1.statement({
+  const upsertDecisions = yield* Drizzle.statement({
     Request: S.Struct({ ...SaveWrite.fields, ...Acting.fields, at: D1Instant }),
     Result: NoRows,
     // The same decision sent again leaves the row (who made it, and the revision it was saved at) as it is. Saved at
     // the revision this save moved the draft to, the statement before; a row new or changed moved it by one, so the
-    // revision it was made on is one less.
-    execute: (r) => sql`INSERT INTO importDecision (importId, organizationId, rowId, decisionJson, decidedById,
-          decidedByName, updatedAt, savedRevision, lastSavedById, lastSavedRevision)
-        SELECT ${r.id}, ${r.org}, json_extract(j.value, '$.rowId'), json_extract(j.value, '$.json'), a.actor,
-          ${r.name}, ${r.at}, (SELECT d.revision FROM importDraft d
-            WHERE d.organizationId = w.organizationId AND d.id = w.importId), a.actor,
-          (SELECT d.revision - 1 FROM importDraft d WHERE d.organizationId = w.organizationId AND d.id = w.importId)
-        FROM (SELECT ${r.actor} AS actor) AS a, ${inList(r.org, r.write, "Sets")}
-          AND ${sameChoices(r.org, r.id, r.choices, r)}
-        ON CONFLICT (organizationId, importId, rowId) DO UPDATE SET decisionJson = excluded.decisionJson,
-          decidedById = excluded.decidedById, decidedByName = excluded.decidedByName, updatedAt = excluded.updatedAt,
-          savedRevision = excluded.savedRevision, lastSavedById = excluded.lastSavedById,
-          lastSavedRevision = excluded.lastSavedRevision
-        WHERE importDecision.decisionJson IS NOT excluded.decisionJson`
+    // revision it was made on is one less. The actor is bound once, as the source `a`.
+    build: ({ request: r, db }) =>
+      db
+        .insert(importDecision)
+        .select(
+          db
+            .select({
+              importId: sql`${r.id}`.as("importId"),
+              organizationId: sql`${r.org}`.as("organizationId"),
+              rowId: sql`json_extract(j.value, '$.rowId')`.as("rowId"),
+              decisionJson: sql`json_extract(j.value, '$.json')`.as("decisionJson"),
+              decidedById: sql`a.actor`.as("decidedById"),
+              decidedByName: sql`${r.name}`.as("decidedByName"),
+              updatedAt: sql`${r.at}`.as("updatedAt"),
+              savedRevision: sql`${draftRevision({
+                db,
+                org: sql`${importWriteList.organizationId}`,
+                id: sql`${importWriteList.importId}`
+              })}`.as("savedRevision"),
+              lastSavedById: sql`a.actor`.as("lastSavedById"),
+              lastSavedRevision: sql`${draftRevision({
+                db,
+                org: sql`${importWriteList.organizationId}`,
+                id: sql`${importWriteList.importId}`
+              })} - 1`.as("lastSavedRevision")
+            })
+            .from(sql`(SELECT ${r.actor} AS actor) AS a, ${listSource}`)
+            .where(
+              and(
+                listed({ org: r.org, write: r.write, list: "Sets" }),
+                sameChoices({ db, org: r.org, id: r.id, choices: r.choices, guard: r })
+              )
+            )
+        )
+        .onConflictDoUpdate({
+          target: [importDecision.organizationId, importDecision.importId, importDecision.rowId],
+          set: {
+            decisionJson: sql`excluded.decisionJson`,
+            decidedById: sql`excluded.decidedById`,
+            decidedByName: sql`excluded.decidedByName`,
+            updatedAt: sql`excluded.updatedAt`,
+            savedRevision: sql`excluded.savedRevision`,
+            lastSavedById: sql`excluded.lastSavedById`,
+            lastSavedRevision: sql`excluded.lastSavedRevision`
+          },
+          setWhere: sql`${importDecision.decisionJson} IS NOT excluded.decisionJson`
+        })
   })
-  const clearDecisions = D1.statement({
+  const clearDecisions = yield* Drizzle.statement({
     Request: SaveWrite,
     Result: NoRows,
-    execute: (r) => sql`DELETE FROM importDecision WHERE organizationId = ${r.org} AND importId = ${r.id}
-        AND rowId IN (SELECT j.value FROM ${inList(r.org, r.write, "Clears")})
-        AND ${sameChoices(r.org, r.id, r.choices, r)}`
+    build: ({ request: r, db }) =>
+      db
+        .delete(importDecision)
+        .where(
+          and(
+            eq(importDecision.organizationId, r.org),
+            eq(importDecision.importId, r.id),
+            inArray(importDecision.rowId, listValues({ db, org: r.org, write: r.write, list: "Clears" })),
+            sameChoices({ db, org: r.org, id: r.id, choices: r.choices, guard: r })
+          )
+        )
   })
-  const openRevision = D1.statement({
+  const openRevision = yield* Drizzle.statement({
     Request: Scope,
     Result: S.Array(S.Struct({ revision: S.Int, saves: S.Int })),
-    execute: (r) => sql`SELECT revision, saves FROM importDraft
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open'`
+    build: ({ request: r, db }) =>
+      db
+        .select({ revision: importDraft.revision, saves: importDraft.saves })
+        .from(importDraft)
+        .where(
+          and(eq(importDraft.organizationId, r.org), eq(importDraft.id, r.id), eq(importDraft.status, sql`'Open'`))
+        )
   })
 
   // The open draft's revision and choices, and whether the stored items the save's judgement read are still so.
   const OpenChoices = S.Array(
     S.Struct({ revision: S.Int, saves: S.Int, choicesJson: S.String, itemsSame: S.BooleanFromBit })
   )
-  const openChoices = D1.statement({
+  const openChoices = yield* Drizzle.statement({
     Request: S.Struct({ ...Scope.fields, ...ItemsGuard.fields }),
     Result: OpenChoices,
-    execute: (r) => sql`SELECT revision, saves, choicesJson,
-          CASE WHEN ${itemsAsRead(r.org, r.id, r)} THEN 1 ELSE 0 END AS itemsSame
-        FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open'`
+    build: ({ request: r, db }) =>
+      db
+        .select({
+          revision: importDraft.revision,
+          saves: importDraft.saves,
+          choicesJson: importDraft.choicesJson,
+          itemsSame: sql`CASE WHEN ${itemsAsRead({ db, org: r.org, id: r.id, guard: r })} THEN 1 ELSE 0 END`.as(
+            "itemsSame"
+          )
+        })
+        .from(importDraft)
+        .where(
+          and(eq(importDraft.organizationId, r.org), eq(importDraft.id, r.id), eq(importDraft.status, sql`'Open'`))
+        )
   })
 
   const decide: ImportStoreShape["decide"] = dual(
@@ -426,19 +685,52 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     )
   )
 
-  const reopenedLine = D1.statement({
+  // The import is closed: confirmed, or every confirm taken back.
+  const closed = (input: {
+    readonly db: DrizzleBuilders
+    readonly org: string
+    readonly id: string
+  }): SQL | undefined =>
+    and(
+      eq(importDraft.organizationId, input.org),
+      eq(importDraft.id, input.id),
+      sql`${importDraft.status} IN ('Imported', 'TakenBack')`
+    )
+  const reopenedLine = yield* Drizzle.statement({
     Request: ReopenRequest,
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Reopened', '', ${r.at}, ${r.fact}
-        WHERE EXISTS (SELECT 1 FROM importDraft
-          WHERE organizationId = ${r.org} AND id = ${r.id} AND status IN ('Imported', 'TakenBack'))`
+    build: ({ request: r, db }) =>
+      db.insert(activity).select(
+        db
+          .select({
+            id: sql`${r.activity}`.as("id"),
+            organizationId: sql`${r.org}`.as("organizationId"),
+            actorId: sql`${r.actor}`.as("actorId"),
+            actorName: sql`${r.name}`.as("actorName"),
+            action: sql`'Reopened'`.as("action"),
+            detail: sql`''`.as("detail"),
+            createdAt: sql`${r.at}`.as("createdAt"),
+            fact: sql`${r.fact}`.as("fact")
+          })
+          .from(sql`(SELECT 1)`)
+          .where(
+            exists(
+              db
+                .select({ one: sql`1` })
+                .from(importDraft)
+                .where(closed({ db, org: r.org, id: r.id }))
+            )
+          )
+      )
   })
-  const reopenDraft = D1.statement({
+  const reopenDraft = yield* Drizzle.statement({
     Request: Scope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importDraft SET status = 'Open', revision = revision + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status IN ('Imported', 'TakenBack')`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDraft)
+        .set({ status: sql`'Open'`, revision: sql`${importDraft.revision} + 1` })
+        .where(closed({ db, org: r.org, id: r.id }))
   })
 
   const reopen: ImportStoreShape["reopen"] = dual(
@@ -489,8 +781,16 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   const countPast = SqlSchema.findOne({
     Request: OrganizationId,
     Result: S.Struct({ n: S.Int }),
-    execute: (org) => sql`SELECT COUNT(DISTINCT importId) AS n FROM importBatch WHERE organizationId = ${org}`
+    execute: (org) =>
+      query((db) =>
+        db
+          .select({ n: sql`COUNT(DISTINCT ${importBatch.importId})` })
+          .from(importBatch)
+          .where(eq(importBatch.organizationId, org))
+      )
   })
+  // The last confirm of each import: the one confirmed last, the later written of two at the same moment.
+  const last = alias(importBatch, "x")
   const listPast = Effect.fn("Imports.listPast")(
     function* ({
       organizationId,
@@ -500,17 +800,42 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       StorageUnavailable | S.SchemaError | SqlError.SqlError | D1Error | Cause.NoSuchElementError
     > {
       // Read the last confirmation and count items from what is stored now, including after a take-back or edit.
-      const bound = O.match(limit, { onNone: () => sql``, onSome: (maximum) => sql`LIMIT ${maximum}` })
-      const rows =
-        yield* sql`SELECT d.id, d.fileName, d.rowCount, d.status, b.confirmedByName, b.confirmedAt, b.notImported,
-            (SELECT COUNT(*) FROM item i WHERE i.organizationId = d.organizationId AND i.importId = d.id) AS items
-          FROM importDraft d
-          JOIN importBatch b ON b.organizationId = d.organizationId AND b.importId = d.id
-          WHERE d.organizationId = ${organizationId}
-            AND b.rowid = (SELECT x.rowid FROM importBatch x
-              WHERE x.organizationId = d.organizationId AND x.importId = d.id
-              ORDER BY x.confirmedAt DESC, x.rowid DESC LIMIT 1)
-          ORDER BY b.confirmedAt DESC, b.rowid DESC ${bound}`
+      const rows = yield* query((db) => {
+        const all = db
+          .select({
+            id: importDraft.id,
+            fileName: importDraft.fileName,
+            rowCount: importDraft.rowCount,
+            status: importDraft.status,
+            confirmedByName: importBatch.confirmedByName,
+            confirmedAt: importBatch.confirmedAt,
+            notImported: importBatch.notImported,
+            items: sql`${db
+              .select({ n: sql`COUNT(*)` })
+              .from(item)
+              .where(and(eq(item.organizationId, importDraft.organizationId), eq(item.importId, importDraft.id)))}`.as(
+              "items"
+            )
+          })
+          .from(importDraft)
+          .innerJoin(
+            importBatch,
+            and(eq(importBatch.organizationId, importDraft.organizationId), eq(importBatch.importId, importDraft.id))
+          )
+          .where(
+            and(
+              eq(importDraft.organizationId, organizationId),
+              sql`${importBatch}.rowid = ${db
+                .select({ at: sql`${last}.rowid` })
+                .from(last)
+                .where(and(eq(last.organizationId, importDraft.organizationId), eq(last.importId, importDraft.id)))
+                .orderBy(desc(last.confirmedAt), sql`${last}.rowid DESC`)
+                .limit(1)}`
+            )
+          )
+          .orderBy(desc(importBatch.confirmedAt), sql`${importBatch}.rowid DESC`)
+        return O.match(limit, { onNone: () => all, onSome: (most) => all.limit(most) })
+      })
       const imports = yield* readPastImports(rows).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.logWarning("A stored confirmation failed its schema").pipe(
@@ -525,8 +850,5 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
     storageRefused({ step: "Imports.listPast", during: "Read" })
   )
 
-  return { dropLists, guardOf, putRead, itemsAsRead, openRevision, decide, reopen, listOpen, listPast }
-}
-
-/** What `listsOf` gives. */
-export type ImportLists = ReturnType<typeof listsOf>
+  return { dropLists, putRead, openRevision, decide, reopen, listOpen, listPast }
+})
