@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
@@ -48,15 +49,39 @@ export declare namespace StorageStep {
 /**
  * What the person reads for each step, after the title "The records could not be reached" (`sayError`).
  *
- * @example storageSentence("Write") // "Nothing was saved. Try again in a moment."
+ * **Example** (A failed write)
+ *
+ * ```ts
+ * import { storageSentence } from "@inventory/kernel/Storage"
+ *
+ * storageSentence("Write")
+ * // => "Nothing was saved. Try again in a moment."
+ * ```
+ *
+ * @category constants
  */
-const storageSteps = {
+export const storageSteps = {
   cases: StorageStep,
   en: {
     Read: "Nothing could be loaded just now. Try again in a moment.",
     Write: "Nothing was saved. Try again in a moment."
   },
-  es: {},
+  es: {
+    Read: modelEntry({
+      text: "No se pudo cargar nada en este momento. Inténtelo de nuevo en unos instantes.",
+      sourceHash: "caf525d3f62001944143fd70153968b04d3dae86570e59673609eab3c74de5b4",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Write: modelEntry({
+      text: "No se guardó nada. Inténtelo de nuevo en unos instantes.",
+      sourceHash: "83e90678b5287750221756ee76b6362dc3de836f36d3f0a30e4a918c6e1eb438",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
   "es-MX": {}
 } satisfies Book<typeof StorageStep>
 export const storageSentence = English.words.say(storageSteps)

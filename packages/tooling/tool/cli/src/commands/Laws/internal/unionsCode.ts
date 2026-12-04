@@ -1,12 +1,7 @@
 /**
  * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6; goals/schema-and-unions,
- * step 3). Three forms, each a place at its line:
+ * step 3). Two forms, each a place at its line:
  *
- * - `Switch`: a `switch` statement, but one on a `_tag`, which `tags:check` refuses already. A union's `.match`,
- *   or a `LiteralKit`'s, says each case and is checked for all of them. Where every case but `default` tests a word, the
- *   file hands back those words and the law keeps the switch only when a schema of some file it reads declares one of
- *   them, as it keeps a compare. Parser cases that coincide with a schema member count too (explorations/ideal-architecture/decisions/2026-12-02-a-switch-counts-only-declared-words.md;
- *   the census's C03). A switch with any other case (a number, a name) is a place whatever its words.
  * - `Compare`: a discriminator compared by hand with a word: `x.kind === "a"` or `!==` (`==` and `!=` too, and `x?.kind`),
  *   for a property named `kind`, `type`, `status`, `state`, `mode`, `variant`, `step` or `outcome`, against a string
  *   or a template with no `${}`, on either side. The file hands back each with its word, and the words its own schemas
@@ -55,13 +50,13 @@ import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 const $I = $RepoCliId.create("commands/Laws/internal/unionsCode")
 
 /**
- * Which form a place has: a `switch`, a discriminator compared by hand, or a union of structs left open.
+ * Which form a place has: a discriminator compared by hand or a union of structs left open.
  *
  * @category schemas
  */
-export const UnionsForm = LiteralKit(["Switch", "Compare", "Union"]).pipe(
+export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
   $I.annoteSchema("UnionsForm", {
-    description: "A switch statement, a discriminator compared by hand, or an S.Union of structs with no toTaggedUnion"
+    description: "A discriminator compared by hand or an S.Union of structs with no toTaggedUnion"
   })
 )
 
@@ -78,7 +73,7 @@ export type UnionsForm = typeof UnionsForm.Type
  * @category models
  */
 export declare namespace UnionsForm {
-  export type Encoded = "Switch" | "Compare" | "Union"
+  export type Encoded = "Compare" | "Union"
 }
 
 /** One place: its line, from 1, and its form. */
@@ -86,8 +81,7 @@ export interface UnionsPlace {
   readonly line: number
   readonly form: UnionsForm
   /**
-   * The words the place rests on: a `Compare`'s word, or the words a `Switch`'s cases test when every case tests one.
-   * Such a place is one only where a schema the law reads declares one of them; none, and it is a place as it stands.
+   * The compared word, which must be declared by a schema the law reads. An open union has no word.
    */
   readonly words: ReadonlyArray<string>
 }
@@ -206,22 +200,6 @@ const declaredBy = (call: Node): ReadonlyArray<string> => {
 const isDiscriminator = (node: unknown): boolean =>
   O.exists(memberOf(node), ({ name }) => A.contains(discriminators, name))
 
-/**
- * The words a `switch`'s cases test, when every case but `default` tests one; none when any case tests something else.
- *
- * @example caseWords(switch with `case "a":` and `case "b":`) // ["a", "b"]
- */
-const caseWords = (node: Node): ReadonlyArray<string> => {
-  const tests = A.filterMap(nodes(node["cases"]), (one) =>
-    isNode(one["test"]) ? Result.succeed(one["test"]) : Result.failVoid
-  )
-  const words = A.getSomes(A.map(tests, wordOf))
-  return A.length(words) === A.length(tests) ? words : A.empty<string>()
-}
-
-/** Whether a `switch` decides on a `_tag`, which `tags:check` holds. */
-const onTag = (node: Node): boolean => O.exists(memberOf(node["discriminant"]), ({ name }) => name === "_tag")
-
 const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: UnionsPlace) => place.line)
 
 /**
@@ -297,8 +275,6 @@ export const readUnions = (input: { readonly file: string; readonly source: stri
   const isClosed = (node: Node) => A.some(closed, (range) => range.start === node.start && range.end === node.end)
 
   const found = A.filterMap(all, (node): Result.Result<UnionsPlace, void> => {
-    if (node.type === "SwitchStatement" && !onTag(node))
-      return Result.succeed({ line: lineAt(node.start), form: UnionsForm.Enum.Switch, words: caseWords(node) })
     if (
       node.type === "BinaryExpression" &&
       A.contains(comparisons, node["operator"]) &&

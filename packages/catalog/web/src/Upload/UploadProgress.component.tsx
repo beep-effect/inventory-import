@@ -10,11 +10,12 @@ import { Button } from "@inventory/ui/components/button"
 import { Progress } from "@inventory/ui/components/progress"
 
 import { FileNotKeptLine } from "./FileNotKeptLine.component.tsx"
+import { fileNameOf, progressOf } from "./Upload.rules.ts"
 import * as UploadState from "./Upload.state.ts"
 import { line } from "./UploadProgress.rules.ts"
 
 export type UploadProgressProps = {
-  readonly state: UploadState.UploadState
+  readonly state: UploadState.State
   readonly onCancel: () => void
   /** The browser would not keep the chosen file: said beside its name for as long as it is true. */
   readonly notKept: boolean
@@ -23,8 +24,8 @@ export type UploadProgressProps = {
 /** The file on its way in: its name, how far it is, and Cancel while cancelling still stops something. */
 export function UploadProgress(props: UploadProgressProps) {
   const { state } = props
-  const { done, total } = UploadState.progressOf({ state })
-  const fileName = UploadState.fileNameOf(state)
+  const { done, total } = progressOf({ state })
+  const fileName = fileNameOf(state)
   const stoppable = UploadState.isStoppable(state)
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-3">

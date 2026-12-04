@@ -143,6 +143,7 @@ ledger rises once for a new rule").
 | `span-keys:check` | No span attribute written by hand: the span helpers take the registry's keys alone |
 | `squash:check` | No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause (`docs/standards/errors.md`) |
 | `swallow:check` | No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level |
+| `switch:check` | No switch statement is written in JavaScript, TypeScript or their JSDoc examples |
 | `tags:check` | No _tag is told apart or built by hand in our own code and every test, with no file excepted |
 | `test-asserts:check` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
 | `test-bodies:check` | A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
@@ -151,7 +152,7 @@ ledger rises once for a new rule").
 | `try:check` | No try statement is written, in any code file git would commit or its doc comments' examples |
 | `type-imports:check` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
 | `unchecked:check` | No disableChecks, a constructor's checks turned off, outside a schema's decode in code that is not a test: a value typed as a schema's class is decoded or proved (`docs/standards/schema-first.md`, SF-11) |
-| `unions:check` | No switch, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
+| `unions:check` | No discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
 | `unrun-examples:check` | Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`) |
 | `vendor:check` | Every vendored kit file still matches the hash recorded when it was copied |
 | `version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
@@ -175,6 +176,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
+| `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
 | `bun run beep laws` | The repository's rules over its own source |
 | `bun run beep lint` | The lint's fixers |
@@ -280,6 +282,7 @@ The repository's documents
 | `bun run beep docs links` | Print goal paths and their current status for an exploration, or unique incoming document uses and narrower terms for a glossary term, in path order. |
 | `bun run beep docs retype` | Rewrite the YAML type value of every document of `docs/`, `goals/`, `explorations/` and the root `decisions/` whose `type` is one of the `--from` names to `--to`, which must be one of the sixteen types a schema declares. It replaces the YAML type value, prints each file and line it changed with the type before and after, and when no document needs retyping, says so and changes nothing, so a second run changes nothing. It selects every matching document. Reversing a fold for only the recorded paths needs a path-scoped change. |
 | `bun run beep docs units` | Print JSON with units at the commit and the identifiers touched since its first parent. The clone and its locally swept origin/main come from the machine enrollment. Each packet path identifies its packet; only a changed numbered plan row identifies a step. |
+| `bun run beep docs rework` | Print rework observations with the rewriting commits and line counts. Exclude later numbered steps of the same goal. A window still open at the locally swept tip is unknown unless rework has already been observed. |
 
 ### `bun run beep hook`
 
@@ -290,8 +293,16 @@ The checks Claude Code's hooks run around a tool call, as commands
 | `bun run beep hook bash` | Before Bash: read a Claude Code PreToolUse payload for Bash on standard input and print the refusal for its command, if it has one: a pull request body without the footer (`gh pr create`, `gh pr edit` with a body) or a push kept for Benjamin (a force push, a push of every branch or tag, a push to `main`, a `release/*` branch or a tag, and a push that names no destination when the branch it would send is `main` or cannot be named). At the root it also answers a root script that has left `package.json` (`bun run docs:check`) with the command to run instead (`bun run beep docs check`); the script of a package, run from its folder, passes. It prints the refusal on standard error and exits 2, and prints nothing otherwise. `.claude/settings.json` calls it before every Bash call; it loads the guard only for a payload that names `gh` and `pr`, `git` and `push`, or `bun run` and a script name (DECISIONS, "the push guard") |
 | `bun run beep hook defaults` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the defaults law on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when it refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
 | `bun run beep hook shapes` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the dual and shape-rules laws, and `unions:check` for a new break, on the one .ts or .tsx file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
-| `bun run beep hook idioms` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the seven idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. |
+| `bun run beep hook idioms` | After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. On a successful check, switch statements get an advisory match hint on standard output. |
 | `bun run beep hook schema-idiom` | The advisory hook after an edit: name a schema field just written whose name reads as a richer value than its schema decodes to, once for a field in a session. It never refuses, and always exits 0 |
+
+### `bun run beep i18n`
+
+The inventory application's message catalogs
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep i18n fill` | Fill a language's missing and stale entries through the inventory application |
 
 ### `bun run beep infra`
 
@@ -392,6 +403,7 @@ The repository's rules over its own source
 | `bun run beep laws span-keys` | No span attribute written by hand: the span helpers take the registry's keys alone |
 | `bun run beep laws squash` | No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause (`docs/standards/errors.md`) |
 | `bun run beep laws swallow` | No bare Effect.ignore, Effect.ignoreCause or .catch(() => {}) outside a test: each names a log level |
+| `bun run beep laws switch` | No switch statement is written in JavaScript, TypeScript or their JSDoc examples |
 | `bun run beep laws tags` | No _tag is told apart or built by hand in our own code and every test, with no file excepted |
 | `bun run beep laws test-asserts` | A test narrows a Result, an Exit or an Option with the assert that names the value, never assertTrue(X.isY(x)) or expect(X.isY(x)).toBe(true), but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws test-bodies` | A test body that runs a generator is Effect.fnUntraced(function* () { … }), never an arrow giving back Effect.gen(…), but in the files its ledger lists (`docs/laws.md`) |
@@ -400,7 +412,7 @@ The repository's rules over its own source
 | `bun run beep laws try` | No try statement is written, in any code file git would commit or its doc comments' examples |
 | `bun run beep laws type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats |
 | `bun run beep laws unchecked` | No disableChecks, a constructor's checks turned off, outside a schema's decode in code that is not a test: a value typed as a schema's class is decoded or proved (`docs/standards/schema-first.md`, SF-11) |
-| `bun run beep laws unions` | No switch, no discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
+| `bun run beep laws unions` | No discriminator (`kind`, `type`, `status`, …) compared by hand with a word, and no S.Union of structs without S.toTaggedUnion, in code that is not a test (`docs/standards/schema-first.md`, SF-6) |
 | `bun run beep laws unrun-examples` | Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's (`docs/standards/engineering.md`, "Tests") |
 | `bun run beep laws words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
@@ -547,6 +559,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | `bun run beep app build` | What runs after the build |
 | `bun run beep app parity` | The spreadsheet readers' snapshots |
 | `bun run beep app lighthouse` | Run Lighthouse on the production build, mobile then desktop, and print what scored below 90 |
+| `bun run beep app i18n` | Translations of the inventory application's messages |
 | `bun run beep app journey` | The app played in a real browser |
 
 ### `bun run beep app db`
@@ -606,6 +619,14 @@ The spreadsheet readers' snapshots
 | `bun run beep app parity record` | Record the snapshots again with the current reader, for a change you mean to make |
 | `bun run beep app parity record csv` | Record csv-expected/ from every CSV input of the corpus |
 | `bun run beep app parity record xlsx` | Record xlsx-expected/ from every workbook and sheet case |
+
+### `bun run beep app i18n`
+
+Translations of the inventory application's messages
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app i18n fill` | Fill missing or stale Spanish catalog entries and check their message variables and approved vocabulary |
 
 ### `bun run beep app journey`
 

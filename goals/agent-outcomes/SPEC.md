@@ -62,7 +62,7 @@ number: the rework rate and the red-`main` rate by model and effort, each with w
 - [x] Step 2: a kinds file (to be made) declares exploration, goal and step; the reader fills a unit of work for
       every goal and every step of `goals/*/PLAN.md`, each with the identifier `bun run beep docs graph` gives
       (`goals/forms`, `goals/forms#7`), and a merge is tied to the units it touched.
-- [ ] Step 3: each merge carries a rework mark by blame within 30 days, a rewrite by a later step of the same goal
+- [x] Step 3: each merge carries a rework mark by blame within 30 days, a rewrite by a later step of the same goal
       left out; the step's history gives the precision on a hand-read sample with the sample's size, and no
       number reads the mark before that line is written.
 - [x] Step 4: a command of `bun run beep agents` (its name to be made) prints coverage, the share of merges that

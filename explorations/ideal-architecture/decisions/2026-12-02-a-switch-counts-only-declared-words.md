@@ -2,7 +2,9 @@
 type: Decision
 title: "unions:check counts a switch only where a schema declares one of its case words"
 date: 2026-12-02
-state: answered
+state: superseded
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-03-no-switch-statements-in-owned-code"
 ---
 
 `unions:check` (schema-and-unions step 3) reads three forms. For a discriminator compared by hand

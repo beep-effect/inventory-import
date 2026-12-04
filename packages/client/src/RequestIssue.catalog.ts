@@ -16,6 +16,7 @@ import * as Str from "effect/String"
 
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
+import { modelEntry } from "@beep/locale/Entry"
 import type { LocatedIssue } from "@beep/locale/Issue"
 import { Issue } from "@beep/locale/Issue"
 
@@ -53,7 +54,12 @@ const RequestIssueText = S.TaggedUnion({
   SetAndClear: { row: S.String.annotateKey({ description: "The item in both decision lists" }) },
   More: {}
 })
-const requestIssueText = {
+/**
+ * Labels, row locations and explanations used to present a rejected request.
+ *
+ * @category constants
+ */
+export const requestIssueText = {
   cases: RequestIssueText,
   en: {
     Value: "This value",
@@ -80,7 +86,169 @@ const requestIssueText = {
     SetAndClear: "Row {$row} cannot be both set and cleared in one request.",
     More: "There are more validation issues. Fix these first and try again."
   },
-  es: {},
+  es: {
+    Value: modelEntry({
+      text: "Este valor",
+      sourceHash: "d38780f3317555ee698316cad7f3de4c5bca747ffe8d4aa29d765700427b1a77",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    OnRow: modelEntry({
+      text: "{$label} en la fila {$row}",
+      sourceHash: "1a769540c218fe98b895b4044180d6f7e1f50cbb7284d08c4573449c8af79ee2",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AtEntry: modelEntry({
+      text: "{$label} en la entrada {$position}",
+      sourceHash: "463a0c37323a24c7e21a0733a05ad04dada5cf14ddebbd0710dc5fc8f9bdbdf0",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Missing: modelEntry({
+      text: "{$label} es obligatorio.",
+      sourceHash: "c266d7c93eefcad43ae35ccce428ab7fcc163633757a5a5e43bf883020734fa5",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Unexpected: modelEntry({
+      text: "{$label} no está permitido aquí.",
+      sourceHash: "2b2c7b7871b634cafde3cdc54825985f33017bf9f3f3cd64fbe0c094399eb811",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    InvalidType: modelEntry({
+      text: "{$label} tiene un tipo incorrecto.",
+      sourceHash: "fada0c5fa1a79625347dd391007781388b39821058bc5be8a36a595d703fb49e",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    InvalidValue: modelEntry({
+      text: "{$label} no se aceptó. Revísalo e inténtalo de nuevo.",
+      sourceHash: "b891448ad655ac6dfade59b5c0ad0ad2ff1e05120276d357ea43eec3505a03c5",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Forbidden: modelEntry({
+      text: "{$label} no está permitido.",
+      sourceHash: "074717f19dbdbfe6d03c51039af7fa846a6a4f7f39679b3d5087abd700c2ba3c",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    OneOf: modelEntry({
+      text: "{$label} debe coincidir con exactamente una opción permitida.",
+      sourceHash: "049c7aff5d015d58326d27a0d2584b4ee13ede3ad565a0f2931c9c79f211e927",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    AnyOf: modelEntry({
+      text: "{$label} debe coincidir con una opción permitida.",
+      sourceHash: "7f768d31fbfc4eec797da7f7302ac7792cb5dc319b7651e6044d64e1f160ffc6",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    WholeNumber: modelEntry({
+      text: "{$label} debe ser un número entero.",
+      sourceHash: "0aed852aa3d8f10e9e74cde9ef2ceb6366f4e1b8d0f34cfcb472ad0d41d7e4d1",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Pattern: modelEntry({
+      text: "{$label} no coincide con el formato requerido.",
+      sourceHash: "8cfdaa8baf78dc400968a82f8aa5bbfb2ff0da609d54397cff2f55fd306f83c7",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Unique: modelEntry({
+      text: "{$label} debe contener entradas distintas.",
+      sourceHash: "3a5cf28914dcd84ac753bb248cb6de244f37408e19eb2cacae562dc4db3ecb85",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Between: modelEntry({
+      text: "{$label} debe estar entre {$minimum} y {$maximum}.",
+      sourceHash: "95da6f3cdd9d797c344734e447fe4e84a76d1e5d00b54804e87b74bdf88a123a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Minimum: modelEntry({
+      text: "{$label} debe ser como mínimo {$bound}.",
+      sourceHash: "322d072d92ae6c5c558e62ee2759b8f833072f3d59e6dc6e562ede4ee1f0aabc",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Maximum: modelEntry({
+      text: "{$label} debe ser como máximo {$bound}.",
+      sourceHash: "7d03038b6e46beb0505851469f567cd8f7f1c54e3fb213c6e5269b20e1696dff",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Greater: modelEntry({
+      text: "{$label} debe ser mayor que {$bound}.",
+      sourceHash: "53e5cbb2fd364df5b4b43a359b7920fc7491aaaa645a1cd378692d991246b148",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    Less: modelEntry({
+      text: "{$label} debe ser menor que {$bound}.",
+      sourceHash: "4542715164ece7f7c9fd8c0c358bf56127c484d00b1eb2c46d1422d702bbe21b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MinimumLength: modelEntry({
+      text: "{$label} debe tener una longitud de al menos {$bound}.",
+      sourceHash: "8250a94e1e101274e9846513e5d35e4ab227b55bd8f96e1f8c90724a68a42b62",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MaximumLength: modelEntry({
+      text: "{$label} debe tener una longitud de como máximo {$bound}.",
+      sourceHash: "97275e3c3bc2491918b09c8b3f07ae3389361d0018bdbe6e25c312f760f64edf",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    MaximumProperties: modelEntry({
+      text: "{$label} debe tener como máximo {$bound} entradas.",
+      sourceHash: "01fdb0480188977a0971b3b54a1a38a94becdfa592da5f2a3ba630a5748eedee",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    SetAndClear: modelEntry({
+      text: "La fila {$row} no puede establecerse y borrarse a la vez en una misma solicitud.",
+      sourceHash: "cc967c116fc087d822c60303b616c43da94bd359113262e8e99932d567e7e06e",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    More: modelEntry({
+      text: "Hay más problemas de validación. Corríjalos primero e inténtelo de nuevo.",
+      sourceHash: "524e02066111a933db8876657c2a104b8e2c4f3215e6cd71d84366555206cffd",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
   "es-MX": {},
   parameters: {
     minimum: ({ value }) => String(value),

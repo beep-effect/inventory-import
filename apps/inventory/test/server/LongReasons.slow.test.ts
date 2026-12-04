@@ -316,7 +316,8 @@ layer(TypedApp)("a row whose cell is thousands of characters long, confirmed thr
         revision: view.revision,
         commandId: "00000000-0000-4000-8000-000000002005"
       })
-      yield* spanish.imports.download({ params, payload: spanishPress }).pipe(marcus)
+      const spanishCsv = yield* spanish.imports.download({ params, payload: spanishPress }).pipe(marcus)
+      expect(spanishCsv).toContain(",Fila,Por qué no se importó\r\n")
       const issued = yield* sql`SELECT json_extract(fact, '$.locale') AS locale,
         json_extract(fact, '$.catalogHash') AS catalogHash FROM activity WHERE id = ${spanishPress.commandId}`
       expect(issued).toEqual([stampFor(readerTags.spanish)])

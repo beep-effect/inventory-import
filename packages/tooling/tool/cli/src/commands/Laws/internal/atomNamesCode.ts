@@ -44,6 +44,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -224,23 +225,20 @@ const heldBy = (statement: Node): O.Option<Node> =>
  */
 export const boundBy = (pattern: Node): ReadonlyArray<Node> => {
   if (pattern.type === syntaxNodeTypes.Identifier) return [pattern]
-  switch (pattern.type) {
-    case "ObjectPattern":
-      return A.flatMap(nodes(pattern["properties"]), (property) =>
+  return Match.value(pattern.type).pipe(
+    Match.when("ObjectPattern", () =>
+      A.flatMap(nodes(pattern["properties"]), (property) =>
         O.match(child(property, property.type === "RestElement" ? "argument" : "value"), {
           onNone: () => [],
           onSome: boundBy
         })
       )
-    case "ArrayPattern":
-      return A.flatMap(nodes(pattern["elements"]), boundBy)
-    case "AssignmentPattern":
-      return O.match(child(pattern, "left"), { onNone: () => [], onSome: boundBy })
-    case "RestElement":
-      return O.match(child(pattern, "argument"), { onNone: () => [], onSome: boundBy })
-    default:
-      return []
-  }
+    ),
+    Match.when("ArrayPattern", () => A.flatMap(nodes(pattern["elements"]), boundBy)),
+    Match.when("AssignmentPattern", () => O.match(child(pattern, "left"), { onNone: () => [], onSome: boundBy })),
+    Match.when("RestElement", () => O.match(child(pattern, "argument"), { onNone: () => [], onSome: boundBy })),
+    Match.orElse(() => [])
+  )
 }
 
 /** Whether a node is `object.property` with `object` one of `objects` by name and `property` named `property`. */
