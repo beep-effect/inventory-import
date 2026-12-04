@@ -81,7 +81,7 @@ module, and check the current symbol and signature.
 
 Before introducing a helper, schema, model, utility, or public export, search
 live package source and public exports. Check `packages/foundation/modeling/schema`,
-`packages/foundation/modeling/identity-next`, and `packages/foundation/modeling/utils`
+`packages/foundation/modeling/identity`, and `packages/foundation/modeling/utils`
 for existing kit primitives. Use the public aliases named in their manifests.
 
 ## Hard Boundaries

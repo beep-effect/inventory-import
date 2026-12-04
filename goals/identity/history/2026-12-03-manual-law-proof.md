@@ -32,3 +32,21 @@ packages/kernel/src/ManualR7.schema.ts:6 R7 check after the composer's annotatio
 packages/kernel/src/ManualR8.schema.ts:6 R8 a middleware Service takes its own class as its first type argument
 packages/kernel/src/UnnamedProbe.schema.ts:3 R5 schema-export UnnamedProbe is not named: it takes its name from the composer; it has no description to give with its name
 ```
+
+The standalone Turbo task printed the same eight diagnostics and exited 1. The repository check printed all
+eight under `@beep/repo-cli:identity:check` and recorded the task's exit 1. I interrupted the remaining CLI
+tests after the identity task completed. The repository check exited 1 and also reported unrelated snapshot
+failures, including a missing vendored manifest and missing documentation artifacts.
+
+I removed all nine disposable files. The tracked kernel diff was byte for byte the same before and after
+removal. `git ls-files --others --exclude-standard -- packages/kernel` then returned no paths.
+
+```sh
+bun run beep laws identity
+bun run beep laws identity --census
+```
+
+The first command's output matched the pre-probe baseline byte for byte, with SHA-256
+`af327754c13fae751b9f03827a73c90138a429cd82a949b24b62c1036fa67fc6`. The baseline had 138 findings in the held
+catalog-web workspace and one in the snapshot's provisional composer source. The kernel had zero findings
+before and after the probes, and its census row had five zeroes.
