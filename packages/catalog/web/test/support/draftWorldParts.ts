@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -552,7 +553,7 @@ export const dispatchIn: {
   // A line says a row was decided since by somebody else or another tab only where one of them wrote what it says is
   // stored (or that, as a match left it). This tab's own earlier write is never said as theirs.
   for (const [row, line] of R.toEntries(linesShown(world.current.draft))) {
-    const { text } = lineSentence({ rowId: row, line, canDecide: true })
+    const { text } = lineSentence({ rowId: row, line, canDecide: true, words: englishWords })
     O.map(
       O.filter(line.theirs, () => Str.includes("decided since by someone else")(text)),
       (theirs) =>
@@ -820,7 +821,7 @@ export const pickOn: {
   O.match(R.get(linesShown(world.current.draft), row), {
     onNone: A.empty,
     onSome: (line) => {
-      const { actions } = lineSentence({ rowId: row, line, canDecide: true })
+      const { actions } = lineSentence({ rowId: row, line, canDecide: true, words: englishWords })
       const action = which === "Theirs" ? A.last(actions) : A.get(actions, which === "First" ? 0 : 1)
       return O.match(action, { onNone: A.empty, onSome: (one) => [LinePick.make({ rowId: row, keep: one.keep })] })
     }
@@ -835,7 +836,7 @@ export const pickOnAll: {
   (which: "Theirs" | "First"): (world: World) => ReadonlyArray<LinePick>
   (world: World, which: "Theirs" | "First"): ReadonlyArray<LinePick>
 } = dual(2, (world: World, which: "Theirs" | "First"): ReadonlyArray<LinePick> =>
-  A.flatMap(lineGroups({ lines: linesShown(world.current.draft), canDecide: true }), (group) =>
+  A.flatMap(lineGroups({ lines: linesShown(world.current.draft), canDecide: true, words: englishWords }), (group) =>
     O.match(which === "Theirs" ? A.last(group.all) : A.head(group.all), {
       onSome: (all) => all.picks,
       onNone: () => A.flatMap(group.lines, (line) => pickOn(world, line.rowId, which))

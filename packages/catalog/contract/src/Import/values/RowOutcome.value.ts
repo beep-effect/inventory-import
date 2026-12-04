@@ -78,10 +78,12 @@ export declare namespace OutcomeReason {
 /** A row can carry old literal words, a write outcome, or the ordered reasons found in review. */
 export const sayOutcomeReason =
   (words: WordsShape) =>
-  (reason: OutcomeReason): string =>
-    OutcomeReason.guards.RowReasons(reason)
+  (reason: OutcomeReason): string => {
+    if (OutcomeReason.guards.AsWritten(reason)) return reason.text
+    return OutcomeReason.guards.RowReasons(reason)
       ? fitReasonText(words)(A.map(reason.reasons, words.say(rowReasons)))
       : words.say(reason, reviewFailures)
+  }
 
 /** Render a row outcome reason for a reader using the English catalog. */
 export const englishOutcomeReason = (reason: OutcomeReason | string): string =>

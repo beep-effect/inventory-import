@@ -12,9 +12,16 @@ import * as React from "react"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldError, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
+import { ScrollArea } from "@inventory/ui/components/scroll-area"
 
+import { inSentence, valueText, whyShown } from "../Draft/DraftWords.rules.ts"
 import { cellTextMax } from "../Draft/values/CellText.value.ts"
+import { RegionControl } from "../Region/RegionControls.catalog.ts"
+import { useControls } from "../Region/RegionReader.hook.ts"
+import type { CellEditor } from "../Region/ReviewRegion.rules.ts"
+import type { Fix } from "../Region/values/Fix.value.ts"
 import { EditScope } from "./EditForm.atoms.ts"
+import { Overlay } from "./Overlay.component.tsx"
 import { readEdit, tooLong } from "./values/EditText.value.ts"
 
 export type EditFormProps = {
@@ -35,6 +42,7 @@ export function EditForm(props: EditFormProps) {
 }
 
 function EditBody(props: EditFormProps) {
+  const say = useControls()
   const id = React.useId()
   const [value, setValue] = useAtom(EditScope.use())
   return (
@@ -57,12 +65,114 @@ function EditBody(props: EditFormProps) {
           onChange={(event) => setValue(readEdit(event.target.value))}
         />
         {tooLong(value) ? (
-          <FieldError>A cell holds at most {cellTextMax.toLocaleString("en-US")} characters.</FieldError>
+          <FieldError>{say(RegionControl.cases.MaxCell.make({ count: cellTextMax }))}</FieldError>
         ) : null}
       </Field>
       <Button type="submit" variant="secondary" size={props.size} disabled={O.isNone(value.submission)}>
-        Save
+        {say(RegionControl.cases.SaveCell.make({}))}
       </Button>
     </form>
+  )
+}
+
+/**
+ * The editor that opens from a row's action.
+ *
+ * @category models
+ */
+export type EditFormPanelProps = EditFormProps & {
+  readonly name: string
+  readonly own: O.Option<CellEditor>
+  readonly ask: O.Option<string>
+  readonly guess: O.Option<Fix>
+  readonly onAccept: () => void
+}
+
+/**
+ * The editor for a row, in a popover on a wide screen and a sheet on a phone.
+ *
+ * @category formatting
+ */
+export function EditFormPanel(props: EditFormPanelProps) {
+  const { name, label: field, own, ask, guess, size, value, onSave, onAccept } = props
+  const say = useControls()
+  const c = RegionControl.cases
+  const desk = size === "sm"
+  const { title, label } = O.match(own, {
+    onNone: () => {
+      const title = say(c.FieldForName.make({ field, name }))
+      return O.match(ask, {
+        onNone: () => ({ title, label: say(c.SetField.make({ field: inSentence(field) })) }),
+        onSome: (label) => ({ title, label })
+      })
+    },
+    onSome: ({ title, label }) => ({ title, label })
+  })
+  return (
+    <Overlay
+      title={title}
+      about={say(c.TypeToImport.make({ field, name }))}
+      {...(desk ? { align: "end" } : {})}
+      {...(desk && O.isSome(own) ? { className: "w-96" } : {})}
+      trigger={
+        desk ? (
+          <Button variant="secondary" size="xs" className="min-w-32 shrink" data-first-action="">
+            <span className="truncate">{label}</span>
+            <span className="sr-only">{` ${say(c.ForName.make({ name }))}`}</span>
+          </Button>
+        ) : (
+          <Button size="touch" data-first-action="">
+            {label}
+          </Button>
+        )
+      }
+    >
+      {(close) => {
+        const save = (next: string) => {
+          close()
+          onSave(next)
+        }
+        return O.match(own, {
+          onNone: () => (
+            <span className="flex flex-col gap-3">
+              {O.match(guess, {
+                onNone: () => null,
+                onSome: (present) => (
+                  <span className="flex flex-col gap-1.5">
+                    <span className={desk ? "text-xs text-muted-foreground" : "text-sm text-muted-foreground"}>
+                      {whyShown(present.why).basis}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size={size}
+                      className={desk ? "h-auto min-h-8" : "h-auto min-h-11"}
+                      onClick={() => {
+                        close()
+                        onAccept()
+                      }}
+                    >
+                      <span className={desk ? "py-1.5 whitespace-normal" : "py-2.5 whitespace-normal"}>
+                        {say(c.UseSuggested.make({ value: valueText(present, present.to) }))}
+                      </span>
+                    </Button>
+                  </span>
+                )
+              })}
+              <EditForm label={field} size={size} value={value} onSave={save} />
+            </span>
+          ),
+          onSome: (present) => {
+            const form = present.render(save)
+            return desk ? (
+              <ScrollArea className="max-h-96">
+                <div className="p-0.5 pe-3">{form}</div>
+              </ScrollArea>
+            ) : (
+              form
+            )
+          }
+        })
+      }}
+    </Overlay>
   )
 }

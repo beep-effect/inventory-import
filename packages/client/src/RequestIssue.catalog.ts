@@ -19,6 +19,7 @@ import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import type { LocatedIssue } from "@beep/locale/Issue"
 import { Issue } from "@beep/locale/Issue"
+import type { WordsShape } from "@beep/locale/Words"
 
 import { $I } from "./internal/identity.ts"
 
@@ -259,16 +260,26 @@ export const requestIssueText = {
   }
 } satisfies Book<typeof RequestIssueText>
 
-const say = English.words.say(requestIssueText)
+type RequestIssueText = typeof RequestIssueText.Type
+type IssueWording = (issue: RequestIssueText) => string
 const text = RequestIssueText.cases
 
-/** Tell the reader the server reached its limit while collecting issues. */
-export const moreRequestIssues = say(text.More.make({}))
+/**
+ * Tell the reader the server reached its limit while collecting issues.
+ *
+ * @category formatting
+ */
+export const additionalIssues = (reader: WordsShape): string => reader.say(text.More.make({}), requestIssueText)
+
+/** English notice for callers without a reader. */
+export const moreRequestIssues = additionalIssues(English.words)
 
 const labelOf = ({
   path,
-  fields
+  fields,
+  say
 }: {
+  readonly say: IssueWording
   readonly path: LocatedIssue["path"]
   readonly fields: Readonly<Record<string, string>>
 }): string => {
@@ -300,8 +311,10 @@ const labelOf = ({
 
 const sayCheck = ({
   check: { id, payload },
-  label
+  label,
+  say
 }: {
+  readonly say: IssueWording
   readonly check: Issue.Check
   readonly label: string
 }): string => {
@@ -346,20 +359,32 @@ const sayCheck = ({
   )
 }
 
-/** Say the safe location and the check or leaf absent from the old problem documents. */
+/**
+ * Say the safe location and the check or leaf absent from the old problem documents.
+ *
+ * @category formatting
+ */
+export const locatedIssueFor =
+  (reader: WordsShape) =>
+  ({ path, issue, fields }: LocatedIssue & { readonly fields: Readonly<Record<string, string>> }): string => {
+    const say = reader.say(requestIssueText)
+    const label = labelOf({ path, fields, say })
+    return Issue.match(issue, {
+      Check: (check) => sayCheck({ check, label, say }),
+      MissingKey: () => say(text.Missing.make({ label })),
+      UnexpectedKey: () => say(text.Unexpected.make({ label })),
+      InvalidType: () => say(text.InvalidType.make({ label })),
+      InvalidValue: () => say(text.InvalidValue.make({ label })),
+      Forbidden: () => say(text.Forbidden.make({ label })),
+      OneOf: () => say(text.OneOf.make({ label })),
+      AnyOf: () => say(text.AnyOf.make({ label }))
+    })
+  }
+
+/** Render a located request issue in English for callers without a reader. */
 export const sayLocatedIssue: {
   (fields: Readonly<Record<string, string>>): (issue: LocatedIssue) => string
   (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string
-} = dual(2, ({ path, issue }: LocatedIssue, fields: Readonly<Record<string, string>>): string => {
-  const label = labelOf({ path, fields })
-  return Issue.match(issue, {
-    Check: (check) => sayCheck({ check, label }),
-    MissingKey: () => say(text.Missing.make({ label })),
-    UnexpectedKey: () => say(text.Unexpected.make({ label })),
-    InvalidType: () => say(text.InvalidType.make({ label })),
-    InvalidValue: () => say(text.InvalidValue.make({ label })),
-    Forbidden: () => say(text.Forbidden.make({ label })),
-    OneOf: () => say(text.OneOf.make({ label })),
-    AnyOf: () => say(text.AnyOf.make({ label }))
-  })
-})
+} = dual(2, (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string =>
+  locatedIssueFor(English.words)({ ...issue, fields })
+)

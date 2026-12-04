@@ -25,6 +25,8 @@ import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
@@ -49,7 +51,6 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"

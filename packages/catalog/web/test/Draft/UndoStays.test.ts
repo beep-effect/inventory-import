@@ -9,8 +9,12 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { staysAfterUndo } from "@inventory/catalog-web/Draft/UndoStays.rules"
+import { readerTags } from "@beep/locale/LocaleTag"
+
+import { staysAfterUndo, staysAfterUndoFor } from "@inventory/catalog-web/Draft/UndoStays.rules"
+import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 
 const ana = "member-ana"
 const dana = "member-dana"
@@ -107,5 +111,23 @@ describe("staysAfterUndo", () => {
       "Row 12 was changed by Marcus Oyelaran and stays",
       "Row 14 was changed by Dana Whitfield and stays"
     ])
+  })
+
+  it("words the same named and unnamed changes for the active Spanish reader", () => {
+    const registry = AtomRegistry.make()
+    registry.set(readerLanguage, readerTags.spanish)
+    const words = registry.get(readerWording)
+    const two = {
+      own: {
+        "row-14": after.own["row-14"],
+        "row-12": { change: 7, madeOn: 1, by: "member-marcus" }
+      },
+      namesByChange: after.namesByChange
+    }
+    expect(staysAfterUndoFor(words)({ before, after: two, undone: 5, me: ana })).toStrictEqual([
+      "La fila 12 se modificó y permanece",
+      "La fila 14 fue modificada por Dana Whitfield y permanece"
+    ])
+    registry.dispose()
   })
 })

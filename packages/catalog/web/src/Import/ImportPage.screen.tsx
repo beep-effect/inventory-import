@@ -20,6 +20,7 @@ import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { member } from "@inventory/client/Member.atoms"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { hasRole } from "@inventory/kernel/Role"
 import { isNarrow } from "@inventory/ui/ContentWidth.atoms"
@@ -43,12 +44,14 @@ import {
 
 import { openedOf } from "../Catalog/Drawn.rules.ts"
 import { LazyScreen } from "../Catalog/LazyScreen.component.tsx"
+import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { ReviewStepSkeleton } from "../Review/ReviewStepSkeleton.component.tsx"
 import { SheetButton } from "../Upload/SheetButton.component.tsx"
 import { UploadStep } from "../Upload/UploadStep.screen.tsx"
 import { importAddress, importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
 import { noImport, nothingToFollow, readAgainWhenBackOf } from "./ImportPage.atoms.ts"
 import { followRemovalOf, importTableOf, importViewShownOf } from "./ImportView.atoms.ts"
+import { importRefusalFor } from "./ImportWords.rules.ts"
 import { NotReadAgain } from "./NotReadAgain.component.tsx"
 import { ImportStep } from "./values/ImportStep.value.ts"
 
@@ -119,6 +122,8 @@ export function ImportPage() {
 
   const barSlot = portalTarget(useAtomValue(barSlotAtom))
   const narrow = useAtomValue(isNarrow)
+  const reader = useAtomValue(readerWording)
+  const sayReview = reader.say(reviewScreen)
 
   // The stepper hands back the value of one of `steps`, as text.
   const go = (value: string) =>
@@ -134,7 +139,11 @@ export function ImportPage() {
   )
   const skeleton = ImportStep.match(step, {
     review: () => (
-      <ReviewStepSkeleton {...(O.isNone(view.data) ? {} : { title: `Review ${view.data.value.fileName}` })} />
+      <ReviewStepSkeleton
+        {...(O.isNone(view.data)
+          ? {}
+          : { title: sayReview(ReviewScreen.cases.Title.make({ fileName: view.data.value.fileName })) })}
+      />
     ),
     match: () => (
       <TablePageSkeleton title="Match columns" line action caption="Fields and columns" columns={someColumns(4)} />
@@ -155,7 +164,7 @@ export function ImportPage() {
               ? "Somebody removed it, or it belongs to another organization. The first screen lists the imports there are: continue one of them, or choose a file."
               : O.match(refused, {
                   onNone: () => "The address does not name an import. Check the link, or choose a file.",
-                  onSome: (error) => sayError(error, { fields: {} }).sentence
+                  onSome: (error) => sayError(error, { fields: {}, reader, refusal: importRefusalFor(reader) }).sentence
                 })}
             <Button variant="outline" size="sm" onClick={() => navigate("/", { replace: false })}>
               {gone ? "Go to the first screen" : "Choose a file"}

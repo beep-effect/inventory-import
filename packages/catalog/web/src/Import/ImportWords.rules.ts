@@ -7,8 +7,31 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
+import type { WordsShape } from "@beep/locale/Words"
+
+import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import type { RefusalWords } from "@inventory/client/SayError.runtime"
+
+import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
+
+/**
+ * Render a missing import or changed draft refusal in the language of the reader who made the request.
+ *
+ * @category formatting
+ */
+export const importRefusalFor =
+  (reader: WordsShape) =>
+  (error: unknown): O.Option<RefusalWords> => {
+    if (!S.is(DraftMoved)(error) && !S.is(ImportNotFound)(error)) return O.none()
+    return O.some({
+      title: reader.say(ReviewScreen.cases.ImportRefused.make({}), reviewScreen),
+      sentence: reader.say(error.detail, reviewFailures)
+    })
+  }
 
 /** Whole counts in the person’s number format. */
 export const wholeNumber = new Intl.NumberFormat()
@@ -41,7 +64,7 @@ export const leftToDecide = (progress: {
  * where the change was made: the person's own match on this screen can be the cause. Where the import had not changed
  * but a stored item the confirm compares with had, it says the server's sentence, which names the item (`said`).
  *
- * @example heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.none() }, accepts: "" }) // "Nothing was imported: 1 row is decided otherwise since you pressed Import. …"
+ * @example heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.none() }, accepts: "", words: englishWords }) // "Nothing was imported: 1 row is decided otherwise since you pressed Import. …"
  */
 export const heldBackSentence = (input: {
   readonly why: {
@@ -52,25 +75,23 @@ export const heldBackSentence = (input: {
   }
   /** The accepts taken back, in words. */
   readonly accepts: string
+  readonly words: WordsShape
 }): string => {
-  const { why, accepts } = input
+  const { why, accepts, words } = input
   if (O.isSome(why.said)) return why.said.value
-  if (!why.read) {
-    return "Nothing was imported: the import changed while you were reviewing. Its newer version is being read; import again once it is shown."
-  }
-  const rows =
-    why.apart === 0
-      ? "the import changed while you were reviewing."
-      : why.apart === 1
-        ? "1 row is decided otherwise since you pressed Import."
-        : `${why.apart} rows are decided otherwise since you pressed Import.`
-  const one = why.accepts.length === 1
+  const say = words.say(reviewScreen)
+  const c = ReviewScreen.cases
+  if (!why.read) return say(c.HeldReading.make({}))
+  const rows = why.apart > 0 ? say(c.HeldApart.make({ count: why.apart })) : say(c.HeldChanged.make({}))
   const taken = A.isReadonlyArrayEmpty(why.accepts)
     ? ""
-    : A.every(why.accepts, (taken) => TakenBackKind.is.Accept(taken.kind))
-      ? ` A column was matched again after you accepted its proposal, so ${one ? "that accept was" : "those accepts were"} taken back: ${accepts}.`
-      : ` A column was matched again after you decided, so ${one ? "that decision was" : "those decisions were"} taken back: ${accepts}.`
-  return `Nothing was imported: ${rows}${taken} The review and its totals below show the import as it is now. Check them, then import again.`
+    : say(
+        (A.every(why.accepts, (taken) => TakenBackKind.is.Accept(taken.kind)) ? c.HeldAccepts : c.HeldDecisions).make({
+          count: why.accepts.length,
+          accepts
+        })
+      ) + " "
+  return say(c.HeldReady.make({ why: rows, taken }))
 }
 
 /**

@@ -24,6 +24,8 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import type { RequestRejected } from "@beep/locale/RequestValidation"
+
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
@@ -45,7 +47,6 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import type { RequestRejected } from "@inventory/kernel/RequestValidation"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"

@@ -16,11 +16,11 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
 
+import { RequestValidation } from "@beep/locale/RequestValidation"
 import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
-import { RequestValidation } from "@inventory/kernel/RequestValidation"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
@@ -39,7 +39,7 @@ import {
   TakeBackRejection,
   UploadRejection
 } from "./Import/Import.rejection.ts"
-import { DownloadRequest, RemoveRequest, TakeBackRequest } from "./Import/Press.payload.ts"
+import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
 import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
 import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
@@ -177,6 +177,18 @@ export class ImportsApi extends HttpApiGroup.make("imports")
         OpenApi.Description,
         "Any member may download the left-out CSV from the displayed result. Each press records its revision, reader language, catalog edition and CSV digest."
       ),
+    HttpApiEndpoint.post("recordReviewDownload", "/:id/review-download", {
+      params: importId,
+      payload: ReviewDownloadRequest,
+      success: S.Void,
+      error: [DraftMoved, ImportNotFound]
+    })
+      .annotate(OpenApi.Summary, "Record a browser-generated Review CSV")
+      .annotate(
+        OpenApi.Description,
+        "Records the browser's digest, display language, catalog edition and row count for a preview of the open draft. The file stays in the browser. A matching retry at the same draft revision writes one receipt."
+      ),
+    // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("table", "/:id/table", {
       params: importId,
       success: StagedTable,

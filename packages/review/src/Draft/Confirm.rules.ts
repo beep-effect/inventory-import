@@ -10,6 +10,10 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
+
+import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { ColumnMatch } from "../Region/values/ColumnMatch.value.ts"
 import { HeldRow } from "../Region/values/HeldRow.value.ts"
 import { changeFromMark } from "../Region/values/ImportChange.value.ts"
@@ -18,7 +22,7 @@ import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import { ReadyRow } from "../Region/values/ReadyRow.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
-import { kindsOf, plural, reasonOf } from "./DraftWords.rules.ts"
+import { kindsOf, reasonOf } from "./DraftWords.rules.ts"
 import { ReviewText } from "./ReviewText.rules.ts"
 import type { Counts } from "./values/Counts.value.ts"
 import { notImported } from "./values/Counts.value.ts"
@@ -47,6 +51,7 @@ export const Primary = Data.taggedEnum<Primary>()
  * import and nothing to decide it gives way to words saying so (`nothingNew` when every row is already there).
  */
 export function primary(input: {
+  readonly reader: WordsShape
   readonly columns: ReadonlyArray<ReviewColumn>
   readonly counts: Counts
   readonly noun: readonly [string, string]
@@ -54,22 +59,32 @@ export function primary(input: {
   readonly closing: O.Option<string>
   readonly words: ReviewWords
 }): Primary {
-  const words = input.words
+  const { reader, words } = input
+  const say = reader.say(regionControls)
+  const c = RegionControl.cases
   return O.match(
     A.findFirst(input.columns, (column) => O.exists(column.match, ColumnMatch.guards.Unmatched)),
     {
-      onSome: (unmatched) => Primary.Blocked({ label: `Match ${unmatched.label} to import`, columnId: unmatched.id }),
+      onSome: (unmatched) =>
+        Primary.Blocked({ label: say(c.MatchToImport.make({ field: unmatched.label })), columnId: unmatched.id }),
       onNone: () => {
         const { counts } = input
         if (counts.ready === 0) {
           // Reopened to look, with every remaining row left out: there is nothing to add, and the way out is to close.
           if (O.isSome(input.closing) && counts.needs === 0) return Primary.Import({ label: input.closing.value })
-          if (counts.needs + counts.blocked > 0) return Primary.Idle({ label: `No ${input.noun[1]} ready yet` })
+          if (counts.needs + counts.blocked > 0)
+            return Primary.Idle({ label: say(c.NotReady.make({ noun: input.noun[1] })) })
           return Primary.Done({
             label: counts.total > 0 && counts.stored === counts.total ? words.nothingNew : words.nothingToImport
           })
         }
-        return Primary.Import({ label: `Import ${plural(counts.ready, input.noun[0], input.noun[1])}` })
+        return Primary.Import({
+          label: say(
+            c.ImportItems.make({
+              items: say(c.CountNoun.make({ count: counts.ready, one: input.noun[0], many: input.noun[1] }))
+            })
+          )
+        })
       }
     }
   )
@@ -93,27 +108,48 @@ const tabTally: {
   )
 )
 
-/** The status line beside the button: what will not be imported, or that everything will. */
-export const heldLine = dual<
-  (words: ReviewWords) => (counts: Counts) => string,
-  (counts: Counts, words: ReviewWords) => string
->(2, (counts, words) => {
-  if (counts.total === 0) return ""
-  const held = notImported(counts)
-  if (held === counts.stored) return counts.stored === 0 ? `All ${counts.total} ${ReviewText.word(words.ready)}` : ""
-  // Every row that is not imported is in the number, the ones already there too: it is the download's count.
-  return `${held} won't be imported: ${tabTally(counts, words)}`
-})
+/**
+ * The status line beside the button: what will not be imported, or that everything will.
+ *
+ * @category formatting
+ */
+export const heldLineFor = (reader: WordsShape) =>
+  dual<(words: ReviewWords) => (counts: Counts) => string, (counts: Counts, words: ReviewWords) => string>(
+    2,
+    (counts, words) => {
+      const say = reader.say(regionControls)
+      const c = RegionControl.cases
+      if (counts.total === 0) return ""
+      const held = notImported(counts)
+      if (held === counts.stored)
+        return counts.stored === 0
+          ? say(c.AllReady.make({ count: String(counts.total), ready: ReviewText.word(words.ready) }))
+          : ""
+      // Every row that is not imported is in the number, the ones already there too: it is the download's count.
+      return say(c.Held.make({ count: String(held), tally: tabTally(counts, words) }))
+    }
+  )
+
+/** Describe the rows held back from Confirm in English. */
+export const heldLine = heldLineFor(English.words)
 
 /** The sentence in the confirm step: what will not be written, and why. 25 words at most. */
 export function confirmLine(input: {
+  readonly reader: WordsShape
   readonly counts: Counts
   readonly noun: readonly [string, string]
   readonly words: ReviewWords
 }): string {
-  const { counts } = input
+  const { counts, reader } = input
+  const say = reader.say(regionControls)
+  const c = RegionControl.cases
   const held = notImported(counts)
-  return `${plural(held, input.noun[0], input.noun[1])} won't be imported (${tabTally(counts, input.words)}). Your file is not changed.`
+  return say(
+    c.Confirm.make({
+      items: say(c.CountNoun.make({ count: held, one: input.noun[0], many: input.noun[1] })),
+      tally: tabTally(counts, input.words)
+    })
+  )
 }
 
 /** What the caller writes, and what it holds with a reason for each row. */

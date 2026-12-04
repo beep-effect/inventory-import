@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import type { ActionNoticeText } from "../../Review/values/ActionNotice.value.ts"
 import { $I } from "../../internal/identity.ts"
 import type { Change } from "../../values/Change.value.ts"
 import type { ImportKey } from "../../values/ImportKey.id.ts"
@@ -51,6 +52,7 @@ export declare namespace GroupEvent {
         readonly count: Size.Encoded
         readonly madeOn: number
         readonly label: Label.Encoded
+        readonly notice?: ActionNoticeText.Encoded
         readonly under: Change.Encoded
       }
     | { readonly _tag: "GroupUndone"; readonly change: Change.Encoded }

@@ -7,7 +7,6 @@
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
-import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 
 import { $I } from "./internal/identity.ts"
@@ -45,6 +44,7 @@ export const FailureText = S.TaggedUnion({
   FinishHere: {},
   ReloadTitle: {},
   Reload: {},
+  ReloadButton: {},
   ChooseAgain: {},
   TooManyTitle: {},
   Wait: {},
@@ -85,6 +85,7 @@ export declare namespace FailureText {
     | { readonly _tag: "FinishHere" }
     | { readonly _tag: "ReloadTitle" }
     | { readonly _tag: "Reload" }
+    | { readonly _tag: "ReloadButton" }
     | { readonly _tag: "ChooseAgain" }
     | { readonly _tag: "TooManyTitle" }
     | { readonly _tag: "Wait" }
@@ -126,6 +127,7 @@ export const failures = {
       "Your work on this page is fine, but a refresh would lose it. Finish here, or allow this site to store data.",
     ReloadTitle: "A newer version is out",
     Reload: "Reload to carry on.",
+    ReloadButton: "Reload",
     ChooseAgain: "The file was moved or changed, choose it again.",
     TooManyTitle: "Too many requests at once",
     Wait: "Wait a few seconds and try again.",
@@ -319,8 +321,15 @@ export const failures = {
       on: "2026-12-03",
       reviewed: false
     }),
+    ReloadButton: modelEntry({
+      text: "Recargar",
+      sourceHash: "bdc090ec61e3fcfc65f469951dfe00f3f2ecfc6003c44deac8e05b7237092de6",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-04",
+      reviewed: false
+    }),
     Reload: modelEntry({
-      text: "Recarga para continuar.",
+      text: "Recargue la página para continuar.",
       sourceHash: "8c5347ff5998ec713a745367c862623a25b5cd3eaa1fbe6492538a4d841fd592",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
@@ -393,5 +402,3 @@ export const failures = {
   "es-MX": {},
   parameters: { count: ({ value }) => String(value) }
 } satisfies Book<typeof FailureText>
-/** Say the case in today's English client. */
-export const sayFailure = English.words.say(failures)

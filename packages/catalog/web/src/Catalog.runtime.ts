@@ -17,6 +17,8 @@ import * as S from "effect/Schema"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
+import type { RequestValidation } from "@beep/locale/RequestValidation"
+
 import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
@@ -24,7 +26,6 @@ import type { Api, Call, Fork } from "@inventory/client/Call.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
 import type { LiveReads } from "@inventory/client/Model.runtime"
 import { makeModelAtoms } from "@inventory/client/Model.runtime"
-import type { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 

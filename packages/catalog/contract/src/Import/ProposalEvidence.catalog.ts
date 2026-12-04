@@ -11,9 +11,127 @@ import type { Book } from "@beep/locale/Catalog"
 import { modelEntry } from "@beep/locale/Entry"
 
 import { $I } from "../internal/identity.ts"
-import { fieldLabels, fieldWords } from "../values/Field.value.ts"
-import { englishWords, excerpt } from "./RowReason.catalog.ts"
+import { Field, fieldWords } from "../values/Field.value.ts"
+import { englishWords, excerpt, fieldBook } from "./RowReason.catalog.ts"
 import { ProposalEvidence } from "./values/ProposalEvidence.value.ts"
+
+/**
+ * Field names in the grammatical form used within proposal explanations.
+ *
+ * @category constants
+ */
+export const fieldInSentence = {
+  cases: Field,
+  en: fieldWords,
+  es: {
+    sku: modelEntry({
+      text: "SKU",
+      sourceHash: "f88ba99c9b342767aca28a216f553424e3c8c1c0e9266808a592e5c46835fbf6",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    name: modelEntry({
+      text: "nombre",
+      sourceHash: "82a3537ff0dbce7eec35d69edc3a189ee6f17d82f353a553f9aa96cb0be3ce89",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    description: modelEntry({
+      text: "descripción",
+      sourceHash: "c9046f7a37ad0ea7cee73355984fa5428982f8b37c8f7bcec91f7ac71a7cd104",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    category: modelEntry({
+      text: "categoría",
+      sourceHash: "edb2cd3b74c999af70f0b7054990f2072dc6e10a847af6ed05954b8994b730fe",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    uom: modelEntry({
+      text: "unidad de medida",
+      sourceHash: "a2a67d8dc466109a8e31d900a5e24c49f7f03a817413b40becc072d09cb6ce81",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    unitCost: modelEntry({
+      text: "costo unitario",
+      sourceHash: "060683de7652eee28909bec174cfa0140869403cb801283134bfaf7851915f0b",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    quantityOnHand: modelEntry({
+      text: "cantidad disponible",
+      sourceHash: "7ddacbe39218a0e5d1ed0d761656011c958d22413656346f0081e00a52808227",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    reorderPoint: modelEntry({
+      text: "punto de reorden",
+      sourceHash: "97b18769dc25831e3f95c71279073242610dbb1288a7c0862e0d369b7d2585c3",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    isActive: modelEntry({
+      text: "activo",
+      sourceHash: "96879611650f80a81392a52e0db9b0237669087c4518e1c130e541a505e0eeef",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    lotTracked: modelEntry({
+      text: "seguimiento por lote",
+      sourceHash: "17c37a8c702741a3d824be10fe5438f52c69b70bd128d58548e818cf036e001f",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    tags: modelEntry({
+      text: "etiquetas",
+      sourceHash: "978c2f8941354cf552831bb8b5b648bb3748e83f5d0a69e3301569af01e1de93",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    firstReceivedOn: modelEntry({
+      text: "primera recepción",
+      sourceHash: "7398ebbfa77c03fdffb4753a3f24c090ec9106868bf51550b2643eb60305132e",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    discontinuedOn: modelEntry({
+      text: "descontinuado el",
+      sourceHash: "8dcaceab8de6003ddf2530b1ffa95f74fb86faca966ca39af86a4dae68f26d73",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    dimensions: modelEntry({
+      text: "dimensiones",
+      sourceHash: "70b27deb2ba84ace5eb4d26d1ee72971f59b69d86a0686f70fb58b894dace245",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    }),
+    vendors: modelEntry({
+      text: "proveedores",
+      sourceHash: "e5812a10ae5b2cb03cd875c187e116bec38348c6687df3d7ae88736f8d9ad66a",
+      model: "anthropic/claude-haiku-5.5",
+      on: "2026-12-03",
+      reviewed: false
+    })
+  },
+  "es-MX": {}
+} satisfies Book<typeof Field>
 
 const Quantity = S.TaggedUnion({
   Rows: { count: S.Natural },
@@ -400,8 +518,8 @@ export const proposalEvidence = {
         ", "
       ),
     examples: ({ value }) => A.join(value, ", "),
-    field: ({ value }) => fieldWords[value],
-    fieldLabel: ({ value }) => fieldLabels[value],
+    field: ({ value, say }) => say(value, fieldInSentence),
+    fieldLabel: ({ value, say }) => say(value, fieldBook),
     row: ({ value }) => String(value),
     count: ({ value }) => String(value),
     filled: ({ value }) => String(value),
@@ -416,4 +534,4 @@ export const englishEvidence = englishWords.say(proposalEvidence)
 export const storedEvidence = englishEvidence
 
 /** The catalogs used when rendering this case and its nested parameters. */
-export const proposalEvidenceBooks = { proposalEvidence, quantities }
+export const proposalEvidenceBooks = { proposalEvidence, quantities, fieldInSentence }

@@ -10,9 +10,10 @@ import * as Context from "effect/Context"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
+import type { RequestValidation } from "@beep/locale/RequestValidation"
+
 import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { makeApiAtoms } from "@inventory/client/Api.runtime"
-import type { RequestValidation } from "@inventory/kernel/RequestValidation"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 

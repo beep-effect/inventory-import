@@ -17,13 +17,16 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import type { WordsShape } from "@beep/locale/Words"
+
+import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { Across } from "@inventory/form/Form.rules"
 import { across } from "@inventory/form/Form.rules"
 
-import { catalogForms } from "../Catalog/CatalogForms.runtime.ts"
+import { catalogFormsFor } from "../Catalog/CatalogForms.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { vendorsCell } from "./CellDrafts.rules.ts"
-import { boxSentence, countSentence, nameSentence } from "./Vendors.rules.ts"
+import { vendorSentences } from "./Vendors.rules.ts"
 import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
 
 /** The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`). */
@@ -31,7 +34,7 @@ export const maxVendors = 3
 
 /**
  * The popover's lines, one empty line when the cell names no vendor. Each box is read as its text: every rule of a
- * line is said across it (`vendorsAcross`).
+ * line is said across it (`vendorsAcrossFor`).
  */
 export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -57,7 +60,7 @@ const lineRule = (rule: {
   readonly at: number
   // literal-case: the field names in the vendor form
   readonly box: "name" | "cost" | "lead"
-  readonly said: typeof nameSentence
+  readonly said: ReturnType<typeof vendorSentences>["nameSentence"]
 }): Across<VendorsValues> =>
   across<VendorsValues>()(`vendors[${rule.at}].${rule.box}`, (values) =>
     O.flatMap(A.get(values.vendors, rule.at), (line) => rule.said({ at: rule.at, line }))
@@ -67,23 +70,34 @@ const lineRule = (rule: {
  * The rules across the popover's boxes: for each line its name, its cost and its lead time, and for the lines
  * together how many there are (read on lines that read, so only their count can be wrong).
  */
-export const vendorsAcross: ReadonlyArray<Across<VendorsValues>> = [
-  ...A.flatMap(
-    A.makeBy(maxVendors, (at) => at),
-    (at) => [
-      lineRule({ at, box: "name", said: nameSentence }),
-      lineRule({ at, box: "cost", said: boxSentence("cost") }),
-      lineRule({ at, box: "lead", said: boxSentence("lead") })
-    ]
-  ),
-  across<VendorsValues>()("vendors", (values) => countSentence(values.vendors))
-]
+const vendorsAcrossFor = (words: WordsShape): ReadonlyArray<Across<VendorsValues>> => {
+  const { boxSentence, countSentence, nameSentence } = vendorSentences(words)
+  return [
+    ...A.flatMap(
+      A.makeBy(maxVendors, (at) => at),
+      (at) => [
+        lineRule({ at, box: "name", said: nameSentence }),
+        lineRule({ at, box: "cost", said: boxSentence("cost") }),
+        lineRule({ at, box: "lead", said: boxSentence("lead") })
+      ]
+    ),
+    across<VendorsValues>()("vendors", (values) => countSentence(values.vendors))
+  ]
+}
 
-/** The vendors popover's form: its submit gives the cell's JSON, which the popover's `save` writes. */
-export const vendorsForm = catalogForms.make({
-  schema: VendorsForm,
-  across: vendorsAcross,
-  submit: dual(2, (read: VendorsForm, _context: { readonly values: VendorsValues }) =>
-    Effect.succeed(vendorsCell(read.vendors))
-  )
-})
+/**
+ * The vendors popover's form: its submit gives the cell's JSON, which the popover's `save` writes.
+ *
+ * @category constructors
+ */
+export const vendorsFormFor = (words: WordsShape) =>
+  catalogFormsFor(words).make({
+    schema: VendorsForm,
+    across: vendorsAcrossFor(words),
+    submit: dual(2, (read: VendorsForm, _context: { readonly values: VendorsValues }) =>
+      Effect.succeed(vendorsCell(read.vendors))
+    )
+  })
+
+/** The English form for editing the vendors in a cell. */
+export const vendorsForm = vendorsFormFor(englishWords)

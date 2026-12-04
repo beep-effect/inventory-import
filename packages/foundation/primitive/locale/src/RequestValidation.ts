@@ -1,21 +1,22 @@
 /**
- * The import API's request decoder sends the path, check and parameters to its reader.
+ * The shared HTTP contract for structured schema validation failures.
  *
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
-import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 
-import { LocatedIssue, locatedIssues, maxRequestIssues } from "@beep/locale/Issue"
-
+import { LocatedIssue, maxRequestIssues } from "./Issue.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** A malformed request, with a bounded prefix of its validation issues. */
+/**
+ * The request contains values that do not satisfy the schema
+ *
+ * @category errors
+ */
 export class RequestRejected extends S.TaggedError<RequestRejected, { readonly brand: unique symbol }>(
   $I.id("RequestRejected")
 )(
@@ -33,6 +34,11 @@ export class RequestRejected extends S.TaggedError<RequestRejected, { readonly b
   }
 }
 export declare namespace RequestRejected {
+  /**
+   * The HTTP response body for a request that fails validation.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RequestRejected"
     readonly errors: ReadonlyArray<LocatedIssue.Encoded>
@@ -40,25 +46,11 @@ export declare namespace RequestRejected {
   }
 }
 
-/** Response encoding failures continue to the API's error reporter. */
+/**
+ * Declares the validation failure a generated HTTP client can receive.
+ *
+ * @category services
+ */
 export class RequestValidation extends HttpApiMiddleware.Service<RequestValidation>()($I.id("RequestValidation"), {
   error: RequestRejected
-}) {
-  static readonly layer = HttpApiMiddleware.layerSchemaErrorTransform(RequestValidation, (error) =>
-    error.kind === "Body" || error.kind === "ResponseHeaders"
-      ? Effect.fail(error)
-      : Effect.fail(
-          RequestRejected.make(
-            locatedIssues({
-              root: error.cause.issue,
-              slot: Match.value(error.kind).pipe(
-                Match.when("Payload", () => "payload"),
-                Match.when("Params", () => "params"),
-                Match.when("Headers", () => "headers"),
-                Match.orElse(() => "query")
-              )
-            })
-          )
-        )
-  )
-}
+}) {}

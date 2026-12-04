@@ -38,6 +38,7 @@ import {
   openRowReview
 } from "../Review.rejection.ts"
 import { replyToRow } from "../ReviewReply.rules.ts"
+import { noActionNotice } from "../values/ActionNotice.value.ts"
 
 /**
  * The level brought to go under the decision put back is not the one recorded
@@ -328,6 +329,7 @@ export const decide: {
           step: cmd.step,
           row: cmd.row,
           label: UNDO_LABEL,
+          notice: noActionNotice,
           // The decision put back, or none when nothing was under the one taken back.
           holds: under.change === 0 ? O.none() : O.some(under.change),
           by: under.by,

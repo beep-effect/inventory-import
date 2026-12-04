@@ -58,7 +58,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { auditColumns } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
-import { storageRefused } from "./internal/storage.ts"
+import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 import { storedFormat } from "./internal/storedFormat.ts"
 
 type LookupError = S.SchemaError | SqlError.SqlError
@@ -250,7 +250,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
       })
       const findOutcomes = SqlSchema.findAll({
         Request: Asked,
-        Result: StoredOutcome,
+        Result: S.Unknown,
         execute: ({
           organizationId,
           importId
@@ -259,6 +259,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
           FROM importOutcomeRow WHERE organizationId = ${organizationId} AND importId = ${importId}
           ORDER BY rowNumber, part`
       })
+      const decodeOutcomes = decodeStoredRows({ row: StoredOutcome, step: "ImportBatchStore.walked" })
 
       // The organization an import's file or confirms are kept under; two cannot be told apart, so neither is chosen.
       const organizationOf = Effect.fn("ImportBatchStore.organizationOf")(function* (
@@ -536,7 +537,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
       )
 
       const walked: ImportBatchStoreShape["walked"] = Effect.fn("ImportBatchStore.walked")(
-        function* (write: BatchWalked): Effect.fn.Return<void, D1Error | LookupError> {
+        function* (write: BatchWalked): Effect.fn.Return<void, D1Error | LookupError | StorageUnavailable> {
           const { importId, place, walk } = write
           const organizationId = yield* organizationOf(importId)
           const onlyMark = Effect.asVoid(batch(marked({ organizationId, importId, place, made: () => [] })))
@@ -552,7 +553,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, SqlClient.
             restored: walk.restored,
             kept: walk.kept + walk.keptReplaced
           })
-          const stored = yield* findOutcomes(Asked.make({ organizationId, importId }))
+          const stored = yield* decodeOutcomes(findOutcomes(Asked.make({ organizationId, importId })))
           const after = A.map(stored, (row) => afterWalk(BatchOutcome.make({ ...row }), walk))
           const line = O.map(batchLineId(place), (id) =>
             BatchLine.make({

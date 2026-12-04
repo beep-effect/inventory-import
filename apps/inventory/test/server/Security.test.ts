@@ -9,12 +9,12 @@ import * as TestConsole from "effect/testing/TestConsole"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { Issue } from "@beep/locale/Issue"
+import { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { RequestRejected } from "@inventory/kernel/RequestValidation"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { logRefused } from "../../src/server/SameOrigin.layer.ts"

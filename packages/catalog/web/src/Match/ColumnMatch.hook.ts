@@ -19,9 +19,11 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Open } from "@inventory/catalog-domain/Import/Import.state"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { press } from "@inventory/client/Api.runtime"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { toastCause } from "@inventory/client/Toast.browser"
 
 import { catalogRuntime } from "../Catalog.runtime.ts"
+import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { importMatching, sendColumnMatchOf } from "../Import/Imports.atoms.ts"
 import { modelColumnPick } from "./ColumnMatch.rules.ts"
 
@@ -32,6 +34,10 @@ export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly 
   const pending = useAtomValue(importMatching.pending(id))
   const live = useAtomValue(importMatching.shown(id))
   const registry = useAtomValue(registryOf)
+  const showFailure = (cause: Parameters<typeof toastCause>[0]) => {
+    const reader = registry.get(readerWording)
+    toastCause(cause, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
+  }
   const head = StagedHead.make(table)
   const open = O.flatMap(AsyncResult.value(live), ({ state }) => O.liftPredicate(state, S.is(Open)))
   const matching = sending || A.isReadonlyArrayNonEmpty(pending)
@@ -53,7 +59,7 @@ export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly 
         Effect.matchCause({
           onFailure: (cause) => {
             done?.()
-            toastCause(cause, { lead: O.none() })
+            showFailure(cause)
           },
           onSuccess: (value) =>
             press({
@@ -62,7 +68,7 @@ export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly 
               value,
               ended: (exit) => {
                 done?.()
-                if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
+                if (Exit.isFailure(exit)) showFailure(exit.cause)
               }
             })
         })

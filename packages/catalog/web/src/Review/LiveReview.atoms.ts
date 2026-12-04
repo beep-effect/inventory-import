@@ -39,6 +39,7 @@ import { registryOf } from "@inventory/client/Api.atoms"
 import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
 import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member } from "@inventory/client/Member.atoms"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { lockOf, takingOf } from "@inventory/client/Tab.rules"
 import { toastCause } from "@inventory/client/Toast.browser"
@@ -56,7 +57,7 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
 import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
-import { sayReviewActFailure } from "../Draft/ReviewActFailure.rules.ts"
+import { readerActFailure } from "../Draft/ReviewActFailure.rules.ts"
 import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
@@ -66,10 +67,10 @@ import {
   reviewQueueKey,
   saveReviewQueue
 } from "../Draft/ReviewActStorage.rules.ts"
-import { queueHistoryPress, readReviewHistory } from "../Draft/ReviewHistoryAct.rules.ts"
+import { queueHistoryPress, readReviewHistory, reviewNoticeFromText } from "../Draft/ReviewHistoryAct.rules.ts"
 import { queuePressOnReview } from "../Draft/ReviewPressAct.rules.ts"
 import { QueuedActRefused, attemptQueuedReviewAct } from "../Draft/SendQueuedReviewAct.rules.ts"
-import { staysAfterUndo } from "../Draft/UndoStays.rules.ts"
+import { staysAfterUndoFor } from "../Draft/UndoStays.rules.ts"
 import { Keep } from "../Draft/values/Keep.value.ts"
 import { LinePick } from "../Draft/values/LinePick.value.ts"
 import { Outcome } from "../Draft/values/Outcome.value.ts"
@@ -197,7 +198,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
         (row) => row.decision
       )
       const refused = ReviewActEntry.guards.NotSaved(entry)
-        ? O.map(entry.refusal, ({ rejection }) => sayReviewActFailure({ command, rejection }).sentence)
+        ? O.map(entry.refusal, ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence)
         : O.none()
       const held = ReviewActEntry.guards.Held(entry)
       const side = Side.make({
@@ -223,13 +224,13 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
 
 /** Refusals that do not have a row to settle stay visible above the review. */
 export const liveReviewRefusalsOf = perKey((id: ImportId) =>
-  Atom.map(keptQueue(id), (queue) =>
+  Atom.readable((get) =>
     A.getSomes(
-      A.map(queue, (entry) => {
+      A.map(get(keptQueue(id)), (entry) => {
         if (!isRefused(entry) || isRow(entry.act.command)) return O.none()
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId: entry.act.commandId,
-          sentence: sayReviewActFailure({ command: entry.act.command, rejection }).sentence,
+          sentence: readerActFailure(get(readerWording))({ command: entry.act.command, rejection }).sentence,
           dismiss: ReviewActEntry.guards.NotSaved(entry)
         }))
       })
@@ -454,6 +455,7 @@ const sayWhatStays = ({
 }): void => {
   const { command } = act
   if (!isGroupUndo(command)) return
+  const staysAfterUndo = staysAfterUndoFor(registry.get(readerWording))
   const said = O.match(O.all({ before, me: registry.get(member) }), {
     onNone: () => [],
     onSome: ({ before, me }) => staysAfterUndo({ before, after, undone: command.undo, me: me.id })
@@ -472,6 +474,12 @@ const runQueue = apiRuntime.fn<Input>()(
     const client = yield* CatalogMemberApi.Client
     const lock = registry.get(queueLock(key))
     const stillHere = () => O.contains(registry.get(queueKey(id)), key)
+    const showFailure = (cause: Cause.Cause<unknown>) => {
+      if (stillHere()) {
+        const reader = registry.get(readerWording)
+        toastCause(cause, { lead: O.none(), reader })
+      }
+    }
     const run = Effect.fnUntraced(function* (): Effect.fn.Return<void, QueueFailure, ModelClient> {
       if (!stillHere()) return
       yield* lock.withPermit(
@@ -554,6 +562,7 @@ const runQueue = apiRuntime.fn<Input>()(
                   row: command.row,
                   step: commandId,
                   label: command.label,
+                  notice: reviewNoticeFromText(command.notice),
                   decision: shown.value
                 })
               })
@@ -637,7 +646,10 @@ const runQueue = apiRuntime.fn<Input>()(
             if (!S.is(QueuedActRefused)(sent.failure))
               return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
             const refused = sent.failure
-            const said = sayReviewActFailure({ command: act.command, rejection: refused.rejection })
+            const said = readerActFailure(registry.get(readerWording))({
+              command: act.command,
+              rejection: refused.rejection
+            })
             if (stillHere()) void toast.error(said.title, { description: said.sentence })
             const refusal = O.some(refused)
             const kept = (entry: ReviewActEntry) => keep({ key, registry, queue: setEntry({ queue, entry }) })
@@ -662,18 +674,12 @@ const runQueue = apiRuntime.fn<Input>()(
         )
         if (stillHere()) askAgain({ registry, id })
         if (Result.isFailure(sent) && !S.is(QueuedActRefused)(sent.failure)) {
-          if (stillHere()) toastCause(Cause.fail(sent.failure), { lead: O.none() })
+          Cause.fail(sent.failure).pipe(showFailure)
           return
         }
       }
     })
-    yield* run().pipe(
-      Effect.catchCause((cause) =>
-        Effect.sync(() => {
-          if (stillHere()) toastCause(cause, { lead: O.none() })
-        })
-      )
-    )
+    yield* run().pipe(Effect.catchCause((cause) => Effect.sync(() => showFailure(cause))))
   }),
   { concurrent: true }
 )

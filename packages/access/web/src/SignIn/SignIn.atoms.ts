@@ -15,6 +15,7 @@ import { NewOrganization } from "@beep/better-auth/ClientSchema"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { readerWording } from "@inventory/client/Reader.atoms"
 import type { Pressable } from "@inventory/form/Form.rules"
 
 import { reportFormPress } from "../Access/AccessForms.runtime.ts"
@@ -22,6 +23,7 @@ import { auth } from "../Access/Auth.browser.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
 import type { SignInRefused } from "./SignIn.form.ts"
+import { signInFormsFor } from "./SignIn.form.ts"
 import { OrganizationNameField, organizationMissing, refusedOf } from "./SignIn.form.ts"
 import { OrganizationNameRefused } from "./values/OrganizationNameRefused.value.ts"
 import type { ShownForm } from "./values/ShownForm.value.ts"
@@ -78,3 +80,10 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
 export const createOrganization = Atom.fn((sent: Parameters<typeof createFirstOrganization>[0]) =>
   withPageContext(createFirstOrganization(sent))
 )
+
+/**
+ * Sign-in forms whose validation messages follow the current reader.
+ *
+ * @category constants
+ */
+export const readerSignInForms = Atom.map(readerWording, signInFormsFor)

@@ -32,6 +32,7 @@ import { Step } from "../../values/Step.value.ts"
 import type { RowReviewRefusal } from "../Review.rejection.ts"
 import { GroupedSince, UndoneSince, openRowReview, whose } from "../Review.rejection.ts"
 import { replyToRow } from "../ReviewReply.rules.ts"
+import { ActionNoticeText, actionNoticeField } from "../values/ActionNotice.value.ts"
 
 /**
  * Someone decided the row since the sender last saw it: whose decision is there
@@ -115,6 +116,7 @@ export class Command extends Domain.Command(
       flags: Flags.pipe(commandText(FlagsText)),
       madeOn: S.Int,
       label: Label,
+      notice: actionNoticeField,
       redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
     },
     events: [RowDecided.Event, ActCounted.Event],
@@ -161,6 +163,7 @@ export declare namespace Command {
     readonly flags: string
     readonly madeOn: number
     readonly label: string
+    readonly notice?: ActionNoticeText.Encoded
     readonly redoes?: number | undefined
   }
 }
@@ -434,6 +437,7 @@ export const decide: {
           step: cmd.step,
           row: cmd.row,
           label: cmd.label,
+          notice: cmd.notice,
           holds: O.some(change),
           by: actor.memberId,
           actor: actor.memberId,

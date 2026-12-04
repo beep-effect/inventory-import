@@ -17,12 +17,14 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
 import { Email } from "@beep/schema/Email"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
-import { accessForms } from "../Access/AccessForms.runtime.ts"
+import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
@@ -276,8 +278,10 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
  */
 export const makeSignInForms = (options: {
   readonly auth: BetterAuthClient<ChunkNotLoaded>
+  readonly words: WordsShape
   readonly signedIn: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
 }) => {
+  const accessForms = accessFormsFor(options.words)
   const signIn = Effect.fn("SignIn.signIn")(function* (
     fields: SignInForm
   ): Effect.fn.Return<void, SignInRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
@@ -324,4 +328,11 @@ export const makeSignInForms = (options: {
 }
 
 /** The page's two forms, on the page's Better Auth client; a good sign-in or sign-up asks who is signed in again. */
-export const { signInForm, signUpForm } = makeSignInForms({ auth, signedIn: askWhoIsSignedIn() })
+export const { signInForm, signUpForm } = makeSignInForms({ words: English.words, auth, signedIn: askWhoIsSignedIn() })
+
+/**
+ * Build the page’s sign-in forms with the reader’s messages and the active session refresh.
+ *
+ * @category constructors
+ */
+export const signInFormsFor = (words: WordsShape) => makeSignInForms({ words, auth, signedIn: askWhoIsSignedIn() })

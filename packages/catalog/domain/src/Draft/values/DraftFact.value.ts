@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
+import { ActionNotice } from "../../Review/values/ActionNotice.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
@@ -21,6 +22,17 @@ import { RowKey } from "../../values/RowKey.id.ts"
 import { Rows } from "../../values/Rows.value.ts"
 import { Step } from "../../values/Step.value.ts"
 import { DraftStanding } from "./DraftStanding.value.ts"
+
+/**
+ * The typed action notice stored alongside a draft decision or history entry.
+ *
+ * @category models
+ */
+export const recordedNoticeField = ActionNotice.pipe(
+  absentAsNone({ description: "The action label's message case and parameters, absent on older decisions" }),
+  S.withConstructorDefault(Effect.succeedNone),
+  $I.annotate("RecordedNoticeField", { description: "The optional recorded message for a draft decision" })
+)
 
 /**
  * One thing an import's events said that its rows are read from
@@ -62,6 +74,7 @@ export const DraftFact = S.TaggedUnion({
     act: Change.pipe(S.annotateKey({ description: "The change of the act" })),
     step: Step.annotateKey({ description: "The step of the act" }),
     label: Label.annotateKey({ description: "The label of the act" }),
+    notice: recordedNoticeField,
     actorName: S.String.pipe(
       absentAsNone({ description: "The actor’s display name at the press" }),
       S.withConstructorDefault(Effect.succeedNone)
@@ -85,6 +98,7 @@ export const DraftFact = S.TaggedUnion({
     ),
     madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
     label: Label.annotateKey({ description: "The label of the group decision" }),
+    notice: recordedNoticeField,
     patch: Patch.pipe(S.annotateKey({ description: "What it does to each of its rows, as one text" })),
     rows: Rows.pipe(S.annotateKey({ description: "The rows it names, as one text" }))
   },
@@ -157,6 +171,7 @@ export declare namespace DraftFact {
       readonly act: number
       readonly step: string
       readonly label: string
+      readonly notice?: ActionNotice.Encoded
       readonly actor: string
       readonly actorName?: string
       readonly redoes?: number
@@ -191,6 +206,7 @@ export declare namespace DraftFact {
       readonly byName?: string
       readonly madeOn: number
       readonly label: string
+      readonly notice?: ActionNotice.Encoded
       readonly patch: string
       readonly rows: string
     }

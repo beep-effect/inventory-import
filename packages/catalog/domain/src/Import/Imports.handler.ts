@@ -54,6 +54,7 @@ import type {
   DownloadRequest,
   PressPicture,
   RemoveRequest,
+  ReviewDownloadRequest,
   TakeBackRequest
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -90,6 +91,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, activityActionWord } from "@inventory/kernel/Activity"
+import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
@@ -1362,6 +1364,25 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.table(draft, actor.organizationId)
   })
 
+  const recordCsv = Effect.fn("imports.recordCsv")(function* (input: {
+    readonly actor: Member
+    readonly press: string
+    readonly fact: DownloadFact
+  }): Effect.fn.Return<boolean, StorageUnavailable, ReaderLocale> {
+    const { actor, press, fact } = input
+    const reader = yield* ReaderLocale
+    const audit = Activity.make({
+      id: ActivityId.make(press),
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorName: actor.name,
+      ...sayActivity(wordsFor(reader.formatters))(fact),
+      agent: O.none(),
+      createdAt: yield* DateTime.now
+    })
+    return yield* imports.recordDownload({ audit, fact })
+  })
+
   const download = Effect.fn("imports.download")(function* ({
     params,
     payload
@@ -1369,6 +1390,7 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly params: { readonly id: ImportId }
     readonly payload: DownloadRequest
   }): Effect.fn.Return<string, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
     const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedDownload.make({}), revision })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
@@ -1394,18 +1416,34 @@ export const importsEndpoints = Effect.gen(function* () {
       rows: rows.length,
       csvHash: SourceHash.make(hex)
     })
-    const audit = Activity.make({
-      id: ActivityId.make(payload.commandId),
-      organizationId: actor.organizationId,
-      actorId: actor.id,
-      actorName: actor.name,
-      ...sayActivity(words)(fact),
-      agent: O.none(),
-      createdAt: yield* DateTime.now
-    })
-    if (yield* imports.recordDownload({ audit, fact })) return csv
+    if (yield* recordCsv({ actor, press: payload.commandId, fact })) return csv
     return yield* changed((yield* find(actor, params.id)).revision)
-  })
+  }, Span.outcome())
+
+  const recordReviewDownload = Effect.fn("imports.recordReviewDownload")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ImportId }
+    readonly payload: ReviewDownloadRequest
+  }): Effect.fn.Return<void, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+    yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
+    const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), revision })
+    const actor = yield* CurrentActor
+    const draft = yield* find(actor, params.id)
+    if (draft.revision !== payload.revision || !DraftStatus.is.Open(draft.status)) return yield* changed(draft.revision)
+    const fact = ActivityFact.cases.ReviewDownload.make({
+      importId: draft.id,
+      revision: draft.revision,
+      fileName: draft.fileName,
+      locale: payload.locale,
+      catalogHash: payload.catalogHash,
+      rows: payload.rows,
+      csvHash: payload.csvHash
+    })
+    if (yield* recordCsv({ actor, press: payload.commandId, fact })) return
+    return yield* changed((yield* find(actor, params.id)).revision)
+  }, Span.outcome())
 
   // Any member may read the list. Each view runs the full review of its file, which is why only the newest
   // `openImportsShown` are sent and the rest are counted.
@@ -1824,6 +1862,7 @@ export const importsEndpoints = Effect.gen(function* () {
     finishUpload,
     discardUpload,
     download,
+    recordReviewDownload,
     match,
     get,
     table,

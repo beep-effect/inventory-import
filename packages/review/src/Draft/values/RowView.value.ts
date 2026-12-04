@@ -89,6 +89,9 @@ export const RowView = RowStatus.toTaggedUnion("status")({
     problem: S.Option(S.suspend(() => Problem)).pipe(
       S.annotateKey({ description: "The problem the row had when the person left it out" })
     ),
+    keptBy: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The row name when a fresh keep generated this reason" })
+    ),
     leftOut: S.Option(S.String).pipe(
       S.annotateKey({
         description:
@@ -176,6 +179,7 @@ export declare namespace RowView {
     export interface Encoded extends Common {
       readonly status: "Out"
       readonly problem: O.Option<Problem.Encoded>
+      readonly keptBy: O.Option<string>
       readonly leftOut: O.Option<string>
       readonly rival: O.Option<Problem.Encoded>
     }

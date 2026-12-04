@@ -33,10 +33,11 @@ import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { auditLine } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
-import { storageRefused } from "./internal/storage.ts"
+import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 import { suggestionRows } from "./internal/storedSuggestion.ts"
 import { wholeSuggestion } from "./internal/suggestionRows.ts"
 
@@ -71,7 +72,7 @@ export const SuggestionStoreD1 = Layer.effect(
     // Each row read on its own (`suggestionFromStored`): one that says no whole suggestion is left out, never the list.
     const findAll = SqlSchema.findAll({
       Request: S.Struct({ org: OrganizationId, id: S.String }),
-      Result: suggestionRows.selected,
+      Result: S.Unknown,
       execute: (r) => sql`SELECT id,
                                  kind,
                                  rowId,
@@ -90,6 +91,7 @@ export const SuggestionStoreD1 = Layer.effect(
                             AND ${wholeSuggestion(sql)}
                           ORDER BY createdAt, id`
     })
+    const decodeSuggestions = decodeStoredRows({ row: suggestionRows.selected, step: "Suggestions.list" })
 
     // Written only while the import is open, and only where the row and field have no suggestion yet.
     const insert = D1.statement({
@@ -131,8 +133,8 @@ export const SuggestionStoreD1 = Layer.effect(
         function* (
           self: ImportId,
           organizationId: OrganizationId
-        ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError> {
-          const rows = yield* findAll({ org: organizationId, id: self })
+        ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError | StorageUnavailable> {
+          const rows = yield* decodeSuggestions(findAll({ org: organizationId, id: self }))
           return A.getSomes(A.map(rows, suggestionFromStored))
         },
         storageRefused({ step: "Suggestions.list", during: "Read" })

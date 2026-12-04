@@ -2,7 +2,7 @@
 type: Goal
 title: "locale-foundations"
 description: The parts of internationalization that get dearer every week (a locale package and its laws, codes on the wire and in D1, a language setting, a fill command, a pseudo-locale) and the Review step in Spanish as the proof.
-status: active
+status: done
 from: explorations/i18n
 ---
 
@@ -40,8 +40,7 @@ the file's locale are the later goals of the brief's Map.
 - The General Translation key is read through the `op` shim for the one comparison and is never printed; no source
   snippets are sent.
 - About eight pull requests. At twelve the agent stops and asks Benjamin.
-- What the person types into the app ("8,5" in Quantity) reads as today; it is brought to Benjamin as a question when
-  the item editor is reached, not settled by an agent.
+- Benjamin kept the existing [item-editor number rules](../../decisions/2026-12-03-spanish-item-editor-keeps-current-number-input.md). A cost takes a decimal point, and a quantity takes whole digits.
 
 ## Acceptance
 
@@ -67,11 +66,15 @@ the file's locale are the later goals of the brief's Map.
       and unreviewed; run twice, the second run writes nothing.
 - [x] A report in the goal's `history/` sets our Spanish and General Translation's side by side for the Review
       step's rows, for Benjamin to read.
-- [ ] Seen on screen, from the sample file on a fresh database: the Review step with the language set to Spanish,
+- [x] Seen on screen, from the sample file on a fresh database: the Review step with the language set to Spanish,
       and with `en-XA`; the pull request says what was read, and lists any English left on the step.
-- [ ] `docs/standards/` has the standard, `docs/laws.md` the laws' rows, and `bun run beep docs check` passes.
+- [x] `docs/standards/` has the standard, `docs/laws.md` the laws' rows, and `bun run beep docs check` passes.
+
+The [closing note](history/2026-12-03-close.md) links the acceptance checks and the remaining English seen on Review.
 
 ## Decisions
+
+Benjamin settled both implementation questions from the plan. The [inventory model fills Spanish catalogs](../../decisions/2026-12-03-the-inventory-model-fills-spanish-catalogs.md), and the [item editor keeps the existing number format](../../decisions/2026-12-03-spanish-item-editor-keeps-current-number-input.md).
 
 All in [the exploration's `decisions/`](../../explorations/i18n/decisions/), all answered;
 `bun run beep decisions list explorations/i18n` prints them. The ones this goal builds on:
