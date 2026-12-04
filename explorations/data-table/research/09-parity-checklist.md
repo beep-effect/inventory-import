@@ -164,3 +164,16 @@ Fixed after the review of build 2, seen at 1440x900 light and dark and 390x844 o
 | R5 | Facets under a relative range | Same | A range is ANDed outside the chips, so a facet still counts what ticking it shows. Seen with two chips and `within=createdAt.ThisYear`: the same counts as with no range. |
 | R6 | A cell's text on hover | Same | Every plain-text cell carries its text as a title, as today's do. Seen on the first row against Today's tab. |
 | R7 | The address | Same, plus | `show=` kept after a heading's action; a second format or total for one column refused by name; a column named as an address key is a table problem. Seen: the refusal line, and `show=` after Name > Desc. |
+
+## Rows main's change to the catalog's day changes
+
+Main's `IsoDate` now decodes to midnight UTC on the written day; the table reads it back as the day written, by
+IsoDate's identity, in one place (`readingOf` in `table/Metadata.ts`). Seen at 1440x900 light on 2026-12-04, the
+browser in America/Chicago.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| D1 | First received and Discontinued cells | Same | The day as written (2024-09-11, 2026-04-14), Not set when blank, in any reader's zone; Today's writes them with `DateTime.formatIsoDateUtc`, as main's Items does. Seen: the same text on both tabs. |
+| D2 | The calendar and relative ranges on First received | Same | Dec 1 to Dec 3 keeps CCS-4847 2025-12-02; Last 30 days keeps CCS-4847 and KUX-3681. Seen. |
+| D3 | Totals and groups of days | Same | Min 2019-01-02, Max 2025-12-06, Median 2022-07-15 under First received; 133 groups, Not set 22 last. Seen, as the oracle. |
+| D4 | An override of a catalog day's column | Changed | It receives the instant the row holds, as today's Items cell does; the table's own cells, filters and totals read the Day. |

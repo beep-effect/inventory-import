@@ -85,7 +85,8 @@ The layers, bottom up:
 Each sits in one named place, so a different answer is a small change.
 
 - P1, the calendar day's brand: a local `Day` in `core/Value/Value.model.ts`, and `DateValue` is `Day`. The bridge
-  from the catalog's `IsoDate` is `receivedDayType` in `kit/CatalogValueTypes.data.ts`.
+  from the catalog's `IsoDate` is `receivedDayType` in `kit/CatalogValueTypes.data.ts`. Since main's IsoDate decodes
+  to midnight UTC on the written day (a `DateTime.Utc`), the bridge is a reading: see "main's day as an instant".
 - P2, Integer: a safe integer held as a JavaScript number, the constant `IntegerRange` in
   `core/Value/Value.model.ts`.
 - P3, the object type's primary key and title: required in the adapter's options and typed by the row's names,
@@ -664,3 +665,57 @@ the next part keeps the order.
   parameter one included (its first value is 0, so each preview reads 0).
 - First row's cells: hover titles "components", "BX", "$26.99", "2,455 BX", "Yes", as Today's tab carries them; SKU
   and a "Not set" carry none on either tab.
+
+## main's day as an instant
+
+Main changed the catalog's `IsoDate`: its decoded value is no longer the year-month-day text but a `DateTime.Utc` at
+midnight UTC on the written day (the encoded side is still the text); `firstReceivedOn` and Stocking's
+`Discontinued.on` follow it. The merge of main broke 15 tests and 7 type-check lines here. The table's Date stays the
+experiment's `Day` ("a calendar day reads as written", "the day brand stays local until graduation").
+
+### What was built
+
+- Schema: the catalog's day value type is a codec, `CatalogDay` in `kit/CatalogValueTypes.data.ts` (module-private:
+  it carries IsoDate's identifier, which is the match, so it is not named through the experiment's composer). Its
+  encoded side is IsoDate's decoded instant, its decoded side `Day`, read from the instant's UTC parts
+  (`DateTime.formatIsoDateUtc`), never the reader's zone. An instant that is not midnight UTC on a day from year 1000
+  fails IsoDate's own check and is not read. `catalogDayOf` exports the same reading for a value read outside a field.
+- Contract: `ValueType.reading(codec, { dataType })` in `table/ValueType.ts` names a value type whose fields hold
+  something other than the table's value; its `read` is the codec's decoding. A `PropertyReader` now gives the row's
+  own value (`get`, typed by the row) and the table's value (`value`), with `reads` saying whether they differ.
+- Implementation: the one place a held value becomes the table's value is `readingOf` in `table/Metadata.ts`. Each
+  reader looks up the value type its definition names (found by the identifier on the field's schema, as the adapter
+  classified it, never by the field's name) and reads through it. A value the reading refuses is kept as held, so the
+  column's guard draws it as Mismatch, never as blank or as a day beside it. The metadata keeps its value types, so a
+  table with derived properties keeps the reading; a run-time table reads with its kit's.
+- Everything the table does with a value reads `value`: drawing and format previews (`table/Resolve.ts`), facets,
+  order, groups, totals, search and the filter interpreter. An override's cell receives `get`, the row as held (a
+  catalog day's override gets the instant, as today's Items cell does), after the table's reading of it is of the
+  column's type; an override's words are never given a value read through a value type (`isHeld`), since that is not
+  the row's own type.
+- The classification is unchanged: IsoDate's decoded node is a declaration the adapter does not know, which the value
+  type settles as a Date by IsoDate's identifier; a field of instants with no day's identity is still refused by its
+  name (`UnknownDeclaration`), and a `DateTimeUtc` field is still a Timestamp.
+- Discontinued (`ItemsDerived.data.ts`) reads the stocking's instant through `catalogDayOf`. The Today's tab writes
+  both days as main's Items cells do (`DateTime.formatIsoDateUtc`), sorts by that text, and its menus' calendar reads
+  the instant's epoch milliseconds (`DateTime.toEpochMillis`, the same number `Date.parse` gave the text).
+- Tests: the 15 that failed pass with the oracle numbers unchanged; `kit/CatalogValueTypes.test.ts` holds that a day
+  reads as written with the zone set to America/Noronha (midnight UTC is 22:00 the evening before) and Europe/Moscow
+  (03:00 that morning) in values, cells, an "is" filter and the order; that a day is found by identity under names no
+  catalog field has; that an override gets the instant; that an instant not at midnight UTC draws as Mismatch; and that
+  a field of instants with no identity is refused by name.
+
+### Seen on screen, 2026-12-04 (1440x900 light, the browser in America/Chicago, `.scratch/shots/build2-isodate-*`)
+
+- Derived, View > First received and Discontinued: ABA-6174 2024-09-11, ADK-2379 2022-05-13, BMV-3215 2019-09-11 and
+  Discontinued 2026-04-14, AAT-7076 Not set and Not set, as the file writes them; no Mismatch in 155 rows.
+- First received's calendar: Dec 1 alone, "0 of 155 items" (`firstReceivedOn=eq.2025-12-01`); Dec 1 to Dec 3, "1 of
+  155 items", CCS-4847 2025-12-02. "Last 30 days" (the page's clock reads 2025-12-06): CCS-4847 2025-12-02 and
+  KUX-3681 2025-12-06, "2 of 155 items", as the file's days in that range are.
+- Totals under First received chosen in its menu: Min 2019-01-02, Max 2025-12-06, Median 2022-07-15; Discontinued
+  Median 2026-02-25. Each is the oracle's.
+- First received > Group by: 133 groups, the first "2019-01-02 · 1 item", the last "Not set · 22 items"; the group
+  counts add to 155 and the count line reads "155 items".
+- Today's: both days read as Derived does (BMV-3215 2019-09-11 and 2026-04-14); Asc on First received puts the 22
+  blanks first, as before the merge; its menus' calendar opens on December 2025 and the Filter count reads 1 after
+  picking. Not seen: the phone width and the dark theme, which this change does not touch.
