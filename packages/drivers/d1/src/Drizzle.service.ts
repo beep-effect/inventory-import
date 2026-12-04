@@ -2,7 +2,9 @@
  * Drizzle on D1, through its Effect integration (`drizzle-orm/effect-d1`) over the `D1Client` a Worker already
  * provides. A read is a select built with Drizzle's core builders and run as an Effect (`Drizzle.query`); a write is
  * built with Drizzle and run as a statement of our own `D1.run` or `D1.batch` (`Drizzle.statement`), beside any
- * hand-written statement, so every atomic write stays one D1 batch (TB-15, docs/standards/tables.md).
+ * hand-written statement, so every atomic write stays one D1 batch.
+ *
+ * **Details**
  *
  * The rules not to break are held by what the service gives, not by review alone: effect-d1 has no batch, and its
  * `db.transaction` dies on D1, so the service never hands out the database itself. A read sees only the select
@@ -187,8 +189,12 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
   ).pipe(Layer.provide(SQLiteD1Drizzle.EffectLogger.Default))
 
   /**
-   * A write built with Drizzle, as the pending statement `D1.run` and `D1.batch` take. Resolved once, where a store's
-   * Layer is built; each call encodes its request with `Request`, builds the query from the encoded value and hands
+   * Build a pending Drizzle statement for `D1.run` or `D1.batch`.
+   *
+   * **Details**
+   *
+   * The store resolves the builder when its layer is built. Each call encodes its request with `Request`,
+   * builds the query from the encoded value and hands
    * its SQL and values to the `D1Client`. A builder that throws (as `set({})` does), more than 100 bound values, or
    * an answered field that is not a column under its own stored name is a `D1Error` at `encode`, and nothing is sent.
    *

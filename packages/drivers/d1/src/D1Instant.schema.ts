@@ -1,11 +1,11 @@
 /**
- * A moment as D1 stores it: ISO 8601 text in UTC. SQLite compares TEXT byte by byte, so a statement that asks
- * `createdAt < before` is right only while the text sorts as the moment does. The rules not to break: only years 0000
- * to 9999 are written; past them `toISOString` writes a sign and six digits (`+010000-…`), which sorts before 1970.
- * And only the one text each moment is written as is read back: `2026-11-22T11:00:00+01:00` is the same moment as
- * `2026-11-22T10:00:00.000Z` but sorts after `2026-11-22T10:30:00.000Z`, so a row holding it would be in the wrong
- * place in every comparison. Before this was required, no row on this machine's databases held any other text
- * (an audit of 2026-12-01).
+ * D1 stores a moment as ISO 8601 text in UTC. SQLite compares the text byte by byte, so the encoded form
+ * uses one spelling per instant and a four-digit year to preserve time order.
+ *
+ * **Details**
+ *
+ * Years outside 0000–9999 use a signed year that changes sort order. A timestamp with a non-UTC offset
+ * may name the same instant yet sort differently. The codec accepts the canonical UTC spelling.
  *
  * @packageDocumentation
  */
@@ -39,8 +39,11 @@ const WrittenText = S.String.check(
 )
 
 /**
- * A moment a statement binds or a row holds, as ISO 8601 text in UTC with a four-digit year: the text sorts as the
- * moments do, so a comparison in SQL is a comparison in time. A `DateTime.Utc` in code.
+ * A moment as D1 stores it: ISO 8601 text in UTC with a four-digit year, which sorts as time
+ *
+ * **Details**
+ *
+ * A statement binds the canonical text and its result decodes to a `DateTime.Utc`. SQL comparisons preserve time order within the supported range.
  *
  * **Example** (A cut-off bound as text)
  *
@@ -54,7 +57,7 @@ const WrittenText = S.String.check(
  * S.encodeSync(Request)(request).before // => cutoff
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const D1Instant = WrittenText.pipe(S.decodeTo(S.DateTimeUtc, SchemaTransformation.dateTimeUtcFromString))
   .check(
@@ -72,18 +75,13 @@ export const D1Instant = WrittenText.pipe(S.decodeTo(S.DateTimeUtc, SchemaTransf
     })
   )
 
-/**
- * The decoded value of `D1Instant`.
- *
- * @category models
- */
 export type D1Instant = typeof D1Instant.Type
 
-/**
- * `D1Instant` as it is stored: its ISO 8601 text.
- *
- * @category models
- */
 export declare namespace D1Instant {
+  /**
+   * The canonical UTC instant stored as ISO 8601 text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

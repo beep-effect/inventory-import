@@ -4,6 +4,8 @@
  * Schema's JSON; the rows it answers are decoded by a result Schema, and a write without RETURNING must answer none
  * (`NoRows`). D1 has no interactive transactions, so writes that must land together are one atomic batch.
  *
+ * **Details**
+ *
  * The rule not to break: a service never runs a `sql` statement on its own. A read goes through `SqlSchema`
  * (`findAll`, `findOneOption`) on the `SqlClient` this layer provides; a write, or any statement of a batch, through
  * `D1.statement`, run with `run` or `batch`.
@@ -41,19 +43,14 @@ export const NoRows = S.Tuple([]).pipe(
   $I.annotate("NoRows", { description: "No rows: what a write without RETURNING answers" })
 )
 
-/**
- * The decoded value of `NoRows`: an empty list.
- *
- * @category models
- */
 export type NoRows = typeof NoRows.Type
 
-/**
- * `NoRows` on the wire.
- *
- * @category models
- */
 export declare namespace NoRows {
+  /**
+   * The empty result expected from a write without RETURNING.
+   *
+   * @category models
+   */
   export type Encoded = readonly []
 }
 

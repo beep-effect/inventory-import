@@ -49,7 +49,7 @@ const emptySeeds = Effect.sync(A.empty<URL>)
  *
  * What a test database is built from: a folder of migrations, applied in name order, and seed files applied after
  * them, each in order. The folder is read as Alchemy reads it: one migration a folder (drizzle-kit's
- * `<14 digits>_<name>/migration.sql`) when it holds one such folder, and otherwise one migration a `.sql` file.
+ * a timestamped directory containing `migration.sql`) when it holds one such folder, and otherwise one migration a `.sql` file.
  *
  * @category models
  */
@@ -68,12 +68,12 @@ export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: uni
   }).pipe($I.annotate("D1TestOptions", { description: "The migrations and seeds a test database is built from" }))
 ) {}
 
-/**
- * `D1TestOptions` as it is given.
- *
- * @category schemas
- */
 export declare namespace D1TestOptions {
+  /**
+   * The test database configuration and its migration source.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly migrations: URL
     readonly seeds?: ReadonlyArray<URL>
@@ -84,7 +84,7 @@ export declare namespace D1TestOptions {
 const migrationFolder = /^\d{14}_.+/
 
 /**
- * The migration files of a folder, in the order they are applied. Its `<14 digits>_<name>/migration.sql` folders when
+ * The migration files of a folder in application order. It reads `migration.sql` from timestamped directories when
  * it has one, and then its stray `.sql` files are not migrations; otherwise its `.sql` files. The same rule as
  * Alchemy's (`detectLayout` in `@alchemy.run/sql`), so a test database is built from what a deploy applies.
  */

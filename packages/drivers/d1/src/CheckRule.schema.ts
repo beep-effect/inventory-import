@@ -4,6 +4,8 @@
  * perhaps a list of literals, a range and a length), with or without NULL; the check accepts a stored value when it
  * is NULL and the column takes NULL, or when one of the choices holds it.
  *
+ * **Details**
+ *
  * The rule is never stricter than the schema it comes from (TB-7): where a schema says something SQL cannot hold
  * exactly, the rule says less, never more.
  *
@@ -31,19 +33,14 @@ export const StoredType = LiteralKit(["text", "integer", "real"]).pipe(
   $I.annotate("StoredType", { description: "What typeof() answers for a stored value: text, integer or real" })
 )
 
-/**
- * The decoded value of `StoredType`.
- *
- * @category models
- */
 export type StoredType = typeof StoredType.Type
 
-/**
- * `StoredType` as it is written.
- *
- * @category models
- */
 export declare namespace StoredType {
+  /**
+   * SQLite's storage-class name for a supported column value.
+   *
+   * @category models
+   */
   export type Encoded = "text" | "integer" | "real"
 }
 
@@ -63,19 +60,14 @@ export const Affinity = LiteralKit(["integer", "text", "blob", "real", "numeric"
   $I.annotate("Affinity", { description: "What SQLite does to a value of a column before storing it" })
 )
 
-/**
- * The decoded value of `Affinity`.
- *
- * @category models
- */
 export type Affinity = typeof Affinity.Type
 
-/**
- * `Affinity` as it is written.
- *
- * @category models
- */
 export declare namespace Affinity {
+  /**
+   * The SQLite affinity assigned to a column declaration.
+   *
+   * @category models
+   */
   export type Encoded = "integer" | "text" | "blob" | "real" | "numeric"
 }
 
@@ -94,19 +86,14 @@ export const CheckLiteral = S.Union([
   S.Boolean.pipe(S.annotateKey({ description: "A boolean literal, stored as 1 or 0" }))
 ]).pipe($I.annotate("CheckLiteral", { description: "One literal a check's list may hold" }))
 
-/**
- * The decoded value of `CheckLiteral`.
- *
- * @category models
- */
 export type CheckLiteral = typeof CheckLiteral.Type
 
-/**
- * `CheckLiteral` as it is written.
- *
- * @category models
- */
 export declare namespace CheckLiteral {
+  /**
+   * A literal value accepted by a derived column predicate.
+   *
+   * @category models
+   */
   export type Encoded = string | number | boolean
 }
 
@@ -126,12 +113,12 @@ export class Bound extends S.Opaque<Bound, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Bound", { description: "One end of a range of numbers" }))
 ) {}
 
-/**
- * `Bound` as data.
- *
- * @category schemas
- */
 export declare namespace Bound {
+  /**
+   * A limit and whether the check includes the limit itself.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly value: number
     readonly exclusive: boolean
@@ -170,12 +157,12 @@ export class ValueRule extends S.Opaque<ValueRule, { readonly brand: unique symb
   }).pipe($I.annotate("ValueRule", { description: "One kind of value a column may hold, and its bounds" }))
 ) {}
 
-/**
- * `ValueRule` as data.
- *
- * @category schemas
- */
 export declare namespace ValueRule {
+  /**
+   * The stored type, literals and bounds one branch of a column check accepts.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly types: readonly [StoredType.Encoded, ...ReadonlyArray<StoredType.Encoded>]
     readonly oneOf: O.Option<readonly [CheckLiteral.Encoded, ...ReadonlyArray<CheckLiteral.Encoded>]>
@@ -205,12 +192,12 @@ export class ColumnRule extends S.Opaque<ColumnRule, { readonly brand: unique sy
   }).pipe($I.annotate("ColumnRule", { description: "What a column's check holds" }))
 ) {}
 
-/**
- * `ColumnRule` as data.
- *
- * @category schemas
- */
 export declare namespace ColumnRule {
+  /**
+   * The column's allowed stored alternatives and whether they include null.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly nullable: boolean
     readonly values: ReadonlyArray<ValueRule.Encoded>

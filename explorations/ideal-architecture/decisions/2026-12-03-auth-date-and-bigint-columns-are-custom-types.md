@@ -3,6 +3,8 @@ type: Decision
 title: "Better Auth's date and bigint columns are custom column types"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/drivers/d1/src/DrizzleColumn.rules.ts
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). Migration 0001 declares Better Auth's timestamps as `date` and `rateLimit.lastRequest` as `bigint`; the stored values are ISO text and numbers. Not checked: Better Auth's adapter converts a Date for a column whose data type is a string, and a custom type reports `custom`, so the helper's own `toDriver` and `fromDriver` must convert; the step that builds it proves a sign-in. He was asked by dialog, with the recommended option
