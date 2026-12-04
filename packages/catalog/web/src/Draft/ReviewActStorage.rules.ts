@@ -68,8 +68,7 @@ const decodeQueue = S.decodeOption(QueueText)
  *
  * @category converting
  */
-export const pendingReviewActs = (text: string): ReadonlyArray<ReviewActEntry> =>
-  O.match(O.flatten(decodeQueue(text)), { onNone: () => [], onSome: (queue) => queue })
+export const pendingReviewActs = (text: string): O.Option<ReadonlyArray<ReviewActEntry>> => O.flatten(decodeQueue(text))
 
 const progressPrefix = progressKey({ organizationId: "", memberId: "", screen: "" })
 const escapedScreen = (screen: string): string =>

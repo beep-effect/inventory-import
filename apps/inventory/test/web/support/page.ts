@@ -262,16 +262,18 @@ export const organizationName = { Prairie: "prairie", Northline: "northline" } a
   string
 >
 
-/** The session's answer for a member: their account (used in session fixtures), and the organization they act in. */
-export const signedInAs = ({
+type FixtureMember = { readonly who: TestAccount; readonly organization: TestOrganization }
+
+/** The session's answer for a member using the fixture's default organization choices. */
+export const signedInAs = (member: FixtureMember): string =>
+  signedInWithMemberships({ ...member, memberships: organizations })
+
+/** The session's answer for a member with explicit organization choices. */
+export const signedInWithMemberships = ({
   who,
   organization,
   memberships
-}: {
-  readonly who: TestAccount
-  readonly organization: TestOrganization
-  readonly memberships?: ReadonlyArray<OrganizationChoice>
-}): string =>
+}: FixtureMember & { readonly memberships: ReadonlyArray<OrganizationChoice> }): string =>
   sessionJson(
     Ready.make({
       email: Result.getOrThrow(S.decodeResult(AccountEmail)(`${accountName[who]}@example.com`)),
@@ -282,7 +284,7 @@ export const signedInAs = ({
         organizationId: OrganizationId.make(`org_${organizationName[organization]}`),
         organizationName: DisplayName.make(organizationName[organization])
       }),
-      organizations: memberships === undefined ? organizations : memberships,
+      organizations: memberships,
       features
     })
   )

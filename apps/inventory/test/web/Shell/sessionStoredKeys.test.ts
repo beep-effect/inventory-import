@@ -31,7 +31,15 @@ import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
-import { answerAt, inNoOrganization, nobody, openPage, pageStart, signedInAs } from "../support/page.ts"
+import {
+  answerAt,
+  inNoOrganization,
+  nobody,
+  openPage,
+  pageStart,
+  signedInAs,
+  signedInWithMemberships
+} from "../support/page.ts"
 import { openRoot, until } from "../support/root.ts"
 import type { SessionFiles } from "../support/session.ts"
 import { importSession } from "../support/session.ts"
@@ -299,7 +307,7 @@ it.live(
     }
     const page = yield* loadAs(
       { ...pageStart(), kept },
-      signedInAs({
+      signedInWithMemberships({
         who: "Dana",
         organization: "Prairie",
         memberships: [

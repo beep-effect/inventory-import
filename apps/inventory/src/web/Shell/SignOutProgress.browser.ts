@@ -78,8 +78,10 @@ export const countUnsentProgress = Effect.fnUntraced(function* (input: {
   const files = A.countBy(uploads, (key) => O.contains(activeUpload, key) || A.some(heldFiles, (held) => held === key))
   const commands = A.flatMap(keys, (key) =>
     O.exists(screenParts(key), ([kind, , entry]) => kind === "import" && entry === "acts")
-      ? A.flatten(
-          A.fromOption(O.orElse(registry.get(tabQueueOf(key)), () => O.map(sharedStorage.read(key), pendingReviewActs)))
+      ? registry.get(tabQueueOf(key)).pipe(
+          O.orElse(() => sharedStorage.read(key).pipe(O.flatMap(pendingReviewActs))),
+          A.fromOption,
+          A.flatten
         )
       : []
   )

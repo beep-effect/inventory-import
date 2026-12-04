@@ -188,7 +188,7 @@ const refusedAs =
  * the caller's to say, in the app's sentence for its code. A client that did not load signs nobody out or in.
  */
 export const signInAs = Effect.fn("Session.signInAs")(function* (
-  account: Pick<Credentials, "email" | "password"> & { readonly forgetProgress?: Effect.Effect<void> }
+  account: Pick<Credentials, "email" | "password"> & { readonly forgetProgress: Effect.Effect<void> }
 ): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
   const signedOut = yield* auth.signOut.pipe(
     Effect.as(true),
@@ -199,13 +199,12 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
       )
     )
   )
-  const forgetProgress = account.forgetProgress ?? Effect.void
   yield* auth.signIn(Credentials.make({ email: account.email, password: account.password })).pipe(
     Effect.catchTag("BetterAuthRefused", flow(refusedAs("SignInAs"), Effect.fail)),
     Effect.matchEffect({
       onSuccess: () =>
         Effect.andThen(
-          forgetProgress,
+          account.forgetProgress,
           Effect.sync(() => {
             sharedStorage.remove("reader-language")
             rememberSignedOut(false)
@@ -217,7 +216,7 @@ export const signInAs = Effect.fn("Session.signInAs")(function* (
         signedOut
           ? Effect.logWarning("Signing in as another account was refused after signing out").pipe(
               Effect.annotateLogs("error.type", failure.name),
-              Effect.andThen(forgetProgress),
+              Effect.andThen(account.forgetProgress),
               Effect.andThen(Effect.sync(leaveSignedOut))
             )
           : Effect.fail(failure)

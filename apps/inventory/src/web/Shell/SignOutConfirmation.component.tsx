@@ -7,6 +7,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { SignOutCopy, signOutBook } from "@inventory/access-web/Session/SignOut.catalog"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import {
   AlertDialog,
@@ -20,7 +21,6 @@ import {
 } from "@inventory/ui/components/alert-dialog"
 
 import { confirmSignOut, signOutConfirmation } from "./Shell.atoms.ts"
-import { SignOutCopy, signOutBook } from "./SignOut.catalog.ts"
 
 /**
  * Shows the exact counts and lets the person keep working by staying signed in.

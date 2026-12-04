@@ -1,5 +1,6 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -33,6 +34,7 @@ layer(TestDatabase, { timeout: "60 seconds" })("the Better Auth schema", (it) =>
         mayCreateAccount: O.none(),
         passwordToVerify: O.none(),
         backgroundTasks: O.none(),
+        logContext: Context.empty(),
         database,
         secret: Redacted.make(Str.repeat(32)("x"))
       })
