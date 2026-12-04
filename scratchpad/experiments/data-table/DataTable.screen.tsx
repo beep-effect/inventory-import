@@ -1,7 +1,9 @@
 /**
  * The screen: a derived table over the rows the scratch query reads, in today's frame (the search, Reset, the quick
  * filters with their counts, the Sort and Filter menus, View, and a sort menu on each heading; on a phone, today's
- * cards), a strip of today's slider and calendar filters, the count of the rows the query leaves in the header, what
+ * cards), a totals row held at the foot (the row count under the first column, a calculation's menu under each) and a
+ * coverage line under the headings switched on from View (on a phone the totals as one block after the cards), a strip
+ * of today's slider and calendar filters, the count of the rows the query leaves in the header, what
  * could not be typed, a "Today's" tab with today's own table for comparison, and an "Every type" tab with one column
  * of each data type.
  */
@@ -34,13 +36,15 @@ import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
 import * as Cell from "./primitives/Cell.component.tsx"
-import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
 import {
   DataTable,
   DataTableCell,
   DataTableEmpty,
+  DataTableFootCell,
   DataTableHead,
-  DataTableRow
+  DataTableRow,
+  DataTableSubhead
 } from "./primitives/DataTable.component.tsx"
 import type { HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
 import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
@@ -48,11 +52,14 @@ import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.
 import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
 import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
+import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
 import { queryWords } from "./primitives/QueryWords.data.ts"
+import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
 import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
 import { TableSearch } from "./primitives/TableSearch.component.tsx"
+import { totalsWords } from "./primitives/TotalsWords.data.ts"
 import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
@@ -76,8 +83,20 @@ import {
 } from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
-import { chooseFormat, hideColumn, placeHeld, shownColumns, shownWidths, toggleColumn } from "./table/TableView.rules.ts"
+import {
+  chooseFormat,
+  chooseTotal,
+  hideColumn,
+  placeHeld,
+  shownColumns,
+  shownWidths,
+  switchCoverage,
+  toggleColumn
+} from "./table/TableView.rules.ts"
 import type { ColumnPin } from "./table/TableView.ts"
+import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
+import type { Calculation, TableSummary } from "./table/Totals.ts"
+import { TotalValue } from "./table/Totals.ts"
 
 const isRefused = S.is(QueryRefused)
 
@@ -207,6 +226,39 @@ const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Ro
   )
 }
 
+// A drawn value as a cell says it: what it shows, or why not.
+const drawnContent = (drawn: Drawn): React.ReactNode =>
+  Drawn.$match(drawn, {
+    Blank: () => null,
+    Missing: () => <Cell.Missing />,
+    Shown: ({ element }) => element,
+    Mismatch: ({ expected }) => <Cell.Mismatch expected={expected} />,
+    Refused: ({ reason, text }) => <Cell.Refused reason={reason} text={text} />
+  })
+
+// What a calculation gave, as its cell reads it: a count in plain figures ("133 of 155" for Filled), a value in the
+// column's format (the chosen one, else its own), or why there is no number, muted.
+const totalContent = <Row,>(column: ResolvedColumn<Row>, result: TotalValue): React.ReactNode =>
+  TotalValue.match(result, {
+    Counted: ({ count, of }) =>
+      O.match(of, {
+        onNone: () => formatWhole(count),
+        onSome: (rows) => `${formatWhole(count)} ${totalsWords.of} ${formatWhole(rows)}`
+      }),
+    Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit)),
+    NotSet: () => <span className="text-muted-foreground">{totalsWords.notSet}</span>,
+    MixedUnits: ({ units }) => (
+      <span className="text-muted-foreground" title={A.join(units, ", ")}>
+        {totalsWords.mixedUnits}
+      </span>
+    ),
+    OutOfRange: () => <span className="text-muted-foreground">{totalsWords.outOfRange}</span>
+  })
+
+// The row count as the totals row says it under the first column: "155 items", "1 item".
+const rowCount = (count: number, noun: CountNoun): string =>
+  `${formatWhole(count)} ${count === 1 ? noun.one : noun.many}`
+
 // The empty row's words, as today's Items page says them.
 const NoMatch = (props: {
   readonly noneMatch: string
@@ -313,6 +365,8 @@ const DerivedTable = <Row,>(props: {
   const setView = useAtomSet(binding.view)
   const narrow = useAtomValue(isNarrow)
   const slots = useSlots(binding)
+  // The last summary worked out, kept while the next is on its way so the totals row does not flicker.
+  const summary: O.Option<TableSummary> = AsyncResult.value(useAtomValue(binding.summary))
   // The order shown: the one chosen, else the table's own (Items: SKU ascending), which its heading says.
   const shownOrder = orderShown(query, binding.defaultOrder)
   const first = A.head(shownOrder)
@@ -430,6 +484,7 @@ const DerivedTable = <Row,>(props: {
                   { onNone: () => undefined, onSome: (entry) => setView(toggleColumn(view, entry.property)) }
                 )
               }
+              coverage={{ label: totalsWords.coverage, on: view.coverage, onSwitch: () => setView(switchCoverage(view)) }}
             />
           </React.Suspense>
         }
@@ -474,6 +529,87 @@ const DerivedTable = <Row,>(props: {
     slot.kind === "Display" ? slot.display.cell(row) : cellContent(binding, slot.column, row)
   const isBlank = (slot: Slot<Row>, row: Row): boolean =>
     slot.kind === "Display" ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row))
+  // The calculation chosen under a column, when the column offers it (an address's other choice is refused there).
+  const chosenOf = (column: ResolvedColumn<Row>): O.Option<Calculation> =>
+    O.filter(
+      O.flatMap(
+        A.findFirst(view.columns, (entry) => entry.property === column.property.name),
+        (entry) => entry.total
+      ),
+      (total) => offers(column, total)
+    )
+  const resultOf = (column: ResolvedColumn<Row>): O.Option<TotalValue> =>
+    O.flatMap(summary, (found) =>
+      O.map(
+        A.findFirst(found.totals, (total) => total.property === column.property.name),
+        (total) => total.result
+      )
+    )
+  const count = rowCount(props.rows.length, binding.words.noun)
+  // The totals row: under each column of the row its calculation's menu and result; the row count under the first
+  // column while nothing is chosen there; nothing under a column the screen draws.
+  const foot = A.map(slots, (slot, index) => (
+    <DataTableFootCell key={slot.id} column={place(slot)}>
+      {slot.kind === "Display" ? (
+        index === 0 ? count : null
+      ) : (
+        <DataTableTotal
+          label={slot.column.label}
+          offered={calculationsOf(slot.column.metrics)}
+          chosen={chosenOf(slot.column)}
+          result={O.match(chosenOf(slot.column), {
+            onNone: () => (index === 0 ? count : null),
+            onSome: () =>
+              O.match(resultOf(slot.column), {
+                onNone: () => null,
+                onSome: (result) => totalContent(slot.column, result)
+              })
+          })}
+          end={alignsRight(slot.column.property.definition.dataType)}
+          onChoose={(calculation) =>
+            setView(chooseTotal(view, PropertyApiName.make(slot.column.property.name), calculation))
+          }
+        />
+      )}
+    </DataTableFootCell>
+  ))
+  // The coverage line, when it is on: under each column of the row, how many of the rows hold a value in it.
+  const subhead = view.coverage
+    ? A.map(slots, (slot) => (
+        <DataTableSubhead
+          key={slot.id}
+          column={place(slot)}
+          end={slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType)}
+        >
+          {slot.kind === "Display"
+            ? null
+            : O.getOrNull(
+                O.flatMap(summary, (found) =>
+                  O.map(
+                    A.findFirst(found.coverage, (entry) => entry.property === slot.column.property.name),
+                    (entry) => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`
+                  )
+                )
+              )}
+        </DataTableSubhead>
+      ))
+    : undefined
+  // On a phone the totals read as one block after the cards: the row count, then each calculation chosen, in the
+  // column's format. The block reads them; the menus that choose them are under the table's columns.
+  const phoneTotals = A.getSomes(
+    A.map(slots, (slot) =>
+      slot.kind === "Display"
+        ? O.none()
+        : O.map(
+            O.all({ calculation: chosenOf(slot.column), result: resultOf(slot.column) }),
+            ({ calculation, result }) => ({
+              id: slot.id,
+              label: `${slot.column.label} · ${totalsWords.calculations[calculation]}`,
+              content: totalContent(slot.column, result)
+            })
+          )
+    )
+  )
   if (narrow)
     return (
       // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
@@ -482,6 +618,7 @@ const DerivedTable = <Row,>(props: {
         <DataTableCards
           label={binding.label}
           empty={empty}
+          after={{ heading: count, lines: phoneTotals }}
           rows={A.map(props.rows, (row) => ({
             key: binding.rowKey(row),
             heading: O.match(A.head(slots), { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
@@ -504,6 +641,8 @@ const DerivedTable = <Row,>(props: {
       toolbar={toolbar}
       columns={A.map(slots, place)}
       head={head}
+      foot={foot}
+      {...(subhead === undefined ? {} : { subhead })}
       className="min-h-0 flex-1"
     >
       {A.isReadonlyArrayEmpty(props.rows) ? (

@@ -27,6 +27,8 @@ export const totalsWords = {
   } satisfies { readonly [K in Calculation]: string },
   /** The menu's entry that clears a column's calculation. */
   none: "None",
+  /** A cell with nothing chosen, shown while the pointer or the focus is on it. */
+  calculate: "Calculate",
   /** The menu's name, for a screen reader: "Calculation under Unit cost". */
   menuFor: "Calculation under",
   /** Every row the calculation reads is blank. */

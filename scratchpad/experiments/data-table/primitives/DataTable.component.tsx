@@ -3,7 +3,8 @@
  * bordered region that scrolls inside the page with its heading row held at the top, fixed column widths, and one row
  * that says why there are none, and the columns held at the start or the end as it scrolls sideways (sticky over the
  * background, the row's hover colour mixed in, no edge shadow). The classes are today's; the paging and the selection
- * are not here (the page footer is the one removal, and no list today selects rows).
+ * are not here (the page footer is the one removal, and no list today selects rows). Added: a second heading row held
+ * with the headings (the coverage line), and the totals row held at the foot of the region over a hairline.
  *
  * @packageDocumentation
  */
@@ -14,7 +15,15 @@ import { cn } from "cn"
 import type * as React from "react"
 
 import { useDirection } from "@inventory/ui/components/direction"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow
+} from "@inventory/ui/components/table"
 
 import { ColumnPin } from "../table/TableView.ts"
 
@@ -43,8 +52,12 @@ export interface DataTableProps {
   readonly columns: ReadonlyArray<FrameColumn>
   /** One {@link DataTableHead} for each column, in order. */
   readonly head: React.ReactNode
+  /** A second heading row's cells, held under the headings with them: the coverage line ({@link DataTableSubhead}). */
+  readonly subhead?: React.ReactNode
   /** The rows, or {@link DataTableEmpty}. */
   readonly children: React.ReactNode
+  /** The totals row's cells, held at the foot of the scrolling region ({@link DataTableFootCell}). */
+  readonly foot?: React.ReactNode
   readonly className?: string
 }
 
@@ -102,7 +115,7 @@ export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSPro
 export const DataTable = (props: DataTableProps) => (
   <div data-slot="data-table" dir={useDirection()} className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
     {props.toolbar}
-    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
+    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&>[data-slot=table-container]]:overflow-visible"
       style={scrollPadding(props.columns)}
     >
       <Table
@@ -112,8 +125,15 @@ export const DataTable = (props: DataTableProps) => (
       >
         <TableHeader className="sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0">
           <TableRow className="group/row">{props.head}</TableRow>
+          {props.subhead === undefined ? null : <TableRow className="hover:bg-transparent">{props.subhead}</TableRow>}
         </TableHeader>
         <TableBody>{props.children}</TableBody>
+        {props.foot === undefined ? null : (
+          // Held at the foot as the headings are at the top: a hairline above it, no colour of its own.
+          <TableFooter className="sticky bottom-0 z-30 border-t-0 bg-background font-normal [&_td]:shadow-[inset_0_1px_0_var(--border)] [&>tr]:border-b-0">
+            <TableRow className="hover:bg-transparent">{props.foot}</TableRow>
+          </TableFooter>
+        )}
       </Table>
     </div>
   </div>
@@ -209,4 +229,54 @@ export const DataTableEmpty = (props: DataTableEmptyProps) => (
       {props.children}
     </TableCell>
   </TableRow>
+)
+
+/**
+ * What {@link DataTableSubhead} takes.
+ *
+ * @category models
+ */
+export interface DataTableSubheadProps {
+  readonly column: FrameColumn
+  /** Lined up at the end, as the column's numbers are. */
+  readonly end: boolean
+  readonly children: React.ReactNode
+}
+
+/**
+ * One cell of the second heading row: a small line in muted figures under the column's heading.
+ *
+ * @category components
+ */
+export const DataTableSubhead = (props: DataTableSubheadProps) => (
+  <TableHead
+    className={cn(placeClass(props.column), "h-6 py-0 text-xs tabular-nums", props.end && "text-end")}
+    style={placeStyle(props.column)}
+  >
+    {props.children}
+  </TableHead>
+)
+
+/**
+ * What {@link DataTableFootCell} takes.
+ *
+ * @category models
+ */
+export interface DataTableFootCellProps {
+  readonly column: FrameColumn
+  readonly children: React.ReactNode
+}
+
+/**
+ * One cell of the totals row; a calculation's menu fills it, as a heading's menu fills its heading.
+ *
+ * @category components
+ */
+export const DataTableFootCell = (props: DataTableFootCellProps) => (
+  <TableCell
+    className={cn(placeClass(props.column), "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    style={placeStyle(props.column)}
+  >
+    {props.children}
+  </TableCell>
 )

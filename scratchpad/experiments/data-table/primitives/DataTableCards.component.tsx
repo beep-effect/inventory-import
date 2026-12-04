@@ -1,7 +1,8 @@
 /**
  * Today's phone cards (`data-table-cards.tsx`), carried: the rows as cards for a page as narrow as a phone, the first
  * shown column as the card's heading and every other as a labelled line, a line with nothing to say left out, so
- * nothing is wider than the screen. The rows and their lines come in drawn; the cards know no table.
+ * nothing is wider than the screen; after the cards, one block of the same shape (the totals). The rows and their
+ * lines come in drawn; the cards know no table.
  *
  * @packageDocumentation
  */
@@ -41,7 +42,24 @@ export interface DataTableCardsProps {
   /** Shown in place of cards when no row is left. */
   readonly empty: React.ReactNode
   readonly rows: ReadonlyArray<CardRow>
+  /** One block after the cards, a card's shape: its heading and its labelled lines (the row count and the totals). */
+  readonly after?: {
+    readonly heading: React.ReactNode
+    readonly lines: ReadonlyArray<CardLine>
+  }
 }
+
+// A card's labelled lines.
+const Lines = (props: { readonly lines: ReadonlyArray<CardLine> }) => (
+  <dl className="grid grid-cols-label-value items-center gap-x-3 gap-y-1 text-sm">
+    {A.map(props.lines, (line) => (
+      <div key={line.id} className="contents">
+        <dt className="text-muted-foreground">{line.label}</dt>
+        <dd className="min-w-0 break-words">{line.content}</dd>
+      </div>
+    ))}
+  </dl>
+)
 
 /**
  * The rows as cards.
@@ -58,17 +76,16 @@ export const DataTableCards = (props: DataTableCardsProps) => (
         {A.map(props.rows, (row) => (
           <li key={row.key} className="flex flex-col gap-1 border-b px-4 py-3 sm:px-9">
             <span className="font-semibold break-words">{row.heading}</span>
-            <dl className="grid grid-cols-label-value items-center gap-x-3 gap-y-1 text-sm">
-              {A.map(row.lines, (line) => (
-                <div key={line.id} className="contents">
-                  <dt className="text-muted-foreground">{line.label}</dt>
-                  <dd className="min-w-0 break-words">{line.content}</dd>
-                </div>
-              ))}
-            </dl>
+            <Lines lines={row.lines} />
           </li>
         ))}
       </ul>
+    )}
+    {props.after === undefined ? null : (
+      <div className="flex flex-col gap-1 px-4 py-3 tabular-nums sm:px-9">
+        <span className="text-sm">{props.after.heading}</span>
+        <Lines lines={props.after.lines} />
+      </div>
     )}
   </div>
 )

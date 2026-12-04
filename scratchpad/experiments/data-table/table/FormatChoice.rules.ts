@@ -219,8 +219,8 @@ export const choiceOf: {
 )
 
 /**
- * The column as the view says to draw it: through the chosen format when its catalogue offers that id, else as it
- * opened (an id it does not offer is drawn as Default; the address read refuses it with why).
+ * The column as the view says to draw it, its cells and its total: through the chosen format when its catalogue offers
+ * that id, else as it opened (an id it does not offer is drawn as Default; the address read refuses it with why).
  *
  * @category rules
  */
@@ -234,7 +234,11 @@ export const withFormat: {
       O.flatMap(id, (found) => choiceOf(column.formats, found)),
       {
         onNone: () => column,
-        onSome: (choice) => ({ ...column, draw: (row: Row) => column.drawAs(row, choice.rule) })
+        onSome: (choice) => ({
+          ...column,
+          draw: (row: Row) => column.drawAs(row, choice.rule),
+          drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit)
+        })
       }
     )
 )

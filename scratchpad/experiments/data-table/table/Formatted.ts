@@ -18,8 +18,15 @@ import * as React from "react"
 
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { Day } from "../core/Value/Value.model.ts"
-import type { FormatContext, ValueFormat } from "../core/ValueFormat/index.ts"
-import { FormatInput, FormatRefused, formatValue } from "../core/ValueFormat/index.ts"
+import type { FormatContext } from "../core/ValueFormat/index.ts"
+import {
+  FormatInput,
+  FormatRefused,
+  formatValue,
+  NumberFormat,
+  NumberFormatOptions,
+  ValueFormat
+} from "../core/ValueFormat/index.ts"
 import { shortestFloat } from "../primitives/CellFormat.rules.ts"
 import { Drawn } from "./Kit.ts"
 
@@ -160,4 +167,82 @@ export const drawFormatted: {
       onFailure: (refusal) => Drawn.Refused({ reason: refusal.reason, text: refusal.text }),
       onSuccess: (text) => Drawn.Shown({ element: React.createElement(Printed, { text }) })
     })
+)
+
+// -----------------------------------------------------------------------------
+// Totals
+// -----------------------------------------------------------------------------
+
+// The decimals a number holds once its trailing zeros are dropped: 20580.0011 holds 4, 61542 none.
+const decimalsOf = (input: FormatInput): number =>
+  FormatInput.guards.Number(input) ? Math.max(BigDecimal.normalize(input.value).scale, 0) : 0
+
+// A rule's settings widened to show `digits` decimals where the rule caps none (Intl's own cap is 3, a currency's its
+// minor unit), never fewer than the rule's own minimum or `least`. A rule that caps the digits keeps its cap.
+const widened = (options: NumberFormatOptions, digits: number, least: number): NumberFormatOptions =>
+  O.isSome(options.maximumFractionDigits) || O.isSome(options.maximumSignificantDigits)
+    ? options
+    : NumberFormatOptions.make({
+        ...options,
+        maximumFractionDigits: O.some(Math.min(100, Math.max(digits, O.getOrElse(options.minimumFractionDigits, () => least))))
+      })
+
+/**
+ * A number rule that shows every digit a total holds: Standard, Currency, a unit and an affix print with as many
+ * decimals as the value has where the rule caps none, so a sum of unit costs reads $20,580.0011, never $20,580.00. A
+ * rule that sets its own decimals, scales the number (thousands, a percentage) or is not a number rule is kept.
+ *
+ * @category formatting
+ */
+export const everyDigit: {
+  (input: FormatInput): (rule: ValueFormat) => ValueFormat
+  (rule: ValueFormat, input: FormatInput): ValueFormat
+} = dual(2, (rule: ValueFormat, input: FormatInput): ValueFormat => {
+  if (!ValueFormat.guards.Number(rule)) return rule
+  const digits = decimalsOf(input)
+  const number = rule.format
+  const remade = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
+  switch (number.type) {
+    case "Standard":
+      return remade(
+        NumberFormat.cases.Standard.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+      )
+    case "Currency":
+      return remade(
+        NumberFormat.cases.Currency.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 2) })
+      )
+    case "StandardUnit":
+      return remade(
+        NumberFormat.cases.StandardUnit.make({
+          ...number,
+          baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
+        })
+      )
+    case "CustomUnit":
+      return remade(
+        NumberFormat.cases.CustomUnit.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+      )
+    case "Affix":
+      return remade(
+        NumberFormat.cases.Affix.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+      )
+    default:
+      return rule
+  }
+})
+
+/**
+ * Draws a total through a rule: the value of the data type it is drawn as, every digit it holds kept
+ * ({@link everyDigit}), and the one unit its rows share as every sibling the rule reads, since a total has no row.
+ *
+ * @category formatting
+ */
+export const drawTotalFormatted: {
+  (rule: ValueFormat, unit: O.Option<string>): (cell: TypedValue) => Drawn
+  (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>): Drawn
+} = dual(3, (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>): Drawn =>
+  O.match(formatInputOf(cell.tag, cell.value), {
+    onNone: () => Drawn.Refused({ reason: "NotItsValue", text: `${cell.value}` }),
+    onSome: (input) => drawFormatted(cell, everyDigit(rule, input), { ...readerSettings(), sibling: () => unit })
+  })
 )

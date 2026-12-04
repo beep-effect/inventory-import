@@ -21,11 +21,13 @@ import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
+import { DecimalType, DoubleType, IntegerType, LongType } from "../core/DataType/index.ts"
+import { PropertyDefinition } from "../core/Property/Property.model.ts"
 import type { PropertyType } from "../core/Property/Property.model.ts"
 import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import type { FormatChoice, FormatParameters } from "./FormatChoice.ts"
-import { drawFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.ts"
+import { drawFormatted, drawTotalFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.ts"
 import type { CellProps, Component, Kit } from "./Kit.ts"
 import { Drawn } from "./Kit.ts"
 import { defaultLabel } from "./Label.rules.ts"
@@ -159,6 +161,13 @@ export interface ResolvedColumn<Row> {
   /** The row's value printed by a rule, for the Format menu's preview: none when blank, not its own, or refused. */
   readonly previewAs: (row: Row, rule: ValueFormat) => O.Option<string>
   /**
+   * Draws a total worked out over the column's rows, with no row: through the rule given (the chosen format, else the
+   * column's own) with every digit the value holds and its rows' one unit; with none, a value of the column's own data
+   * type that its value type admits by its value type's cell, any other (an average of unit costs with six decimals, a
+   * sum drawn as a whole number) by the floor of the data type it is drawn as.
+   */
+  readonly drawTotal: (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>) => Drawn
+  /**
    * The column's format choices, its catalogue, which the Format menu lists and an address's choice is read against;
    * set by the table, which knows the column's siblings.
    */
@@ -199,6 +208,23 @@ const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string
 const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> => {
   const gone = O.getOrElse(O.fromUndefinedOr(removed), (): ReadonlyArray<N> => [])
   return A.filter(names, (name) => !A.contains(gone, name))
+}
+
+// The data types a total is drawn as when it is not the column's own (a sum of bytes is a whole number, an average a
+// decimal, a sum of floats a double): the floor's cell of that type holds the value to it.
+const drawnAs = (as: PropertyTypeKind): O.Option<PropertyType> => {
+  switch (as) {
+    case "Integer":
+      return O.some(IntegerType.make({}))
+    case "Long":
+      return O.some(LongType.make({}))
+    case "Decimal":
+      return O.some(DecimalType.make({}))
+    case "Double":
+      return O.some(DoubleType.make({}))
+    default:
+      return O.none()
+  }
 }
 
 /**
@@ -301,6 +327,36 @@ export const resolveReader: {
               })
             )
         })
+  const drawTotal = (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
+    O.match(O.orElse(rule, () => format), {
+      onSome: (found) => drawTotalFormatted({ tag: as, value }, found, unit),
+      onNone: () => {
+        // The column read as the data type the total is drawn as, its name and label kept.
+        const floor = () =>
+          kit.drawByDataType(
+            as,
+            value,
+            as === tag
+              ? property
+              : O.match(drawnAs(as), {
+                  onNone: () => property,
+                  onSome: (dataType) => ({
+                    name: property.name,
+                    definition: PropertyDefinition.make({ ...property.definition, dataType })
+                  })
+                })
+          )
+        return as !== tag
+          ? floor()
+          : O.match(byType, {
+              onNone: floor,
+              onSome: (entry) => {
+                const drawn = entry.draw(value, property, kit.byDataType)
+                return drawn._tag === "Mismatch" ? floor() : drawn
+              }
+            })
+      }
+    })
   return {
     property,
     label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
@@ -310,6 +366,7 @@ export const resolveReader: {
     format,
     drawAs,
     previewAs,
+    drawTotal,
     formats: [],
     filters: removing(lower.filters, override.without?.filters),
     metrics: removing(lower.metrics, override.without?.metrics),
