@@ -10,6 +10,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
+import * as Str from "effect/String"
 
 import type { SQL } from "drizzle-orm"
 import type { AnySQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
@@ -89,7 +90,7 @@ export const rowRules = (source: {
  * @category rules
  */
 export const columnChecks = (predicates: ReadonlyArray<{ readonly name: string; readonly value: SQL }>) =>
-  A.map(R.values(A.groupBy(predicates, ({ name }) => name.slice(0, name.lastIndexOf("_")))), (group) => {
+  A.map(R.values(A.groupBy(predicates, ({ name }) => Str.replace(name, /_[^_]+$/, ""))), (group) => {
     const [first] = group
     return check(first.name, group.length === 1 ? first.value : allOf(A.map(group, (rule) => rule.value)))
   })
