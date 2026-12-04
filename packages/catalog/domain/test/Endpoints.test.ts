@@ -60,7 +60,7 @@ import type { AnswerSchema, AnswererShape, ModelAnswered } from "@inventory/cata
 import { Answerer, ScriptedAnswer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { ModelAllowance, memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import { uncounted } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
+import { AllowanceAnswer } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
@@ -760,7 +760,7 @@ describe("suggestions, over the twins", () => {
         assertTrue(ProposalEvidence.guards.NameOtherWords(forRow.basis))
         expect(forRow.basis.row).toBe(5)
         expect(after.rowDetails).toMatchObject([
-          { id: "row-5", proposals: [{ suggestionId: O.some(forRow.id), basis: forRow.basis }] }
+          { id: "row-5", proposals: [{ reading: { _tag: "Suggested", suggestionId: forRow.id }, basis: forRow.basis }] }
         ])
         expect(after.progress.ready).toBe(view.progress.ready)
         const activity = yield* said("Asked for suggestions")
@@ -1221,7 +1221,7 @@ describe("the table assistant, over the twins", () => {
         catalogMemoryWith({ answerer: Answerer.scripted({ model: "twin/model", answers: [] }), calls: 40 }),
         Layer.sync(ModelAllowance, () => {
           const take: ModelAllowanceShape["take"] = Effect.fn("ModelAllowance.take")(() =>
-            Effect.succeed(uncounted(uncountedWords))
+            Effect.succeed(AllowanceAnswer.cases.Uncounted.make({ reason: uncountedWords }))
           )
           return ModelAllowance.of({ take })
         })

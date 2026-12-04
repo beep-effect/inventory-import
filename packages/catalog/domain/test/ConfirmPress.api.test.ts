@@ -178,6 +178,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
       flags: '{"stored":"replace"}',
       madeOn: 0,
       label: "Replace the stored bolt",
+      redoes: O.none(),
       notice: ""
     })
     .pipe(Effect.orDie)
@@ -419,6 +420,7 @@ describe("preparing a confirm press on the memory host", () => {
         rows: '[["row-2","row-3"]]',
         count: 2,
         label: "2 rows",
+        redoes: O.none(),
         notice: ""
       })
       yield* host.drain

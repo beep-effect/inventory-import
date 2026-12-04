@@ -15,7 +15,6 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
@@ -206,7 +205,7 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
     }),
     fact: ActivityFact.cases.AskedForView.make({ table: request.table, count: n, model })
   })
-  const cannot = Str.isEmpty(command.cannot) ? O.none() : O.some(command.cannot)
+  const { cannot } = command
   if (Result.isFailure(checked)) {
     return Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy, note: cannot }))
   }

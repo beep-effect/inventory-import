@@ -90,7 +90,7 @@ layer(TypedApp)("suggestions for an import", (it) => {
       expect(view.suggestions).toEqual(first.suggestions)
       const forRow = O.getOrThrow(A.findFirst(view.suggestions, (one) => one.kind === "Name" && one.rowId === "row-7"))
       expect(view.rowDetails).toMatchObject([
-        { id: "row-7", proposals: [{ suggestionId: O.some(forRow.id), basis: forRow.basis }] }
+        { id: "row-7", proposals: [{ reading: { _tag: "Suggested", suggestionId: forRow.id }, basis: forRow.basis }] }
       ])
       // No row moved: the counts are the ones the file was staged with.
       expect(view.progress).toEqual(staged.progress)

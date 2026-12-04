@@ -22,7 +22,7 @@ import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as RowDecided from "../../Row/events/RowDecided.event.ts"
 import { $I } from "../../internal/identity.ts"
-import { Change } from "../../values/Change.value.ts"
+import { Change, RedoneChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { FlagsText } from "../../values/FlagsText.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -117,7 +117,7 @@ export class Command extends Domain.Command(
       madeOn: S.Int,
       label: Label,
       notice: actionNoticeField,
-      redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
+      redoes: RedoneChange
     },
     events: [RowDecided.Event, ActCounted.Event],
     rejects: [
@@ -417,7 +417,6 @@ export const decide: {
       return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })
     }
     const change = life.state.changes + 1
-    const redoes = O.fromUndefinedOr(cmd.redoes)
     return [
       row.record(
         RowDecided.Event.make({
@@ -442,7 +441,7 @@ export const decide: {
           by: actor.memberId,
           actor: actor.memberId,
           actorName: O.some(actor.name),
-          ...(O.isSome(redoes) ? { redoes: redoes.value } : {}),
+          redoes: cmd.redoes,
           flags: cmd.flags,
           madeOn: cmd.madeOn
         })

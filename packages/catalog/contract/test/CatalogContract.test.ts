@@ -29,7 +29,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+import { Text, ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 import { ImportsApi, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
@@ -307,13 +307,43 @@ describe("a stored suggestion", () => {
 })
 
 describe("a table assistant command", () => {
+  it("generates commands with and without a note", () => {
+    new TestSchema.Asserts(ViewCommand).arbitrary().verifyGeneration()
+  })
+
+  it.effect(
+    "uses an optional note in memory and keeps the model's required text field",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ViewCommand> {
+      const asserts = new TestSchema.Asserts(ViewCommand)
+      const noNote = { changes: [], cannot: "" }
+      const note = { changes: [], cannot: " " }
+      const absent = ViewCommand.make({ changes: [], cannot: O.none() })
+      const present = ViewCommand.make({ changes: [], cannot: O.some(note.cannot) })
+      yield* asserts.decoding().succeedEffect(noNote, absent)
+      yield* asserts.decoding().succeedEffect(note, present)
+      yield* asserts.encoding().succeedEffect(absent, noNote)
+      yield* asserts.encoding().succeedEffect(present, note)
+      const modelSchema = S.Struct({
+        changes: S.Array(ViewChange).check(S.isMaxLength(12)),
+        cannot: Text(300).annotateKey({
+          description:
+            "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
+        })
+      }).annotate({
+        identifier: "@inventory/catalog-contract/ViewCommand",
+        description: "The changes to make to the table's view, and what was asked that they cannot do"
+      })
+      expect(S.toJsonSchemaDocument(ViewCommand)).toEqual(S.toJsonSchemaDocument(modelSchema))
+    })
+  )
+
   it.effect(
     "accepts 12 changes and refuses a thirteenth at changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ViewCommand> {
       const change = ViewChange.cases.Search.make({ text: "steel" })
       const wire = { changes: A.replicate(change, 12), cannot: "" }
       const decoding = new TestSchema.Asserts(ViewCommand).decoding()
-      yield* decoding.succeedEffect(wire, ViewCommand.make(wire))
+      yield* decoding.succeedEffect(wire, ViewCommand.make({ ...wire, cannot: O.none() }))
 
       const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...wire, changes: [...wire.changes, change] }))
       expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([

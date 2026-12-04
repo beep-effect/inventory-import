@@ -18,6 +18,8 @@ import * as Str from "effect/String"
 import { englishEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
+import { proposalGroupKey } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
@@ -148,7 +150,12 @@ describe("items_messy.csv", () => {
       const proposalOf = (n: number) => {
         const expectedSome4 = O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome4), "expected O.flatMap(A.head(rowOf(result, n).problems), (p) => p.proposal)")
-        return { ...expectedSome4.value, labels: A.map(expectedSome4.value.labels, englishEvidence) }
+        return {
+          ...expectedSome4.value,
+          ...proposalTraits(expectedSome4.value.reading),
+          group: proposalGroupKey(expectedSome4.value.group),
+          labels: A.map(proposalTraits(expectedSome4.value.reading).labels, englishEvidence)
+        }
       }
       expect(head(49)).toMatchObject({ kind: "Missing", field: O.some("sku"), tone: "Blocker", proposal: O.none() })
       expect(head(25)?.reason).toEqual(RowReason.cases.NegativeCost.make({ cell: "-2.44" }))
@@ -223,7 +230,7 @@ describe("items_messy.csv", () => {
       assertTrue(O.isSome(expectedSome7), "expected O.flatMap(A.head(rowOf(undone, 18).problems), (p) => p.proposal)")
       expect(expectedSome7.value).toMatchObject({
         to: "BX",
-        lossless: true
+        reading: { _tag: "Form" }
       })
     })
   )
@@ -280,7 +287,12 @@ describe("a row discontinued yet active", () => {
         const expectedSome13 = O.flatMap(A.head(about), (p) => p.proposal)
         assertTrue(O.isSome(expectedSome13), "expected O.flatMap(A.head(about), (p) => p.proposal)")
         expect(
-          { ...expectedSome13.value, labels: A.map(expectedSome13.value.labels, englishEvidence) },
+          {
+            ...expectedSome13.value,
+            ...proposalTraits(expectedSome13.value.reading),
+            group: proposalGroupKey(expectedSome13.value.group),
+            labels: A.map(proposalTraits(expectedSome13.value.reading).labels, englishEvidence)
+          },
           `row ${line}`
         ).toMatchObject({
           field: "isActive",
