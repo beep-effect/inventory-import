@@ -77,19 +77,14 @@ export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
   $I.annotate("RootRun", { description: "What the root's test, lint and build run through the check's runner" })
 )
 
-/**
- * The decoded value of `RootRun`.
- *
- * @category models
- */
 export type RootRun = typeof RootRun.Type
 
-/**
- * `RootRun` as it is written.
- *
- * @category models
- */
 export declare namespace RootRun {
+  /**
+   * `RootRun` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "tests" | "lint" | "build"
 }
 
