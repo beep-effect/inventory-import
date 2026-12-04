@@ -10,6 +10,13 @@ Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies
 
 Run `bun run check:changed` before a commit. Push with `git push -u origin <branch>`. The hook covers the workstation `bun run check` tasks and the locally reproducible work selected by PR CI. It uses the commits and destination refs Git sends, including raw commit IDs, branches other than the one checked out, and pushes with several feature branches. It fetches `main` from the actual push destination. The pinned base applies to that push even if main advances during the run. The current-main check at merge still applies.
 
+If an HTTPS push from a fresh clone says `could not read Username` and `gh auth status` confirms you are
+signed in with write access, use the GitHub CLI as the credential helper for that push only.
+
+```bash
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push -u origin <branch>
+```
+
 Run `bun run beep ci preflight HEAD` to diagnose a failed push, or supply the ref that failed. The command builds the prospective merge in a temporary clone with its own index, configuration and frozen install. A conflict, tool or install failure, unknown workflow revision, or failed check stops publication. The receipt names the head, base and tree. CI selection comes from `beep check profile` on that tree. Local Turbo replays appear in the task output and are scoped to that run. A later invocation builds a fresh receipt. The hook and preflight remove their temporary clones on exit.
 
 When a workflow changes, review its conditions, steps and matrix alongside the plan in [PrePushPlan.task.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushPlan.task.ts) before refreshing the workflow fingerprint. The fingerprint also protects the classification of hosted-only steps. An Alchemy plan against provider state, the Cloudflare database safety guard that reads it, deployment, preview access, and the live password-breach test get their proof in Actions. The selected preview checks build the app and run Wrangler in dry-run mode against its generated configuration. The selected browser journeys also run locally. Check processes use a temporary home so Alchemy's local Worker registry is isolated from other checkouts. Read [operations](operations.md) for provider plan and deployment triage.

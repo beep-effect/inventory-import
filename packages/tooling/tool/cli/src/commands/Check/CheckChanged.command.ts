@@ -38,14 +38,15 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
   if (main.code !== 0)
     return yield* RepoError.make({
       path: "origin/main",
-      message: "origin/main is missing. Run `git fetch origin main`, then retry check:changed."
+      message:
+        "origin/main is missing. Run `git fetch origin refs/heads/main:refs/remotes/origin/main`, then retry check:changed."
     })
   const from = O.getOrElse(options.base, () => "origin/main")
   const merge = yield* repo.run("git", ["merge-base", "HEAD", from])
   if (merge.code !== 0)
     return yield* RepoError.make({
       path: from,
-      message: `Cannot find a merge base with ${from}. Run \`git fetch origin main\`, then retry check:changed.`
+      message: `Cannot find a merge base with ${from}. Run \`git fetch origin refs/heads/main:refs/remotes/origin/main\`, then retry check:changed.`
     })
   const base = yield* readLine(merge.stdout)
   const listed = yield* repo.run("turbo", ["ls", `--filter=[${base}]`, "--output=json"])
