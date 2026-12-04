@@ -26,13 +26,14 @@ import {
   allowedDatetimePresets,
   allowedFormats,
   allowedNumberFormats,
+  NumberFormat,
   NumberFormatKind,
-  PropertyOrConstant
+  PropertyOrConstant,
+  ValueFormat
 } from "../core/ValueFormat/index.ts"
-import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { FormatParameters } from "./FormatChoice.ts"
 import { todayOf } from "./DayOnInstant.rules.ts"
-import { formatChoicesFor, withheldKinds } from "./FormatChoice.rules.ts"
+import { everyDigitOptions, formatChoicesFor, keptInItsUnit, withheldKinds } from "./FormatChoice.rules.ts"
 import { Drawn } from "./Kit.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 
@@ -128,6 +129,53 @@ describe("each data type's format choices on the Every type table", () => {
     expect(O.map(relative, (at) => A.every(A.drop(presets, at), (preset) => preset === "DateFormatRelativeToNow"))).toEqual(
       O.some(true)
     )
+  })
+})
+
+// explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
+// whose own format reads a unit from a sibling lists only the choices that keep it; a plain number column lists every
+// rule its type admits.
+describe("a column whose own format reads a unit lists only the choices that keep it", () => {
+  const items = Result.getOrThrow(itemsTable).columns
+  const idsOf = <Row>(name: string, of: ReadonlyArray<ResolvedColumn<Row>>) =>
+    O.map(
+      A.findFirst(of, (column) => column.property.name === name),
+      (column) => A.map(column.formats, (found) => `${found.id}`)
+    )
+  const ratios = ["Number.Ratio.Percentage", "Number.Ratio.PerMille", "Number.Ratio.BasisPoints"]
+
+  it.each(["quantityOnHand", "reorderPoint"])("%s on Items lists Number, Thousands, Millions and Billions", (name) => {
+    expect(idsOf(name, items)).toEqual(
+      O.some(["Number.Standard", "Number.Scale.Thousands", "Number.Scale.Millions", "Number.Scale.Billions"])
+    )
+  })
+
+  it.each(["byte", "short", "integer", "long", "float", "double", "decimal"])(
+    "%s on Every type, which reads no unit of its own, still lists Percent, Per mille and Basis points",
+    (name) => {
+      expect(O.map(idsOf(name, columns), (ids) => A.filter(ids, (id) => A.contains(ratios, id)))).toEqual(O.some(ratios))
+    }
+  )
+
+  it("keeps every choice of a column whose own format reads no unit, and drops the ratios of one that does", () => {
+    const quantity = PropertyApiName.make("quantity")
+    const unit = PropertyApiName.make("unit")
+    const properties = {
+      [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+      [unit]: PropertyDefinition.make({ dataType: StringType.make({}) })
+    }
+    const fromUnit = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: unit })
+    const offered = formatChoicesFor(
+      { name: quantity, definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) },
+      FormatParameters.make({ unit: O.some(fromUnit) }),
+      properties
+    )
+    const ownUnit = ValueFormat.cases.Number.make({
+      format: NumberFormat.cases.CustomUnit.make({ unit: fromUnit, baseFormatOptions: everyDigitOptions })
+    })
+    const kept = (own: O.Option<ValueFormat>) => A.map(keptInItsUnit(offered, own), (found) => `${found.id}`)
+    expect(kept(O.none())).toEqual(A.map(offered, (found) => `${found.id}`))
+    expect(kept(O.some(ownUnit))).toEqual([...A.take(numbers, 4), "Number.CustomUnit"])
   })
 })
 

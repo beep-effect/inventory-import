@@ -76,9 +76,10 @@ export interface Removals {
   readonly groupings?: ReadonlyArray<GroupByKind>
 }
 
-// PROVISIONAL (asked of Benjamin): an override's cell receives the row as well as its value, so one screen can draw a
-// quantity with the unit beside it in the row ("3,911 BX"). A value type's and the floor's cells stay row-free: they
-// are said once for every row that holds the value. A different answer changes this interface and `resolveReader`.
+// Only a property override's cell receives the row beside its value, and a value type's and the floor's cells receive
+// the value alone, as explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md says (its answer
+// restated by explorations/data-table/decisions/2026-12-04-a-format-may-read-the-sibling-it-names.md, which superseded
+// only its rejection of a sibling unit).
 /**
  * What an override's cell receives: its value, its property, and the whole row, typed.
  *
@@ -127,9 +128,12 @@ export type ColumnProblem = Data.TaggedEnum<{
     readonly property: PropertyTypeKind
   }
   /**
-   * PROVISIONAL (asked of Benjamin): the column holds a value its floor cell cannot draw as its own: a value with its
-   * own value type's entry below the top (a vendor's unit cost), or a list or a group of fields inside a list or a
-   * group (drawn as a count, or as "not shown"). Said here until it is decided how a nested value reads.
+   * The column holds a value its floor cell cannot draw as its own: a value with its own value type's entry below the
+   * top (a vendor's unit cost), or a list or a group of fields inside a list or a group. That such a column is reported
+   * here, its nested value type's identity kept, is decided
+   * (explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md). PROVISIONAL:
+   * how a nested value is drawn is not; that decision leaves it to the cells' step, and until then the floor draws it
+   * as a count, never bare (its column problem says why), or as "not shown". Not asked yet.
    */
   NestedNotDrawn: { readonly path: ReadonlyArray<string> }
 }>

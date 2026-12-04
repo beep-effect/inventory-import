@@ -27,8 +27,9 @@ import type { TableSummary } from "./table/Totals.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 
 /**
- * How a heading is drawn: today's heading menu (`Menu`), the same with its label at the end for a column of numbers
- * (`MenuEnd`), or its label alone for a column today's table does not sort from its heading (`Label`).
+ * How today's table draws a heading: its menu (`Menu`), the same with its label at the end for a column of numbers
+ * (`MenuEnd`), or its label alone for a column it does not sort from its heading (`Label`). A `Label` heading's menu
+ * lists Format and Group by alone, where they apply (`headingEntries` in `primitives/HeadingMenu.rules.ts`).
  *
  * @category models
  */
@@ -42,16 +43,6 @@ export const HeadingMode = LiteralKit(["Menu", "MenuEnd", "Label"]).pipe(
  * @category models
  */
 export type HeadingMode = typeof HeadingMode.Type
-
-/**
- * Whether a heading opens today's heading menu (sort, hide, Format and Group by), or is its label alone.
- *
- * @category rules
- */
-// PROVISIONAL PH1 (asked of Benjamin: should a column today's table does not sort from its heading still offer Format
-// and Group by there): a `Label` heading stays a plain label, as today's, so it offers no Format and no Group by
-// either; a column of them that groups is still grouped from the toolbar's Group menu.
-export const headingHasMenu = (kind: HeadingMode): boolean => !HeadingMode.is.Label(kind)
 
 /**
  * What the menus read of a column: never its cells.

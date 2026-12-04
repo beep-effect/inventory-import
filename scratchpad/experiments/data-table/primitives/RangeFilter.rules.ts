@@ -133,8 +133,10 @@ export const dayOfDate = (date: Date): string => {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-// PROVISIONAL (ruling 8): a chosen day reads as written, year-month-day, as the cells show it; today's label reads
-// it in en-US words ("Jan 3, 2024"), which is fixed to one language and reads a JavaScript date.
+// PROVISIONAL, not asked yet (one of the packet's open questions, put to Benjamin when its step is reached): it
+// assumes a chosen day on the calendar filter's label reads as written, year-month-day, as the cells show it
+// (decisions/2026-12-04-a-day-in-a-table-reads-as-written.md decides the cell only); today's label reads it in en-US
+// words ("Jan 3, 2024"), which is fixed to one language and reads a JavaScript date.
 /**
  * How a chosen day or range reads on a filter: the day as written, or the first and the last joined by " - " (one
  * day when both are the same, as today's).

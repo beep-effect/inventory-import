@@ -17,7 +17,7 @@ import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
 import { FormatParameters } from "./FormatChoice.ts"
-import { formatChoicesFor } from "./FormatChoice.rules.ts"
+import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolve, resolveReader } from "./Resolve.ts"
 import { QueryKey, ViewKey } from "./TableAddress.ts"
@@ -110,9 +110,10 @@ const catalogued = <Row>(
 ): ResolvedColumn<Row> => ({
   ...column,
   // A choice whose rule is the one Default reads as (the column's own format, else the rule its cell writes) draws as
-  // Default does: it is left out, so no two entries read alike.
+  // Default does: it is left out, so no two entries read alike. A column whose own format reads a unit keeps only the
+  // choices that keep it (`keptInItsUnit`).
   formats: A.filter(
-    formatChoicesFor(column.property, parameters, metadata.objectType.properties),
+    keptInItsUnit(formatChoicesFor(column.property, parameters, metadata.objectType.properties), column.format),
     (choice) => !O.exists(column.writes, (own) => sameRule(own, choice.rule))
   )
 })

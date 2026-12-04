@@ -10,13 +10,14 @@ import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import * as Filter from "./core/Filter/index.ts"
 import { selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
-import { itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
+import { headingArrowWidth, itemsLayout, itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
@@ -110,6 +111,23 @@ describe("the experiment's table", () => {
       "Added"
     ])
     expect(A.flatMap(columns, (column) => column.problems)).toEqual([])
+  })
+
+  // decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md
+  it("lays Active and Lot tracked out at today's width plus the heading arrow's, every other column at today's", () => {
+    expect(headingArrowWidth).toBe(22)
+    const laid = A.map(itemsLayout, (column) => [column.property, O.getOrElse(column.width, () => 0)] as const)
+    expect(laid).toEqual(
+      A.map(itemsLayout, (column) => {
+        const id = column.property as keyof typeof widths
+        const today = widths[id][0]
+        return [column.property, id === "isActive" || id === "lotTracked" ? today + headingArrowWidth : today] as const
+      })
+    )
+    expect(A.filter(laid, ([property]) => property === "isActive" || property === "lotTracked")).toEqual([
+      ["isActive", 98],
+      ["lotTracked", 122]
+    ])
   })
 
   // firstReceivedOn's value type is made known without an entry of its own, so the floor's day cell draws it (through
@@ -330,6 +348,54 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         "Basis points",
         "Currency, short (USD)"
       ])
+    })
+  )
+
+  // decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md
+  it.effect(
+    "offers Active and Lot tracked their table's own pair of words, said alike by the cell, the words and a group's value",
+    Effect.fnUntraced(function* () {
+      const api = yield* ScratchItemsApi.clientInProcess
+      const stored = yield* Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+      const rows = A.map(stored, itemsDerived.row)
+      const named = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
+      const shown = (drawn: Drawn) => (drawn._tag === "Shown" ? textOf(drawn.element) : drawn._tag)
+      const said = (column: ResolvedColumn<ItemRow>, value: boolean) =>
+        O.getOrElse(
+          O.flatMap(column.words, (say) => say(value)),
+          () => "no words"
+        )
+      const words = FormatChoiceId.make("Boolean.Words")
+      const read = (name: string) => {
+        const column = named(name)
+        const chosen = withFormat(column, O.some(words))
+        const active = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "Yes"))
+        const inactive = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "No"))
+        return {
+          menu: A.map(column.formats, (choice) => [choice.id, choice.words]),
+          // Default: today's Yes and No, in the cell and in the words the facet list and the filter menu read.
+          before: [shown(column.draw(active)), shown(column.draw(inactive)), said(column, true), said(column, false)],
+          // The pair chosen: the cell (the card draws the same), the words, and a group's value.
+          after: [
+            shown(chosen.draw(active)),
+            shown(chosen.draw(inactive)),
+            said(chosen, true),
+            said(chosen, false),
+            shown(chosen.drawValue(true, O.none(), O.none())),
+            shown(chosen.drawValue(false, O.none(), O.none()))
+          ]
+        }
+      }
+      expect(read("isActive")).toEqual({
+        menu: [["Boolean.Words", "Active or Inactive"]],
+        before: ["Yes", "No", "Yes", "No"],
+        after: ["Active", "Inactive", "Active", "Inactive", "Active", "Inactive"]
+      })
+      expect(read("lotTracked")).toEqual({
+        menu: [["Boolean.Words", "Lot tracked or Not tracked"]],
+        before: ["Yes", "No", "Yes", "No"],
+        after: ["Lot tracked", "Not tracked", "Lot tracked", "Not tracked", "Lot tracked", "Not tracked"]
+      })
     })
   )
 
