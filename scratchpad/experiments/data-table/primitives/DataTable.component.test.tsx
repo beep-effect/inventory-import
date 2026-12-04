@@ -155,3 +155,44 @@ describe("today's heading, carried", () => {
     expect(plain(false, [])).toBe('<div class="truncate">Active</div>')
   })
 })
+
+describe("a heading's resize handle", () => {
+  const resize = {
+    label: "Unit cost",
+    width: 104,
+    range: [48, 800] as const,
+    onStart: () => undefined,
+    onMove: () => undefined,
+    onStep: () => undefined,
+    onEnd: () => undefined,
+    onReset: () => undefined
+  }
+  const html = ReactDOMServer.renderToStaticMarkup(
+    <DataTableHead column={skuColumn} sort={undefined} resize={resize}>
+      Unit cost
+    </DataTableHead>
+  )
+
+  it("is a separator named for its column, its width said as its value, and no Tab stop", () => {
+    expect(html).toContain('role="separator"')
+    expect(html).toContain('aria-label="Resize Unit cost"')
+    expect(html).toContain('aria-valuenow="104"')
+    expect(html).toContain('aria-valuetext="104 pixels"')
+    expect(html).toContain('aria-valuemin="48"')
+    expect(html).toContain('aria-valuemax="800"')
+    expect(html).toContain('tabindex="-1"')
+  })
+
+  it("is not drawn at rest, only while hovered, focused or dragged", () => {
+    expect(html).toMatch(/class="[^"]*\bopacity-0\b[^"]*hover:opacity-100[^"]*focus-visible:opacity-100[^"]*"/)
+  })
+
+  it("is absent from a heading the view does not size", () => {
+    const plain = ReactDOMServer.renderToStaticMarkup(
+      <DataTableHead column={skuColumn} sort={undefined}>
+        Blanks
+      </DataTableHead>
+    )
+    expect(plain).not.toContain("separator")
+  })
+})

@@ -56,6 +56,10 @@ import {
 } from "./primitives/DataTable.component.tsx"
 import type { HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
 import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
+import type { ColumnResize } from "./primitives/DataTable.component.tsx"
+import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
+import { resizeDraft } from "./primitives/ColumnResize.atoms.ts"
+import { resizable } from "./primitives/HeadingMenu.rules.ts"
 import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.tsx"
 import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
 import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.tsx"
@@ -104,16 +108,23 @@ import {
   hideColumn,
   inViewOrder,
   isClosed,
+  clampWidth,
+  drawnEdge,
   moveColumn,
   pinColumn,
   placeHeld,
+  resetWidth,
+  resizeColumn,
   shownColumns,
   shownWidths,
   switchCoverage,
   toggleColumn,
   toggleGroup,
   toggleGroupBy,
-  unpinColumn
+  unpinColumn,
+  widthForEdge,
+  widthRange,
+  widthStep
 } from "./table/TableView.rules.ts"
 import type { ColumnPin, TableView } from "./table/TableView.ts"
 import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
@@ -340,6 +351,8 @@ type Entry<Row> =
 const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const view = useAtomValue(binding.view)
   const room = useAtomValue(contentWidth)
+  // A column being sized is drawn at its width now; the view takes it when the gesture ends.
+  const draft = useAtomValue(resizeDraft(binding.id))
   const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
   const properties = A.filterMap(
     A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
@@ -350,7 +363,13 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
           (column): Slot<Row> => ({
             kind: "Property",
             id: property,
-            width,
+            width: O.getOrElse(
+              O.map(
+                O.filter(draft, (sizing) => sizing.column === property),
+                (sizing) => sizing.width
+              ),
+              () => width
+            ),
             pin: shown.pin,
             column: withFormat(column, shown.format)
           })
@@ -414,6 +433,56 @@ const DerivedTable = <Row,>(props: {
   const said: TableBinding<Row> = { ...binding, columns: withFormats(ordered, view) }
   // A heading's Move left, Move right, Pin to start and Unpin, each where its column can take it.
   const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
+  // A heading's resize handle: a drag sets the width that puts the column's drawn edge under the pointer, an arrow
+  // key a step; both are drawn as they go and written once, when they end, unless the width came back to where it was.
+  const draft = useAtomValue(resizeDraft(binding.id))
+  const setDraft = useAtomSet(resizeDraft(binding.id))
+  const resizeOf = (slot: Slot<Row> & { readonly offset: number }, label: string): ColumnResize => {
+    const name = PropertyApiName.make(slot.id)
+    const range = widthRange(view, name, frameRoom)
+    const at = A.findFirstIndex(slots, (other) => other.id === slot.id)
+    const total = (some: ReadonlyArray<Slot<Row>>) => A.reduce(some, 0, (sum, other) => sum + other.width)
+    const widthsBefore = O.match(at, { onNone: () => 0, onSome: (index) => total(A.take(slots, index)) })
+    const widthsAfter = O.match(at, { onNone: () => 0, onSome: (index) => total(A.drop(slots, index + 1)) })
+    const mine = O.filter(draft, (sizing) => sizing.column === slot.id)
+    const write = () =>
+      O.map(mine, (sizing) => {
+        setDraft(O.none())
+        if (Math.round(sizing.width) !== Math.round(sizing.from)) setView(resizeColumn(view, name, sizing.width, frameRoom))
+      })
+    return {
+      label,
+      width: slot.width,
+      range,
+      onStart: (x, frame) => {
+        const shape = { before: widthsBefore, after: widthsAfter, frame }
+        setDraft(
+          O.some({
+            column: slot.id,
+            width: slot.width,
+            from: slot.width,
+            drag: O.some({ x, edge: drawnEdge({ ...shape, own: slot.width }), frame: shape })
+          })
+        )
+      },
+      onMove: (x) =>
+        mine.pipe(
+          O.flatMap((sizing) => O.map(sizing.drag, (start) => ({ sizing, start }))),
+          O.map(({ sizing, start }) =>
+            setDraft(O.some({ ...sizing, width: widthForEdge(start.edge + x - start.x, start.frame, range) }))
+          )
+        ),
+      onStep: (steps) => {
+        const now = O.getOrElse(mine, () => ({ column: slot.id, width: slot.width, from: slot.width, drag: O.none<DragStart>() }))
+        setDraft(O.some({ ...now, width: clampWidth(now.width + steps * widthStep, range) }))
+      },
+      onEnd: write,
+      onReset: () => {
+        setDraft(O.none())
+        setView(resetWidth(view, opened, name))
+      }
+    }
+  }
   const movesOf = (name: PropertyApiName) => ({
     left: act(moveColumn(view, opened, name, "Left")),
     right: act(moveColumn(view, opened, name, "Right")),
@@ -477,7 +546,12 @@ const DerivedTable = <Row,>(props: {
       )
     )
     return (
-      <DataTableHead key={name} column={place(slot)} sort={ariaSort}>
+      <DataTableHead
+        key={name}
+        column={place(slot)}
+        sort={ariaSort}
+        {...(resizable({ ofTheView: true }) ? { resize: resizeOf(slot, column.label) } : {})}
+      >
         <DataTableColumnHeader
           label={column.label}
           plain={HeadingMode.is.Label(kind)}

@@ -5,12 +5,14 @@
  * background, the row's hover colour mixed in, no edge shadow). The classes are today's; the paging and the selection
  * are not here (the page footer is the one removal, and no list today selects rows). Added: a second heading row held
  * with the headings (the coverage line), the totals row held at the foot of the region over a hairline, and a group's
- * row: its button in the first column, indented a step a level, its subtotals under the other columns.
+ * row: its button in the first column, indented a step a level, its subtotals under the other columns; and a handle on
+ * a heading's trailing edge that sizes its column, drawn only while hovered, focused or dragged.
  *
  * @packageDocumentation
  */
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 
 import { cn } from "cn"
 import { ChevronRight } from "lucide-react"
@@ -29,6 +31,8 @@ import {
 } from "@inventory/ui/components/table"
 
 import { ColumnPin } from "../table/TableView.ts"
+import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
+import { resizeKey } from "./ColumnResize.rules.ts"
 
 /**
  * A shown column's place in the frame: its id, its width in pixels, where it is held and how far from that edge it
@@ -143,6 +147,93 @@ export const DataTable = (props: DataTableProps) => (
 )
 
 /**
+ * What a heading's resize handle does: the column's label and width now, the least and most it may take, and what a
+ * drag, an arrow key, the end of either and a reset do. The handle measures the frame; the screen works out widths.
+ *
+ * @category models
+ */
+export interface ColumnResize {
+  readonly label: string
+  readonly width: number
+  readonly range: readonly [number, number]
+  /** A drag begins at the pointer's `x`, in a frame `frame` pixels wide inside. */
+  readonly onStart: (x: number, frame: number) => void
+  readonly onMove: (x: number) => void
+  /** An arrow key: a step narrower (-1) or wider (1). */
+  readonly onStep: (steps: -1 | 1) => void
+  /** The drag or the key ended: the width is written. */
+  readonly onEnd: () => void
+  readonly onReset: () => void
+}
+
+const handleSlot = "column-resize-handle"
+const triggerSelector = "[data-slot=dropdown-menu-trigger]"
+
+// The frame's inner width: the table's container, as wide as the scrolling region inside its border.
+const frameWidth = (from: Element): number =>
+  O.getOrElse(
+    O.map(O.fromNullishOr(from.closest("[data-slot=table-container]")), (container) => container.clientWidth),
+    () => 0
+  )
+
+const focusIn = (cell: Element | null, selector: string): void =>
+  O.match(O.fromNullishOr(cell?.querySelector<HTMLElement>(selector)), { onNone: () => undefined, onSome: (found) => found.focus() })
+
+/**
+ * A heading's resize handle: a strip on its trailing edge that is not drawn at rest, shown while hovered, focused or
+ * dragged in the theme's ring colour. It is a separator named for its column ("Resize Unit cost") whose value is the
+ * width ("104 pixels"); Left and Right size it a step, Enter or a double click return it to its defined width, F2 or
+ * Escape go back to the heading. It is not a Tab stop: F2 on the heading's menu reaches it.
+ *
+ * @category components
+ */
+export const DataTableResizeHandle = (props: { readonly resize: ColumnResize }) => {
+  const resize = props.resize
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={resizeSentence(resize.label)}
+      aria-valuenow={resize.width}
+      aria-valuemin={resize.range[0]}
+      aria-valuemax={resize.range[1]}
+      aria-valuetext={widthSentence(resize.width)}
+      tabIndex={-1}
+      data-slot={handleSlot}
+      className="absolute inset-y-0 end-0 z-10 flex w-1.5 cursor-col-resize touch-none justify-center opacity-0 select-none after:w-0.5 after:bg-ring hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none active:opacity-100"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        resize.onStart(event.clientX, frameWidth(event.currentTarget))
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) resize.onMove(event.clientX)
+      }}
+      onPointerUp={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+        resize.onEnd()
+      }}
+      onPointerCancel={resize.onEnd}
+      onDoubleClick={resize.onReset}
+      onKeyDown={(event) =>
+        O.map(resizeKey(event.key, "Handle"), (key) => {
+          event.preventDefault()
+          event.stopPropagation()
+          if (key === "Narrow" || key === "Widen") resize.onStep(key === "Narrow" ? -1 : 1)
+          if (key === "Reset") resize.onReset()
+          if (key === "Leave") focusIn(event.currentTarget.parentElement, triggerSelector)
+        })
+      }
+      onKeyUp={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") resize.onEnd()
+      }}
+      onBlur={resize.onEnd}
+    />
+  )
+}
+
+/**
  * What {@link DataTableHead} takes.
  *
  * @category models
@@ -151,11 +242,14 @@ export interface DataTableHeadProps {
   readonly column: FrameColumn
   /** How the rows are sorted by this column, when it is the sort's first key (today's `getAriaSort`). */
   readonly sort: "ascending" | "descending" | undefined
+  /** The handle on its trailing edge that sizes the column; none for a column the view does not size. */
+  readonly resize?: ColumnResize
   readonly children: React.ReactNode
 }
 
 /**
- * One heading cell; a heading that is a sort menu fills it, as today's does.
+ * One heading cell; a heading that is a sort menu fills it, as today's does. A column that may be sized has its handle
+ * on the trailing edge, and F2 on the heading's menu reaches it.
  *
  * @category components
  */
@@ -164,8 +258,20 @@ export const DataTableHead = (props: DataTableHeadProps) => (
     aria-sort={props.sort}
     className={cn(placeClass(props.column), "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
+    {...(props.resize === undefined
+      ? {}
+      : {
+          onKeyDown: (event: React.KeyboardEvent<HTMLTableCellElement>) => {
+            if (event.target instanceof Element && event.target.matches(triggerSelector))
+              O.map(resizeKey(event.key, "Heading"), () => {
+                event.preventDefault()
+                focusIn(event.currentTarget, `[data-slot=${handleSlot}]`)
+              })
+          }
+        })}
   >
     {props.children}
+    {props.resize === undefined ? null : <DataTableResizeHandle resize={props.resize} />}
   </TableHead>
 )
 

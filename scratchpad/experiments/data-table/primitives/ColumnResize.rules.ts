@@ -1,0 +1,66 @@
+/**
+ * What a key does to a column's resize handle, pure: the arrow keys narrow or widen the column a step, Enter returns it
+ * to its defined width, and F2 or Escape leave the handle for the heading's menu; F2 on the heading's menu enters the
+ * handle. Any other key is the handle's to ignore.
+ *
+ * @packageDocumentation
+ */
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../internal/identity.ts"
+
+/**
+ * What a key does at a resize handle, or at the heading it belongs to.
+ *
+ * @category models
+ */
+export const ResizeKey = LiteralKit(["Narrow", "Widen", "Reset", "Enter", "Leave"]).pipe(
+  $I.annotate("ResizeKey", {
+    description: "What a key does at a resize handle: narrow, widen, reset, enter the handle or leave it."
+  })
+)
+
+/**
+ * Runtime type of {@link ResizeKey}.
+ *
+ * @category models
+ */
+export type ResizeKey = typeof ResizeKey.Type
+
+/**
+ * Where the key was pressed: on the resize handle, or on its heading's menu button.
+ *
+ * @category models
+ */
+export type ResizeKeyAt = "Handle" | "Heading"
+
+/**
+ * What `key` does where it was pressed; none where the handle leaves it alone (Home, End, Tab and the rest), so the
+ * page's own keys still work.
+ *
+ * PROVISIONAL (build 3's rule 2, the plan's hand-up): Enter resets, as a double click does; F2 enters the handle from
+ * its heading and F2 or Escape leave it, since one tab stop per heading leaves no other key to reach it. Assumes the
+ * keyboard grid of build B keeps F2 for this. Left narrows and Right widens in either direction of writing.
+ *
+ * @category rules
+ */
+export const resizeKey: {
+  (at: ResizeKeyAt): (key: string) => O.Option<ResizeKey>
+  (key: string, at: ResizeKeyAt): O.Option<ResizeKey>
+} = dual(2, (key: string, at: ResizeKeyAt): O.Option<ResizeKey> =>
+  at === "Heading"
+    ? key === "F2"
+      ? O.some("Enter")
+      : O.none()
+    : key === "ArrowLeft"
+      ? O.some("Narrow")
+      : key === "ArrowRight"
+        ? O.some("Widen")
+        : key === "Enter"
+          ? O.some("Reset")
+          : key === "F2" || key === "Escape"
+            ? O.some("Leave")
+            : O.none())
