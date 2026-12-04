@@ -164,6 +164,18 @@ const deletes = (word: string): boolean => word === "--delete" || holds(word, "d
 /** What a destination is, said for the refusal, when it is one CLAUDE.md keeps for Benjamin. */
 const kept = (name: string): O.Option<string> => O.map(keptRef(name), keptRefWords)
 
+/**
+ * The checked-out branch when the push guard reserves it, including an exact tag match reported by Git.
+ *
+ * @category rules
+ */
+export const guardedPushTarget: {
+  (tagExists: boolean): (name: string) => O.Option<string>
+  (name: string, tagExists: boolean): O.Option<string>
+} = dual(2, (name: string, tagExists: boolean): O.Option<string> =>
+  O.orElse(kept(name), () => (tagExists ? kept(`refs/tags/${name}`) : O.none()))
+)
+
 const isHead = (name: string) => name === "HEAD" || name === "@"
 
 /** Where one refspec sends its commits: the name after `:`, or the source itself; none for the checked-out branch. */
