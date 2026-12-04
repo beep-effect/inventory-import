@@ -8,11 +8,11 @@ description: How to check the proposed merge before publishing, read the result,
 
 Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
-Run `bun run check:changed` before a commit. Check the origin URL before choosing the push command below.
+Run `bun run check:changed` before a commit. Check the origin's push URL before choosing the command below.
 
 ### First push from a fresh HTTPS clone
 
-Run `git remote get-url origin`. For a fresh clone with a GitHub HTTPS origin, confirm that `gh auth status`
+Run `git remote get-url --push origin`. For a fresh clone with a GitHub HTTPS push URL, confirm that `gh auth status`
 shows the account with repository write access. Use the GitHub CLI as the credential helper for the first push.
 This command also recovers an HTTPS push that says `could not read Username`.
 
