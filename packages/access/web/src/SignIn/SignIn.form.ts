@@ -30,10 +30,8 @@ import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
 import type { AuthStep } from "../Access/values/AuthStep.value.ts"
 import { refreshSession } from "../Session/Session.atoms.ts"
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
-
-const $I = $AccessWebId.create("SignIn")
 
 /** What the name box says when it is empty. */
 export const nameMissing = "Give your name."
@@ -85,10 +83,28 @@ const named = (missing: string) =>
   )
 
 /**
- * An organization's name as typed: the spaces at either end taken off, and empty or spaces only refused with "Give the
- * organization a name." Sign-up's box and the page that creates a first organization read it alike.
+ * An organization name with surrounding spaces removed and blank names refused.
+ *
+ * **Details**
+ *
+ * Sign-up and the first-organization page both say "Give the organization a name." if the field is blank.
  */
-export const OrganizationNameField = named(organizationMissing)
+export const OrganizationNameField = named(organizationMissing).pipe(
+  $I.annotate("OrganizationNameField", {
+    description: "An organization name with surrounding spaces removed and blank names refused."
+  })
+)
+
+export type OrganizationNameField = typeof OrganizationNameField.Type
+
+export declare namespace OrganizationNameField {
+  /**
+   * The organization name as entered.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
 
 const EmailField = BlankText.pipe(
   S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
@@ -106,9 +122,9 @@ const NewPasswordField = S.RedactedFromValue(
 /** The sign-in form's typed text decodes to an email and a redacted password. */
 export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique symbol }>()(
   S.Struct({
-    email: EmailField.pipe($I.annoteKey("SignInForm.email", { description: "The email, as typed" })),
-    password: PasswordField.pipe($I.annoteKey("SignInForm.password", { description: "The password, as typed" }))
-  }).pipe($I.annoteSchema("SignInForm", { description: "The sign-in form's validated email and password" }))
+    email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
+    password: PasswordField.pipe(S.annotateKey({ description: "The password, as typed" }))
+  }).pipe($I.annotate("SignInForm", { description: "The sign-in form's validated email and password" }))
 ) {
   /** The Better Auth credentials for this validated form. */
   static toCredentials(fields: SignInForm): Credentials {
@@ -127,13 +143,11 @@ export declare namespace SignInForm {
 /** What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run. */
 export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique symbol }>()(
   S.Struct({
-    name: named(nameMissing).pipe($I.annoteKey("SignUpForm.name", { description: "The person's name, as typed" })),
-    email: EmailField.pipe($I.annoteKey("SignUpForm.email", { description: "The email, as typed" })),
-    password: NewPasswordField.pipe($I.annoteKey("SignUpForm.password", { description: "The new password, as typed" })),
-    organization: OrganizationNameField.pipe(
-      $I.annoteKey("SignUpForm.organization", { description: "The new organization's name, as typed" })
-    )
-  }).pipe($I.annoteSchema("SignUpForm", { description: "The sign-up form's four boxes, each read" }))
+    name: named(nameMissing).pipe(S.annotateKey({ description: "The person's name, as typed" })),
+    email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
+    password: NewPasswordField.pipe(S.annotateKey({ description: "The new password, as typed" })),
+    organization: OrganizationNameField.pipe(S.annotateKey({ description: "The new organization's name, as typed" }))
+  }).pipe($I.annotate("SignUpForm", { description: "The sign-up form's four boxes, each read" }))
 ) {
   /** The Better Auth account for this validated form. */
   static toNewAccount(fields: SignUpForm): NewAccount {
@@ -155,10 +169,12 @@ export declare namespace SignUpForm {
  * Better Auth did not sign the person in, make the account or make its organization. `reason` is the sentence the
  * person reads, the app's for the refusal's code (`authSentence`), said of the form.
  */
-export class SignInRefused extends S.TaggedError<SignInRefused, { readonly brand: unique symbol }>()(
+export class SignInRefused extends S.TaggedError<SignInRefused, { readonly brand: unique symbol }>(
+  $I.id("SignInRefused")
+)(
   "SignInRefused",
   { reason: S.String },
-  $I.annote("SignInRefused", { description: "Better Auth refused a sign-in or a sign-up, in the person's sentence." })
+  { description: "Better Auth refused a sign-in or a sign-up, in the person's sentence." }
 ) {}
 
 /** `SignInRefused` encoded. */
@@ -171,15 +187,16 @@ export declare namespace SignInRefused {
 
 const FieldSentence = S.String.check(
   S.isPattern(/\S/, {
-    identifier: "NonblankFieldSentence",
     title: "Nonblank field sentence",
     description: "Contains a non-whitespace character.",
     message: "Expected a nonblank sentence"
   })
-).pipe($I.annoteSchema("FieldSentence", { description: "A provider sentence with its original spacing." }))
+).pipe($I.annotate("FieldSentence", { description: "A provider sentence with its original spacing." }))
 
 /** Better Auth refused one box when making an account, in the app's sentence for its code. */
-export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>()(
+export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { readonly brand: unique symbol }>(
+  $I.id("SignUpFieldRefused")
+)(
   "SignUpFieldRefused",
   {
     // literal-case: Better Auth field names.
@@ -188,7 +205,7 @@ export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { read
     ),
     reason: FieldSentence.pipe(S.annotateKey({ description: "The app's sentence for the refused box" }))
   },
-  $I.annote("SignUpFieldRefused", { description: "Better Auth refused a sign-up email or password." })
+  { description: "Better Auth refused a sign-up email or password." }
 ) {}
 
 /** The encoded refusal of a sign-up field. */
@@ -208,15 +225,22 @@ export const refusedOf =
     SignInRefused.make({ reason: authSentence({ refused, step }) })
 
 /**
- * The Better Auth codes that refuse one sign-up box, read as that box: a duplicate account's two codes refuse the
- * email, and the Have I Been Pwned plugin's refuses the password.
+ * The Better Auth codes that refuse one sign-up box, read as that box.
+ *
+ * **Details**
+ *
+ * A duplicate account's two codes refuse the email. The Have I Been Pwned plugin refuses the password.
  */
 // literal-case: Better Auth error codes and field names.
 export const RefusedBox = S.Literals([
   "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
   "USER_ALREADY_EXISTS",
   "PASSWORD_COMPROMISED"
-]).transform(["email", "email", "password"])
+])
+  .transform(["email", "email", "password"])
+  .pipe(
+    $I.annotate("RefusedBox", { description: "The Better Auth codes that refuse one sign-up box, read as that box." })
+  )
 
 /** The sign-up box a refusal code names. */
 export type RefusedBox = typeof RefusedBox.Type

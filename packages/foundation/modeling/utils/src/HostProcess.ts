@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/HostProcess.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/HostProcess.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Host process runtime references.
  *
@@ -14,12 +14,11 @@
  * @packageDocumentation
  */
 
-import { $RepoUtilsId } from "@beep/identity";
+import { $I } from "./internal/identity.ts";
 import * as Context from "effect/Context";
 import { constant } from "effect/Function";
 import * as O from "effect/Option";
 
-const $I = $RepoUtilsId.create("HostProcess");
 
 /**
  * Host process handle read through `globalThis` (never a bare `process`
@@ -96,7 +95,7 @@ export const currentHostArchitecture: string = O.getOrElse(hostArchitecture, con
  * @category services
  * @since 0.0.0
  */
-export const HostProcessPlatform = Context.Reference<string>($I`HostProcessPlatform`, {
+export const HostProcessPlatform = Context.Reference<string>($I.id("HostProcessPlatform"), {
   defaultValue: () => currentHostPlatform,
 });
 
@@ -120,6 +119,6 @@ export const HostProcessPlatform = Context.Reference<string>($I`HostProcessPlatf
  * @category services
  * @since 0.0.0
  */
-export const HostProcessArchitecture = Context.Reference<string>($I`HostProcessArchitecture`, {
+export const HostProcessArchitecture = Context.Reference<string>($I.id("HostProcessArchitecture"), {
   defaultValue: () => currentHostArchitecture,
 });

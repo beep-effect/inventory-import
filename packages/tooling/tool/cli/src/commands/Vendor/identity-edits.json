@@ -1,0 +1,468 @@
+[
+  {
+    "pkg": "@beep/utils",
+    "file": "src/FileSystem.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $UtilsId } from \"@beep/identity/packages\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $UtilsId.create(\"FileSystem\");\n",
+        "to": ""
+      },
+      {
+        "from": ">($I`NodeFileSystemUnavailableError`)(\n",
+        "to": ">($I.id(\"NodeFileSystemUnavailableError\"))(\n"
+      },
+      {
+        "from": "  $I.annoteError<NodeFileSystemUnavailableError>(\"NodeFileSystemUnavailableError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"The cause a sync file system helper fails with when node:fs is unavailable.\",\n  })\n",
+        "to": "    description: \"The cause a sync file system helper fails with when node:fs is unavailable.\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"AppendFileSyncOptions\", {\n",
+        "to": "    $I.annotate(\"AppendFileSyncOptions\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"RmSyncOptions\", {\n",
+        "to": "    $I.annotate(\"RmSyncOptions\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ReaddirSyncOptions\", {\n",
+        "to": "    $I.annotate(\"ReaddirSyncOptions\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/utils",
+    "file": "src/HostProcess.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $RepoUtilsId } from \"@beep/identity\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $RepoUtilsId.create(\"HostProcess\");\n",
+        "to": ""
+      },
+      {
+        "from": "export const HostProcessPlatform = Context.Reference<string>($I`HostProcessPlatform`, {\n",
+        "to": "export const HostProcessPlatform = Context.Reference<string>($I.id(\"HostProcessPlatform\"), {\n"
+      },
+      {
+        "from": "export const HostProcessArchitecture = Context.Reference<string>($I`HostProcessArchitecture`, {\n",
+        "to": "export const HostProcessArchitecture = Context.Reference<string>($I.id(\"HostProcessArchitecture\"), {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/utils",
+    "file": "src/NodeUrl.ts",
+    "reason": "Use the package composer and raise builder errors through the utilities package.",
+    "edits": [
+      {
+        "from": "import { defect } from \"@beep/identity/Defect\";\nimport { $UtilsId } from \"@beep/identity/packages\";\n",
+        "to": "import { defect } from \"@beep/utils/Defect\";\nimport { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $UtilsId.create(\"NodeUrl\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I`NodeUrlUnavailableError`\n",
+        "to": "  $I.id(\"NodeUrlUnavailableError\")\n"
+      },
+      {
+        "from": "  $I.annoteError<NodeUrlUnavailableError>(\"NodeUrlUnavailableError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"A URL conversion helper was called in a runtime without node:url.\",\n  })\n",
+        "to": "    description: \"A URL conversion helper was called in a runtime without node:url.\",\n  }\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/utils",
+    "file": "src/Number.ts",
+    "reason": "The builder defect helper lives in the utilities package.",
+    "edits": [
+      {
+        "from": "import { defect } from \"@beep/identity/Defect\";\n",
+        "to": "import { defect } from \"@beep/utils/Defect\";\n"
+      },
+      {
+        "from": " * Any other value fails, through `defect` of `@beep/identity/Defect`, with the\n",
+        "to": " * Any other value fails, through `defect` of `@beep/utils/Defect`, with the\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/utils",
+    "file": "src/Path.ts",
+    "reason": "Use the package composer and raise builder errors through the utilities package.",
+    "edits": [
+      {
+        "from": "import { defect } from \"@beep/identity/Defect\";\nimport { $UtilsId } from \"@beep/identity/packages\";\n",
+        "to": "import { defect } from \"@beep/utils/Defect\";\nimport { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $UtilsId.create(\"Path\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I`NodePathUnavailableError`\n",
+        "to": "  $I.id(\"NodePathUnavailableError\")\n"
+      },
+      {
+        "from": "  $I.annoteError<NodePathUnavailableError>(\"NodePathUnavailableError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "  })\n",
+        "to": "  }\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/utils",
+    "file": "src/Random.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $RepoUtilsId } from \"@beep/identity\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $RepoUtilsId.create(\"Random\");\n",
+        "to": ""
+      },
+      {
+        "from": "export class RandomValues extends Context.Service<RandomValues>()($I`RandomValues`, {\n",
+        "to": "export class RandomValues extends Context.Service<RandomValues>()($I.id(\"RandomValues\"), {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/utils",
+    "file": "src/Struct.ts",
+    "reason": "Use the package composer and raise builder errors through the utilities package.",
+    "edits": [
+      {
+        "from": "import { defect } from \"@beep/identity/Defect\";\nimport { $UtilsId } from \"@beep/identity/packages\";\n",
+        "to": "import { defect } from \"@beep/utils/Defect\";\nimport { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $UtilsId.create(\"Struct\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I`EmptyStructError`\n",
+        "to": "  $I.id(\"EmptyStructError\")\n"
+      },
+      {
+        "from": "  $I.annoteError<EmptyStructError>(\"EmptyStructError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "  })\n",
+        "to": "  }\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/utils",
+    "file": "src/internal/StructPath.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $UtilsId } from \"@beep/identity/packages\";\n",
+        "to": "import { $I } from \"./identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $UtilsId.create(\"StructPath\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"PathInput\", {\n",
+        "to": "  $I.annotate(\"PathInput\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/LiteralKit/LiteralKit.errors.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"LiteralKit/LiteralKit.errors\");\n",
+        "to": ""
+      },
+      {
+        "from": ">($I.make(\"LiteralKitTaggedUnionLiteralError\"))(\n",
+        "to": ">($I.id(\"LiteralKitTaggedUnionLiteralError\"))(\n"
+      },
+      {
+        "from": "  $I.annoteError<LiteralKitTaggedUnionLiteralError>(\"LiteralKitTaggedUnionLiteralError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"LiteralKit.toTaggedUnion only supports literals that can be used as object property keys.\",\n  })\n",
+        "to": "    description: \"LiteralKit.toTaggedUnion only supports literals that can be used as object property keys.\",\n  }\n"
+      },
+      {
+        "from": ">($I.make(\"LiteralKitKeyCollisionError\"))(\n",
+        "to": ">($I.id(\"LiteralKitKeyCollisionError\"))(\n"
+      },
+      {
+        "from": "  $I.annoteError<LiteralKitKeyCollisionError>(\"LiteralKitKeyCollisionError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"Two distinct LiteralKit literals derived the same helper key.\",\n  })\n",
+        "to": "    description: \"Two distinct LiteralKit literals derived the same helper key.\",\n  }\n"
+      },
+      {
+        "from": ">($I.make(\"LiteralKitUnhandledCaseError\"))(\n",
+        "to": ">($I.id(\"LiteralKitUnhandledCaseError\"))(\n"
+      },
+      {
+        "from": "  $I.annoteError<LiteralKitUnhandledCaseError>(\"LiteralKitUnhandledCaseError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"A LiteralKit match received a value that no case handles.\",\n  })\n",
+        "to": "    description: \"A LiteralKit match received a value that no case handles.\",\n  }\n"
+      },
+      {
+        "from": ">($I.make(\"LiteralKitEmptySubsetError\"))(\n",
+        "to": ">($I.id(\"LiteralKitEmptySubsetError\"))(\n"
+      },
+      {
+        "from": "  $I.annoteError<LiteralKitEmptySubsetError>(\"LiteralKitEmptySubsetError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"LiteralKit.pick or LiteralKit.omit would leave the kit with no members.\",\n  })\n",
+        "to": "    description: \"LiteralKit.pick or LiteralKit.omit would leave the kit with no members.\",\n  }\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/LiteralKit/LiteralKit.schema.ts",
+    "reason": "The builder defect helper lives in the utilities package.",
+    "edits": [
+      {
+        "from": "import { defect } from \"@beep/identity/Defect\";\n",
+        "to": "import { defect } from \"@beep/utils/Defect\";\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/LiteralKit/internal/builders.ts",
+    "reason": "The builder defect helper lives in the utilities package.",
+    "edits": [
+      {
+        "from": "import { defect } from \"@beep/identity/Defect\";\n",
+        "to": "import { defect } from \"@beep/utils/Defect\";\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/LocalDate/LocalDate.calendarDay.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"LocalDate\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annote(\"CalendarDayCheck\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "    })\n",
+        "to": "    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"CalendarDay\", {\n",
+        "to": "  $I.annotate(\"CalendarDay\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/LocalDate/LocalDate.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"LocalDate\");\n",
+        "to": ""
+      },
+      {
+        "from": "export class LocalDate extends S.Class<LocalDate, { readonly brand: unique symbol }>($I`LocalDate`)(\n",
+        "to": "export class LocalDate extends S.Class<LocalDate, { readonly brand: unique symbol }>($I.id(\"LocalDate\"))(\n"
+      },
+      {
+        "from": "      $I.annote(\"LocalDateOnTheCalendarCheck\", {\n",
+        "to": "      {\n"
+      },
+      {
+        "from": "      })\n",
+        "to": "      }\n"
+      },
+      {
+        "from": "  $I.annote(\"LocalDate\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "      \"Stores year (1-9999), month (1-12), and a day that exists in that month as numbers.\\nEncoded as ISO 8601 date string (YYYY-MM-DD).\",\n  })\n",
+        "to": "      \"Stores year (1-9999), month (1-12), and a day that exists in that month as numbers.\\nEncoded as ISO 8601 date string (YYYY-MM-DD).\",\n  }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"LocalDateFromString\", {\n",
+        "to": "  $I.annotate(\"LocalDateFromString\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/SchemaUtils/defectDiagnostics.ts",
+    "reason": "Use the package composer and raise builder errors through the utilities package.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"SchemaUtils/defectDiagnostics\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"DefectDiagnostics\", {\n",
+        "to": "    $I.annotate(\"DefectDiagnostics\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/SchemaUtils/internal/staticDescriptors.ts",
+    "reason": "Use the package composer and raise builder errors through the utilities package.",
+    "edits": [
+      {
+        "from": "import { defect } from \"@beep/identity/Defect\";\n",
+        "to": "import { defect } from \"@beep/utils/Defect\";\n"
+      },
+      {
+        "from": "import { $SchemaId } from \"../../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"SchemaUtils/internal/staticDescriptors\");\n",
+        "to": ""
+      },
+      {
+        "from": ">($I`StaticDescriptorRedefinitionError`)(\n",
+        "to": ">($I.id(\"StaticDescriptorRedefinitionError\"))(\n"
+      },
+      {
+        "from": "  $I.annoteError<StaticDescriptorRedefinitionError>(\"StaticDescriptorRedefinitionError\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    description: \"Raised when schema statics would redefine a protected property with a different value.\",\n  })\n",
+        "to": "    description: \"Raised when schema statics would redefine a protected property with a different value.\",\n  }\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/SchemaUtils/withKeyDefaults.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"SchemaUtils/withKeyDefaults\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"BoolKeyDefaultFalse\", {\n",
+        "to": "  $I.annotate(\"BoolKeyDefaultFalse\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"BoolKeyDefaultTrue\", {\n",
+        "to": "  $I.annotate(\"BoolKeyDefaultTrue\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ArrayKeyDefaultEmpty\", {\n",
+        "to": "    $I.annotate(\"ArrayKeyDefaultEmpty\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/SchemaUtils/withStatics.ts",
+    "reason": "Show a package-local composer in the companion-statics example.",
+    "edits": [
+      {
+        "from": " * import { $SchemaId } from \"@beep/identity/packages\"\n",
+        "to": " * import * as Identity from \"@beep/identity/Identity\"\n"
+      },
+      {
+        "from": " * const $I = $SchemaId.create(\"Docs\")\n",
+        "to": " * const $I = Identity.make(\"@example/docs\")\n"
+      },
+      {
+        "from": " *   $I.annoteSchema(\"MySchema\", {\n",
+        "to": " *   $I.annotate(\"MySchema\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/internal/email.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./SchemaId.ts\";\n",
+        "to": "import { $I } from \"./identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Email\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"EmailString\", {\n",
+        "to": "  $I.annotate(\"EmailString\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Email\", { description: \"RFC 5322 compliant email address\" })\n",
+        "to": "  $I.annotate(\"Email\", { description: \"RFC 5322 compliant email address\" })\n"
+      }
+    ]
+  }
+]

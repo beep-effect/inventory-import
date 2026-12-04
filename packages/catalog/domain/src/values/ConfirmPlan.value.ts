@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
+import { $I } from "../internal/identity.ts"
 import { PlannedRow } from "./PlannedRow.value.ts"
 
 /**
@@ -23,7 +24,7 @@ export class ConfirmPlan extends S.Opaque<ConfirmPlan, { readonly brand: unique 
   S.Struct({
     draft: ImportId,
     rows: S.Array(PlannedRow)
-  }).annotate({ identifier: "ConfirmPlan", description: "What one confirm will do with each item of a file" })
+  }).pipe($I.annotate("ConfirmPlan", { description: "What one confirm will do with each item of a file" }))
 ) {}
 export declare namespace ConfirmPlan {
   /**

@@ -7,17 +7,17 @@
 
 import * as S from "effect/Schema"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("Session")
+import { $I } from "../../internal/identity.ts"
 
 /** Better Auth refused a sign-in as another account or a sign-out; `reason` is the sentence the person reads. */
-export class SessionRefused extends S.TaggedError<SessionRefused, { readonly brand: unique symbol }>()(
+export class SessionRefused extends S.TaggedError<SessionRefused, { readonly brand: unique symbol }>(
+  $I.id("SessionRefused")
+)(
   "SessionRefused",
   { reason: S.String.pipe(S.annotateKey({ description: "The app's sentence for the refusal" })) },
-  $I.annote("SessionRefused", {
+  {
     description: "Better Auth refused a sign-in as another account or a sign-out, in the person's sentence."
-  })
+  }
 ) {}
 
 /** `SessionRefused` encoded. */

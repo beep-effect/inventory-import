@@ -34,6 +34,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
 import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { $I } from "../internal/identity.ts"
 import { Models } from "./Models.service.ts"
 import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 
@@ -83,7 +84,11 @@ class Addressed extends S.Opaque<Addressed, { readonly brand: unique symbol }>()
       S.annotateKey({ description: "The member a live read's address names" }),
       S.OptionFromOptional
     )
-  }).annotate({ description: "What a request's address names: the model, and for a live read the member" })
+  }).pipe(
+    $I.annotate("Addressed", {
+      description: "What a request's address names: the model, and for a live read the member"
+    })
+  )
 ) {}
 
 /** The encoded form of `Addressed`: the route's path parameters. */

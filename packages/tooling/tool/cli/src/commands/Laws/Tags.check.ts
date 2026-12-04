@@ -44,20 +44,17 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLines } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { HowKind, TagsRead, readTags } from "./internal/tagsCode.ts"
 import { vendoredPathspecs } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Tags.rules")
 
 /**
  * Our own code and every test; the vendored components and the agents' skills left out, and the scratchpad, which
@@ -114,7 +111,7 @@ export const TagsFinding = S.TaggedUnion({
     why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
   }
 }).pipe(
-  $I.annoteSchema("TagsFinding", {
+  $I.annotate("TagsFinding", {
     description: "No `_tag` is told apart or built by hand, or a refusal and each place one is"
   })
 )

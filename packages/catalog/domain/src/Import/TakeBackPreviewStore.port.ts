@@ -15,6 +15,7 @@ import type * as Effect from "effect/Effect"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 
 /**
@@ -93,5 +94,5 @@ export interface TakeBackPreviewStoreShape {
  * @category services
  */
 export class TakeBackPreviewStore extends Context.Service<TakeBackPreviewStore, TakeBackPreviewStoreShape>()(
-  "@inventory/catalog-domain/Import/TakeBackPreviewStore.port/TakeBackPreviewStore"
+  $I.id("TakeBackPreviewStore")
 ) {}

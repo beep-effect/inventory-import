@@ -15,6 +15,7 @@ import * as Domain from "@alchemy.run/domain"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { ConfirmKey } from "../../Item/ItemText.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotPermitted, requireOwnedImport } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
@@ -30,9 +31,11 @@ import { containsPlanBoundary, isUnrecordedPlanHistory, planToken } from "../val
  *
  * @category models
  */
-export const Outcome = S.TaggedUnion({ KeepAccepted: {}, FencedUnused: {} }).annotate({
-  description: "Keep a plan with an accepted reference, or remove the unused plan fenced by the import"
-})
+export const Outcome = S.TaggedUnion({ KeepAccepted: {}, FencedUnused: {} }).pipe(
+  $I.annotate("ConfirmPlanExpiryOutcome", {
+    description: "Keep a plan with an accepted reference, or remove the unused plan fenced by the import"
+  })
+)
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
   /**
@@ -61,7 +64,9 @@ export class Command extends Domain.Command(
     rejects: [ImportNotFound, NotPermitted],
     reply: { outcome: Outcome }
   },
-  { description: "Authorize deletion only if this import never accepted the plan" }
+  $I.named("AuthorizeConfirmPlanExpiry", {
+    description: "Authorize deletion only if this import never accepted the plan"
+  })
 ) {}
 
 export declare namespace Command {

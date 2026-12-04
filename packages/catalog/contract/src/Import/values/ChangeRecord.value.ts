@@ -13,6 +13,7 @@ import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
 import { Instant } from "@inventory/kernel/Text"
 
 import { maxPart } from "../../Staging/Staged.read.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportId } from "../../values/ImportId.id.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { Change, ChangeHowWords } from "./Change.value.ts"
@@ -45,7 +46,7 @@ export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: uniqu
       description:
         "True when the import was taken back and the item this value went into was removed with it, or, for a stored item it replaced, put back as it was"
     })
-  }).annotate({ identifier: "ChangeRecord", description: "One value an import wrote that differs from its file" })
+  }).pipe($I.annotate("ChangeRecord", { description: "One value an import wrote that differs from its file" }))
 ) {}
 /** `ChangeRecord` on the wire. */
 export declare namespace ChangeRecord {

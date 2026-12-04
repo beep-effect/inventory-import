@@ -12,6 +12,7 @@ import type { RowDecision as DecisionValue } from "@inventory/catalog-contract/I
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
+import { $I } from "../../internal/identity.ts"
 import { LinePick } from "./LinePick.value.ts"
 import { ReturnedRows } from "./ReturnedRows.value.ts"
 import { TakenBackAt } from "./TakenBackAt.value.ts"
@@ -101,7 +102,7 @@ export const Message = S.TaggedUnion({
   ConfirmStale: { id: S.Int, accepts: S.Array(StaleAccept) },
   /** The result screen has shown the rows that were left over. */
   LeftOverNamed: {}
-}).annotate({ description: "An event received by the review draft" })
+}).pipe($I.annotate("Message", { description: "An event received by the review draft" }))
 export type Message = typeof Message.Type
 export declare namespace Message {
   /**

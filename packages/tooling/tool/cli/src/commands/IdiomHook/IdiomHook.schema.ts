@@ -16,10 +16,9 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/IdiomHook/IdiomHook.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The fields the hook reads from an Edit payload.
@@ -35,7 +34,7 @@ export class IdiomEditHookInput extends S.Opaque<IdiomEditHookInput, { readonly 
       new_string: S.String.pipe(S.annotateKey({ description: "The replacement text" }))
     }).pipe(S.annotateKey({ description: "The arguments passed to the editing tool" }))
   }).pipe(
-    $I.annoteSchema("IdiomEditHookInput", {
+    $I.annotate("IdiomEditHookInput", {
       description: "A PostToolUse payload for a Claude Code Edit call: the session, the edited file and the new string."
     })
   )
@@ -68,7 +67,7 @@ export class IdiomWriteHookInput extends S.Opaque<IdiomWriteHookInput, { readonl
       content: S.String.pipe(S.annotateKey({ description: "The new file content" }))
     }).pipe(S.annotateKey({ description: "The arguments passed to the editing tool" }))
   }).pipe(
-    $I.annoteSchema("IdiomWriteHookInput", {
+    $I.annotate("IdiomWriteHookInput", {
       description: "A PostToolUse payload for a Claude Code Write call: the session, the written file and its content."
     })
   )
@@ -101,7 +100,7 @@ export const IdiomHookInput = HookToolName.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("tool_name"),
-  $I.annoteSchema("IdiomHookInput", {
+  $I.annotate("IdiomHookInput", {
     description: "The Claude Code PostToolUse payloads the idiom hook reads, keyed by tool_name: Edit or Write."
   })
 )
@@ -124,7 +123,7 @@ export class IdiomHookOutput extends S.Opaque<IdiomHookOutput, { readonly brand:
       additionalContext: S.String.pipe(S.annotateKey({ description: "The advisory message shown to Claude Code" }))
     }).pipe(S.annotateKey({ description: "The output passed to Claude Code" }))
   }).pipe(
-    $I.annoteSchema("IdiomHookOutput", {
+    $I.annotate("IdiomHookOutput", {
       description: "The PostToolUse hook output that injects the advisory message into the model's context."
     })
   )
@@ -157,7 +156,7 @@ export class IdiomScanSource extends S.Opaque<IdiomScanSource, { readonly brand:
       S.annotateKey({ description: "The new string of an Edit; none for a Write, so the whole file is scanned" })
     )
   }).pipe(
-    $I.annoteSchema("IdiomScanSource", {
+    $I.annotate("IdiomScanSource", {
       description:
         "What every idiom scanner reads: the edited file's path and full text, and for an Edit the new string it wrote; a Write leaves `written` empty, so the whole file is scanned."
     })
@@ -184,7 +183,7 @@ export declare namespace IdiomScanSource {
  * @category schemas
  */
 export const IdiomHintKey = S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One part of the key" }))).pipe(
-  $I.annoteSchema("IdiomHintKey", {
+  $I.annotate("IdiomHintKey", {
     description: "The (session, file, ...key parts) array a shown hint is remembered by, before it is digested."
   })
 )
@@ -209,7 +208,7 @@ export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description:
       encode: identity
     })
   ),
-  $I.annoteSchema("IdiomSeenHints", {
+  $I.annotate("IdiomSeenHints", {
     description: "Entries of the hint state file, oldest first; only SHA-256 digest entries are kept."
   })
 )
@@ -229,7 +228,7 @@ export const StatePath = S.String.pipe(
     decode: SchemaGetter.transform((value: string) => O.liftPredicate(value, Str.isNonEmpty)),
     encode: SchemaGetter.forbidden(() => "the state file's path is read from the environment, never written to it")
   }),
-  $I.annoteSchema("StatePath", { description: "The state file's path from the environment; none when it is empty" })
+  $I.annotate("StatePath", { description: "The state file's path from the environment; none when it is empty" })
 )
 
 /** The decoded value of `StatePath`. */

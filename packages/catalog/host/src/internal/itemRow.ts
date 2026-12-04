@@ -14,6 +14,7 @@ import { Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/St
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
+import { $I } from "./identity.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 
 const fields = {
@@ -28,16 +29,18 @@ class StoredColumns extends S.Opaque<StoredColumns, { readonly brand: unique sym
   S.Struct({
     ...fields,
     ...stockingColumns
-  }).annotate({ description: "An item as stored by SQLite" })
+  }).pipe($I.annotate("StoredColumns", { description: "An item as stored by SQLite" }))
 ) {}
 
 /** The stored fields selected by both item readers. */
 export const itemReadFields = StoredColumns.fields
 
 class StockedRow extends S.Opaque<StockedRow, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Struct.map(fields, S.toType), stocking: Stocking }).annotate({
-    description: "An item drawn from one of the allowed stocking states"
-  })
+  S.Struct({ ...Struct.map(fields, S.toType), stocking: Stocking }).pipe(
+    $I.annotate("StockedRow", {
+      description: "An item drawn from one of the allowed stocking states"
+    })
+  )
 ) {}
 
 type RowValues = Omit<StoredColumns, "brand">
@@ -60,7 +63,10 @@ const GeneratedRow = S.declare<RowValues>(S.is(StoredColumns), {
  * independently. Generation projects a valid Stocking case to the two columns the table checks together.
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
-  StoredColumns.pipe(S.decodeTo(GeneratedRow)).annotate({ description: "An item row as SQLite stores it" })
+  StoredColumns.pipe(
+    S.decodeTo(GeneratedRow),
+    $I.annotate("ItemRow", { description: "An item row as SQLite stores it" })
+  )
 ) {}
 
 export declare namespace ItemRow {
@@ -92,7 +98,7 @@ export const StoredItemFromRow = ItemRow.pipe(
     decode: SchemaGetter.transform(storedItem),
     encode: SchemaGetter.forbidden(() => "An item is written by its insert or edit, never back into a read row")
   }),
-  S.annotate({ identifier: "StoredItemFromRow", description: "An item row read as the item it holds" })
+  $I.annotate("StoredItemFromRow", { description: "An item row read as the item it holds" })
 )
 
 /** The decoded value of `StoredItemFromRow`. */

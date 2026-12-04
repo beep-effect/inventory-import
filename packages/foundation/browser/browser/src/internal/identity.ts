@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
-import * as Identity from "@beep/identity-next/Identity"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/browser`. */
+/**
+ * Identity composer for `@beep/browser`.
+ *
+ * @category constants
+ */
 export const $I = Identity.make("@beep/browser")

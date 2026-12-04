@@ -19,9 +19,9 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
@@ -80,8 +80,6 @@ export interface ImportAt {
   readonly typeOnly: boolean
 }
 
-const $I = $RepoCliId.create("commands/Laws/internal/ontologyTermsCode")
-
 class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Read", {
     uses: S.Array(
@@ -103,19 +101,19 @@ class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
     ),
     handKeys: S.Array(S.Struct({ line: S.Int, key: S.String })),
     imports: S.Array(S.Struct({ line: S.Int, specifier: S.String, typeOnly: S.Boolean }))
-  }).pipe($I.annoteSchema("Read", { description: "Evidence from the ontology marks and imports in a parsed file" }))
+  }).pipe($I.annotate("Read", { description: "Evidence from the ontology marks and imports in a parsed file" }))
 ) {}
 
 class Stopped extends S.Opaque<Stopped, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Stopped", {
     line: S.Int,
     unread: Unread
-  }).pipe($I.annoteSchema("Stopped", { description: "Where and why the ontology scanner stopped" }))
+  }).pipe($I.annotate("Stopped", { description: "Where and why the ontology scanner stopped" }))
 ) {}
 
 const OntologyTermsRead = S.Union([Read, Stopped]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annoteSchema("OntologyTermsRead", { description: "The result of reading a file for the ontology terms law" })
+  $I.annotate("OntologyTermsRead", { description: "The result of reading a file for the ontology terms law" })
 )
 type OntologyTermsRead = typeof OntologyTermsRead.Type
 
@@ -354,7 +352,7 @@ const handKeysOf: {
     )
 )
 
-/** Whether a call takes annotations by its name: `x.annotate(…)`, `S.annotateKey(…)`, `$I.annoteSchema(…)`. */
+/** Whether a call takes annotations by its name: `x.annotate(…)`, `S.annotateKey(…)`, `$I.annotate(…)`. */
 const takesAnnotations = (callee: Node): AnnotationMode => {
   const name =
     callee.type === syntaxNodeTypes.Identifier
@@ -369,7 +367,9 @@ const takesAnnotations = (callee: Node): AnnotationMode => {
       nodeAt(callee, "object"),
       (object) => object.type === syntaxNodeTypes.Identifier && O.contains(textAt(object, "name"), "$I")
     )
-  return named || O.exists(name, Str.startsWith("annot")) ? AnnotationMode.Enum.AnnotateCall : AnnotationMode.Enum.None
+  return named || O.exists(name, (method) => /^annotate(?:Key|Encoded)?$/.test(method))
+    ? AnnotationMode.Enum.AnnotateCall
+    : AnnotationMode.Enum.None
 }
 
 /** The names one statement at the top of the module declares, each with the node that is its text. */

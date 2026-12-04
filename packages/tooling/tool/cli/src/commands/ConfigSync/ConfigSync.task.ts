@@ -46,8 +46,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -81,18 +79,19 @@ import {
   lawsOf,
   rootTaskOf
 } from "../../Turbo.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
-
-const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
 
 /**
  * The parts of a `package.json` the derived configuration follows from.
  *
  * @category schemas
  */
-export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>($I`PackageManifest`)(
+export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
+  $I.id("ConfigSyncPackageManifest")
+)(
   {
     name: S.String.pipe(S.annotateKey({ description: "The package's name" }), S.OptionFromOptionalKey),
     workspaces: S.String.pipe(
@@ -105,7 +104,7 @@ export class PackageManifest extends S.Class<PackageManifest, { readonly brand: 
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
   },
-  $I.annote("PackageManifest", { description: "A package.json's name, workspace patterns and scripts" })
+  { description: "A package.json's name, workspace patterns and scripts" }
 ) {}
 /** `PackageManifest` on the wire. */
 export declare namespace PackageManifest {
@@ -121,7 +120,7 @@ export declare namespace PackageManifest {
  *
  * @category schemas
  */
-export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique symbol }>($I`TsconfigFile`)(
+export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique symbol }>($I.id("TsconfigFile"))(
   {
     files: S.String.pipe(
       S.Array,
@@ -134,7 +133,7 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
       S.OptionFromOptionalKey
     )
   },
-  $I.annote("TsconfigFile", { description: "A tsconfig's file list and project references" })
+  { description: "A tsconfig's file list and project references" }
 ) {
   /** Whether the tsconfig is a solution file: it references projects and names no file of its own. */
   static readonly isSolution = (config: TsconfigFile): boolean =>
@@ -153,11 +152,11 @@ export declare namespace TsconfigFile {
  *
  * @category schemas
  */
-export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbol }>($I`TurboFile`)(
+export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbol }>($I.id("TurboFile"))(
   {
     tasks: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The tasks, a root task as //#name" }))
   },
-  $I.annote("TurboFile", { description: "The task names turbo.json defines" })
+  { description: "The task names turbo.json defines" }
 ) {}
 /** `TurboFile` on the wire. */
 export declare namespace TurboFile {
@@ -173,7 +172,7 @@ export declare namespace TurboFile {
  *
  * @category schemas
  */
-export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique symbol }>($I`SemverGroup`)(
+export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique symbol }>($I.id("SemverGroup"))(
   {
     dependencies: S.String.pipe(
       S.Array,
@@ -189,7 +188,7 @@ export class SemverGroup extends S.Class<SemverGroup, { readonly brand: unique s
       S.withDecodingDefaultKey(Effect.succeed(false))
     )
   },
-  $I.annote("SemverGroup", { description: "An entry of syncpack's semverGroups: what it names and the range it holds" })
+  { description: "An entry of syncpack's semverGroups: what it names and the range it holds" }
 ) {}
 /** `SemverGroup` on the wire. */
 export declare namespace SemverGroup {
@@ -205,7 +204,7 @@ export declare namespace SemverGroup {
  *
  * @category schemas
  */
-export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I`SyncpackFile`)(
+export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("SyncpackFile"))(
   {
     semverGroups: SemverGroup.pipe(
       S.Array,
@@ -213,7 +212,7 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
       S.withDecodingDefaultKey(Effect.succeed([]))
     )
   },
-  $I.annote("SyncpackFile", { description: "The semverGroups of .syncpackrc.json" })
+  { description: "The semverGroups of .syncpackrc.json" }
 ) {}
 /** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
@@ -228,13 +227,13 @@ export declare namespace SyncpackFile {
  *
  * @category schemas
  */
-export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique symbol }>($I`HeldTogether`)(
+export class HeldTogether extends S.Class<HeldTogether, { readonly brand: unique symbol }>($I.id("HeldTogether"))(
   {
     lead: S.String.pipe(S.annotateKey({ description: "The dependency whose version the other is written at" })),
     follows: S.String.pipe(S.annotateKey({ description: "The dependency written at the lead's version" })),
     why: S.String.pipe(S.annotateKey({ description: "Why the two move together, as the refusal says it" }))
   },
-  $I.annote("HeldTogether", { description: "Two catalog dependencies written at one version, and why" })
+  { description: "Two catalog dependencies written at one version, and why" }
 ) {}
 /** `HeldTogether` on the wire. */
 export declare namespace HeldTogether {
@@ -273,11 +272,11 @@ export const heldTogether: ReadonlyArray<HeldTogether> = [
 /** A version written exactly: `1.0.0-rc.6`, `4.2.0`, with no operator, wildcard or second bound. */
 const ExactVersion = S.String.check(
   S.isPattern(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, { expected: "an exact version" })
-).pipe($I.annoteSchema("ExactVersion", { description: "A version written exactly, with no range" }))
+).pipe($I.annotate("ExactVersion", { description: "A version written exactly, with no range" }))
 
 /** A specifier that names no registry version: `catalog:`, `workspace:*`, `file:…`, an address. */
 const ProtocolSpecifier = S.String.check(S.isPattern(/^[a-z][a-z+.-]*:/, { expected: "a protocol specifier" })).pipe(
-  $I.annoteSchema("ProtocolSpecifier", { description: "A specifier with a protocol, which is no registry range" })
+  $I.annotate("ProtocolSpecifier", { description: "A specifier with a protocol, which is no registry range" })
 )
 
 type SyncSpan = { readonly start: number; readonly end: number }

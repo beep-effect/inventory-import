@@ -12,6 +12,7 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { Problems, noProblems } from "@inventory/form/values/Problems.value"
 
+import { $I } from "../internal/identity.ts"
 import { EditedItem, ItemBoxes } from "./ItemEdit.form.ts"
 import { ItemSave } from "./values/ItemSave.value.ts"
 
@@ -29,7 +30,9 @@ export const State = S.TaggedUnion({
     problems: S.Opaque<Problems>()(Problems.annotateKey({ description: "The refusal that the editor opens with" })),
     notice: S.Option(S.String).annotateKey({ description: "Why another person changed the item before this save" })
   }
-}).annotate({ description: "An item editor is closed, or open with its required item and typed form" })
+}).pipe(
+  $I.annotate("EditorState", { description: "An item editor is closed, or open with its required item and typed form" })
+)
 export type State = typeof State.Type
 export declare namespace State {
   /**
@@ -108,7 +111,7 @@ export const Message = S.TaggedUnion({
     typed: S.toEncoded(ItemBoxes).annotateKey({ description: "The exact inputs submitted by the person" })
   },
   Closed: {}
-}).annotate({ description: "Actions taken on the editor for one item" })
+}).pipe($I.annotate("ItemEditorMessage", { description: "Actions taken on the editor for one item" }))
 export type Message = typeof Message.Type
 export declare namespace Message {
   /**
@@ -133,7 +136,7 @@ export const Intent = S.TaggedUnion({
   Send: {
     save: S.Opaque<ItemSave>()(ItemSave.annotateKey({ description: "The revision, edit and form snapshots to submit" }))
   }
-}).annotate({ description: "Work to perform after applying an editor action" })
+}).pipe($I.annotate("ItemEditorIntent", { description: "Work to perform after applying an editor action" }))
 export type Intent = typeof Intent.Type
 export declare namespace Intent {
   /**

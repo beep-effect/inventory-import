@@ -9,6 +9,7 @@
 
 import * as Context from "effect/Context"
 
+import { $I } from "../internal/identity.ts"
 import type { ItemsOfRow as ItemsOfRowShape } from "./Review.rules.ts"
 import { itemsOfRow } from "./Review.rules.ts"
 
@@ -18,6 +19,6 @@ import { itemsOfRow } from "./Review.rules.ts"
  *
  * @category services
  */
-export const ItemsOfRow = Context.Reference<ItemsOfRowShape>("@inventory/catalog-domain/Review/ItemsOfRow", {
+export const ItemsOfRow = Context.Reference<ItemsOfRowShape>($I.id("ItemsOfRow"), {
   defaultValue: () => itemsOfRow
 })

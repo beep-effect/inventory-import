@@ -13,6 +13,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
@@ -41,7 +42,7 @@ import { Digest } from "../values/Digest.value.ts"
 export class PlanBehind extends Domain.Rejection(
   "PlanBehind",
   { last: Change },
-  { description: "The confirm's plan was built before the import's last change" }
+  $I.named("PlanBehind", { description: "The confirm's plan was built before the import's last change" })
 ) {}
 
 /**
@@ -56,7 +57,7 @@ export class PlanBehind extends Domain.Rejection(
 export class NotWhatWasShown extends Domain.Rejection(
   "NotWhatWasShown",
   {},
-  { description: "The confirm would do something else than its button said" }
+  $I.named("NotWhatWasShown", { description: "The confirm would do something else than its button said" })
 ) {}
 
 /**
@@ -71,7 +72,7 @@ export class NotWhatWasShown extends Domain.Rejection(
 export class CountsDoNotAddUp extends Domain.Rejection(
   "CountsDoNotAddUp",
   {},
-  { description: "The confirm's outcomes do not add up to the rows in the file" }
+  $I.named("CountsDoNotAddUp", { description: "The confirm's outcomes do not add up to the rows in the file" })
 ) {}
 
 /**
@@ -86,7 +87,7 @@ export class CountsDoNotAddUp extends Domain.Rejection(
 export class ConfirmPlanExpired extends Domain.Rejection(
   "ConfirmPlanExpired",
   {},
-  { description: "The confirm plan expired. Confirm again with a fresh plan." }
+  $I.named("ConfirmPlanExpired", { description: "The confirm plan expired. Confirm again with a fresh plan." })
 ) {}
 
 /**
@@ -130,7 +131,9 @@ export class Command extends Domain.Command(
       ConfirmPlanExpired
     ]
   },
-  { description: "Confirm the import, naming the last change the screen received and what its button said" }
+  $I.named("ConfirmImport", {
+    description: "Confirm the import, naming the last change the screen received and what its button said"
+  })
 ) {}
 
 /**

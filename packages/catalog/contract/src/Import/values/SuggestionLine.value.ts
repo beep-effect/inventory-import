@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 const positive = S.Natural.check(S.isGreaterThan(0))
 const names = positive.annotateKey({ description: "How many names were suggested" })
 
@@ -19,7 +21,7 @@ export const SuggestionLine = S.TaggedUnion({
   Columns: { count: positive.annotateKey({ description: "How many columns were suggested" }) },
   Refused: { count: positive.annotateKey({ description: "How many suggestions the guard refused" }) },
   CategoriesLeft: { count: positive.annotateKey({ description: "How many category choices remain for the person" }) }
-}).annotate({ identifier: "SuggestionLine", description: "One result of a suggestion request" })
+}).pipe($I.annotate("SuggestionLine", { description: "One result of a suggestion request" }))
 export type SuggestionLine = typeof SuggestionLine.Type
 
 export declare namespace SuggestionLine {

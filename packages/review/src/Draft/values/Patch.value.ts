@@ -1,6 +1,5 @@
 /**
- * `Patch`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Patch`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -9,15 +8,13 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { CellText } from "./CellText.value.ts"
 import { ColumnKey } from "./ColumnKey.value.ts"
 
-const $I = $ReviewId.create("ReviewRegion")
-
 /** The six things one press can do to one row. */
 export const PatchKind = LiteralKit(["Accept", "Edit", "LeaveOut", "Keep", "PutBack", "Revert"]).pipe(
-  $I.annoteSchema("PatchKind", { description: "What one press can do to one row" })
+  $I.annotate("PatchKind", { description: "What one press can do to one row" })
 )
 
 /** The decoded value of `PatchKind`. */
@@ -44,7 +41,7 @@ export const Patch = PatchKind.toTaggedUnion("kind")({
   Keep: {},
   PutBack: {},
   Revert: { column: patchColumn }
-}).pipe($I.annoteSchema("Patch", { description: "What one press did to one row" }))
+}).pipe($I.annotate("Patch", { description: "What one press did to one row" }))
 
 /** The decoded value of `Patch`. */
 export type Patch = typeof Patch.Type

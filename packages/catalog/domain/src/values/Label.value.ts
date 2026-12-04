@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * What an act is called on screen
  *
@@ -15,7 +17,9 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const Label = S.String.check(S.isMaxLength(200)).annotate({ description: "What an act is called on screen" })
+export const Label = S.String.check(S.isMaxLength(200)).pipe(
+  $I.annotate("Label", { description: "What an act is called on screen" })
+)
 export type Label = typeof Label.Type
 export declare namespace Label {
   /**

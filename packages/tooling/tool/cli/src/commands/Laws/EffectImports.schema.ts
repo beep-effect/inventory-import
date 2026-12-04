@@ -9,13 +9,11 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/EffectImports.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * Which barrel an import came through: the package's root, or a folder of modules.
@@ -23,7 +21,7 @@ const $I = $RepoCliId.create("commands/Laws/EffectImports.schema")
  * @category schemas
  */
 export const BarrelKind = LiteralKit(["RootBarrel", "NestedBarrel"]).pipe(
-  $I.annoteSchema("BarrelKind", { description: "The root barrel, or a folder of modules" })
+  $I.annotate("BarrelKind", { description: "The root barrel, or a folder of modules" })
 )
 
 /** The decoded value of `BarrelKind`. */
@@ -95,7 +93,7 @@ export const ImportFault = S.TaggedUnion({
     name: S.String.pipe(S.annotateKey({ description: "The module's name, to reach the values through" }))
   },
   AppPath: { source, write: S.String.pipe(S.annotateKey({ description: "The specifier to write instead" })) }
-}).pipe($I.annoteSchema("ImportFault", { description: "One way an import is not the house form" }))
+}).pipe($I.annotate("ImportFault", { description: "One way an import is not the house form" }))
 
 /**
  * The decoded value of `ImportFault`.
@@ -293,7 +291,7 @@ export const RepairLeft = S.TaggedUnion({
     name: S.String.pipe(S.annotateKey({ description: "The name that is declared again inside the file" })),
     to: S.String.pipe(S.annotateKey({ description: "The name its uses should take" }))
   }
-}).pipe($I.annoteSchema("RepairLeft", { description: "What a repair left for a person, and why" }))
+}).pipe($I.annotate("RepairLeft", { description: "What a repair left for a person, and why" }))
 
 /**
  * The decoded value of `RepairLeft`.
@@ -373,7 +371,7 @@ export const EffectImportsFinding = S.TaggedUnion({
     inComment: S.Boolean.pipe(S.annotateKey({ description: "Whether the import is an example in a comment" })),
     fault: ImportFault.pipe(S.annotateKey({ description: "What is wrong with it" }))
   }
-}).pipe($I.annoteSchema("EffectImportsFinding", { description: "Every import in the house form, or each that is not" }))
+}).pipe($I.annotate("EffectImportsFinding", { description: "Every import in the house form, or each that is not" }))
 
 /**
  * The decoded value of `EffectImportsFinding`.

@@ -9,6 +9,7 @@
 import * as S from "effect/Schema"
 
 import { AiProvider } from "../Answer/values/AiProvider.value.ts"
+import { $I } from "../internal/identity.ts"
 
 /**
  * Who produced a result that a model may have helped with: a model (which provider and model, and whether it was a
@@ -25,7 +26,7 @@ export const AnsweredBy = S.TaggedUnion({
   Rules: {
     reason: S.String.annotateKey({ description: "Why no model answered, in words for the person." })
   }
-}).annotate({ identifier: "AnsweredBy", description: "Which one answered: a model, or the rules when no model could." })
+}).pipe($I.annotate("AnsweredBy", { description: "Which one answered: a model, or the rules when no model could." }))
 /** An `AnsweredBy` value. */
 export type AnsweredBy = typeof AnsweredBy.Type
 /** The encoded value of `AnsweredBy`, and each of its cases with its own. */

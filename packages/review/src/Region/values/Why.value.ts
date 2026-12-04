@@ -1,6 +1,5 @@
 /**
- * `Why`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Why`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -12,9 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /** Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`. */
 export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
@@ -51,7 +48,7 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(Effect.succeed([]))
     )
   }).pipe(
-    $I.annoteSchema("Why", {
+    $I.annotate("Why", {
       description:
         'Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`.'
     })

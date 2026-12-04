@@ -17,6 +17,7 @@
     "./Bool": "./src/Bool.ts",
     "./Data": "./src/Data.ts",
     "./DateTime": "./src/DateTime.ts",
+    "./Defect": "./src/Defect.ts",
     "./DrainableWorker": "./src/DrainableWorker.ts",
     "./Equal": "./src/Equal.ts",
     "./Errors": "./src/Errors.ts",

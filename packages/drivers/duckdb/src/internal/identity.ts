@@ -1,11 +1,14 @@
 /**
- * The identity composer of the duckdb driver, composed from the root of `@beep/identity/packages`, which has
- * no entry for it, so the identifiers read `@beep/duckdb/...`, as they would from one.
+ * The names of declarations in the DuckDB driver.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/duckdb`. */
-export const $DuckdbId = $I.compose("duckdb").$DuckdbId
+/**
+ * Identity composer for `@beep/duckdb`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/duckdb")

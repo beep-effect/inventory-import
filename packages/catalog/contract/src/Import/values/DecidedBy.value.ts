@@ -12,11 +12,14 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Who settled a row that was not imported: a person left it out, or nobody had settled it yet. */
-export const DecidedByKind = LiteralKit(["Person", "Nobody"]).annotate({
-  identifier: "DecidedByKind",
-  description: "A person left the row out, or nobody had settled it yet"
-})
+export const DecidedByKind = LiteralKit(["Person", "Nobody"]).pipe(
+  $I.annotate("DecidedByKind", {
+    description: "A person left the row out, or nobody had settled it yet"
+  })
+)
 /** The decoded value of `DecidedByKind`. */
 export type DecidedByKind = typeof DecidedByKind.Type
 /** The encoded value of `DecidedByKind`, written out. */
@@ -35,20 +38,22 @@ class DecidedByPerson extends S.Opaque<DecidedByPerson, { readonly brand: unique
       }),
       S.OptionFromOptionalKey
     )
-  }).annotate({ identifier: "DecidedByPerson", description: "A person left the row out" })
+  }).pipe($I.annotate("DecidedByPerson", { description: "A person left the row out" }))
 ) {}
 
 class DecidedByNobody extends S.Opaque<DecidedByNobody, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Nobody") }).annotate({
-    identifier: "DecidedByNobody",
-    description: "Nobody had settled the row when the import was confirmed"
-  })
+  S.Struct({ kind: S.tag("Nobody") }).pipe(
+    $I.annotate("DecidedByNobody", {
+      description: "Nobody had settled the row when the import was confirmed"
+    })
+  )
 ) {}
 
 /** For a row that was not imported: the person who left it out, or that nobody had settled it yet. */
-export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPerson, DecidedByNobody))
-  .annotate({ identifier: "DecidedBy", description: "Who left a row out, or that nobody had settled it" })
-  .pipe(S.toTaggedUnion("kind"))
+export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPerson, DecidedByNobody)).pipe(
+  $I.annotate("DecidedBy", { description: "Who left a row out, or that nobody had settled it" }),
+  S.toTaggedUnion("kind")
+)
 /** The decoded value of `DecidedBy`. */
 export type DecidedBy = typeof DecidedBy.Type
 /** `DecidedBy` on the wire. */

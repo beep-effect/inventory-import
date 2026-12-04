@@ -14,8 +14,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -23,9 +21,8 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { lawPackageDir } from "../../Turbo.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
-
-const $I = $RepoCliId.create("commands/Laws/RegistryOrder.check")
 
 /**
  * What `laws registry-order` finds: both registries in name order, or a refusal and each name out of its place.
@@ -45,7 +42,7 @@ export const RegistryOrderFinding = S.TaggedUnion({
     after: S.String.pipe(S.annotateKey({ description: "The name before it, which sorts after it" }))
   }
 }).pipe(
-  $I.annoteSchema("RegistryOrderFinding", {
+  $I.annotate("RegistryOrderFinding", {
     description: "Both root registries in name order, or a refusal and each name out of its place"
   })
 )

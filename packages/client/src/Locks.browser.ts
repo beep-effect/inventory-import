@@ -17,8 +17,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
+import { $I } from "./internal/identity.ts"
+
 /** The browser refused to ask for a lock (an origin without locks, a request aborted): nothing is held. */
-export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: unique symbol }>()(
+export class LockRefused extends S.TaggedError<LockRefused, { readonly brand: unique symbol }>($I.id("LockRefused"))(
   "LockRefused",
   {
     lock: S.String.annotateKey({ description: "The name of the requested lock" }),

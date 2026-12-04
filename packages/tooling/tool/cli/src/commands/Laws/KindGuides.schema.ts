@@ -11,9 +11,7 @@ import type * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Laws/KindGuides.schema")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A kind's guide: the one file of it to copy, from the repository's root, when the repository holds one, and the
@@ -33,7 +31,7 @@ export class KindGuide extends S.Opaque<KindGuide, { readonly brand: unique symb
     laws: S.NonEmptyArray(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The laws that hold a file of the kind, each a command of bun run beep laws" })
     )
-  }).pipe($I.annoteSchema("KindGuide", { description: "The one file of a kind to copy and the laws that hold it" }))
+  }).pipe($I.annotate("KindGuide", { description: "The one file of a kind to copy and the laws that hold it" }))
 ) {}
 
 /** The encoded value of `KindGuide`, written out. */

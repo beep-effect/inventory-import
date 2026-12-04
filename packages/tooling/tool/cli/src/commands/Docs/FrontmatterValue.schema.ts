@@ -13,11 +13,10 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CalendarDay } from "@beep/schema/LocalDate"
 
-const $I = $RepoCliId.create("commands/Docs/FrontmatterValue.schema")
+import { $I } from "../../internal/identity.ts"
 
 /** Rejects unexpected keys before a struct can discard them during decoding. */
 export const closedFields = <const Fields extends S.Struct.Fields>(struct: S.Struct<Fields>) => {
@@ -40,7 +39,7 @@ export const choicesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
  * @category schemas
  */
 export const DocumentText = S.NonEmptyString.pipe(
-  $I.annoteSchema("DocumentText", { description: "Words a frontmatter key holds, never empty", expected: "text" })
+  $I.annotate("DocumentText", { description: "Words a frontmatter key holds, never empty", expected: "text" })
 )
 
 /** The decoded value of `DocumentText`. */
@@ -57,7 +56,7 @@ export declare namespace DocumentText {
  * @category schemas
  */
 export const DocumentDay = CalendarDay.pipe(
-  $I.annoteSchema("DocumentDay", {
+  $I.annotate("DocumentDay", {
     description: "A day a frontmatter key gives, written YYYY-MM-DD",
     expected: "a day written YYYY-MM-DD"
   })
@@ -77,7 +76,7 @@ export declare namespace DocumentDay {
  * @category schemas
  */
 export const DocumentPath = S.NonEmptyString.pipe(
-  $I.annoteSchema("DocumentPath", {
+  $I.annotate("DocumentPath", {
     description: "A path from the repository's root that a frontmatter key names",
     expected: "a path from the repository's root, as text"
   })
@@ -97,7 +96,7 @@ export declare namespace DocumentPath {
  * @category schemas
  */
 export const Tags = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One tag" }))).pipe(
-  $I.annoteSchema("Tags", { description: "Free words that group a document", expected: "a list of words, as [a, b]" })
+  $I.annotate("Tags", { description: "Free words that group a document", expected: "a list of words, as [a, b]" })
 )
 
 /** The decoded value of `Tags`. */
@@ -114,7 +113,7 @@ export declare namespace Tags {
  * @category schemas
  */
 export const WordList = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One entry" }))).pipe(
-  $I.annoteSchema("WordList", { description: "A list of words a frontmatter key holds", expected: "a list of words" })
+  $I.annotate("WordList", { description: "A list of words a frontmatter key holds", expected: "a list of words" })
 )
 
 /** Optional glossary references shared by the document types that can use terms. */
@@ -122,6 +121,7 @@ export const termReferenceFields = {
   terms: WordList.pipe(
     S.annotateKey({ description: "Glossary terms this document uses, by identifier" }),
     S.OptionFromOptionalKey,
+    $I.annotate("Terms", { description: "Glossary terms this document uses, by identifier" }),
     S.withConstructorDefault(Effect.succeedNone)
   )
 }
@@ -146,7 +146,7 @@ export const TextOrList = S.Union([
     S.annotateKey({ description: "Several entries" })
   )
 ]).pipe(
-  $I.annoteSchema("TextOrList", {
+  $I.annotate("TextOrList", {
     description: "Words a frontmatter key holds, as one text or as a list of texts",
     expected: "text, or a list of texts, one a line"
   })
@@ -168,7 +168,7 @@ const goalStatuses = ["active", "done", "dropped"] as const
  * @category schemas
  */
 export const GoalStatus = LiteralKit(goalStatuses).pipe(
-  $I.annoteSchema("GoalStatus", { description: "Where a goal stands", expected: choicesSaid(goalStatuses) })
+  $I.annotate("GoalStatus", { description: "Where a goal stands", expected: choicesSaid(goalStatuses) })
 )
 
 /** The decoded value of `GoalStatus`. */
@@ -188,7 +188,7 @@ const explorationStatuses = ["active", "parked", "graduated", "dropped"] as cons
  * @category schemas
  */
 export const ExplorationStatus = LiteralKit(explorationStatuses).pipe(
-  $I.annoteSchema("ExplorationStatus", {
+  $I.annotate("ExplorationStatus", {
     description: "Where an exploration stands",
     expected: choicesSaid(explorationStatuses)
   })
@@ -211,7 +211,7 @@ const explorationStages = ["capture", "research", "shape", "graduated"] as const
  * @category schemas
  */
 export const ExplorationStage = LiteralKit(explorationStages).pipe(
-  $I.annoteSchema("ExplorationStage", {
+  $I.annotate("ExplorationStage", {
     description: "How far an exploration's question is shaped",
     expected: choicesSaid(explorationStages)
   })
@@ -233,7 +233,7 @@ const pageStatuses = ["draft", "stable", "deprecated"] as const
  * @category schemas
  */
 export const PageStatus = LiteralKit(pageStatuses).pipe(
-  $I.annoteSchema("PageStatus", {
+  $I.annotate("PageStatus", {
     description: "Where a page of the documentation stands; an unreviewed one is draft",
     expected: choicesSaid(pageStatuses)
   })
@@ -263,7 +263,7 @@ export class Generated extends S.Opaque<Generated, { readonly brand: unique symb
     ).pipe(S.decodeTo(S.DateTimeUtcFromString), S.annotateKey({ description: "When it was written, an ISO 8601 time" }))
   }).pipe(
     closedFields,
-    $I.annoteSchema("Generated", {
+    $I.annotate("Generated", {
       description: "Who wrote a page and when",
       expected: "a mapping of by (the writer) and at (an ISO 8601 time), as { by: <writer>, at: <time> }"
     })

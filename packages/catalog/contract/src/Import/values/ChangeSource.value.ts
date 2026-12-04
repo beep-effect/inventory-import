@@ -6,11 +6,14 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Where a written value came from: a rule, a model's suggestion, or the person. */
-export const ChangeSource = LiteralKit(["Rule", "Model", "Person"]).annotate({
-  identifier: "ChangeSource",
-  description: "Where the new value came from: a rule, a model's suggestion the person accepted, or the person"
-})
+export const ChangeSource = LiteralKit(["Rule", "Model", "Person"]).pipe(
+  $I.annotate("ChangeSource", {
+    description: "Where the new value came from: a rule, a model's suggestion the person accepted, or the person"
+  })
+)
 /** The decoded value of `ChangeSource`. */
 export type ChangeSource = typeof ChangeSource.Type
 /** The encoded value of `ChangeSource`, written out. */

@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { maxPrompt } from "./View.read.ts"
 import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
 
@@ -29,7 +30,7 @@ export class ViewRequest extends S.Opaque<ViewRequest, { readonly brand: unique 
     }),
     columns: ColumnCatalog,
     searchable: S.Boolean.annotateKey({ description: "The table has a search box over every column" })
-  }).annotate({ identifier: "ViewRequest", description: "A request for a view of a table, with the table's columns" })
+  }).pipe($I.annotate("ViewRequest", { description: "A request for a view of a table, with the table's columns" }))
 ) {}
 /** `ViewRequest` on the wire. */
 export declare namespace ViewRequest {

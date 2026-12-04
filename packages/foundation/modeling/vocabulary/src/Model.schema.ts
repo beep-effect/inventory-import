@@ -20,9 +20,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { XsdTerm } from "./Rdf.vocab.ts"
 import { RdfVocab } from "./Rdf.vocab.ts"
-import { $VocabularyId } from "./internal/identity.ts"
-
-const $I = $VocabularyId.create("Model")
+import { $I } from "./internal/identity.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // Keys, text and the small values
@@ -34,7 +32,7 @@ const $I = $VocabularyId.create("Model")
  * @example "Book"
  */
 export const ClassKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
-  $I.annoteSchema("ClassKey", { description: "The local name of a class IRI, UpperCamelCase" })
+  $I.annotate("ClassKey", { description: "The local name of a class IRI, UpperCamelCase" })
 )
 /** Runtime type of {@link ClassKey}. */
 export type ClassKey = typeof ClassKey.Type
@@ -50,7 +48,7 @@ export declare namespace ClassKey {
  * @example "TemporalRelation"
  */
 export const GistName = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
-  $I.annoteSchema("GistName", { description: "The local name of a gist class" })
+  $I.annotate("GistName", { description: "The local name of a gist class" })
 )
 /** Runtime type of {@link GistName}. */
 export type GistName = typeof GistName.Type
@@ -66,7 +64,7 @@ export declare namespace GistName {
  * @example "isCategorizedBy"
  */
 export const GistPropertyName = S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/)).pipe(
-  $I.annoteSchema("GistPropertyName", { description: "The local name of a gist property" })
+  $I.annotate("GistPropertyName", { description: "The local name of a gist property" })
 )
 /** Runtime type of {@link GistPropertyName}. */
 export type GistPropertyName = typeof GistPropertyName.Type
@@ -82,7 +80,7 @@ export declare namespace GistPropertyName {
  * @example "LoanStatusScheme"
  */
 export const SchemeKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
-  $I.annoteSchema("SchemeKey", { description: "The local name of a concept scheme IRI, ending in Scheme" })
+  $I.annotate("SchemeKey", { description: "The local name of a concept scheme IRI, ending in Scheme" })
 )
 /** Runtime type of {@link SchemeKey}. */
 export type SchemeKey = typeof SchemeKey.Type
@@ -94,7 +92,7 @@ export declare namespace SchemeKey {
 
 // literal-case: RDF and RDFS local names, refused as property keys because they are the W3C's words
 const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "subClassOf"]).pipe(
-  $I.annoteSchema("RdfKeyword", { description: "A reserved RDF keyword excluded from local property keys" })
+  $I.annotate("RdfKeyword", { description: "A reserved RDF keyword excluded from local property keys" })
 )
 const isRdfKeyword = S.is(RdfKeyword)
 
@@ -106,16 +104,13 @@ const isRdfKeyword = S.is(RdfKeyword)
  */
 export const PropertyKey = S.String.check(
   S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/).and(
-    S.makeFilter(
-      (key: string) => !isRdfKeyword(key),
-      $I.annote("PropertyKeyNotRdfKeyword", {
-        title: "Local property key",
-        description: "Keeps reserved RDF keywords out of local property names",
-        expected: "a key that is not an RDF keyword"
-      })
-    )
+    S.makeFilter((key: string) => !isRdfKeyword(key), {
+      title: "Local property key",
+      description: "Keeps reserved RDF keywords out of local property names",
+      expected: "a key that is not an RDF keyword"
+    })
   )
-).pipe($I.annoteSchema("PropertyKey", { description: "The local name of a property IRI, lowerCamelCase" }))
+).pipe($I.annotate("PropertyKey", { description: "The local name of a property IRI, lowerCamelCase" }))
 /** Runtime type of {@link PropertyKey}. */
 export type PropertyKey = typeof PropertyKey.Type
 
@@ -130,7 +125,7 @@ export declare namespace PropertyKey {
  * @example "on-loan"
  */
 export const Notation = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/)).pipe(
-  $I.annoteSchema("Notation", { description: "The code a record stores for one concept" })
+  $I.annotate("Notation", { description: "The code a record stores for one concept" })
 )
 /** Runtime type of {@link Notation}. */
 export type Notation = typeof Notation.Type
@@ -147,7 +142,7 @@ export declare namespace Notation {
  * @example "EA"
  */
 export const TermKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
-  $I.annoteSchema("TermKey", { description: "The key a term has in its own table, or a concept's notation" })
+  $I.annotate("TermKey", { description: "The key a term has in its own table, or a concept's notation" })
 )
 /** Runtime type of {@link TermKey}. */
 export type TermKey = typeof TermKey.Type
@@ -159,7 +154,7 @@ export declare namespace TermKey {
 
 /** A name for people, in English, written by hand and never derived from a key (`skos:prefLabel`, `skos:altLabel`). */
 export const Label = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(80)).pipe(
-  $I.annoteSchema("Label", { description: "A name for people, in English" })
+  $I.annotate("Label", { description: "A name for people, in English" })
 )
 /** Runtime type of {@link Label}. */
 export type Label = typeof Label.Type
@@ -174,7 +169,7 @@ export declare namespace Label {
  * a class has no parent.
  */
 export const Definition = S.Trimmed.check(S.isMinLength(12), S.isMaxLength(400)).pipe(
-  $I.annoteSchema("Definition", { description: "One sentence: the genus, then the difference" })
+  $I.annotate("Definition", { description: "One sentence: the genus, then the difference" })
 )
 /** Runtime type of {@link Definition}. */
 export type Definition = typeof Definition.Type
@@ -199,7 +194,7 @@ export const KindTag = LiteralKit([
   "Information",
   "Category",
   "Value"
-]).pipe($I.annoteSchema("KindTag", { description: "The ontological category a class's instances fall under" }))
+]).pipe($I.annotate("KindTag", { description: "The ontological category a class's instances fall under" }))
 /** Runtime type of {@link KindTag}. */
 export type KindTag = typeof KindTag.Type
 
@@ -225,7 +220,7 @@ export declare namespace KindTag {
  */
 // literal-case: XML Schema datatype local names (W3C), written into the projected Turtle as written
 export const XsdDatatype = S.TemplateLiteral(["xsd:", S.Literals(RdfVocab.xsd.terms)]).pipe(
-  $I.annoteSchema("XsdDatatype", { description: "A literal datatype the RDF registry holds, as an xsd CURIE" })
+  $I.annotate("XsdDatatype", { description: "A literal datatype the RDF registry holds, as an xsd CURIE" })
 )
 /** Runtime type of {@link XsdDatatype}. */
 export type XsdDatatype = typeof XsdDatatype.Type
@@ -246,7 +241,7 @@ export class Ratification extends S.Opaque<Ratification, { readonly brand: uniqu
     decision: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The number of the decision that accepted the term" })
     )
-  }).pipe($I.annoteSchema("Ratification", { description: "The decision in which the term was accepted" }))
+  }).pipe($I.annotate("Ratification", { description: "The decision in which the term was accepted" }))
 ) {}
 
 /** `Ratification` on the wire. */
@@ -279,7 +274,7 @@ export class ReplacedTerm extends S.Opaque<ReplacedTerm, { readonly brand: uniqu
       })
     ),
     since
-  }).pipe($I.annoteSchema("ReplacedTerm", { description: "A term retired in favour of a named successor" }))
+  }).pipe($I.annotate("ReplacedTerm", { description: "A term retired in favour of a named successor" }))
 ) {}
 
 /** `ReplacedTerm` on the wire. */
@@ -297,7 +292,7 @@ export class WithdrawnTerm extends S.Opaque<WithdrawnTerm, { readonly brand: uni
     kind: S.tag("Withdrawn"),
     reason: Definition.pipe(S.annotateKey({ description: "Why the term is retired with no successor" })),
     since
-  }).pipe($I.annoteSchema("WithdrawnTerm", { description: "A term retired with no successor, and why" }))
+  }).pipe($I.annotate("WithdrawnTerm", { description: "A term retired with no successor, and why" }))
 ) {}
 
 /** `WithdrawnTerm` on the wire. */
@@ -315,7 +310,7 @@ export declare namespace WithdrawnTerm {
  */
 export const Deprecation = DeprecationKind.mapMembers(() => Tuple.make(ReplacedTerm, WithdrawnTerm)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("Deprecation", { description: "A term's retirement: its successor, or why it has none" })
+  $I.annotate("Deprecation", { description: "A term's retirement: its successor, or why it has none" })
 )
 /** Runtime type of {@link Deprecation}. */
 export type Deprecation = typeof Deprecation.Type
@@ -336,7 +331,7 @@ export class GistParent extends S.Opaque<GistParent, { readonly brand: unique sy
   S.Struct({
     kind: S.tag("Gist"),
     name: GistName.pipe(S.annotateKey({ description: "A gist class the vocabulary's gist projection lists" }))
-  }).pipe($I.annoteSchema("GistParent", { description: "A class under one projected gist class" }))
+  }).pipe($I.annotate("GistParent", { description: "A class under one projected gist class" }))
 ) {}
 
 /** `GistParent` on the wire. */
@@ -352,7 +347,7 @@ export class LocalParent extends S.Opaque<LocalParent, { readonly brand: unique 
   S.Struct({
     kind: S.tag("Local"),
     key: ClassKey.pipe(S.annotateKey({ description: "The class of this vocabulary this one narrows" }))
-  }).pipe($I.annoteSchema("LocalParent", { description: "A subclass of a class of the same vocabulary" }))
+  }).pipe($I.annotate("LocalParent", { description: "A subclass of a class of the same vocabulary" }))
 ) {}
 
 /** `LocalParent` on the wire. */
@@ -371,7 +366,7 @@ export class NoParent extends S.Opaque<NoParent, { readonly brand: unique symbol
   S.Struct({
     kind: S.tag("None"),
     reason: Definition.pipe(S.annotateKey({ description: "Why no gist class fits, as the exception list states it" }))
-  }).pipe($I.annoteSchema("NoParent", { description: "A top class with no gist parent, and why" }))
+  }).pipe($I.annotate("NoParent", { description: "A top class with no gist parent, and why" }))
 ) {}
 
 /** `NoParent` on the wire. */
@@ -385,7 +380,7 @@ export declare namespace NoParent {
 /** A class's one identity-bearing parent: a gist class, a class of the vocabulary, or none with the reason. */
 export const ParentLink = ParentKind.mapMembers(() => Tuple.make(GistParent, LocalParent, NoParent)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("ParentLink", { description: "A class's one parent, or the stated reason it has none" })
+  $I.annotate("ParentLink", { description: "A class's one parent, or the stated reason it has none" })
 )
 /** Runtime type of {@link ParentLink}. */
 export type ParentLink = typeof ParentLink.Type
@@ -414,7 +409,7 @@ export class StatedIdentity extends S.Opaque<StatedIdentity, { readonly brand: u
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
-  }).pipe($I.annoteSchema("StatedIdentity", { description: "An identity criterion written out, with its basis" }))
+  }).pipe($I.annotate("StatedIdentity", { description: "An identity criterion written out, with its basis" }))
 ) {}
 
 /** `StatedIdentity` on the wire. */
@@ -429,7 +424,7 @@ export declare namespace StatedIdentity {
 /** The class takes its identity criterion from its parent, which must then be a class of the same vocabulary. */
 export class InheritedIdentity extends S.Opaque<InheritedIdentity, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Inherited") }).pipe(
-    $I.annoteSchema("InheritedIdentity", { description: "The identity criterion of the class's parent" })
+    $I.annotate("InheritedIdentity", { description: "The identity criterion of the class's parent" })
   )
 ) {}
 
@@ -443,7 +438,7 @@ export declare namespace InheritedIdentity {
 /** A class's one identity criterion: stated, or inherited from its parent. */
 export const IdentityCriterion = IdentityKind.mapMembers(() => Tuple.make(StatedIdentity, InheritedIdentity)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("IdentityCriterion", { description: "What makes two instances of a class the same one" })
+  $I.annotate("IdentityCriterion", { description: "What makes two instances of a class the same one" })
 )
 /** Runtime type of {@link IdentityCriterion}. */
 export type IdentityCriterion = typeof IdentityCriterion.Type
@@ -464,7 +459,7 @@ export class ClassRange extends S.Opaque<ClassRange, { readonly brand: unique sy
   S.Struct({
     kind: S.tag("Class"),
     key: ClassKey.pipe(S.annotateKey({ description: "The class of the property's values" }))
-  }).pipe($I.annoteSchema("ClassRange", { description: "Values that are instances of one class" }))
+  }).pipe($I.annotate("ClassRange", { description: "Values that are instances of one class" }))
 ) {}
 
 /** `ClassRange` on the wire. */
@@ -480,7 +475,7 @@ export class SchemeRange extends S.Opaque<SchemeRange, { readonly brand: unique 
   S.Struct({
     kind: S.tag("Scheme"),
     key: SchemeKey.pipe(S.annotateKey({ description: "The scheme the property's values are concepts of" }))
-  }).pipe($I.annoteSchema("SchemeRange", { description: "Values that are concepts of one scheme" }))
+  }).pipe($I.annotate("SchemeRange", { description: "Values that are concepts of one scheme" }))
 ) {}
 
 /** `SchemeRange` on the wire. */
@@ -494,7 +489,7 @@ export declare namespace SchemeRange {
 /** What an object property's values are: instances of a class, or concepts of a scheme. */
 export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, SchemeRange)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("RangeTarget", { description: "The class or the scheme an object property's values come from" })
+  $I.annotate("RangeTarget", { description: "The class or the scheme an object property's values come from" })
 )
 /** Runtime type of {@link RangeTarget}. */
 export type RangeTarget = typeof RangeTarget.Type
@@ -512,7 +507,7 @@ export class GistPropertyParent extends S.Opaque<GistPropertyParent, { readonly 
   S.Struct({
     kind: S.tag("Gist"),
     name: GistPropertyName.pipe(S.annotateKey({ description: "A gist property the vocabulary's gist list holds" }))
-  }).pipe($I.annoteSchema("GistPropertyParent", { description: "The gist property a property sits under" }))
+  }).pipe($I.annotate("GistPropertyParent", { description: "The gist property a property sits under" }))
 ) {}
 
 /** `GistPropertyParent` on the wire. */
@@ -528,7 +523,7 @@ export declare namespace GistPropertyParent {
  * the property.
  */
 export const Evidence = LiteralKit(["Fixture"]).pipe(
-  $I.annoteSchema("Evidence", { description: "Where a property no record fills is shown in use" })
+  $I.annotate("Evidence", { description: "Where a property no record fills is shown in use" })
 )
 /** Runtime type of {@link Evidence}. */
 export type Evidence = typeof Evidence.Type
@@ -545,7 +540,7 @@ export declare namespace Evidence {
  * decision 146). The property carries the fact, so the rule names no term of any vocabulary.
  */
 export const Designation = LiteralKit(["Name", "Email"]).pipe(
-  $I.annoteSchema("Designation", { description: "A label no identity criterion may rest on: a name or an email" })
+  $I.annotate("Designation", { description: "A label no identity criterion may rest on: a name or an email" })
 )
 /** Runtime type of {@link Designation}. */
 export type Designation = typeof Designation.Type
@@ -633,7 +628,7 @@ export class ClassTerm extends S.Opaque<ClassTerm, { readonly brand: unique symb
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("ClassTerm", { description: "One OWL class of the vocabulary" }))
+  }).pipe($I.annotate("ClassTerm", { description: "One OWL class of the vocabulary" }))
 ) {}
 
 /** `ClassTerm` on the wire. */
@@ -657,7 +652,7 @@ export class ObjectPropertyTerm extends S.Opaque<ObjectPropertyTerm, { readonly 
   S.Struct({
     ...propertyFields,
     range: RangeTarget.pipe(S.annotateKey({ description: "The class of its values, or the scheme they come from" }))
-  }).pipe($I.annoteSchema("ObjectPropertyTerm", { description: "A relation, stated in one direction only" }))
+  }).pipe($I.annotate("ObjectPropertyTerm", { description: "A relation, stated in one direction only" }))
 ) {}
 
 /** `ObjectPropertyTerm` on the wire. */
@@ -681,7 +676,7 @@ export class DatatypePropertyTerm extends S.Opaque<DatatypePropertyTerm, { reado
   S.Struct({
     ...propertyFields,
     datatype: XsdDatatype.pipe(S.annotateKey({ description: "The literal datatype its values are written as" }))
-  }).pipe($I.annoteSchema("DatatypePropertyTerm", { description: "An attribute with a literal datatype" }))
+  }).pipe($I.annotate("DatatypePropertyTerm", { description: "An attribute with a literal datatype" }))
 ) {}
 
 /** `DatatypePropertyTerm` on the wire. */
@@ -712,7 +707,7 @@ export class Concept extends S.Opaque<Concept, { readonly brand: unique symbol }
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("Concept", { description: "One code of a concept scheme" }))
+  }).pipe($I.annotate("Concept", { description: "One code of a concept scheme" }))
 ) {}
 
 /** `Concept` on the wire. */
@@ -746,7 +741,7 @@ export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: uni
           "Its codes, keyed by notation, in the order written, but whole-number notations first, in numeric order"
       })
     )
-  }).pipe($I.annoteSchema("ConceptScheme", { description: "One code list" }))
+  }).pipe($I.annotate("ConceptScheme", { description: "One code list" }))
 ) {}
 
 /** `ConceptScheme` on the wire. */
@@ -783,7 +778,7 @@ export const Namespace = S.String.check(
   S.isPattern(/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9-]+)+\/$/),
   S.isMaxLength(200),
   parsesAsHttpsUrl
-).pipe($I.annoteSchema("Namespace", { description: "The IRI every local key is appended to" }))
+).pipe($I.annotate("Namespace", { description: "The IRI every local key is appended to" }))
 /** Runtime type of {@link Namespace}. */
 export type Namespace = typeof Namespace.Type
 
@@ -801,7 +796,7 @@ export const BaseIri = S.String.check(
   S.isPattern(/^https:\/\/[a-z0-9.-]+(?:\/[a-z0-9-]+)*$/),
   S.isMaxLength(200),
   parsesAsHttpsUrl
-).pipe($I.annoteSchema("BaseIri", { description: "The one IRI every other IRI of the vocabulary is derived from" }))
+).pipe($I.annotate("BaseIri", { description: "The one IRI every other IRI of the vocabulary is derived from" }))
 /** Runtime type of {@link BaseIri}. */
 export type BaseIri = typeof BaseIri.Type
 
@@ -818,7 +813,7 @@ export class GistClass extends S.Opaque<GistClass, { readonly brand: unique symb
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("GistClass", { description: "One admitted gist class, as a name and a link" }))
+  }).pipe($I.annotate("GistClass", { description: "One admitted gist class, as a name and a link" }))
 ) {}
 
 /** `GistClass` on the wire. */
@@ -850,7 +845,7 @@ export class GistObjectProperty extends S.Opaque<GistObjectProperty, { readonly 
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("GistObjectProperty", { description: "A gist relation a property may sit under" }))
+  }).pipe($I.annotate("GistObjectProperty", { description: "A gist relation a property may sit under" }))
 ) {}
 
 /** `GistObjectProperty` on the wire. */
@@ -872,7 +867,7 @@ export class GistDatatypeProperty extends S.Opaque<GistDatatypeProperty, { reado
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("GistDatatypeProperty", { description: "A gist attribute a property may sit under" }))
+  }).pipe($I.annotate("GistDatatypeProperty", { description: "A gist attribute a property may sit under" }))
 ) {}
 
 /** `GistDatatypeProperty` on the wire. */
@@ -889,7 +884,7 @@ export const GistProperty = GistPropertyKind.mapMembers(() =>
   Tuple.make(GistObjectProperty, GistDatatypeProperty)
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annoteSchema("GistProperty", { description: "One admitted gist property, with gist's domain and range" })
+  $I.annotate("GistProperty", { description: "One admitted gist property, with gist's domain and range" })
 )
 /** Runtime type of {@link GistProperty}. */
 export type GistProperty = typeof GistProperty.Type
@@ -935,7 +930,7 @@ export class GistProjection extends S.Opaque<GistProjection, { readonly brand: u
       S.withConstructorDefault(Effect.succeed({})),
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     )
-  }).pipe($I.annoteSchema("GistProjection", { description: "The gist names a vocabulary admits" }))
+  }).pipe($I.annotate("GistProjection", { description: "The gist names a vocabulary admits" }))
 ) {}
 
 /** `GistProjection` on the wire. */
@@ -983,7 +978,7 @@ export class Vocabulary extends S.Opaque<Vocabulary, { readonly brand: unique sy
       SchemeKey.annotateKey({ description: "A scheme's local name" }),
       ConceptScheme.annotateKey({ description: "One code list of the vocabulary" }).pipe(S.Opaque<ConceptScheme>())
     ).pipe(S.annotateKey({ description: "The code lists, by key" }))
-  }).pipe($I.annoteSchema("Vocabulary", { description: "Every term under one namespace" }))
+  }).pipe($I.annotate("Vocabulary", { description: "Every term under one namespace" }))
 ) {}
 
 /** `Vocabulary` on the wire. */

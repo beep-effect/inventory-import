@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import type { Book } from "@beep/locale/Catalog"
 import { modelEntry } from "@beep/locale/Entry"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * The messages and parameters used by review-region controls.
  *
@@ -208,7 +210,7 @@ export const RegionControl = S.TaggedUnion({
   ValueForName: { value: S.String, name: S.String },
   FixedForName: { field: S.String, name: S.String },
   ReviewIndividually: { count: S.Natural }
-})
+}).pipe($I.annotate("RegionControl", { description: "The messages and parameters used by review-region controls." }))
 export type RegionControl = typeof RegionControl.Type
 export declare namespace RegionControl {
   /**

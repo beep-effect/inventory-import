@@ -17,6 +17,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { NotPermitted } from "../../Import/Import.rejection.ts"
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ItemNotFound } from "../Item.rejection.ts"
 import * as ItemState from "../Item.state.ts"
@@ -33,9 +34,11 @@ import type { ItemEvent } from "../events/ItemEvent.union.ts"
  *
  * @category models
  */
-export const Outcome = LiteralKit(["Created", "AlreadyThere"]).annotate({
-  description: "Whether the create made the item, or one was stored already"
-})
+export const Outcome = LiteralKit(["Created", "AlreadyThere"]).pipe(
+  $I.annotate("CreateItemOutcome", {
+    description: "Whether the create made the item, or one was stored already"
+  })
+)
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
   /**
@@ -75,7 +78,9 @@ export class Command extends Domain.Command(
     rejects: [NotPermitted, ItemNotFound],
     reply: { outcome: Outcome }
   },
-  { description: "Create the item of a confirmed import's row, unless its SKU is stored already" }
+  $I.named("CreateItem", {
+    description: "Create the item of a confirmed import's row, unless its SKU is stored already"
+  })
 ) {}
 
 /**

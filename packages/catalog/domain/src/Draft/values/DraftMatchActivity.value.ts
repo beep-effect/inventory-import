@@ -11,6 +11,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The Activity line for a match of a column to a field
  *
@@ -41,7 +43,7 @@ export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly 
     detail: S.String.pipe(
       S.annotateKey({ description: "The field, its column and the file, and what the match took back" })
     )
-  }).annotate({ description: "The Activity line for a match of a column to a field" })
+  }).pipe($I.annotate("DraftMatchActivity", { description: "The Activity line for a match of a column to a field" }))
 ) {}
 
 export declare namespace DraftMatchActivity {

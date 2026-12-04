@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { RequestId } from "@inventory/kernel/Ids"
 
+import { $I } from "../../internal/identity.ts"
 import { QueuedCommand } from "./QueuedCommand.value.ts"
 
 /** The command and request id a tab keeps together for a single review press. */
@@ -17,7 +18,7 @@ export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand:
     command: QueuedCommand.annotateKey({
       description: "The model command as it was made at the press, including its step and view"
     })
-  }).annotate({ description: "A review act with its original command id and model input" })
+  }).pipe($I.annotate("QueuedReviewAct", { description: "A review act with its original command id and model input" }))
 ) {}
 
 export declare namespace QueuedReviewAct {

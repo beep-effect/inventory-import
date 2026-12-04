@@ -55,10 +55,8 @@ import {
 import { CsvTable, MAX_FIELDS } from "@beep/csv/CsvTable"
 
 import { toHeaderRows } from "../src/internal/header.ts"
-import { $CsvId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import { MachineConfig } from "../src/internal/machine.ts"
-
-const $I = $CsvId.create("test/Csv.behavior")
 
 const comma = CsvFixedDelimiter.make({ delimiter: "," })
 const fixed = CsvReadOptions.make({ delimiter: comma })
@@ -68,7 +66,7 @@ class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
   S.Struct({
     SKU: S.String.annotateKey({ description: "The stock code" }),
     Qty: S.FiniteFromString.annotateKey({ description: "The quantity decoded from the CSV cell" })
-  }).pipe($I.annoteSchema("Row", { description: "A stock code and its decoded quantity" }))
+  }).pipe($I.annotate("Row", { description: "A stock code and its decoded quantity" }))
 ) {}
 
 describe("byte input", () => {

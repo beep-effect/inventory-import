@@ -6,11 +6,14 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The three ways a field's column was settled. */
-export const MatchHow = LiteralKit(["Heading", "Person", "None"]).annotate({
-  identifier: "MatchHow",
-  description: "Matched by its heading, chosen by a person, or not matched"
-})
+export const MatchHow = LiteralKit(["Heading", "Person", "None"]).pipe(
+  $I.annotate("MatchHow", {
+    description: "Matched by its heading, chosen by a person, or not matched"
+  })
+)
 /** The decoded value of `MatchHow`. */
 export type MatchHow = typeof MatchHow.Type
 /** The encoded value of `MatchHow`, written out. */

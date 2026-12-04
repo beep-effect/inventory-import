@@ -21,9 +21,9 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
@@ -32,9 +32,7 @@ import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
-  $RepoCliId
-    .create("commands/Laws/internal/promiseCode")
-    .annoteSchema("PromiseUse", { description: "What use of a Promise appeared" })
+  $I.annotate("PromiseUse", { description: "What use of a Promise appeared" })
 )
 /** The decoded value of `PromiseUse`. */
 export type PromiseUse = typeof PromiseUse.Type
@@ -45,17 +43,18 @@ export declare namespace PromiseUse {
 
 /** The scanner's use field carried into rule findings. */
 export const useField = {
-  use: PromiseUse.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
+  use: PromiseUse.pipe(
+    $I.annotate("Use", { description: "What the use of a Promise is" }),
+    S.annotateKey({ description: "What the use of a Promise is" })
+  )
 }
-
-const $I = $RepoCliId.create("commands/Laws/internal/promiseCode")
 
 /** One use of a Promise: its line, from 1, and what it is. */
 class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.pipe(S.annotateKey({ description: "The line of the occurrence, starting at one" })),
     ...useField
-  }).pipe($I.annoteSchema("PromiseAt", { description: "One occurrence of a Promise use" }))
+  }).pipe($I.annotate("PromiseAt", { description: "One occurrence of a Promise use" }))
 ) {}
 export type { PromiseAt }
 
@@ -66,7 +65,7 @@ const PromiseRead = S.TaggedUnion({
     line: S.Int.pipe(S.annotateKey({ description: "The line where the scan stopped" })),
     unread: Unread.pipe(S.annotateKey({ description: "Why the scan stopped" }))
   }
-}).pipe($I.annoteSchema("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
+}).pipe($I.annotate("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
 type PromiseRead = typeof PromiseRead.Type
 export type { PromiseRead }
 

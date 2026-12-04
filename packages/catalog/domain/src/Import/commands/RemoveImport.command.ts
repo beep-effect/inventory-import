@@ -11,6 +11,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
@@ -30,7 +31,7 @@ import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 export class HasItemsInForce extends Domain.Rejection(
   "HasItemsInForce",
   {},
-  { description: "The import has items in force, so it is not removed" }
+  $I.named("HasItemsInForce", { description: "The import has items in force, so it is not removed" })
 ) {}
 
 /**
@@ -55,7 +56,7 @@ export class Command extends Domain.Command(
     events: [ImportRemoved.Event],
     rejects: [NotPermitted, ImportNotFound, NotOpen, ReviewMovedOn, HasItemsInForce]
   },
-  { description: "Remove an open import with nothing in force, naming its last change" }
+  $I.named("RemoveImport", { description: "Remove an open import with nothing in force, naming its last change" })
 ) {}
 
 /**

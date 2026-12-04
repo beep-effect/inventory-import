@@ -58,12 +58,11 @@ import {
   robotPin
 } from "../src/Reason.service.ts"
 import { machineLayer } from "../src/ReasonMachine.service.ts"
-import { $OntologyId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 
 /** The cases of a spawned process's end, built by their constructors. */
 const ExitStatus = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 
-const $I = $OntologyId.create("ReasonMachineTest")
 const bytes = new Uint8Array([23, 42, 255])
 const cacheFolder = "/fake/cache/inventory-import/robot/v1.9.11"
 const cacheJar = `${cacheFolder}/robot.jar`
@@ -103,7 +102,7 @@ const brokenStream = Invariant.make({ message: "the output stream broke" })
 const request = RobotRequest.make({ java: "/fake/java", command: "reason", document: "<s> <p> <o> ." })
 
 const ProcessMode = LiteralKit(["Hang", "Succeed", "Fail", "Missing", "Unlaunchable", "Broken"]).pipe(
-  $I.annoteSchema("ProcessMode", { description: "How the fake subprocess responds to a spawn" })
+  $I.annotate("ProcessMode", { description: "How the fake subprocess responds to a spawn" })
 )
 type ProcessMode = typeof ProcessMode.Type
 
@@ -121,7 +120,7 @@ const Operation = S.TaggedUnion({
   Staged: { path: S.String },
   Unstaged: { path: S.String },
   Spawn: { command: S.String, args: S.Array(S.Union([S.String, S.Redacted(S.String)])), cwd: S.UndefinedOr(S.String) }
-}).pipe($I.annoteSchema("Operation", { description: "An operation recorded by the fake filesystem or subprocess" }))
+}).pipe($I.annotate("Operation", { description: "An operation recorded by the fake filesystem or subprocess" }))
 type Operation = typeof Operation.Type
 
 interface FixtureShape {
@@ -146,7 +145,7 @@ interface FixtureShape {
   readonly stalled: Ref.Ref<boolean>
 }
 
-class Fixture extends Context.Service<Fixture, FixtureShape>()($I`Fixture`) {}
+class Fixture extends Context.Service<Fixture, FixtureShape>()($I.id("Fixture")) {}
 
 const fixture = Effect.gen(function* () {
   const operations: FixtureShape["operations"] = yield* Ref.make<ReadonlyArray<Operation>>([])
@@ -685,7 +684,7 @@ interface LifecycleShape {
   readonly releasing: Deferred.Deferred<readonly [directory: string, pid: ChildProcessSpawner.ProcessId, exit: string]>
 }
 
-class Lifecycle extends Context.Service<Lifecycle, LifecycleShape>()($I`Lifecycle`) {}
+class Lifecycle extends Context.Service<Lifecycle, LifecycleShape>()($I.id("Lifecycle")) {}
 
 // The child installs its handler before acknowledging readiness. Its own watchdog
 // exits with code 73 so a missing force-kill option cannot hang the test.

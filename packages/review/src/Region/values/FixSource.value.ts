@@ -1,19 +1,16 @@
 /**
- * `FixSource`, as `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `FixSource`, as `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /** Who prepared a fix: a fixed rule or a model. */
 export const FixSource = LiteralKit(["Rule", "Model"]).pipe(
-  $I.annoteSchema("FixSource", { description: "Who prepared a fix: a fixed rule or a model." })
+  $I.annotate("FixSource", { description: "Who prepared a fix: a fixed rule or a model." })
 )
 
 /** The decoded value of `FixSource`. */

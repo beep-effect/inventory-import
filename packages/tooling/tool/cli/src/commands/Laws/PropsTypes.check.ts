@@ -24,13 +24,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { collapsedLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -46,8 +45,6 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/PropsTypes.rules")
 
 /** The ledger's file, from the root. */
 export const propsTypesLedger = ledgerShard("props-types")
@@ -96,7 +93,7 @@ export const PropsTypesFinding = S.TaggedUnion({
   },
   Unread: unreadFindingCase()
 }).pipe(
-  $I.annoteSchema("PropsTypesFinding", {
+  $I.annotate("PropsTypesFinding", {
     description: "Every exported component takes <Component>Props declared in its file, or a refusal and each place"
   })
 )

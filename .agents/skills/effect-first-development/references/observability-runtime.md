@@ -1,6 +1,5 @@
 # Always / Never — Observability + Runtime Boundaries (Examples 10-17)
 
-A package not yet swept still uses the old composer.
 
 Loaded on demand from `effect-first-development/SKILL.md`. Repository laws win on conflict.
 

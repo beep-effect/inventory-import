@@ -6,14 +6,18 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * Which jobs the list shows: one status, or all of them
  *
  * @category models
  */
-export const JobFilter = LiteralKit(["Waiting", "Ready", "Out", "All"]).annotate({
-  description: "Which jobs the list shows: one status, or all of them"
-})
+export const JobFilter = LiteralKit(["Waiting", "Ready", "Out", "All"]).pipe(
+  $I.annotate("JobFilter", {
+    description: "Which jobs the list shows: one status, or all of them"
+  })
+)
 export type JobFilter = typeof JobFilter.Type
 
 export declare namespace JobFilter {

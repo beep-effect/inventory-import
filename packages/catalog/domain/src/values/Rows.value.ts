@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * The rows one act on a group names, as one text
  *
@@ -19,9 +21,11 @@ import * as S from "effect/Schema"
  *
  * @category models
  */
-export const Rows = S.String.check(S.isMinLength(1), S.isMaxLength(1_000_000)).annotate({
-  description: "The rows one act on a group names, as one text"
-})
+export const Rows = S.String.check(S.isMinLength(1), S.isMaxLength(1_000_000)).pipe(
+  $I.annotate("Rows", {
+    description: "The rows one act on a group names, as one text"
+  })
+)
 export type Rows = typeof Rows.Type
 export declare namespace Rows {
   /**

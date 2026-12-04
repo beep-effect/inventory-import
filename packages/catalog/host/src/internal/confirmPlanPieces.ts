@@ -13,11 +13,14 @@ import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Chan
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
+import { $I } from "./identity.ts"
 import { piece } from "./pieces.ts"
 
-export const PieceKind = LiteralKit(["Rows", "Replacements"]).annotate({
-  description: "Which ordered list a stored plan piece belongs to"
-})
+export const PieceKind = LiteralKit(["Rows", "Replacements"]).pipe(
+  $I.annotate("PieceKind", {
+    description: "Which ordered list a stored plan piece belongs to"
+  })
+)
 export type PieceKind = typeof PieceKind.Type
 export declare namespace PieceKind {
   export type Encoded = "Rows" | "Replacements"
@@ -30,7 +33,12 @@ const rowCodec = S.Union([
   S.Struct({ ...PlannedRow.cases.Update.fields, changes }),
   PlannedRow.cases.Already,
   PlannedRow.cases.NotImported
-]).pipe(S.toTaggedUnion("status"), S.decodeTo(S.toType(PlannedRow)), S.toCodecJson)
+]).pipe(
+  S.toTaggedUnion("status"),
+  S.decodeTo(S.toType(PlannedRow)),
+  S.toCodecJson,
+  $I.annotate("RowCodec", { description: "One planned row as it is stored in a confirm plan piece." })
+)
 const replacementCodec = S.revealCodec(StagedReplacement)
 export type PieceSchemas = {
   readonly [PieceKind.Enum.Rows]: typeof rowCodec

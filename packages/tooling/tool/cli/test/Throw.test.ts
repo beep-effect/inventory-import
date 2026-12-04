@@ -20,7 +20,7 @@ const inRepository = Effect.gen(function* () {
 })
 
 const notRead =
-  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/identity/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
+  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/utils/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
 const clean = `out: throw:check OK  no throw statement is written (${notRead})`
 const refused = `err: throw:check FAIL  a throw statement is written. Write what each line says instead (${notRead}):`
 const instead =
@@ -248,7 +248,7 @@ describe("laws throw", () => {
           "scratchpad/src/idea.ts": script,
           "packages/foundation/ui-system/ui/src/components/tour.tsx": script,
           "packages/foundation/ui-system/ui/src/hooks/use-store.ts": script,
-          "packages/foundation/modeling/identity/src/Defect.ts": script,
+          "packages/foundation/modeling/utils/src/Defect.ts": script,
           "packages/foundation/testing/test-throw/src/throwInTest.ts": script
         },
         inRepository

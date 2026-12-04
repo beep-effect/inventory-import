@@ -1,11 +1,14 @@
 /**
- * The identity composer of the agent-record-model library (modeling), composed from the root of `@beep/identity/packages`, which has
- * no entry for it, so the identifiers read `@beep/agent-record-model/...`, as they would from one.
+ * The identity composer for `@beep/agent-record-model`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/agent-record-model`. */
-export const $AgentRecordModelId = $I.compose("agent-record-model").$AgentRecordModelId
+/**
+ * Names the declarations in `@beep/agent-record-model`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/agent-record-model")

@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The ways a file can be wrong as a whole. `wrongType`: not a .csv or .xlsx, whatever its name says. `empty`: no
  * values, or column names with no rows under them. `noHeaderRow`: no row reads as column names. `tooLarge`: over a
@@ -26,7 +28,7 @@ export const FileProblemKind = LiteralKit([
   "TooLarge",
   "Unreadable",
   "Incomplete"
-]).annotate({ description: "Which way the file is wrong as a whole" })
+]).pipe($I.annotate("FileProblemKind", { description: "Which way the file is wrong as a whole" }))
 /** The decoded value of `FileProblemKind`: which way the file is wrong as a whole. */
 export type FileProblemKind = typeof FileProblemKind.Type
 /** The encoded value of `FileProblemKind`, written out. */
@@ -45,10 +47,11 @@ export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique 
     fileName: S.String.annotateKey({ description: "The file's name, as the person chose it" }),
     problem: S.String.annotateKey({ description: "What is wrong with the file, in a sentence that names it" }),
     todo: S.String.annotateKey({ description: "What the person can do about it, in a sentence" })
-  }).annotate({
-    identifier: "FileProblem",
-    description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it"
-  })
+  }).pipe(
+    $I.annotate("FileProblem", {
+      description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it"
+    })
+  )
 ) {}
 
 /** The encoded value of `FileProblem`, written out. */
@@ -88,10 +91,11 @@ export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
 }
 
 /** Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes. */
-export const LongPart = LiteralKit(["Cells", "Headings"]).annotate({
-  identifier: "LongPart",
-  description: "cells: a piece of the file's rows. Headings: its column names and notes"
-})
+export const LongPart = LiteralKit(["Cells", "Headings"]).pipe(
+  $I.annotate("LongPart", {
+    description: "cells: a piece of the file's rows. Headings: its column names and notes"
+  })
+)
 /** The decoded value of `LongPart`. */
 export type LongPart = typeof LongPart.Type
 /** The encoded value of `LongPart`, written out. */
@@ -100,11 +104,12 @@ export declare namespace LongPart {
 }
 
 /** How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent. */
-export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).annotate({
-  identifier: "Incompleteness",
-  description:
-    "missing: a piece did not reach the server. Order: the pieces arrived out of order. Unsent: it could not be sent"
-})
+export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).pipe(
+  $I.annotate("Incompleteness", {
+    description:
+      "missing: a piece did not reach the server. Order: the pieces arrived out of order. Unsent: it could not be sent"
+  })
+)
 /** The decoded value of `Incompleteness`. */
 export type Incompleteness = typeof Incompleteness.Type
 /** The encoded value of `Incompleteness`, written out. */
@@ -123,10 +128,11 @@ class NotASpreadsheetInput extends S.Opaque<NotASpreadsheetInput, { readonly bra
     fileName: S.String,
     is: S.String,
     todo: S.String.pipe(S.withConstructorDefault(Effect.succeed("Choose a .csv or .xlsx file.")))
-  }).annotate({
-    identifier: "NotASpreadsheetInput",
-    description: "What a file that is not a spreadsheet is said with: its name, what it is, and what to do"
-  })
+  }).pipe(
+    $I.annotate("NotASpreadsheetInput", {
+      description: "What a file that is not a spreadsheet is said with: its name, what it is, and what to do"
+    })
+  )
 ) {}
 class UnreadableInput extends S.Opaque<UnreadableInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -135,10 +141,11 @@ class UnreadableInput extends S.Opaque<UnreadableInput, { readonly brand: unique
     todo: S.String.pipe(
       S.withConstructorDefault(Effect.succeed("Open it in Excel and save it again, or save it as CSV UTF-8."))
     )
-  }).annotate({
-    identifier: "UnreadableInput",
-    description: "What a file that could not be read is said with: its name, how it failed, and what to do"
-  })
+  }).pipe(
+    $I.annotate("UnreadableInput", {
+      description: "What a file that could not be read is said with: its name, how it failed, and what to do"
+    })
+  )
 ) {}
 
 /**

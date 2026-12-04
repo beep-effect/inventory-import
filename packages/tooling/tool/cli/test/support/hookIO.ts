@@ -14,9 +14,7 @@ import * as Stream from "effect/Stream"
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("test/support/hookIO")
+import { $I } from "../../src/internal/identity.ts"
 
 /** Controls the stdio and environment for the next invocation and reads what it printed. */
 export interface HookIOShape {
@@ -28,7 +26,7 @@ export interface HookIOShape {
 }
 
 /** The test's hook fixture. */
-export class HookIO extends Context.Service<HookIO, HookIOShape>()($I`HookIO`) {
+export class HookIO extends Context.Service<HookIO, HookIOShape>()($I.id("HookIO")) {
   static readonly layer = Layer.effectContext(
     Effect.gen(function* () {
       const input = yield* Ref.make("")

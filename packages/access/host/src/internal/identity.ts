@@ -1,10 +1,14 @@
 /**
- * The access host's identity composer: identifiers read `@beep/inventory/access/host/...`.
+ * The identity composer for `@inventory/access-host`.
  *
  * @packageDocumentation
  */
 
-import * as Id from "@beep/identity/Id"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@inventory/access-host`. */
-export const $AccessHostId = Id.make("inventory").$InventoryId.compose("access").$AccessId.compose("host").$HostId
+/**
+ * Names the declarations in `@inventory/access-host`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@inventory/access-host")

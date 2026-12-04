@@ -16,6 +16,7 @@ import * as S from "effect/Schema"
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { isCoveredBy } from "../../../Text.schema.ts"
+import { $I } from "../../../internal/identity.ts"
 import { LawRead, unreadSentence } from "./budget.ts"
 import { silencings } from "./directives.ts"
 import { codeFiles } from "./listed.ts"
@@ -47,15 +48,30 @@ export const statementFindings = {
   Clean: {},
   Refused: {},
   Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+    why: S.String.pipe(
+      $I.annotate("StatementListingWhy", { description: "What git said when it could not list the files" }),
+      S.annotateKey({ description: "What git said when it could not list the files" })
+    )
   },
   Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
+    place: S.String.pipe(
+      $I.annotate("SilencingPlace", { description: "The file and line of the comment, as file:line" }),
+      S.annotateKey({ description: "The file and line of the comment, as file:line" })
+    ),
+    directive: S.String.pipe(
+      $I.annotate("Directive", { description: "The comment's directive, as written" }),
+      S.annotateKey({ description: "The comment's directive, as written" })
+    )
   },
   Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
+    place: S.String.pipe(
+      $I.annotate("UnreadPlace", { description: "The file and line the law stopped at, as file:line" }),
+      S.annotateKey({ description: "The file and line the law stopped at, as file:line" })
+    ),
+    why: S.String.pipe(
+      $I.annotate("StatementUnreadWhy", { description: "Why the law did not read the file, in words" }),
+      S.annotateKey({ description: "Why the law did not read the file, in words" })
+    )
   }
 }
 

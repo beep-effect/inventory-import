@@ -1,19 +1,16 @@
 /**
- * `RuleFixMode`, as `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `RuleFixMode`, as `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /** Whether rule fixes arrive as proposals the person takes, or in force on arrival. */
 export const RuleFixMode = LiteralKit(["Propose", "Apply"]).pipe(
-  $I.annoteSchema("RuleFixMode", { description: "Whether rule fixes arrive as proposals or in force" })
+  $I.annotate("RuleFixMode", { description: "Whether rule fixes arrive as proposals or in force" })
 )
 
 /** Whether rule fixes wait for acceptance or arrive in force. */

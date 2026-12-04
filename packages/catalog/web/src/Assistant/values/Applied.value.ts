@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Patch } from "./Patch.value.ts"
 
 /** One change a request made, what it says, what takes it back, and whether the person removed it. */
@@ -18,7 +19,7 @@ export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }
     label: S.String,
     patch: Patch.annotateKey({ description: "The table state needed to undo this change" }),
     removed: S.Boolean.pipe(S.withConstructorDefault(Effect.succeed(false)))
-  }).annotate({ description: "An assistant change with its label and inverse patch" })
+  }).pipe($I.annotate("Applied", { description: "An assistant change with its label and inverse patch" }))
 ) {}
 export declare namespace Applied {
   export interface Encoded {

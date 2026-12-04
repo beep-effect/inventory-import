@@ -27,19 +27,18 @@ import type { AuthSettings } from "@inventory/access-host/Config"
 import { StagePassword, authSettingCodecs, authSettings } from "@inventory/access-host/Config"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
-import { $AccessHostId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 
-const $I = $AccessHostId.create("AuthSettingsTest")
 const runs = { arbitrary: { runs: 200 } }
 
 const GivenKind = S.Literals(["Repository", "Blank", "Text"]).pipe(
-  $I.annoteSchema("GivenKind", { description: "The case of a generated stage password" })
+  $I.annotate("GivenKind", { description: "The case of a generated stage password" })
 )
 
 /** A password a stage may be given: the repository's own, a blank made of spaces and line ends, or other text. */
 class Repository extends S.Opaque<Repository, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Repository", {}).pipe(
-    $I.annoteSchema("Repository", { description: "The password reserved for local test accounts" })
+    $I.annotate("Repository", { description: "The password reserved for local test accounts" })
   )
 ) {}
 class Blank extends S.Opaque<Blank, { readonly brand: unique symbol }>()(
@@ -48,18 +47,18 @@ class Blank extends S.Opaque<Blank, { readonly brand: unique symbol }>()(
     spaces: S.Array(S.Literals(["", " ", "\t", "\n", "\r\n"])).pipe(
       S.annotateKey({ description: "Whitespace pieces that form a blank setting" })
     )
-  }).pipe($I.annoteSchema("Blank", { description: "A supplied setting without a visible character" }))
+  }).pipe($I.annotate("Blank", { description: "A supplied setting without a visible character" }))
 ) {}
 class Text extends S.Opaque<Text, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Text", {
     text: StagePassword.check(S.isPattern(/\S/)).pipe(
       S.annotateKey({ description: "The exact nonblank password text" })
     )
-  }).pipe($I.annoteSchema("Text", { description: "Generated passwords containing a non-whitespace character" }))
+  }).pipe($I.annotate("Text", { description: "Generated passwords containing a non-whitespace character" }))
 ) {}
 const Given = GivenKind.mapMembers(() => Tuple.make(Repository, Blank, Text)).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annoteSchema("Given", { description: "Password settings covering refusal, absence and acceptance" })
+  $I.annotate("Given", { description: "Password settings covering refusal, absence and acceptance" })
 )
 
 /** The settings read from `values`, or why they cannot be. */
@@ -105,7 +104,7 @@ class AddressParts extends S.Opaque<AddressParts, { readonly brand: unique symbo
     // literal-case: URL fragment.
     fragment: S.Literals(["", "#top"]).pipe(S.annotateKey({ description: "The address fragment" }))
   }).pipe(
-    $I.annoteSchema("AddressParts", { description: "Independent parts that may make an address more than an origin" })
+    $I.annotate("AddressParts", { description: "Independent parts that may make an address more than an origin" })
   )
 ) {
   /** The address as written. */
@@ -127,12 +126,12 @@ class AddressParts extends S.Opaque<AddressParts, { readonly brand: unique symbo
 
 /** What follows `data:` in a data address: a media type, then a comma and the data. */
 const DataBody = S.String.check(S.isPattern(/^[a-z/;=]*,[A-Za-z0-9%.]*$/)).pipe(
-  $I.annoteSchema("DataBody", { description: "The media type and data of a data URL" })
+  $I.annotate("DataBody", { description: "The media type and data of a data URL" })
 )
 
 describe("the sign-in settings as read", () => {
   it("keeps the stage password schema identity", () => {
-    expect(S.resolveAnnotations(StagePassword)?.identifier).toBe($AccessHostId.create("AuthConfig")`StagePassword`)
+    expect(S.resolveAnnotations(StagePassword)?.identifier).toBe($I.id("StagePassword"))
   })
 
   it.effect("refuses the repository password in the schema's own words", () =>

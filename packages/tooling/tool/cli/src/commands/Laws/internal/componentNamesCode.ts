@@ -49,9 +49,9 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadable } from "./budget.ts"
 import { bare, isNamed } from "./idiomsCode.ts"
@@ -62,8 +62,6 @@ import { child, isNode, nameOf, parsedAs } from "./tryCode.ts"
 import type { UiComponent } from "./uiComponentsCode.ts"
 import { ComponentDeclared, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/componentNamesCode")
-
 /**
  * The two endings the law reads: a screen, which declares one component, and a component file, whose exports start
  * with its stem.
@@ -72,7 +70,7 @@ const $I = $RepoCliId.create("commands/Laws/internal/componentNamesCode")
  */
 // literal-case: the file ending it names (`X.screen.tsx`, `X.component.tsx`), cut off a file name as written
 export const NamedFileKind = LiteralKit(["screen", "component"]).pipe(
-  $I.annoteSchema("NamedFileKind", { description: "The ending of a file the component-names law reads" })
+  $I.annotate("NamedFileKind", { description: "The ending of a file the component-names law reads" })
 )
 
 /**
@@ -96,7 +94,7 @@ export declare namespace NamedFileKind {
  * @category schemas
  */
 export const NameFault = LiteralKit(["Second", "Constant", "Nested", "Unnamed", "Missing", "Prefix"]).pipe(
-  $I.annoteSchema("NameFault", { description: "What is wrong with a component's name, for its file" })
+  $I.annotate("NameFault", { description: "What is wrong with a component's name, for its file" })
 )
 
 /**
@@ -122,7 +120,7 @@ export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symb
     stem: S.String.pipe(
       S.annotateKey({ description: "The file's name before its ending, the name its components hold" })
     )
-  }).pipe($I.annoteSchema("NamedFile", { description: "A file the component-names law reads: its kind and stem" }))
+  }).pipe($I.annotate("NamedFile", { description: "A file the component-names law reads: its kind and stem" }))
 ) {}
 
 /** The encoded value of `NamedFile`, written out. */
@@ -154,7 +152,7 @@ export const NamedFilePath = S.String.check(
     decode: SchemaGetter.transform(namedPartsOf),
     encode: SchemaGetter.forbidden(() => "a file is not written back from its stem")
   }),
-  $I.annoteSchema("NamedFilePath", { description: "A screen or component file, read for its kind and stem" })
+  $I.annotate("NamedFilePath", { description: "A screen or component file, read for its kind and stem" })
 )
 
 /** The decoded value of `NamedFilePath`. */

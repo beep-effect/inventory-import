@@ -7,10 +7,10 @@
 
 import { describe, expect, it } from "@effect/vitest"
 
-import { $ObservabilityId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 
 describe("@beep/observability", () => {
   it("composes its identifiers under its own path", () => {
-    expect($ObservabilityId.make("Smoke")).toBe("@beep/observability/Smoke")
+    expect($I.id("Smoke")).toBe("@beep/observability/Smoke")
   })
 })

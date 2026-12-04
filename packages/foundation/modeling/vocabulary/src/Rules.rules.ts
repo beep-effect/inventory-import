@@ -47,9 +47,7 @@ import {
   Ratification,
   XsdDatatype
 } from "./Model.schema.ts"
-import { $VocabularyId } from "./internal/identity.ts"
-
-const $I = $VocabularyId.create("Rules")
+import { $I } from "./internal/identity.ts"
 
 const equivalentDefinition = S.toEquivalence(Definition)
 const equivalentDatatype = S.toEquivalence(XsdDatatype)
@@ -69,7 +67,7 @@ export class ParentException extends S.Opaque<ParentException, { readonly brand:
     class: ClassKey.pipe(S.annotateKey({ description: "The key of the class allowed no gist parent" })),
     reason: Definition.pipe(S.annotateKey({ description: "Why no gist class fits; the class's parent says the same" })),
     ratification: Ratification.pipe(S.annotateKey({ description: "The decision that allowed it" }))
-  }).pipe($I.annoteSchema("ParentException", { description: "One class allowed no gist parent, and why" }))
+  }).pipe($I.annotate("ParentException", { description: "One class allowed no gist parent, and why" }))
 ) {}
 
 /** `ParentException` on the wire. */
@@ -84,7 +82,7 @@ export declare namespace ParentException {
 /** The committed list of classes allowed no gist parent, in the order it is written. */
 export const ExceptionList = S.Array(
   ParentException.annotateKey({ description: "One class allowed no gist parent" }).pipe(S.Opaque<ParentException>())
-).pipe($I.annoteSchema("ExceptionList", { description: "The classes allowed no gist parent" }))
+).pipe($I.annotate("ExceptionList", { description: "The classes allowed no gist parent" }))
 /** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
 
@@ -113,7 +111,7 @@ export const RuleId = LiteralKit([
   "C14",
   "C15",
   "C16"
-]).pipe($I.annoteSchema("RuleId", { description: "A coherence rule of gate 4" }))
+]).pipe($I.annotate("RuleId", { description: "A coherence rule of gate 4" }))
 /** Runtime type of {@link RuleId}. */
 export type RuleId = typeof RuleId.Type
 
@@ -147,7 +145,7 @@ export const TermKind = LiteralKit([
   "Gist",
   "Exception",
   "Vocabulary"
-]).pipe($I.annoteSchema("TermKind", { description: "The table of the vocabulary a finding's key belongs to" }))
+]).pipe($I.annotate("RulesTermKind", { description: "The table of the vocabulary a finding's key belongs to" }))
 /** Runtime type of {@link TermKind}. */
 export type TermKind = typeof TermKind.Type
 
@@ -178,7 +176,7 @@ export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }
     // No upper bound: a sentence quotes what the vocabulary wrote (two versions, with any build metadata), and a cap
     // would make the gate throw on a vocabulary that decoded, losing every finding.
     detail: S.String.check(S.isNonEmpty()).pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
-  }).pipe($I.annoteSchema("Finding", { description: "One broken coherence rule, naming the term" }))
+  }).pipe($I.annotate("Finding", { description: "One broken coherence rule, naming the term" }))
 ) {}
 
 /** `Finding` on the wire. */

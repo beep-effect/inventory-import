@@ -139,7 +139,7 @@ export const isOldComposer = (name: string): boolean => name === "$I" || /^\$[A-
 export const oldVerbs: ReadonlyArray<string> = ["annoteSchema", "annote", "annoteError", "make"]
 
 /** Whether a module is the identity package's: by its name, or its module name. */
-export const isIdentityModule = (module: string): boolean => module === "@beep/identity-next/Identity"
+export const isIdentityModule = (module: string): boolean => module === "@beep/identity/Identity"
 
 /** Whether an import names the package composer. */
 export const isIdentityFileImport = (module: string): boolean => /(^|\/)internal\/identity(\.ts)?$/.test(module)

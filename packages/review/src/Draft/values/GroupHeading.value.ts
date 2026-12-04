@@ -1,6 +1,5 @@
 /**
- * `GroupHeading`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `GroupHeading`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -9,16 +8,14 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /**
  * How a group of fixes is named in its heading and on its button: by the one value its rows end in, by the caller's
  * label for the change, or, when its rows end in different values and no label was given, by no value at all.
  */
 export const GroupHeadingKind = LiteralKit(["Value", "Labelled", "Mixed"]).pipe(
-  $I.annoteSchema("GroupHeadingKind", {
+  $I.annotate("GroupHeadingKind", {
     description:
       "A group named by its one value, by the caller's label, or by none when its rows end in different values"
   })
@@ -43,7 +40,7 @@ export const GroupHeading = GroupHeadingKind.toTaggedUnion("kind")({
     label: S.String.pipe(S.annotateKey({ description: "The fix's `label`: what the change is called" }))
   },
   Mixed: {}
-}).pipe($I.annoteSchema("GroupHeading", { description: "How a group of fixes is named in its heading" }))
+}).pipe($I.annotate("GroupHeading", { description: "How a group of fixes is named in its heading" }))
 
 /** The decoded value of `GroupHeading`. */
 export type GroupHeading = typeof GroupHeading.Type

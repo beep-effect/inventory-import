@@ -11,9 +11,7 @@ import * as S from "effect/Schema"
 
 import type { EvidenceMissing, EvidenceRefused } from "./AgentRecord.errors.ts"
 import { ObjectKey, Tombstone } from "./Evidence.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("EvidenceStore")
+import { $I } from "./internal/identity.ts"
 
 /**
  * One object to keep: its key and its bytes.
@@ -24,7 +22,7 @@ export class StoredObject extends S.Opaque<StoredObject, { readonly brand: uniqu
   S.Struct({
     key: ObjectKey.pipe(S.annotateKey({ description: "Where it is kept" })),
     bytes: S.Uint8Array.pipe(S.annotateKey({ description: "What is kept" }))
-  }).pipe($I.annoteSchema("StoredObject", { description: "One object to keep" }))
+  }).pipe($I.annotate("StoredObject", { description: "One object to keep" }))
 ) {}
 
 /** `StoredObject` on the wire. */
@@ -44,7 +42,7 @@ export class EraseRequest extends S.Opaque<EraseRequest, { readonly brand: uniqu
   S.Struct({
     keys: S.Array(ObjectKey).pipe(S.annotateKey({ description: "The objects to delete" })),
     tombstone: Tombstone.pipe(S.annotateKey({ description: "What was erased and why, kept in their place" }))
-  }).pipe($I.annoteSchema("EraseRequest", { description: "The objects to delete, and their tombstone" }))
+  }).pipe($I.annotate("EraseRequest", { description: "The objects to delete, and their tombstone" }))
 ) {}
 
 /** `EraseRequest` on the wire. */
@@ -76,4 +74,4 @@ export interface EvidenceStoreShape {
  *
  * @category services
  */
-export class EvidenceStore extends Context.Service<EvidenceStore, EvidenceStoreShape>()($I`EvidenceStore`) {}
+export class EvidenceStore extends Context.Service<EvidenceStore, EvidenceStoreShape>()($I.id("EvidenceStore")) {}

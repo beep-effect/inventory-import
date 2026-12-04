@@ -19,19 +19,16 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import type { Break } from "./Internals.schema.ts"
 import { FileClass, InternalsFinding, InternalsRule } from "./Internals.schema.ts"
 import { isVendored, layerOf } from "./Kinds.schema.ts"
 import type { FileRead, PackageRead } from "./internal/internalsCode.ts"
 import { isInternalPath, judgePackage, readLinks, readSignatures, targetsOf } from "./internal/internalsCode.ts"
 import { isVendoredUi, uiPackageOf } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Internals.check")
 
 /**
  * The one field of a `package.json` the law must tell absent from empty: `exports`.
@@ -44,7 +41,7 @@ export class ExportsField extends S.Opaque<ExportsField, { readonly brand: uniqu
       S.annotateKey({ description: "The export map, entry to target; absent when the package closes nothing" }),
       S.OptionFromOptionalKey
     )
-  }).pipe($I.annoteSchema("ExportsField", { description: "A package.json's exports field, absent or present" }))
+  }).pipe($I.annotate("ExportsField", { description: "A package.json's exports field, absent or present" }))
 ) {}
 
 /** The encoded value of `ExportsField`, written out. */

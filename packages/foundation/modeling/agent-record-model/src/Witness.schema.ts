@@ -13,9 +13,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { FlagSetting, Harness, RepositoryName, Sha256, TextSetting, Writer } from "./Common.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("Witness")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A parser's version, written on every row it produces so a rebuild by a newer one can be told apart.
@@ -24,7 +22,7 @@ const $I = $AgentRecordModelId.create("Witness")
  */
 export const ParserVersion = S.String.check(
   S.isPattern(/^[a-z0-9-]+@[0-9]+$/, { expected: "a parser version as name@number" })
-).pipe(S.brand("ParserVersion"), $I.annoteSchema("ParserVersion", { description: "A parser's name and version" }))
+).pipe(S.brand("ParserVersion"), $I.annotate("ParserVersion", { description: "A parser's name and version" }))
 export type ParserVersion = typeof ParserVersion.Type
 export declare namespace ParserVersion {
   export type Encoded = string
@@ -40,7 +38,7 @@ export class SessionKey extends S.Opaque<SessionKey, { readonly brand: unique sy
   S.Struct({
     harness: Harness.pipe(S.annotateKey({ description: "The harness that recorded the session" })),
     sessionId: S.NonEmptyString.pipe(S.annotateKey({ description: "The harness's own id of the session" }))
-  }).pipe($I.annoteSchema("SessionKey", { description: "A session as one harness names it" }))
+  }).pipe($I.annotate("SessionKey", { description: "A session as one harness names it" }))
 ) {}
 
 /** `SessionKey` on the wire. */
@@ -66,7 +64,7 @@ export class RunSettings extends S.Opaque<RunSettings, { readonly brand: unique 
     fastMode: FlagSetting.pipe(S.annotateKey({ description: "Whether fast mode was on" })),
     harnessVersion: TextSetting.pipe(S.annotateKey({ description: "The harness's version" })),
     route: TextSetting.pipe(S.annotateKey({ description: "How requests reached the model: direct, a proxy" }))
-  }).pipe($I.annoteSchema("RunSettings", { description: "A run's settings, each recorded or unknown" }))
+  }).pipe($I.annotate("RunSettings", { description: "A run's settings, each recorded or unknown" }))
 ) {}
 
 /** `RunSettings` on the wire. */
@@ -104,7 +102,7 @@ export const WitnessTable = LiteralKit([
   "wait",
   "compaction",
   "unread"
-]).pipe($I.annoteSchema("WitnessTable", { description: "Which Witness table a row belongs to" }))
+]).pipe($I.annotate("WitnessTable", { description: "Which Witness table a row belongs to" }))
 export type WitnessTable = typeof WitnessTable.Type
 export declare namespace WitnessTable {
   export type Encoded = WitnessTable
@@ -131,7 +129,7 @@ export class WitnessSession extends S.Opaque<WitnessSession, { readonly brand: u
     startedAt: at,
     parsedBy,
     evidence
-  }).pipe($I.annoteSchema("WitnessSession", { description: "A session as one harness saw it" }))
+  }).pipe($I.annotate("WitnessSession", { description: "A session as one harness saw it" }))
 ) {}
 
 /** `WitnessSession` on the wire. */
@@ -152,9 +150,7 @@ export declare namespace WitnessSession {
   }
 }
 
-const Role = LiteralKit(["Person", "Agent", "System"]).pipe(
-  $I.annoteSchema("Role", { description: "Who spoke in a turn" })
-)
+const Role = LiteralKit(["Person", "Agent", "System"]).pipe($I.annotate("Role", { description: "Who spoke in a turn" }))
 
 /**
  * One turn of a session.
@@ -170,7 +166,7 @@ export class WitnessTurn extends S.Opaque<WitnessTurn, { readonly brand: unique 
     at,
     parsedBy,
     evidence
-  }).pipe($I.annoteSchema("WitnessTurn", { description: "One turn of a session" }))
+  }).pipe($I.annotate("WitnessTurn", { description: "One turn of a session" }))
 ) {}
 
 /** `WitnessTurn` on the wire. */
@@ -197,7 +193,7 @@ export class Usage extends S.Opaque<Usage, { readonly brand: unique symbol }>()(
     output: S.Natural.pipe(S.annotateKey({ description: "Output tokens" })),
     cacheRead: S.Natural.pipe(S.annotateKey({ description: "Tokens read from the prompt cache" })),
     cacheWrite: S.Natural.pipe(S.annotateKey({ description: "Tokens written to the prompt cache" }))
-  }).pipe($I.annoteSchema("Usage", { description: "The tokens one model call used" }))
+  }).pipe($I.annotate("Usage", { description: "The tokens one model call used" }))
 ) {}
 
 /** `Usage` on the wire. */
@@ -226,7 +222,7 @@ export class WitnessModelCall extends S.Opaque<WitnessModelCall, { readonly bran
     at,
     parsedBy,
     evidence
-  }).pipe($I.annoteSchema("WitnessModelCall", { description: "One call to a model" }))
+  }).pipe($I.annotate("WitnessModelCall", { description: "One call to a model" }))
 ) {}
 
 /** `WitnessModelCall` on the wire. */
@@ -259,7 +255,7 @@ export class WitnessToolCall extends S.Opaque<WitnessToolCall, { readonly brand:
     at,
     parsedBy,
     evidence
-  }).pipe($I.annoteSchema("WitnessToolCall", { description: "One call to a tool" }))
+  }).pipe($I.annotate("WitnessToolCall", { description: "One call to a tool" }))
 ) {}
 
 /** `WitnessToolCall` on the wire. */
@@ -290,7 +286,7 @@ export class WitnessSkillUse extends S.Opaque<WitnessSkillUse, { readonly brand:
     at,
     parsedBy,
     evidence
-  }).pipe($I.annoteSchema("WitnessSkillUse", { description: "One use of a skill" }))
+  }).pipe($I.annotate("WitnessSkillUse", { description: "One use of a skill" }))
 ) {}
 
 /** `WitnessSkillUse` on the wire. */
@@ -321,7 +317,7 @@ export class WitnessSpawn extends S.Opaque<WitnessSpawn, { readonly brand: uniqu
     at,
     parsedBy,
     evidence
-  }).pipe($I.annoteSchema("WitnessSpawn", { description: "A sub-agent or workflow child the session started" }))
+  }).pipe($I.annotate("WitnessSpawn", { description: "A sub-agent or workflow child the session started" }))
 ) {}
 
 /** `WitnessSpawn` on the wire. */
@@ -352,7 +348,7 @@ export class WitnessWait extends S.Opaque<WitnessWait, { readonly brand: unique 
     waited: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long the session stood" })),
     parsedBy,
     evidence
-  }).pipe($I.annoteSchema("WitnessWait", { description: "A wait on a person" }))
+  }).pipe($I.annotate("WitnessWait", { description: "A wait on a person" }))
 ) {}
 
 /** `WitnessWait` on the wire. */
@@ -375,7 +371,7 @@ export declare namespace WitnessWait {
  */
 export class WitnessCompaction extends S.Opaque<WitnessCompaction, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag(WitnessTable.Enum.compaction), session, turn, at, parsedBy, evidence }).pipe(
-    $I.annoteSchema("WitnessCompaction", { description: "A compaction of the session's context" })
+    $I.annotate("WitnessCompaction", { description: "A compaction of the session's context" })
   )
 ) {}
 
@@ -406,7 +402,7 @@ export class WitnessUnread extends S.Opaque<WitnessUnread, { readonly brand: uni
     evidence: S.Array(Sha256).pipe(
       S.annotateKey({ description: "Available evidence digests, empty when the file itself could not be read" })
     )
-  }).pipe($I.annoteSchema("WitnessUnread", { description: "A captured file no parser could read" }))
+  }).pipe($I.annotate("WitnessUnread", { description: "A captured file no parser could read" }))
 ) {}
 
 /** `WitnessUnread` on the wire. */
@@ -438,7 +434,7 @@ export const WitnessRow = WitnessTable.mapMembers(() =>
     WitnessCompaction,
     WitnessUnread
   )
-).pipe(S.toTaggedUnion("kind"), $I.annoteSchema("WitnessRow", { description: "A row of the Witness tables" }))
+).pipe(S.toTaggedUnion("kind"), $I.annotate("WitnessRow", { description: "A row of the Witness tables" }))
 export type WitnessRow = typeof WitnessRow.Type
 export declare namespace WitnessRow {
   export type Encoded =

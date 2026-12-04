@@ -10,6 +10,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
+import { $I } from "./identity.ts"
+
 class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>()(
   S.Struct({
     item: ItemRow.fields.item,
@@ -21,7 +23,11 @@ class CreatedRow extends S.Opaque<CreatedRow, { readonly brand: unique symbol }>
     sourcePart: ItemRow.fields.part,
     fields: ItemRow.fields.fields,
     version: ItemRow.fields.version
-  }).annotate({ description: "An item's row as itemRow stores it: its origin under the table's column names" })
+  }).pipe(
+    $I.annotate("CreatedRow", {
+      description: "An item's row as itemRow stores it: its origin under the table's column names"
+    })
+  )
 ) {}
 
 class CopyRow extends S.Opaque<CopyRow, { readonly brand: unique symbol }>()(
@@ -33,7 +39,7 @@ class CopyRow extends S.Opaque<CopyRow, { readonly brand: unique symbol }>()(
     fields: ReplacedCopy.fields.fields,
     version: ReplacedCopy.fields.version,
     replacedBy: ReplacedCopy.fields.replacedBy
-  }).annotate({ description: "A copy as itemRowCopy stores it, one not put back" })
+  }).pipe($I.annotate("CopyRow", { description: "A copy as itemRowCopy stores it, one not put back" }))
 ) {}
 
 const ItemRowFromCreated = CreatedRow.pipe(
@@ -45,7 +51,7 @@ const ItemRowFromCreated = CreatedRow.pipe(
       () => "An item row is written by the ItemRows projection, never back into a read row"
     )
   }),
-  S.annotate({ identifier: "ItemRowFromCreated", description: "An itemRow row read as the item row it holds" })
+  $I.annotate("ItemRowFromCreated", { description: "An itemRow row read as the item row it holds" })
 )
 
 const ReplacedCopyFromRow = CopyRow.pipe(
@@ -55,7 +61,7 @@ const ReplacedCopyFromRow = CopyRow.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "A copy is written by the ItemRows projection, never back into a read row")
   }),
-  S.annotate({ identifier: "ReplacedCopyFromRow", description: "An itemRowCopy row not put back, read as its copy" })
+  $I.annotate("ReplacedCopyFromRow", { description: "An itemRowCopy row not put back, read as its copy" })
 )
 
 /** The fields selected when reading a replaced copy. */

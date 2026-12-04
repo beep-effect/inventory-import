@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The Activity line for a staged upload
  *
@@ -26,7 +28,7 @@ export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonl
     by: S.String.pipe(S.annotateKey({ description: "The member who staged the file" })),
     action: S.Literal("UploadedAFile").pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(S.annotateKey({ description: "The staged file name and row count shown in Activity" }))
-  }).annotate({ description: "The Activity line for a staged upload" })
+  }).pipe($I.annotate("DraftUploadActivity", { description: "The Activity line for a staged upload" }))
 ) {}
 export declare namespace DraftUploadActivity {
   /**

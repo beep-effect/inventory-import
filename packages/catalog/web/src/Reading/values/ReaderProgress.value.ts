@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Canonical progress at worker receipt; the worker wire uses null while the total is unknown. */
 export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -14,7 +16,7 @@ export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: u
       description: "Estimated or counted rows, unknown while opening a workbook"
     }),
     exact: S.Boolean.annotateKey({ description: "The total was counted rather than estimated" })
-  }).annotate({ description: "Progress decoded from the reader worker" })
+  }).pipe($I.annotate("ReaderProgress", { description: "Progress decoded from the reader worker" }))
 ) {}
 export declare namespace ReaderProgress {
   export interface Encoded {

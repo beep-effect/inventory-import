@@ -35,6 +35,7 @@ import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
 import { CatalogServerSession, CatalogSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
+import { $I } from "./internal/identity.ts"
 
 /** The usage model with the Worker's session in front of it. */
 const usageModel = Layer.merge(UsageSession, UsageHosted)
@@ -65,9 +66,7 @@ export interface HostedModelsShape {
  *
  * @category services
  */
-export class HostedModels extends Context.Service<HostedModels, HostedModelsShape>()(
-  "@inventory/model-app/Models.host/HostedModels"
-) {}
+export class HostedModels extends Context.Service<HostedModels, HostedModelsShape>()($I.id("HostedModels")) {}
 
 /**
  * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded

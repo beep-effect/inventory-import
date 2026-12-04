@@ -12,13 +12,15 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import { $I } from "../../internal/identity.ts"
 import { IsoDate } from "./IsoDate.value.ts"
 
 /** The three ways an item stands in the stock list. */
-export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).annotate({
-  identifier: "StockingKind",
-  description: "In use, not in use, or no longer stocked since a day"
-})
+export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).pipe(
+  $I.annotate("StockingKind", {
+    description: "In use, not in use, or no longer stocked since a day"
+  })
+)
 /** The decoded value of `StockingKind`. */
 export type StockingKind = typeof StockingKind.Type
 /** The encoded value of `StockingKind`, written out. */
@@ -27,14 +29,15 @@ export declare namespace StockingKind {
 }
 
 class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Active") }).annotate({ identifier: "Active", description: "The item is in use" })
+  S.Struct({ kind: S.tag("Active") }).pipe($I.annotate("Active", { description: "The item is in use" }))
 ) {}
 
 class Inactive extends S.Opaque<Inactive, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Inactive") }).annotate({
-    identifier: "Inactive",
-    description: "The item is not in use, and nobody said it was discontinued"
-  })
+  S.Struct({ kind: S.tag("Inactive") }).pipe(
+    $I.annotate("Inactive", {
+      description: "The item is not in use, and nobody said it was discontinued"
+    })
+  )
 ) {}
 
 class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbol }>()(
@@ -43,7 +46,7 @@ class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbo
     on: IsoDate.annotate({ description: "ISO date discontinued", examples: ["2024-06-19"] }).pipe(
       S.annotateKey({ description: "The day the item stopped being stocked, as year-month-day" })
     )
-  }).annotate({ identifier: "Discontinued", description: "The item stopped being stocked on a day; it is not in use" })
+  }).pipe($I.annotate("Discontinued", { description: "The item stopped being stocked on a day; it is not in use" }))
 ) {}
 
 /**
@@ -51,18 +54,17 @@ class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbo
  * active flag beside a discontinued date), so "discontinued and active" cannot be said: an item with a
  * discontinued date is not active. Stored as the two columns it replaces; `stockingOf` reads them.
  */
-export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued))
-  .annotate({ identifier: "Stocking", description: "Whether the item is in use, and since when it is not stocked" })
-  .pipe(
-    S.toTaggedUnion("kind"),
-    withStatics((Cases) => {
-      type Cases = typeof Cases.Type
-      return {
-        discontinuedOn: (stocking: Cases): O.Option<string> =>
-          Cases.guards.Discontinued(stocking) ? O.some(stocking.on) : O.none()
-      }
-    })
-  )
+export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued)).pipe(
+  $I.annotate("Stocking", { description: "Whether the item is in use, and since when it is not stocked" }),
+  S.toTaggedUnion("kind"),
+  withStatics((Cases) => {
+    type Cases = typeof Cases.Type
+    return {
+      discontinuedOn: (stocking: Cases): O.Option<string> =>
+        Cases.guards.Discontinued(stocking) ? O.some(stocking.on) : O.none()
+    }
+  })
+)
 /** The decoded value of `Stocking`. */
 export type Stocking = typeof Stocking.Type
 /** `Stocking` on the wire. */

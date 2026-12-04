@@ -9,9 +9,14 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>()(
+import { $I } from "../internal/identity.ts"
+
+class PhoneDrawerChunkNotLoaded extends S.TaggedError<PhoneDrawerChunkNotLoaded, { readonly brand: unique symbol }>(
+  $I.id("PhoneDrawerChunkNotLoaded")
+)(
   "PhoneDrawerChunkNotLoaded",
-  { cause: S.Defect({ includeStack: true }) }
+  { cause: S.Defect({ includeStack: true }) },
+  { description: "The browser could not load the phone review drawer." }
 ) {}
 
 type DrawerLoader = Extract<

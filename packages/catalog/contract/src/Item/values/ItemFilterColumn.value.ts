@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** A column the Items table can be filtered by. */
 // literal-case: table column ids used in the Items URL
 export const ItemFilterColumn = LiteralKit([
@@ -18,9 +20,11 @@ export const ItemFilterColumn = LiteralKit([
   "lotTracked",
   "quantityOnHand",
   "unitCost"
-]).annotate({
-  description: "A column the Items table can be filtered by"
-})
+]).pipe(
+  $I.annotate("ItemFilterColumn", {
+    description: "A column the Items table can be filtered by"
+  })
+)
 /** The decoded value of `ItemFilterColumn`: a column the Items table can be filtered by. */
 export type ItemFilterColumn = typeof ItemFilterColumn.Type
 /** The encoded value of `ItemFilterColumn`, written out. */

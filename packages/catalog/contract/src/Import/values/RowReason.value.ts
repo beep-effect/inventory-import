@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { CaseText, CellExcerpt, storedText } from "./CellExcerpt.value.ts"
@@ -21,7 +22,7 @@ export class RowLocation extends S.Opaque<RowLocation, { readonly brand: unique 
       S.annotateKey({ description: "The file's label for the item within the row, when there is one" }),
       S.OptionFromOptionalKey
     )
-  }).annotate({ identifier: "RowLocation", description: "A spreadsheet row and its optional item label" })
+  }).pipe($I.annotate("RowLocation", { description: "A spreadsheet row and its optional item label" }))
 ) {}
 export declare namespace RowLocation {
   export interface Encoded {
@@ -32,10 +33,11 @@ export declare namespace RowLocation {
 
 /** The dimensions a cell must give together. */
 // literal-case: length, width and height are JSON dimension field names.
-export const MeasurementKey = S.Literals(["length", "width", "height"]).annotate({
-  identifier: "MeasurementKey",
-  description: "A dimension that must accompany the other two"
-})
+export const MeasurementKey = S.Literals(["length", "width", "height"]).pipe(
+  $I.annotate("MeasurementKey", {
+    description: "A dimension that must accompany the other two"
+  })
+)
 export type MeasurementKey = typeof MeasurementKey.Type
 export declare namespace MeasurementKey {
   export type Encoded = "length" | "width" | "height"
@@ -151,7 +153,7 @@ export const RowReason = S.TaggedUnion({
   KeptStored: { sku },
   AlreadyThere: { sku },
   UnreadableValue: {}
-}).annotate({ identifier: "RowReason", description: "The facts behind one reason in a row review" })
+}).pipe($I.annotate("RowReason", { description: "The facts behind one reason in a row review" }))
 export type RowReason = typeof RowReason.Type
 export declare namespace RowReason {
   export type NoColumn = Extract<RowReason, { readonly _tag: "NoColumn" }>

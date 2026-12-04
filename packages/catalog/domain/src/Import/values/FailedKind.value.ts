@@ -7,6 +7,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * The write that died on our side: a confirm or a take-back
  *
@@ -16,10 +18,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export const FailedKind = LiteralKit(["Confirm", "TakeBack"]).annotate({
-  identifier: "FailedKind",
-  description: "The write that died on our side: a confirm or a take-back"
-})
+export const FailedKind = LiteralKit(["Confirm", "TakeBack"]).pipe(
+  $I.annotate("FailedKind", {
+    description: "The write that died on our side: a confirm or a take-back"
+  })
+)
 export type FailedKind = typeof FailedKind.Type
 export declare namespace FailedKind {
   /**

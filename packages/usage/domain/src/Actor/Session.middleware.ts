@@ -14,6 +14,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import { CurrentActor } from "./Actor.context.ts"
 
 /**
@@ -22,10 +23,10 @@ import { CurrentActor } from "./Actor.context.ts"
  * (`requiredForClient`; Benjamin, 2026-11-28, "Yes, required"): one built without saying who calls does not type-check,
  * where before it was built and every call of it refused.
  */
-export class Session extends RpcMiddleware.Service<Session, { readonly provides: CurrentActor }>()(
-  "@inventory/usage-domain/Actor/Session",
-  { error: S.Union([NotSignedIn, StorageUnavailable]), requiredForClient: true }
-) {}
+export class Session extends RpcMiddleware.Service<Session, { readonly provides: CurrentActor }>()($I.id("Session"), {
+  error: S.Union([NotSignedIn, StorageUnavailable]),
+  requiredForClient: true
+}) {}
 
 /**
  * The client half for a client whose every call says who acts in its own headers: the site's gateway, which hands on

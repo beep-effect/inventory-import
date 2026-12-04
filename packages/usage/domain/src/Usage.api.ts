@@ -10,10 +10,13 @@
 import * as Domain from "@alchemy.run/domain"
 
 import { Usage } from "./Usage.model.ts"
+import { $I } from "./internal/identity.ts"
 
 /** The server's Api over the usage model: `TakeCall` before every model call, and no read. */
 export class UsageServerApi extends Domain.Api(
   "UsageServerApi",
   { model: Usage, commands: ["TakeCall"], views: [], streams: [], queries: [] },
-  { description: "What the server sends to the usage model: one model call taken before a model is asked" }
+  $I.named("UsageServerApi", {
+    description: "What the server sends to the usage model: one model call taken before a model is asked"
+  })
 ) {}

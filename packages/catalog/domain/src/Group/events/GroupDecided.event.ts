@@ -13,6 +13,7 @@ import * as Domain from "@alchemy.run/domain"
 import { absentAsNone } from "@beep/schema/Wire"
 
 import { actionNoticeField } from "../../Review/values/ActionNotice.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { InForce } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
@@ -39,7 +40,9 @@ export class Event extends Domain.Event(
       S.withConstructorDefault(Effect.succeedNone)
     )
   },
-  { description: "One act on a group of rows was recorded: its rows, what it does to each, and whose it is" }
+  $I.named("GroupDecided", {
+    description: "One act on a group of rows was recorded: its rows, what it does to each, and whose it is"
+  })
 ) {}
 
 /**

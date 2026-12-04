@@ -8,15 +8,13 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("internal/CountStart")
+import { $I } from "../../internal/identity.ts"
 
 /** One newly encountered facet spelling group, before rows have been counted. */
 export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique symbol }>()(
   S.Struct({
     n: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
-  }).pipe($I.annoteSchema("FacetStart", { description: "A new facet group's count" }))
+  }).pipe($I.annotate("FacetStart", { description: "A new facet group's count" }))
 ) {}
 /** `FacetStart` as it is encoded. */
 export declare namespace FacetStart {

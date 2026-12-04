@@ -25,19 +25,17 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../../internal/identity.ts"
 import { linesOf } from "./lines.ts"
 import { isIdentityMatch } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
 import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
-const $I = $RepoCliId.create("commands/Laws/internal/defaultsCode")
-
 /** The four ways code answers a question its schema should have answered. */
 const DefaultsKind = LiteralKit(["Fallback", "Absence", "Unwrap", "Normalise"]).pipe(
-  $I.annoteSchema("DefaultsKind", { description: "How code answers a question its schema should have answered" })
+  $I.annotate("DefaultsKind", { description: "How code answers a question its schema should have answered" })
 )
 
 /** The decoded value of `DefaultsKind`. */
@@ -53,7 +51,7 @@ class DefaultsPlace extends S.Opaque<DefaultsPlace, { readonly brand: unique sym
     kind: DefaultsKind.pipe(S.annotateKey({ description: "The syntax finding kind" })),
     line: S.Int.pipe(S.annotateKey({ description: "The line from one" })),
     code: S.String.pipe(S.annotateKey({ description: "Source text identifying the finding independently of its line" }))
-  }).pipe($I.annoteSchema("DefaultsPlace", { description: "One default or absence idiom in a source file" }))
+  }).pipe($I.annotate("DefaultsPlace", { description: "One default or absence idiom in a source file" }))
 ) {}
 
 /** What one file holds, or why it was not read. */
@@ -62,7 +60,7 @@ const DefaultsRead = S.TaggedUnion({
   Unread: {
     complaint: S.String.pipe(S.annotateKey({ description: "The first parser complaint when reading stopped" }))
   }
-}).pipe($I.annoteSchema("DefaultsRead", { description: "What a source file holds for the defaults law" }))
+}).pipe($I.annotate("DefaultsRead", { description: "What a source file holds for the defaults law" }))
 
 /** The decoded value of `DefaultsRead`. */
 type DefaultsRead = typeof DefaultsRead.Type
@@ -524,23 +522,23 @@ const kindOf: {
 
 /** A screen's file, as the defaults law reads it: a `.tsx`. */
 const ScreenFile = S.String.check(S.isPattern(/\.tsx$/, { expected: "a .tsx file" })).pipe(
-  $I.annoteSchema("ScreenFile", { description: "A .tsx file, which the defaults law reads as a screen's" })
+  $I.annotate("ScreenFile", { description: "A .tsx file, which the defaults law reads as a screen's" })
 )
 
 /** A test file, as the defaults law reads it: under a `test/` or `tests/` folder, or named `.test.` or `.spec.`. */
 const DefaultsTest = S.String.check(
   S.isPattern(/(?:^|\/)(?:test|tests)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/, { expected: "a test file" })
-).pipe($I.annoteSchema("DefaultsTest", { description: "A test file, as the defaults law reads one" }))
+).pipe($I.annotate("DefaultsTest", { description: "A test file, as the defaults law reads one" }))
 
 /** A file under a `src/` folder. */
 const SourceFile = S.String.check(S.isPattern(/(?:^|\/)src\//, { expected: "a file under src/" })).pipe(
-  $I.annoteSchema("SourceFile", { description: "A file under a src/ folder" })
+  $I.annotate("SourceFile", { description: "A file under a src/ folder" })
 )
 
 /** A file of a context's business packages: its contract, domain or host. */
 const BusinessFile = S.String.check(
   S.isPattern(/^packages\/[^/]+\/(?:contract|domain|host)\//, { expected: "a file of a contract, domain or host" })
-).pipe($I.annoteSchema("BusinessFile", { description: "A file of a context's contract, domain or host package" }))
+).pipe($I.annotate("BusinessFile", { description: "A file of a context's contract, domain or host package" }))
 
 /**
  * The places of one file, in the order they are written.

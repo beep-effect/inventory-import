@@ -15,16 +15,13 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { readGrepHits } from "../../GitAnswer.schema.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/PrivatePaths.rules")
+import { $I } from "../../internal/identity.ts"
 
 /** A home folder of a named person on Linux, macOS or Windows, or a folder kept outside the repository. */
 export const privatePath =
@@ -68,7 +65,7 @@ export const PrivatePathsFinding = S.TaggedUnion({
   Refused: {},
   At: { place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })) }
 }).pipe(
-  $I.annoteSchema("PrivatePathsFinding", {
+  $I.annotate("PrivatePathsFinding", {
     description:
       "No private home path in the repository or private folder in the scratchpad, or a refusal and each place one is"
   })

@@ -9,8 +9,12 @@ import * as S from "effect/Schema"
 
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The staged rows copied between the worker and the page. */
-export const StagedRows = S.Array(StagedRow).annotate({ description: "One chunk of staged rows on the reader wire" })
+export const StagedRows = S.Array(StagedRow).pipe(
+  $I.annotate("StagedRows", { description: "One chunk of staged rows on the reader wire" })
+)
 export type StagedRows = typeof StagedRows.Type
 export declare namespace StagedRows {
   export type Encoded = ReadonlyArray<StagedRow.Encoded>

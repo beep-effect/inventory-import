@@ -15,6 +15,7 @@ import * as Tuple from "effect/Tuple"
 import { Confidence } from "../../Import/values/Confidence.value.ts"
 import { ProposalEvidence, recordedEvidence } from "../../Import/values/ProposalEvidence.value.ts"
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { Category, categoryFromWord } from "../../values/Category.value.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
@@ -46,17 +47,19 @@ const rowSuggestion = {
 }
 
 class NameSuggestion extends S.Opaque<NameSuggestion, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Name"), ...rowSuggestion }).annotate({
-    identifier: "NameSuggestion",
-    description: "A name for a row whose name is empty, from its description"
-  })
+  S.Struct({ kind: S.tag("Name"), ...rowSuggestion }).pipe(
+    $I.annotate("NameSuggestion", {
+      description: "A name for a row whose name is empty, from its description"
+    })
+  )
 ) {}
 
 class CategorySuggestion extends S.Opaque<CategorySuggestion, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Category"), ...rowSuggestion }).annotate({
-    identifier: "CategorySuggestion",
-    description: "A listed category for a row whose category is not one of them"
-  })
+  S.Struct({ kind: S.tag("Category"), ...rowSuggestion }).pipe(
+    $I.annotate("CategorySuggestion", {
+      description: "A listed category for a row whose category is not one of them"
+    })
+  )
 ) {}
 
 class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: unique symbol }>()(
@@ -71,10 +74,11 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
     by: SuggestionBy,
     confidence: SuggestionConfidence,
     basis: suggestionBasis
-  }).annotate({
-    identifier: "ColumnSuggestion",
-    description: "A file column for a field no heading matched"
-  })
+  }).pipe(
+    $I.annotate("ColumnSuggestion", {
+      description: "A file column for a field no heading matched"
+    })
+  )
 ) {}
 
 /**
@@ -86,12 +90,12 @@ class ColumnSuggestion extends S.Opaque<ColumnSuggestion, { readonly brand: uniq
  */
 export const Suggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(NameSuggestion, CategorySuggestion, ColumnSuggestion)
-)
-  .annotate({
-    identifier: "Suggestion",
+).pipe(
+  $I.annotate("Suggestion", {
     description: "A stored suggestion for something the fixed rules cannot settle; the person accepts or rejects it"
-  })
-  .pipe(S.toTaggedUnion("kind"))
+  }),
+  S.toTaggedUnion("kind")
+)
 /** The decoded value of `Suggestion`. */
 export type Suggestion = typeof Suggestion.Type
 /** `Suggestion` on the wire. */
@@ -137,25 +141,23 @@ export declare namespace Suggestion {
   }
 }
 
+const NewNameSuggestion = NameSuggestion.mapFields(Struct.omit(["id"])).pipe(
+  $I.annotate("NewNameSuggestion", { description: "A name suggested for a row, before it is stored" })
+)
+const NewCategorySuggestion = CategorySuggestion.mapFields(Struct.omit(["id"])).pipe(
+  $I.annotate("NewCategorySuggestion", { description: "A category suggested for a row, before it is stored" })
+)
+const NewColumnSuggestion = ColumnSuggestion.mapFields(Struct.omit(["id"])).pipe(
+  $I.annotate("NewColumnSuggestion", { description: "A file column suggested for a field, before it is stored" })
+)
+
 /** A suggestion before it is stored: everything but its id. */
 export const NewSuggestion = SuggestionKind.mapMembers(() =>
-  Tuple.make(
-    NameSuggestion.mapFields(Struct.omit(["id"])).annotate({
-      identifier: "NewNameSuggestion",
-      description: "A name suggested for a row, before it is stored"
-    }),
-    CategorySuggestion.mapFields(Struct.omit(["id"])).annotate({
-      identifier: "NewCategorySuggestion",
-      description: "A category suggested for a row, before it is stored"
-    }),
-    ColumnSuggestion.mapFields(Struct.omit(["id"])).annotate({
-      identifier: "NewColumnSuggestion",
-      description: "A file column suggested for a field, before it is stored"
-    })
-  )
+  Tuple.make(NewNameSuggestion, NewCategorySuggestion, NewColumnSuggestion)
+).pipe(
+  $I.annotate("NewSuggestion", { description: "A suggestion before it is stored: everything but its id" }),
+  S.toTaggedUnion("kind")
 )
-  .annotate({ identifier: "NewSuggestion", description: "A suggestion before it is stored: everything but its id" })
-  .pipe(S.toTaggedUnion("kind"))
 /** The decoded value of `NewSuggestion`. */
 export type NewSuggestion = typeof NewSuggestion.Type
 /** `NewSuggestion` written out: a `Suggestion` with no id. */
