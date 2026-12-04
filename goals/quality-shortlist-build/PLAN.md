@@ -133,11 +133,13 @@ Benjamin's to open, or to give to an agent in beep-effect.
 - 2026-12-01: Part 28 is five pull requests, one an answer; a status holds one link, so they are listed in
   [history/2026-12-01-catalog-contract.md](history/2026-12-01-catalog-contract.md).
 
-## Current blocker
+## Closed
 
-- 38 (`@inventory/catalog-web`) waits for ui-grammar step 12 and the catalog-web work named in the row.
-- 39 (the app's web folder) waits for ui-grammar step 13.
-- 40: version 2 of the API document, which no goal opens.
+Closed on 2026-12-04, with `main` at `96b494d55`. Rows 0 to 39, 41 and 42 are `done`; every pull request they cite,
+directly or through their history notes, is merged (113 of them, the last row 38's
+[#1113](https://github.com/beep-effect/inventory-import/pull/1113), `6929f7d8`). Row 40 is not built: it waits for
+version 2 of the API document, which no goal opens ([answer 18](SPEC.md#decisions)). The four beep-effect pull
+requests stay Benjamin's to open. [history/2026-12-04-closed.md](history/2026-12-04-closed.md) has the evidence.
 
-The morning list: the one-off audit of the stored `D1Instant` texts in the preview and production databases (part 15).
-It needs the Cloudflare account.
+What stays open: row 40, the beep-effect list, and part 15's one-off audit of the stored `D1Instant` texts in the
+preview and production databases, which needs the Cloudflare account.
