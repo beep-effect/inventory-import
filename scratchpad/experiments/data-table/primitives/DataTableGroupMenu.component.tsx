@@ -1,6 +1,6 @@
 /**
  * The Group menu, made from the sort menu's parts (`DataTableSortMenu.component.tsx`): a Group button with how many
- * columns group the rows, and a popover of those columns, outermost first, each changed from a field list, removed with
+ * columns group the rows (its icon alone while nothing is grouped), and a popover of those columns, outermost first, each changed from a field list, removed with
  * the bin or Backspace and dragged by the grip, then "Add grouping" and "Reset grouping". A grouping has no direction:
  * the groups come in the column's own order. The columns are the view's own (`groupBy`); the screen writes them back.
  *
@@ -31,6 +31,7 @@ import {
   FacetedTrigger
 } from "@inventory/ui/components/faceted"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import {
   Sortable,
   SortableContent,
@@ -121,25 +122,39 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   return (
     <Sortable<string> value={A.fromIterable(props.keys)} onValueChange={props.onChange} getItemValue={(item: string) => item}>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            onKeyDown={(event) => {
-              if (getIsRemoveKey(event) && grouped) {
-                event.preventDefault()
-                props.onChange([])
-              }
-            }}
-          >
-            <ListTree className="text-muted-foreground" />
-            {groupWords.group}
-            {grouped && (
+        {grouped ? (
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              onKeyDown={(event) => {
+                if (getIsRemoveKey(event)) {
+                  event.preventDefault()
+                  props.onChange([])
+                }
+              }}
+            >
+              <ListTree className="text-muted-foreground" />
+              {groupWords.group}
               <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
                 {props.keys.length}
               </Badge>
-            )}
-          </Button>
-        </PopoverTrigger>
+            </Button>
+          </PopoverTrigger>
+        ) : (
+          // PROVISIONAL PC1: until the rows are grouped, Group is its icon alone, named to a screen reader and on
+          // hover, so today's toolbar keeps its one line and nothing below it moves (build 2's bar); grouped, it
+          // widens to its name and count. Where Group belongs when the row is full is Benjamin's to say.
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="icon" aria-label={groupWords.group}>
+                  <ListTree className="text-muted-foreground" />
+                </Button>
+              </PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{groupWords.group}</TooltipContent>
+          </Tooltip>
+        )}
         <PopoverContent
           dir={dir}
           aria-labelledby={labelId}

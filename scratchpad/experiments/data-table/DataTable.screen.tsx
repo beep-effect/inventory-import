@@ -548,7 +548,14 @@ const DerivedTable = <Row,>(props: {
           <LazyFilterMenu table={binding} />
         </React.Suspense>
         {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
-        <React.Suspense fallback={<StandIn icon={<ListTree className="text-muted-foreground" />} label="Group" />}>
+        <React.Suspense
+          fallback={
+            // Its icon alone, as the menu draws it while nothing is grouped (PC1).
+            <Button variant="outline" size="icon" disabled aria-label="Group">
+              <ListTree className="text-muted-foreground" />
+            </Button>
+          }
+        >
           <LazyGroupMenu columns={binding.columns} view={binding.view} />
         </React.Suspense>
       </DataTableToolbar>
@@ -634,7 +641,8 @@ const DerivedTable = <Row,>(props: {
       ))
     : undefined
   // On a phone the totals read as one block after the cards: the row count, then each calculation chosen, in the
-  // column's format. The block reads them; the menus that choose them are under the table's columns.
+  // column's format, each at the end of its line. The block reads them; the menus that choose them are under the
+  // table's columns.
   const phoneTotals = A.getSomes(
     A.map(slots, (slot) =>
       slot.kind === "Display"
@@ -644,7 +652,8 @@ const DerivedTable = <Row,>(props: {
             ({ calculation, result }) => ({
               id: slot.id,
               label: `${slot.column.label} · ${totalsWords.calculations[calculation]}`,
-              content: totalContent(slot.column, result)
+              // A total is a figure, or the words for why there is none: at the line's end, as the cards' numbers are.
+              content: <div className="text-end tabular-nums">{totalContent(slot.column, result)}</div>
             })
           )
     )

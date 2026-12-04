@@ -7,6 +7,8 @@ import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { TooltipProvider } from "@inventory/ui/components/tooltip"
+
 import { itemsTable } from "../DataTable.data.tsx"
 import { GroupedValue } from "../table/Group.ts"
 import { FormatChoiceId } from "../table/FormatChoice.ts"
@@ -69,6 +71,25 @@ describe("a group's row, its button and its heading", () => {
     expect(A.length(Str.split(html, "<td"))).toBe(3)
   })
 
+  it("lets the button's value give way before the first column's subtotal is cut", () => {
+    const html = ReactDOMServer.renderToStaticMarkup(
+      <table>
+        <tbody>
+          <DataTableGroupRow
+            columns={[nameColumn, costColumn]}
+            depth={0}
+            toggle={toggle(true)}
+            cells={["155 items", null]}
+            end={[false, true]}
+          />
+        </tbody>
+      </table>
+    )
+    // The button may shrink (its value truncates); the subtotal may not.
+    expect(html).not.toContain("inline-flex shrink-0")
+    expect(html).toContain('<span class="shrink-0 tabular-nums">155 items</span>')
+  })
+
   it("draws the value with no row, as the column's cell draws it", () => {
     const value = (operand: string | number, unit?: string) =>
       GroupedValue.cases.Value.make({ value: operand, unit: O.fromUndefinedOr(unit) })
@@ -114,17 +135,26 @@ describe("a group's row, its button and its heading", () => {
 
   it("lists no grouping as the sort menu lists no sorting", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
-      <DataTableGroupMenu columns={[{ id: "category", label: "Category" }]} keys={[]} onChange={() => undefined} />
+      <TooltipProvider>
+        <DataTableGroupMenu columns={[{ id: "category", label: "Category" }]} keys={[]} onChange={() => undefined} />
+      </TooltipProvider>
     )
-    expect(html).toContain("Group")
+    // PROVISIONAL PC1: ungrouped, Group is its icon alone, named to a screen reader and on hover, so the toolbar keeps
+    // its one line.
+    expect(html).toContain('aria-label="Group"')
+    expect(html).toContain("size-9")
+    expect(html).not.toContain("</svg>Group")
     const grouped = ReactDOMServer.renderToStaticMarkup(
-      <DataTableGroupMenu
-        columns={[{ id: "category", label: "Category" }]}
-        keys={["category"]}
-        onChange={() => undefined}
-      />
+      <TooltipProvider>
+        <DataTableGroupMenu
+          columns={[{ id: "category", label: "Category" }]}
+          keys={["category"]}
+          onChange={() => undefined}
+        />
+      </TooltipProvider>
     )
-    // The badge counts the columns grouping the rows.
+    // Grouped, it widens to its name, and the badge counts the columns grouping the rows.
+    expect(grouped).toContain("</svg>Group")
     expect(grouped).toContain(">1<")
   })
 })

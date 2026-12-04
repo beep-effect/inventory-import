@@ -311,7 +311,8 @@ export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
     size="sm"
     aria-expanded={props.open}
     onClick={props.onToggle}
-    className="h-7 max-w-full min-w-0 justify-start gap-1.5 px-1 font-medium"
+    // It may shrink, its value truncating, so the first column's subtotal beside it is never cut.
+    className="h-7 max-w-full min-w-0 shrink justify-start gap-1.5 px-1 font-medium"
   >
     <ChevronRight className={cn("transition-transform rtl:-scale-x-100", props.open && "rotate-90 rtl:scale-x-100")} />
     <span className="sr-only">{props.label}: </span>
@@ -359,7 +360,9 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
         {index === 0 ? (
           <div className="flex min-w-0 items-center justify-between gap-2" style={{ paddingInlineStart: `${props.depth}rem` }}>
             {props.toggle}
-            {props.cells[0] ?? null}
+            {props.cells[0] === null || props.cells[0] === undefined ? null : (
+              <span className="shrink-0 tabular-nums">{props.cells[0]}</span>
+            )}
           </div>
         ) : (
           (props.cells[index] ?? null)
