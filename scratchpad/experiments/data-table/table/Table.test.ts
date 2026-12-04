@@ -8,6 +8,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -17,6 +18,14 @@ import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import { StringType } from "../core/DataType/index.ts"
 import { ArrayType, PropertyDefinition } from "../core/Property/Property.model.ts"
+import type { NumberFormat as NumberFormatType } from "../core/ValueFormat/index.ts"
+import {
+  NumberFormat,
+  PropertyOrConstant,
+  SiblingMissing,
+  SiblingNotText,
+  ValueFormat
+} from "../core/ValueFormat/index.ts"
 import { receivedDayType, unitCostType } from "../kit/CatalogValueTypes.data.ts"
 import { cellValue } from "./CellValue.ts"
 import type { CellProps, Drawn, Entry } from "./Kit.ts"
@@ -483,5 +492,86 @@ describe("a lazy draw", () => {
     expect([guarded, O.isSome(cellOf(drawn))]).toEqual([1, true])
     // The cell is an element's type, never called by the draw: a cell may use hooks.
     expect(celled).toBe(0)
+  })
+})
+
+// -----------------------------------------------------------------------------
+// (d) A column's own format, and a format chosen over it
+// -----------------------------------------------------------------------------
+
+describe("a column's own format", () => {
+  const asNumber = (format: NumberFormatType) => ValueFormat.cases.Number.make({ format })
+  const unitFrom = (sibling: string) =>
+    asNumber(
+      NumberFormat.cases.CustomUnit.make({
+        unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make(sibling) })
+      })
+    )
+  const text = (drawn: Drawn): string =>
+    O.match(shown(drawn), {
+      onNone: () => drawn._tag,
+      onSome: (element) => ReactDOMServer.renderToStaticMarkup(element)
+    })
+  const quantities = Table.of(itemMetadata, catalogKit).columns("sku", "quantityOnHand", "reorderPoint")
+
+  it("draws the value through it, the unit read from the row's sibling, with no cell and no problem", () => {
+    const table = quantities.column("quantityOnHand", { format: unitFrom("uom") })
+    const quantity = columnOf(table.columns, "quantityOnHand")
+    expect([text(quantity.draw(row)), quantity.from.cell, table.problems]).toEqual(["12 EA", "Property", []])
+  })
+
+  it("says absence as the column says it, whatever the format", () => {
+    const table = quantities.column("reorderPoint", { format: unitFrom("uom") })
+    expect(columnOf(table.columns, "reorderPoint").draw(row)).toEqual({ _tag: "Blank" })
+  })
+
+  it("refuses a sibling that is missing or not text, naming both fields", () => {
+    const missing = quantities.column("quantityOnHand", { format: unitFrom("unit") })
+    const notText = quantities.column("reorderPoint", { format: unitFrom("quantityOnHand") })
+    expect([missing.problems, notText.problems]).toEqual([
+      [
+        {
+          _tag: "FormatRefused",
+          name: "quantityOnHand",
+          violation: SiblingMissing.make({
+            property: PropertyApiName.make("quantityOnHand"),
+            sibling: PropertyApiName.make("unit")
+          })
+        }
+      ],
+      [
+        {
+          _tag: "FormatRefused",
+          name: "reorderPoint",
+          violation: SiblingNotText.make({
+            property: PropertyApiName.make("reorderPoint"),
+            sibling: PropertyApiName.make("quantityOnHand"),
+            siblingType: "Integer"
+          })
+        }
+      ]
+    ])
+  })
+
+  it("refuses an override that gives a cell and a format, and a format the data type does not admit", () => {
+    const both = quantities.column("quantityOnHand", { cell: onHand, format: unitFrom("uom") })
+    expect(A.map(both.problems, (problem) => problem._tag)).toEqual(["CellAndFormat"])
+    const words = ValueFormat.cases.Boolean.make({ valueIfTrue: "On", valueIfFalse: "Off" })
+    const wrong = quantities.column("quantityOnHand", { format: words })
+    expect(A.map(wrong.problems, (problem) => problem._tag)).toEqual(["FormatRefused"])
+  })
+
+  it("draws a chosen format over the column's own drawing, and says a value the format cannot print with why", () => {
+    const quantity = columnOf(quantities.column("quantityOnHand", { cell: onHand }).columns, "quantityOnHand")
+    const ratio = asNumber(NumberFormat.cases.Ratio.make({ ratioType: "Percentage" }))
+    expect(text(quantity.drawAs(row, ratio))).toBe("1,200%")
+    const bogus = asNumber(
+      NumberFormat.cases.Currency.make({
+        style: "Standard",
+        currencyCode: PropertyOrConstant.cases.Constant.make({ value: "US$" })
+      })
+    )
+    expect(quantity.drawAs(row, bogus)).toEqual({ _tag: "Refused", reason: "NotACurrencyCode", text: "US$" })
+    expect(text(quantity.draw(row))).toBe("12 pcs")
   })
 })

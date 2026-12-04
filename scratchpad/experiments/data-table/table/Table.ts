@@ -8,7 +8,10 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as O from "effect/Option"
 
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
+import type { FormatViolation } from "../core/ValueFormat/index.ts"
+import { checkFormat } from "../core/ValueFormat/index.ts"
 import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
@@ -44,6 +47,10 @@ export type TableProblem = Data.TaggedEnum<{
   NamedTwice: { readonly name: string }
   /** An override of a name the table does not show: nothing changed. */
   NotAColumn: { readonly name: string }
+  /** An override's format the column's data type does not admit, or whose sibling is missing or not text. */
+  FormatRefused: { readonly name: string; readonly violation: FormatViolation }
+  /** An override that gives both a cell and a format: the cell draws, and the format is never used. */
+  CellAndFormat: { readonly name: string }
 }>
 
 /**
@@ -83,6 +90,35 @@ export interface TableBuilder<Row> {
   ) => Table<Row, Names>
 }
 
+// What an override's format breaks: a cell beside it, or the formats policy of the column's data type.
+const formatProblems = <Row, A>(
+  metadata: Metadata<Row>,
+  name: string,
+  override: Override<Row, A>
+): ReadonlyArray<TableProblem> =>
+  O.match(O.fromUndefinedOr(override.format), {
+    onNone: (): ReadonlyArray<TableProblem> => [],
+    onSome: (rule) =>
+      A.appendAll(
+        override.cell === undefined ? [] : [TableProblem.CellAndFormat({ name })],
+        O.match(
+          A.findFirst(metadata.ordered, (reader) => reader.name === name),
+          {
+            onNone: (): ReadonlyArray<TableProblem> => [],
+            onSome: (reader) =>
+              A.map(
+                checkFormat(
+                  rule,
+                  { name: PropertyApiName.make(name), type: reader.definition.dataType },
+                  metadata.objectType.properties
+                ),
+                (violation) => TableProblem.FormatRefused({ name, violation })
+              )
+          }
+        )
+      )
+  })
+
 const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
   metadata: Metadata<Row>,
   kit: Kit,
@@ -99,7 +135,7 @@ const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
           columns: A.map(named.columns, (column) =>
             column.property.name === name ? resolve(kit, metadata, name, override) : column
           ),
-          problems: named.problems
+          problems: A.appendAll(named.problems, formatProblems(metadata, name, override))
         })
       : makeTable(metadata, kit, {
           columns: named.columns,

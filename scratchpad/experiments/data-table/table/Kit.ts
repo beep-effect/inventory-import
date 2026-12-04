@@ -21,6 +21,7 @@ import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
+import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInputOf, Offers } from "./Offers.ts"
 import { filterInputsFor } from "./Offers.ts"
@@ -71,7 +72,8 @@ export type DataTypeEntries = { readonly [T in PropertyTypeKind]: Entry<DecodedV
 
 /**
  * What drawing one cell gives: nothing to show (an absent value the property allows), a required value that is
- * missing, the element, or a value its guard refused (shown, never hidden).
+ * missing, the element, a value its guard refused (shown, never hidden), or a value the column's format could not
+ * print (said with why and the value as written, never hidden either).
  *
  * @category models
  */
@@ -80,6 +82,7 @@ export type Drawn = Data.TaggedEnum<{
   Missing: {}
   Shown: { readonly element: React.ReactElement }
   Mismatch: { readonly expected: string }
+  Refused: { readonly reason: FormatRefusedReason; readonly text: string }
 }>
 
 /**

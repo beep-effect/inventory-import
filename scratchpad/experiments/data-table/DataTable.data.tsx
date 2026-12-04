@@ -20,14 +20,15 @@ import type { HeadingMode } from "./DerivedTable.binding.ts"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "./core/ValueFormat/index.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
-import { alignsRight, formatWhole } from "./primitives/CellFormat.rules.ts"
+import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import type { ConditionKind } from "./table/Condition.ts"
-import { Metadata } from "./table/Metadata.ts"
 import { readByDerived } from "./table/Derived.ts"
+import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
@@ -69,6 +70,17 @@ export const itemsMetadata = Result.map(
  *
  * @category data
  */
+/**
+ * A quantity in the unit its row names: "3,911 BX", the unit read from the row's UoM as text.
+ *
+ * @category formatting
+ */
+export const inUom: ValueFormat = ValueFormat.cases.Number.make({
+  format: NumberFormat.cases.CustomUnit.make({
+    unit: PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
+  })
+})
+
 export const itemsTable = Result.map(itemsMetadata, (metadata) =>
   DataTable.of(metadata, experimentKit)
     .columns(
@@ -97,11 +109,8 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
     })
     .column("uom", { label: labels.uom })
     .column("unitCost", { label: labels.unitCost })
-    .column("quantityOnHand", {
-      label: labels.quantityOnHand,
-      cell: ({ value, row }) => `${formatWhole(value)} ${row.uom}`
-    })
-    .column("reorderPoint", { label: labels.reorderPoint, cell: ({ value, row }) => `${formatWhole(value)} ${row.uom}` })
+    .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom })
+    .column("reorderPoint", { label: labels.reorderPoint, format: inUom })
     .column("isActive", { label: labels.isActive })
     .column("lotTracked", { label: labels.lotTracked })
     .column("tags", {

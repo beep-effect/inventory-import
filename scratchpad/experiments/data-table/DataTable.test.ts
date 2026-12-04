@@ -19,6 +19,7 @@ import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
+import { formatWhole } from "./primitives/CellFormat.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
@@ -74,6 +75,10 @@ const columns = Result.match(itemsTable, {
 describe("the experiment's table", () => {
   it("has a kit with no problems (P4)", () => {
     expect(experimentKit.problems).toEqual([])
+  })
+
+  it("has no table problems: each declared format is one its column's data type admits, its sibling text", () => {
+    expect(Result.map(itemsTable, (table) => table.problems)).toEqual(Result.succeed([]))
   })
 
   it("derives today's Items columns that the row can name, in today's order and words", () => {
@@ -192,6 +197,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             Blank: blank.length,
             Missing: A.filter(drawn, (cell) => cell.tag === "Missing").length,
             Mismatch: A.filter(drawn, (cell) => cell.tag === "Mismatch").length,
+            Refused: A.filter(drawn, (cell) => cell.tag === "Refused").length,
             blankColumns: A.sort(A.dedupe(A.map(blank, (cell) => cell.name)), Str.Order)
           }
         }),
@@ -206,6 +212,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           Blank: 388,
           Missing: 0,
           Mismatch: 0,
+          Refused: 0,
           blankColumns: ["dimensions", "discontinuedOn", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
         },
         {
@@ -215,6 +222,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           Blank: 63,
           Missing: 0,
           Mismatch: 0,
+          Refused: 0,
           blankColumns: ["dimensions", "discontinuedOn", "firstReceivedOn", "reorderPoint", "tags", "vendors"]
         }
       ])
@@ -245,7 +253,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     })
   )
   it.effect(
-    "reads Active and Discontinued as today's cells read the stored stocking, row by row",
+    "reads Active and Discontinued as today's cells read the stored stocking, and a quantity in its unit, row by row",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
       const text = (name: string, row: ItemRow): string =>
@@ -258,6 +266,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
                 Blank: () => "Not set",
                 Missing: () => "Missing",
                 Mismatch: () => "Mismatch",
+                Refused: () => "Refused",
                 Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element)
               })
           }
@@ -268,7 +277,13 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             const row = itemsDerived.row(item)
             return {
               active: [text("isActive", row), isActive(item.stocking) ? "Yes" : "No"],
-              discontinued: [text("discontinuedOn", row), O.getOrElse(discontinuedOn(item.stocking), () => "Not set")]
+              discontinued: [text("discontinuedOn", row), O.getOrElse(discontinuedOn(item.stocking), () => "Not set")],
+              // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
+              quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],
+              reorder: [
+                text("reorderPoint", row),
+                O.match(item.reorderPoint, { onNone: () => "Not set", onSome: (n) => `${formatWhole(n)} ${item.uom}` })
+              ]
             }
           })
         ),
@@ -277,6 +292,9 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       const all = A.flatten(compared)
       expect(A.filter(all, (row) => row.active[0] !== row.active[1])).toEqual([])
       expect(A.filter(all, (row) => row.discontinued[0] !== row.discontinued[1])).toEqual([])
+      expect(A.filter(all, (row) => row.quantity[0] !== row.quantity[1])).toEqual([])
+      expect(A.filter(all, (row) => row.reorder[0] !== row.reorder[1])).toEqual([])
+      expect(A.filter(all, (row) => row.reorder[0] !== "Not set").length).toBeGreaterThan(0)
       expect(A.map(compared, (rows) => rows.length)).toEqual([155, 25])
     })
   )

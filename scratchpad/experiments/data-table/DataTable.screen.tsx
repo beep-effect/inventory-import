@@ -190,7 +190,8 @@ const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Ro
     Blank: () => <Cell.Blank />,
     Missing: () => <Cell.Missing />,
     Shown: ({ element }) => element,
-    Mismatch: ({ expected }) => <Cell.Mismatch expected={expected} />
+    Mismatch: ({ expected }) => <Cell.Mismatch expected={expected} />,
+    Refused: ({ reason, text }) => <Cell.Refused reason={reason} text={text} />
   })
   return alignsRight(column.property.definition.dataType) ? (
     <div className="text-end tabular-nums">{inner}</div>

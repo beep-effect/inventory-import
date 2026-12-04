@@ -19,6 +19,7 @@ import { NotSet } from "@inventory/ui/NotSet.component"
 import { Badge } from "@inventory/ui/components/badge"
 
 import type { Day } from "../core/Value/Value.model.ts"
+import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { isBlank } from "../table/Order.rules.ts"
@@ -105,6 +106,20 @@ const MismatchCell = (props: MismatchProps) => (
   <span className="text-destructive">{mismatchSentence(props.expected)}</span>
 )
 
+/**
+ * What the refused cell takes: why the format could not print the value, and the value as written.
+ *
+ * @category models
+ */
+export interface RefusedProps {
+  readonly reason: FormatRefusedReason
+  readonly text: string
+}
+
+const RefusedCell = (props: RefusedProps) => (
+  <span className="text-destructive">{`${cellWords.refused[props.reason]}: ${props.text}`}</span>
+)
+
 // Exported under the data types' names; declared with a suffix, so no global (Number, Boolean, Date) is shadowed.
 export {
   BlankCell as Blank,
@@ -118,6 +133,7 @@ export {
   MissingCell as Missing,
   MoneyCell as Money,
   NumberCell as Number,
+  RefusedCell as Refused,
   TagCell as Tag,
   TextCell as Text,
   TimestampCell as Timestamp

@@ -21,9 +21,11 @@ import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { PropertyType } from "../core/Property/Property.model.ts"
+import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import type { CellProps, Component, Kit } from "./Kit.ts"
 import { Drawn } from "./Kit.ts"
+import { drawFormatted, readerSettings, rowContext } from "./Formatted.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
@@ -97,6 +99,12 @@ export interface Override<Row, A> {
    * a-code-reads-in-its-owners-words.
    */
   readonly words?: (value: A) => string
+  /**
+   * The column's own formatting rule, drawn when no format is chosen: a quantity in the unit its row names. A rule
+   * that reads a sibling reads it as text from the same row, so the override needs no cell. An override gives a cell or
+   * a format, never both (`TableProblem.CellAndFormat`).
+   */
+  readonly format?: ValueFormat
   readonly without?: Removals
 }
 
@@ -137,6 +145,13 @@ export interface ResolvedColumn<Row> {
   readonly property: PropertyDescription
   readonly label: string
   readonly draw: (row: Row) => Drawn
+  /** The column's own formatting rule, when its override gives one: what `draw` prints with. */
+  readonly format: O.Option<ValueFormat>
+  /**
+   * Draws the row's value through a chosen rule instead of the column's own drawing: absence and a value not of the
+   * column's type are said as `draw` says them; the rule's refusal is `Refused`.
+   */
+  readonly drawAs: (row: Row, rule: ValueFormat) => Drawn
   readonly filters: ReadonlyArray<FilterInput>
   readonly metrics: ReadonlyArray<PropertyMetricKind>
   readonly groupings: ReadonlyArray<GroupByKind>
@@ -240,27 +255,44 @@ export const resolveReader: {
     ),
     () => kit.wordsByDataType(tag)
   )
-  const draw = (row: Row): Drawn =>
+  const format = O.fromUndefinedOr(override.format)
+  // Absence and a blank value are said alike whatever draws the value.
+  const present = (row: Row, drawValue: (value: unknown) => Drawn): Drawn =>
     O.match(reader.get(row), {
       onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
-      onSome: (value) =>
-        isBlank(O.some(value))
-          ? Drawn.Blank()
-          : cell !== undefined
-          ? isOwn(value)
+      onSome: (value) => (isBlank(O.some(value)) ? Drawn.Blank() : drawValue(value))
+    })
+  const drawAs = (row: Row, rule: ValueFormat): Drawn =>
+    present(row, (value) =>
+      isOwn(value)
+        ? drawFormatted({ tag, value }, rule, rowContext(row, readerSettings()))
+        : Drawn.Mismatch({ expected: tag })
+    )
+  const draw = (row: Row): Drawn =>
+    cell !== undefined
+      ? present(row, (value) =>
+          isOwn(value)
             ? Drawn.Shown({ element: React.createElement(cell, { value, property, row }) })
             : Drawn.Mismatch({ expected: tag })
-          : O.match(byType, {
-              onNone: () => kit.drawByDataType(tag, value, property),
-              onSome: (entry) => entry.draw(value, property, kit.byDataType)
-            })
-    })
+        )
+      : O.match(format, {
+          onSome: (rule) => drawAs(row, rule),
+          onNone: () =>
+            present(row, (value) =>
+              O.match(byType, {
+                onNone: () => kit.drawByDataType(tag, value, property),
+                onSome: (entry) => entry.draw(value, property, kit.byDataType)
+              })
+            )
+        })
   return {
     property,
     label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
       O.getOrElse(property.definition.displayName, () => defaultLabel(property.name))
     ),
     draw,
+    format,
+    drawAs,
     filters: removing(lower.filters, override.without?.filters),
     metrics: removing(lower.metrics, override.without?.metrics),
     groupings: removing(lower.groupings, override.without?.groupings),
@@ -268,7 +300,7 @@ export const resolveReader: {
     sortable: orderable[tag],
     from: {
       // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
-      cell: cell !== undefined ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",
+      cell: cell !== undefined || O.isSome(format) ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",
       offers: override.without !== undefined ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType"
     },
     problems
