@@ -29,11 +29,15 @@ fixture of vendored findings is reported and passes.
 
 **The law, re-run.** Two readers who did not write the law ran `bun run beep laws internals --workspaces --files`:
 the orchestrator on the delegate's working tree (43 workspaces, 3,081 files, 292 findings, all vendored:
-[verification](2026-12-03-public-surface-verification.md)), and the public-surface session on the merged tree at
-`6f5d951f2`. It exited 0 and read 43 workspaces and 3,087 files (1,716 public, 163 internal, 1,029 test, 178
-vendored, 1 generated). The six files more than the first reading are `main`'s new agent-record and decision-outcome
-files. Its 292 findings are all vendored, the upstream note's subject: 254 self-imports, 18 barrels, 10 index keys,
-4 unexported public files, 3 internal names, 2 internal signatures and 1 re-export from `internal/`.
+[verification](2026-12-03-public-surface-verification.md)), and the public-surface session on the merged trees.
+At `6f5d951f2` (`main` at `094e3d52c`) it exited 0: 43 workspaces, 3,087 files, 292 findings, all vendored.
+`main` then took identity's close (#1018, `af435945a`), which gave every package an `internal/identity.ts`. On that
+merge the law refused four packages whose pattern keys could reach the new folder (`packages/catalog/web`,
+`packages/client`, `packages/foundation/ui-system/ui`, `packages/usage/domain`: rule `undenied-internal`), so each
+gained the `"./internal/*": null` key the others have. The final reading exited 0: 42 workspaces and 3,138 files
+(1,719 public, 175 internal, 1,081 test, 163 vendored), and 290 findings, all vendored, the upstream note's subject:
+258 self-imports, 17 barrels, 8 index keys, 4 unexported public files, 1 internal name, 1 internal signature and 1
+re-export from `internal/`.
 
 **The rest of the acceptance, checked on the same tree.** Every workspace's `package.json` has an `exports` field.
 `apps/inventory`'s is `{}`, so `@inventory/app/src/server/App.layer.ts` does not resolve. No ledger file names the

@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./internal/*": null,
     "./*.atoms": "./src/*.atoms.ts",
     "./*.runtime": "./src/*.runtime.ts",
     "./*.rules": "./src/*.rules.ts",
