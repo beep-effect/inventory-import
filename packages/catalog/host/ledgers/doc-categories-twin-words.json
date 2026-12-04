@@ -2,7 +2,5 @@
   "packages/catalog/host/src/ImportBatchStore.adapter.ts": 1,
   "packages/catalog/host/src/internal/auditLine.ts": 3,
   "packages/catalog/host/src/internal/importKit.ts": 1,
-  "packages/catalog/host/src/internal/importRows.ts": 3,
-  "packages/catalog/host/src/internal/itemRow.ts": 2,
-  "packages/catalog/host/src/internal/stockingColumns.ts": 1
+  "packages/catalog/host/src/internal/importRows.ts": 3
 }
