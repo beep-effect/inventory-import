@@ -42,7 +42,7 @@ const conflict = () => HttpApiError.Conflict.make({})
 const json = S.fromJsonString(EraseBatch)
 const manifestJson = S.fromJsonString(Manifest)
 const candidateJson = S.fromJsonString(ReplayCandidate)
-const keyListJson = S.fromJsonString(S.Array(S.String))
+const keyListJson = S.Array(S.String).pipe(S.fromJsonString)
 const deletedSegment = /\/segments\/([a-f0-9]{64})\.seg$/
 const textOf = (object: R2ObjectBody) => Effect.tryPromise({ try: () => object.text(), catch: failed })
 const hashOf = (object: R2ObjectBody) =>
@@ -138,10 +138,12 @@ export const eraseHandlers = (env: IngestBindings) => {
       found = yield* textOf(recorded.value).pipe(Effect.flatMap(S.decodeEffect(keyListJson)), Effect.mapError(failed))
     else {
       const target = Erased.guards.Session(batch.erased) ? O.some(batch.erased) : O.none<ErasedSession>()
-      const deleted = A.flatMap(
-        A.filter(batch.edits, (edit) => O.isNone(O.fromUndefinedOr(edit.retained))),
-        (edit) => O.toArray(Str.match(deletedSegment)(edit.key).pipe(O.flatMap((hit) => O.fromUndefinedOr(hit[1]))))
-      )
+      const deleted: Array<string> = []
+      for (const edit of batch.edits) {
+        if (O.isSome(O.fromUndefinedOr(edit.retained))) continue
+        const sha256 = Str.match(deletedSegment)(edit.key).pipe(O.flatMap((hit) => O.fromUndefinedOr(hit[1])))
+        if (O.isSome(sha256)) deleted.push(sha256.value)
+      }
       const removed = HashSet.fromIterable(deleted)
       if (O.isSome(target)) yield* put({ key: erasedSessionMark(target.value), text: batch.operation })
       else

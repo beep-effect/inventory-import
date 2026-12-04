@@ -269,7 +269,8 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const plantCase = Effect.fnUntraced(function* (
         row: ReplayCandidate.Encoded
       ): Effect.fn.Return<string, S.SchemaError> {
-        const key = candidateKey(yield* S.decodeEffect(ReplayCandidate)(row))
+        const candidate = yield* S.decodeEffect(ReplayCandidate)(row)
+        const key = candidateKey(candidate)
         const text = yield* encode(row)
         yield* Effect.promise(() => bucket.put(key, text))
         return key
@@ -340,9 +341,12 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       })
       strictEqual(tombstone.by.person, "operator")
       strictEqual(tombstone.candidates, 1)
-      deepStrictEqual(yield* keys("loop/"), A.sort([secretKey, keptKey], Str.Order))
-      strictEqual(yield* putThroughLoop(sessionCase), "Erased")
-      deepStrictEqual(yield* keys("loop/"), A.sort([secretKey, keptKey], Str.Order))
+      const afterSessionErase = yield* keys("loop/")
+      deepStrictEqual(afterSessionErase, A.sort([secretKey, keptKey], Str.Order))
+      const sessionAgain = yield* putThroughLoop(sessionCase)
+      strictEqual(sessionAgain, "Erased")
+      const afterSessionPut = yield* keys("loop/")
+      deepStrictEqual(afterSessionPut, A.sort([secretKey, keptKey], Str.Order))
       const fp = yield* digest(bytesOf(secret))
       const fingerprintCommand = cmd([
         "erase",
@@ -403,10 +407,14 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
         Effect.flatMap(S.decodeEffect(S.fromJsonString(Tombstone)))
       )
       strictEqual(secretTombstone.candidates, 1)
-      deepStrictEqual(yield* keys("loop/"), [keptKey])
-      strictEqual(yield* putThroughLoop(secretCase), "Erased")
-      strictEqual(yield* putThroughLoop(keptCase), "AlreadyStored")
-      deepStrictEqual(yield* keys("loop/"), [keptKey])
+      const afterSecretErase = yield* keys("loop/")
+      deepStrictEqual(afterSecretErase, [keptKey])
+      const secretAgain = yield* putThroughLoop(secretCase)
+      strictEqual(secretAgain, "Erased")
+      const keptAgain = yield* putThroughLoop(keptCase)
+      strictEqual(keptAgain, "AlreadyStored")
+      const afterSecretPut = yield* keys("loop/")
+      deepStrictEqual(afterSecretPut, [keptKey])
     }),
     120_000
   )
