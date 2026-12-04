@@ -1,0 +1,91 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+
+import { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
+import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
+import { UntypedField, UntypedReason } from "../table/UntypedField.schema.ts"
+import { alignsRight, formatMoney, formatWhole, mismatchSentence } from "./CellFormat.rules.ts"
+import { untypedFieldSentence } from "./UntypedNote.rules.ts"
+
+const moneyOf = (digits: string) => Effect.map(S.decodeEffect(UnitCost)(digits), formatMoney)
+
+describe("formatMoney", () => {
+  it.effect(
+    "reads a unit cost from its digits, keeping every one",
+    Effect.fnUntraced(function* () {
+      const shown = yield* Effect.forEach(["874.07", "1.005", "12.3300", "999999999999.9999"], moneyOf, {
+        concurrency: 1
+      })
+      expect(shown).toEqual(["$874.07", "$1.005", "$12.33", "$999,999,999,999.9999"])
+    })
+  )
+})
+
+describe("formatWhole", () => {
+  it("separates thousands", () => {
+    expect(formatWhole(1234567)).toBe("1,234,567")
+    expect(formatWhole(12345678901234567890n)).toBe("12,345,678,901,234,567,890")
+  })
+})
+
+describe("alignsRight", () => {
+  it("lines numbers up on the right, and nothing else", () => {
+    expect(alignsRight(scalarPropertyType("Integer"))).toBe(true)
+    expect(alignsRight(scalarPropertyType("Decimal"))).toBe(true)
+    expect(alignsRight(scalarPropertyType("String"))).toBe(false)
+  })
+})
+
+describe("mismatchSentence", () => {
+  it("says what the column expected, for a data type and for a value type", () => {
+    expect(mismatchSentence("Integer")).toBe("Not a whole number")
+    expect(mismatchSentence("@beep/scratchpad/experiments/data-table/UnitCost")).toBe("Not a valid unit cost")
+  })
+})
+
+describe("untypedFieldSentence", () => {
+  const reasons: ReadonlyArray<UntypedReason> = [
+    UntypedReason.cases.UnknownDeclaration.make({ identifier: O.some("UnitCost") }),
+    UntypedReason.cases.UnknownDeclaration.make({ identifier: O.none() }),
+    UntypedReason.cases.MixedUnion.make({ members: 3 }),
+    UntypedReason.cases.NonStringLiterals.make({}),
+    UntypedReason.cases.Tuple.make({}),
+    UntypedReason.cases.IndexSignature.make({}),
+    UntypedReason.cases.Recursive.make({}),
+    UntypedReason.cases.NoTableType.make({ astTag: "Unknown" }),
+    UntypedReason.cases.ValueTypeDisagrees.make({ identity: ValueTypeApiName.make("Sku"), declared: "String", found: "Integer" }),
+    UntypedReason.cases.NotAPrimaryKey.make({ found: "Struct" }),
+    UntypedReason.cases.NotARow.make({})
+  ]
+
+  it("covers every reason", () => {
+    expect(A.dedupe(A.map(reasons, (reason) => reason._tag))).toEqual(R.keys(UntypedReason.cases))
+  })
+
+  it("names the field in every sentence, and says something after it", () => {
+    for (const reason of reasons) {
+      const sentence = untypedFieldSentence(UntypedField.make({ path: ["vendors", "[]", "unitCost"], reason }))
+      expect(Str.startsWith(sentence, "Vendors › each › Unit cost: ")).toBe(true)
+      expect(sentence.length).toBeGreaterThan("Vendors › each › Unit cost: ".length + 10)
+    }
+  })
+
+  it("reads stocking as the screen shows it", () => {
+    const field = UntypedField.make({ path: ["stocking"], reason: UntypedReason.cases.MixedUnion.make({ members: 3 }) })
+    expect(untypedFieldSentence(field)).toBe(
+      "Stocking: one of 3 different shapes, and a column shows one kind of value. Leave it out of the table by name."
+    )
+  })
+
+  it("names the row when the path is empty", () => {
+    const field = UntypedField.make({ path: [], reason: UntypedReason.cases.NotARow.make({}) })
+    expect(untypedFieldSentence(field)).toBe("The row: not a row of named fields. Give the row's own schema.")
+  })
+})
