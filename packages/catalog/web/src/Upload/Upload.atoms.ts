@@ -342,11 +342,10 @@ const program: {
     const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
     send(registry, UploadState.Message.cases.LastSent.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
-    // Each chunk was decoded as it came: the rows are not checked again.
-    const table = StagedTable.make(
-      { ...head, rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq])))) },
-      { disableChecks: true }
-    )
+    const table = StagedTable.make({
+      ...head,
+      rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq]))))
+    })
     return { view, table, workbook } satisfies Finished
   })
 )

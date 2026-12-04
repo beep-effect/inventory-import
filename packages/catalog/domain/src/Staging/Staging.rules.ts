@@ -12,7 +12,7 @@ import * as S from "effect/Schema"
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedNote, maxStagedNoteMessageLength } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
@@ -85,6 +85,11 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
   )
 }
 
+const stagedNoteMessage = (message: string): string =>
+  message.length <= maxStagedNoteMessageLength
+    ? message
+    : `${message.slice(0, maxStagedNoteMessageLength - 1).replace(/[\uD800-\uDBFF]$/u, "")}…`
+
 /**
  * The reader's notes as staged: all of them when they fit `maxNotes`. Past it, they are kept in three tiers, each in
  * the reader's order: the warnings (a total row, a second table, a hidden sheet; the review reads the total row's),
@@ -95,15 +100,12 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
  */
 const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   const staged = A.map(notes, (note) =>
-    StagedNote.make(
-      {
-        kind: note.kind,
-        level: note.level,
-        message: note.message,
-        rows: note.rows
-      },
-      unchecked
-    )
+    StagedNote.make({
+      kind: note.kind,
+      level: note.level,
+      message: stagedNoteMessage(note.message),
+      rows: note.rows
+    })
   )
   if (staged.length <= maxNotes) return staged
   const warnings = A.filter(staged, isWarning)
@@ -121,24 +123,18 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   return A.append(
     kept,
     warningsLeft > 0
-      ? StagedNote.make(
-          {
-            kind: "NotesNotKept",
-            level: "Warning",
-            message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
-            rows: []
-          },
-          unchecked
-        )
-      : StagedNote.make(
-          {
-            kind: "NotesNotKept",
-            level: "Info",
-            message: `${left} more notes about how the file was read were not kept.`,
-            rows: []
-          },
-          unchecked
-        )
+      ? StagedNote.make({
+          kind: "NotesNotKept",
+          level: "Warning",
+          message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
+          rows: []
+        })
+      : StagedNote.make({
+          kind: "NotesNotKept",
+          level: "Info",
+          message: `${left} more notes about how the file was read were not kept.`,
+          rows: []
+        })
   )
 }
 

@@ -29,6 +29,7 @@ import { throwInTest } from "@beep/test-throw"
 
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { maxStagedNoteMessageLength } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { ReadMessage, isLast, throttleProgress } from "@inventory/catalog-web/Reading/Reader.rules"
 import type { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
 import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
@@ -199,6 +200,25 @@ describe("the reader worker", () => {
         problem: '"items.csv" has notes or headings too long to store.',
         todo: "Shorten the column names and choose it again."
       })
+    })
+  )
+
+  it.effect(
+    "shortens a generated warning and keeps the headings and rows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
+      const heading = Str.repeat(maxStagedNoteMessageLength + 100)("x")
+      const file = new File([`SKU,${heading},${heading}\nBRK-040,Steel bracket,One\n`], "items.csv")
+      const [headMessage, chunkMessage, done] = yield* readIn({ csv: "Built", file })
+      assertTrue(ReadMessage.$is("Head")(headMessage), "expected the staged head")
+      expect(ReadMessage.$is("Chunk")(chunkMessage)).toBe(true)
+      expect(ReadMessage.$is("Done")(done)).toBe(true)
+
+      const head = yield* S.decodeEffect(StagedHead)(headMessage.head)
+      expect(A.map(head.columns, (column) => column.label)).toEqual(["SKU", heading, `${heading} (column C)`])
+      const duplicate = A.findFirst(head.notes, (note) => note.kind === "DuplicateHeader")
+      assertTrue(O.isSome(duplicate), "expected the duplicate-heading warning")
+      expect(duplicate.value.message).toHaveLength(maxStagedNoteMessageLength)
+      expect(duplicate.value.message).toMatch(/…$/u)
     })
   )
 

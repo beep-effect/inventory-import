@@ -88,9 +88,7 @@ const limit = runs * 120
 // seed replays a thousand runs to reach one ordering, and draws another once the world's commands change.
 /** Some rows of an import, each with one of three decisions: what a screen showed at one moment. */
 const shownRows = [...simulatedRows, "row-104"] as const
-const ShownDecisions = S.Array(
-  S.Tuple([S.Literals(shownRows), S.Literals(["Out", "Kept", "Accepted"])])
-)
+const ShownDecisions = S.Array(S.Tuple([S.Literals(shownRows), S.Literals(["Out", "Kept", "Accepted"])]))
 type ShownDecisions = typeof ShownDecisions.Type
 const decisionsOf = (shown: ShownDecisions): SavedDecisions =>
   R.fromEntries(A.map(shown, ([rowId, name]) => [rowId, { Out: out, Kept: kept, Accepted: accepted }[name]] as const))

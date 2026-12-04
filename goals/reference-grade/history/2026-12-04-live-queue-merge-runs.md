@@ -15,5 +15,7 @@ GitHub's pull request timelines show both entries added to queue `MQ_kwDOVzcdFM4
 | [#1037](https://github.com/beep-effect/inventory-import/pull/1037) | `63467f26d5b78d612fc5a41a309ff8fc7c27078a` | [47277486899](https://github.com/beep-effect/inventory-import/actions/runs/47277486899) passed |
 
 GitHub advanced `main` to the second commit in one push. The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47279099966)
-was still in progress at readback. If it passes, it contributes one run to the twenty consecutive green pushes required
-by the spec. The two temporary fixtures still need independent green checks before their queue refusal can be measured.
+passed. This is one of the twenty consecutive green pushes required by the spec. The
+[reference workflow](https://github.com/beep-effect/inventory-import/actions/runs/47280446883) then advanced `reference`
+to the same commit, which the remote ref readback confirmed. The two temporary fixtures still need independent green
+checks before their queue refusal can be measured.

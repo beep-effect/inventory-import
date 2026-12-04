@@ -21,13 +21,13 @@ directory and check for the other fixture's filename among its entries. The firs
 Worker startup CPU limit. The revised heads each start a new Preview and CI run.
 
 The first directory-based runs passed Fallow audit and Preview. They failed independently because the test runner
-requires a callback returning the Effect and because the fixture header named the goal. The current heads pass the
-callback and describe the test's purpose in the header.
+requires a callback returning the Effect and because the fixture header named the goal. The current heads declare the
+callback's full Effect return type and describe the test's purpose in the header.
 
 | Fixture | Pull request | Published head |
 | --- | --- | --- |
-| A | [#1034](https://github.com/beep-effect/inventory-import/pull/1034) | `32156b45eb3f1f3f6e1ecf82a70dabb3b6fe66f3` |
-| B | [#1036](https://github.com/beep-effect/inventory-import/pull/1036) | `c1b5164e69a44a6e30eeff4674195583705f823f` |
+| A | [#1034](https://github.com/beep-effect/inventory-import/pull/1034) | `64289017906e5c7a74a07f3f09b4cb51c98e1a54` |
+| B | [#1036](https://github.com/beep-effect/inventory-import/pull/1036) | `c25507fe033fa0d4ab0ab1f74688c0c5b5e16d9a` |
 
 The local publication hook was skipped at Benjamin's instruction to conserve workstation compute. GitHub's checks
 run on both pull requests. Once those checks pass individually, the pair can enter the queue. A fixture that lands

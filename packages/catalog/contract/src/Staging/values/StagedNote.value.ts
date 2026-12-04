@@ -9,6 +9,9 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { RowNumber, maxRowNumber } from "../../values/RowNumber.value.ts"
 
+/** The longest sentence a staged reader note can store. */
+export const maxStagedNoteMessageLength = 4000
+
 /** Something the reader did, skipped or noticed, as the sentence it wrote. */
 export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -18,7 +21,7 @@ export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique sy
       examples: ["BlankRows"]
     }),
     level: S.Literals(["Info", "Warning"]).annotateKey({ description: "warning: something the person should look at" }),
-    message: S.String.check(S.isMinLength(1), S.isMaxLength(4000)).annotateKey({
+    message: S.String.check(S.isMinLength(1), S.isMaxLength(maxStagedNoteMessageLength)).annotateKey({
       description: "The sentence the reader wrote: never empty"
     }),
     // A note names rows of the file, not only rows of data: blank rows, a second table, a merge down the sheet. Each is

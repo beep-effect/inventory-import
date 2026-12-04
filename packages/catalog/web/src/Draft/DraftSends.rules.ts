@@ -44,7 +44,7 @@ export const sending = (input: State): Stepped => {
   // With no picture held (the draft was let go, and the step has not read the import since) nothing says whether the
   // import can still be decided; nor while a picture is awaited after a confirm that was refused or lost.
   if (O.isNone(draft.held) || draft.waitsForPicture)
-    return Stepped.make({ state: draft, intents: [Intent.cases.Ask.make({})] }, { disableChecks: true })
+    return Stepped.make({ state: draft, intents: [Intent.cases.Ask.make({})] })
   const rows = R.map(draft.unsent, (side) => firstSent(draft, side))
   const id = draft.lastId + 1
   return Stepped.make(
@@ -82,7 +82,7 @@ const backToUnsent: {
   (rows: Sides, mayHold: (sent: Side) => Side["seen"]): (draft: State) => State
   (draft: State, rows: Sides, mayHold: (sent: Side) => Side["seen"]): State
 } = dual(3, (draft: State, rows: Sides, mayHold: (sent: Side) => Side["seen"]): State =>
-  editing(noneLive(State.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
+  editing(noneLive(State.make({ ...draft, flight: O.none() })), (book) => {
     for (const [rowId, sent] of R.toEntries(rows)) {
       if (O.isSome(latest(book, rowId))) {
         changeLatest(book, rowId, (side) =>
@@ -123,9 +123,7 @@ export const withoutStray: {
   (draft: State, id: number): State
   (id: number): (draft: State) => State
 } = dual(2, (draft: State, id: number): State =>
-  R.has(draft.strays, `${id}`)
-    ? State.make({ ...draft, strays: R.remove(draft.strays, `${id}`) }, { disableChecks: true })
-    : draft
+  R.has(draft.strays, `${id}`) ? State.make({ ...draft, strays: R.remove(draft.strays, `${id}`) }) : draft
 )
 
 // -- What this browser keeps -----------------------------------------------------------------------------------------
@@ -149,5 +147,5 @@ export const waiting = (draft: State): O.Option<Waiting> => {
   const { lines, unsent: rows } = landingUnknown(draft, flying(draft))
   return R.isEmptyReadonlyRecord(rows) && R.isEmptyReadonlyRecord(lines)
     ? O.none()
-    : O.some(Waiting.make({ rows, lines, confirms: draft.confirms, leftOver: O.none() }, { disableChecks: true }))
+    : O.some(Waiting.make({ rows, lines, confirms: draft.confirms, leftOver: O.none() }))
 }
