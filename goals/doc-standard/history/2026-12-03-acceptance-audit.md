@@ -1,7 +1,7 @@
 ---
 type: History
 title: Documentation standard acceptance audit
-description: Merge receipts for steps 1 through 9 and 8b, the checks behind the acceptance boxes, and the remaining work before step 10 closes.
+description: Merge receipts for steps 1 through 9 and 8b, the checks behind the acceptance boxes, and the catalog verification for step 10.
 ---
 
 # Documentation standard acceptance audit
@@ -43,10 +43,9 @@ Their site-facing overload records are deferred.
   ledger comparison, and the four root comment laws. `Examples.test.ts` and `UnrunExamples.test.ts` passed in the
   focused run, alongside the lead, category and refused-tag fixer fixtures.
 - All nine tracked catalog-domain documentation ledger shards contain `{}`. Root documentation ledger shards carry
-  no catalog-domain entries. The step 10 gate still needs to compare live findings and run the generated catalog
-  examples on the final integrated tree. An earlier integrated run reached 495 of 497 successful tasks, with failures
-  in catalog-domain type-checking of generated examples and a nested-tag fixer test. The focused CLI run above includes
-  that fixer test on the later worktree.
+  no catalog-domain entries. All seven package laws extracted zero findings after the final overload and
+  import corrections. The package type-check passed. The fast suite passed 1,052 tests across 169 files,
+  including 391 generated documentation examples. See the [step 10 history](2026-12-03-step-10-catalog-domain.md).
 
 ## Generated documentation
 

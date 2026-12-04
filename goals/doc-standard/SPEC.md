@@ -2,7 +2,7 @@
 type: Goal
 title: "doc-standard"
 description: The documentation standard written down, a port of Effect's jsdocs checker that writes a JSON model of every export, the laws that hold the standard with ledgers, the example runner and the fixers.
-status: active
+status: done
 from: explorations/documentation
 ---
 
