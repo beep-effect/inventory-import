@@ -23,7 +23,7 @@ import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavi
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { isBlank } from "../table/Order.rules.ts"
-import { formatDecimal, formatFloat, formatMoney, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
+import { formatDecimal, formatFloat, formatMoney, formatMoneyTotal, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 
 const NumberCell = (props: CellProps<number | bigint>) => formatWhole(props.value)
@@ -88,6 +88,8 @@ const CodeCell = (props: CellProps<string>) => <Code>{props.value}</Code>
 
 const MoneyCell = (props: CellProps<UnitCost>) => formatMoney(props.value)
 
+const MoneyTotalCell = (props: CellProps<BigDecimal.BigDecimal>) => formatMoneyTotal(props.value)
+
 const BlankCell = () => <NotSet />
 
 // A required value that is missing: the reason, in ink, on the red-tinted cell the row draws.
@@ -132,6 +134,7 @@ export {
   MismatchCell as Mismatch,
   MissingCell as Missing,
   MoneyCell as Money,
+  MoneyTotalCell as MoneyTotal,
   NumberCell as Number,
   RefusedCell as Refused,
   TagCell as Tag,

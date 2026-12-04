@@ -39,6 +39,21 @@ const throughDigits = (format: Intl.NumberFormat, value: BigDecimal.BigDecimal):
   return isNumericText(digits) ? format.format(digits) : digits
 }
 
+// Money with every decimal a total holds: an average of costs keeps the digits its rounding gave.
+const moneyTotal = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 20
+})
+
+/**
+ * A total of money in US dollars, read from the decimal's digits with every decimal it holds: "$132.774201".
+ *
+ * @category formatting
+ */
+export const formatMoneyTotal = (value: BigDecimal.BigDecimal): string => throughDigits(moneyTotal, value)
+
 /**
  * Money in US dollars, read from the decimal's digits: "$874.07", "$1.005", "$12.33".
  *

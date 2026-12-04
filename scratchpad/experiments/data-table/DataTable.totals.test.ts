@@ -3,7 +3,7 @@
  * oracle: numbers worked out apart from the engine (Python's Decimal over the same stored rows, with no filter, Category
  * Supplies, Category Finished goods and UoM BX), written here as they came out.
  */
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
@@ -13,6 +13,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
+import * as ReactDOMServer from "react-dom/server"
 
 import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
@@ -20,6 +21,7 @@ import * as Filter from "./core/Filter/index.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
+import { Drawn } from "./table/Kit.ts"
 import { TableQuery } from "./table/TableQuery.ts"
 import { TableSource } from "./table/TableSource.ts"
 import { ColumnView, TableView } from "./table/TableView.ts"
@@ -196,4 +198,22 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
       expect(A.map(refused.reasons, (reason) => reason.type)).toEqual(["MetricNotAllowed"])
     })
   )
+})
+
+describe("a total drawn in its column's money", () => {
+  const unitCost = O.getOrThrow(A.findFirst(table.columns, (column) => column.property.name === "unitCost"))
+  const drawnText = (value: BigDecimal.BigDecimal) =>
+    Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none()), {
+      Blank: () => "BLANK",
+      Missing: () => "MISSING",
+      Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
+      Mismatch: () => "MISMATCH",
+      Refused: () => "REFUSED"
+    })
+
+  it("keeps the dollar sign and every digit of an average past the cost's four decimals", () => {
+    expect(drawnText(O.getOrThrow(BigDecimal.fromString("132.774201")))).toBe("$132.774201")
+    expect(drawnText(O.getOrThrow(BigDecimal.fromString("26.4157")))).toBe("$26.4157")
+    expect(drawnText(O.getOrThrow(BigDecimal.fromString("19.129348")))).toBe("$19.129348")
+  })
 })

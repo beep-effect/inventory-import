@@ -359,7 +359,10 @@ export const resolveReader: {
               onNone: floor,
               onSome: (entry) => {
                 const drawn = entry.draw(value, property, kit.byDataType)
-                return drawn._tag === "Mismatch" ? floor() : drawn
+                if (drawn._tag !== "Mismatch") return drawn
+                // A total its value type refuses: the entry's total cell, else the floor.
+                const total = entry.drawTotal(value, property)
+                return total._tag === "Mismatch" ? floor() : total
               }
             })
       }

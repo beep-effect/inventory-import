@@ -73,6 +73,10 @@ export const floorKit = Kit.byDataType({
 export const experimentKit = Kit.byValueType(floorKit, [
   Kit.valueType(unitCostType, {
     cell: Cell.Money,
+    // PROVISIONAL PT8 (asked of Benjamin: how an average of money with more decimals than a cost holds is drawn): in
+    // dollars with every digit the average's rounding gave ("$132.774201"), never rounded again and never a plain
+    // number beside the column's dollars. A different answer changes this one cell.
+    total: Cell.MoneyTotal,
     filters: ["Exact", "Range", "Facet", "Blank"],
     metrics: allowedMetrics.Decimal,
     groupings: allowedGroupings.Decimal
