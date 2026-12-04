@@ -32,6 +32,8 @@ import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
+import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
@@ -59,7 +61,10 @@ const services = Layer.mergeAll(
   RefusingProxy.layer,
   HostBudget.layer,
   // The recorder that records nothing: a test writes no line to the host's records.
-  CheckRecorder.layerNone
+  CheckRecorder.layerNone,
+  // The meter that measures nothing, and the real process table, which `check history` asks whether a run lives.
+  ProcessMeter.layerNone,
+  ProcessTable.layer
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -136,6 +141,8 @@ layer(services)("beep, the root command", (it) => {
       | FileSystem.FileSystem
       | GitHub
       | HostBudget
+      | ProcessMeter
+      | ProcessTable
       | MergeCheck
       | MergeGitHub
       | Path.Path
@@ -168,6 +175,8 @@ layer(services)("beep, the root command", (it) => {
       | FileSystem.FileSystem
       | GitHub
       | HostBudget
+      | ProcessMeter
+      | ProcessTable
       | MergeCheck
       | MergeGitHub
       | Path.Path

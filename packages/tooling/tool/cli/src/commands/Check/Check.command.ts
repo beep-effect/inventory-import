@@ -16,7 +16,9 @@ import { RepoError } from "../../Cli.errors.ts"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
+import { checkBaselineCommand } from "./CheckBaseline.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
+import { checkHistoryCommand } from "./CheckHistory.command.ts"
 import { checkLaws, checkTier } from "./CheckLaws.command.ts"
 import { checkPackages } from "./CheckPackages.command.ts"
 import { checkProfile } from "./CheckProfile.command.ts"
@@ -260,6 +262,8 @@ export const checkCommand = Command.make("check").pipe(
     checkLawsCommand,
     checkPackagesCommand,
     checkTypesCommand,
-    checkProofsCommand
+    checkProofsCommand,
+    checkHistoryCommand,
+    checkBaselineCommand
   ])
 )

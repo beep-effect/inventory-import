@@ -30,6 +30,8 @@ import { Stream } from "../../src/Report.schema.ts"
 import { CheckRecorder } from "../../src/commands/Check/CheckRecorder.service.ts"
 import { HostReadings } from "../../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../../src/commands/Check/HostBudget.service.ts"
+import { ProcessMeter } from "../../src/commands/Check/ProcessMeter.service.ts"
+import { ProcessTable } from "../../src/commands/Check/ProcessTable.service.ts"
 
 /**
  * The host every test's check runs on, whatever machine runs the test: four CPUs, 16 GiB, no variable and no budget
@@ -59,7 +61,10 @@ type Rule<A, E, R> = Effect.Effect<A, E, R>
 export type TreeResult<A, E, R> = Effect.Effect<
   A,
   E | RepoError,
-  Exclude<Exclude<R, Repo | HostBudget | CheckRecorder | NodeServices.NodeServices>, Scope.Scope>
+  Exclude<
+    Exclude<R, Repo | HostBudget | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices>,
+    Scope.Scope
+  >
 >
 
 /**
@@ -78,7 +83,8 @@ export const inTree: {
   ): Effect.fn.Return<
     A,
     E | RepoError,
-    Scope.Scope | Exclude<R, Repo | HostBudget | CheckRecorder | NodeServices.NodeServices>
+    | Scope.Scope
+    | Exclude<R, Repo | HostBudget | CheckRecorder | ProcessMeter | ProcessTable | NodeServices.NodeServices>
   > {
     const platform = yield* Layer.build(NodeServices.layer)
     const fs = Context.get(platform, FileSystem.FileSystem)
@@ -99,7 +105,11 @@ export const inTree: {
     const host = yield* Layer.build(HostBudget.layerOf(testHost))
     // A command that records runs as it is and prints no record line: the recorder's own tests give it a folder.
     const recorder = yield* Layer.build(CheckRecorder.layerNone)
-    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host, recorder))
+    // A meter that measures nothing, and a process table over a /proc the tree does not have: no test reads the host's.
+    const processes = yield* Layer.build(
+      Layer.mergeAll(ProcessMeter.layerNone, ProcessTable.layerAt({ procRoot: path.join(root, ".no-proc"), self: 1 }))
+    ).pipe(Effect.provideContext(platform))
+    return yield* Effect.provideContext(rule, Context.mergeAll(platform, repository, host, recorder, processes))
   }, Effect.scoped)
 )
 

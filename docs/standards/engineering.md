@@ -152,6 +152,21 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
   `HostBudget.schema.ts` holds the rule.
+  Every such run on a workstation also leaves a record: `bun run check`, `check:changed`, `check run`, `check laws`,
+  `check packages`, `check types`, `check proofs`, `ci preflight` and the pre-push hook (the push and each of its
+  steps) append a `Started` and an `Ended` line to `~/.cache/beep/check-records/<host>.ndjson` (`XDG_CACHE_HOME` in
+  place of `~/.cache` when it is set; past 8 MiB the file moves to an archive beside it, three kept). A record holds
+  what ran, the worktree and commit, start and end, each width and where it came from, the other runs beside it, the
+  CPU seconds of the run's process tree (the kernel's count for every descendant it reaped), the most memory the tree
+  held at once (sampled from `/proc` every 2 s; "not measured" with the reason where there is none, never a zero), the
+  least memory the host had available, turbo's tasks and replays, and how the run ended, and the run prints it in one
+  line at its end. `bun run beep check history` lists the records (`--summary` gives medians by kind and label), and
+  `bun run beep check baseline` repeats a case of the check-footprint baseline under a label (`--dry` starts nothing).
+  Recording never changes a check: a record that cannot be written is one sentence on standard error and the run's
+  exit, output and widths are as before. GitHub's runner records nothing, `BEEP_CHECK_RECORD=0` turns it off,
+  `BEEP_CHECK_LABEL` labels runs, and a hook step's own check is not recorded twice (`BEEP_CHECK_RECORDED_BY`); no
+  `BEEP_` name is in any `env`, `globalEnv` or `passThroughEnv` of `turbo.json`, so none changes a cache key
+  (`packages/tooling/tool/cli/test/TurboCache.test.ts`). The CLI's own tests run with `BEEP_CHECK_RECORD=0`.
 - **No test re-asserts what the types or another test already prove.** Check: each test names the rule it protects.
 
 ## Documentation

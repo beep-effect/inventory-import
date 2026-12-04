@@ -142,11 +142,15 @@ export interface CheckRecorderShape {
      */
     <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R>
   }
-  /** Every line of this host's file and its archives, oldest first, how many could not be read, and the file. */
+  /**
+   * Every line of this host's file and its archives, oldest first, how many could not be read, the file, and how many
+   * archives were read.
+   */
   readonly lines: Effect.Effect<{
     readonly lines: ReadonlyArray<CheckRecordLine>
     readonly unread: number
     readonly file: string
+    readonly archives: number
   }>
 }
 
@@ -419,7 +423,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       (line) => Str.isNonEmpty(Str.trim(line))
     )
     const decoded = A.map(written, (line) => S.decodeOption(CheckRecordText)(line))
-    return { lines: A.getSomes(decoded), unread: A.filter(decoded, O.isNone).length, file }
+    return { lines: A.getSomes(decoded), unread: A.filter(decoded, O.isNone).length, file, archives: archives.length }
   })
 
   return { recorded, lines }
@@ -479,7 +483,7 @@ export class CheckRecorder extends Context.Service<CheckRecorder, CheckRecorderS
       2,
       <A, E, R>(self: Effect.Effect<A, E, R>, _start: RunStart): Effect.Effect<A, E, R> => self
     )
-    const lines: CheckRecorderShape["lines"] = Effect.succeed({ lines: [], unread: 0, file: "" })
+    const lines: CheckRecorderShape["lines"] = Effect.succeed({ lines: [], unread: 0, file: "", archives: 0 })
     return CheckRecorder.of({ recorded, lines })
   })
 }
