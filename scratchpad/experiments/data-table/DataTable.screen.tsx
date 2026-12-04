@@ -4,23 +4,19 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
 
-import { sampleRows, selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
+import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { itemsTable, leftOut, sampleFileNames, skeletonColumns } from "./DataTable.data.ts"
 import { formatWhole } from "./primitives/CellFormat.rules.ts"
-import { MenuHead } from "./primitives/HeaderMenu.component.tsx"
-import { NoMatch } from "./primitives/NoMatch.component.tsx"
+import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import * as Table from "./primitives/Table.component.tsx"
-import { CountLine, RefusalNote, Toolbar } from "./primitives/Toolbar.component.tsx"
 import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
@@ -32,9 +28,7 @@ export const DataTableScreen = () => {
   const setSample = useAtomSet(selectedSample)
   const rows = useAtomValue(sampleRows)
   const shown = useAtomValue(shownRows)
-  const query = useAtomValue(tableQuery)
   const fileName = sampleFileNames[sample]
-  const filtered = O.isSome(query.where) || Str.isNonEmpty(Str.trim(query.search))
   const readFailed = (
     <p role="alert">
       Could not read the rows of {fileName}. Reload the page; if it happens again, run the experiment's tests.
@@ -74,11 +68,8 @@ export const DataTableScreen = () => {
         {Result.match(itemsTable, {
           // The row could not be typed: the refusal, never a guess at a table.
           onFailure: (fields) => <UntypedNote fields={fields} />,
-          onSuccess: (table) => {
-            const head = (column: (typeof table.columns)[number]) => <MenuHead column={column} query={tableQuery} />
-            return (
+          onSuccess: (table) => (
               <div className="flex min-w-0 flex-col gap-3">
-                <Toolbar table={table} query={tableQuery} />
                 {AsyncResult.matchWithError(shown, {
                   onInitial: () => <TableSkeleton caption="Items" columns={skeletonColumns} />,
                   onError: (error) =>
@@ -92,8 +83,7 @@ export const DataTableScreen = () => {
                           onFailure: () => readFailed,
                           onSuccess: ({ value }) => (
                             <Table.Root label="Items">
-                              <CountLine matching={value.length} held={value.length} filtered={false} />
-                              <Table.Grid table={table} rows={value} head={head} />
+                              <Table.Grid table={table} rows={value} />
                             </Table.Root>
                           )
                         })}
@@ -107,27 +97,13 @@ export const DataTableScreen = () => {
                       <p role="status">{fileName} has no Ready rows. Choose the other sample file.</p>
                     ) : (
                       <Table.Root label="Items">
-                        <CountLine matching={value.matching} held={value.held} filtered={filtered} />
-                        <Table.Grid
-                          table={table}
-                          rows={value.rows}
-                          head={head}
-                          noMatch={
-                            <NoMatch
-                              colSpan={table.columns.length}
-                              search={query.search}
-                              filtered={O.isSome(query.where)}
-                              query={tableQuery}
-                            />
-                          }
-                        />
+                        <Table.Grid table={table} rows={value.rows} />
                         <LeftOutNote fields={leftOut} />
                       </Table.Root>
                     )
                 })}
               </div>
             )
-          }
         })}
       </div>
     </main>

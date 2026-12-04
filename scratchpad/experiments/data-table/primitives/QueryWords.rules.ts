@@ -1,32 +1,24 @@
 /**
- * The toolbar's sentences: a filter chip's, the count line's, a refused query's reason and a draft's problem, each
- * built from the words in `QueryWords.data.ts`.
+ * The table's query in words: the count line and a refused query's reasons.
  *
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { dual, pipe } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
-import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { OperandFamily, PropertyOperator } from "../core/Filter/Filter.policy.ts"
-import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { operandType } from "../core/Property/Property.behavior.ts"
 import { PropertySelector } from "../core/Property/Property.model.ts"
-import type { ScalarValue } from "../core/Value/Value.model.ts"
-import { Condition, OneValueOperator } from "../table/Condition.ts"
 import type { Metadata } from "../table/Metadata.ts"
-import { DraftProblem } from "../table/QueryEdit.rules.ts"
 import { Refusal } from "../table/QueryRefused.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
-import { cellWords } from "./CellWords.data.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
+import { cellWords } from "./CellWords.data.ts"
 import { queryWords } from "./QueryWords.data.ts"
-import type { DirectionWords } from "./QueryWords.data.ts"
 
 /**
  * What a sentence reads of a column: its name, its label, its data type and its owner's words.
@@ -35,137 +27,32 @@ import type { DirectionWords } from "./QueryWords.data.ts"
  */
 export type NamedColumn = Pick<ResolvedColumn<never>, "property" | "label" | "words">
 
-const kindOf = (column: NamedColumn): PropertyTypeKind => operandType(column.property.definition.dataType).type
-
-const isWhole = S.is(PropertyTypeKind.pick(["Integer", "Byte", "Short", "Long"]))
-
-// One value as the chip says it: a code in its owner's words, a whole number with its separators, yes or no, and
-// anything else (a cost, a day, a word) as it was typed.
-const valueWords = (column: NamedColumn, value: ScalarValue): string => {
-  const kind = kindOf(column)
-  const owned = O.flatMap(column.words, (words) => words(value))
-  return O.getOrElse(owned, () =>
-    P.isBoolean(value)
-      ? value
-        ? queryWords.yes
-        : queryWords.no
-      : P.isNumber(value) && isWhole(kind)
-        ? formatWhole(value)
-        : `${value}`
-  )
+/**
+ * The count line as today's Items page reads it: "12 of 155 items" while a filter or the search holds rows back,
+ * "155 items" (or "1 item") when none does.
+ *
+ * @category rules
+ */
+export const countSentence = (count: { readonly matching: number; readonly held: number }): string => {
+  const unit = (counted: number) => (counted === 1 ? queryWords.item : queryWords.items)
+  return count.matching !== count.held
+    ? `${formatWhole(count.matching)} ${queryWords.of} ${formatWhole(count.held)} ${queryWords.items}`
+    : `${formatWhole(count.held)} ${unit(count.held)}`
 }
 
-const quoted = (text: string): string => `“${text}”`
-
-// The one-value operators whose value is free text, said in quotes.
-const isFreeText = S.is(OneValueOperator.pick(["Contains", "StartsWith", "EndsWith", "Has"]))
-
-/**
- * A chip's sentence: the column's label, the operator's words and the values, a code in its owner's words ("Category
- * is any of supplies", "Quantity on hand is between 10 and 500", "Name contains “steel”").
- *
- * @category rules
- */
-export const conditionSentence: {
-  (condition: Condition): (column: NamedColumn) => string
-  (column: NamedColumn, condition: Condition): string
-} = dual(2, (column: NamedColumn, condition: Condition): string => {
-  const say = (value: ScalarValue) => valueWords(column, value)
-  const values = Condition.match(condition, {
-    None: () => "",
-    One: ({ operator, value }) => (isFreeText(operator) ? quoted(say(value)) : say(value)),
-    Two: ({ from, to }) => `${say(from)} ${queryWords.and} ${say(to)}`,
-    Several: ({ values: chosen }) => A.join(A.map(chosen, say), ", ")
-  })
-  return pipe(
-    [column.label, queryWords.operators[condition.operator], values],
-    A.filter(Str.isNonEmpty),
-    A.join(" ")
-  )
-})
-
-/**
- * The count line: "12 of 155 rows" while a filter or the search holds rows back, "155 rows" when none does.
- *
- * @category rules
- */
-export const countSentence = (count: {
-  readonly matching: number
-  readonly held: number
-  readonly filtered: boolean
-}): string => {
-  const { matching, held, filtered } = count
-  const unit = (count: number) => (count === 1 ? queryWords.row : queryWords.rows)
-  return filtered
-    ? `${formatWhole(matching)} ${queryWords.of} ${formatWhole(held)} ${unit(held)}`
-    : `${formatWhole(held)} ${unit(held)}`
-}
-
-/**
- * Which way a sort runs, in the words of the column's kind of value ("A to Z", "Smallest first", "Oldest first",
- * "No first").
- *
- * @category rules
- */
-export const directionWords = (column: Pick<NamedColumn, "property">): DirectionWords =>
-  queryWords.directions[operandType(column.property.definition.dataType).type]
-
-/**
- * The current direction of a sort key, in the column's words.
- *
- * @category rules
- */
-export const directionSentence: {
-  (direction: SortDirection): (column: Pick<NamedColumn, "property">) => string
-  (column: Pick<NamedColumn, "property">, direction: SortDirection): string
-} = dual(2, (column: Pick<NamedColumn, "property">, direction: SortDirection): string => {
-  const words = directionWords(column)
-  return direction === "Asc" ? words.asc : words.desc
-})
-
-/**
- * What a screen reader hears of a sorted heading, after its label: "sorted ascending" for the one sort key, "sorted
- * descending, 2 of 3" when several columns sort.
- *
- * @category rules
- */
-export const sortedSentence = (sorted: {
-  readonly direction: SortDirection
-  readonly index: number
-  readonly keys: number
-}): string => {
-  const way = sorted.direction === "Asc" ? queryWords.sortedAscending : queryWords.sortedDescending
-  return sorted.keys >= 2
-    ? `${way}, ${formatWhole(sorted.index + 1)} ${queryWords.of} ${formatWhole(sorted.keys)}`
-    : way
-}
-
-/**
- * The filter popup's problem under its field: "Type a whole number.", "Choose at least one value.".
- *
- * @category rules
- */
-export const problemSentence = (problem: DraftProblem): string =>
-  DraftProblem.$match(problem, {
-    Unreadable: ({ kind }) =>
-      kind === "Boolean" ? queryWords.chooseYesOrNo : `${queryWords.typeA} ${cellWords.kinds[kind]}.`,
-    NoneChosen: () => queryWords.chooseAtLeastOne,
-    OneEnd: () => queryWords.typeBothEnds,
-    Reversed: () => queryWords.fromAfterTo
-  })
-
+// The port's leaves in today's words, lower case inside a sentence.
 const portOperatorWords: { readonly [K in PropertyOperator]: string } = {
   Lt: "is less than",
-  Gt: "is more than",
-  Lte: queryWords.operators.AtMost,
-  Gte: queryWords.operators.AtLeast,
-  Eq: queryWords.operators.Is,
-  In: queryWords.operators.IsAnyOf,
-  IsNull: queryWords.operators.IsNotSet,
-  Contains: queryWords.operators.Has,
-  ContainsText: queryWords.operators.Contains,
-  StartsWith: queryWords.operators.StartsWith,
-  EndsWith: queryWords.operators.EndsWith
+  Gt: "is greater than",
+  Lte: "is less than or equal to",
+  Gte: "is greater than or equal to",
+  Eq: "is",
+  In: "has any of",
+  IsNull: "is empty",
+  Contains: "has any of",
+  ContainsText: "contains",
+  StartsWith: "starts with",
+  EndsWith: "ends with"
 }
 
 const familyWords: { readonly [K in OperandFamily]: string } = {

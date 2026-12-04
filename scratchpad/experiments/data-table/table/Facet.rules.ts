@@ -1,0 +1,241 @@
+/**
+ * The facets of held rows, pure: for one column, the rows the query's other conditions leave, then its values with how
+ * many rows each would show and the blank rows, or its lowest and highest value. Every count goes through the
+ * interpreter's own filter and search, so a count is what ticking the value shows.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import * as Filter from "../core/Filter/index.ts"
+import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
+import { PropertyByName, PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
+import type { ScalarValue } from "../core/Value/Value.model.ts"
+import { compileFilter } from "./Evaluate.rules.ts"
+import { Facet, FacetValue } from "./Facet.ts"
+import type { FacetRequest } from "./Facet.ts"
+import type { HeldOptions } from "./Interpret.rules.ts"
+import type { Metadata, PropertyReader } from "./Metadata.ts"
+import { isBlankFor, sortable } from "./Order.rules.ts"
+import type { Refusal } from "./QueryRefused.ts"
+import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
+import { conditionsOf, joinOf } from "./QueryEdit.rules.ts"
+import { matchesSearch, wordsOf } from "./Search.rules.ts"
+import type { TableQuery } from "./TableQuery.ts"
+
+type ObjectFilter = Filter.ObjectFilter
+
+const namesOf = (filter: ObjectFilter): ReadonlyArray<string> =>
+  A.flatMap(
+    Filter.selectorsOf(filter),
+    PropertySelector.match({
+      Property: ({ apiName }): ReadonlyArray<string> => A.of(apiName),
+      StructField: ({ propertyApiName }) => A.of(propertyApiName),
+      TitleProperty: () => A.empty(),
+      PrimaryKeyProperty: () => A.empty()
+    })
+  )
+
+// PROVISIONAL (a condition naming several properties): only a condition every leaf of which is on the property is the
+// property's own and is left out of its facet; a condition that mixes properties (an `Or` of a category and a
+// quantity) stays, as one of the others.
+/**
+ * The query's conditions that are not on a property: every condition but those whose every leaf names it.
+ *
+ * @category rules
+ */
+export const withoutProperty: {
+  (property: PropertyApiName): (query: TableQuery) => ReadonlyArray<ObjectFilter>
+  (query: TableQuery, property: PropertyApiName): ReadonlyArray<ObjectFilter>
+} = dual(2, (query: TableQuery, property: PropertyApiName): ReadonlyArray<ObjectFilter> =>
+  A.filter(conditionsOf(query), (filter) => {
+    const names = namesOf(filter)
+    return !(A.isReadonlyArrayNonEmpty(names) && A.every(names, (name) => name === property))
+  })
+)
+
+// PROVISIONAL (asked of Benjamin, the "any" join): a facet entry counts the rows that would show if that entry were
+// ticked alone on its property and nothing else changed: its leaf put in place of the property's own conditions,
+// under the query's join. Under "all" that is the rows the other conditions leave that hold the value (decision
+// a-facet-counts-the-rows-the-other-filters-leave); under "any" it is the rows any other condition keeps, plus those
+// that hold the value. With no other condition it is the rows that hold the value.
+/**
+ * The filter whose rows one facet entry counts: the entry's leaf in place of the property's own conditions, under the
+ * query's join; the leaf alone when the query has no other condition.
+ *
+ * @category rules
+ */
+export const facetScope: {
+  (property: PropertyApiName, leaf: ObjectFilter): (query: TableQuery) => ObjectFilter
+  (query: TableQuery, property: PropertyApiName, leaf: ObjectFilter): ObjectFilter
+} = dual(3, (query: TableQuery, property: PropertyApiName, leaf: ObjectFilter): ObjectFilter => {
+  const others = withoutProperty(query, property)
+  return A.isReadonlyArrayEmpty(others)
+    ? leaf
+    : joinOf(query) === "Or"
+      ? Filter.some(A.append(others, leaf))
+      : Filter.every(A.append(others, leaf))
+})
+
+const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+  A.findFirst(metadata.ordered, (reader) => reader.name === name)
+
+// Every scalar a value holds: the value, or each element of a list.
+const elementsOf = (value: unknown): ReadonlyArray<unknown> =>
+  A.isArray(value) ? A.flatMap(value, elementsOf) : A.of(value)
+
+type Counted<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
+
+/**
+ * Rows held in memory with what reads them: their metadata, and the person's language and searched columns.
+ *
+ * @category models
+ */
+export interface Held<Row> {
+  readonly rows: ReadonlyArray<Row>
+  readonly metadata: Metadata<Row>
+  readonly options: HeldOptions<Row>
+}
+
+type ValuesRequest = typeof FacetRequest.cases.Values.Type
+
+// How many held rows a filter keeps, with the query's search.
+const counter = <Row>(rows: ReadonlyArray<Row>, metadata: Metadata<Row>, options: HeldOptions<Row>, query: TableQuery) => {
+  const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
+  return (filter: ObjectFilter): Counted<number> =>
+    Result.map(compileFilter(filter, metadata, options.locale), (keep) =>
+      A.reduce(rows, 0, (count, row) => (keep(row) && searched(row) ? count + 1 : count))
+    )
+}
+
+const unknownProperty = (property: PropertyApiName): Counted<never> =>
+  Result.fail(A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" })))
+
+const collect = <A>(results: ReadonlyArray<Counted<A>>): Counted<ReadonlyArray<A>> => {
+  const refused = A.flatten(A.getFailures(results))
+  return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
+}
+
+/**
+ * The values of one column with their counts: the codes its property declares (listed even at 0), then every other
+ * value the held rows hold, in the column's own value order, at most `limit` of them; and the blank rows. A list is
+ * counted by its elements, so one row counts under each value it holds. Each count is the rows its entry's
+ * {@link facetScope} keeps, through the interpreter's filter and the query's search; a refusal of the query's other
+ * conditions is returned with every reason.
+ *
+ * @category rules
+ */
+export const facetValues: {
+  (query: TableQuery, request: ValuesRequest): <Row>(held: Held<Row>) => Counted<Facet>
+  <Row>(held: Held<Row>, query: TableQuery, request: ValuesRequest): Counted<Facet>
+} = dual(3, <Row>({ rows, metadata, options }: Held<Row>, query: TableQuery, request: ValuesRequest): Counted<Facet> => {
+  const property = request.property
+  return O.match(readerOf(metadata, property), {
+    onNone: () => unknownProperty(property),
+    onSome: (reader) => {
+      const type = reader.definition.dataType
+      const isList = PropertyType.guards.Array(type)
+      const own = O.getOrElse(
+        O.map(sortable(operandType(type), options.locale), (scalar) => scalar),
+        () => ({ is: (_: unknown) => false, order: Order.make<unknown>(() => 0), equals: () => false })
+      )
+      const blankOf = isBlankFor(own.is)
+      const found = A.flatMap(rows, (row) =>
+        O.match(reader.get(row), {
+          onNone: A.empty<unknown>,
+          onSome: (value) => A.filter(elementsOf(value), (element) => !blankOf(O.some(element)))
+        })
+      )
+      const distinctFound = A.sort(A.dedupeWith(found, own.equals), own.order)
+      const declared = O.getOrElse(reader.definition.options, (): ReadonlyArray<string> => [])
+      const decode = S.decodeUnknownOption(operandCodec(type))
+      const declaredValues = A.flatMap(declared, (code) => O.toArray(decode(code)))
+      const candidates = A.appendAll(
+        declaredValues,
+        A.filter(distinctFound, (value) => !A.some(declaredValues, (code) => own.equals(code, value)))
+      )
+      const encode = S.encodeUnknownOption(operandCodec(type))
+      const listed = A.flatMap(A.take(candidates, request.limit), (value) => O.toArray(encode(value)))
+      const count = counter(rows, metadata, options, query)
+      const leafOf = (value: ScalarValue): ObjectFilter =>
+        isList ? Filter.contains(property, value) : Filter.eq(property, value)
+      return Result.flatMap(
+        collect(
+          A.map(listed, (value) =>
+            Result.map(count(facetScope(query, property, leafOf(value))), (counted) =>
+              FacetValue.make({ value, count: counted })
+            )
+          )
+        ),
+        (values) =>
+          Result.map(count(facetScope(query, property, Filter.isNull(property))), (blank) =>
+            Facet.cases.Values.make({
+              property,
+              values,
+              blank,
+              distinct: distinctFound.length,
+              truncated: candidates.length > request.limit
+            })
+          )
+      )
+    }
+  })
+})
+
+/**
+ * The lowest and highest value of one column in the rows the query's other conditions leave (under the query's join,
+ * with its search), its own values only; and how many of those rows are blank. None at both ends when every row is
+ * blank.
+ *
+ * @category rules
+ */
+export const facetBounds: {
+  (query: TableQuery, property: PropertyApiName): <Row>(held: Held<Row>) => Counted<Facet>
+  <Row>(held: Held<Row>, query: TableQuery, property: PropertyApiName): Counted<Facet>
+} = dual(3, <Row>({ rows, metadata, options }: Held<Row>, query: TableQuery, property: PropertyApiName): Counted<Facet> =>
+  O.match(readerOf(metadata, property), {
+    onNone: () => unknownProperty(property),
+    onSome: (reader) => {
+      const type = reader.definition.dataType
+      const others = withoutProperty(query, property)
+      const scope = A.isReadonlyArrayEmpty(others)
+        ? O.none<ObjectFilter>()
+        : O.some(joinOf(query) === "Or" ? Filter.some(others) : Filter.every(others))
+      const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
+      const keep = O.match(scope, {
+        onNone: () => Result.succeed((_: Row): boolean => true),
+        onSome: (filter) => compileFilter(filter, metadata, options.locale)
+      })
+      return Result.map(keep, (test) => {
+        const kept = A.filter(rows, (row) => test(row) && searched(row))
+        const scalar = sortable(operandType(type), options.locale)
+        const is = O.match(scalar, { onNone: (): P.Predicate<unknown> => () => false, onSome: (found) => found.is })
+        const values = A.flatMap(kept, (row) =>
+          O.match(reader.get(row), {
+            onNone: A.empty<unknown>,
+            onSome: (value) => A.filter(elementsOf(value), (element) => !isBlankFor(is)(O.some(element)))
+          })
+        )
+        const blank = A.filter(kept, (row) => isBlankFor(is)(reader.get(row))).length
+        const encode = S.encodeUnknownOption(operandCodec(type))
+        const end = (pick: (order: Order.Order<unknown>) => (values: A.NonEmptyReadonlyArray<unknown>) => unknown) =>
+          pipe(
+            O.all({ found: scalar, nonEmpty: A.isReadonlyArrayNonEmpty(values) ? O.some(values) : O.none() }),
+            O.flatMap(({ found, nonEmpty }) => encode(pick(found.order)(nonEmpty)))
+          )
+        return Facet.cases.Bounds.make({
+          property,
+          min: end((order) => (found) => A.min(found, order)),
+          max: end((order) => (found) => A.max(found, order)),
+          blank
+        })
+      })
+    }
+  }))

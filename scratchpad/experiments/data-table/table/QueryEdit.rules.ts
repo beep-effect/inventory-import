@@ -1,6 +1,6 @@
 /**
- * The toolbar's edits of a table's query, pure: the filter bar's chips read from the port's tree and written back to
- * it, the sort keys of the heading menu and the Sort menu, and the search box's words. Each takes a query and gives
+ * The edits of a table's query, pure: conditions read from the port's tree and written back to it, a quick facet's
+ * ticks, the sort keys a heading sets, the search box's words and the toolbar's Reset. Each takes a query and gives
  * the next one; the atom of the query is set with them.
  *
  * @packageDocumentation
@@ -10,7 +10,6 @@ import * as Data from "effect/Data"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -31,7 +30,7 @@ import {
   SeveralValueOperator,
   TwoValueOperator
 } from "./Condition.ts"
-import type { ConditionOperator, Join } from "./Condition.ts"
+import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
 import { sortable } from "./Order.rules.ts"
@@ -65,21 +64,31 @@ const between = (property: PropertyApiName, from: ScalarValue, to: ScalarValue):
 const oneValue: {
   readonly [K in OneValueOperator]: (property: PropertyApiName, value: ScalarValue) => ObjectFilter
 } = {
+  Is: Filter.eq,
+  IsNot: Filter.ne,
   Contains: Filter.containsText,
+  DoesNotContain: (property, value) => Filter.not(Filter.containsText(property, value)),
   StartsWith: Filter.startsWith,
   EndsWith: Filter.endsWith,
-  AtLeast: Filter.gte,
-  AtMost: Filter.lte,
-  OnOrAfter: Filter.gte,
-  OnOrBefore: Filter.lte,
-  Is: Filter.eq,
-  Has: Filter.contains
+  Lt: Filter.lt,
+  Lte: Filter.lte,
+  Gt: Filter.gt,
+  Gte: Filter.gte
 }
 
+// A list holds any of the values: one `Contains`, or an `Or` of them.
+const hasAny = (property: PropertyApiName, values: A.NonEmptyReadonlyArray<ScalarValue>): ObjectFilter =>
+  values.length === 1
+    ? Filter.contains(property, A.headNonEmpty(values))
+    : Filter.some(A.map(values, (value) => Filter.contains(property, value)))
+
 /**
- * The port's filter a condition writes: "contains" a `ContainsText` leaf, "is any of" an `In`, "is none of" a `Not`
- * of an `In`, "is between" an `And` of `Gte` and `Lte`, "is set" an `IsNull(false)`. A condition holds exactly the
- * values its operator takes, so every one writes a filter.
+ * The port's filter a condition writes: "is" an `Eq`, "is not" a `Not` of one, "contains" a `ContainsText` and "does
+ * not contain" a `Not` of one, the four bounds their leaves, "is between" an `And` of `Gte` and `Lte`, "is any of" an
+ * `In` and "is none of" a `Not` of one, a list's "has any of" a `Contains` (an `Or` of them for several), "has all of"
+ * an `And` of them and "has none of" a `Not` of the first, "is empty" an `IsNull` and "is not empty" an
+ * `IsNull(false)`. A negation keeps a row whose value is blank (decision is-not-keeps-a-row-with-a-blank). A condition
+ * holds exactly the values its operator takes, so every one writes a filter.
  *
  * @category converting
  */
@@ -94,15 +103,12 @@ export const toFilter: (condition: Condition) => ObjectFilter = Condition.match(
   Several: ({ property, operator, values }) =>
     SeveralValueOperator.match(operator, {
       IsAnyOf: () => Filter.oneOf(property, values),
-      IsNoneOf: () => Filter.not(Filter.oneOf(property, values))
+      IsNoneOf: () => Filter.not(Filter.oneOf(property, values)),
+      HasAnyOf: () => hasAny(property, values),
+      HasAllOf: () => Filter.every(A.map(values, (value) => Filter.contains(property, value))),
+      HasNoneOf: () => Filter.not(hasAny(property, values))
     })
 })
-
-const isDay = (properties: PropertyTable, property: PropertyApiName): boolean =>
-  pipe(
-    R.get(properties, property),
-    O.exists((definition) => PropertyType.isAnyOf(["Date", "Timestamp"])(operandType(definition.dataType)))
-  )
 
 const byName = (filter: Filter.PropertyFilter): O.Option<PropertyApiName> =>
   PropertySelector.matchOrElse(filter.property, { Property: ({ apiName }) => O.some(apiName) }, () => O.none())
@@ -122,62 +128,96 @@ const several = (
 const isGte = Filter.ObjectFilter.guards.Gte
 const isLte = Filter.ObjectFilter.guards.Lte
 const isIn = Filter.ObjectFilter.guards.In
+const isEq = Filter.ObjectFilter.guards.Eq
+const isContainsText = Filter.ObjectFilter.guards.ContainsText
+const isContains = Filter.ObjectFilter.guards.Contains
+
+// A list's "has any of" as written: one `Contains`, or an `Or` of two or more on the same property; its first leaf
+// (for the property) and every value.
+const contained = (
+  filter: ObjectFilter
+): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
+  if (isContains(filter)) {
+    return O.some({ leaf: filter, values: A.of(filter.value) })
+  }
+  return Filter.ObjectFilter.guards.Or(filter) ? containsAll(filter.filters) : O.none()
+}
+
+// Two or more `Contains` leaves on one property, and nothing else.
+const containsAll = (
+  filters: ReadonlyArray<ObjectFilter>
+): O.Option<{ readonly leaf: Filter.PropertyFilter; readonly values: A.NonEmptyReadonlyArray<ScalarValue> }> => {
+  const leaves = A.filter(filters, isContains)
+  const names = A.dedupe(A.flatMap(leaves, (leaf) => O.toArray(byName(leaf))))
+  const values = A.map(leaves, (leaf) => leaf.value)
+  return filters.length >= 2 && leaves.length === filters.length && names.length === 1
+    ? O.flatMap(A.head(leaves), (leaf) =>
+        A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()
+      )
+    : O.none()
+}
 
 /**
- * The condition a filter is, read back for the chip: the exact inverse of {@link toFilter}. A range or a bound on a
- * day reads as a day's ("is on or after"), elsewhere as a number's ("is at least"), so the properties are needed.
- * None for a shape the filter bar cannot edit (a strict bound, a field of a struct, a nest): its chip says it in
- * general words and offers only Remove.
+ * The condition a filter is, read back: the exact inverse of {@link toFilter}. None for a shape no condition writes (a
+ * field of a struct, a nest, an `Or` of different properties): a menu shows it in general words and offers only
+ * Remove.
  *
  * @category rules
  */
 export const fromFilter: {
   (properties: PropertyTable): (filter: ObjectFilter) => O.Option<Condition>
   (filter: ObjectFilter, properties: PropertyTable): O.Option<Condition>
-} = dual(2, (filter: ObjectFilter, properties: PropertyTable): O.Option<Condition> => {
-  const day = (property: Filter.PropertyFilter) =>
-    O.exists(byName(property), (name) => isDay(properties, name))
-  return Filter.ObjectFilter.matchOrElse(
+} = dual(2, (filter: ObjectFilter, _properties: PropertyTable): O.Option<Condition> =>
+  Filter.ObjectFilter.matchOrElse(
     filter,
     {
       ContainsText: (found) => one(found, "Contains", found.value),
       StartsWith: (found) => one(found, "StartsWith", found.value),
       EndsWith: (found) => one(found, "EndsWith", found.value),
       In: (found) => several(found, "IsAnyOf", found.value),
-      Gte: (found) => one(found, day(found) ? "OnOrAfter" : "AtLeast", found.value),
-      Lte: (found) => one(found, day(found) ? "OnOrBefore" : "AtMost", found.value),
+      Lt: (found) => one(found, "Lt", found.value),
+      Lte: (found) => one(found, "Lte", found.value),
+      Gt: (found) => one(found, "Gt", found.value),
+      Gte: (found) => one(found, "Gte", found.value),
       Eq: (found) => one(found, "Is", found.value),
-      Contains: (found) => one(found, "Has", found.value),
+      Contains: (found) => several(found, "HasAnyOf", A.of(found.value)),
       IsNull: (found) =>
         O.map(byName(found), (property) =>
           Condition.cases.None.make({ property, operator: found.value ? "IsNotSet" : "IsSet" })
         ),
-      Not: ({ filter: inner }) => (isIn(inner) ? several(inner, "IsNoneOf", inner.value) : O.none()),
+      Or: (found) => O.flatMap(contained(found), ({ leaf, values }) => several(leaf, "HasAnyOf", values)),
+      Not: ({ filter: inner }) =>
+        isIn(inner)
+          ? several(inner, "IsNoneOf", inner.value)
+          : isEq(inner)
+            ? one(inner, "IsNot", inner.value)
+            : isContainsText(inner)
+              ? one(inner, "DoesNotContain", inner.value)
+              : O.flatMap(contained(inner), ({ leaf, values }) => several(leaf, "HasNoneOf", values)),
       And: ({ filters }) =>
-        pipe(
-          O.zipWith(A.get(filters, 0), A.get(filters, 1), (low, high) => ({ low, high })),
-          O.filter(() => filters.length === 2),
-          O.flatMap(({ low, high }) =>
-            isGte(low) && isLte(high)
-              ? pipe(
-                  O.zipWith(byName(low), byName(high), (from, to) => ({ from, to })),
-                  O.filter(({ from, to }) => from === to),
-                  O.map(({ from: property }) =>
-                    Condition.cases.Two.make({
-                      property,
-                      operator: isDay(properties, property) ? "DateBetween" : "Between",
-                      from: low.value,
-                      to: high.value
-                    })
-                  )
-                )
-              : O.none()
-          )
+        O.orElse(
+          O.flatMap(containsAll(filters), ({ leaf, values }) => several(leaf, "HasAllOf", values)),
+          () =>
+            pipe(
+              O.zipWith(A.get(filters, 0), A.get(filters, 1), (low, high) => ({ low, high })),
+              O.filter(() => filters.length === 2),
+              O.flatMap(({ low, high }) =>
+                isGte(low) && isLte(high)
+                  ? pipe(
+                      O.zipWith(byName(low), byName(high), (from, to) => ({ from, to })),
+                      O.filter(({ from, to }) => from === to),
+                      O.map(({ from: property }) =>
+                        Condition.cases.Two.make({ property, operator: "Between", from: low.value, to: high.value })
+                      )
+                    )
+                  : O.none()
+              )
+            )
         )
     },
     () => O.none<Condition>()
   )
-})
+)
 
 // -----------------------------------------------------------------------------
 // The chips
@@ -275,6 +315,109 @@ export const setJoin: {
  */
 export const clearFilters = (query: TableQuery): TableQuery => withParts(query, { where: O.none() })
 
+/**
+ * Today's Reset: every filter and the search cleared (the join goes with the filters); the sort is kept.
+ *
+ * @category rules
+ */
+export const clearAll = (query: TableQuery): TableQuery => withParts(query, { where: O.none(), search: "" })
+
+// -----------------------------------------------------------------------------
+// The quick facets
+// -----------------------------------------------------------------------------
+
+/**
+ * What a quick facet has ticked on one property: the values, and whether "Not set" is ticked.
+ *
+ * @category models
+ */
+export interface FacetChoice {
+  readonly values: ReadonlyArray<ScalarValue>
+  readonly blank: boolean
+}
+
+const nothingChosen: FacetChoice = { values: [], blank: false }
+
+const isOn = (property: PropertyApiName) => (filter: Filter.PropertyFilter): boolean =>
+  O.contains(byName(filter), property)
+
+// The condition a quick facet writes, read back: an `In` of the values ticked, `IsNull` for "Not set" alone, or an
+// `Or` of the two. Any other shape on the property (a filter menu's "is none of") is not the facet's.
+const facetChoiceOf =
+  (property: PropertyApiName) =>
+  (filter: ObjectFilter): O.Option<FacetChoice> => {
+    const on = isOn(property)
+    const leafChoice = (leaf: ObjectFilter): O.Option<FacetChoice> =>
+      isIn(leaf) && on(leaf)
+        ? O.some({ values: leaf.value, blank: false })
+        : Filter.ObjectFilter.guards.IsNull(leaf) && leaf.value && on(leaf)
+          ? O.some({ values: [], blank: true })
+          : O.none()
+    return Filter.ObjectFilter.guards.Or(filter) && filter.filters.length === 2
+      ? pipe(
+          O.zipWith(
+            O.flatMap(A.get(filter.filters, 0), leafChoice),
+            O.flatMap(A.get(filter.filters, 1), leafChoice),
+            (first, second) => ({ values: A.appendAll(first.values, second.values), blank: first.blank || second.blank })
+          ),
+          O.filter((choice) => A.isReadonlyArrayNonEmpty(choice.values) && choice.blank)
+        )
+      : leafChoice(filter)
+  }
+
+/**
+ * What a quick facet shows ticked on a property: read from the first condition of the query that is the facet's own.
+ *
+ * @category rules
+ */
+export const facetChosen: {
+  (property: PropertyApiName): (query: TableQuery) => FacetChoice
+  (query: TableQuery, property: PropertyApiName): FacetChoice
+} = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice =>
+  O.getOrElse(A.findFirst(conditionsOf(query), facetChoiceOf(property)), () => nothingChosen)
+)
+
+/**
+ * The condition a quick facet writes for a choice: the values ticked as an `In`, "Not set" as an `IsNull`, both as an
+ * `Or` of the two; none when nothing is ticked.
+ *
+ * @category converting
+ */
+export const facetFilter: {
+  (choice: FacetChoice): (property: PropertyApiName) => O.Option<ObjectFilter>
+  (property: PropertyApiName, choice: FacetChoice): O.Option<ObjectFilter>
+} = dual(2, (property: PropertyApiName, choice: FacetChoice): O.Option<ObjectFilter> => {
+  const values = A.isReadonlyArrayNonEmpty(choice.values) ? O.some(Filter.oneOf(property, choice.values)) : O.none()
+  const blank = choice.blank ? O.some(Filter.isNull(property)) : O.none()
+  return O.match(values, {
+    onNone: () => blank,
+    onSome: (inValues) =>
+      O.match(blank, { onNone: () => O.some(inValues), onSome: (isNull) => O.some(Filter.some([inValues, isNull])) })
+  })
+})
+
+/**
+ * Sets what a quick facet has ticked on a property: its condition is replaced in its place (added at the end when it
+ * had none, removed when nothing is ticked), the other conditions and the join kept.
+ *
+ * @category rules
+ */
+export const setFacet: {
+  (property: PropertyApiName, choice: FacetChoice): (query: TableQuery) => TableQuery
+  (query: TableQuery, property: PropertyApiName, choice: FacetChoice): TableQuery
+} = dual(3, (query: TableQuery, property: PropertyApiName, choice: FacetChoice): TableQuery => {
+  const next = facetFilter(property, choice)
+  const at = A.findFirstIndex(conditionsOf(query), (filter) => O.isSome(facetChoiceOf(property)(filter)))
+  return O.match(at, {
+    onNone: () => O.match(next, { onNone: () => query, onSome: (filter) => addCondition(query, filter) }),
+    onSome: (index) =>
+      O.match(next, {
+        onNone: () => removeCondition(query, index),
+        onSome: (filter) => replaceCondition(query, index, filter)
+      })
+  })
+})
+
 // -----------------------------------------------------------------------------
 // The sort
 // -----------------------------------------------------------------------------
@@ -308,27 +451,27 @@ export const sortPriority: {
   )
 )
 
-// PROVISIONAL R19 (asked of Benjamin): the heading menu's sort turns a column already sorting the rows the asked way,
-// keeping its place; on any other column it replaces the sort with that one column, as a spreadsheet does. Further
-// keys come from the Sort menu's "Then sort by".
 /**
- * The heading menu's sort: a column already in the sort takes the direction in its place; any other replaces the
- * sort with itself alone.
+ * A heading's sort, as today's column heading has it: choosing the direction the column already sorts by takes the
+ * column out of the sort; any other choice puts the column first in that direction and keeps the other keys after it,
+ * in their order.
  *
  * @category rules
  */
-export const sortOnly: {
+export const sortFirst: {
   (property: PropertyApiName, direction: SortDirection): (query: TableQuery) => TableQuery
   (query: TableQuery, property: PropertyApiName, direction: SortDirection): TableQuery
 } = dual(
   3,
   (query: TableQuery, property: PropertyApiName, direction: SortDirection): TableQuery =>
-    withParts(query, {
-      orderBy: O.match(indexOf(query, property), {
-        onNone: () => A.of(key(property, direction)),
-        onSome: (index) => replaceAt(query.orderBy, index, () => key(property, direction))
-      })
-    })
+    O.exists(sortPriority(query, property), (found) => found.direction === direction)
+      ? removeSortOf(query, property)
+      : withParts(query, {
+          orderBy: A.prepend(
+            A.filter(query.orderBy, (ordering) => ordering.property !== property),
+            key(property, direction)
+          )
+        })
 )
 
 /**
@@ -434,38 +577,79 @@ export const setSearch: {
 // What the filter popup offers
 // -----------------------------------------------------------------------------
 
-// PROVISIONAL R20 and R21: a facet ("is any of") is offered only where the property lists its values (values read
-// from the rows, with counts, are slice 3), and "is not set" only where a blank can occur.
-// PROVISIONAL R29 (asked of Benjamin): the text conditions are not offered on a property that lists its values (a
-// code such as the category). The text leaves compare the stored code ("RawMaterials"), while the cell, the chip and
-// the search say the owner's words ("raw-materials"), so "contains raw-materials" would find nothing; the facet's
-// ticks in the owner's words cover such a column. The other answer, a text leaf compiled against the words (each code
-// whose words match becoming an `In` of codes), changes this line and the interpreter's text leaves.
-const offersText = (definition: PropertyDefinition): boolean => O.isNone(definition.options)
-
-const offered: { readonly [I in FilterInput]: (definition: PropertyDefinition) => ReadonlyArray<ConditionOperator> } =
-  {
-    Text: (definition) => (offersText(definition) ? ["Contains", "StartsWith", "EndsWith"] : []),
-    Facet: (definition) => (O.isSome(definition.options) ? ["IsAnyOf", "IsNoneOf"] : []),
-    Range: () => ["Between", "AtLeast", "AtMost"],
-    DateRange: () => ["OnOrAfter", "OnOrBefore", "DateBetween"],
-    Toggle: () => ["Is"],
-    Contains: () => ["Has"],
-    Blank: (definition) =>
-      definition.presence !== "Required" || PropertyType.guards.Array(definition.dataType)
-        ? ["IsNotSet", "IsSet"]
-        : []
-  }
+/**
+ * The comparisons each kind of column offers, in today's order (`data-table-utils.ts`'s lists per variant), then the
+ * additions after them: "starts with" and "ends with" on text, and a list's "has any of", "has all of" and "has none
+ * of" (today's table filters no list).
+ *
+ * @category policies
+ */
+export const operatorOrder = {
+  Text: ["Contains", "DoesNotContain", "Is", "IsNot", "IsNotSet", "IsSet", "StartsWith", "EndsWith"],
+  Number: ["Is", "IsNot", "Lt", "Lte", "Gt", "Gte", "Between", "IsNotSet", "IsSet"],
+  Date: ["Is", "IsNot", "Lt", "Gt", "Lte", "Gte", "Between", "IsNotSet", "IsSet"],
+  Select: ["IsAnyOf", "IsNoneOf", "Is", "IsNot", "IsNotSet", "IsSet"],
+  Boolean: ["Is", "IsNot"],
+  List: ["HasAnyOf", "HasAllOf", "HasNoneOf", "IsNotSet", "IsSet"],
+  Fields: ["IsNotSet", "IsSet"]
+} as const satisfies { readonly [K in ConditionKind]: A.NonEmptyReadonlyArray<ConditionOperator> }
 
 /**
- * The operators the filter popup offers on a column, in the order of the column's filter inputs.
+ * The kind of column a property is, for its comparisons and their words: a property that lists its values is a
+ * `Select` (today's select variant), else its data type's kind.
+ *
+ * @category rules
+ */
+export const conditionKindOf = (definition: PropertyDefinition): ConditionKind =>
+  O.isSome(definition.options)
+    ? "Select"
+    : PropertyType.matchOrElse(
+        definition.dataType,
+        {
+          Boolean: (): ConditionKind => "Boolean",
+          String: (): ConditionKind => "Text",
+          Date: (): ConditionKind => "Date",
+          Timestamp: (): ConditionKind => "Date",
+          Array: (): ConditionKind => "List",
+          Struct: (): ConditionKind => "Fields"
+        },
+        (): ConditionKind => "Number"
+      )
+
+// The inputs that let a column offer an operator: a column offers it when its kit entry gives one of them.
+const inputsFor: { readonly [K in ConditionOperator]: ReadonlyArray<FilterInput> } = {
+  Is: ["Exact", "Toggle"],
+  IsNot: ["Exact", "Toggle"],
+  Contains: ["Text"],
+  DoesNotContain: ["Text"],
+  StartsWith: ["Text"],
+  EndsWith: ["Text"],
+  Lt: ["Range", "DateRange"],
+  Lte: ["Range", "DateRange"],
+  Gt: ["Range", "DateRange"],
+  Gte: ["Range", "DateRange"],
+  Between: ["Range", "DateRange"],
+  IsAnyOf: ["Facet"],
+  IsNoneOf: ["Facet"],
+  HasAnyOf: ["Contains"],
+  HasAllOf: ["Contains"],
+  HasNoneOf: ["Contains"],
+  IsNotSet: ["Blank"],
+  IsSet: ["Blank"]
+}
+
+/**
+ * The operators a column offers, in today's order for its kind, each one its kit entry gives an input for. "Is empty"
+ * and "is not empty" are offered on every kind today offers them on, a required column too (today's table does).
  *
  * @category rules
  */
 export const operatorsFor = (
   column: Pick<ResolvedColumn<never>, "filters" | "property">
 ): ReadonlyArray<ConditionOperator> =>
-  A.flatMap(column.filters, (input) => offered[input](column.property.definition))
+  A.filter(operatorOrder[conditionKindOf(column.property.definition)], (operator: ConditionOperator) =>
+    A.some(inputsFor[operator], (input) => A.contains(column.filters, input))
+  )
 
 // The data types whose operand is written as the text typed: their digits or their day are kept exactly.
 const isKeptAsText = S.is(PropertyTypeKind.pick(["Decimal", "Long", "Date", "Timestamp", "String"]))

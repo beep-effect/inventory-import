@@ -10,19 +10,20 @@ import { receivedDayType, unitCostType } from "./CatalogValueTypes.data.ts"
 
 const numeric = {
   cell: Cell.Number,
-  filters: ["Range", "Facet", "Blank"],
+  filters: ["Exact", "Range", "Facet", "Blank"],
   metrics: ["Sum", "Avg", "Min", "Max"],
   groupings: ["Exact"]
 } as const
 
 /**
  * The floor: a cell and its offers for every data type. Each offer is held to the data type's policy row by the
- * compiler.
+ * compiler, and the filters are widened to every input of today's comparisons the row allows ("is" and "is not" by
+ * `Exact`, the strict bounds by `Range` and `DateRange`, a quick facet where values repeat).
  *
  * @category data
  */
 export const floorKit = Kit.byDataType({
-  Boolean: { cell: Cell.Boolean, filters: ["Toggle", "Blank"], metrics: ["ExactDistinct"], groupings: ["Exact"] },
+  Boolean: { cell: Cell.Boolean, filters: ["Toggle", "Exact", "Facet", "Blank"], metrics: ["ExactDistinct"], groupings: ["Exact"] },
   Byte: numeric,
   Short: numeric,
   Integer: numeric,
@@ -32,12 +33,12 @@ export const floorKit = Kit.byDataType({
   Decimal: { ...numeric, cell: Cell.Decimal },
   String: {
     cell: Cell.Text,
-    filters: ["Text", "Facet", "Blank"],
+    filters: ["Text", "Exact", "Facet", "Blank"],
     metrics: ["ExactDistinct"],
     groupings: ["Exact"]
   },
-  Date: { cell: Cell.Date, filters: ["DateRange", "Blank"], metrics: ["Min", "Max"], groupings: ["Exact"] },
-  Timestamp: { cell: Cell.Timestamp, filters: ["DateRange", "Blank"], metrics: ["Min", "Max"], groupings: [] },
+  Date: { cell: Cell.Date, filters: ["Exact", "DateRange", "Facet", "Blank"], metrics: ["Min", "Max"], groupings: ["Exact"] },
+  Timestamp: { cell: Cell.Timestamp, filters: ["Exact", "DateRange", "Blank"], metrics: ["Min", "Max"], groupings: [] },
   Array: { cell: Cell.Tag, filters: ["Contains", "Blank"], metrics: [], groupings: [] },
   Struct: { cell: Cell.Fields, filters: ["Blank"], metrics: [], groupings: [] }
 })
@@ -51,7 +52,7 @@ export const floorKit = Kit.byDataType({
 export const experimentKit = Kit.byValueType(floorKit, [
   Kit.valueType(unitCostType, {
     cell: Cell.Money,
-    filters: ["Range"],
+    filters: ["Exact", "Range", "Facet", "Blank"],
     metrics: ["Sum", "Avg", "Min", "Max"],
     groupings: []
   }),

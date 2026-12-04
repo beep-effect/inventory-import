@@ -1,0 +1,123 @@
+/**
+ * A table's view, pure: the view a table opens with (today's columns that fit the page, the rest stepped aside), a
+ * column hidden or shown again, and each shown column's width in pixels.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+
+import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { ColumnLayout } from "./TableView.ts"
+import { ColumnView, TableView } from "./TableView.ts"
+
+/**
+ * The least a column with no width gets when the others take the room: a sentence still shows a few words (today's
+ * held lists, `ListTable.data.ts`).
+ *
+ * @category constants
+ */
+export const leastFlexible = 160
+
+const widthOf = (layout: ColumnLayout): number => O.getOrElse(layout.width, () => leastFlexible)
+
+/**
+ * Which columns step aside when a table opens in `room` pixels, as today's Items table decides it (`fitting`): none
+ * when they all fit beside `around` (the page's gutters and the frame), else the queue steps aside one by one, lowest
+ * place first, each freeing its width, until the rest fit.
+ *
+ * @category rules
+ */
+export const steppedAside: {
+  (room: number, around: number): (layout: ReadonlyArray<ColumnLayout>) => ReadonlyArray<PropertyApiName>
+  (layout: ReadonlyArray<ColumnLayout>, room: number, around: number): ReadonlyArray<PropertyApiName>
+} = dual(3, (layout: ReadonlyArray<ColumnLayout>, room: number, around: number): ReadonlyArray<PropertyApiName> => {
+  const all = around + A.reduce(layout, 0, (sum, column) => sum + widthOf(column))
+  const queue = A.sort(
+    A.filter(layout, (column) => O.isSome(column.stepsAside)),
+    Order.mapInput(O.makeOrder(Num.Order), (column: ColumnLayout) => column.stepsAside)
+  )
+  // Each column in the queue shows while what is still needed fits; one that does not steps aside and frees its width.
+  const [, aside] = A.mapAccum(queue, all, (needed, column) =>
+    needed > room ? [needed - widthOf(column), O.some(column.property)] : [needed, O.none<PropertyApiName>()]
+  )
+  return A.getSomes(aside)
+})
+
+/**
+ * The view a table opens with: its columns in the layout's order, at their widths, the ones that do not fit `room`
+ * hidden ({@link steppedAside}).
+ *
+ * @category constructors
+ */
+export const initialView: {
+  (room: number, around: number): (layout: A.NonEmptyReadonlyArray<ColumnLayout>) => TableView
+  (layout: A.NonEmptyReadonlyArray<ColumnLayout>, room: number, around: number): TableView
+} = dual(3, (layout: A.NonEmptyReadonlyArray<ColumnLayout>, room: number, around: number): TableView => {
+  const aside = steppedAside(layout, room, around)
+  return TableView.make({
+    columns: A.map(layout, (column) =>
+      ColumnView.make({ property: column.property, width: column.width, hidden: A.contains(aside, column.property) })
+    )
+  })
+})
+
+const changeColumn = (
+  view: TableView,
+  property: PropertyApiName,
+  change: (column: ColumnView) => ColumnView
+): TableView =>
+  TableView.make({
+    columns: A.map(view.columns, (column) => (column.property === property ? change(column) : column))
+  })
+
+/**
+ * Hides a column, as its heading's "Hide" does; a hidden one stays hidden.
+ *
+ * @category rules
+ */
+export const hideColumn: {
+  (property: PropertyApiName): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName): TableView
+} = dual(2, (view: TableView, property: PropertyApiName): TableView =>
+  changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: true }))
+)
+
+/**
+ * Shows a hidden column or hides a shown one, in its place, as the View list's tick does.
+ *
+ * @category rules
+ */
+export const toggleColumn: {
+  (property: PropertyApiName): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName): TableView
+} = dual(2, (view: TableView, property: PropertyApiName): TableView =>
+  changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: !column.hidden }))
+)
+
+/**
+ * The columns shown, in display order.
+ *
+ * @category getters
+ */
+export const shownColumns = (view: TableView): ReadonlyArray<ColumnView> =>
+  A.filter(view.columns, (column) => !column.hidden)
+
+/**
+ * Each shown column's width in pixels: its own, or, for a column with no width, the room the shown columns with a
+ * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column).
+ *
+ * @category rules
+ */
+export const shownWidths: {
+  (room: number, around: number): (view: TableView) => ReadonlyArray<readonly [PropertyApiName, number]>
+  (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]>
+} = dual(3, (view: TableView, room: number, around: number): ReadonlyArray<readonly [PropertyApiName, number]> => {
+  const shown = shownColumns(view)
+  const fixed = A.reduce(shown, 0, (sum, column) => sum + O.getOrElse(column.width, () => 0))
+  const flexible = Num.max(leastFlexible, room - around - fixed)
+  return A.map(shown, (column) => [column.property, O.getOrElse(column.width, () => flexible)] as const)
+})

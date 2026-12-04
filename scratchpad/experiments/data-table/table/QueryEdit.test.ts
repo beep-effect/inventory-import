@@ -23,10 +23,12 @@ import {
   DraftProblem,
   addCondition,
   addSortKey,
+  clearAll,
   clearFilters,
   conditionOfDraft,
   conditionsOf,
   cycleSort,
+  facetChosen,
   fromFilter,
   joinOf,
   operandOf,
@@ -35,9 +37,10 @@ import {
   removeSortKey,
   removeSortOf,
   reverseSortKey,
+  setFacet,
   setJoin,
   setSearch,
-  sortOnly,
+  sortFirst,
   sortPriority,
   replaceCondition,
   toFilter
@@ -63,19 +66,22 @@ const several = (property: string, operator: SeveralValueOperator, values: A.Non
 
 // One condition of every operator, each on a column of the items table that offers it.
 const everyOperator: ReadonlyArray<Condition> = [
+  one("lotTracked", "Is", true),
+  one("category", "IsNot", "Supplies"),
   one("name", "Contains", "tape"),
+  one("name", "DoesNotContain", "tape"),
   one("name", "StartsWith", "steel"),
   one("name", "EndsWith", "größe"),
+  one("quantityOnHand", "Lt", 500),
+  one("quantityOnHand", "Lte", 499),
+  one("firstReceivedOn", "Gt", "2024-01-01"),
+  one("firstReceivedOn", "Gte", "2024-01-01"),
+  two("quantityOnHand", "Between", 10, 500),
   several("category", "IsAnyOf", ["Supplies", "Packaging"]),
   several("category", "IsNoneOf", ["Supplies"]),
-  two("quantityOnHand", "Between", 10, 500),
-  one("quantityOnHand", "AtLeast", 10),
-  one("quantityOnHand", "AtMost", 499),
-  one("firstReceivedOn", "OnOrAfter", "2024-01-01"),
-  one("firstReceivedOn", "OnOrBefore", "2024-12-31"),
-  two("firstReceivedOn", "DateBetween", "2024-01-01", "2024-12-31"),
-  one("lotTracked", "Is", true),
-  one("tags", "Has", "hazmat"),
+  several("tags", "HasAnyOf", ["hazmat", "fragile"]),
+  several("tags", "HasAllOf", ["hazmat", "fragile"]),
+  several("tags", "HasNoneOf", ["hazmat"]),
   none("firstReceivedOn", "IsNotSet"),
   none("firstReceivedOn", "IsSet")
 ]
@@ -88,11 +94,11 @@ const query = (where: Filter.ObjectFilter) => TableQuery.make({ where: O.some(wh
 
 describe("a condition and the port's tree", () => {
   it("covers every operator once, and each operator is in exactly one case", () => {
-    expect(A.dedupe(A.map(everyOperator, (found) => found.operator))).toHaveLength(15)
+    expect(A.dedupe(A.map(everyOperator, (found) => found.operator))).toHaveLength(18)
     const cases = [NoValueOperator, OneValueOperator, TwoValueOperator, SeveralValueOperator]
     expect(
       A.map(ConditionOperator.literals, (operator) => A.filter(cases, (kit) => A.contains(kit.literals, operator)).length)
-    ).toEqual(A.makeBy(15, () => 1))
+    ).toEqual(A.makeBy(18, () => 1))
   })
 
   it("reads back every condition it writes, and each one passes the port's checks", () => {
@@ -105,25 +111,29 @@ describe("a condition and the port's tree", () => {
     })
   })
 
-  it("writes the port's shapes: a text leaf, a Not of an In, an And of two bounds, an IsNull", () => {
+  it("writes the port's shapes: a leaf, a Not of one, an And of two bounds, an Or or And of Contains, an IsNull", () => {
     const typeOf = (written: Condition) => toFilter(written).type
     expect(A.map(everyOperator, typeOf)).toEqual([
+      "Eq",
+      "Not",
       "ContainsText",
+      "Not",
       "StartsWith",
       "EndsWith",
+      "Lt",
+      "Lte",
+      "Gt",
+      "Gte",
+      "And",
       "In",
       "Not",
+      "Or",
       "And",
-      "Gte",
-      "Lte",
-      "Gte",
-      "Lte",
-      "And",
-      "Eq",
-      "Contains",
+      "Not",
       "IsNull",
       "IsNull"
     ])
+    expect(toFilter(several("tags", "HasAnyOf", ["hazmat"]))).toEqual(Filter.contains("tags", "hazmat"))
   })
 
   // A condition holds exactly the values its operator takes: an empty "is any of" (which would keep every row), a range
@@ -144,11 +154,11 @@ describe("a condition and the port's tree", () => {
     ).toEqual([true, true, true, true, true])
   })
 
-  it("cannot edit a strict bound, a lone Or or a range over two properties", () => {
+  it("reads no condition from an Or of two properties, a range over two properties or a Not of a range", () => {
     expect([
-      fromFilter(Filter.lt("quantityOnHand", 500), properties),
       fromFilter(Filter.some([supplies, lotTracked]), properties),
-      fromFilter(Filter.every([Filter.gte("quantityOnHand", 1), Filter.lte("unitCost", "2")]), properties)
+      fromFilter(Filter.every([Filter.gte("quantityOnHand", 1), Filter.lte("unitCost", "2")]), properties),
+      fromFilter(Filter.not(Filter.every([Filter.gte("quantityOnHand", 1), Filter.lte("quantityOnHand", 2)])), properties)
     ]).toEqual([O.none(), O.none(), O.none()])
   })
 })
@@ -199,7 +209,7 @@ describe("the chips", () => {
     const both = pipe(TableQuery.empty, addCondition(supplies), addCondition(underFiveHundred))
     expect(setJoin(both, "Or").where).toEqual(O.some(Filter.some([supplies, underFiveHundred])))
     expect(removeCondition(addCondition(TableQuery.empty, supplies), 0).where).toEqual(O.none())
-    const sorted = sortOnly(both, name("name"), "Asc")
+    const sorted = sortFirst(both, name("name"), "Asc")
     const cleared = clearFilters(setSearch(sorted, "steel"))
     expect([cleared.where, cleared.orderBy, cleared.search]).toEqual([O.none(), sorted.orderBy, "steel"])
   })
@@ -209,17 +219,26 @@ describe("the sort", () => {
   const directions = (found: TableQuery) =>
     A.map(found.orderBy, (ordering) => [ordering.property, O.getOrElse(ordering.direction, () => "Asc")])
 
-  it("replaces the sort from a heading, or turns the column already sorting in its place", () => {
-    const two = pipe(TableQuery.empty, sortOnly(name("category"), "Asc"), addSortKey(name("unitCost")))
+  it("sorts from a heading as today's does: the column first, the other keys kept, its own direction again clears it", () => {
+    const two = pipe(TableQuery.empty, sortFirst(name("category"), "Asc"), addSortKey(name("unitCost")))
     expect(directions(two)).toEqual([
       ["category", "Asc"],
       ["unitCost", "Asc"]
     ])
-    expect(directions(sortOnly(two, name("unitCost"), "Desc"))).toEqual([
-      ["category", "Asc"],
-      ["unitCost", "Desc"]
+    expect(directions(sortFirst(two, name("unitCost"), "Desc"))).toEqual([
+      ["unitCost", "Desc"],
+      ["category", "Asc"]
     ])
-    expect(directions(sortOnly(two, name("name"), "Desc"))).toEqual([["name", "Desc"]])
+    expect(directions(sortFirst(two, name("name"), "Desc"))).toEqual([
+      ["name", "Desc"],
+      ["category", "Asc"],
+      ["unitCost", "Asc"]
+    ])
+    expect(directions(sortFirst(two, name("category"), "Asc"))).toEqual([["unitCost", "Asc"]])
+    expect(directions(sortFirst(two, name("category"), "Desc"))).toEqual([
+      ["category", "Desc"],
+      ["unitCost", "Asc"]
+    ])
     expect(addSortKey(two, name("category"))).toBe(two)
   })
 
@@ -264,21 +283,21 @@ describe("the search box", () => {
   })
 })
 
-describe("what the filter popup offers", () => {
-  it("offers each items column the operators its inputs write", () => {
+describe("what a column offers", () => {
+  it("offers each items column today's comparisons for its kind, in today's order, then the additions", () => {
     expect(
       A.map(["name", "category", "quantityOnHand", "unitCost", "lotTracked", "tags", "firstReceivedOn"], (property) => [
         property,
         operatorsFor(column(property))
       ])
     ).toEqual([
-      ["name", ["Contains", "StartsWith", "EndsWith"]],
-      ["category", ["IsAnyOf", "IsNoneOf"]],
-      ["quantityOnHand", ["Between", "AtLeast", "AtMost"]],
-      ["unitCost", ["Between", "AtLeast", "AtMost"]],
-      ["lotTracked", ["Is"]],
-      ["tags", ["Has", "IsNotSet", "IsSet"]],
-      ["firstReceivedOn", ["OnOrAfter", "OnOrBefore", "DateBetween", "IsNotSet", "IsSet"]]
+      ["name", ["Contains", "DoesNotContain", "Is", "IsNot", "IsNotSet", "IsSet", "StartsWith", "EndsWith"]],
+      ["category", ["IsAnyOf", "IsNoneOf", "Is", "IsNot", "IsNotSet", "IsSet"]],
+      ["quantityOnHand", ["Is", "IsNot", "Lt", "Lte", "Gt", "Gte", "Between", "IsNotSet", "IsSet"]],
+      ["unitCost", ["Is", "IsNot", "Lt", "Lte", "Gt", "Gte", "Between", "IsNotSet", "IsSet"]],
+      ["lotTracked", ["Is", "IsNot"]],
+      ["tags", ["HasAnyOf", "HasAllOf", "HasNoneOf", "IsNotSet", "IsSet"]],
+      ["firstReceivedOn", ["Is", "IsNot", "Lt", "Gt", "Lte", "Gte", "Between", "IsNotSet", "IsSet"]]
     ])
   })
 
@@ -313,17 +332,17 @@ describe("the filter popup's draft", () => {
       conditionOfDraft(column(property), operator, typed)
     expect([
       written("IsSet", "firstReceivedOn", ["stray"]),
-      written("AtMost", "quantityOnHand", [" 499 "]),
+      written("Lte", "quantityOnHand", [" 499 "]),
       written("Between", "quantityOnHand", ["10", "500"]),
       written("Between", "quantityOnHand", ["500", "10"]),
       written("Between", "quantityOnHand", ["10", "10"]),
-      written("DateBetween", "firstReceivedOn", ["2024-12-31", "2024-01-01"]),
+      written("Between", "firstReceivedOn", ["2024-12-31", "2024-01-01"]),
       written("Between", "unitCost", ["10.5", "9.75"]),
       written("IsAnyOf", "category", ["Supplies", " ", "Packaging"]),
       written("IsAnyOf", "category", [" "])
     ]).toEqual([
       Result.succeed(none("firstReceivedOn", "IsSet")),
-      Result.succeed(one("quantityOnHand", "AtMost", 499)),
+      Result.succeed(one("quantityOnHand", "Lte", 499)),
       Result.succeed(two("quantityOnHand", "Between", 10, 500)),
       Result.fail(DraftProblem.Reversed()),
       Result.succeed(two("quantityOnHand", "Between", 10, 10)),
@@ -332,5 +351,52 @@ describe("the filter popup's draft", () => {
       Result.succeed(several("category", "IsAnyOf", ["Supplies", "Packaging"])),
       Result.fail(DraftProblem.NoneChosen())
     ])
+  })
+})
+
+describe("the quick facets", () => {
+  const category = name("category")
+
+  it("writes an In for the values ticked, an IsNull for Not set, an Or of both, and reads each back", () => {
+    const values = setFacet(TableQuery.empty, category, { values: ["Supplies", "Packaging"], blank: false })
+    const blank = setFacet(TableQuery.empty, category, { values: [], blank: true })
+    const both = setFacet(TableQuery.empty, category, { values: ["Supplies"], blank: true })
+    expect(A.map([values, blank, both], conditionsOf)).toEqual([
+      [Filter.oneOf("category", ["Supplies", "Packaging"])],
+      [Filter.isNull("category")],
+      [Filter.some([Filter.oneOf("category", ["Supplies"]), Filter.isNull("category")])]
+    ])
+    expect(A.map([values, blank, both, TableQuery.empty], facetChosen(category))).toEqual([
+      { values: ["Supplies", "Packaging"], blank: false },
+      { values: [], blank: true },
+      { values: ["Supplies"], blank: true },
+      { values: [], blank: false }
+    ])
+  })
+
+  it("replaces its own condition in place, keeps the others and the join, and goes when nothing is ticked", () => {
+    const start = pipe(TableQuery.empty, addCondition(underFiveHundred), setJoin("Or"))
+    const ticked = setFacet(start, category, { values: ["Supplies"], blank: false })
+    const changed = setFacet(addCondition(ticked, lotTracked), category, { values: ["Packaging"], blank: false })
+    expect([conditionsOf(changed), joinOf(changed)]).toEqual([
+      [underFiveHundred, Filter.oneOf("category", ["Packaging"]), lotTracked],
+      "Or"
+    ])
+    expect(conditionsOf(setFacet(changed, category, { values: [], blank: false }))).toEqual([underFiveHundred, lotTracked])
+  })
+
+  it("leaves a condition on the property it did not write alone, and does not read it as ticked", () => {
+    const noneOf = addCondition(TableQuery.empty, Filter.not(Filter.oneOf("category", ["Supplies"])))
+    expect(facetChosen(noneOf, category)).toEqual({ values: [], blank: false })
+    expect(conditionsOf(setFacet(noneOf, category, { values: ["Packaging"], blank: false }))).toEqual([
+      Filter.not(Filter.oneOf("category", ["Supplies"])),
+      Filter.oneOf("category", ["Packaging"])
+    ])
+  })
+
+  it("resets every filter and the search, and keeps the sort, as today's Reset does", () => {
+    const busy = pipe(TableQuery.empty, addCondition(supplies), setSearch("steel"), sortFirst(name("name"), "Asc"))
+    const reset = clearAll(busy)
+    expect([reset.where, reset.search, reset.orderBy]).toEqual([O.none(), "", busy.orderBy])
   })
 })
