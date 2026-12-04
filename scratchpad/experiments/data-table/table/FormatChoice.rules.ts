@@ -193,10 +193,8 @@ const flagChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> 
     )
   )
 
-// PROVISIONAL PF2 (asked of Benjamin: which choices a column's Format menu lists): each rule the column's data type
-// admits, with only the parameters its table declares (a currency, a unit, labels, a pattern, a zone, a yes or no's
-// words); a parametric rule with no declared parameter is not listed, and no editor lets a person type one. A text
-// column lists nothing (the port's only text rule, a known type, has no lookup here), nor a list or a group of fields.
+// A column lists each rule its data type admits with the parameters its table declares, and nobody types one, as
+// explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md says.
 /**
  * The format choices of one column: each rule its data type admits, with the parameters its table declares, kept only
  * where the formats policy passes it (a sibling that is missing or not text is never offered).
@@ -262,10 +260,10 @@ export const choiceOf: {
     A.findFirst(choices, (found) => found.id === id)
 )
 
-// A group of a column keyed on its value and its unit (PG1) names its unit after the value when the chosen rule reads
-// none of its own (Number, Thousands), so the headings of 0 BX and 0 EA never read the same; a rule that reads the
-// sibling already says it. This rests on PROVISIONAL PG1 (`sameInItsUnit` in `Calculate.rules.ts`): were 10 EA and
-// 10 BX one value, the groups would not be keyed on the unit and this naming would go with it.
+// A group of a column is keyed on its value and its unit
+// (decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md, `sameInItsUnit` in `Calculate.rules.ts`), so a
+// group names its unit after the value when the chosen rule reads none of its own (Number, Thousands), and the headings
+// of 0 BX and 0 EA never read the same; a rule that reads the sibling already says it.
 const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
   O.match(unit, {
     onNone: () => drawn,

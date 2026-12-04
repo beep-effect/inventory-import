@@ -74,14 +74,8 @@ export const coverageOf: {
   (cells: ReadonlyArray<TotalCell>, type: PropertyType): number
 } = dual(2, (cells: ReadonlyArray<TotalCell>, type: PropertyType): number => filledCells(cells, type).length)
 
-// PROVISIONAL PT1 (asked of Benjamin: which calculations read "Mixed units", and by which unit): the rule was asked for
-// Sum and Average; Min, Max and the median of a column in mixed units read "Mixed units" too, by the same like-with-like
-// rule (a lowest of "0" beside boxes and litres compares nothing). The unit is the one the column's own format reads
-// (Qty on hand's UoM), whatever display format the person chose. A row with a value and no unit counts as a unit of
-// its own, so "10 BX" and "5" never add up to "15 BX"; when no row with a value has a unit, the number is shown bare.
-// The decision says a number shows "only when every filtered row shares one unit"; this reads it as every filtered row
-// that holds a value (a blank is skipped, decision a-calculation-skips-blank-values), so a search leaving 2 EA rows and
-// 2 BX rows whose only filled reorder points are EA sums to "704 EA", not "Mixed units". Also asked of Benjamin.
+// Sum, Average, Min, Max and the median read "Mixed units" when the rows holding a value hold more than one unit of
+// the column's own definition, as decisions/2026-12-04-every-value-calculation-reads-mixed-units.md says.
 /**
  * The one unit every cell with a value holds, or `MixedUnits` when they hold more than one (a cell with no unit counting
  * as one of its own). Count, Filled and Distinct count rows and values, never quantities, so they never ask.
@@ -335,10 +329,8 @@ const equalsOf = (type: PropertyType, locale: string): ((self: unknown, that: un
       })
   )
 
-// PROVISIONAL PG1 (asked of Benjamin: are 10 EA and 10 BX one value or two): where a column's own format reads a unit
-// from a sibling, a value is its number and its unit together, so 10 EA and 10 BX are two groups when the rows are
-// grouped by the column and two values to Distinct under it: a group count and the Distinct beside it always agree. A
-// value whose unit is blank is the number alone. A different answer changes this one rule.
+// A value of a column whose own format reads a unit is its number and its unit together, for its groups and its
+// Distinct alike, as decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md says.
 /**
  * Whether two values of a column that reads a unit are the same value: the same number by the data type's equality,
  * and the same unit (both blank, or one text). Grouping and Distinct both key on it.
