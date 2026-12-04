@@ -20,25 +20,24 @@ export const user = pgTable("user", {
   timeZone: text("timeZone")
 })
 
-export const session = pgTable(
-  "session",
-  {
-    id: text("id").primaryKey(),
-    expiresAt: timestamp("expiresAt").notNull(),
-    token: text("token").notNull().unique(),
-    createdAt: timestamp("createdAt").notNull(),
-    updatedAt: timestamp("updatedAt")
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
-      .notNull(),
-    ipAddress: text("ipAddress"),
-    userAgent: text("userAgent"),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    activeOrganizationId: text("activeOrganizationId")
-  },
-  (table) => [index("session_userId_idx").on(table.userId)]
-)
+/** Columns shared by the session table and the directory's updatable session view. */
+export const sessionColumns = () => ({
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("createdAt").notNull(),
+  updatedAt: timestamp("updatedAt")
+    .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+    .notNull(),
+  ipAddress: text("ipAddress"),
+  userAgent: text("userAgent"),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  activeOrganizationId: text("activeOrganizationId")
+})
+
+export const session = pgTable("session", sessionColumns(), (table) => [index("session_userId_idx").on(table.userId)])
 
 export const account = pgTable(
   "account",

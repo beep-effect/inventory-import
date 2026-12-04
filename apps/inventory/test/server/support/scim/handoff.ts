@@ -17,7 +17,7 @@ import type {
 } from "@better-auth/scim"
 import type { BetterAuthPlugin } from "better-auth"
 import { APIError } from "better-auth"
-import { integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
+import { boolean, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
 import type { Pool } from "pg"
 
 import { hook } from "@beep/better-auth/Hooks"
@@ -46,6 +46,7 @@ export const directoryLink = pgTable(
     userId: text("userId").notNull(),
     memberId: text("memberId").notNull(),
     actorId: text("actorId").notNull(),
+    active: boolean("active").notNull().default(true),
     desiredRole: text("desiredRole"),
     revision: integer("revision").notNull(),
     applied: integer("applied").notNull()
@@ -69,6 +70,7 @@ export const directoryRecords = {
         userId: { type: "string", required: true },
         memberId: { type: "string", required: true },
         actorId: { type: "string", required: true },
+        active: { type: "boolean", required: true, defaultValue: true },
         desiredRole: { type: "string", required: false },
         revision: { type: "number", required: true },
         applied: { type: "number", required: true }
@@ -131,7 +133,7 @@ export const linkedDirectory: Pick<SCIMOptions, "identity" | "projection"> = {
         if (!ours) return yield* Effect.fail(notBound())
         // A missing or inactive assignment is held closed. Only the specifically mapped group requests a role.
         const role = input.active && A.some(input.grants, (grant) => grant.role === "viewer") ? "viewer" : null
-        if (role === link.desiredRole) return
+        if (role === link.desiredRole && input.active === link.active) return
         const next = yield* Effect.promise(() =>
           database.incrementOne({
             model: "directoryLink",
@@ -140,7 +142,7 @@ export const linkedDirectory: Pick<SCIMOptions, "identity" | "projection"> = {
               { field: "revision", value: link.revision }
             ],
             increment: { revision: 1 },
-            set: { desiredRole: role }
+            set: { desiredRole: role, active: input.active }
           })
         )
         if (P.isNull(next))
@@ -172,7 +174,7 @@ export const trialDirectory = (pool: Pool) =>
               `SELECT NOT EXISTS (
         SELECT 1 FROM "directoryLink" WHERE "organizationId"=$1 AND ("memberId"=$2 OR "userId"=ANY($4::text[]))
         AND ("memberId" <> $2 OR (cardinality($4::text[]) > 0 AND "userId" <> ALL($4::text[]))
-          OR revision <> applied OR "desiredRole" IS DISTINCT FROM $3)) AS allowed`,
+          OR NOT active OR revision <> applied OR "desiredRole" IS DISTINCT FROM $3)) AS allowed`,
               [member.organizationId, member.id, member.role, O.toArray(userId)]
             ),
           catch: () => StorageUnavailable.make({ during: "Read" })
@@ -229,16 +231,20 @@ export const applyDirectoryRole = Effect.fn("test.applyDirectoryRole")(function*
         yield* Effect.promise(() => client.query("COMMIT"))
         return
       }
-      const permitted = yield* Effect.promise(() =>
+      const target = yield* Effect.promise(() =>
         source
-          .prepare(`SELECT count(*) AS bound FROM member who
+          .prepare(`SELECT who.userId, who.removedAt FROM member who
       JOIN member connection ON connection.organizationId=who.organizationId
-      WHERE who.organizationId=? AND who.id=? AND who.userId=? AND who.removedAt IS NULL
+      WHERE who.organizationId=? AND who.id=?
       AND connection.id=? AND connection.userId IS NULL AND connection.removedAt IS NULL`)
-          .bind(row.organizationId, row.memberId, row.userId, row.actorId)
-          .first<number>("bound")
+          .bind(row.organizationId, row.memberId, row.actorId)
+          .first<{ readonly userId: string | null; readonly removedAt: string | null }>()
       )
-      if (permitted !== 1 || row.desiredRole !== "viewer") return yield* Effect.fail(notBound())
+      if (P.isNull(target)) return yield* Effect.fail(notBound())
+      const removed = !P.isNull(target.removedAt) && P.isNull(target.userId)
+      if (!(removed && !row.active) && (target.userId !== row.userId || !P.isNull(target.removedAt))) {
+        return yield* Effect.fail(notBound())
+      }
       const actor = yield* directory
         .stillIn({
           id: MemberId.make(row.actorId),
@@ -248,9 +254,15 @@ export const applyDirectoryRole = Effect.fn("test.applyDirectoryRole")(function*
           Effect.flatMap(Effect.fromOption),
           Effect.catchTag("NoSuchElementError", () => Effect.fail(notBound()))
         )
-      yield* accessHandlers
-        .changeRole({ member: MemberId.make(row.memberId), command: ChangeRole.make({ role: row.desiredRole }) })
-        .pipe(Effect.provideService(CurrentActor, actor))
+      const member = MemberId.make(row.memberId)
+      if (!row.active) {
+        if (!removed) yield* accessHandlers.removePerson(member).pipe(Effect.provideService(CurrentActor, actor))
+      } else {
+        if (row.desiredRole !== "viewer") return yield* Effect.fail(notBound())
+        yield* accessHandlers
+          .changeRole({ member, command: ChangeRole.make({ role: row.desiredRole }) })
+          .pipe(Effect.provideService(CurrentActor, actor))
+      }
       yield* Effect.promise(() => client.query('UPDATE "directoryLink" SET applied=revision WHERE id=$1', [row.id]))
       yield* Effect.promise(() => client.query("COMMIT"))
     }),

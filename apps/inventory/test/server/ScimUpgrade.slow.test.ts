@@ -17,6 +17,7 @@ import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
 import { drizzle } from "drizzle-orm/node-postgres"
+import { pgTable } from "drizzle-orm/pg-core"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
@@ -54,7 +55,7 @@ import {
 } from "./support/scim/handoff.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
-import { trialOptions } from "./support/scim/options.ts"
+import { trialOptions, trialSite } from "./support/scim/options.ts"
 import { trialPostgres } from "./support/scim/postgres.ts"
 import * as schema from "./support/scim/schema.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
@@ -211,26 +212,57 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         })
       )
       const secret = Redacted.make(testSettings.BETTER_AUTH_SECRET)
-      const newAuth = BetterAuth.layer(
-        BetterAuthSettings.make({ secret: O.some(secret), publicUrl: O.some(new URL(testOrigin)), production: false }),
-        (resolved) => {
-          const site = trialOptions({
-            database: adapter,
-            secret: resolved.secret,
-            baseURL: resolved.baseURL,
-            directory: {
-              ...linkedDirectory,
-              connections: [
-                {
-                  id: "prairie-directory",
-                  provisioningDomainId: "org_prairie",
-                  credentials: [{ type: "bearer", id: "primary", token: credential }]
-                }
-              ]
-            }
+      // The SCIM instance sees only sessions attached to a disabled directory link. The browser and
+      // model use the full session table, including for an explicit account-wide sign-out.
+      yield* Effect.promise(() =>
+        pool.query(`CREATE VIEW "directorySession" AS SELECT s.* FROM session s
+          WHERE EXISTS (SELECT 1 FROM "directoryLink" d WHERE d."userId"=s."userId"
+            AND d."organizationId"=s."activeOrganizationId" AND NOT d.active)
+          WITH LOCAL CHECK OPTION`)
+      )
+      const directoryDatabase = drizzleAdapter(db, {
+        ...adapterOptions,
+        schema: { ...adapterOptions.schema, session: pgTable("directorySession", schema.sessionColumns()) }
+      })
+      const authSettings = BetterAuthSettings.make({
+        secret: O.some(secret),
+        publicUrl: O.some(new URL(testOrigin)),
+        production: false
+      })
+      const browserAuth = BetterAuth.layer(authSettings, (resolved) =>
+        trialSite({ database: adapter, secret: resolved.secret, baseURL: resolved.baseURL })
+      )
+      const directoryAuth = BetterAuth.layer(authSettings, (resolved) => {
+        const site = trialOptions({
+          database: directoryDatabase,
+          secret: resolved.secret,
+          baseURL: resolved.baseURL,
+          directory: {
+            ...linkedDirectory,
+            connections: [
+              {
+                id: "prairie-directory",
+                provisioningDomainId: "org_prairie",
+                credentials: [{ type: "bearer", id: "primary", token: credential }]
+              }
+            ]
+          }
+        })
+        return { ...site, plugins: [...site.plugins, directoryRecords] }
+      })
+      const newAuth = Layer.effect(
+        BetterAuth,
+        Effect.gen(function* () {
+          const browser = yield* BetterAuth.pipe(Effect.provide(browserAuth))
+          const directory = yield* BetterAuth.pipe(Effect.provide(directoryAuth))
+          return BetterAuth.of({
+            ...browser,
+            handle: (request) =>
+              new URL(request.url).pathname.startsWith("/api/auth/scim/v2/")
+                ? directory.handle(request)
+                : browser.handle(request)
           })
-          return { ...site, plugins: [...site.plugins, directoryRecords] }
-        }
+        })
       )
       const newSite = yield* Effect.acquireRelease(
         Effect.sync(() =>
@@ -356,10 +388,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(changed).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "viewer" })
       const modelAfter = yield* modelRead
       expect(modelAfter).toEqual(initialModel)
-      // Northline has an independent D1 membership and no SCIM assignment. Characterize the pin's
-      // last-source sign-out before choosing how an organization-scoped connection should handle it.
+      // Northline has an independent D1 membership and keeps its pre-existing browser session.
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
-      const directoryResponse = yield* send({
+      const deactivate = () => send({
         method: "PATCH",
         path: "Users/" + linked.id,
         resource: {
@@ -367,17 +398,18 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           Operations: [{ op: "replace", path: "active", value: false }]
         }
       })
+      const directoryResponse = yield* deactivate()
       expect(directoryResponse.status).toBe(200)
       const deactivated = yield* Effect.promise(() => directoryResponse.json())
       expect(deactivated).toMatchObject({ id: linked.id, active: false })
       expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
       const afterDeactivation = yield* modelRead
       expect(Result.isFailure(afterDeactivation) && S.is(NotSignedIn)(afterDeactivation.failure)).toBe(true)
-      expect((yield* newSite.serve(northlineRequest())).status).toBe(401)
+      expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
       const remaining = yield* Effect.promise(() =>
         pool.query<{ readonly count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', ["usr_dana"])
       )
-      expect(remaining.rows).toEqual([{ count: 0 }])
+      expect(remaining.rows).toEqual([{ count: 1 }])
       const membership = yield* Effect.promise(() =>
         source
           .prepare("SELECT userId, role, removedAt FROM member WHERE id=? AND organizationId=?")
@@ -385,7 +417,41 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           .first()
       )
       expect(membership).toEqual({ userId: "usr_dana", role: "viewer", removedAt: null })
-      // The offline copy must not resurrect either session after the SCIM operation.
+      // D1 commits the removal but PostgreSQL cannot acknowledge it. Retry from a fresh consumer.
+      yield* Effect.promise(() =>
+        pool.query(`CREATE FUNCTION interrupt_ack() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'trial interrupted between D1 and PostgreSQL'; END $$;
+          CREATE TRIGGER interrupt_ack BEFORE UPDATE OF applied ON "directoryLink"
+          FOR EACH ROW EXECUTE FUNCTION interrupt_ack()`)
+      )
+      const interrupted = yield* Effect.exit(reconcile)
+      expect(interrupted._tag).toBe("Failure")
+      const removed = () =>
+        Effect.promise(() =>
+          source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first()
+        )
+      const tombstone = yield* removed()
+      expect(tombstone).toMatchObject({ userId: null, removedAt: expect.any(String) })
+      yield* Effect.promise(() => pool.query('DROP TRIGGER interrupt_ack ON "directoryLink"'))
+      yield* reconcile
+      const settled = yield* watermark()
+      expect(settled.rows[0]?.revision).toBe(settled.rows[0]?.applied)
+      const again = yield* deactivate()
+      expect(again.status).toBe(200)
+      yield* reconcile
+      const afterReplay = yield* removed()
+      expect(afterReplay).toEqual(tombstone)
+      // The old D1-backed site still consults the very same membership tombstone during rollback.
+      expect((yield* oldSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
+      expect((yield* oldSite.serve(northlineRequest())).status).toBe(200)
+      const globalSignOut = yield* newSite.serve(
+        new Request(testOrigin + "/api/auth/revoke-sessions", {
+          method: "POST",
+          headers: { cookie: northlineCookie, origin: testOrigin, "content-type": "application/json" },
+          body: "{}"
+        })
+      )
+      expect(globalSignOut.status).toBe(200)
       const third = yield* upgradeTrialAccounts(pool)
       expect(third).toEqual({ users: 0, accounts: 0, sessions: 0 })
       expect((yield* newSite.serve(northlineRequest())).status).toBe(401)
