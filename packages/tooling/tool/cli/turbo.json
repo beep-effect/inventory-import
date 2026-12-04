@@ -547,6 +547,7 @@
       ],
       "outputs": []
     },
+    "internals:check": { "cache": false },
     // Every file git would commit, so its hash is the whole repository's, the scratchpad's experiments included: a
     // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
     "keys:check": {
@@ -823,7 +824,6 @@
       ],
       "outputs": []
     },
-    "internals:check": { "cache": false },
     // A UI package exports one pattern key for each kind it opens (`beep laws pattern-keys`), but the exact keys its
     // ledger lists: every package.json is an input, with its ledger and the law's own source.
     "pattern-keys:check": {

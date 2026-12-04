@@ -131,8 +131,10 @@ describe("laws internals", () => {
   it.effect(
     "each rule fails the check when selected on its own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      yield* Effect.forEach(InternalsRule.literals, (rule) =>
-        Effect.map(inTree(tree, report(only(rule))), (said) => expect(said.failed, rule).toBe(true))
+      yield* Effect.forEach(
+        InternalsRule.literals,
+        (rule) => Effect.map(inTree(tree, report(only(rule))), (said) => expect(said.failed, rule).toBe(true)),
+        { concurrency: 1 }
       )
     })
   )
