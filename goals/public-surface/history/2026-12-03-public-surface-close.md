@@ -56,8 +56,11 @@ headless Chromium, signed in as Dana Whitfield in Example Works (test):
 | Result | "Imported items_messy.csv"; Not imported 45, Imported 155; Take back this import offered |
 | Items | "155 items" |
 
-The console showed only the live-read WebSocket failures plain Vite always has (`docs/commands.md`). The earlier walk
-at `8fb558dea` read the same counts ([row 39](../../quality-shortlist-build/history/2026-12-03-review-reload.md)).
+That walk ran at `6f5d951f2`. It was run again, after a fresh `bun run db:reset`, on the final tree at `c5332a778`
+(identity's close merged, the four null keys added) and read the same at every step, with "Already there 0" and "All
+200" beside the Result's counts. Both times the console showed only the live-read WebSocket failures plain Vite always
+has (`docs/commands.md`): 18 of 18 errors on the second walk. The earlier walk at `8fb558dea` read the same counts
+([row 39](../../quality-shortlist-build/history/2026-12-03-review-reload.md)).
 
 ## What was not checked
 
