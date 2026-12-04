@@ -82,7 +82,7 @@ and CI's Node 22 only.
 | 18 | Two reviewers on one draft | `TimeoutError` waiting for the button "Undo: 2 fixes accepted" | #403, #404, #407, #415 | merged red | #403's own run failed it. The in-memory model's deliveries, forked from a request, were dropped once that request answered, so the group's undo never arrived | #426 |
 | 19 | The root laws | `atom-names:check` and `words:check`: `packages/catalog/web/src/Imports.atoms.ts`, `internal/leftOver.ts` | #415 | two branches that met | #411 merged 39 s after #408's atom-names law; its last run had started ten minutes before #408 merged (and was red, as `main` was) | #417 |
 | 20 | The root laws | `module-folders:check`: `test/MatchWords.test.ts` at the test root | #426 | two branches that met | #422 merged 23 s before #424's law, whose last run had started four minutes before | #427 |
-| 24 | The model against the review region, and a sample of its mutants (under the required "Proofs and search of the model") | `@inventory/catalog-web` `fold`: `ReviewModelFold.fold.test.ts`, "a member resumes the same review from a generated stream cursor" (seed 20261130), the expected `ActCounted` with no `actorName` | #439 (each later push run, to #448, was cancelled by the next) | merged red | #435 made every press carry the presser's name. Its own run failed this property at 02:51, 27 minutes after #435 merged at 02:24; #443 merged past it too, with its own run red on this job | Being fixed by the package quality loop's owner (`fix/catalog-web-fold-presser-name`) |
+| 24 | The model against the review region, and a sample of its mutants (under the required "Proofs and search of the model") | `@inventory/catalog-web` `fold`: `ReviewModelFold.fold.test.ts`, "a member resumes the same review from a generated stream cursor" (seed 20261130), the expected `ActCounted` with no `actorName` | #439 (each later push run, to #448, was cancelled by the next) | merged red | #435 made every press carry the presser's name. Its own run failed this property at 02:51, 27 minutes after #435 merged at 02:24; #443 merged past it too, with its own run red on this job | #451 and #452 gave the expected events names. After #455 removed the duplicate field, the [model fold and mutant job](https://github.com/beep-effect/inventory-import/actions/runs/46570723085/job/142383925802) passed. |
 | 25 | Check and test the catalog's screens | `@inventory/catalog-web` `check`: TS1117, an object literal with two properties named `byName`, in `ReviewModelFold.fold.test.ts:1017` | #452 | two branches that met | #451 and #452 each fixed row 24 by adding `byName` to the same `GroupDecided.Event.make`, on different lines, so git merged them without a conflict. They merged 14 s apart, 03:32:06 and 03:32:20 on 2026-12-01, each before its own run had finished; #452's run had started before #451 merged | #455 |
 
 The baseline names three more that no failed push run shows:
@@ -466,7 +466,7 @@ active stays open with its owner named.
 | 9 | An accept unticked and ticked again behind a colleague's rematch is dropped without a word | True by reading | Owned: alchemy-domain-uptake move 3 | doing |
 | 10 | "Keep this tab's" beside a closed tab's decision keeps nothing | True: still offered on a refused side | Owned: alchemy-domain-uptake move 3 | doing |
 | 11 | A save on its way at a reload lands over a newer decision | True by reading | Owned: alchemy-domain-uptake move 3, the commands' ids and ordered queue | doing |
-| 12 | With rows waiting, Import asks "Import 155 items?" and then says nothing was imported | True: the dialog opens before the waiting rows are known | Fix after ui-grammar step 12: with rows waiting, Import goes to them | todo |
+| 12 | With rows waiting, Import asks "Import 155 items?" and then says nothing was imported | The dialog opened before the draft checked for waiting rows | [#1043](https://github.com/beep-effect/inventory-import/pull/1043) checks before opening the dialog and again before sending the confirm. Browser evidence is still due. | doing |
 | 13 | A refusal that arrives before the reopened import is read is dropped without a word | True: still open in `881bd4e7` | Owned: alchemy-domain-uptake move 3 | doing |
 | 14 | A file built to kill the parser still kills `tags:check`, `refs:check` and `try:check` | True; the check fails, never passes | Accepted as written by Benjamin: it fails closed | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
 | 15 | `try:check` misses a `try` in a few doc-comment examples | True; `no-try.md` names the shapes | Accepted as written by Benjamin: the code missed never runs | done [decision](decisions/2026-12-03-the-scan-checks-stay-as-written.md) |
@@ -485,7 +485,18 @@ active stays open with its owner named.
 
 ## Current blocker
 
-None for steps 2 and 5 to 12. Step 15 cannot close the goal before alchemy-domain-uptake is done.
+The fixed fixture heads passed their separate CI runs and are adjacent in the live queue. Their combined
+merge-group result is pending. The last unchecked ledger is gone in #1043 and its hosted gate is pending.
+The [earlier Preview](https://github.com/beep-effect/inventory-import/actions/runs/47281683945) and the
+[current Preview](https://github.com/beep-effect/inventory-import/actions/runs/47283161543)
+stopped during planning because the client understood state-store version 9 and the shared store runs version 10.
+The dependency update in [#1046](https://github.com/beep-effect/inventory-import/pull/1046) has a
+[passing Preview](https://github.com/beep-effect/inventory-import/actions/runs/47281656566/job/144868483094).
+The final PR needs its own Preview result after the pin lands. Separately, a headless visit to the
+[earlier successful Preview](https://github.com/beep-effect/inventory-import/actions/runs/47279633466) reached
+Cloudflare Access, which returned HTTP 400 and said “There are no login methods available for this account.”
+The review interaction still needs a browser run against an isolated stack. Step 15 waits for
+alchemy-domain-uptake and for the walk, trials and re-rating at the final reference point.
 
 ## Choices made along the way
 

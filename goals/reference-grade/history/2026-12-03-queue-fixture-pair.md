@@ -29,6 +29,16 @@ callback's full Effect return type and describe the test's purpose in the header
 | A | [#1034](https://github.com/beep-effect/inventory-import/pull/1034) | `64289017906e5c7a74a07f3f09b4cb51c98e1a54` |
 | B | [#1036](https://github.com/beep-effect/inventory-import/pull/1036) | `c25507fe033fa0d4ab0ab1f74688c0c5b5e16d9a` |
 
+Both current heads passed Fallow audit and Preview. On `main` at
+`63467f26d5b78d612fc5a41a309ff8fc7c27078a`, Git can construct each independent merge and the combined merge
+without conflicts. The independent trees each contain just their own test. The combined tree is
+`8c3dc1984f6f7806b1909349c64e9b5b906f52c6`; its only changes from that base are the two fixture files.
+The [CI run for fixture A](https://github.com/beep-effect/inventory-import/actions/runs/47281591905) and
+the [CI run for fixture B](https://github.com/beep-effect/inventory-import/actions/runs/47281599100) passed
+both required checks on their published heads. Git combining the trees does not exercise the tests or the live
+queue.
+
 The local publication hook was skipped at Benjamin's instruction to conserve workstation compute. GitHub's checks
-run on both pull requests. Once those checks pass individually, the pair can enter the queue. A fixture that lands
-is removed through a normal cleanup pull request after the refusal is recorded.
+passed on both pull requests. GitHub's timelines record `kriegcloud` adding B at 06:59:12 UTC and A at 07:00:37 UTC
+on 2026-12-04. The queue readback showed them adjacent, B at position 10 and A at position 11. A fixture that
+lands is removed through a normal cleanup pull request after the refusal is recorded.
