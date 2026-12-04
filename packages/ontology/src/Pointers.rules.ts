@@ -1060,9 +1060,8 @@ type EnrolledSchemas = Readonly<Record<string, S.Top>>
 type VariantSchemas = Readonly<Record<string, EnrolledSchemas>>
 
 /**
- * Runs P1 to P15 and returns every finding: none when every enrolled schema is marked as section 3 says.
- *
- * An empty findings list means all enrolled schemas and their variants satisfy the pointer rules.
+ * Runs P1 to P15 and returns every finding. The list is empty when all enrolled schemas and their variants
+ * satisfy the pointer rules in section 3.
  *
  * @category getters
  */

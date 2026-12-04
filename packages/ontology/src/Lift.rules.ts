@@ -545,7 +545,6 @@ const pathTriples: {
  * unmarked, when a mark cannot be followed, when a path's node or a link's object is of a class that stores no id, or
  * when a literal's value is not one its datatype writes. A path ending in an attribute that reuses a node two fields
  * fill, or fixes a concept on it, states nothing and is not refused (decision 178).
- *
  * Lifting a member creates triples for its tenant, its role grant and the name of its tenant.
  *
  * @category converting
