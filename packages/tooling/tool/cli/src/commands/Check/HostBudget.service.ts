@@ -200,8 +200,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         const folder = where.value
         const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => []))
         const own = `${Process.pid}-`
-        const started = yield* DateTime.now
-        const now = DateTime.toEpochMillis(started)
+        const now = yield* DateTime.now
         const runs = yield* Effect.filter(
           A.filter(names, (name) => !Str.startsWith(own)(name)),
           (name) => going({ folder, name, now }),
