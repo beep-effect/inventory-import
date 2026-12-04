@@ -40,12 +40,12 @@
     "verify": "vitest run --project verify"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/domain": "2.0.0-beta.88-0346630",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/usage-contract": "workspace:*",
-    "alchemy": "2.0.0-beta.88-3b8fa1b",
+    "alchemy": "2.0.0-beta.88-0346630",
     "effect": "catalog:"
   },
   "devDependencies": {
