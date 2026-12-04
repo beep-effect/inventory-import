@@ -44,9 +44,10 @@ const namesOf = (filter: ObjectFilter): ReadonlyArray<string> =>
     })
   )
 
-// PROVISIONAL (a condition naming several properties): only a condition every leaf of which is on the property is the
-// property's own and is left out of its facet; a condition that mixes properties (an `Or` of a category and a
-// quantity) stays, as one of the others.
+// PROVISIONAL, not asked: the facet decisions leave out "this facet's own choice" without saying what a condition
+// naming several properties is. It assumes only a condition every leaf of which is on the property is the property's
+// own and is left out of its facet; a condition that mixes properties (an `Or` of a category and a quantity) stays,
+// as one of the others.
 /**
  * The query's conditions that are not on a property: every condition but those whose every leaf names it.
  *
@@ -62,12 +63,13 @@ export const withoutProperty: {
   })
 )
 
-// PROVISIONAL (rule 7, the facet's own ticks under "all" asked of Benjamin): a facet entry counts the rows that would
-// show if that entry were ticked and nothing else changed (decision a-facet-counts-what-ticking-it-shows). Under "any"
-// ticking a value adds it to the facet's own choice, which is one more alternative of the whole `Or`: the count is the
-// rows any condition keeps, the facet's own ticks among them, plus those that hold the value. Under "all" it is the
-// rows the other conditions leave that hold the value, the facet's own choice left out (decision
-// a-facet-counts-the-rows-the-other-filters-leave). With no other condition it is the rows that hold the value.
+// Under "any" a facet entry counts the rows that would show if it were ticked and nothing else changed, and under
+// "all" the rows the other conditions leave that hold the value, the facet's own choice left out, as
+// decisions/2026-12-04-a-facet-counts-what-ticking-it-shows.md and, for "all",
+// decisions/2026-12-04-a-facet-counts-the-rows-the-other-filters-leave.md say. Under "any" ticking a value adds it to
+// the facet's own choice, which is one more alternative of the whole `Or`: the count is the rows any condition keeps,
+// the facet's own ticks among them, plus those that hold the value. With no condition at all (under "all", none but the
+// facet's own) it is the rows that hold the value.
 /**
  * The filter whose rows one facet entry counts: under the "any" join every condition of the query or the entry's leaf;
  * under "all" the entry's leaf in place of the property's own conditions; the leaf alone when nothing else is there.

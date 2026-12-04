@@ -25,9 +25,10 @@ type ObjectFilter = Filter.ObjectFilter
 
 const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
 
-// PROVISIONAL (asked of Benjamin: the zone a picked day is read in): a day is the reader's own, in the browser's
-// zone, as today's filter reads it (`startOfDay` and `endOfDay` set the local clock). Every instant below is made
-// and read here, so another zone changes this one place.
+// PROVISIONAL, not asked yet (the zone a picked day is read in is one of the packet's open questions, put to Benjamin
+// when its step is reached): it assumes a day is the reader's own, in the browser's zone, as today's filter reads it
+// (`startOfDay` and `endOfDay` set the local clock). Every instant below is made and read here, so another zone
+// changes this one place.
 const localInstant = (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number) =>
   O.flatMap(O.fromNullishOr(dayPattern.exec(day)), (match) => {
     const [, year, month, date] = A.map(match, Number)

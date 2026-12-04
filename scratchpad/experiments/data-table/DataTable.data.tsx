@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { aroundTable, labels, quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
@@ -28,7 +29,7 @@ import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import { readByDerived } from "./table/Derived.ts"
-import { FormatParameters } from "./table/FormatChoice.ts"
+import { FlagWords, FormatParameters } from "./table/FormatChoice.ts"
 import { everyDigitOptions } from "./table/FormatChoice.rules.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
@@ -89,6 +90,10 @@ const inItsUnit = FormatParameters.make({ unit: O.some(uomText) })
 const inDollars = FormatParameters.make({
   currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" }))
 })
+// decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md: each yes-or-no column declares one more
+// pair of words of its own; Default stays today's Yes and No.
+const inWords = (valueIfTrue: string, valueIfFalse: string) =>
+  FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue, valueIfFalse })) })
 
 export const itemsTable = Result.map(itemsMetadata, (metadata) =>
   DataTable.of(metadata, experimentKit)
@@ -120,8 +125,8 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
     .column("unitCost", { label: labels.unitCost, formats: inDollars })
     .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom, formats: inItsUnit })
     .column("reorderPoint", { label: labels.reorderPoint, format: inUom, formats: inItsUnit })
-    .column("isActive", { label: labels.isActive })
-    .column("lotTracked", { label: labels.lotTracked })
+    .column("isActive", { label: labels.isActive, formats: inWords("Active", "Inactive") })
+    .column("lotTracked", { label: labels.lotTracked, formats: inWords("Lot tracked", "Not tracked") })
     .column("tags", {
       label: labels.tags,
       // An empty list is drawn blank before the cell (`resolveReader`), as today's card leaves it off.
@@ -163,8 +168,22 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
 )
 
 /**
- * How today's Items table lays each column out when it opens: its width and its place in the queue to step aside
- * (`ItemColumnLayout.data.ts`), for the columns the items table names, in its order.
+ * The room a heading's arrow takes from its label: the icon (16 px, the trigger's `[&_svg]:size-4`) and the gap before
+ * it (6 px, its `gap-1.5`), in `DataTableColumnHeader`.
+ *
+ * @category data
+ */
+export const headingArrowWidth = 16 + 6
+
+// decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md: the two plain headings that gained the arrow and whose
+// label it cut at today's width ("Acti…", "Lot trac…") are widened by the arrow; every other column keeps today's.
+const widenedForTheArrow: ReadonlyArray<ColumnId> = ["isActive", "lotTracked"]
+
+const widthOf = (id: ColumnId): number => widths[id][0] + (A.contains(widenedForTheArrow, id) ? headingArrowWidth : 0)
+
+/**
+ * How the items table lays each column out when it opens: today's width (`ItemColumnLayout.data.ts`), Active and Lot
+ * tracked that plus the heading arrow's, and today's place in the queue to step aside, in the table's order.
  *
  * @category data
  */
@@ -189,7 +208,7 @@ export const itemsLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
   (id) =>
     ColumnLayout.make({
       property: PropertyApiName.make(id),
-      width: O.some(widths[id][0]),
+      width: O.some(widthOf(id)),
       stepsAside: widths[id][1],
       // As today's Items: nothing is held (`ItemsPage.screen.tsx` pins no column); Every type shows a held column.
       pin: "None"
@@ -289,7 +308,8 @@ export const skeletonColumns: TableSkeletonProps["columns"] = Result.match(items
 
 /**
  * The columns the items table's search box reads: the name, the SKU, the category in the catalog's words, the unit and
- * the tags (PROVISIONAL, `searchColumnsOf`). None when the table failed, which the tests say.
+ * the tags (`searchColumnsOf`, as decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says). None when the
+ * table failed, which the tests say.
  *
  * @category data
  */

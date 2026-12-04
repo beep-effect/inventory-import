@@ -42,7 +42,7 @@ export const textOrder = (locale: string): Order.Order<string> => {
   return Order.make((self, that) => Num.sign(collator.compare(self, that)))
 }
 
-// PROVISIONAL R11: a boolean sorts No before Yes.
+// PROVISIONAL R11, not asked: no decision orders a yes or no. It assumes a boolean sorts No before Yes.
 const booleanOrder: Order.Order<boolean> = Order.Boolean
 
 /**
@@ -117,8 +117,11 @@ export const valueOrder: {
     O.map(sortable(type, locale), (found) => found.order)
 )
 
-// PROVISIONAL R5: a blank is a missing key, null, `None` (the reader removes those), an empty text or an empty list.
-// It follows the Items page's SQL (`IS NULL OR = ''`) and slice 1's cell, which draws an empty tag list as "Not set".
+// PROVISIONAL R5, not asked: the decisions on blanks (decisions/2026-12-04-a-blank-sorts-last-both-ways.md,
+// decisions/2026-12-04-is-not-keeps-a-row-with-a-blank.md, decisions/2026-12-04-a-calculation-skips-blank-values.md)
+// say what a blank does, not what one is; only the last counts a row with no tags among them. It assumes a blank is a
+// missing key, null, `None` (the reader removes those), an empty text or an empty list, following the Items page's SQL
+// (`IS NULL OR = ''`) and slice 1's cell, which draws an empty tag list as "Not set".
 /**
  * Whether a value a row holds is blank: absent, empty text or an empty list.
  *
@@ -130,7 +133,8 @@ export const isBlank = (value: O.Option<unknown>): boolean =>
     onSome: (present) => (P.isString(present) && present === "") || (A.isArray(present) && present.length === 0)
   })
 
-// PROVISIONAL R30 (asked of Benjamin): a value that is not its column's own (it fails the data type's guard: 21.5 in a
+// PROVISIONAL R30, said in slice 2 to be asked of Benjamin and answered by no decision (the packet's open questions do
+// not list it): it assumes a value that is not its column's own (it fails the data type's guard: 21.5 in a
 // whole-number column, a decimal held as text) is read as blank by the whole interpreter: no comparison matches it,
 // the sort puts it last both ways, and "is not set" keeps it, so it is never in no filter at all. Its cell says it as
 // a mismatch. The other answer, refusing the rows or marking them apart, changes this function only.

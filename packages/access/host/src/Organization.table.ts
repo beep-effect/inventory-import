@@ -9,6 +9,8 @@ import { sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 import { date } from "@beep/d1/DrizzleColumn"
 
+import { authChecks } from "./internal/authChecks.ts"
+
 /**
  * `organization`: one tenant.
  *
@@ -25,5 +27,5 @@ export const organization = sqliteTable(
     metadata: text("metadata"),
     defaultLanguage: text("defaultLanguage")
   },
-  (t) => [uniqueIndex("organization_slug_uidx").on(t.slug)]
+  (t) => [...authChecks({ table: "organization", columns: t }), uniqueIndex("organization_slug_uidx").on(t.slug)]
 )

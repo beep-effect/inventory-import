@@ -32,9 +32,8 @@ export interface RangeDays {
 const dayAt = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
 const written = (at: DateTime.Utc): string => DateTime.formatIsoDateUtc(at)
 
-// PROVISIONAL PR1 (asked of Benjamin: which days each quick choice covers): "Last 7 days" is today and the six days
-// before it, "Last 30 days" today and the 29 before; "This month" and "This year" are the whole calendar month and
-// year today falls in, days after today included. A different answer changes this one table.
+// Each quick choice counts today, and This month and This year are the whole month and year, as
+// decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md says.
 const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => RangeDays } = {
   Last7Days: (today) => ({ from: written(DateTime.subtract(today, { days: 6 })), to: written(today) }),
   Last30Days: (today) => ({ from: written(DateTime.subtract(today, { days: 29 })), to: written(today) }),

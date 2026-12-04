@@ -10,6 +10,7 @@ import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { date } from "@beep/d1/DrizzleColumn"
 
 import { user } from "./User.table.ts"
+import { authChecks } from "./internal/authChecks.ts"
 
 /**
  * `account`: one way a user signs in.
@@ -35,5 +36,5 @@ export const account = sqliteTable(
     createdAt: date("createdAt").notNull(),
     updatedAt: date("updatedAt").notNull()
   },
-  (t) => [index("account_userId_idx").on(t.userId)]
+  (t) => [...authChecks({ table: "account", columns: t }), index("account_userId_idx").on(t.userId)]
 )

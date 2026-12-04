@@ -73,9 +73,8 @@ export const formatWhole = (value: number | bigint): string => plain.format(valu
  *
  * @category formatting
  */
-// PROVISIONAL PT5 (asked of Benjamin: how a count under a column of money or units reads): a count is how many rows,
-// never a value of the column, so it is drawn as a plain whole number with thousands separators, never in the
-// column's format: 155, not $155.00 nor 155 EA.
+// PT5, not asked: a count is a number of rows, not a value of the column, so it is drawn as a plain whole number with
+// thousands separators, never in the column's format: 155, not $155.00 nor 155 EA.
 export const formatCount = (count: number): string => formatWhole(count)
 
 /**

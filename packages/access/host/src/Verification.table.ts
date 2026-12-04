@@ -8,6 +8,8 @@ import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { date } from "@beep/d1/DrizzleColumn"
 
+import { authChecks } from "./internal/authChecks.ts"
+
 /**
  * `verification`: one value waiting to be proved.
  *
@@ -23,5 +25,5 @@ export const verification = sqliteTable(
     createdAt: date("createdAt").notNull(),
     updatedAt: date("updatedAt").notNull()
   },
-  (t) => [index("verification_identifier_idx").on(t.identifier)]
+  (t) => [...authChecks({ table: "verification", columns: t }), index("verification_identifier_idx").on(t.identifier)]
 )

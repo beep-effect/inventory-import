@@ -9,6 +9,7 @@ import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { date } from "@beep/d1/DrizzleColumn"
 
 import { user } from "./User.table.ts"
+import { authChecks } from "./internal/authChecks.ts"
 
 /**
  * `session`: one signed-in browser, and the organization it acts in.
@@ -30,5 +31,5 @@ export const session = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("activeOrganizationId")
   },
-  (t) => [index("session_userId_idx").on(t.userId)]
+  (t) => [...authChecks({ table: "session", columns: t }), index("session_userId_idx").on(t.userId)]
 )

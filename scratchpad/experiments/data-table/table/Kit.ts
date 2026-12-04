@@ -325,9 +325,10 @@ export class Kit {
     )
   }
 
-  // This rests on PROVISIONAL P4 (`ValueTypes.add` in `table/ValueType.ts`): each entry goes through the kit's own
-  // ValueTypes.add, so the first of an identity wins for the adapter and the kit alike; a later one, or one with no
-  // identity, is a problem and changes nothing.
+  // This rests on `ValueTypes.add` in `table/ValueType.ts`, whose rule
+  // explorations/data-table/decisions/2026-12-04-a-value-types-identity-is-checked-at-run-time.md settles: each
+  // entry goes through the kit's own ValueTypes.add, so the first of an identity wins for the adapter and the kit
+  // alike; a later one, or one with no identity, is a problem and changes nothing.
   /** Refines a kit with value types' entries, in order. Returns a new kit. */
   static readonly byValueType: {
     (entries: ReadonlyArray<ValueEntry>): (kit: Kit) => Kit

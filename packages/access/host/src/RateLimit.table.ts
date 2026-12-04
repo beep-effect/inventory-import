@@ -10,14 +10,20 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { bigint } from "@beep/d1/DrizzleColumn"
 
+import { authChecks } from "./internal/authChecks.ts"
+
 /**
  * `rateLimit`: the count of one key's requests.
  *
  * @category models
  */
-export const rateLimit = sqliteTable("rateLimit", {
-  id: text("id").primaryKey(),
-  key: text("key").notNull().unique(),
-  count: integer("count").notNull(),
-  lastRequest: bigint("lastRequest").notNull()
-})
+export const rateLimit = sqliteTable(
+  "rateLimit",
+  {
+    id: text("id").primaryKey(),
+    key: text("key").notNull().unique(),
+    count: integer("count").notNull(),
+    lastRequest: bigint("lastRequest").notNull()
+  },
+  (t) => authChecks({ table: "rateLimit", columns: t })
+)

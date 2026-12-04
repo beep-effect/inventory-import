@@ -28,13 +28,14 @@ import { Aggregation, GroupBy, GroupByKind, PropertyMetricKind } from "./Aggrega
 // Each row keeps its literals (`as const`), so a type can read which metrics and groupings a tag allows. A row's order
 // is the order the totals row's menu lists them in: how many hold a value and how many distinct values first, then
 // what reads the values. Filled is on every type (any value can be there or not); the percentile (the median) on the
-// numbers, as the port has it, and on days (ruled for the table's median, decision median-and-relative-dates).
+// numbers, as the port has it, and on days (ruled for the table's median, decision the-median-of-an-even-count).
 const distinctCounts = ["Filled", "ExactDistinct"] as const
 
 const dayMetrics = ["Filled", "ExactDistinct", "Min", "Max", "Percentile"] as const
 
-// PROVISIONAL PT7 (asked of Benjamin: a median of instants): an instant has no median, as the port's percentile
-// reads numbers only; days were ruled in, instants were not asked. Adding "Percentile" here is the other answer.
+// PT7: a Timestamp has no median, as the port's percentile policy reads numbers only and
+// explorations/data-table/decisions/2026-12-04-thirteen-types-every-format-and-metric.md takes each type's metrics from
+// that policy; days were ruled in by decisions/2026-12-04-the-median-of-an-even-count.md. Not asked.
 const instantMetrics = ["Filled", "ExactDistinct", "Min", "Max"] as const
 
 const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "Percentile"] as const

@@ -6,8 +6,9 @@
 import { pipe } from "effect/Function"
 import * as Str from "effect/String"
 
-// PROVISIONAL: where labels come from is deferred by the brief. Until it is decided, a label is the field's name in
-// sentence case, and a column's override may relabel it. A different source of labels replaces this one function.
+// PROVISIONAL, not asked: where labels come from is deferred by the brief, to be asked when its step is reached. Until
+// then it assumes a label is the field's name in sentence case, and a column's override may relabel it. A different
+// source of labels replaces this one function.
 /**
  * A name in sentence case: `quantityOnHand` gives "Quantity on hand", `sku` gives "Sku", `StoredItem` gives
  * "Stored item".
