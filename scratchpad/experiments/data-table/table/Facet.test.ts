@@ -12,6 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
+import { itemsDerived } from "../ItemsDerived.data.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { itemsMetadata, itemsSearch, itemsWords } from "../DataTable.data.tsx"
@@ -29,7 +30,7 @@ const options = { locale: "en", search: itemsSearch, words: itemsWords }
 const name = PropertyApiName.make
 
 const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
-  Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
+  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
 )
 
 const counts = (facet: Facet): Readonly<Record<string, number>> =>
@@ -60,6 +61,24 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
         "": 0
       })
       expect(counts(uom)).toEqual({ BX: 44, EA: 63, KG: 20, L: 13, M: 15, "": 0 })
+    })
+  )
+
+  it.effect(
+    "lists a column's values in the order it sorts by: a code by the words shown, not as its property declares them",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const held = { rows, metadata, options }
+      const order = (property: string) =>
+        Result.getOrThrow(
+          Result.map(facetValues(held, TableQuery.empty, values(property)), (facet) =>
+            facet._tag === "Values" ? A.map(facet.values, (found) => found.value) : []
+          )
+        )
+      // Declared RawMaterials first; the words shown read components, finished-goods, packaging, raw-materials, supplies.
+      expect(order("category")).toEqual(["Components", "FinishedGoods", "Packaging", "RawMaterials", "Supplies"])
+      expect(order("uom")).toEqual(["BX", "EA", "KG", "L", "M"])
+      expect(order("lotTracked")).toEqual([true, false])
     })
   )
 

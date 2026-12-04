@@ -17,6 +17,7 @@ import * as Str from "effect/String"
 
 import { CalendarDay } from "@beep/schema/LocalDate"
 
+import { DecimalType } from "../core/DataType/DataType.model.ts"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { SharedValueKind } from "../core/DataType/DataType.values.ts"
 import { StructFieldApiName, ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
@@ -156,18 +157,21 @@ const agree = (
     format: type.format
   })
   const declared = type.dataType
+  // A decimal value type states the most decimals its values may hold as its column's scale.
+  const declaredType = (tag: SharedValueKind): PropertyType =>
+    tag === "Decimal" ? DecimalType.make({ scale: type.decimals }) : scalarPropertyType(tag)
   return Result.match(found, {
     onFailure: (refused) =>
       !settles(refused, path, declared)
         ? Result.fail(refused)
         : isScalar(declared)
-          ? Result.succeed(named(scalar(declared)))
+          ? Result.succeed(named(plain(declaredType(declared))))
           : Result.succeed(named(plain(StructType.make({ fields: [] })))),
     onSuccess: (classified) =>
       !A.contains(fits[classified.dataType.type], declared)
         ? refuse(path, { _tag: "ValueTypeDisagrees", identity, declared, found: classified.dataType.type })
         : isScalar(declared)
-          ? Result.succeed(named({ ...classified, dataType: scalarPropertyType(declared) }))
+          ? Result.succeed(named({ ...classified, dataType: declaredType(declared) }))
           : Result.succeed(named(classified))
   })
 }

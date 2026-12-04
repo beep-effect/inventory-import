@@ -8,23 +8,26 @@ description: How to check the proposed merge before publishing, read the result,
 
 Run `bun install --frozen-lockfile` in each checkout. Bun's prepare step applies the compiler patches, registers the documentation hooks, and installs the pinned Lefthook pre-push adapter. Use the Bun and Node versions in `.bun-version` and `.tool-versions`. Install ripgrep, Chromium or Chrome, and the Java version in the ontology's ROBOT lock for the checks that need them.
 
-Run `bun run check:changed` before a commit. Push with `git push -u origin <branch>`. The hook covers the workstation `bun run check` tasks and the locally reproducible work selected by PR CI. It uses the commits and destination refs Git sends, including raw commit IDs, branches other than the one checked out, and pushes with several feature branches. It fetches `main` from the actual push destination. The pinned base applies to that push even if main advances during the run. The current-main check at merge still applies.
+Run `bun run check:changed` before a commit. Check the origin's push URL before choosing the command below.
 
 ### First push from a fresh HTTPS clone
 
-Check the remote with `git remote get-url origin`. For an HTTPS remote and a `gh` account with repository write
-access, use the GitHub CLI as the credential helper on the first push from the fresh clone. Confirm the account
-with `gh auth status` before pushing. This also recovers an HTTPS push that says `could not read Username`.
+Run `git remote get-url --push origin`. For a fresh clone with a GitHub HTTPS push URL, confirm that `gh auth status`
+shows the account with repository write access. Use the GitHub CLI as the credential helper for the first push.
+This command also recovers an HTTPS push that says `could not read Username`.
 
 ```bash
 git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push -u origin <branch>
 ```
 
-The `-c` settings apply to this command only. Write the Markdown body file before running `bun run beep pr open`.
+The `-c` settings apply to this command only. For an SSH origin or an existing checkout with credentials configured
+for its origin, use `git push -u origin <branch>`. Write the Markdown body file before running `bun run beep pr open`.
+
+The hook covers the workstation `bun run check` tasks and the locally reproducible work selected by PR CI. It uses the commits and destination refs Git sends, including raw commit IDs, branches other than the one checked out, and pushes with several feature branches. It fetches `main` from the actual push destination. The pinned base applies to that push even if main advances during the run. The current-main check at merge still applies.
 
 Run `bun run beep ci preflight HEAD` to diagnose a failed push, or supply the ref that failed. The command builds the prospective merge in a temporary clone with its own index, configuration and frozen install. A conflict, tool or install failure, unknown workflow revision, or failed check stops publication. The receipt names the head, base and tree. CI selection comes from `beep check profile` on that tree. Local Turbo replays appear in the task output and are scoped to that run. A later invocation builds a fresh receipt. The hook and preflight remove their temporary clones on exit.
 
-When a workflow changes, review its conditions, steps and matrix alongside the plan in [PrePushPlan.task.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushPlan.task.ts) before refreshing the workflow fingerprint. The fingerprint also protects the classification of hosted-only steps. An Alchemy plan against provider state, the Cloudflare database safety guard that reads it, deployment, preview access, and the live password-breach test get their proof in Actions. The selected preview checks build the app and run Wrangler in dry-run mode against its generated configuration. The selected browser journeys also run locally. Check processes use a temporary home so Alchemy's local Worker registry is isolated from other checkouts. Read [operations](operations.md) for provider plan and deployment triage.
+When a workflow changes, review its conditions, steps and matrix alongside the plan in [PrePushPlan.task.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushPlan.task.ts) before refreshing the workflow fingerprint. The fingerprints are held in [PrePushWorkflows.data.ts](../packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts), and `bun run beep laws workflow-fingerprints`, part of `bun run check`, refuses the pull request that changes a workflow without writing its new one, so the hook never meets the difference after the merge. The fingerprint also protects the classification of hosted-only steps. An Alchemy plan against provider state, the Cloudflare database safety guard that reads it, deployment, preview access, and the live password-breach test get their proof in Actions. The selected preview checks build the app and run Wrangler in dry-run mode against its generated configuration. The selected browser journeys also run locally. Check processes use a temporary home so Alchemy's local Worker registry is isolated from other checkouts. Read [operations](operations.md) for provider plan and deployment triage.
 
 ## A draft with no checks
 

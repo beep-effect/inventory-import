@@ -28,11 +28,13 @@ import {
   CountKey,
   ExactDistinctAggregation,
   ExactGrouping,
+  FilledAggregation,
   MaxAggregation,
   MetricKey,
   MetricLookup,
   MetricName,
   MinAggregation,
+  PercentileAggregation,
   PropertyMetricKey,
   PropertyMetricKind,
   PropertyMetricValues,
@@ -174,7 +176,9 @@ export const metricKeyOf: (aggregation: Aggregation) => O.Option<MetricKey> = Ag
   Avg: keyOfPropertyMetric,
   Min: keyOfPropertyMetric,
   Max: keyOfPropertyMetric,
-  ExactDistinct: keyOfPropertyMetric
+  ExactDistinct: keyOfPropertyMetric,
+  Filled: keyOfPropertyMetric,
+  Percentile: keyOfPropertyMetric
 })
 
 // -----------------------------------------------------------------------------
@@ -423,6 +427,34 @@ export const max = (property: PropertySelector | PropertyApiName): MaxAggregatio
  */
 export const exactDistinct = (property: PropertySelector | PropertyApiName): ExactDistinctAggregation =>
   conventionallyNamed(ExactDistinctAggregation.make({ property: toSelector(property) }))
+
+/**
+ * Counts the objects whose property holds a value, named `<property>.Filled` when addressed by name.
+ *
+ * @category constructors
+ */
+export const filled = (property: PropertySelector | PropertyApiName): FilledAggregation =>
+  conventionallyNamed(FilledAggregation.make({ property: toSelector(property) }))
+
+/**
+ * Takes the median of a property, the percentile at 0.5, named `<property>.Percentile` when addressed by name.
+ *
+ * **Example** (Take the median)
+ *
+ * ```ts import.meta.vitest name="Take the median"
+ * import * as O from "effect/Option"
+ * import { median } from "./index.ts"
+ * import { PropertyApiName } from "../Identifier/index.ts"
+ *
+ * const metric = median(PropertyApiName.make("salary"))
+ * const facts = [metric.type, metric.percentile, O.getOrNull(metric.name)]
+ * facts // => ["Percentile", 0.5, "salary.Percentile"]
+ * ```
+ *
+ * @category constructors
+ */
+export const median = (property: PropertySelector | PropertyApiName): PercentileAggregation =>
+  conventionallyNamed(PercentileAggregation.make({ property: toSelector(property), percentile: 0.5 }))
 
 /**
  * Gives a metric the name under which its value comes back.

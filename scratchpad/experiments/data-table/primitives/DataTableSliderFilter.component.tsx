@@ -53,6 +53,11 @@ export interface DataTableSliderFilterProps {
   readonly value: O.Option<readonly [number, number]>
   /** A new range, or none when the whole span is chosen or Clear is pressed. */
   readonly onChange: (range: O.Option<readonly [number, number]>) => void
+  /**
+   * Whether a number is one of the column's values (21.5 is not a whole number): a box holding one that is not is
+   * marked as an unreadable box is, and gives no range. Left out, every number is.
+   */
+  readonly readable?: (value: number) => boolean
 }
 
 /**
@@ -60,7 +65,14 @@ export interface DataTableSliderFilterProps {
  *
  * @category components
  */
-export const DataTableSliderFilter = ({ title, unit: unitOption, bounds, value, onChange }: DataTableSliderFilterProps) => {
+export const DataTableSliderFilter = ({
+  title,
+  unit: unitOption,
+  bounds,
+  value,
+  onChange,
+  readable = () => true
+}: DataTableSliderFilterProps) => {
   const dir = useDirection()
   const id = React.useId()
   const unit = O.getOrUndefined(unitOption)
@@ -115,7 +127,11 @@ export const DataTableSliderFilter = ({ title, unit: unitOption, bounds, value, 
     const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
     setDrafts(nextDrafts)
 
-    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), { bounds: [min, max] })
+    // An addition to today's: a number that is not one of the column's values is unreadable too.
+    const nextBounds = O.filter(
+      getValidRangeFilterBounds(getInputValues(nextDrafts), { bounds: [min, max] }),
+      ([start, end]) => (start === undefined || readable(start)) && (end === undefined || readable(end))
+    )
     O.match(nextBounds, { onNone: () => undefined, onSome: setRangeFilter })
     onInvalidChange(O.isNone(nextBounds))
   })

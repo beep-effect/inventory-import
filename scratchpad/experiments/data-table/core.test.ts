@@ -62,14 +62,14 @@ describe("table query policies", () => {
   const identityOperators = ["Eq", "In", "IsNull"]
   const orderedOperators = ["Eq", "In", "IsNull", "Lt", "Gt", "Lte", "Gte"]
   const textOperators = [...orderedOperators, "ContainsText", "StartsWith", "EndsWith"]
-  const distinct = ["ExactDistinct"]
-  const numericMetrics = ["Sum", "Avg", "Min", "Max", "ExactDistinct"]
+  const distinct = ["Filled", "ExactDistinct"]
+  const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "Percentile"]
 
   it.each([
     { property: name, operators: textOperators, metrics: distinct, operands: ["Text"] },
     { property: quantity, operators: orderedOperators, metrics: numericMetrics, operands: ["Number"] },
     { property: price, operators: orderedOperators, metrics: numericMetrics, operands: ["Text", "Number"] },
-    { property: receivedAt, operators: orderedOperators, metrics: ["Min", "Max", "ExactDistinct"], operands: ["Text"] },
+    { property: receivedAt, operators: orderedOperators, metrics: ["Filled", "ExactDistinct", "Min", "Max"], operands: ["Text"] },
     { property: active, operators: identityOperators, metrics: distinct, operands: ["Boolean"] }
   ])("reports capabilities for $property", ({ property, operators, metrics, operands }) => {
     const definition = O.getOrThrow(ObjectType.ObjectType.property(item, property))

@@ -25,12 +25,19 @@ import { Aggregation, GroupBy, GroupByKind, PropertyMetricKind } from "./Aggrega
 // Property type -> metrics
 // -----------------------------------------------------------------------------
 
-// Each row keeps its literals (`as const`), so a type can read which metrics and groupings a tag allows.
-const distinctCounts = ["ExactDistinct"] as const
+// Each row keeps its literals (`as const`), so a type can read which metrics and groupings a tag allows. A row's order
+// is the order the totals row's menu lists them in: how many hold a value and how many distinct values first, then
+// what reads the values. Filled is on every type (any value can be there or not); the percentile (the median) on the
+// numbers, as the port has it, and on days (ruled for the table's median, decision median-and-relative-dates).
+const distinctCounts = ["Filled", "ExactDistinct"] as const
 
-const temporalMetrics = ["Min", "Max", "ExactDistinct"] as const
+const dayMetrics = ["Filled", "ExactDistinct", "Min", "Max", "Percentile"] as const
 
-const numericMetrics = ["Sum", "Avg", "Min", "Max", "ExactDistinct"] as const
+// PROVISIONAL PT7 (asked of Benjamin: a median of instants): an instant has no median, as the port's percentile
+// reads numbers only; days were ruled in, instants were not asked. Adding "Percentile" here is the other answer.
+const instantMetrics = ["Filled", "ExactDistinct", "Min", "Max"] as const
+
+const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "Percentile"] as const
 
 /**
  * The metrics that can be computed from a property of each type.
@@ -41,7 +48,7 @@ const numericMetrics = ["Sum", "Avg", "Min", "Max", "ExactDistinct"] as const
  * import { allowedMetrics } from "./index.ts"
  *
  * const facts = [allowedMetrics.Timestamp, allowedMetrics.String]
- * facts // => [["Min", "Max", "ExactDistinct"], ["ExactDistinct"]]
+ * facts // => [["Filled", "ExactDistinct", "Min", "Max"], ["Filled", "ExactDistinct"]]
  * ```
  *
  * @category policies
@@ -57,8 +64,8 @@ export const allowedMetrics = {
   Double: numericMetrics,
   Decimal: numericMetrics,
   String: distinctCounts,
-  Date: temporalMetrics,
-  Timestamp: temporalMetrics,
+  Date: dayMetrics,
+  Timestamp: instantMetrics,
   Array: distinctCounts,
   Struct: distinctCounts
 } as const satisfies { readonly [Kind in PropertyTypeKind]: ReadonlyArray<PropertyMetricKind> }
@@ -235,7 +242,10 @@ export const metricResultKind: { readonly [Metric in AggregationKind]: MetricRes
   Avg: "Numeric",
   Min: "SameAsProperty",
   Max: "SameAsProperty",
-  ExactDistinct: "Integer"
+  ExactDistinct: "Integer",
+  Filled: "Integer",
+  // A percentile of whole numbers can fall between two of them (the median of 1 and 2 is 1.5); of days, it is a day.
+  Percentile: "Numeric"
 }
 
 // -----------------------------------------------------------------------------
