@@ -9,6 +9,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -21,7 +22,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { abandonedAfterMinutes } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { abandonedAfter } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -32,7 +33,7 @@ const Store = ImportStoreD1.pipe(Layer.provide(TestDatabase))
 
 // A seeded member of a seeded organization (seeds/organizations.sql): the upload's foreign keys need both.
 const counts = { rowCount: 1, chunkCount: 1 }
-const hour = abandonedAfterMinutes * 60_000
+const hour = Duration.toMillis(abandonedAfter)
 
 /**
  * How long after the first begin the second comes, in milliseconds, never before it: anywhere in two hours, or within
@@ -52,7 +53,7 @@ class TwoBegins extends S.Opaque<TwoBegins, { readonly brand: unique symbol }>()
 const twoBegins = Arbitrary.filter(
   Arbitrary.schema(TwoBegins),
   (drawn) =>
-    S.is(D1Instant)(DateTime.subtract(drawn.first, { minutes: abandonedAfterMinutes })) &&
+    S.is(D1Instant)(DateTime.subtractDuration(drawn.first, abandonedAfter)) &&
     S.is(D1Instant)(DateTime.add(drawn.first, { milliseconds: drawn.gap })) &&
     drawn.firstKey !== drawn.secondKey
 )

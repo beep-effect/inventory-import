@@ -8,7 +8,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { parameter } from "@beep/browser/Dom.browser"
+import { parameter } from "@beep/browser/Dom"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 

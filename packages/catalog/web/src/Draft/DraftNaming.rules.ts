@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -36,10 +37,7 @@ export const naming: {
     if (O.isNone(first)) rows[rowId] = decision
     else if (!hasDecision([first.value, ...others], decision)) beside[rowId] = [...others, decision]
   }
-  return Named.make(
-    { rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) },
-    { disableChecks: true }
-  )
+  return Named.make({ rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) })
 })
 
 /** The decisions named, one by one: each row's first before what else there was of it. */
@@ -115,6 +113,9 @@ export const decisionsIn = (kept: Waiting): Named =>
             A.map(line.sides, (side): OfRow => [rowId, side.decision])
           )
         ],
-        R.getSomes(R.map(kept.lines, (line) => line.theirs))
+        R.filterMap(
+          kept.lines,
+          Filter.fromPredicateOption((line) => line.theirs)
+        )
       )
   })

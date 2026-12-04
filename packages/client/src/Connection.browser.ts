@@ -8,7 +8,7 @@
 
 import * as O from "effect/Option"
 
-import { browserWindow } from "@beep/browser/Window.browser"
+import { browserWindow } from "@beep/browser/Window"
 
 import { statusMayPass } from "./SayError.rules.ts"
 

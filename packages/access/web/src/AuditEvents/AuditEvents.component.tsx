@@ -22,6 +22,7 @@ export function AuditEvents({ updating = false }: AuditEventsProps) {
       key="events"
       caption={auditEventsCaption}
       searchLabel="Search events"
+      urlState="events"
       columns={auditEventColumnList}
       rows={auditEventRows}
       rowKey={(event) => event.id}

@@ -34,6 +34,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -484,8 +485,9 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
           : []
       }
       if (declaration.type === "VariableDeclaration" && declaration["kind"] === "const")
-        return A.getSomes(
-          A.map(nodes(declaration["declarations"]), (declarator) =>
+        return A.filterMap(
+          nodes(declaration["declarations"]),
+          Filter.fromPredicateOption((declarator) =>
             fromDeclarator({ declarator, inline: inline(idOf(declarator)), top })
           )
         )
@@ -531,7 +533,7 @@ export const uiComponentsWithPropsOf = ({
     ...found,
     inline: A.appendAll(found.inline, exportsOf(found.name))
   }))
-  const topStarts = A.map(A.getSomes(A.map(body, heldBy)), (declaration) => declaration.start)
+  const topStarts = A.map(A.filterMap(body, Filter.fromPredicateOption(heldBy)), (declaration) => declaration.start)
   const inner = ComponentDepth.is.Any(depth)
     ? A.flatMap(
         A.filter(

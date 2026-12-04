@@ -22,9 +22,9 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
-import { sharedStorage } from "@beep/browser/Storage.browser"
-import { browserLocks } from "@beep/browser/Window.browser"
+import { perKey } from "@beep/browser/PerKey"
+import { sharedStorage } from "@beep/browser/Storage"
+import { browserLocks } from "@beep/browser/Window"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"

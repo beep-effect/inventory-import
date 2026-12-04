@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -575,8 +576,10 @@ export const ruleFor = (input: { readonly field: Field; readonly text: string })
       ? O.none()
       : DateReadings.$match(dateReadings(text), {
           None: noRule,
-          DayFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
-          MonthFirst: ({ date }) => O.some({ to: date, rule: "the same date written year-month-day" }),
+          DayFirst: ({ date }) =>
+            O.some({ to: DateTime.formatIsoDateUtc(date), rule: "the same date written year-month-day" }),
+          MonthFirst: ({ date }) =>
+            O.some({ to: DateTime.formatIsoDateUtc(date), rule: "the same date written year-month-day" }),
           Both: noRule
         })
   return Field.match(field, {

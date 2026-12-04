@@ -304,18 +304,15 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
   )
     ? []
     : [
-        Note.make(
-          {
-            kind: "WrongExtension",
-            level: "Warning",
-            message: O.match(extension, {
-              onNone: () => `The file is named "." but holds ${holds}; it was read as ${readAs}.`,
-              onSome: (extension) => `The file is named ".${extension}" but holds ${holds}; it was read as ${readAs}.`
-            }),
-            rows: []
-          },
-          { disableChecks: true }
-        )
+        Note.make({
+          kind: "WrongExtension",
+          level: "Warning",
+          message: O.match(extension, {
+            onNone: () => `The file is named "." but holds ${holds}; it was read as ${readAs}.`,
+            onSome: (extension) => `The file is named ".${extension}" but holds ${holds}; it was read as ${readAs}.`
+          }),
+          rows: []
+        })
       ]
   const { onProgress } = input
   if (FileKind.is.Csv(format)) {

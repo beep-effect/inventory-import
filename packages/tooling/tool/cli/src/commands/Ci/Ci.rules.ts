@@ -37,24 +37,18 @@ import {
 const plain = (line: { readonly name: string; readonly value: string }): RunnerLine => RunnerLine.cases.Plain.make(line)
 
 /**
- * The candidates for the ledgers' base, in the order they are tried: on main the last passing push and then the
- * push's `before`; on any other branch the last passing push alone. A value left empty is no candidate.
- *
- * @example baseCandidates({ branch: O.some("main"), passed: O.some("a1"), before: O.some("b2") }) // ["a1", "b2"]
+ * The candidates for the ledgers' base, in the order they are tried: passing pushes and, on main, the push's
+ * `before`. A value left empty is no candidate.
+ * @example baseCandidates({ branch: O.some("main"), passed: ["a1"], before: O.some("b2") }) // ["a1", "b2"]
  * @category rules
  */
 export const baseCandidates = (input: {
   readonly branch: O.Option<string>
-  readonly passed: O.Option<string>
+  readonly passed: ReadonlyArray<string>
   readonly before: O.Option<string>
 }): ReadonlyArray<string> =>
   A.filter(
-    A.map(
-      O.contains(input.branch, "main")
-        ? [...O.toArray(input.passed), ...O.toArray(input.before)]
-        : O.toArray(input.passed),
-      Str.trim
-    ),
+    A.map(O.contains(input.branch, "main") ? [...input.passed, ...O.toArray(input.before)] : input.passed, Str.trim),
     Str.isNonEmpty
   )
 

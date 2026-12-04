@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
@@ -63,6 +64,19 @@ export class ItemRows extends Domain.Projection(
     description: "Every item's stored row and the copies its replaces put aside, written from the item's events"
   })
 ) {}
+
+/**
+ * The projection receipts a piece of item writes or take-backs must await, in send order.
+ *
+ * @category getters
+ */
+export const receiptsOf = <Receipt>(
+  sent: ReadonlyArray<readonly [number, { readonly receipt: O.Option<Receipt> }]>
+): ReadonlyArray<Receipt> =>
+  A.filterMap(
+    sent,
+    Filter.fromPredicateOption(([, one]) => one.receipt)
+  )
 
 /**
  * One input of `ItemRows`: an item's event, the organization it is keyed by, the item it came from, and its place.

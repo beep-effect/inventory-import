@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -26,8 +27,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { createColumnHelper } from "@tanstack/react-table"
 import { toast } from "sonner"
 
-import { refCallback } from "@beep/browser/Dom.browser"
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { refCallback } from "@beep/browser/Dom"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 import type { WordsShape } from "@beep/locale/Words"
 
 import { contentWidth } from "@inventory/ui/ContentWidth.atoms"
@@ -475,8 +476,9 @@ export const makeRegion: {
     const before = get(keptUnticked)
     if (R.isEmptyReadonlyRecord(before)) return before
     const groups = HashMap.fromIterable(A.map(get(allWaiting), (group) => [group.id, group.rowIds] as const))
-    const stillInGroup = A.getSomes(
-      A.map(R.toEntries(before), ([groupId, rows]) =>
+    const stillInGroup = A.filterMap(
+      R.toEntries(before),
+      Filter.fromPredicateOption(([groupId, rows]) =>
         O.flatMap(HashMap.get(groups, groupId), (members) => {
           const memberIds = HashSet.fromIterable(members)
           const kept = A.filter(rows, (rowId) => HashSet.has(memberIds, rowId))
@@ -507,7 +509,10 @@ export const makeRegion: {
         {
           Needs: (): ReadonlyArray<string> =>
             O.isSome(get(activeKind))
-              ? A.getSomes(A.map(rows, (view) => O.flatMap(openProblem(view), Problem.columnOf)))
+              ? A.filterMap(
+                  rows,
+                  Filter.fromPredicateOption((view) => O.flatMap(openProblem(view), Problem.columnOf))
+                )
               : [],
           // The fixes made for the person are what this view is about: their cells stay in the row.
           Auto: (): ReadonlyArray<string> =>

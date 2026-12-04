@@ -4,13 +4,14 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -21,7 +22,7 @@ import type { AnswerSchema, ModelPrompt } from "@beep/openrouter/OpenRouterModel
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
-import { Api } from "../../src/api/v1/Api.contract.ts"
+import { AiCheck, Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { marcus as editor } from "./support/members.ts"
@@ -57,3 +58,22 @@ layer(inMemoryHandlers({ member: editor, ai: slowModel }))("checking the AI mode
     })
   )
 })
+
+it.effect(
+  "encodes whole elapsed milliseconds while keeping precision in the handler's value",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const elapsed = Duration.nanos(1_250_001n)
+    const field = AiCheck.fields.millis
+    const written = yield* S.encodeEffect(field)(elapsed)
+    expect(written).toBe(1)
+    expect(Duration.toNanosUnsafe(elapsed)).toBe(1_250_001n)
+    const lessThanAMillisecond = yield* S.encodeEffect(field)(Duration.nanos(1n))
+    expect(lessThanAMillisecond).toBe(0)
+    const last = Duration.nanos(BigInt(Number.MAX_SAFE_INTEGER) * 1_000_000n + 999_999n)
+    const writtenLast = yield* S.encodeEffect(field)(last)
+    expect(writtenLast).toBe(Number.MAX_SAFE_INTEGER)
+    expect(S.encodeOption(field)(Duration.nanos(-1n))).toEqual(O.none())
+    expect(S.decodeOption(field)(-1)).toEqual(O.none())
+    expect(S.encodeOption(field)(Duration.infinity)).toEqual(O.none())
+  })
+)

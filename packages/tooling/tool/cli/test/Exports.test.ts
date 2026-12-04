@@ -50,6 +50,25 @@ describe("laws exports", () => {
   )
 
   it.effect(
+    "lets a null wildcard key deny internal/, which opens no file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          "packages/foundation/ui-system/ui/package.json": manifest({
+            "./components/button": "./src/components/button.tsx",
+            "./internal/*": null
+          }),
+          "packages/foundation/ui-system/ui/src/components/button.tsx": ""
+        },
+        Effect.map(exactExports(), render(exportsSentence)),
+        "packages/foundation/ui-system/ui"
+      )
+      expect(printed(report)).toEqual(["out: check-exports OK  @inventory/ui: 2 exact entries"])
+      expect(report.failed).toBe(false)
+    })
+  )
+
+  it.effect(
     "names a wildcard, an entry with no file, and a file with no entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(

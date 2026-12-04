@@ -72,6 +72,7 @@ export type ListInput<Row extends RowData> = {
   readonly columns: Atom.Atom<ReadonlyArray<ListColumn<Row>>>
   readonly rows: Atom.Atom<ReadonlyArray<Row>>
   readonly maxWidth: number
+  readonly addressId?: string
   readonly draw: ListDrawing
 }
 
@@ -136,6 +137,7 @@ export const makeList = <Row extends RowData>(input: ListInput<Row>) => {
           }
         ])
       ),
+      ...R.getSomes({ id: O.fromUndefinedOr(input.addressId) }),
       defaultPageSize: pageSizes[1],
       pageSizeOptions: pageSizes,
       enableGlobalFilter: true

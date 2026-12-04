@@ -118,7 +118,7 @@
   "packages/catalog/web/src/Import/values/OpenWorkbook.value.ts": 2,
   "packages/catalog/web/src/Items/DataTable.rules.ts": 1,
   "packages/catalog/web/src/Items/ItemCell.component.tsx": 35,
-  "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": 9,
+  "packages/catalog/web/src/Items/ItemColumnLayout.data.ts": 8,
   "packages/catalog/web/src/Items/ItemColumns.atoms.ts": 6,
   "packages/catalog/web/src/Items/ItemColumns.data.ts": 2,
   "packages/catalog/web/src/Items/ItemColumns.rules.ts": 6,

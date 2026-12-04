@@ -12,6 +12,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashSet from "effect/HashSet"
@@ -138,7 +139,7 @@ class CallsByDay extends Domain.View(
   {
     from: [Allowance],
     key: S.String,
-    keyOf: { CallTaken: ({ event }) => `${event.day}` },
+    keyOf: { CallTaken: ({ event }) => DateTime.formatIsoDateUtc(event.day) },
     state: TrialCount,
     initial: TrialCount.make({}),
     evolve: { CallTaken: TrialCount.take }
@@ -322,11 +323,13 @@ describe("how the Worker hosts the usage model", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asHosted = yield* startedWith(UsageHosted)
       // The view is one of the model's consumers, and the platform is asked to backfill none of them.
-      expect(HashSet.size(asHosted.consumers)).toBe(1)
+      expect(asHosted.consumers).toEqual(HashSet.make("view:AllowanceToday@1"))
       expect(asHosted.backfilled).toEqual(HashSet.empty())
-      // Left at the library's default, the same view would be backfilled by the deploy that adds it.
+      // The bumped view rebuilds in place even without an explicit lazy option.
       const byDefault = yield* startedWith(Usage.layer(AllowanceTodayLive, { legacyData: false }))
-      expect(byDefault.backfilled).toEqual(byDefault.consumers)
+      expect(byDefault.backfilled).toEqual(HashSet.empty())
+      const differentKey = yield* startedWith(LazyTrial.layer(Layer.empty))
+      expect(differentKey.backfilled).toEqual(differentKey.consumers)
     })
   )
 

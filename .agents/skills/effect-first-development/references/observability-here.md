@@ -263,7 +263,7 @@ Never on Effect's default runtime (`bun run runs:check`): a global `Effect.runFo
 reporter and no tracer, so a failure inside it is written nowhere we read.
 
 ```ts
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime" // the one holder, for every package
+import { pageRuntime } from "@beep/browser/PageRuntime" // the one holder, for every package
 
 pageRuntime().runFork(effect) // an event handler, a callback from the browser
 catalogRuntime().runFork(effect) // where the context has its own runtime

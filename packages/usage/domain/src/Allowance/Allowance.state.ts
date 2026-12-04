@@ -1,7 +1,7 @@
 /**
  * Where one organization's allowance of model calls is. Read as a namespace named `AllowanceState`:
- * `AllowanceState.State`, `AllowanceState.Counting`, `AllowanceState.guards.Counting`. The day is held as a whole
- * number of days since 1970-01-01 UTC, never its date text: the prover has no order on text (trial 9 of research 07).
+ * `AllowanceState.State`, `AllowanceState.Counting`, `AllowanceState.guards.Counting`. Days are UTC midnights
+ * in the model and signed epoch-day ordinals in stored state and events.
  *
  * @packageDocumentation
  */
@@ -9,36 +9,63 @@
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
 import { $I } from "../internal/identity.ts"
-import { IdText } from "../values/IdText.value.ts"
+
+const epoch = DateTime.makeUnsafe(0)
+const firstEpochDay = -100_000_000
+const lastEpochDay = 100_000_000
+const EpochDay = S.Int.check(S.isBetween({ minimum: firstEpochDay, maximum: lastEpochDay }))
+const fromEpochDay = (day: number): DateTime.Utc => DateTime.addDuration(epoch, Duration.days(day))
+const dayBounds = { minimum: fromEpochDay(firstEpochDay), maximum: fromEpochDay(lastEpochDay) }
+
+/** The UTC day containing the given UTC instant. */
+export const dayOf = (at: DateTime.Utc): DateTime.Utc => DateTime.startOf(at, "day")
 
 /**
- * A UTC day, in milliseconds: the day number is the time divided by it, rounded down.
+ * The UTC day as a whole number of days since 1970-01-01.
  *
- * @category constants
- * @since 0.0.0
+ * **Details**
+ *
+ * An encoded day decodes to UTC midnight.
  */
-export const dayMs = Duration.toMillis(Duration.days(1))
-
-/** The UTC day as a whole number of days since 1970-01-01. */
-export const UtcDay = S.Int.pipe(
+export const UtcDay = EpochDay.pipe(
+  S.decodeTo(
+    S.DateTimeUtc.annotate({
+      toCodecArbitrary: () =>
+        S.link<DateTime.Utc>()(EpochDay, {
+          decode: SchemaGetter.transform(fromEpochDay),
+          encode: SchemaGetter.forbiddenEncoding
+        })
+    }).check(
+      S.makeFilter((at) => DateTime.between(at, dayBounds) && DateTime.Equivalence(at, dayOf(at)), {
+        expected: "a UTC midnight",
+        representation: { id: "@inventory/usage-domain/UtcMidnight", payload: null }
+      })
+    ),
+    SchemaTransformation.transform({
+      decode: fromEpochDay,
+      encode: (day) => DateTime.distance(epoch, day).pipe(Duration.toDays)
+    })
+  ),
   $I.annotate("UtcDay", { description: "The UTC day as a whole number of days since 1970-01-01." })
 )
-/** The decoded UTC epoch day. */
+
+/** The decoded UTC midnight. */
 export type UtcDay = typeof UtcDay.Type
+
 /** The UTC epoch day on the wire. */
 export declare namespace UtcDay {
   export type Encoded = number
 }
-
-/** The UTC day a time falls on, as whole days since 1970-01-01: the number the allowance counts against. */
-export const dayOf = (at: DateTime.DateTime): UtcDay => Math.floor(DateTime.toEpochMillis(at) / dayMs)
 
 const Status = LiteralKit(["Fresh", "Counting"]).annotate({ description: "Whether a call has been taken" })
 
@@ -74,7 +101,7 @@ export declare namespace Fresh {
 export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag(Status.Enum.Counting),
-    organizationId: IdText.pipe(S.annotateKey({ description: "The organization this allowance is" })),
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization this allowance is" })),
     day: UtcDay.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
     taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day has taken" }))
   }).pipe(
@@ -92,7 +119,7 @@ export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol
 export declare namespace Counting {
   export interface Encoded {
     readonly status: "Counting"
-    readonly organizationId: IdText.Encoded
+    readonly organizationId: OrganizationId.Encoded
     readonly day: UtcDay.Encoded
     readonly taken: number
   }

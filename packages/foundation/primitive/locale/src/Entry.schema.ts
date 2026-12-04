@@ -5,8 +5,11 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { sha256 } from "@noble/hashes/sha2.js"
@@ -64,6 +67,31 @@ export declare namespace SourceHash {
 export const sourceHashOf = (english: string): SourceHash =>
   SourceHash.make(bytesToHex(sha256(utf8ToBytes(Str.normalize("NFC")(english)))))
 
+const fromDayText = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:00.000Z`)
+const utcDay = S.DateTimeUtc.check(
+  S.makeFilter(
+    (at) =>
+      DateTime.Equivalence(at, DateTime.startOf(at, "day")) && at.pipe(DateTime.formatIsoDateUtc, S.is(CalendarDay)),
+    { expected: "midnight UTC on a calendar day from year 1 to 9999" }
+  )
+).annotate({
+  toCodecArbitrary: () =>
+    S.link<DateTime.Utc>()(CalendarDay, {
+      decode: SchemaGetter.transform(fromDayText),
+      encode: SchemaGetter.transform(DateTime.formatIsoDateUtc)
+    })
+})
+
+const authoringDay = CalendarDay.pipe(
+  S.decodeTo(
+    utcDay,
+    SchemaTransformation.transform({
+      decode: fromDayText,
+      encode: DateTime.formatIsoDateUtc
+    })
+  )
+)
+
 /**
  * How an entry was made: written by a person, or by a model on a day
  *
@@ -75,7 +103,7 @@ export const Made = S.TaggedUnion({
     model: S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
       S.annotateKey({ description: "The id of the model that wrote it, as the model service names it" })
     ),
-    on: CalendarDay.pipe(S.annotateKey({ description: "The day the model wrote it" }))
+    on: authoringDay.pipe(S.annotateKey({ description: "The day the model wrote it" }))
   }
 }).pipe($I.annotate("Made", { description: "How an entry was made: written by a person, or by a model on a day" }))
 export type Made = typeof Made.Type
@@ -119,6 +147,13 @@ export declare namespace Entry {
   }
 }
 
+class ModelEntryOnWire extends S.Opaque<ModelEntryOnWire, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Model", {
+    model: S.toEncoded(Made.cases.Model.fields.model),
+    on: S.toEncoded(Made.cases.Model.fields.on)
+  }).pipe($I.annotate("ModelEntryOnWire", { description: "The encoded model author and authoring day" }))
+) {}
+
 /**
  * An entry produced by the fill command, including the reviewer's current decision.
  *
@@ -133,6 +168,6 @@ export const modelEntry = (input: {
 }): Entry.Encoded => ({
   text: input.text,
   sourceHash: input.sourceHash,
-  made: Made.cases.Model.make({ model: input.model, on: CalendarDay.make(input.on) }),
+  made: ModelEntryOnWire.make({ model: input.model, on: input.on }),
   reviewed: input.reviewed
 })

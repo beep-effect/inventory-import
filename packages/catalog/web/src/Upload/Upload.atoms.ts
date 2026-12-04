@@ -26,7 +26,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
-import { data, droppedFiles, query } from "@beep/browser/Dom.browser"
+import { data, droppedFiles, query } from "@beep/browser/Dom"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -235,7 +235,7 @@ const program: {
           FileProblem | LeftBehind | Refused<"beginUpload">
         > {
           // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
-          const read = yield* S.decodeEffect(StagedHead, { disableChecks: true })(message.head).pipe(
+          const read = yield* S.decodeEffect(StagedHead)(message.head).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's head did not decode" }))
             )
@@ -246,22 +246,22 @@ const program: {
             )
           )
           const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
+          const uploadHead = yield* UploadHead.makeEffect(read).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue))
+          )
           // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
           // begin can be retried like every other step.
           const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
-          const { id } = yield* (
-            client.imports
-              // Its bound on notes is checked as the begin is encoded, as before.
-              .beginUpload({
-                payload: {
-                  key,
-                  head: UploadHead.make(read, { disableChecks: true }),
-                  rowCount: rows,
-                  chunkCount: message.chunkSizes.length
-                }
-              })
-              .pipe(mine, staged)
-          )
+          const { id } = yield* client.imports
+            .beginUpload({
+              payload: {
+                key,
+                head: uploadHead,
+                rowCount: rows,
+                chunkCount: message.chunkSizes.length
+              }
+            })
+            .pipe(mine, staged)
           registry.update(
             uploadRunning,
             O.map((now) => ({ ...now, uploadId: O.some(id) }))
@@ -280,17 +280,17 @@ const program: {
               Effect.die(Invariant.make({ message: "The file reader's rows did not decode" }))
             )
           )
+          const payload = yield* UploadChunk.makeEffect({ seq: message.seq, rows: decoded }).pipe(
+            Effect.mapError((issue) => new S.SchemaError(issue))
+          )
           chunks[message.seq] = decoded
           const { id, sizes } = yield* Deferred.await(begun)
-          yield* (
-            client.imports
-              // Its bounds are checked as the chunk is encoded, as before.
-              .putChunk({
-                params: { id },
-                payload: UploadChunk.make({ seq: message.seq, rows: decoded }, { disableChecks: true })
-              })
-              .pipe(mine, staged)
-          )
+          yield* client.imports
+            .putChunk({
+              params: { id },
+              payload
+            })
+            .pipe(mine, staged)
           acknowledged.push(message.seq)
           const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
           send(
@@ -340,11 +340,10 @@ const program: {
     const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
     send(registry, UploadState.Message.cases.LastSent.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
-    // Each chunk was decoded as it came: the rows are not checked again.
-    const table = StagedTable.make(
-      { ...head, rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq])))) },
-      { disableChecks: true }
-    )
+    const table = StagedTable.make({
+      ...head,
+      rows: A.flatten(A.getSomes(A.makeBy(chunks.length, (seq) => O.fromUndefinedOr(chunks[seq]))))
+    })
     return { view, table, workbook } satisfies Finished
   })
 )
@@ -433,7 +432,7 @@ const start = (input: {
   send(registry, UploadState.Message.cases.Started.make({ fileName: file.name }))
   const startedAs = registry.get(memberKey)
   const fiber = fork((client) =>
-    program(ReadRequest.make({ file, sheet: input.sheet }, { disableChecks: true }), { registry, client, startedAs })
+    program(ReadRequest.make({ file, sheet: input.sheet }), { registry, client, startedAs })
   )
   /** This upload, while it is still the one under way. */
   const mine = () => O.filter(registry.get(uploadRunning), (now) => now.fiber === fiber)

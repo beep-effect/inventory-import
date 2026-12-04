@@ -74,10 +74,7 @@ export const transition: {
     // What this browser kept from before a reload comes back as it was. Nothing is sent here: the picture the step
     // finds arrives next, and says whether the import can still be decided.
     Opened: ({ kept }) => {
-      const opened: State = State.make(
-        { ...draft, onScreen: true, screens: draft.screens + 1 },
-        { disableChecks: true }
-      )
+      const opened: State = State.make({ ...draft, onScreen: true, screens: draft.screens + 1 })
       if (!holdsNothing(opened) || O.isNone(kept)) return only(opened)
       const { confirms, leftOver, lines, rows } = kept.value
       return only(
@@ -89,21 +86,17 @@ export const transition: {
     Left: () =>
       draft.screens > 1
         ? only({ ...draft, screens: draft.screens - 1 })
-        : only(letGo(State.make({ ...draft, onScreen: false, screens: 0, matching: false }, { disableChecks: true }))),
+        : only(letGo(State.make({ ...draft, onScreen: false, screens: 0, matching: false }))),
     TakenUp: ({ here, kept }) => takingUpAll(draft, kept, here === true),
-    LeftOverNamed: () =>
-      only(draft.ended ? State.make({ ...draft, leftOver: O.none() }, { disableChecks: true }) : draft),
-    MatchStarted: () => only(State.make({ ...draft, matching: true }, { disableChecks: true })),
-    MatchEnded: () => only(State.make({ ...draft, matching: false }, { disableChecks: true })),
+    LeftOverNamed: () => only(draft.ended ? State.make({ ...draft, leftOver: O.none() }) : draft),
+    MatchStarted: () => only(State.make({ ...draft, matching: true })),
+    MatchEnded: () => only(State.make({ ...draft, matching: false })),
     // The person's rows, the latest over the earliest; sent at once unless a save is out, with whatever waits.
     Decided: ({ changes }) =>
       sending(
-        editing(
-          decidedAgain(State.make({ ...draft, leftOver: O.none() }, { disableChecks: true }), R.keys(changes)),
-          (book) => {
-            for (const [rowId, decision] of R.toEntries(changes)) deciding(draft, book, rowId, decision)
-          }
-        )
+        editing(decidedAgain(State.make({ ...draft, leftOver: O.none() }), R.keys(changes)), (book) => {
+          for (const [rowId, decision] of R.toEntries(changes)) deciding(draft, book, rowId, decision)
+        })
       ),
     // Lines are drawn over a picture: before one is held, a row's own waiting decision is not on its line yet, and a
     // pick would drop it unseen.
@@ -132,31 +125,28 @@ export const transition: {
       O.match(outWith(draft, id), {
         onNone: () => only(withoutStray(draft, id)),
         onSome: (rows): Stepped =>
-          Stepped.make(
-            {
-              state: {
-                ...editing(noneLive(State.make({ ...draft, flight: O.none() }, { disableChecks: true })), (book) => {
-                  for (const [rowId, sent] of R.toEntries(rows)) {
-                    if (O.isSome(latest(book, rowId))) continue
-                    const refused: Side = { ...sent, live: false, refused: O.some(reason) }
-                    // The server's word is the newest of the same decision: refused, whichever tab also had it.
-                    putLine(
-                      book,
-                      rowId,
-                      A.map(withSides([refused], sidesOf(book, rowId)), (side) =>
-                        sameDecision(side.decision, refused.decision)
-                          ? Side.make({ ...side, refused: refused.refused })
-                          : side
-                      )
+          Stepped.make({
+            state: {
+              ...editing(noneLive(State.make({ ...draft, flight: O.none() })), (book) => {
+                for (const [rowId, sent] of R.toEntries(rows)) {
+                  if (O.isSome(latest(book, rowId))) continue
+                  const refused: Side = { ...sent, live: false, refused: O.some(reason) }
+                  // The server's word is the newest of the same decision: refused, whichever tab also had it.
+                  putLine(
+                    book,
+                    rowId,
+                    A.map(withSides([refused], sidesOf(book, rowId)), (side) =>
+                      sameDecision(side.decision, refused.decision)
+                        ? Side.make({ ...side, refused: refused.refused })
+                        : side
                     )
-                  }
-                }),
-                confirm: ConfirmPhase.Enum.Idle
-              },
-              intents: [Intent.cases.Say.make({ what: Said.cases.Refused.make({ reason }) }), Intent.cases.Ask.make({})]
+                  )
+                }
+              }),
+              confirm: ConfirmPhase.Enum.Idle
             },
-            { disableChecks: true }
-          )
+            intents: [Intent.cases.Say.make({ what: Said.cases.Refused.make({ reason }) }), Intent.cases.Ask.make({})]
+          })
       }),
     SaveAnswered: (answer) =>
       O.match(outWith(draft, answer.id), {
@@ -172,10 +162,7 @@ export const transition: {
       ) {
         return only(draft)
       }
-      const pressed: State = State.make(
-        { ...draft, heldBack: O.none(), pressedOn: shown(draft) },
-        { disableChecks: true }
-      )
+      const pressed: State = State.make({ ...draft, heldBack: O.none(), pressedOn: shown(draft) })
       // A line asks: said at once, whatever is out.
       if (!R.isEmptyReadonlyRecord(pressed.lines)) return confirming(pressed)
       // Their own save is out: the confirm waits for its answer, and goes on the picture that save leaves.
@@ -183,13 +170,10 @@ export const transition: {
       // The picture held is known to be behind (somebody else saved before the person's last save): the newer one
       // is asked for, and the confirm waits for the person to have seen it.
       if (O.isSome(pressed.landed)) {
-        return Stepped.make(
-          {
-            state: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [], said: O.none() }),
-            intents: [Intent.cases.Ask.make({})]
-          },
-          { disableChecks: true }
-        )
+        return Stepped.make({
+          state: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [], said: O.none() }),
+          intents: [Intent.cases.Ask.make({})]
+        })
       }
       return confirming(pressed)
     },
@@ -199,8 +183,8 @@ export const transition: {
       O.isNone(outWith(draft, id))
         ? only(withoutStray(draft, id))
         : closing(
-            State.make({ ...draft, confirm: ConfirmPhase.Enum.Idle, flight: O.none() }, { disableChecks: true }),
-            Picture.make({ revision, decisions }, { disableChecks: true })
+            State.make({ ...draft, confirm: ConfirmPhase.Enum.Idle, flight: O.none() }),
+            Picture.make({ revision, decisions })
           ),
     // Nothing was written. The newer picture is asked for, and the person's rows are saved as any decision is.
     ConfirmMoved: ({ id, revision, reason }) =>
@@ -220,13 +204,10 @@ export const transition: {
               )
             ),
             (after) =>
-              Stepped.make(
-                {
-                  state: after,
-                  intents: [Intent.cases.Ask.make({})]
-                },
-                { disableChecks: true }
-              )
+              Stepped.make({
+                state: after,
+                intents: [Intent.cases.Ask.make({})]
+              })
           )
         )
       }),
@@ -237,10 +218,7 @@ export const transition: {
       notConfirmed(draft, id, {
         back: landingUnknown,
         next: dual(2, (back: State, _rows: Sides): Stepped =>
-          Stepped.make(
-            { state: { ...back, waitsForPicture: true }, intents: [Intent.cases.Ask.make({})] },
-            { disableChecks: true }
-          )
+          Stepped.make({ state: { ...back, waitsForPicture: true }, intents: [Intent.cases.Ask.make({})] })
         )
       }),
     // Nothing was written. The accepts are taken out of the rows the confirm carried, which are then saved as any
@@ -263,16 +241,13 @@ export const transition: {
             }
           })
           return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts, said: O.none() })), (after) =>
-            Stepped.make(
-              {
-                state: after,
-                intents: [
-                  Intent.cases.Say.make({ what: Said.cases.AcceptsTakenBack.make({ accepts }) }),
-                  Intent.cases.Ask.make({})
-                ]
-              },
-              { disableChecks: true }
-            )
+            Stepped.make({
+              state: after,
+              intents: [
+                Intent.cases.Say.make({ what: Said.cases.AcceptsTakenBack.make({ accepts }) }),
+                Intent.cases.Ask.make({})
+              ]
+            })
           )
         })
       }),

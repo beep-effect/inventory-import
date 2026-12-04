@@ -14,7 +14,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { sharedStorage } from "@beep/browser/Storage.browser"
+import { sharedStorage } from "@beep/browser/Storage"
 
 import { Theme } from "./values/Theme.value.ts"
 

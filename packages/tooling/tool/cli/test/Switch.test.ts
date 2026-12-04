@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -48,7 +49,7 @@ describe("laws switch", () => {
         run()
       )
       expect(Str.startsWith("err: switch:check FAIL")(A.join(report, "\n"))).toBe(true)
-      const findings = A.getSomes(A.map(report, places))
+      const findings = A.filterMap(report, Filter.fromPredicateOption(places))
       expect(A.map(findings, (match) => match[1])).toEqual([
         "outside/src.config.mjs:2",
         "packages/example/src/example.ts:3",

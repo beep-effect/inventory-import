@@ -121,7 +121,7 @@ export const hookIdiomsCommand = Command.make("idioms", {}, () => lawHook("idiom
     "After an edit: run the idiom and failure laws on the code file Claude Code's payload names, in its own checkout, and refuse with exit 2 when one refuses"
   ),
   Command.withDescription(
-    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. On a successful check, switch statements get an advisory match hint on standard output."
+    "After an edit: read a Claude Code PostToolUse payload for an edit on standard input and run the idiom and failure laws on the one code file edited, in its own checkout, and refuse with exit 2 when one refuses. A refusal is printed on standard error with exit 2; a file of another kind, a payload it cannot read or a failure of the hook itself says nothing and exits 0. A file in another checkout is judged by that checkout's own program. On a successful check, standard output can suggest match APIs for switch statements and filter APIs for collection readers, ordered parsers or file selection."
   ),
   example({ words: "< payload.json", does: "Runs the idiom and failure laws on the file a saved payload names" })
 )

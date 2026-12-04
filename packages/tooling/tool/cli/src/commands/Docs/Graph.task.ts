@@ -11,6 +11,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -174,7 +175,13 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
   const count = (holds: (target: LinkTarget) => boolean): number =>
     A.length(A.filter(links, ({ link }) => holds(link.target)))
   const types = pipe(
-    A.groupBy(A.getSomes(A.map(documents, (document) => document.type)), (type) => type),
+    A.groupBy(
+      A.filterMap(
+        documents,
+        Filter.fromPredicateOption((document) => document.type)
+      ),
+      (type) => type
+    ),
     R.toEntries,
     A.map(([type, named]) =>
       TypeCount.make({ type, documents: A.length(named), declared: S.is(DocumentTypeName)(type) })
@@ -186,7 +193,7 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
       )
     )
   )
-  const unparsed: ReadonlyArray<GraphFinding> = A.getSomes(A.map(documents, unparsedOf))
+  const unparsed: ReadonlyArray<GraphFinding> = A.filterMap(documents, Filter.fromPredicateOption(unparsedOf))
   const missing: ReadonlyArray<GraphFinding> = A.filterMap(links, ({ document, link }) =>
     LinkTarget.guards.Missing(link.target)
       ? Result.succeed(GraphFinding.cases.Missing.make({ file: document.path, line: link.line, written: link.written }))

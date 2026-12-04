@@ -16,6 +16,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -147,7 +148,7 @@ export const fencesAmong: {
   (lineAt: (offset: number) => number): (comments: ReadonlyArray<unknown>) => ReadonlyArray<FenceAt>
   (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt>
 } = dual(2, (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt> =>
-  A.flatMap(A.getSomes(A.map(comments, docComment)), fencesOfComment(lineAt))
+  A.flatMap(A.filterMap(comments, Filter.fromPredicateOption(docComment)), fencesOfComment(lineAt))
 )
 
 /**

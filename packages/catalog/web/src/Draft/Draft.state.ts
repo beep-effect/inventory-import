@@ -137,11 +137,7 @@ export const update: {
     onNone: () => stepped.intents,
     onSome: (first) => A.filter(stepped.intents, (effect, at) => at === first || !Intent.guards.Ask(effect))
   })
-  return told(
-    Stepped.make({ state: reached(lined(stepped.state)), intents: effects }, { disableChecks: true }),
-    draft,
-    event
-  )
+  return told(Stepped.make({ state: reached(lined(stepped.state)), intents: effects }), draft, event)
 })
 
 /**
@@ -165,10 +161,10 @@ const told: {
   if (O.isNone(stepped.state.held)) {
     return stepped.state.onScreen
       ? stepped
-      : Stepped.make(
-          { state: stepped.state, intents: [...stepped.intents, Intent.cases.Restart.make({ announce: false })] },
-          { disableChecks: true }
-        )
+      : Stepped.make({
+          state: stepped.state,
+          intents: [...stepped.intents, Intent.cases.Restart.make({ announce: false })]
+        })
   }
   if (Eq.equals(shown(before), shown(stepped.state))) return stepped
   return redrawn(stepped, changedElsewhere(stepped, event))
@@ -179,13 +175,10 @@ const redrawn: {
   (announce: boolean): (stepped: Stepped) => Stepped
   (stepped: Stepped, announce: boolean): Stepped
 } = dual(2, (stepped: Stepped, announce: boolean): Stepped =>
-  Stepped.make(
-    {
-      state: { ...stepped.state, epoch: stepped.state.epoch + 1 },
-      intents: [...stepped.intents, Intent.cases.Restart.make({ announce })]
-    },
-    { disableChecks: true }
-  )
+  Stepped.make({
+    state: { ...stepped.state, epoch: stepped.state.epoch + 1 },
+    intents: [...stepped.intents, Intent.cases.Restart.make({ announce })]
+  })
 )
 
 /**

@@ -76,7 +76,7 @@ export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
  *
  * @category models
  */
-export interface TableSource<Row> {
+export interface TableBuilder<Row> {
   /** Names the columns, in order: at least one, each once, each a name the row has. */
   readonly columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
     ...names: Once<Names>
@@ -134,7 +134,7 @@ const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArr
  */
 export const Table = {
   /** The one path, for a known row's metadata and a run-time one alike. */
-  of: <Row>(metadata: Metadata<Row>, kit: Kit): TableSource<Row> => ({
+  of: <Row>(metadata: Metadata<Row>, kit: Kit): TableBuilder<Row> => ({
     columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
       ...names: Once<Names>
     ): Table<Row, Names> => {

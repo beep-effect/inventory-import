@@ -61,11 +61,12 @@ describe("table query policies", () => {
 
   const identityOperators = ["Eq", "In", "IsNull"]
   const orderedOperators = ["Eq", "In", "IsNull", "Lt", "Gt", "Lte", "Gte"]
+  const textOperators = [...orderedOperators, "ContainsText", "StartsWith", "EndsWith"]
   const distinct = ["ExactDistinct"]
   const numericMetrics = ["Sum", "Avg", "Min", "Max", "ExactDistinct"]
 
   it.each([
-    { property: name, operators: orderedOperators, metrics: distinct, operands: ["Text"] },
+    { property: name, operators: textOperators, metrics: distinct, operands: ["Text"] },
     { property: quantity, operators: orderedOperators, metrics: numericMetrics, operands: ["Number"] },
     { property: price, operators: orderedOperators, metrics: numericMetrics, operands: ["Text", "Number"] },
     { property: receivedAt, operators: orderedOperators, metrics: ["Min", "Max", "ExactDistinct"], operands: ["Text"] },
@@ -76,6 +77,54 @@ describe("table query policies", () => {
     expect(Filter.operandsOf(definition.dataType)).toEqual(operands)
     expect(Aggregation.metricsFor(definition.dataType)).toEqual(metrics)
     expect(Aggregation.groupingsFor(definition.dataType)).toEqual(["Exact"])
+  })
+
+  it("allows the three text leaves on text only, with a text operand", () => {
+    const leaves = [Filter.containsText, Filter.startsWith, Filter.endsWith]
+    expect(A.flatMap(leaves, (leaf) => Filter.checkFilter(leaf(name, "wash"), item.properties))).toEqual([])
+    const refused = A.flatMap([quantity, receivedAt], (property) =>
+      A.flatMap(leaves, (leaf) => Filter.checkFilter(leaf(property, "1"), item.properties))
+    )
+    expect(A.map(refused, (violation) => [violation.type, violation.operator])).toEqual([
+      ["OperatorNotAllowed", "ContainsText"],
+      ["OperatorNotAllowed", "StartsWith"],
+      ["OperatorNotAllowed", "EndsWith"],
+      ["OperatorNotAllowed", "ContainsText"],
+      ["OperatorNotAllowed", "StartsWith"],
+      ["OperatorNotAllowed", "EndsWith"]
+    ])
+    expect(A.map(Filter.checkFilter(Filter.containsText(name, 3), item.properties), (found) => found.type)).toEqual([
+      "OperandMismatch"
+    ])
+    expect(Filter.operandsOf(string)).toEqual(["Text"])
+  })
+
+  it("lets a text list match its elements with the text leaves", () => {
+    const list = Property.ArrayType.make({ elementType: string })
+    const operators = Filter.operatorsOf(list)
+    const wanted = ["ContainsText", "StartsWith", "EndsWith", "Contains"]
+    expect(A.every(wanted, (operator) => A.contains(operators, operator))).toBe(true)
+  })
+
+  it("sorts on every scalar and refuses a list, a group of fields and an undeclared property", () => {
+    const tags = Identifier.PropertyApiName.make("tags")
+    const unknown = Identifier.PropertyApiName.make("unknown")
+    const properties = {
+      ...item.properties,
+      [tags]: Property.PropertyDefinition.make({ dataType: Property.ArrayType.make({ elementType: string }) })
+    }
+    const key = (property: Identifier.PropertyApiName) => Ordering.PropertyOrdering.make({ property })
+    const scalars = [key(name), key(quantity), key(price), key(receivedAt), key(active)]
+    expect(Ordering.checkOrdering(scalars, properties)).toEqual([])
+    expect(Ordering.checkOrdering([key(tags), key(unknown)], properties)).toEqual([
+      Ordering.NotOrderable.make({ property: tags, propertyType: "Array" }),
+      Ordering.UnknownSortProperty.make({ property: unknown })
+    ])
+    expect([Ordering.orderable.Array, Ordering.orderable.Struct, Ordering.orderable.Timestamp]).toEqual([
+      false,
+      false,
+      true
+    ])
   })
 
   it("accepts exact grouping and numeric metrics and reports a sum over a string", () => {

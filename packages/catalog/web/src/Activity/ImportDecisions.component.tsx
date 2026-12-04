@@ -24,6 +24,7 @@ export function ImportDecisions({ columns }: ImportDecisionsProps) {
       key="decisions"
       caption={importDecisionsCaption}
       searchLabel="Search decisions"
+      urlState="decisions"
       columns={columns}
       rows={importDecisionRows}
       rowKey={(change) =>

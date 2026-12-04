@@ -9,6 +9,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -18,6 +19,7 @@ import * as Str from "effect/String"
 
 import { readerOf } from "./Text.schema.ts"
 import { $I } from "./internal/identity.ts"
+import { CivilDay } from "./internal/time.ts"
 
 /** The lines of a text that hold something, as `ToolLines` reads them. */
 const linesOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("\n")(text), Str.isNonEmpty)
@@ -26,7 +28,7 @@ const linesOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("\n"
 const recordsOf =
   <R>(recordOf: (line: string) => O.Option<R>) =>
   (text: string): ReadonlyArray<R> =>
-    A.getSomes(A.map(linesOf(text), recordOf))
+    A.filterMap(linesOf(text), Filter.fromPredicateOption(recordOf))
 
 /** Records written back, one line each, each ended by a line break as git ends it. */
 const linesWritten =
@@ -163,7 +165,7 @@ export const readPullMerges = readerOf({ codec: PullMerges, name: "PullMerges" }
 export class MergeOfTwo extends S.Opaque<MergeOfTwo, { readonly brand: unique symbol }>()(
   S.Struct({
     commit: S.NonEmptyString.pipe(S.annotateKey({ description: "The merge commit" })),
-    day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as %cs writes it" })),
+    day: CivilDay.pipe(S.annotateKey({ description: "The day it was committed, as %cs writes it" })),
     first: S.NonEmptyString.pipe(S.annotateKey({ description: "Its first parent" })),
     second: S.NonEmptyString.pipe(S.annotateKey({ description: "Its second parent" }))
   }).pipe($I.annotate("MergeOfTwo", { description: "A merge, its day and its two parents" }))

@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -180,7 +181,7 @@ export type ItemsOfRow = (input: {
  *
  * @category getters
  */
-export const oneItemPerRow: ItemsOfRow = ({ file }) => [RowItem.make({ part: O.none(), file }, { disableChecks: true })]
+export const oneItemPerRow: ItemsOfRow = ({ file }) => [RowItem.make({ part: O.none(), file })]
 
 /**
  * How this project's files turn rows into items. One line to change, like `ruleFixes`: the review screen and the server
@@ -981,8 +982,7 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   )
   const active = flag("isActive", true)
   const lot = flag("lotTracked", false)
-  const date = (field: DateField): O.Option<O.Option<string>> =>
-    blank(field) ? O.some(O.none()) : O.map(readDate(values[field]), O.some)
+  const date = (field: DateField) => (blank(field) ? O.some(O.none()) : O.map(readDate(values[field]), O.some))
   const received = date("firstReceivedOn")
   const discontinued = date("discontinuedOn")
   const dimensions = readDimensions(values.dimensions)
@@ -1008,27 +1008,23 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   ) {
     return O.none()
   }
-  // Read from the file and checked above; the schema's checks are not run again for each row.
   return O.some(
-    ItemFields.make(
-      {
-        sku: values.sku,
-        name: values.name,
-        description: blank("description") ? O.none() : O.some(values.description),
-        category: category.value,
-        uom: uom.value,
-        unitCost: cost.value,
-        quantityOnHand: quantity.value,
-        reorderPoint: reorder.value,
-        stocking: stockingOf({ isActive: active.value, discontinuedOn: discontinued.value }),
-        lotTracked: lot.value,
-        tags: tagsOf(values.tags),
-        firstReceivedOn: received.value,
-        dimensions: dimensions.value,
-        vendors: vendors.value
-      },
-      { disableChecks: true }
-    )
+    ItemFields.make({
+      sku: values.sku,
+      name: values.name,
+      description: blank("description") ? O.none() : O.some(values.description),
+      category: category.value,
+      uom: uom.value,
+      unitCost: cost.value,
+      quantityOnHand: quantity.value,
+      reorderPoint: reorder.value,
+      stocking: stockingOf({ isActive: active.value, discontinuedOn: discontinued.value }),
+      lotTracked: lot.value,
+      tags: tagsOf(values.tags),
+      firstReceivedOn: received.value,
+      dimensions: dimensions.value,
+      vendors: vendors.value
+    })
   )
 }
 
@@ -1162,7 +1158,10 @@ export const review = (input: {
       return { value: text, change: O.none() }
     })
     const values = ofEachField((field) => resolved[field].value)
-    const changes = A.getSomes(A.map(fields, (field) => resolved[field].change))
+    const changes = A.filterMap(
+      fields,
+      Filter.fromPredicateOption((field) => resolved[field].change)
+    )
     const key = skuKey({ sku: values.sku })
     const mine = HashSet.has(created, row.id)
     // The file's own SKU is stored. Compared by key, so a SKU whose spaces were trimmed is still the file's SKU.
@@ -1333,14 +1332,14 @@ export const review = (input: {
     }
     const item = Standing.$is("Ready")(standing) ? O.some(standing.item) : O.none<ItemFields>()
     if (O.isSome(item)) {
-      return ReviewedReady.make({ ...fields, item, update: entry.replace }, { disableChecks: true })
+      return ReviewedReady.make({ ...fields, item, update: entry.replace })
     }
     const blocked = { ...fields, item }
-    if (Standing.$is("Out")(standing)) return ReviewedOut.make(blocked, { disableChecks: true })
-    if (Standing.$is("Already")(standing)) return ReviewedAlready.make(blocked, { disableChecks: true })
+    if (Standing.$is("Out")(standing)) return ReviewedOut.make(blocked)
+    if (Standing.$is("Already")(standing)) return ReviewedAlready.make(blocked)
     return A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "Blocker")
-      ? ReviewedCannot.make(blocked, { disableChecks: true })
-      : ReviewedDecision.make(blocked, { disableChecks: true })
+      ? ReviewedCannot.make(blocked)
+      : ReviewedDecision.make(blocked)
   })
 
   const ready = A.filter(rows, ReviewedRow.guards.Ready)
@@ -1349,46 +1348,38 @@ export const review = (input: {
     const inUnit = A.filter(readyItems, (item) => item.uom === unit)
     return A.isReadonlyArrayEmpty(inUnit)
       ? O.none()
-      : O.some(
-          UnitTotal.make(
-            { unit, quantity: A.reduce(inUnit, 0, (total, item) => total + item.quantityOnHand) },
-            { disableChecks: true }
-          )
-        )
+      : O.some(UnitTotal.make({ unit, quantity: A.reduce(inUnit, 0, (total, item) => total + item.quantityOnHand) }))
   })
   const byRule = A.map(A.filter(rows, ReviewedRow.isAnyOf(["Ready", "Decision", "Cannot"])), (row) =>
     A.countBy(row.changes, Change.guards.AppliedByRule)
   )
 
-  return Review.make(
-    {
-      mapping: ctx.mapping,
-      unusedColumns: ctx.unusedColumns,
-      rows,
-      totalRows: A.map(ctx.totals, (row) => row.rowNumber),
-      counts: {
-        rows: rows.length,
-        fileRows: ctx.fileRows,
-        ready: A.countBy(rows, ReviewedRow.guards.Ready),
-        needs: A.countBy(rows, ReviewedRow.isAnyOf(["Decision", "Cannot"])),
-        decision: A.countBy(rows, ReviewedRow.guards.Decision),
-        cannot: A.countBy(rows, ReviewedRow.guards.Cannot),
-        out: A.countBy(rows, ReviewedRow.guards.Out),
-        already: A.countBy(rows, ReviewedRow.guards.Already),
-        updates: A.countBy(rows, (row) => row.update)
-      },
-      fixed: {
-        rows: A.countBy(byRule, (cells) => cells > 0),
-        cells: A.reduce(byRule, 0, (total, cells) => total + cells)
-      },
-      sums: {
-        fileStockValue: stockValue(rows),
-        readyStockValue: stockValue(ready),
-        readyQuantities
-      }
+  return Review.make({
+    mapping: ctx.mapping,
+    unusedColumns: ctx.unusedColumns,
+    rows,
+    totalRows: A.map(ctx.totals, (row) => row.rowNumber),
+    counts: {
+      rows: rows.length,
+      fileRows: ctx.fileRows,
+      ready: A.countBy(rows, ReviewedRow.guards.Ready),
+      needs: A.countBy(rows, ReviewedRow.isAnyOf(["Decision", "Cannot"])),
+      decision: A.countBy(rows, ReviewedRow.guards.Decision),
+      cannot: A.countBy(rows, ReviewedRow.guards.Cannot),
+      out: A.countBy(rows, ReviewedRow.guards.Out),
+      already: A.countBy(rows, ReviewedRow.guards.Already),
+      updates: A.countBy(rows, (row) => row.update)
     },
-    { disableChecks: true }
-  )
+    fixed: {
+      rows: A.countBy(byRule, (cells) => cells > 0),
+      cells: A.reduce(byRule, 0, (total, cells) => total + cells)
+    },
+    sums: {
+      fileStockValue: stockValue(rows),
+      readyStockValue: stockValue(ready),
+      readyQuantities
+    }
+  })
 }
 
 /**

@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -166,7 +167,10 @@ const FolderGlob = S.String.check(S.isPattern(/^.+\/\*\*$/)).pipe(
 
 // The folders `<folder>/**` patterns leave out, each with its closing slash.
 const ignoredFolders = (patterns: ReadonlyArray<string>) =>
-  A.flatMap(patterns, (pattern) => O.toArray(S.decodeOption(FolderGlob)(pattern)))
+  A.filterMap(
+    patterns,
+    Filter.fromPredicateOption((pattern) => S.decodeOption(FolderGlob)(pattern))
+  )
 
 /**
  * Compares the projects git would commit that compile files with the list the type-aware pass reads.

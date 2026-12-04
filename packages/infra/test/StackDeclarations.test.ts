@@ -509,7 +509,8 @@ layer(
       assertDefined(connection)
       expect(branch.Props.project.LogicalId).toBe("AuthTrialProject")
       expect(branch.Props.initSource).toBe("parent-data")
-      expect(branch.Props.migrations).toEqual(expect.stringContaining("auth-integration/postgres"))
+      const path = yield* Path.Path
+      expect(branch.Props.migrations).toBe(path.resolve(import.meta.dirname, "../auth-integration/postgres"))
       const parent = yield* Output.evaluate(branch.Props.parentBranch, upstream)
       expect(parent).toEqual({ branchId: "br-synthetic-parent" })
       const origin = yield* Output.evaluate(connection.Props.origin, upstream)

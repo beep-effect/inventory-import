@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -625,7 +626,7 @@ export const readStatements = <Form>(input: {
     form,
     inExample: false
   }))
-  for (const comment of A.getSomes(A.map(whole.comments, docComment))) {
+  for (const comment of A.filterMap(whole.comments, Filter.fromPredicateOption(docComment))) {
     for (const example of examplesOf(comment.value, lineAt(comment.start))) {
       const exampleLine = linesOf(example.code)
       // A place in the example, as a line of the file.

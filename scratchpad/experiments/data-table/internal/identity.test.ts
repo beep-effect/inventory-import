@@ -87,6 +87,21 @@ describe("the experiment's composer", () => {
     ])
   })
 
+  it("keys every service through the composer, never by a string written by hand", () => {
+    const keys = A.flatMap(R.toEntries(sources), ([file, text]) =>
+      pipe(
+        text,
+        Str.replace(/\/\*[\s\S]*?\*\//g, ""),
+        Str.replace(/^\s*\/\/.*$/gm, ""),
+        Str.matchAll(/Context\.Service<[\s\S]*?>\(\)\(\s*([^\s)]+)/g),
+        A.fromIterable,
+        A.map((match) => ({ file, key: match[1] ?? "" }))
+      )
+    )
+    expect(A.length(keys)).toBeGreaterThan(1)
+    expect(A.filter(keys, ({ key }) => !Str.startsWith("$I.id(")(key))).toEqual([])
+  })
+
   it("gives no identifier twice", () => {
     const twice = pipe(
       A.groupBy(named, (name) => name),

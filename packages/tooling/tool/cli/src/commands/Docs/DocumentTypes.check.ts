@@ -22,6 +22,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -509,14 +510,12 @@ export const typeFindings = (input: {
   readonly goalLists?: HashSet.HashSet<string>
   readonly inherited?: HashSet.HashSet<string>
 }): ReadonlyArray<TypeFinding> => {
-  const held = A.getSomes(
-    A.map(
-      A.sort(
-        HashMap.toValues(input.graph.documents),
-        Order.mapInput(Order.String, (document: Document) => document.path)
-      ),
-      heldOf
-    )
+  const held = A.filterMap(
+    A.sort(
+      HashMap.toValues(input.graph.documents),
+      Order.mapInput(Order.String, (document: Document) => document.path)
+    ),
+    Filter.fromPredicateOption(heldOf)
   )
   const inherited = input.inherited ?? HashSet.empty<string>()
   const refused = A.filter(

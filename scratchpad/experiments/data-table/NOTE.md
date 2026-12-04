@@ -8,7 +8,9 @@ libraries:
 # Data table
 
 Can a data table derive its columns and behavior from a real inventory row model? See the
-[exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived".
+[exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", slice 2,
+"Asked", and the rework's step A, "The first look" (at the end). Slice 2's own controls named below were deleted in
+step A; its pure rules stay.
 
 ## How to run it
 
@@ -99,3 +101,296 @@ Each sits in one named place, so a different answer is a small change.
   cells do not.
 - A nested value the floor cannot draw as its own is a column problem, `NestedNotDrawn` (`table/Resolve.ts`).
 - A missing required value reads "Missing, and it is required" (`cellWords.missing`).
+
+## Slice 2, "Asked"
+
+### What was tried
+
+- The query is data: `table/TableQuery.ts` holds the port's tagged filter tree (`where`), the port's orderings
+  (`orderBy`) and a search text. The port gained three text leaves (`ContainsText`, `StartsWith`, `EndsWith`, String
+  only) and an ordering policy (`core/Ordering/Ordering.policy.ts`: lists and groups of fields cannot be sorted).
+- An interpreter of our own, pure (`table/Interpret.rules.ts` over `Evaluate`, `Order` and `Search`): it holds the
+  query to `checkFilter` and `checkOrdering`, reads every operand once with the port's `operandCodec`, and refuses
+  with every reason (`QueryRefused`). `TableSource.held` wraps it behind the `ItemsSource` tag; `shownRows` reads the
+  rows through the tag only.
+- The toolbar's edits are pure rules (`table/QueryEdit.rules.ts`); the screen sets the one atom `tableQuery` with them.
+  Chips, sort marks and the count are read from it.
+- The primitives (`primitives/`): `HeaderMenu` (a heading's menu and its filter popup), `FilterPopup` (its draft in a
+  `ScopedAtom`, `FilterPopup.atoms.ts`), `FilterBar` (chips, the all/any switch, Clear filters), `SortMenu`, `Search`,
+  `NoMatch`, `Toolbar`, `CountLine`, `RefusalNote`; every word in `QueryWords.data.ts`, every sentence in
+  `QueryWords.rules.ts`.
+
+### What was found
+
+- All 22 oracle queries (computed by hand over the 155 messy rows, outside the interpreter) agree on count, first three
+  and last SKU (`DataTable.oracle.test.ts`).
+- The sample cannot prove the collator: its names sort the same by the locale collator and by code units. The
+  interpreter's fixtures prove it (`table/Interpret.test.ts`).
+- The design system's `TableSearch` component takes a TanStack table, which this is not. Its atoms (`BoxScope` from
+  `@inventory/ui/TableSearch.atoms`) take a narrower shape, a `get`/`subscribe`/`setGlobalFilter` view of a search;
+  `Search.runtime.ts` gives the query's search that shape through the registry, and `Search.component.tsx` draws the
+  same field (about 40 lines) over the design system's box. The behaviour (300 ms pause, Enter, Escape, "/") is the
+  design system's; "Clear filters and search" empties the box too, which the box hears as a change from elsewhere.
+- A Radix dropdown item that opens a popover closes it at once: the menu gives the focus back to the heading, outside
+  the popover. The heading's popup is asked for ("Opening") and opened when the menu has closed (its
+  `onCloseAutoFocus`), in `HeaderMenu.component.tsx`.
+- With a header menu in every heading the nine columns are wider than 1440 px less the page's padding: First received
+  on sits partly under the right edge until the table is scrolled. The chevron beside each label was dropped for that.
+
+### Seen on screen, 2026-12-04
+
+Served with `bun run beep scratch serve` (5273), looked at in the headless browser at 1440x900, then 390x844.
+Screenshots in `.scratch/shots/slice2-*.png`.
+
+- Start: "155 rows" under the toolbar (search box, outline "Sort"), headings as buttons, no filled button on the page.
+- Quantity on hand, heading menu, Sort ascending: RTN-7687, YYE-9806, PVU-3982 (all 0), last XPT-5900 (4,869);
+  "Sort · 1"; the heading reads "sorted ascending, first" to a screen reader and carries `aria-sort="ascending"`.
+  Sort descending: XPT-5900 (4,869), GWV-6853 (4,808), KZW-7683 (4,779), last YVH-6686 (0 BX), as Q1.
+- Category, heading menu, Sort ascending: it replaced the quantity sort. Sort menu: "1 Category A to Z Remove";
+  "Then sort by" listed every column but Category and Tags; chose Unit cost, then clicked its "Smallest first",
+  which turned to "Largest first". Headings show ↑1 on Category and ↓2 on Unit cost; rows GQE-1239 ($38.03),
+  TLE-8163 ($36.24), PHG-5450 ($34.44), last VBM-0657 (supplies, $1.34), as Q2.
+- First received on, Sort ascending: TAP-3952 (2019-01-02), YFK-3237, EBV-7767; row 133 KUX-3681 (2025-12-06); rows
+  134 to 155 the 22 "Not set", AME-7813 first, CVZ-8180 last. Sort descending: KUX-3681, CCS-4847, ZCV-7984; row 133
+  TAP-3952; the same 22 "Not set" at the end, AME-7813 to CVZ-8180, as Q3 and Q4. Then Remove sort.
+- Category, Filter…: the popup "Category", Condition "contains" (the kit's order: text first). Chose "is any of":
+  five checkboxes raw-materials, components, finished-goods, packaging, supplies. Apply with none ticked: "Choose at
+  least one value." under them, the popup stayed. Ticked supplies, Apply: "37 of 155 rows", RTN-7687, YTY-5462,
+  ZWF-1191, last HUC-4272, chip "Category is any of supplies", as Q6.
+- Quantity on hand, Filter…, "is at most", typed 21.5, Apply: the field marked invalid, "Type a whole number.", the
+  popup stayed. Typed 499, Apply: "13 of 155 rows", RTN-7687, YTY-5462, KVV-6957, last TZX-2522, as Q7; the switch
+  "Show rows that match all / any" appeared. Clicked any: "66 of 155 rows", RTN-7687, YTY-5462, YYE-9806, last
+  HUC-4272, as Q8.
+- Edited the chip "Quantity on hand is at most 499": the popup opened with "is at most" and 499; chose "is between",
+  From 10, To 500, Apply: the chip reads "Quantity on hand is between 10 and 500" in place, the join stayed any,
+  "45 of 155 rows" (37 supplies and 8 others from 13 to 492; no oracle for this one). Removed the Category chip
+  (its x is named "Remove filter Category is any of supplies"): "12 of 155 rows", the switch gone. Clear filters.
+- Typed "steel" in Search: after the pause "11 of 155 rows", NNW-7155, LSU-7088, VBM-0657, last CJL-7383, as Q9.
+- With "steel" still searched, Name, Filter…, contains "zzz": "0 of 155 rows"; the header kept, one row across the 9
+  columns: "No rows match these filters. Clear filters and search" (first drawn as "No rows match “steel”.", which
+  hid the filter; changed to name the filters whenever one is on). Clear filters and search: "155 rows", the search
+  box empty, no chip. A search alone ("zzzq", Enter) reads "No rows match “zzzq”."; Escape brought back 155.
+- 390x844: the search box, Sort, then the chip and Clear filters wrap onto their own rows; the page does not scroll
+  sideways (scroll width 390); the table scrolls inside its frame. The popup fits the width.
+- Console: no error and no warning in the whole session (Vite's connect lines and React's DevTools note only).
+- Not seen on screen: a refused query's note (the popup reads every value first, so the screen cannot send one; the
+  sentences are tested), the clean sample under a query, the dark theme, Lighthouse.
+
+### Provisional choices of slice 2
+
+Each sits in one named place.
+
+- R5 a blank is also an empty text or an empty list: `isBlank` in `table/Order.rules.ts`.
+- R6 "is not" and "is none of" keep blank rows (two-valued Not): `table/Evaluate.rules.ts`.
+- R12 lists and groups of fields cannot be sorted: `orderable` in `core/Ordering/Ordering.policy.ts`.
+- R13 the text leaves fold case and accents; equality on text is exact: `fold` in `table/Search.rules.ts`.
+- R15 the search reads the named text and list-of-text columns in the owner's words: `searchColumnsOf` in
+  `table/Search.rules.ts`.
+- R16 one join for the whole bar: `withChips` in `table/QueryEdit.rules.ts`.
+- R18 replaced: a code sorts by the words shown (decision `2026-12-04-a-code-sorts-by-the-words-shown`), `orderFor`
+  and `codeWordsOf` in `table/Order.rules.ts`.
+- R19 a heading's sort replaces the sort unless the column is in it: `sortOnly` in `table/QueryEdit.rules.ts`.
+- R20, R21 "is any of" only where the property lists its values, "is not set" only where a blank can occur:
+  `offered` in `table/QueryEdit.rules.ts`.
+- R29 the text conditions are not offered on a property that lists its values (Category and Unit open on "is any
+  of"): `offersText` in `table/QueryEdit.rules.ts`.
+- R30 a value that is not its column's own is blank to the whole interpreter (comparisons, the sort and "is not
+  set"): `isBlankFor` in `table/Order.rules.ts`.
+- `aria-sort` sits on the first sort key's heading only (one per table, as ARIA asks); the others say their place in
+  words: `MenuHead` in `primitives/HeaderMenu.component.tsx`.
+- A range needs both ends ("Type both ends of the range."): `conditionOfDraft` in `table/QueryEdit.rules.ts`.
+
+### After review
+
+Three reviewers read slice 2; what they showed was fixed at its cause, each with a test:
+
+- A condition is a tagged union by how many values its operator takes (`table/Condition.ts`): "is between" with one
+  end cannot be made. A range whose start is after its end is refused ("From must not be after To.").
+- A code's words are given only for one of its codes: a chip on Category never reads "undefined".
+- The text conditions are no longer offered on Category or Unit (R29): their leaves compared the stored code while
+  everything else says the owner's words, so "contains raw-materials" found 0 rows where the search found 35.
+- One blank (R30), and an empty text to a text leaf is refused.
+- The unions branch by their own `match`; the popup's state and the operator cases are LiteralKits; both services
+  are keyed through `$I.id` (the census now refuses a key written by hand); every new schema has a property test.
+- The search adapter (`primitives/Search.runtime.ts`) still shapes the query's search like a TanStack table's for the
+  design system's box, as recorded above; its cast is gone. Whether the box gets a contract free of TanStack is
+  asked of Benjamin.
+
+Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it says so:
+
+- Category heading, Filter…: a dialog named "Filter Category" offering only "is any of" and "is none of", the five
+  categories in the owner's words. Apply with none ticked: "Choose at least one value." (role alert). Ticked
+  supplies, Enter on Apply filter: "37 of 155 rows", the focus on the chip "Category is any of supplies".
+- Name heading, Filter…: "contains", "starts with", "ends with"; Escape: the focus back on the Name heading.
+- Quantity on hand, Filter…, "is at most" 499: "13 of 155 rows", RTN-7687, YTY-5462, KVV-6957, last TZX-2522 (Q7),
+  the focus on the new chip. The heading's Filter… again opened that chip ("is at most", 499), not an empty popup.
+  "is between" From 500 To 10: "From must not be after To.", From marked invalid, the popup open. From 10 To 500: the
+  chip "Quantity on hand is between 10 and 500" in place, "4 of 155 rows" under all, "45 of 155 rows" under any.
+- Enter on the second chip's x: "37 of 155 rows", the focus on "Remove filter Category is any of supplies"; Enter
+  again: "155 rows", the focus in the search box.
+- Sorted Category, Unit cost, Name: the Unit cost heading's name reads "Unit cost (sorted ascending, 2 of 3)". The
+  Sort popover is a dialog named "Sort"; Enter on the second key's Remove left the focus on "Remove Name", then on
+  "Remove Category"; Escape gave it to "Sort · 1".
+- 390x844: no "/" hint in the search box, the page scroll width 390, the Sort popover from x 32 and the Unit cost
+  filter popup from x 16 (both measured while opening).
+- Console: no error and no warning.
+- Not seen on screen: the Sort popover closed once after two "Then sort by" choices in a row in the scripted browser;
+  not looked into.
+
+## Rework step A, "The first look"
+
+### What was built
+
+- Schemas and contract: `table/Facet.ts` (FacetRequest, FacetValue, Facet with a "Not set" count),
+  `table/TableView.ts` (ColumnView, TableView, ColumnLayout), the widened `ConditionOperator` and `ConditionKind`,
+  the kit's filter lists widened (Exact on numbers, text, booleans and days). `TableSource.facets(query, requests)`,
+  answered by the held source with `withoutProperty`, `facetValues` and `facetBounds` (`table/Facet.rules.ts`).
+- Today's words for every comparison, per kind of column, in today's order (`QueryWords.data.ts`, `operatorsFor`);
+  today's heading sort (`sortFirst`); quick facets (`setFacet`, `facetChosen`); Reset (`clearAll`).
+- Today's frame, heading, toolbar, quick filter, View list and search box carried into `primitives/` over the query
+  and view atoms (`tableQuery`, `tableView` in `DataTableView.atoms.ts`, `facetsShown`).
+- Today's Items columns the row can name: 13 of 15, with today's headings, widths and step-aside queue imported from
+  `@inventory/catalog-web/Items/ItemColumnLayout.data`. Active and Discontinued cannot be named: both read `stocking`,
+  the three-shape union the adapter refuses.
+- A "Today's" tab (`reference/`, deletable): the design system's `ListTable` over the same rows.
+
+### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/parity-A-*`)
+
+- Toolbar, quick filter trigger, heading triggers, body cells, the frame and the View list: the same class strings
+  on both tabs. The frame's region and a number's cell differ only as explained below.
+- Category popover: Not set 0, components 29, finished-goods 26, packaging 28, raw-materials 35, supplies 37 (the
+  facet oracle's counts). Ticking supplies: "37 of 155 items", a supplies badge, Reset. Ticking Not set alone: "0 of
+  155 items", "No items match these filters."
+- Qty on hand, Desc: the first rows read 4,869 EA, 4,808 EA, 4,779 EA; aria-sort descending; the chevron down.
+- Search "zzzq": "No items match “zzzq”. Clear the search".
+- View: the stepped-aside columns unticked; ticking Tags shows it after Qty on hand.
+
+### Differences left, each explained
+
+- The derived table opens with today's Items step-aside (7 of 13 shown at 1184 px of content); `ListTable` steps
+  none aside and scrolls sideways.
+- A number's cell is today's Items cell (`div.text-end`); `ListTable`'s is a held list's span.
+- The empty row says the Items page's words; `ListTable` says "Nothing matches … Show all".
+- `ListTable` pins its first column and shows the pager (the page footer is the ruled removal; pins come in step C).
+- Not set is always listed, first (where today's held list lists an empty text), with its count.
+- Added draws the full time and who added it; today's says a relative day (`formatDate` is not imported, ruling 8).
+- The assistant is not in the toolbar (the Sort and Filter menus came in step B).
+
+
+## Rework step B, "The menus"
+
+### What was built
+
+- Today's sort menu, filter menu, slider, calendar and range boxes carried into `primitives/` over the query: the
+  rows of the filter menu are `FilterMenuRow` (`table/FilterMenu.ts`: a condition of the query, or one still being
+  written), held per menu in `FilterMenuScope` (`primitives/FilterMenu.atoms.ts`) and read and written through
+  `table/FilterMenu.rules.ts` and `table/QueryEdit.rules.ts` (`setOrderBy`, `setRange`, `setDays`, `withConditions`).
+  Pure helpers of the slider and calendar: `primitives/RangeFilter.rules.ts`; the keys: `primitives/MenuKeys.rules.ts`.
+- The Items wiring (`DataTableMenus.component.tsx`): Sort and Filter after the quick filters, today's Items columns
+  first in the filter menu (`itemsFilterOrder`), Unit and Lot tracked read as lists (`itemsFilterKinds`), the lists'
+  counts and the sliders' bounds from the facets. Today's Items shows no slider or calendar: a strip above the table
+  draws them on Qty on hand, Unit cost and First received, and the Today's tab draws today's own over the same rows
+  (`reference/TodaysMenus.component.tsx`).
+- A code sorts by the words shown (`codeWordsOf`), and one matrix test of thirteen data types
+  (`table/FilterMenu.matrix.test.ts`): the comparisons offered, the leaves they write, and each leaf withheld, with why.
+
+### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/parity-B-*`)
+
+- Through the menus, the oracle's rows: Q1 (Qty on hand Desc: XPT-5900, GWV-6853, KZW-7683), Q2 (Category Asc, Unit
+  cost Desc: GQE-1239, TLE-8163, PHG-5450 … VBM-0657), Q3 (First received Asc: TAP-3952, YFK-3237, EBV-7767 …
+  CVZ-8180), Q5b (Name starts with steel, sorted by Name: 11, MAS-4587 … GCV-0767), Q10 (Name contains TAPE: 4,
+  YTY-5462 … EZN-7803), Q6 (Category has any of supplies: 37), Q7 (and Qty on hand is less than 500: 13,
+  RTN-7687, YTY-5462, KVV-6957), Q8 (the join set to or: 66). All agree.
+- The sort menu with two keys, the filter menu with two rows, the slider open and the calendar open: the same class
+  strings on both tabs (compared element by element). The slider's bounds read 0 to 4426 on both.
+- The calendar's range wrote "2026-12-04 - 2026-12-11" on its button (ruling 8's provisional label); Clear removed it.
+
+### Differences left, each explained
+
+- The filter menu's lists show each value's count from the facets; today's client table lists none.
+- The sort menu offers Lot tracked (the ordering policy orders a yes or no); today's Items turns its sort off.
+- Reset sorting empties the sort; today's Items goes back to SKU ascending (the experiment's query has no sort of its
+  own).
+
+## Rework step C, "The rest of parity"
+
+### What was built
+
+- Held columns as today's (`placeHeld`, `shownLayout` in `table/TableView.rules.ts`; `ColumnLayout.pin`): sticky,
+  `bg-background`, z-20, the mixed hover colour, offsets from the held widths before or after. Items holds Name.
+- `dir` on the frame and every popover; `labels` on the heading menu, the View list and the faceted filter.
+- The address (`table/TableAddress.ts`, `.rules.ts`): today's compact keys (`sort`, `joinOperator`, `search`, one key a
+  filtered column), written only when they read back the same, else the tree whole under `where`; `hide` and `pin`
+  for the view; a per-table prefix; a bad key refused with why and said over the table. Round-trip properties.
+  `TableKeep` (address or local) behind the query and view atoms (`table/TableKeep.atoms.ts`); the page puts Items in
+  the address (`web.main.tsx`), the tests and Every type keep their own atoms.
+- One frame drawn from a binding (`DerivedTable.binding.ts`, `DerivedTables.bindings.tsx`): phone cards
+  (`primitives/DataTableCards.component.tsx`) with the toolbar above in `px-3 pb-2`, the skeleton in the view's
+  columns and widths, the menus, strip and View behind disabled stand-ins, no toolbar when no rows are held, a
+  display-only column (Every type's Blanks, held at the end).
+- The "Every type" tab (`EveryType.data.tsx`, `EveryType.atoms.ts`): one column of each of the 13 types through
+  `Metadata.fromSchema` (Byte, Short and Float through value types), 40 generated rows with blanks.
+
+### Seen on screen, 2026-12-04 (`.scratch/shots/parity-C-*`)
+
+- 1440x900: Category supplies, Unit cost Desc, SKU hidden, then a reload: the address read
+  `?sort=unitCost.desc&category=in.Supplies&hide=sku,…`, the header "37 of 155 items", the first rows $59.56, $55.82,
+  $55.42, SKU gone, the Category badge "supplies".
+- 1440x900, the menus' module held back 6 s: the range buttons, Sort, Filter and View disabled where they then load.
+  The skeleton was not seen: the rows arrive in the page before a frame is drawn.
+- Every type scrolled 600 px sideways: String stays at 37 px, Blanks held at the end.
+- Every type, one reading per type (row 2, then the filter menu's operators):
+  String "Sample 2" (contains, does not contain, is, is not, is empty, is not empty, starts with, ends with);
+  Boolean "No" (is, is not); Byte "-91", Short "-30,057", Integer "-775", Long "1,000,000,007", Float
+  "1.100000023841858", Double "0.142857", Decimal "3.175" (each: is, is not, the four comparisons, is between, is
+  empty, is not empty); Date "2024-02-02" and Timestamp "Feb 1, 2024, 7:30 PM" (is, is not, before, after, on or
+  before, on or after, between, empty, not empty); Array "fragile" (has any of, has all of, has none of, empty, not
+  empty); Struct "Width: 3.5 · Unit: cm" (empty, not empty). Quick filter Boolean: Not set 8, false 0, true 0 under a
+  "Struct is empty" row; ticking Not set left rows 5, 10, …, 40, and the address stayed empty.
+- 390x844: cards with the name as heading and labelled lines, the blank reorder point left out, no sideways scroll;
+  Sort above the cards opens "No sorting applied". Today's tab: the held list's cards, reorder point "Not set".
+
+### Differences left, each explained
+
+- The Boolean quick filter says false and true; today's says Yes and No (the floor gives booleans no words).
+- A Float shows its single-precision digits (1.100000023841858); an empty String shows nothing, not "Not set".
+- `hide` writes every hidden column whenever the hidden set differs from the one the table opened with.
+- View loads lazily, as the menus do; today's does not.
+- On the Every type tab the header line still counts the items.
+- The commit that put Items in the address imports the Every type files the next commit adds: the commit between does
+  not compile on its own.
+
+## After the parity review
+
+### What changed
+
+- Booleans read Yes and No in every facet, list and value (the kit's words), Yes first. "Not set" is offered only
+  where a held row is blank, or while ticked.
+- Items opens on SKU ascending; the address writes `sort` only when it differs; Reset sorting returns to it.
+- The range buttons sit in the toolbar after the quick facets; the page is the window's height, so the table scrolls
+  in its frame under its heading. The header line counts the shown table's rows in its noun ("40 rows").
+- Added reads the day and who, the full time in its title; an empty text reads "Not set"; a Float reads in its fewest
+  digits, and a typed number against it is read in single precision.
+- A day picked against a Timestamp keeps the instants on that day (`table/DayOnInstant.rules.ts`; PROVISIONAL: the
+  reader's zone) and reads back as the day. "Has all of" with one value reads back.
+- Facets: under "any", a value counts the rows ticking it shows (the others, or the facet's own choice with it); under
+  "all", the rows the other filters leave (PROVISIONAL, asked). Slider bounds under "any" span the searched rows.
+- The filter menu keeps the query's join, and is made again for each table, so Every type's filter no longer writes
+  into the Items address. Every type's Array lists its elements.
+- The address refuses a sort key that is not a sortable column, a `where` naming another column, a value that is not
+  one of a column's options, a reversed range and a `where` over 4000 characters, and never throws.
+- The Today's tab shows Active and Discontinued, read from the stored items whole, and says how it differs from Items.
+- Today's theme switch is in the header; the Boolean value select stays controlled (today's warned); the popovers
+  keep a 16 px gutter on a phone; focus moves to the next control after a Remove or Reset; the scratch Vite server
+  optimizes every page module's dependencies at start (a lazy menu reloaded React once).
+- Schemas: `HeadingMode`, `TableTab` through `$I`; `EveryTypeRow`, `Size`, `FacetChoice`, `FilterMenuState` Opaque
+  classes; unions branched by their own `match` or `guards`. The matrix holds each Every type column's sorting and
+  comparisons.
+
+### Differences left, each explained
+
+- Active and Discontinued are not on Derived: they read `stocking`, which the adapter leaves out, and a decision says
+  a left-out field is never read. Asked of Benjamin.
+- A Boolean offers no "is empty" in the filter menu, as today's (rule 1 says every column): asked.
+- Back does not step back through edits: the address is replaced, as today's.
+- No cell holds a control (People's role, Remove): asked whether the parity bar covers it.

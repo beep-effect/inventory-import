@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -87,12 +88,15 @@ describe("a log of merges", () => {
       yield* asserts
         .decoding()
         .succeedEffect("m1\t2026-12-01\tp1 p2\nc2\t2026-12-01\tp3\nm3\t2026-11-30\tp4 p5 p6\n", [
-          MergeOfTwo.make({ commit: "m1", day: "2026-12-01", first: "p1", second: "p2" }),
-          MergeOfTwo.make({ commit: "m3", day: "2026-11-30", first: "p4", second: "p5" })
+          MergeOfTwo.make({ commit: "m1", day: DateTime.makeUnsafe("2026-12-01"), first: "p1", second: "p2" }),
+          MergeOfTwo.make({ commit: "m3", day: DateTime.makeUnsafe("2026-11-30"), first: "p4", second: "p5" })
         ])
       yield* asserts
         .encoding()
-        .succeedEffect([MergeOfTwo.make({ commit: "m", day: "d", first: "a", second: "b" })], "m\td\ta b\n")
+        .succeedEffect(
+          [MergeOfTwo.make({ commit: "m", day: DateTime.makeUnsafe("1970-01-01"), first: "a", second: "b" })],
+          "m\t1970-01-01\ta b\n"
+        )
     })
   )
 })

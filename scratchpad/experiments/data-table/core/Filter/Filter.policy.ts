@@ -80,7 +80,7 @@ export declare namespace FilterOperator {
  *
  * const isPropertyOperator = S.is(PropertyOperator)
  * const verdicts = [isPropertyOperator("Eq"), isPropertyOperator("And"), PropertyOperator.literals.length]
- * verdicts // => [true, false, 8]
+ * verdicts // => [true, false, 11]
  * ```
  *
  * @category models
@@ -205,6 +205,46 @@ export declare namespace MembershipOperator {
 }
 
 /**
+ * Operators that match a text property against a piece of text, ignoring case and accents.
+ *
+ * **Example** (List the text operators)
+ *
+ * ```ts import.meta.vitest name="List the text operators"
+ * import { TextOperator } from "./index.ts"
+ *
+ * TextOperator.literals // => ["ContainsText", "StartsWith", "EndsWith"]
+ * ```
+ *
+ * @category models
+ */
+export const TextOperator = FilterOperator.pick(["ContainsText", "StartsWith", "EndsWith"]).pipe(
+  $I.annotate("TextOperator", {
+    description: "Operators that match a text property against a piece of text, ignoring case and accents."
+  })
+)
+
+/**
+ * Runtime type of {@link TextOperator}.
+ *
+ * @category models
+ */
+export type TextOperator = typeof TextOperator.Type
+
+/**
+ * Companion namespace for {@link TextOperator}.
+ *
+ * @category type-level
+ */
+export declare namespace TextOperator {
+  /**
+   * Encoded form of {@link TextOperator}.
+   *
+   * @category type-level
+   */
+  export type Encoded = typeof TextOperator.Encoded
+}
+
+/**
  * Operators that combine filters rather than test a property.
  *
  * **Example** (List the logical operators)
@@ -255,6 +295,8 @@ export declare namespace LogicalOperator {
 // Each row keeps its literals (`as const`), so a type can read which operators a tag allows (`OperatorOf`).
 const identityOperators = ["Eq", "In", "IsNull"] as const
 const orderedOperators = [...identityOperators, "Lt", "Gt", "Lte", "Gte"] as const
+// Text is ordered, and matches a piece of text with the three text leaves.
+const textOperators = [...orderedOperators, "ContainsText", "StartsWith", "EndsWith"] as const
 const arrayOperators = ["Contains", "IsNull"] as const
 const structOperators = ["IsNull"] as const
 
@@ -272,9 +314,11 @@ const structOperators = ["IsNull"] as const
  *   allows(allowedOperators.Short, "Gte"),
  *   allows(allowedOperators.Boolean, "Gte"),
  *   allows(allowedOperators.String, "Regex"),
+ *   allows(allowedOperators.String, "StartsWith"),
+ *   allows(allowedOperators.Integer, "StartsWith"),
  *   allowedOperators.Struct,
  * ]
- * verdicts // => [true, false, false, ["IsNull"]]
+ * verdicts // => [true, false, false, true, false, ["IsNull"]]
  * ```
  *
  * @category policies
@@ -289,7 +333,7 @@ export const allowedOperators = {
   Float: orderedOperators,
   Double: orderedOperators,
   Decimal: orderedOperators,
-  String: orderedOperators,
+  String: textOperators,
   Date: orderedOperators,
   Timestamp: orderedOperators,
 
@@ -697,7 +741,10 @@ const comparandsOf: (filter: PropertyFilter) => ReadonlyArray<ScalarValue> = Pro
   Eq: oneComparand,
   In: ({ value }) => value,
   IsNull: noComparand,
-  Contains: oneComparand
+  Contains: oneComparand,
+  ContainsText: oneComparand,
+  StartsWith: oneComparand,
+  EndsWith: oneComparand
 })
 
 const checkTyped = (filter: PropertyFilter, dataType: PropertyType): ReadonlyArray<FilterViolation> => {

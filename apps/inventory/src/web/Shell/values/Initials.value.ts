@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -24,13 +25,7 @@ import { $I } from "../../../internal/identity.ts"
 export const Initials = S.String.pipe(
   S.decodeTo(S.String, {
     decode: SchemaGetter.transform((name: string) =>
-      pipe(
-        Str.split(name, /\s+/),
-        A.map((word) => Str.at(word, 0)),
-        A.getSomes,
-        A.join(""),
-        Str.takeLeft(2)
-      )
+      pipe(Str.split(name, /\s+/), A.filterMap(Filter.fromPredicateOption(Str.at(0))), A.join(""), Str.takeLeft(2))
     ),
     encode: SchemaGetter.passthrough()
   }),

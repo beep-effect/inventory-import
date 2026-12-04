@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -162,7 +163,7 @@ export const relateFiles = (files: ReadonlyArray<ObservedFile>) => {
     const index = indexScope(scope)
     for (const child of scope) unmatched += appendCompanionClaims({ child, index, append })
   }
-  const observed = A.getSomes(A.map(files, observedSession))
+  const observed = A.filterMap(files, Filter.fromPredicateOption(observedSession))
   for (const group of R.values(A.groupBy(observed, (item) => item.endpoint.session.sessionId))) {
     appendSameRunClaims({ group, append })
   }

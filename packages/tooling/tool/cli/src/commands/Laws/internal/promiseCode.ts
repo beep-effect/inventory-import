@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -131,7 +132,10 @@ const importedNames = (program: Node): ReadonlyArray<string> =>
   A.flatMap(
     A.filter(nodesIn(program["body"]), (node) => node.type === "ImportDeclaration"),
     (declaration: Node) =>
-      A.getSomes(A.map(nodesIn(declaration["specifiers"]), (specifier) => nameOf(specifier["local"])))
+      A.filterMap(
+        nodesIn(declaration["specifiers"]),
+        Filter.fromPredicateOption((specifier) => nameOf(specifier["local"]))
+      )
   )
 
 /** One node of the walk, with the field of its parent it stands in, and that parent. */

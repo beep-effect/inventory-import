@@ -7,9 +7,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
@@ -138,7 +140,7 @@ export const editing: {
 } = dual(2, (draft: State, edit: (book: Book) => void): State => {
   const book: Book = { unsent: { ...draft.unsent }, lines: { ...draft.lines }, sentBefore: { ...draft.sentBefore } }
   edit(book)
-  return State.make({ ...draft, ...book }, { disableChecks: true })
+  return State.make({ ...draft, ...book })
 })
 
 /** The sides of a row's line: none where it has no line. */
@@ -164,10 +166,7 @@ export const putLine: {
   (rowId: string, sides: ReadonlyArray<Side>): (book: Book) => void
 } = dual(3, (book: Book, rowId: string, sides: ReadonlyArray<Side>): void => {
   if (A.isReadonlyArrayNonEmpty(sides)) {
-    book.lines[rowId] = Line.make(
-      { sides, theirs: O.flatMap(R.get(book.lines, rowId), (line) => line.theirs) },
-      { disableChecks: true }
-    )
+    book.lines[rowId] = Line.make({ sides, theirs: O.flatMap(R.get(book.lines, rowId), (line) => line.theirs) })
   } else delete book.lines[rowId]
 })
 
@@ -196,7 +195,10 @@ export const changeLatest: {
       putLine(
         book,
         rowId,
-        A.getSomes(A.map(sidesOf(book, rowId), (side) => (ownSide(side) ? change(side) : O.some(side))))
+        A.filterMap(
+          sidesOf(book, rowId),
+          Filter.fromPredicateOption((side) => (ownSide(side) ? change(side) : O.some(side)))
+        )
       )
   })
 )
@@ -255,7 +257,9 @@ export const mine = (draft: State): RowChanges => ({
   ...landedRows(draft),
   ...changesOf(flying(draft)),
   ...changesOf(draft.unsent),
-  ...R.getSomes(R.map(draft.lines, (_line, rowId) => O.map(shownSide(draft, rowId), (side) => side.decision)))
+  ...R.filterMap(draft.lines, (_line, rowId) =>
+    O.match(shownSide(draft, rowId), { onNone: () => Result.failVoid, onSome: (side) => Result.succeed(side.decision) })
+  )
 })
 
 /** What the screen shows: the server's decisions as held, with the person's own changes over them. */

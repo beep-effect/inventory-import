@@ -137,11 +137,11 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
         )
       )
       .annotateKey({ description: "Words the item is filed under; the file writes them in one cell with | between" }),
-    firstReceivedOn: IsoDate.annotate({
-      description: "ISO date first received; null for none",
-      examples: ["2019-03-18"]
-    }).pipe(
-      nullAsNone({ description: "The day the item first came into stock, as year-month-day; null when not known" })
+    firstReceivedOn: IsoDate.pipe(
+      nullAsNone({ description: "The day the item first came into stock, as year-month-day; null when not known" }),
+      S.flip,
+      S.annotateKey({ examples: ["2019-03-18"] }),
+      S.flip
     ),
     dimensions: Dimensions.pipe(
       nullAsNone({ description: "The item's length, width and height with their unit, all together; null for none" })

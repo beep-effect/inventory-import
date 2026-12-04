@@ -38,7 +38,7 @@ export const testAssertsSpec: ListedSpec = {
   check: "test-asserts:check",
   rule: "every test narrows a Result, an Exit or an Option with the assert that names the expected value",
   instead:
-    "a test narrows a Result, an Exit or an Option by hand: write the assert of @effect/vitest/utils that names the value, assertSuccess(result, expected), assertFailure(result, expected), assertSome(option, expected), assertNone(option), assertExitSuccess(exit, expected) or assertExitFailure(exit, cause); where the value is not known beforehand, yield* the Result, Exit or Option in the test's Effect.fnUntraced body, which fails the test with what it holds; for a schema's guard, assertTrue(S.is(X)(value))",
+    "a test narrows a Result, an Exit or an Option by hand: write the assert of @effect/vitest/utils that names the value, assertSuccess(result, expected), assertFailure(result, expected), assertSome(option, expected), assertNone(option), assertExitSuccess(exit, expected) or assertExitFailure(exit, cause); where the value is not known beforehand, write yield* Effect.fromResult(result), yield* exit or yield* Effect.fromOption(option) in the test's Effect.fnUntraced body; for a schema's guard, assertTrue(S.is(X)(value))",
   ledger: O.some(ledgerShard("test-asserts")),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,

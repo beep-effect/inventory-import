@@ -54,6 +54,11 @@ export interface Entry<A, T extends PropertyTypeKind> {
   readonly filters: ReadonlyArray<FilterInputOf<T>>
   readonly metrics: ReadonlyArray<MetricOf<T>>
   readonly groupings: ReadonlyArray<GroupingOf<T>>
+  /**
+   * The words a value reads in, where its cell says it in words (a yes or no reads "Yes" or "No"): the facet lists,
+   * the filter menu and the chips say a value as its cell does. A screen's override gives its own.
+   */
+  readonly words?: (value: A) => string
 }
 
 /**
@@ -103,6 +108,21 @@ const drawByDataType = <T extends PropertyTypeKind>(
   return guard(value) && isValueOf(property.definition.dataType)(value)
     ? Drawn.Shown({ element: element(entry.cell, value, property) })
     : Drawn.Mismatch({ expected: tag })
+}
+
+// The floor's words for a value of a data type, when its entry says it in words; generic, as `drawByDataType`.
+const floorWords = <T extends PropertyTypeKind>(
+  entries: DataTypeEntries,
+  tag: T
+): O.Option<(value: unknown) => O.Option<string>> => {
+  const entry: Entry<DecodedValue[T], T> = entries[tag]
+  const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
+  return O.map(
+    O.fromUndefinedOr(entry.words),
+    (say) =>
+      (value: unknown): O.Option<string> =>
+        guard(value) ? O.some(say(value)) : O.none()
+  )
 }
 
 // The floor's offers for a data type; generic, so `entries[tag]` is that type's entry.
@@ -196,6 +216,11 @@ export class Kit {
   /** Draws a present value through the floor of its data type: its guard, then its cell, or a `Mismatch`. */
   drawByDataType(tag: PropertyTypeKind, value: unknown, property: PropertyDescription): Drawn {
     return drawByDataType(this.byDataType, tag, value, property)
+  }
+
+  /** The words the floor of a data type says a value in, when it says one in words. */
+  wordsByDataType(tag: PropertyTypeKind): O.Option<(value: unknown) => O.Option<string>> {
+    return floorWords(this.byDataType, tag)
   }
 
   /** What the floor of a data type offers. */
