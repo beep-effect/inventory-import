@@ -741,6 +741,17 @@ ledger part, so a base from before the marker is still a base.
   Benjamin's ruling (renamed `noticeSentence` with catalog-web, step 12 of goals/ui-grammar). Its tests are
   `packages/tooling/tool/cli/test/Words.test.ts`.
 
+- **`laws workflow-fingerprints`** (`workflow-fingerprints:check`; [publication](publication.md)) reads every `.yml`
+  and `.yaml` file of `.github/workflows` and compares the SHA-256 of its bytes with the fingerprint the pre-push plan
+  was reviewed against (`packages/tooling/tool/cli/src/commands/Ci/PrePushWorkflows.data.ts`). It refuses a file whose
+  bytes changed, naming the fingerprint the plan holds and the one to write; a workflow file the plan does not name;
+  and a file the plan names that the folder does not hold. The publication hook refuses every push on the same
+  difference, read through the same function (`workflowDrift`), so the two cannot disagree; the law moves the refusal
+  to the pull request that edits the workflow. On 2026-12-04 #1043 changed `ci.yml` without its fingerprint and every
+  later push was refused until #1064 wrote it. There is no `--write`: writing the fingerprint is the review of the
+  workflow against `PrePushPlan.task.ts`. It reads no git and no main, so turbo replays it while the workflows and the
+  CLI's source are unchanged. Its tests are `packages/tooling/tool/cli/test/WorkflowFingerprints.test.ts`.
+
 **Where a file sits and how it is read**, laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
 [architecture](architecture.md), "Layout"):
