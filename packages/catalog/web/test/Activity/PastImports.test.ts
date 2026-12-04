@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
@@ -25,7 +26,9 @@ import { PastImports as PastImportsRead } from "@inventory/catalog-contract/Impo
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
+  confirmedImportCount,
   confirmedImportRows,
+  pastImportCount,
   pastImportRows,
   pastImportShortColumnList
 } from "@inventory/catalog-web/Activity/PastImports.atoms"
@@ -188,9 +191,15 @@ it.effect(
       })
     )
     const recent = A.take(all, 50)
+    const fullRead = yield* Deferred.make<void>()
     const registry = yield* registryOnTestClock({
       ...registryStart,
-      endpoints: { imports: { past: () => Deferred.await(answer), confirmed: () => Effect.succeed(all) } }
+      endpoints: {
+        imports: {
+          past: () => Deferred.await(answer),
+          confirmed: () => Deferred.succeed(fullRead, undefined).pipe(Effect.as(all))
+        }
+      }
     })
     expect(registry.get(props.columns)).toBe(pastImportColumns)
     expect(registry.get(pastImportShortColumnList)).toBe(pastImportColumnsShort)
@@ -198,7 +207,7 @@ it.effect(
       ReactDOMServer.renderToStaticMarkup(
         React.createElement(RegistryContext, { value: registry }, React.createElement(PastImportsShort))
       )
-    registry.mount(confirmedImportRows)
+    registry.mount(pastImportCount)
     registry.mount(pastImportRows)
     yield* settle
     expect(shortList()).toBe("")
@@ -206,6 +215,14 @@ it.effect(
     yield* Deferred.succeed(answer, PastImportsRead.make({ imports: recent, older: 2 }))
     yield* settle
     expect(registry.get(pastImportRows)).toEqual(recent)
+    expect(AsyncResult.value(registry.get(pastImportCount))).toEqual(O.some(52))
+    const readBeforeOpening = yield* Deferred.isDone(fullRead)
+    expect(readBeforeOpening).toBe(false)
+    registry.mount(confirmedImportCount)
+    yield* settle
+    const readAfterOpening = yield* Deferred.isDone(fullRead)
+    expect(readAfterOpening).toBe(true)
+    expect(AsyncResult.value(registry.get(confirmedImportCount))).toEqual(O.some(52))
     expect(registry.get(confirmedImportRows)).toEqual(all)
     const markup = shortList()
     expect(markup).toContain("Imported before")

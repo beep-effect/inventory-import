@@ -19,7 +19,7 @@ import { importDecisions } from "@inventory/catalog-web/Activity/ImportDecisions
 import { ImportDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.component"
 import { importDecisionsCaption } from "@inventory/catalog-web/Activity/ImportDecisions.data"
 import { importDecisionColumns } from "@inventory/catalog-web/Activity/ImportDecisionsTable.data"
-import { confirmedImports } from "@inventory/catalog-web/Activity/PastImports.atoms"
+import { confirmedImportCount, pastImportCount } from "@inventory/catalog-web/Activity/PastImports.atoms"
 import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
 import { pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/Activity/PastImports.data"
 import { failureOf, sayError } from "@inventory/client/SayError.rules"
@@ -55,8 +55,9 @@ export function ActivityPage() {
   const setView = (view: ActivityView) => choose(O.some(view))
   const changesRead = useAtomValue(importDecisions)
   const askChangesAgain = useAtomRefresh(importDecisions)
-  const pastRead = useAtomValue(confirmedImports)
-  const askPastAgain = useAtomRefresh(confirmedImports)
+  const count = O.exists(chosen, ActivityView.is.Imports) ? confirmedImportCount : pastImportCount
+  const pastRead = useAtomValue(count)
+  const askPastAgain = useAtomRefresh(count)
   // Each list in the same shape, for the one error and skeleton below.
   const shapeOf: {
     (refetch: () => void): <A>(read: AsyncResult.AsyncResult<A, unknown>) => Shaped<A>
@@ -108,7 +109,7 @@ export function ActivityPage() {
           aria-pressed={ActivityView.is.Imports(view)}
           onClick={() => setView("Imports")}
         >
-          Imports {O.match(past.data, { onNone: () => "", onSome: (imports) => imports.length })}
+          Imports {O.match(past.data, { onNone: () => "", onSome: (total) => total })}
         </Button>
       </Views>
       {O.match(shown.error, {

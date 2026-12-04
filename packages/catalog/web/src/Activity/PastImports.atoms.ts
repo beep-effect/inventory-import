@@ -46,3 +46,17 @@ export const pastImportRows = Atom.map(pastImportsAnswer, (answer) =>
 export const pastImportColumnList = Atom.make(pastImportColumns)
 /** The few columns that fit the first screen, as its list follows them. */
 export const pastImportShortColumnList = Atom.make(pastImportColumnsShort)
+
+/**
+ * The Imports badge before the list opens, including confirmations outside the bounded response.
+ *
+ * @category getters
+ */
+export const pastImportCount = Atom.mapResult(pastImports, (page) => page.imports.length + page.older)
+
+/**
+ * The count of rows in the open Imports list.
+ *
+ * @category getters
+ */
+export const confirmedImportCount = Atom.mapResult(confirmedImports, (rows) => rows.length)
