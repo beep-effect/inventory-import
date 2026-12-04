@@ -42,3 +42,10 @@ model's `DraftRows` writes its own tables (`importDraftTakenBack` and its facts)
 which the old save and its waited rule read. So with the endpoint gone, no match reaches the old save at all, and the
 WaitedRows cases that set one up test a path no person can take. Their other cases, a save that waited across
 another person's save, stay with the old save until layer 5.
+
+## Follow-up: `ImportStore.matchColumn`
+
+Once the endpoint is gone ([#1105](https://github.com/beep-effect/inventory-import/pull/1105)), nothing calls
+`ImportStore.matchColumn`. It is removed from the port, the memory twin and `internal/importColumns.ts` in a small pull
+request after the Drizzle goal's ImportStore part 3 merges, which already converts the column match. Removing it
+earlier would conflict with the Drizzle owner's queued pull requests (the orchestrator's order, 2026-12-04).
