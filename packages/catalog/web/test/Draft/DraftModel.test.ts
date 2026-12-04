@@ -101,6 +101,7 @@ const press = {
   flags: '{"out":true}',
   madeOn: 0,
   label: "Leave out row 2",
+  redoes: O.none(),
   notice: ""
 }
 const staged = modelWorld({ importId, table, owner: ana, members: [ana, dana] })
@@ -330,7 +331,7 @@ it.effect(
       direction: "Redo"
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     assertTrue(S.is(DecideRow.Command)(redo.command))
-    expect(redo.command).toMatchObject({ redoes: 1, flags: press.flags, sawUndone: 1, notice: noticeText })
+    expect(redo.command).toMatchObject({ redoes: O.some(1), flags: press.flags, sawUndone: 1, notice: noticeText })
     expect(redo.command).not.toMatchObject({ step: press.step })
     yield* sendQueuedReviewAct({ client, act: redo }).pipe(Effect.orDie)
     yield* world.drain
@@ -395,6 +396,7 @@ it.effect(
       rows: '[["row-2"]]',
       count: 1,
       label: "Historical group text",
+      redoes: O.none(),
       notice: ""
     }
     yield* client.DecideGroup(group).pipe(Effect.orDie)
@@ -449,7 +451,7 @@ it.effect(
     }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
     assertTrue(S.is(DecideGroup.Command)(redo.command))
     expect(redo.command).toMatchObject({
-      redoes: 2,
+      redoes: O.some(2),
       patch: newer.patch,
       rows: newer.rows,
       count: newer.count,
@@ -487,6 +489,7 @@ it.effect(
         rows: '[["row-2"]]',
         count: 1,
         label: "Leave out group",
+        redoes: O.none(),
         notice: ""
       })
       .pipe(Effect.orDie)

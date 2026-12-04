@@ -20,6 +20,9 @@ import { proposalEvidence } from "@inventory/catalog-contract/Import/ProposalEvi
 import { englishWords, rowReasons } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import type { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
+import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
+import { proposalGroupKey } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -33,7 +36,8 @@ import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { compared, readCount, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
-import type { Problem, Proposal, Review, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Proposal, Review, StoredDifference } from "@inventory/catalog-domain/Review/Review.rules"
+import { Problem } from "@inventory/catalog-domain/Review/Review.rules"
 import { ReviewedRow, problemKinds, rowPlace, shownDifferences } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { ProblemKindId } from "@inventory/catalog-domain/Review/values/ProblemKindId.value"
@@ -64,7 +68,7 @@ const regionTone: Record<Problem["tone"], ProblemTone> = {
   Decision: ProblemTone.Enum.Decision
 }
 const regionSource: Record<Proposal["by"], FixSource> = { Model: FixSource.Enum.Model, Rule: FixSource.Enum.Rule }
-const regionConfidence: Record<Proposal["confidence"], RegionConfidence> = {
+const regionConfidence: Record<Confidence, RegionConfidence> = {
   High: RegionConfidence.Enum.High,
   Medium: RegionConfidence.Enum.Medium,
   Low: RegionConfidence.Enum.Low
@@ -97,30 +101,29 @@ const c = ReviewScreen.cases
 const toFix: {
   (reason: O.Option<string>, words: WordsShape): (proposal: Proposal) => Fix
   (proposal: Proposal, reason: O.Option<string>, words: WordsShape): Fix
-} = dual(3, (proposal: Proposal, reason: O.Option<string>, words: WordsShape): Fix =>
-  Fix.make({
+} = dual(3, (proposal: Proposal, reason: O.Option<string>, words: WordsShape): Fix => {
+  const { alternatives, confidence, labels, targets } = proposalTraits(proposal.reading)
+  return Fix.make({
     reason,
     column: proposal.field,
     to: proposal.to,
     by: O.some(regionSource[proposal.by]),
-    confidence: O.some(regionConfidence[proposal.confidence]),
+    confidence: O.some(regionConfidence[confidence]),
     kind: proposal.kind,
-    group: O.some(ProblemKindId.is.Spaces(proposal.kind) ? `${proposal.field}:trim` : proposal.group),
+    group: O.some(ProblemKindId.is.Spaces(proposal.kind) ? `${proposal.field}:trim` : proposalGroupKey(proposal.group)),
     label: ProblemKindId.is.Spaces(proposal.kind) ? O.some(words.say(c.TrimValue.make({}), reviewScreen)) : O.none(),
     why: {
       basis: words.say(proposal.basis, proposalEvidence),
       // What each value means, when the values do not speak for themselves ("2024-04-06 (month first)"): the words on
       // the buttons that take them.
-      ...(A.isReadonlyArrayEmpty(proposal.labels)
-        ? {}
-        : { labels: A.map(proposal.labels, words.say(proposalEvidence)) }),
-      ...(A.isReadonlyArrayEmpty(proposal.alternatives) ? {} : { alternatives: proposal.alternatives }),
+      ...(A.isReadonlyArrayEmpty(labels) ? {} : { labels: A.map(labels, words.say(proposalEvidence)) }),
+      ...(A.isReadonlyArrayEmpty(alternatives) ? {} : { alternatives: alternatives }),
       // An answer that writes another column ("No discontinued date" on a question asked on Active): the region
       // writes it there as a typed value, which the domain's `recheckRow` and the commit read alike.
-      ...(A.isReadonlyArrayEmpty(proposal.targets) ? {} : { targets: proposal.targets })
+      ...(A.isReadonlyArrayEmpty(targets) ? {} : { targets: targets })
     }
   })
-)
+})
 
 /** The most fields a keep-or-replace button names; the row's question names every one (decision 2026-12-01). */
 const fieldsOnAButton = 3
@@ -289,7 +292,7 @@ export const readerRegionProblem = (options: ReaderProblemDisplay): RegionProble
   })
   return RegionProblem.make({
     kind: problem.kind,
-    tone: O.some(regionTone[problem.tone]),
+    tone: O.some(Problem.match(problem, { Blocker: () => regionTone.Blocker, Decision: () => regionTone.Decision })),
     reason: O.some(words.say(problem.reason, rowReasons)),
     answer,
     ask: O.orElse(
@@ -381,7 +384,10 @@ const toRegionRow: {
   // the decisions). A fix the person accepted joins them, so the region shows it in force and moves on.
   // Each carries the domain's sentence for the value it changes, so a fix held back for the person says why too.
   const applied = A.map(
-    A.filter(row.proposals, (proposal) => proposal.lossless || A.contains(accepted, proposal.field)),
+    A.filter(
+      row.proposals,
+      (proposal) => proposalTraits(proposal.reading).lossless || A.contains(accepted, proposal.field)
+    ),
     (proposal) => {
       const message = A.findFirst(row.problems, (problem) => O.contains(problem.field, proposal.field))
       return toFix(
@@ -391,7 +397,10 @@ const toRegionRow: {
       )
     }
   )
-  const open = A.findFirst(row.problems, (problem) => !O.exists(problem.proposal, (proposal) => proposal.lossless))
+  const open = A.findFirst(
+    row.problems,
+    (problem) => !O.exists(problem.proposal, (proposal) => proposalTraits(proposal.reading).lossless)
+  )
   // The region settles a row with rivals by itself once a rival's SKU was typed, and reads a kept row from its
   // rivals' decisions. The server knows more (a typed SKU can collide again, and it sees every row that shares the
   // SKU), so on a kept row and beside a typed SKU the problem is handed over without its rivals and stays open until

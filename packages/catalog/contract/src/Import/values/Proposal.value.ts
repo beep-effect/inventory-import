@@ -5,7 +5,10 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
 
 import { SuggestionByKind } from "../../Suggestion/values/SuggestionBy.value.ts"
 import { $I } from "../../internal/identity.ts"
@@ -14,38 +17,172 @@ import { SuggestionId } from "../../values/SuggestionId.id.ts"
 import { Confidence } from "./Confidence.value.ts"
 import { ProblemKindId } from "./ProblemKindId.value.ts"
 import { ProposalEvidence } from "./ProposalEvidence.value.ts"
+import { ProposalGroupKey } from "./ProposalGroup.value.ts"
+
+const proposalWireFields = {
+  field: Field.annotateKey({ description: "The field the suggestion would change" }),
+  kind: ProblemKindId.annotateKey({ description: "The kind of problem the change would settle" }),
+  to: S.String.annotateKey({ description: "The value proposed for the field" }),
+  by: SuggestionByKind.annotateKey({ description: "The rule or model that proposed the change" }),
+  suggestionId: S.OptionFromOptionalKey(SuggestionId).annotateKey({
+    description: "The stored suggestion behind this proposal, if there is one"
+  }),
+  lossless: S.Boolean.annotateKey({ description: "Whether the change alters form alone and has only one reading" }),
+  confidence: Confidence.annotateKey({ description: "How strongly the file supports the proposed change" }),
+  basis: ProposalEvidence.annotateKey({ description: "The evidence for proposing the change" }),
+  alternatives: S.Array(S.String.annotateKey({ description: "Another possible value for the field" })).pipe(
+    S.withConstructorDefault(Effect.succeed([])),
+    S.annotateKey({ description: "The other readings a person may choose" })
+  ),
+  labels: S.Array(ProposalEvidence.annotateKey({ description: "Evidence to render as a choice label" })).pipe(
+    S.withConstructorDefault(Effect.succeed([])),
+    S.annotateKey({ description: "Choice labels in order, when the values alone are unclear" })
+  ),
+  targets: S.Array(Field.annotateKey({ description: "The field one choice changes" })).pipe(
+    S.withConstructorDefault(Effect.succeed([])),
+    S.annotateKey({ description: "Choice targets in order, when the choices affect different fields" })
+  ),
+  group: ProposalGroupKey.annotateKey({ description: "Which changes a single acceptance can settle" })
+}
+
+const picks = Struct.pick(proposalWireFields, ["alternatives", "labels", "targets"])
 
 /**
- * A change to one cell that a rule proposes, with who proposes it, how sure it is and the evidence.
+ * How a proposed change should be read.
+ *
+ * **Details**
+ *
+ * A proposal can fix its form, offer one likely reading, ask, or come from a stored suggestion.
+ *
+ * @category models
+ */
+export const ProposalReading = S.TaggedUnion({
+  Form: {},
+  Likely: {},
+  Question: picks,
+  Suggested: { suggestionId: SuggestionId, confidence: Confidence },
+  Legacy: {
+    ...picks,
+    suggestionId: S.Option(SuggestionId),
+    confidence: Confidence,
+    lossless: S.Boolean
+  }
+}).pipe($I.annotate("ProposalReading", { description: "How a proposed change should be read." }))
+export type ProposalReading = typeof ProposalReading.Type
+export declare namespace ProposalReading {
+  interface EncodedPicks {
+    readonly alternatives: ReadonlyArray<string>
+    readonly labels: ReadonlyArray<ProposalEvidence.Encoded>
+    readonly targets: ReadonlyArray<Field.Encoded>
+  }
+  interface EncodedQuestion extends EncodedPicks {
+    readonly _tag: "Question"
+  }
+  interface EncodedLegacy extends EncodedPicks {
+    readonly _tag: "Legacy"
+    readonly suggestionId: O.Option<string>
+    readonly confidence: Confidence.Encoded
+    readonly lossless: boolean
+  }
+  /**
+   * The cases interpreted from the established wire fields.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Form" }
+    | { readonly _tag: "Likely" }
+    | EncodedQuestion
+    | { readonly _tag: "Suggested"; readonly suggestionId: string; readonly confidence: Confidence.Encoded }
+    | EncodedLegacy
+}
+
+const emptyPicks = { alternatives: [], labels: [], targets: [] }
+const noSuggestion = { suggestionId: O.none<SuggestionId>(), lossless: false }
+
+interface ReadingFields {
+  readonly suggestionId: O.Option<SuggestionId>
+  readonly confidence: Confidence
+  readonly lossless: boolean
+  readonly alternatives: ReadonlyArray<string>
+  readonly labels: ReadonlyArray<ProposalEvidence>
+  readonly targets: ReadonlyArray<Field>
+}
+
+/**
+ * The established flags and pick lists derived from the proposal's reading.
+ *
+ * @category getters
+ */
+export const proposalTraits: (reading: ProposalReading) => ReadingFields = ProposalReading.match({
+  Form: () => ({ ...emptyPicks, ...noSuggestion, confidence: Confidence.Enum.High, lossless: true }),
+  Likely: () => ({ ...emptyPicks, ...noSuggestion, confidence: Confidence.Enum.Medium }),
+  Question: ({ alternatives, labels, targets }) => ({
+    ...noSuggestion,
+    confidence: Confidence.Enum.Low,
+    alternatives,
+    labels,
+    targets
+  }),
+  Suggested: ({ suggestionId, confidence }) => ({
+    ...emptyPicks,
+    lossless: false,
+    suggestionId: O.some(suggestionId),
+    confidence
+  }),
+  Legacy: ({ suggestionId, confidence, lossless, alternatives, labels, targets }) => ({
+    suggestionId,
+    confidence,
+    lossless,
+    alternatives,
+    labels,
+    targets
+  })
+})
+
+const chooseReading = (fields: ReadingFields): ProposalReading => {
+  const reading = ProposalReading.cases
+  const single = fields.alternatives.length + fields.labels.length + fields.targets.length === 0
+  if (O.isSome(fields.suggestionId)) {
+    return !fields.lossless && single
+      ? reading.Suggested.make({ suggestionId: fields.suggestionId.value, confidence: fields.confidence })
+      : reading.Legacy.make(fields)
+  }
+  if (fields.lossless) {
+    return single && Confidence.is.High(fields.confidence) ? reading.Form.make({}) : reading.Legacy.make(fields)
+  }
+  if (Confidence.is.Low(fields.confidence)) return reading.Question.make(fields)
+  return single && Confidence.is.Medium(fields.confidence) ? reading.Likely.make({}) : reading.Legacy.make(fields)
+}
+
+/**
+ * The review's Proposal record.
+ *
+ * **Details**
+ *
+ * A change offered for one cell, with its source, evidence and possible readings.
  *
  * @category models
  */
 export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol }>()(
-  S.Struct({
-    field: Field.annotateKey({ description: "The field the suggestion would change" }),
-    kind: ProblemKindId.annotateKey({ description: "The kind of problem the change would settle" }),
-    to: S.String.annotateKey({ description: "The value proposed for the field" }),
-    by: SuggestionByKind.annotateKey({ description: "The rule or model that proposed the change" }),
-    suggestionId: S.OptionFromOptionalKey(SuggestionId).annotateKey({
-      description: "The stored suggestion behind this proposal, if there is one"
-    }),
-    lossless: S.Boolean.annotateKey({ description: "Whether the change alters form alone and has only one reading" }),
-    confidence: Confidence.annotateKey({ description: "How strongly the file supports the proposed change" }),
-    basis: ProposalEvidence.annotateKey({ description: "The evidence for proposing the change" }),
-    alternatives: S.Array(S.String.annotateKey({ description: "Another possible value for the field" })).pipe(
-      S.withConstructorDefault(Effect.succeed([])),
-      S.annotateKey({ description: "The other readings a person may choose" })
+  S.Struct(proposalWireFields).pipe(
+    S.decodeTo(
+      S.toType(
+        S.Struct({
+          ...Struct.pick(proposalWireFields, ["field", "kind", "to", "by", "basis", "group"]),
+          reading: ProposalReading
+        })
+      ),
+      SchemaTransformation.transform({
+        decode: ({ suggestionId, confidence, lossless, alternatives, labels, targets, ...data }) => ({
+          ...data,
+          reading: chooseReading({ suggestionId, confidence, lossless, alternatives, labels, targets })
+        }),
+        encode: ({ reading, ...data }) => ({ ...data, ...proposalTraits(reading) })
+      })
     ),
-    labels: S.Array(ProposalEvidence.annotateKey({ description: "Evidence to render as a choice label" })).pipe(
-      S.withConstructorDefault(Effect.succeed([])),
-      S.annotateKey({ description: "Choice labels in order, when the values alone are unclear" })
-    ),
-    targets: S.Array(Field.annotateKey({ description: "The field one choice changes" })).pipe(
-      S.withConstructorDefault(Effect.succeed([])),
-      S.annotateKey({ description: "Choice targets in order, when the choices affect different fields" })
-    ),
-    group: S.String.annotateKey({ description: "Which changes a single acceptance can settle" })
-  }).pipe($I.annotate("Proposal", { description: "The review's Proposal record." }))
+    $I.annotate("Proposal", { description: "The review's Proposal record." })
+  )
 ) {}
 export declare namespace Proposal {
   export interface Encoded {
