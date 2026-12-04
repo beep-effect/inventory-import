@@ -28,7 +28,7 @@ import { as, testAppAround } from "./support/app.ts"
 const down = new Error("D1_ERROR: the database is unavailable")
 
 /** Every answer of the database when it is down. */
-const refused = vi.fn(() => Promise.reject(down))
+const refused = vi.fn().mockRejectedValue(down)
 
 /** A prepared statement that binds its values and then fails, whichever way it is run. */
 const downStatement = { bind: vi.fn(), first: refused, run: refused, all: refused, raw: refused }
