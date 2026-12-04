@@ -16,10 +16,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 
+import { DocModelJson } from "@beep/doc-model/DocModel.schema"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
-import { DocModelJson } from "@beep/doc-model/DocModel.schema"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 

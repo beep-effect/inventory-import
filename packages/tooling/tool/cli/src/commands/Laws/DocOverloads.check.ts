@@ -12,9 +12,10 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
+import type { DocApi, DocDiagnostic, DocExample, DocModel, DocOverloadForm } from "@beep/doc-model/DocModel.schema"
+
 import { readScopedBlock } from "../Docs/DocBlock.rules.ts"
 import { dualCall, dualForms, importsOf } from "../Docs/DocFacets.rules.ts"
-import type { DocApi, DocDiagnostic, DocExample, DocModel, DocOverloadForm } from "@beep/doc-model/DocModel.schema"
 import type { DocPlace } from "./DocLaw.schema.ts"
 
 interface SignatureBlock {

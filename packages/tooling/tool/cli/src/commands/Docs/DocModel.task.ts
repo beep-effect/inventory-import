@@ -20,6 +20,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { DocApi, DocLink } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution, DocModel, DocModelJson } from "@beep/doc-model/DocModel.schema"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -29,8 +32,6 @@ import { WholeMillis, stopwatch } from "../../internal/time.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
-import type { DocApi, DocLink } from "@beep/doc-model/DocModel.schema"
-import { DocLinkResolution, DocModel, DocModelJson } from "@beep/doc-model/DocModel.schema"
 
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model's file, from the repository's root" }))

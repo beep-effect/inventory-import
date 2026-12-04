@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 
 import type { DocLink, DocModel, DocModule } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
+
 import type { DocPlace } from "./DocLaw.schema.ts"
 
 /** The unresolved references, malformed links and missing purposes in the model. */

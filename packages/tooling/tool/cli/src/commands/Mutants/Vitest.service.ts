@@ -52,17 +52,19 @@ const VitestAnswer = S.TaggedUnion({
 }).pipe($I.annotate("VitestAnswer", { description: "Whether Vitest timed out or completed, with its evidence" }))
 
 type VitestAnswer = typeof VitestAnswer.Type
-export type { /**
- * The tests and settings of a run in a copy
- *
- * @category models
- */
-VitestRun, /**
- * Whether Vitest timed out or completed, with its evidence
- *
- * @category models
- */
-VitestAnswer }
+export type {
+  /**
+   * The tests and settings of a run in a copy
+   *
+   * @category models
+   */
+  VitestRun /**
+   * Whether Vitest timed out or completed, with its evidence
+   *
+   * @category models
+   */,
+  VitestAnswer
+}
 
 /**
  * What vitest, started in a copy, does.

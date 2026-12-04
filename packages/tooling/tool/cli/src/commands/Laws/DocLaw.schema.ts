@@ -6,8 +6,9 @@
 
 import * as S from "effect/Schema"
 
-import { $I } from "../../internal/identity.ts"
 import { DocSource, DocTwin } from "@beep/doc-model/DocModel.schema"
+
+import { $I } from "../../internal/identity.ts"
 
 /**
  * A documentation law finding in its source file

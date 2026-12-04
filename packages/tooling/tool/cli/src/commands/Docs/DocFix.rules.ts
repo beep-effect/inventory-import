@@ -14,6 +14,8 @@ import * as Str from "effect/String"
 
 import { Node, createWrappedNode, ts } from "ts-morph"
 
+import type { DocApi, DocRange } from "@beep/doc-model/DocModel.schema"
+
 import { annotationLead, leadFindings } from "../Laws/DocAnnotationLeads.check.ts"
 import { twinHasAdditionalWords } from "../Laws/DocCategories.check.ts"
 import {
@@ -24,7 +26,6 @@ import {
   removeRefusedTags,
   rewriteCategories
 } from "./DocBlock.rules.ts"
-import type { DocApi, DocRange } from "@beep/doc-model/DocModel.schema"
 import { declarationDoc, isModuleBlock } from "./DocSource.rules.ts"
 
 interface Edit {

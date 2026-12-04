@@ -263,7 +263,11 @@ export const diffLines = (
 }
 
 /** A decision or verdict file's text: its frontmatter, then the entry's own lines, word for word. */
-export const fileText = (file: { readonly entry: DecisionEntry; readonly date: string; readonly type: string }): string => {
+export const fileText = (file: {
+  readonly entry: DecisionEntry
+  readonly date: string
+  readonly type: string
+}): string => {
   const title = pipe(file.entry.title, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))
   return `${A.join(
     A.appendAll(

@@ -8,14 +8,7 @@
 import { describe, it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import {
-  DocApi,
-  DocLinkResolution,
-  DocModel,
-  DocModule,
-  DocRange,
-  DocSections
-} from "@beep/doc-model/DocModel.schema"
+import { DocApi, DocLinkResolution, DocModel, DocModule, DocRange, DocSections } from "@beep/doc-model/DocModel.schema"
 
 describe("DocModel generates only valid values", () => {
   it("DocRange generates only valid values", () => {

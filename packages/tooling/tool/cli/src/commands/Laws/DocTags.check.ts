@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Str from "effect/String"
 
 import type { DocModel } from "@beep/doc-model/DocModel.schema"
+
 import type { DocPlace } from "./DocLaw.schema.ts"
 
 /** The refused tags in the model, one finding per occurrence. */

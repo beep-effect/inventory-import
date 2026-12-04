@@ -148,11 +148,11 @@ export const decide: {
    * ```
    */
   (
-      cmd: Command,
-      context: { readonly now: DateTime.Utc }
-    ): (
-      s: AllowanceState.State
-    ) => Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
+    cmd: Command,
+    context: { readonly now: DateTime.Utc }
+  ): (
+    s: AllowanceState.State
+  ) => Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
   /**
    * Data-first. Decide the command with its state and clock together.
    *
@@ -183,10 +183,10 @@ export const decide: {
    * ```
    */
   (
-      s: AllowanceState.State,
-      cmd: Command,
-      context: { readonly now: DateTime.Utc }
-    ): Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
+    s: AllowanceState.State,
+    cmd: Command,
+    context: { readonly now: DateTime.Utc }
+  ): Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
 } = dual(
   3,
   Effect.fn("Allowance.TakeCall")(function* (

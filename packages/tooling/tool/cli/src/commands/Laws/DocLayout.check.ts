@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 
 import type { DocModel } from "@beep/doc-model/DocModel.schema"
+
 import type { DocPlace } from "./DocLaw.schema.ts"
 
 const layoutCodes = [

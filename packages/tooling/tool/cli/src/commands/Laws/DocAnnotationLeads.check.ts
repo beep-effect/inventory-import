@@ -6,8 +6,9 @@
 
 import * as O from "effect/Option"
 
-import { docWords } from "../Docs/DocBlock.rules.ts"
 import type { DocApi } from "@beep/doc-model/DocModel.schema"
+
+import { docWords } from "../Docs/DocBlock.rules.ts"
 
 /**
  * The annotation a doc block takes its lead from.

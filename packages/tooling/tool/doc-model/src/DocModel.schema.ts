@@ -36,8 +36,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $I } from "./internal/identity.ts"
 import { KindEnding } from "./KindEnding.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The role of an export in its module, one of the thirteen values of the closed list
@@ -1214,7 +1214,10 @@ export class DocModule extends S.Opaque<DocModule, { readonly brand: unique symb
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The record's id: module:<moduleName>" })),
     moduleName: S.NonEmptyString.pipe(S.annotateKey({ description: "The module's import path" })),
-    public: S.Boolean.pipe(S.optionalKey, S.annotateKey({ description: "Whether the package publishes this module as an import path" })),
+    public: S.Boolean.pipe(
+      S.optionalKey,
+      S.annotateKey({ description: "Whether the package publishes this module as an import path" })
+    ),
     packageName: S.NonEmptyString.pipe(S.annotateKey({ description: "The package it is in" })),
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "Its file, from the repository's root" })),
     hash: S.String.pipe(

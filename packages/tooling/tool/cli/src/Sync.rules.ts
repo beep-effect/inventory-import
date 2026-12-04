@@ -129,17 +129,19 @@ class FoundBlock extends S.Opaque<FoundBlock, { readonly brand: unique symbol }>
   }).pipe($I.annotate("FoundBlock", { description: "A block span with the surrounding line layout" }))
 ) {}
 
-export type { /**
- * A quoted string and its span in the file
- *
- * @category models
- */
-Found, /**
- * A block span with the surrounding line layout
- *
- * @category models
- */
-FoundBlock }
+export type {
+  /**
+   * A quoted string and its span in the file
+   *
+   * @category models
+   */
+  Found /**
+   * A block span with the surrounding line layout
+   *
+   * @category models
+   */,
+  FoundBlock
+}
 
 /** The string span shared by text scanners and the dependency planner. */
 export const syncSpan = { string: Found }
