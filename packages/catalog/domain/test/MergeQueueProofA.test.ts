@@ -6,6 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -16,8 +17,9 @@ layer(NodeServices.layer)("merge queue proof", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const otherFixture = yield* path.fromFileUrl(new URL("./MergeQueueProofB.test.ts", import.meta.url))
-      expect(yield* fs.exists(otherFixture)).toBe(false)
+      const fixture = yield* path.fromFileUrl(new URL(import.meta.url))
+      const names = yield* fs.readDirectory(path.dirname(fixture))
+      expect(A.contains(names, "MergeQueueProofB.test.ts")).toBe(false)
     })
   )
 })
