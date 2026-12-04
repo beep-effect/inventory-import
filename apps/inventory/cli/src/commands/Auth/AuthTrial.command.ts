@@ -70,11 +70,11 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
     databaseId: input.databaseId,
     batch: [
       {
-        sql: "INSERT INTO organization(id,name,slug,createdAt) VALUES (?,?,?,CURRENT_TIMESTAMP),(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO NOTHING",
+        sql: "INSERT INTO organization(id,name,slug,createdAt) VALUES (?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING",
         params: ["org_prairie", "Prairie", "prairie", "org_northline", "Northline", "northline"]
       },
       {
-        sql: 'INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),(?,?,?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(id) DO NOTHING',
+        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING`,
         params: ["usr_dana", "Dana", mailbox, "usr_reviewer", "Trial reviewer", reviewer]
       },
       {
@@ -133,19 +133,26 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   yield* Console.log("Prepared the two synthetic identities and the Prairie directory binding.")
 }, Effect.scoped)
 
-const trial = Effect.fn("auth.trial")(function* (
-  seed: boolean
-): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
-  const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
-  const zone = yield* Config.NonEmptyString("AUTH_INTEGRATION_ZONE")
-  const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
-  const projectId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PROJECT_ID")
-  const branchId = yield* Config.NonEmptyString("AUTH_INTEGRATION_BRANCH_ID")
-  const parentId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
-  const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
-  const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
-  const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
-  const hostname = `auth-integration.${zone}`
+/** Follow the public hostname to its actual private binding before trusting either database ID. */
+const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
+  accountId,
+  hostname,
+  zone,
+  databaseId,
+  hyperdriveId,
+  mailbox
+}: {
+  readonly accountId: string
+  readonly hostname: string
+  readonly zone: string
+  readonly databaseId: string
+  readonly hyperdriveId: string
+  readonly mailbox: Redacted.Redacted<string>
+}): Effect.fn.Return<
+  { readonly site: string; readonly model: string },
+  CommandFailed,
+  CfCredentials | HttpClient.HttpClient
+> {
   const domains = yield* Workers.listDomains({ accountId, hostname }).pipe(
     read("Cloudflare could not confirm the integration hostname.")
   )
@@ -159,9 +166,11 @@ const trial = Effect.fn("auth.trial")(function* (
       read("Cloudflare could not read the Worker bindings.")
     )
   const siteBindings = (yield* settings(site.value.service)).bindings ?? []
-  const model = A.findFirst(siteBindings, (binding) => binding.type === "service" && binding.name === "MODEL")
-  if (O.isNone(model) || model.value.type !== "service")
-    return yield* failed("The site has no private model service binding.")
+  const model = A.findFirst(
+    A.filter(siteBindings, (binding) => binding.type === "service"),
+    (binding) => binding.name === "MODEL"
+  )
+  if (O.isNone(model)) return yield* failed("The site has no private model service binding.")
   const modelBindings = (yield* settings(model.value.service)).bindings ?? []
   for (const bindings of [siteBindings, modelBindings]) {
     if (
@@ -184,6 +193,29 @@ const trial = Effect.fn("auth.trial")(function* (
   ) {
     return yield* failed("The observed send binding or the private model bindings differ from the dedicated stage.")
   }
+  return { site: site.value.service, model: model.value.service }
+})
+
+/** Compare the branch returned by Neon with the origin Hyperdrive actually uses. */
+const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
+  accountId,
+  projectId,
+  branchId,
+  parentId,
+  orgId,
+  hyperdriveId
+}: {
+  readonly accountId: string
+  readonly projectId: string
+  readonly branchId: string
+  readonly parentId: string
+  readonly orgId: string
+  readonly hyperdriveId: string
+}): Effect.fn.Return<
+  Redacted.Redacted<string>,
+  CommandFailed,
+  CfCredentials | NeonCredentials | HttpClient.HttpClient
+> {
   const project = yield* Neon.getProject({ project_id: projectId }).pipe(read("Neon could not read the trial project."))
   const branch = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: branchId }).pipe(
     read("Neon could not read the trial branch.")
@@ -212,10 +244,28 @@ const trial = Effect.fn("auth.trial")(function* (
   if (!hd.caching.disabled || !("host" in hd.origin) || new URL(connection.uri).hostname !== hd.origin.host) {
     return yield* failed("Hyperdrive must point at the trial branch with caching disabled.")
   }
+  return Redacted.make(connection.uri)
+})
+
+const trial = Effect.fn("auth.trial")(function* (
+  seed: boolean
+): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
+  const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
+  const zone = yield* Config.NonEmptyString("AUTH_INTEGRATION_ZONE")
+  const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
+  const projectId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PROJECT_ID")
+  const branchId = yield* Config.NonEmptyString("AUTH_INTEGRATION_BRANCH_ID")
+  const parentId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
+  const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
+  const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
+  const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
+  const hostname = `auth-integration.${zone}`
+  const workers = yield* checkWorkers({ accountId, hostname, zone, databaseId, hyperdriveId, mailbox })
+  const connection = yield* checkBranch({ accountId, projectId, branchId, parentId, orgId, hyperdriveId })
   yield* Console.log(
-    `Verified ${hostname}, Workers ${site.value.service} and ${model.value.service}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}.`
+    `Verified ${hostname}, Workers ${workers.site} and ${workers.model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}.`
   )
-  if (seed) yield* prepare({ accountId, databaseId, connection: Redacted.make(connection.uri), mailbox })
+  if (seed) yield* prepare({ accountId, databaseId, connection, mailbox })
 })
 
 /**
