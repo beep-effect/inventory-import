@@ -381,3 +381,14 @@ UTC. The [merge group](https://github.com/beep-effect/inventory-import/actions/r
 [rule suite 5581027786](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581027786)
 passed at `12dfb0190348eecfd50e7c2db6dbb7c276c01978`, the first-parent successor of #1099. Its first
 [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47423106735) was still in progress.
+
+GitHub removed [#1102](https://github.com/beep-effect/inventory-import/pull/1102) and
+[#1101](https://github.com/beep-effect/inventory-import/pull/1101) at 20:54:58 UTC for reason `merged`.
+Their first-parent order after #1097 is `4eec2c9675086abc03f7bb2f03377b596a6c4161`, then
+`c6a6f4e430abddf06c8233204ae0f63ff9fb862f`. Both
+[merge groups](https://github.com/beep-effect/inventory-import/actions/runs/47421828290) passed
+([#1101 group](https://github.com/beep-effect/inventory-import/actions/runs/47422341264)), as did rule suites
+[5581081753](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581081753) and
+[5581141175](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5581141175).
+The [main push run](https://github.com/beep-effect/inventory-import/actions/runs/47423392686) on the second commit
+was pending at readback.
