@@ -226,15 +226,7 @@ describe("an edit of one item", () => {
       expect(
         [plain, discontinuedOk, blankName, noSuchDay, noSuchLeapDay, badDiscontinued, oldPair],
         "If an accepted case now names a new ItemEdit field, include that field in the wire edit fixture with its encoded value, such as null for an empty nullable field."
-      ).toEqual([
-        "accepted",
-        "accepted",
-        "name",
-        "firstReceivedOn",
-        "firstReceivedOn",
-        "stocking",
-        "stocking"
-      ])
+      ).toEqual(["accepted", "accepted", "name", "firstReceivedOn", "firstReceivedOn", "stocking", "stocking"])
     })
   )
   it("the two values an item is stored with read as one: a date wins over the flag, so no item is both", () => {
