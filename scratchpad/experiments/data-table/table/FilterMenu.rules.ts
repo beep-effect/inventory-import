@@ -62,9 +62,18 @@ export const menuRows: {
         : [next, row]
     )[1]
   }
+  // A row still being written keeps its key (one cleared from the query keeps the key it had there), so the rows made
+  // again take keys none of them holds: two rows of one key would be replaced and removed together.
+  const pending = A.filter(held, FilterMenuRow.guards.Pending)
+  const taken = A.map(pending, (row) => row.key)
+  const freeKeys = A.mapAccum(conditions, 0, (next): readonly [number, string] => {
+    const free = A.findFirst(A.range(next, next + taken.length), (at) => !A.contains(taken, `applied-${at}`))
+    const at = O.getOrElse(free, () => next + taken.length)
+    return [at + 1, `applied-${at}`]
+  })[1]
   return A.appendAll(
-    A.map(conditions, (filter, index) => FilterMenuRow.cases.Applied.make({ key: `applied-${index}`, filter })),
-    A.filter(held, FilterMenuRow.guards.Pending)
+    A.map(A.zip(conditions, freeKeys), ([filter, key]) => FilterMenuRow.cases.Applied.make({ key, filter })),
+    pending
   )
 })
 

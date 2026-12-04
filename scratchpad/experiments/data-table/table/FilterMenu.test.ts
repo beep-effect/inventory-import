@@ -130,6 +130,15 @@ describe("the rows over the query", () => {
     ])
   })
 
+  // A row started from the query keeps its key when its value is cleared; a row made again must not take that key.
+  it("gives each row it starts again a key no row still being written holds", () => {
+    const applied = menuRows([], queryOfRows(TableQuery.empty, [steel], "And"))
+    const cleared = A.map(applied, (each) => rowFrom(column("name"), each.key, draft("name", "Contains", [])))
+    const query = setFacet(queryOfRows(TableQuery.empty, cleared, "And"), name("uom"), FacetChoice.make({ values: ["EA"], blank: false }))
+    const keys = A.map(menuRows(cleared, query), (each) => each.key)
+    expect([keys.length, A.dedupe(keys).length, A.contains(keys, "applied-0")]).toEqual([2, 2, true])
+  })
+
   it("says nothing it cannot write: a quick filter's value and Not set together", () => {
     const query = setFacet(TableQuery.empty, name("category"), FacetChoice.make({ values: ["Supplies"], blank: true }))
     const shown = menuRows([], query)
