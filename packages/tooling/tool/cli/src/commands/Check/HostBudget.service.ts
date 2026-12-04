@@ -34,11 +34,8 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
+import { $I } from "../../internal/identity.ts"
 import { HostBudgetFile, HostReadings, WidthText, WorkerCountText } from "./HostBudget.schema.ts"
-
-const $I = $RepoCliId.create("commands/Check/HostBudget.service")
 
 /**
  * What the check runner asks of the host.
@@ -63,7 +60,7 @@ const runLifetimeMillis = 2 * 60 * 60 * 1000
  *
  * @category services
  */
-export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($I`HostBudget`) {
+export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($I.id("HostBudget")) {
   /**
    * The real host: the process's environment, the budget file under `$HOME`, and `node:os` for the CPUs (a CPU quota
    * and a cpuset are honoured) and the memory.

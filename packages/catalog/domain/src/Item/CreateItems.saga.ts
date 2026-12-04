@@ -28,6 +28,7 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
+import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
@@ -81,7 +82,9 @@ export class CreateItems extends Domain.Saga(
     },
     result
   },
-  { description: "Write the accepted confirm's items and mark the import's item writes complete" }
+  $I.named("CreateItems", {
+    description: "Write the accepted confirm's items and mark the import's item writes complete"
+  })
 ) {}
 
 /**

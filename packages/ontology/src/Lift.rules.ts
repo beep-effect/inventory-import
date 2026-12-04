@@ -40,7 +40,7 @@ import { Iri, LiteralNode, Triple, link } from "./Graph.schema.ts"
 import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
-import { $OntologyId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import {
   Property,
   classOf,
@@ -54,21 +54,19 @@ import {
 
 const isIri = S.is(Iri)
 
-const $I = $OntologyId.create("Lift")
-
 /**
  * The lift cannot follow a record's marks. `field` is the field it stopped at, or none when the record itself is the
  * trouble; `reason` says what the mark or the value lacks.
  *
  * @category errors
  */
-export class LiftRefused extends S.TaggedError<LiftRefused, { readonly brand: unique symbol }>($I`LiftRefused`)(
+export class LiftRefused extends S.TaggedError<LiftRefused, { readonly brand: unique symbol }>($I.id("LiftRefused"))(
   "LiftRefused",
   {
     field: S.Option(S.String).pipe(S.annotateKey({ description: "The field the lift stopped at, if one" })),
     reason: S.String.pipe(S.annotateKey({ description: "What the mark or the value lacks, in one sentence" }))
   },
-  $I.annoteError<LiftRefused>("LiftRefused", { description: "A record whose marks the lift cannot follow." })
+  { description: "A record whose marks the lift cannot follow." }
 ) {}
 /** `LiftRefused` on the wire. */
 export declare namespace LiftRefused {
@@ -93,7 +91,7 @@ export class LiftContext extends S.Opaque<LiftContext, { readonly brand: unique 
     ...projectFields,
     tenant: S.String.pipe(S.annotateKey({ description: "The class whose instances are tenants" })),
     organization: S.Option(S.String).pipe(S.annotateKey({ description: "The organization supplied beside the rows" }))
-  }).pipe($I.annoteSchema("LiftContext", { description: "Vocabulary and tenancy context for lifting a record" }))
+  }).pipe($I.annotate("LiftContext", { description: "Vocabulary and tenancy context for lifting a record" }))
 ) {}
 /** `LiftContext` on the wire. */
 export declare namespace LiftContext {
@@ -126,7 +124,7 @@ const typeIri: Iri = `${RdfVocab.rdf.iri}type`
 
 /** A value that may be one segment of an IRI's path: what the kernel's ids admit, so nothing needs escaping. */
 const RecordSegment = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
-  $I.annoteSchema("RecordSegment", { description: "A record IRI path segment that needs no escaping" })
+  $I.annotate("RecordSegment", { description: "A record IRI path segment that needs no escaping" })
 )
 const isSegment = S.is(RecordSegment)
 

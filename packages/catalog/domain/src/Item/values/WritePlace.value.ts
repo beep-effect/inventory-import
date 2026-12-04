@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Where an event is in its item's stream: what makes each write happen once
  *
@@ -23,7 +25,11 @@ export class WritePlace extends S.Opaque<WritePlace, { readonly brand: unique sy
     seq: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The event's number in that stream, from 1" })
     )
-  }).annotate({ description: "Where an event is in its item's stream: what makes each write happen once" })
+  }).pipe(
+    $I.annotate("WritePlace", {
+      description: "Where an event is in its item's stream: what makes each write happen once"
+    })
+  )
 ) {}
 export declare namespace WritePlace {
   /**
@@ -59,7 +65,7 @@ export const WriteMark = S.TemplateLiteralParser([
     decode: SchemaGetter.transform(([stream, , seq]) => ({ stream, seq })),
     encode: SchemaGetter.transform(({ stream, seq }: WritePlace.Encoded) => Tuple.make(stream, ":", seq))
   }),
-  S.annotate({ identifier: "WriteMark", description: "The mark a write leaves: its event's stream and number" })
+  $I.annotate("WriteMark", { description: "The mark a write leaves: its event's stream and number" })
 )
 export type WriteMark = typeof WriteMark.Type
 export declare namespace WriteMark {

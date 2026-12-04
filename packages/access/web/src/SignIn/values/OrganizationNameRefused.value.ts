@@ -7,18 +7,15 @@
 
 import * as S from "effect/Schema"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("SignIn")
+import { $I } from "../../internal/identity.ts"
 
 /** The first organization's name was refused before anything was sent; `message` is the box's sentence. */
-export class OrganizationNameRefused extends S.TaggedError<
-  OrganizationNameRefused,
-  { readonly brand: unique symbol }
->()(
+export class OrganizationNameRefused extends S.TaggedError<OrganizationNameRefused, { readonly brand: unique symbol }>(
+  $I.id("OrganizationNameRefused")
+)(
   "OrganizationNameRefused",
   { message: S.String.pipe(S.annotateKey({ description: "What the organization box says" })) },
-  $I.annote("OrganizationNameRefused", { description: "The first organization's name was empty or spaces only." })
+  { description: "The first organization's name was empty or spaces only." }
 ) {}
 
 /** `OrganizationNameRefused` encoded. */

@@ -12,9 +12,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
-import { $CsvId } from "./internal/identity.ts"
-
-const $I = $CsvId.create("CsvTable")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The most cells one record may have; it bounds generation and sits above every configurable limit.
@@ -29,7 +27,7 @@ export const MAX_FIELDS = 1_000_000
  * @category schemas
  */
 export const CsvCell = S.String.check(S.isMaxLength(MAX_TEXT_UNITS)).pipe(
-  $I.annoteSchema("CsvCell", { description: "One cell's text, as written, never coerced" })
+  $I.annotate("CsvCell", { description: "One cell's text, as written, never coerced" })
 )
 
 /**
@@ -79,7 +77,7 @@ export const needsQuotes: {
  */
 export const CsvRecord = S.NonEmptyArray(CsvCell.annotateKey({ description: "One cell" }))
   .check(S.isMaxLength(MAX_FIELDS))
-  .pipe($I.annoteSchema("CsvRecord", { description: "One record's cells; a blank line is one empty cell" }))
+  .pipe($I.annotate("CsvRecord", { description: "One record's cells; a blank line is one empty cell" }))
 
 /**
  * Runtime type of {@link CsvRecord}.
@@ -107,7 +105,7 @@ export const isBlankRecord = (record: CsvRecord): boolean => record.length === 1
  * @category schemas
  */
 export const CsvHeaderRow = S.Record(S.String, S.String).pipe(
-  $I.annoteSchema("CsvHeaderRow", { description: "One row keyed by the first record's headings" })
+  $I.annotate("CsvHeaderRow", { description: "One row keyed by the first record's headings" })
 )
 
 /**
@@ -142,7 +140,7 @@ export class CsvTable extends S.Opaque<CsvTable, { readonly brand: unique symbol
     records: S.Array(CsvRecord.annotateKey({ description: "One record" })).pipe(
       S.annotateKey({ description: "The records in file order" })
     )
-  }).pipe($I.annoteSchema("CsvTable", { description: "The canonical decoded side of every CSV codec" }))
+  }).pipe($I.annotate("CsvTable", { description: "The canonical decoded side of every CSV codec" }))
 ) {
   /** Cells in the first record, when there is one. */
   static readonly width = (table: CsvTable): O.Option<number> => O.map(A.head(table.records), (record) => record.length)

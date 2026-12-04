@@ -23,6 +23,7 @@ import type * as Tracer from "effect/Tracer"
 
 import type { LogAttributes, SpanAttributes, SpanValue } from "./Keys.vocab.ts"
 import { LogKey, Outcome, SpanKind } from "./Keys.vocab.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * Writes `attributes` on the current span before `self` runs, so they are there however it ends. The record is
@@ -158,7 +159,9 @@ export const after =
 
 /** A failure with a name: what `error.type` is read from. */
 class NamedFailure extends S.Opaque<NamedFailure, { readonly brand: unique symbol }>()(
-  S.Struct({ name: S.NonEmptyString })
+  S.Struct({ name: S.NonEmptyString }).pipe(
+    $I.annotate("NamedFailure", { description: "A failure whose name supplies the span error type" })
+  )
 ) {}
 
 /** A named failure read as the last part of its name: the class identifier's own word. */

@@ -38,11 +38,10 @@ import * as Str from "effect/String"
 
 import { Project, ts } from "ts-morph"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { listPresentFiles } from "../Laws/internal/listed.ts"
 import { kindOfFile } from "./DocFacets.rules.ts"
@@ -51,8 +50,6 @@ import type { DocApi, DocDiagnostic, DocLink, DocSeeTag } from "./DocModel.schem
 import { DocLinkResolution, DocModel } from "./DocModel.schema.ts"
 import type { ModuleParts, SourceContext } from "./DocSource.rules.ts"
 import { moduleOf, readSource } from "./DocSource.rules.ts"
-
-const $I = $RepoCliId.create("commands/Docs/DocExtract.service")
 
 /**
  * One package the extractor reads: its folder from the root, its name, its `exports` and its own source files.
@@ -67,7 +64,7 @@ export class DocPackage extends S.Opaque<DocPackage, { readonly brand: unique sy
     files: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "Its own source files under src/, from the root, in order" })
     )
-  }).pipe($I.annoteSchema("DocPackage", { description: "One package the documentation extractor reads" }))
+  }).pipe($I.annotate("DocPackage", { description: "One package the documentation extractor reads" }))
 ) {}
 
 /**
@@ -115,7 +112,7 @@ export interface DocExtractorShape {
  *
  * @category services
  */
-export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I`DocExtractor`) {}
+export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I.id("DocExtractor")) {}
 
 /** The model's version of the inputs' hash: raised with the model's version. */
 const hashVersion = "docs-model/5"

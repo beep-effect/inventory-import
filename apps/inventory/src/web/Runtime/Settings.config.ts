@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import { OptionalUrl } from "../../api/Settings.schema.ts"
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The browser's settings: public `VITE_*` flags only, read here and nowhere else. Vite compiles every `VITE_*` value
@@ -59,7 +60,7 @@ export interface BrowserSettingsShape {
 
 /** Public flags shared by the browser layers in one layer build. */
 export class BrowserSettings extends Context.Service<BrowserSettings, BrowserSettingsShape>()(
-  "@inventory/app/web/Runtime/Settings.config/BrowserSettings"
+  $I.id("BrowserSettings")
 ) {}
 
 /** Reads and reports public flags once for the layers built together by the browser runtime. */

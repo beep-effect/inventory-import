@@ -6,16 +6,14 @@
 
 import * as S from "effect/Schema"
 
-import { $FormId } from "../internal/identity.ts"
-
-const $I = $FormId.create("Form")
+import { $I } from "../internal/identity.ts"
 
 /** A refusal put on a box by its path: the shape a definition's mapped failure is read into. */
 export class NormalizedFieldProblem extends S.Opaque<NormalizedFieldProblem, { readonly brand: unique symbol }>()(
   S.Struct({
-    path: S.String.pipe($I.annoteKey("NormalizedFieldProblem.path", { description: "The box's path" })),
-    message: S.String.pipe($I.annoteKey("NormalizedFieldProblem.message", { description: "What to change in the box" }))
-  }).pipe($I.annoteSchema("NormalizedFieldProblem", { description: "A refusal put on a box by its path" }))
+    path: S.String.pipe(S.annotateKey({ description: "The box's path" })),
+    message: S.String.pipe(S.annotateKey({ description: "What to change in the box" }))
+  }).pipe($I.annotate("NormalizedFieldProblem", { description: "A refusal put on a box by its path" }))
 ) {}
 
 /** `NormalizedFieldProblem` as it is encoded. */

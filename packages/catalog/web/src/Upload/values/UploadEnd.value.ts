@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { UploadFailureStep } from "./UploadFailureStep.value.ts"
 
 /**
@@ -23,10 +24,11 @@ export const UploadEnd = S.TaggedUnion({
   Refused: {},
   Failed: { step: UploadFailureStep },
   Outdated: {}
-}).annotate({
-  identifier: "UploadEnd",
-  description: "The outcome reported to the caller when an upload ends"
-})
+}).pipe(
+  $I.annotate("UploadEnd", {
+    description: "The outcome reported to the caller when an upload ends"
+  })
+)
 export type UploadEnd = typeof UploadEnd.Type
 export declare namespace UploadEnd {
   /**

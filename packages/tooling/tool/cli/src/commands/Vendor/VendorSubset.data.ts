@@ -1,39 +1,37 @@
 /**
- * What is vendored from beep-effect's kit, as data: the four packages, the modules the format packages import (the
+ * What is vendored from beep-effect's kit, as data: the three packages, the modules the format packages import (the
  * subset is their import closure, computed, never hand-listed), the tests copied with each package, the import
  * rewrites applied to those tests, and the deliberate patches to source files.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
-const $I = $RepoCliId.create("commands/Vendor/VendorSubset.data")
+import { $I } from "../../internal/identity.ts"
+import identityEdits from "./identity-edits.json" with { type: "json" }
 
 /** One kit package: its name, and its folder, the same upstream and here. */
 class KitPackage extends S.Opaque<KitPackage, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The workspace package name" })),
     dir: S.String.pipe(S.annotateKey({ description: "The package folder in both repositories" }))
-  }).pipe($I.annoteSchema("KitPackage", { description: "A package in the vendored kit" }))
+  }).pipe($I.annotate("KitPackage", { description: "A package in the vendored kit" }))
 ) {}
 
 export type { KitPackage }
 
-/** The four packages, where they live upstream and here (the same path). */
+/** The three packages, where they live upstream and here (the same path). */
 export const packages: ReadonlyArray<KitPackage> = [
   KitPackage.make({ name: "@beep/types", dir: "packages/foundation/primitive/types" }),
-  KitPackage.make({ name: "@beep/identity", dir: "packages/foundation/modeling/identity" }),
   KitPackage.make({ name: "@beep/schema", dir: "packages/foundation/modeling/schema" }),
   KitPackage.make({ name: "@beep/utils", dir: "packages/foundation/modeling/utils" })
 ]
 
 /** What the format packages import. Everything these reach is vendored, nothing else. */
 export const entries: ReadonlyArray<string> = [
-  "@beep/identity/packages",
   "@beep/schema/Email",
   "@beep/schema/LiteralKit",
   "@beep/schema/LocalDate",
@@ -46,17 +44,6 @@ export const entries: ReadonlyArray<string> = [
 /** Upstream tests copied with their package, per package, by file name under `test/`. */
 export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
   "@beep/types": ["TString.test.ts"],
-  "@beep/identity": [
-    "AnnoteError.test.ts",
-    "Fibered.test.ts",
-    "Identity.test.ts",
-    "IriBinding.test.ts",
-    "OntologyEntrypoints.test.ts",
-    "PnLocal.test.ts",
-    "SchemaStatics.test.ts",
-    "TemplateGuards.test.ts",
-    "shape-stable.test.ts"
-  ],
   "@beep/schema": [
     "Email.test.ts",
     "LiteralKit.test.ts",
@@ -105,10 +92,6 @@ export const testRewrites: ReadonlyArray<{ readonly specifier: string; readonly 
   { specifier: "@beep/fc-runs/FastCheckRuns", to: RewriteTarget.File({ file: "test/support/fcRuns.ts" }) },
   { specifier: "@beep/fc-runs", to: RewriteTarget.File({ file: "test/support/fcRuns.ts" }) },
   {
-    specifier: "@beep/identity/internal/schemaStatics",
-    to: RewriteTarget.File({ file: "src/internal/schemaStatics.ts" })
-  },
-  {
     specifier: "@beep/schema/SchemaUtils/internal/staticDescriptors",
     to: RewriteTarget.File({ file: "src/SchemaUtils/internal/staticDescriptors.ts" })
   }
@@ -124,7 +107,7 @@ const keyword = "try"
  * Deliberate, minimal patches to vendored source and test files (a test's after its import rewrites), each with the
  * reason it exists and what would make it unnecessary upstream. A patch replaces exact text; a refresh fails when the text is gone, so a patch that upstream
  * has made unnecessary is noticed and removed. The import closure (which files are vendored) is computed from the
- * unpatched upstream files, so a patch never changes the vendored subset.
+ * upstream files, omitting relative imports replaced by package-local modules. Additional imports are checked before copying.
  */
 export const sourcePatches: ReadonlyArray<{
   readonly pkg: string
@@ -133,6 +116,9 @@ export const sourcePatches: ReadonlyArray<{
   readonly to: string
   readonly reason: string
 }> = [
+  ...A.flatMap(identityEdits, ({ pkg, file, reason, edits }) =>
+    A.map(edits, ({ from, to }) => ({ pkg, file, reason, from, to }))
+  ),
   {
     pkg: "@beep/schema",
     file: "src/internal/email.ts",
@@ -300,8 +286,12 @@ ${statement} * as GlobalValue from "./GlobalValue.ts";`,
   }
 ]
 
-/** Packages outside the kit the closure may reach. */
-export const allowedOutside: ReadonlyArray<string> = ["type-fest"]
+/** Exact specifiers supplied outside the upstream kit copy. */
+export const allowedOutside: Readonly<Record<string, "External" | "Workspace">> = {
+  "type-fest": "External",
+  "@beep/identity/Identity": "Workspace",
+  "@beep/utils/Defect": "Workspace"
+}
 
 /** Stands in for beep-effect's run-count helper in the vendored tests. */
 export const fcRuns = `/**

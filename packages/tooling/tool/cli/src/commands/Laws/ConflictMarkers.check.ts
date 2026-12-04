@@ -19,16 +19,13 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import { GrepHit, readGrepHits } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
-
-const $I = $RepoCliId.create("commands/Laws/ConflictMarkers.check")
+import { $I } from "../../internal/identity.ts"
 
 /** The four lines git writes in a conflicted file, as a pattern written so this file holds none of them. */
 export const conflictMarker = "^(<{7} |[|]{7} |={7}$|>{7} )"
@@ -83,7 +80,7 @@ export const ConflictMarkersFinding = S.TaggedUnion({
   Refused: {},
   At: { place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })) }
 }).pipe(
-  $I.annoteSchema("ConflictMarkersFinding", {
+  $I.annotate("ConflictMarkersFinding", {
     description: "No line of a merge conflict in any file git would commit, or a refusal and each place one is"
   })
 )

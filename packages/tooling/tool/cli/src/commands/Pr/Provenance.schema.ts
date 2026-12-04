@@ -18,10 +18,9 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("commands/Pr/Provenance.schema")
+import { $I } from "../../internal/identity.ts"
 
 /** The most characters a title has on a pull request, the ellipsis of a cut one counted. */
 export const TITLE_LIMIT = 80
@@ -66,7 +65,7 @@ export const TitleText = S.String.check(
   S.isPattern(
     /^[^\p{Cc}\s\u2028\u2029\u202A-\u202E\u2066-\u2069]+(?: [^\p{Cc}\s\u2028\u2029\u202A-\u202E\u2066-\u2069]+)*$/u
   )
-).pipe($I.annoteSchema("TitleText", { description: "A session's title as a pull request may show it" }))
+).pipe($I.annotate("TitleText", { description: "A session's title as a pull request may show it" }))
 
 /**
  * The decoded value of `TitleText`.
@@ -91,7 +90,7 @@ export declare namespace TitleText {
  */
 export const Title = S.String.pipe(
   S.decodeTo(TitleText, SchemaTransformation.transform({ decode: sanitised, encode: (title: string) => title })),
-  $I.annoteSchema("Title", { description: "A session's title, made one printable line of at most 80 characters" })
+  $I.annotate("Title", { description: "A session's title, made one printable line of at most 80 characters" })
 )
 
 /**
@@ -116,7 +115,7 @@ export declare namespace Title {
  * @category schemas
  */
 export const SessionKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)).pipe(
-  $I.annoteSchema("SessionKey", { description: "A T3 thread's or a harness session's id" })
+  $I.annotate("SessionKey", { description: "A T3 thread's or a harness session's id" })
 )
 
 /**
@@ -166,7 +165,7 @@ const named = S.makeFilter((text: string) => !Str.Equivalence(text, UNKNOWN), {
  * @category schemas
  */
 export const Slug = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._:()[\]/-]{0,63}$/)).pipe(
-  $I.annoteSchema("Slug", { description: "A model's or an entrypoint's name, as a harness reports it" })
+  $I.annotate("Slug", { description: "A model's or an entrypoint's name, as a harness reports it" })
 )
 
 /**
@@ -191,7 +190,7 @@ export declare namespace Slug {
  * @category schemas
  */
 export const NamedSlug = Slug.check(named).pipe(
-  $I.annoteSchema("NamedSlug", { description: "A model's or an entrypoint's name other than unknown" })
+  $I.annotate("NamedSlug", { description: "A model's or an entrypoint's name other than unknown" })
 )
 
 /**
@@ -217,7 +216,7 @@ export declare namespace NamedSlug {
  */
 export const KnownSlug = S.String.pipe(
   S.decodeTo(S.Option(NamedSlug), unknownAsNone),
-  $I.annoteSchema("KnownSlug", { description: "A model's or an entrypoint's name, or unknown read as none" })
+  $I.annotate("KnownSlug", { description: "A model's or an entrypoint's name, or unknown read as none" })
 )
 
 /**
@@ -244,7 +243,7 @@ export declare namespace KnownSlug {
 export const Place = S.String.check(
   S.isBetweenCodePoints(1, 200),
   S.isPattern(/^[^\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]*$/u)
-).pipe($I.annoteSchema("Place", { description: "A branch or a workspace name, one printable line" }))
+).pipe($I.annotate("Place", { description: "A branch or a workspace name, one printable line" }))
 
 /**
  * The decoded value of `Place`.
@@ -268,7 +267,7 @@ export declare namespace Place {
  * @category schemas
  */
 export const NamedPlace = Place.check(named).pipe(
-  $I.annoteSchema("NamedPlace", { description: "A branch or a workspace name other than unknown" })
+  $I.annotate("NamedPlace", { description: "A branch or a workspace name other than unknown" })
 )
 
 /**
@@ -294,7 +293,7 @@ export declare namespace NamedPlace {
  */
 export const KnownPlace = S.String.pipe(
   S.decodeTo(S.Option(NamedPlace), unknownAsNone),
-  $I.annoteSchema("KnownPlace", { description: "A branch or a workspace name, or unknown read as none" })
+  $I.annotate("KnownPlace", { description: "A branch or a workspace name, or unknown read as none" })
 )
 
 /**
@@ -319,7 +318,7 @@ export declare namespace KnownPlace {
  * @category schemas
  */
 export const PrNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: 1_000_000_000 })).pipe(
-  $I.annoteSchema("PrNumber", { description: "A pull request's number" })
+  $I.annotate("PrNumber", { description: "A pull request's number" })
 )
 
 /**
@@ -344,7 +343,7 @@ export declare namespace PrNumber {
  * @category schemas
  */
 export const Harness = LiteralKit(["ClaudeCode", "Codex", "Unknown"]).pipe(
-  $I.annoteSchema("Harness", { description: "The tool that ran a session" })
+  $I.annotate("Harness", { description: "The tool that ran a session" })
 )
 
 /**
@@ -419,7 +418,7 @@ export const harnessOwnName: (harness: Harness) => string = Harness.match({
  * @category schemas
  */
 export const Role = LiteralKit(["Opened", "Pushed"]).pipe(
-  $I.annoteSchema("Role", { description: "Whether a session opened the pull request or pushed to it after" })
+  $I.annotate("SessionRole", { description: "Whether a session opened the pull request or pushed to it after" })
 )
 
 /**
@@ -473,7 +472,7 @@ const RoleRead = S.Union([
  */
 // literal-case: the names of the goals and explorations folders
 export const PacketRoot = LiteralKit(["goals", "explorations"]).pipe(
-  $I.annoteSchema("PacketRoot", { description: "goals or explorations" })
+  $I.annotate("PacketRoot", { description: "goals or explorations" })
 )
 
 /**
@@ -503,7 +502,7 @@ export class Packet extends S.Opaque<Packet, { readonly brand: unique symbol }>(
     slug: S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)).pipe(
       S.annotateKey({ description: "The packet's folder under its root" })
     )
-  }).pipe($I.annoteSchema("Packet", { description: "A goal or an exploration the branch's diff touches" }))
+  }).pipe($I.annotate("Packet", { description: "A goal or an exploration the branch's diff touches" }))
 ) {}
 
 /**
@@ -523,7 +522,7 @@ class PathHead extends S.Opaque<PathHead, { readonly brand: unique symbol }>()(
   S.Struct({
     root: S.String.pipe(S.annotateKey({ description: "The path's first folder" })),
     slug: S.String.pipe(S.annotateKey({ description: "The folder under it" }))
-  }).pipe($I.annoteSchema("PathHead", { description: "The first two folders of a path inside a folder" }))
+  }).pipe($I.annotate("PathHead", { description: "The first two folders of a path inside a folder" }))
 ) {}
 
 /** The encoded value of `PathHead`, written out. */
@@ -555,7 +554,7 @@ export const PacketFromPath = S.String.check(
     decode: SchemaGetter.passthrough({ strict: false }),
     encode: SchemaGetter.passthrough({ strict: false })
   }),
-  $I.annoteSchema("PacketFromPath", { description: "A changed path, read for the goal or exploration it is in" })
+  $I.annotate("PacketFromPath", { description: "A changed path, read for the goal or exploration it is in" })
 )
 
 /** The decoded value of `PacketFromPath`. */
@@ -592,7 +591,7 @@ const sessionFacts = {
  */
 export class SessionFacts extends S.Opaque<SessionFacts, { readonly brand: unique symbol }>()(
   S.Struct(sessionFacts).pipe(
-    $I.annoteSchema("SessionFacts", { description: "The owning session's ids, titles, harness and model" })
+    $I.annotate("SessionFacts", { description: "The owning session's ids, titles, harness and model" })
   )
 ) {}
 
@@ -623,7 +622,7 @@ export class Session extends S.Opaque<Session, { readonly brand: unique symbol }
     ...sessionFacts,
     role: RoleRead.pipe(S.annotateKey({ description: "Whether the session opened the pull request or pushed to it" })),
     stampedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When this line last changed" }))
-  }).pipe($I.annoteSchema("Session", { description: "One session that opened or pushed the pull request" }))
+  }).pipe($I.annotate("Session", { description: "One session that opened or pushed the pull request" }))
 ) {}
 
 /**
@@ -658,7 +657,7 @@ export class Footer extends S.Opaque<Footer, { readonly brand: unique symbol }>(
     workspace: KnownPlace.pipe(S.annotateKey({ description: "The clone the work was done in, by its folder's name" })),
     packets: S.Array(Packet).pipe(S.annotateKey({ description: "Every goal and exploration the diff touches" })),
     sessions: S.Array(Session).pipe(S.annotateKey({ description: "The sessions that opened or pushed, newest first" }))
-  }).pipe($I.annoteSchema("Footer", { description: "A pull request's provenance footer, version 1" }))
+  }).pipe($I.annotate("Footer", { description: "A pull request's provenance footer, version 1" }))
 ) {}
 
 /**

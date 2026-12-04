@@ -1,6 +1,5 @@
 /**
- * `UndoStep`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `UndoStep`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -9,13 +8,11 @@ import * as HashMap from "effect/HashMap"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import type { ReviewActionNotice } from "./ReviewActionNotice.value.ts"
 import { reviewActionNoticeField } from "./ReviewActionNotice.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /**
  * How many undo steps the review keeps, live and saved: the newest 200. Row decisions are kept apart from history, so
@@ -40,7 +37,7 @@ export const UndoStep = S.Struct({
     S.annotateKey({ description: "The decisions these rows had before the step; none for a row that had none." })
   ),
   focus: S.Option(RowKey).pipe(S.annotateKey({ description: "The row to return focus to when the step is undone." }))
-}).pipe($I.annoteSchema("UndoStep", { description: "One step of the undo or redo history, as the region holds it" }))
+}).pipe($I.annotate("UndoStep", { description: "One step of the undo or redo history, as the region holds it" }))
 
 /** The decoded value of `UndoStep`. */
 export type UndoStep = typeof UndoStep.Type

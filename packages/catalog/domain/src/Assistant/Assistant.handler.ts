@@ -35,6 +35,7 @@ import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
+import { $I } from "../internal/identity.ts"
 import { ownValue } from "../internal/ownValue.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
@@ -107,7 +108,7 @@ class PromptCatalog extends S.Opaque<PromptCatalog, { readonly brand: unique sym
     table: ViewRequest.fields.table,
     searchable: ViewRequest.fields.searchable,
     columns: ViewRequest.fields.columns
-  }).annotate({ identifier: "PromptCatalog", description: "The table and columns supplied to the assistant" })
+  }).pipe($I.annotate("PromptCatalog", { description: "The table and columns supplied to the assistant" }))
 ) {}
 
 const toJson = S.encodeEffect(S.fromJsonString(PromptCatalog))

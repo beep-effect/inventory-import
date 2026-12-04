@@ -36,15 +36,15 @@ import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 
-import { $AccessHostId } from "./internal/identity.ts"
-
-const $I = $AccessHostId.create("AuthOptions")
+import { $I } from "./internal/identity.ts"
 
 /** The configured sign-in address is invalid. */
-export class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>()(
+export class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>(
+  $I.id("InvalidAuthBaseUrl")
+)(
   "InvalidAuthBaseUrl",
   { message: S.String.pipe(S.annotateKey({ description: "Why the sign-in address was refused" })) },
-  $I.annoteError<InvalidAuthBaseUrl>("InvalidAuthBaseUrl", { description: "The configured sign-in address is invalid" })
+  { description: "The configured sign-in address is invalid" }
 ) {}
 
 /** The encoded invalid-address error. */
@@ -59,7 +59,7 @@ export declare namespace InvalidAuthBaseUrl {
 class EarliestMembership extends S.Opaque<EarliestMembership, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization the membership is in" }))
-  }).pipe($I.annoteSchema("EarliestMembership", { description: "A person's earliest membership, its organization" }))
+  }).pipe($I.annotate("EarliestMembership", { description: "A person's earliest membership, its organization" }))
 ) {}
 
 /** A member row as Better Auth's adapter hands it over. */
@@ -72,7 +72,7 @@ declare namespace EarliestMembership {
 /** The id of a stored member row, read only to name the row in the log; any text. */
 class StoredRowId extends S.Opaque<StoredRowId, { readonly brand: unique symbol }>()(
   S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The member row's id as stored" })) }).pipe(
-    $I.annoteSchema("StoredRowId", { description: "The id of a stored member row" })
+    $I.annotate("StoredRowId", { description: "The id of a stored member row" })
   )
 ) {}
 
@@ -92,16 +92,16 @@ declare namespace StoredRowId {
 export class StoredMembershipUnreadable extends S.TaggedError<
   StoredMembershipUnreadable,
   { readonly brand: unique symbol }
->()(
+>($I.id("StoredMembershipUnreadable"))(
   "StoredMembershipUnreadable",
   {
     member: S.Option(S.String).pipe(S.annotateKey({ description: "The member row's id, when it is text" })),
     // literal-case: Better Auth organization field name.
     column: S.Literal("organizationId").pipe(S.annotateKey({ description: "The column that did not decode" }))
   },
-  $I.annoteError<StoredMembershipUnreadable>("StoredMembershipUnreadable", {
+  {
     description: "A stored membership's organization did not decode; the session opens in no organization"
-  })
+  }
 ) {}
 
 /** The unreadable-membership defect at the schema boundary. */
@@ -117,16 +117,18 @@ export declare namespace StoredMembershipUnreadable {
  * A call a sign-in hook makes to Better Auth rejected. Names the call, and carries neither the rejection nor what was
  * sent, which can hold a password or a person's id; the hook turns it into a defect.
  */
-export class AuthCallRejected extends S.TaggedError<AuthCallRejected, { readonly brand: unique symbol }>()(
+export class AuthCallRejected extends S.TaggedError<AuthCallRejected, { readonly brand: unique symbol }>(
+  $I.id("AuthCallRejected")
+)(
   "AuthCallRejected",
   {
     call: S.String.pipe(
       S.annotateKey({ description: "The call that rejected, by its span name (`BetterAuth.verifyPassword`)" })
     )
   },
-  $I.annoteError<AuthCallRejected>("AuthCallRejected", {
+  {
     description: "A Better Auth call made by a sign-in hook rejected"
-  })
+  }
 ) {}
 
 /** The rejected-call error at the schema boundary. */

@@ -10,7 +10,6 @@
   "packages/access/host/src/TestAccounts.config.ts": 19,
   "packages/access/host/src/internal/auditLine.ts": 1,
   "packages/access/host/src/internal/authRows.ts": 8,
-  "packages/access/host/src/internal/identity.ts": 1,
   "packages/access/host/src/internal/signedIn.ts": 7,
   "packages/access/host/src/internal/storage.ts": 3
 }

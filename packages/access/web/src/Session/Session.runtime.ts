@@ -26,10 +26,8 @@ import { forgetEarly } from "@inventory/client/Early.browser"
 import { request } from "@inventory/client/Http.browser"
 import { navigate } from "@inventory/ui/Route.browser"
 
-import { $AccessWebId } from "../internal/identity.ts"
+import { $I } from "../internal/identity.ts"
 import { rememberSignedIn, takeEnded, wasSignedIn } from "./Session.browser.ts"
-
-const $I = $AccessWebId.create("Session")
 
 let decoder: O.Option<Fiber.Fiber<typeof import("./SessionDecode.rules.ts"), SessionFailure>> = O.none()
 
@@ -80,11 +78,9 @@ export const configureSession = (options: SessionSetup): void => {
  * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
  * do; a network failure stays the HTTP client's own error, said as "could not be reached".
  */
-export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>()(
-  "SessionUnreadable",
-  {},
-  $I.annote("SessionUnreadable", { description: "The session answer could not be read." })
-) {}
+export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>(
+  $I.id("SessionUnreadable")
+)("SessionUnreadable", {}, { description: "The session answer could not be read." }) {}
 /** `SessionUnreadable` encoded. */
 export declare namespace SessionUnreadable {
   export interface Encoded {

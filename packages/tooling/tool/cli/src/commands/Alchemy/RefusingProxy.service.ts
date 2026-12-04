@@ -27,14 +27,11 @@ import * as Str from "effect/String"
 import * as NetAddress from "effect/net/NetAddress"
 import type * as Socket from "effect/socket/Socket"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
+import { $I } from "../../internal/identity.ts"
 import type { ProxyVerdict } from "./Alchemy.schema.ts"
 import { ProxyAsked } from "./Alchemy.schema.ts"
 import { registryHost } from "./AlchemyPin.rules.ts"
-
-const $I = $RepoCliId.create("commands/Alchemy/RefusingProxy.service")
 
 /** A proxy that is listening: its port, and every request it was sent so far. */
 export interface OpenProxy {
@@ -134,7 +131,7 @@ const requestOf = (head: string) => {
  *
  * @category services
  */
-export class RefusingProxy extends Context.Service<RefusingProxy, RefusingProxyShape>()($I`RefusingProxy`) {
+export class RefusingProxy extends Context.Service<RefusingProxy, RefusingProxyShape>()($I.id("RefusingProxy")) {
   /** Over Bun's sockets. */
   static readonly layer = Layer.sync(RefusingProxy, () => {
     const open: RefusingProxyShape["open"] = Effect.gen(function* () {

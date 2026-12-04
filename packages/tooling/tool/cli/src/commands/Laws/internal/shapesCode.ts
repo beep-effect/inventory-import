@@ -628,17 +628,15 @@ const chainCalls = (node: unknown): ReadonlyArray<Node> => {
   return []
 }
 
-/** Whether a chain is annotated as a schema: `$I.annoteSchema(…)` among a `.pipe(…)`'s values, or `.annotate(…)`. */
+/** Whether a chain is annotated as a schema: `$I.annotate(…)` among a `.pipe(…)`'s values, or `.annotate(…)`. */
 const annotatedAsSchema = (node: unknown): boolean =>
   A.some(
     chainCalls(node),
     (call) =>
-      O.exists(calleeName(call), (name) => name === "annotate" || name === "annoteSchema") ||
+      O.contains(calleeName(call), "annotate") ||
       A.some(
         nodesIn(call["arguments"]),
-        (argument) =>
-          argument.type === "CallExpression" &&
-          (O.contains(calleeName(argument), "annoteSchema") || moduleMember(argument, "$I", "annotate"))
+        (argument) => argument.type === "CallExpression" && moduleMember(argument, "$I", "annotate")
       )
   )
 

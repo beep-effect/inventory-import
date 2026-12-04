@@ -18,16 +18,14 @@ import { CsvWarning } from "./CsvDiagnostic.schema.ts"
 import { CsvDelimiter, CsvEncodingName } from "./CsvOptions.schema.ts"
 import { CsvByteOffset } from "./CsvPosition.schema.ts"
 import { CsvTable } from "./CsvTable.schema.ts"
-import { $CsvId } from "./internal/identity.ts"
-
-const $I = $CsvId.create("CsvRead")
+import { $I } from "./internal/identity.ts"
 
 const delimiter = CsvDelimiter.pipe(S.annotateKey({ description: "The delimiter the records were split by" }))
 
 /** @category models */
 export class CsvDelimiterGiven extends S.Opaque<CsvDelimiterGiven, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("Given"), delimiter }).pipe(
-    $I.annoteSchema("CsvDelimiterGiven", { description: "The delimiter was fixed by the options" })
+    $I.annotate("CsvDelimiterGiven", { description: "The delimiter was fixed by the options" })
   )
 ) {}
 
@@ -42,7 +40,7 @@ export declare namespace CsvDelimiterGiven {
 /** @category models */
 export class CsvDelimiterDetected extends S.Opaque<CsvDelimiterDetected, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("Detected"), delimiter }).pipe(
-    $I.annoteSchema("CsvDelimiterDetected", { description: "The delimiter was detected from the first records" })
+    $I.annotate("CsvDelimiterDetected", { description: "The delimiter was detected from the first records" })
   )
 ) {}
 
@@ -57,7 +55,7 @@ export declare namespace CsvDelimiterDetected {
 /** @category models */
 export class CsvDelimiterFromSepLine extends S.Opaque<CsvDelimiterFromSepLine, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("SepLine"), delimiter }).pipe(
-    $I.annoteSchema("CsvDelimiterFromSepLine", { description: "The delimiter came from a first line such as sep=;" })
+    $I.annotate("CsvDelimiterFromSepLine", { description: "The delimiter came from a first line such as sep=;" })
   )
 ) {}
 
@@ -73,7 +71,7 @@ export declare namespace CsvDelimiterFromSepLine {
 export class CsvDelimiterFallback extends S.Opaque<CsvDelimiterFallback, { readonly brand: unique symbol }>()(
   // literal-case: the delimiter character itself (CsvDelimiter)
   S.Struct({ how: S.tag("Fallback"), delimiter: S.tag(",") }).pipe(
-    $I.annoteSchema("CsvDelimiterFallback", {
+    $I.annotate("CsvDelimiterFallback", {
       description: "No candidate split the first records consistently, so a comma was used"
     })
   )
@@ -95,7 +93,7 @@ export declare namespace CsvDelimiterFallback {
  */
 export const CsvDelimiterFound = LiteralKit(["Given", "Detected", "SepLine", "Fallback"])
   .mapMembers(() => Tuple.make(CsvDelimiterGiven, CsvDelimiterDetected, CsvDelimiterFromSepLine, CsvDelimiterFallback))
-  .pipe(S.toTaggedUnion("how"), $I.annoteSchema("CsvDelimiterFound", { description: "How the delimiter was found" }))
+  .pipe(S.toTaggedUnion("how"), $I.annotate("CsvDelimiterFound", { description: "How the delimiter was found" }))
 
 /**
  * Runtime type of {@link CsvDelimiterFound}.
@@ -121,7 +119,7 @@ export class CsvEncodingFromBom extends S.Opaque<CsvEncodingFromBom, { readonly 
     encoding: CsvEncodingName.omit(["windows-1252"]).pipe(
       S.annotateKey({ description: "The encoding the byte-order mark names" })
     )
-  }).pipe($I.annoteSchema("CsvEncodingFromBom", { description: "A byte-order mark named the encoding" }))
+  }).pipe($I.annotate("CsvEncodingFromBom", { description: "A byte-order mark named the encoding" }))
 ) {}
 
 /** `CsvEncodingFromBom` on the wire. */
@@ -137,7 +135,7 @@ export declare namespace CsvEncodingFromBom {
 export class CsvEncodingValidUtf8 extends S.Opaque<CsvEncodingValidUtf8, { readonly brand: unique symbol }>()(
   // literal-case: WHATWG Encoding labels (CsvEncodingName), passed as written to TextDecoder
   S.Struct({ how: S.tag("Valid"), encoding: S.tag("utf-8") }).pipe(
-    $I.annoteSchema("CsvEncodingValidUtf8", { description: "The bytes were valid UTF-8" })
+    $I.annotate("CsvEncodingValidUtf8", { description: "The bytes were valid UTF-8" })
   )
 ) {}
 
@@ -158,7 +156,7 @@ export class CsvEncodingFallback extends S.Opaque<CsvEncodingFallback, { readonl
     encoding: S.tag("windows-1252"),
     firstInvalidByte: CsvByteOffset.pipe(S.annotateKey({ description: "The first byte that is not UTF-8" }))
   }).pipe(
-    $I.annoteSchema("CsvEncodingFallback", {
+    $I.annotate("CsvEncodingFallback", {
       description: "The bytes were not UTF-8, so they were read as Windows-1252, the encoding Excel writes"
     })
   )
@@ -180,7 +178,7 @@ export class CsvEncodingGiven extends S.Opaque<CsvEncodingGiven, { readonly bran
     how: S.tag("Given"),
     encoding: CsvEncodingName.pipe(S.annotateKey({ description: "The encoding the options fixed" })),
     bom: S.Boolean.pipe(S.annotateKey({ description: "Whether a byte-order mark was stripped" }))
-  }).pipe($I.annoteSchema("CsvEncodingGiven", { description: "The options fixed the encoding" }))
+  }).pipe($I.annotate("CsvEncodingGiven", { description: "The options fixed the encoding" }))
 ) {}
 
 /** `CsvEncodingGiven` on the wire. */
@@ -199,7 +197,7 @@ export declare namespace CsvEncodingGiven {
  */
 export const CsvEncodingFound = LiteralKit(["Bom", "Valid", "Fallback", "Given"])
   .mapMembers(() => Tuple.make(CsvEncodingFromBom, CsvEncodingValidUtf8, CsvEncodingFallback, CsvEncodingGiven))
-  .pipe(S.toTaggedUnion("how"), $I.annoteSchema("CsvEncodingFound", { description: "How the encoding was found" }))
+  .pipe(S.toTaggedUnion("how"), $I.annotate("CsvEncodingFound", { description: "How the encoding was found" }))
 
 /**
  * Runtime type of {@link CsvEncodingFound}.
@@ -222,7 +220,7 @@ export class CsvFromText extends S.Opaque<CsvFromText, { readonly brand: unique 
   S.Struct({
     input: S.tag("Text"),
     bom: S.Boolean.pipe(S.annotateKey({ description: "Whether a byte-order mark was stripped" }))
-  }).pipe($I.annoteSchema("CsvFromText", { description: "The input was text" }))
+  }).pipe($I.annotate("CsvFromText", { description: "The input was text" }))
 ) {}
 
 /** `CsvFromText` on the wire. */
@@ -239,7 +237,7 @@ export class CsvFromBytes extends S.Opaque<CsvFromBytes, { readonly brand: uniqu
     input: S.tag("Bytes"),
     encoding: CsvEncodingFound.pipe(S.annotateKey({ description: "How the encoding was found" })),
     bytes: S.ByteSize.pipe(S.annotateKey({ description: "How many bytes were read" }))
-  }).pipe($I.annoteSchema("CsvFromBytes", { description: "The input was bytes" }))
+  }).pipe($I.annotate("CsvFromBytes", { description: "The input was bytes" }))
 ) {}
 
 /** `CsvFromBytes` on the wire. */
@@ -258,7 +256,7 @@ export declare namespace CsvFromBytes {
  */
 export const CsvSource = LiteralKit(["Text", "Bytes"])
   .mapMembers(() => Tuple.make(CsvFromText, CsvFromBytes))
-  .pipe(S.toTaggedUnion("input"), $I.annoteSchema("CsvSource", { description: "What the input was" }))
+  .pipe(S.toTaggedUnion("input"), $I.annotate("CsvSource", { description: "What the input was" }))
 
 /**
  * Runtime type of {@link CsvSource}.
@@ -274,7 +272,7 @@ export declare namespace CsvSource {
 
 /** @category models */
 export class CsvClean extends S.Opaque<CsvClean, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("Clean") }).pipe($I.annoteSchema("CsvClean", { description: "Nothing odd was found" }))
+  S.Struct({ outcome: S.tag("Clean") }).pipe($I.annotate("CsvClean", { description: "Nothing odd was found" }))
 ) {}
 
 /** `CsvClean` on the wire. */
@@ -291,7 +289,7 @@ export class CsvNoted extends S.Opaque<CsvNoted, { readonly brand: unique symbol
     warnings: S.NonEmptyArray(CsvWarning.annotateKey({ description: "One warning" })).pipe(
       S.annotateKey({ description: "Every oddity read past, in file order" })
     )
-  }).pipe($I.annoteSchema("CsvNoted", { description: "Read, with oddities to show the person" }))
+  }).pipe($I.annotate("CsvNoted", { description: "Read, with oddities to show the person" }))
 ) {}
 
 /** `CsvNoted` on the wire. */
@@ -309,7 +307,7 @@ export declare namespace CsvNoted {
  */
 export const CsvOutcome = LiteralKit(["Clean", "Noted"])
   .mapMembers(() => Tuple.make(CsvClean, CsvNoted))
-  .pipe(S.toTaggedUnion("outcome"), $I.annoteSchema("CsvOutcome", { description: "Whether the read found oddities" }))
+  .pipe(S.toTaggedUnion("outcome"), $I.annotate("CsvOutcome", { description: "Whether the read found oddities" }))
 
 /**
  * Runtime type of {@link CsvOutcome}.
@@ -337,7 +335,7 @@ export class CsvRead extends S.Opaque<CsvRead, { readonly brand: unique symbol }
       S.annotateKey({ description: "What was read past" }),
       S.withConstructorDefault(Effect.sync(() => CsvClean.make({})))
     )
-  }).pipe($I.annoteSchema("CsvRead", { description: "What a CSV read returns" }))
+  }).pipe($I.annotate("CsvRead", { description: "What a CSV read returns" }))
 ) {
   /** The warnings of a read, empty when it was clean. */
   static readonly warnings = (read: CsvRead): ReadonlyArray<CsvNoted["warnings"][number]> =>

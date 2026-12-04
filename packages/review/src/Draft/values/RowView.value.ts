@@ -1,6 +1,5 @@
 /**
- * `RowView`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `RowView`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -17,17 +16,15 @@ import { Cells } from "../../Region/values/Cells.value.ts"
 import { Problem } from "../../Region/values/Problem.value.ts"
 import { ReviewColumn } from "../../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../../Region/values/ReviewRow.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { CellMark } from "./CellMark.value.ts"
 import { ColumnKey } from "./ColumnKey.value.ts"
 import { Decided } from "./Decided.value.ts"
 import { TotalCells } from "./TotalCells.value.ts"
 
-const $I = $ReviewId.create("ReviewRegion")
-
 /** `Cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
 export const RowStatus = LiteralKit(["Needs", "Cannot", "Ready", "Out", "Stored"]).pipe(
-  $I.annoteSchema("RowStatus", {
+  $I.annotate("RowStatus", {
     description: "Where a row stands: it needs the person, cannot be fixed here, is ready, left out or already stored."
   })
 )
@@ -113,7 +110,7 @@ export const RowView = RowStatus.toTaggedUnion("status")({
     )
   },
   Stored: { ...viewFields }
-}).pipe($I.annoteSchema("RowView", { description: "A row as it stands after the person's decisions" }))
+}).pipe($I.annotate("RowView", { description: "A row as it stands after the person's decisions" }))
 
 /** The decoded value of `RowView`. */
 export type RowView = typeof RowView.Type

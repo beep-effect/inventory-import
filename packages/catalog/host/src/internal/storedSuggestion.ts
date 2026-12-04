@@ -16,32 +16,52 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 
+import { $I } from "./identity.ts"
 import { storedFormat } from "./storedFormat.ts"
 
 const fields = {
   id: SuggestionId,
   kind: SuggestionKind,
   rowId: RowId.pipe(emptyAsNone({ description: "The suggested row, or empty for a column suggestion" })),
-  rowNumber: S.OptionFromNullOr(S.Int),
+  rowNumber: S.OptionFromNullOr(S.Int).pipe(
+    $I.annotate("SuggestionRowNumber", {
+      description: "The row number recorded for a suggestion, when it concerns a row."
+    })
+  ),
   field: Field,
-  from: S.String,
-  to: S.String,
-  column: S.OptionFromNullOr(S.Int),
+  from: S.String.pipe($I.annotate("SuggestionFrom", { description: "The previous text recorded for a suggestion." })),
+  to: S.String.pipe($I.annotate("SuggestionTo", { description: "The proposed text recorded for a suggestion." })),
+  column: S.OptionFromNullOr(S.Int).pipe(
+    $I.annotate("Column", { description: "The column index recorded for a heading suggestion, when available." })
+  ),
   by: SuggestionByKind,
-  model: S.OptionFromNullOr(S.String),
+  model: S.OptionFromNullOr(S.String).pipe(
+    $I.annotate("Model", { description: "The model recorded for a suggestion, when one supplied it." })
+  ),
   confidence: Suggestion.cases.Column.fields.confidence
 }
 const current = {
   ...fields,
   basisFormat: storedFormat.current,
-  basis: S.fromJsonString(ProposalEvidence)
+  basis: S.fromJsonString(ProposalEvidence).pipe(
+    $I.annotate("SuggestionBasis", {
+      description: "The structured evidence recorded for a suggestion in the current format."
+    })
+  )
 }
 const earlier = {
   ...fields,
   basisFormat: storedFormat.earlier,
-  basis: S.String
+  basis: S.String.pipe(
+    $I.annotate("LegacySuggestionBasis", {
+      description: "The original wording recorded as evidence for a historical suggestion."
+    })
+  )
 }
-const Stored = S.Union([S.Struct(current), S.Struct(earlier)]).pipe(S.toTaggedUnion("basisFormat"))
+const Stored = S.Union([S.Struct(current), S.Struct(earlier)]).pipe(
+  $I.annotate("Stored", { description: "A suggestion read in either the current or historical storage format." }),
+  S.toTaggedUnion("basisFormat")
+)
 
 const storedNames = { from: "fromValue", to: "toValue", column: "columnIndex", by: "madeBy" } as const
 
@@ -54,5 +74,10 @@ export const suggestionRows = {
   stored: S.Union([
     S.Struct(current).pipe(S.encodeKeys(storedNames)),
     S.Struct(earlier).pipe(S.encodeKeys(storedNames))
-  ]).pipe(S.toTaggedUnion("basisFormat"))
+  ]).pipe(
+    $I.annotate("StorageStored", {
+      description: "A suggestion in the current or historical format under its stored column names."
+    }),
+    S.toTaggedUnion("basisFormat")
+  )
 }

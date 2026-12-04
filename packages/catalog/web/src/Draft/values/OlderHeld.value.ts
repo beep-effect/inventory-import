@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { OlderClosed } from "./OlderClosed.value.ts"
 import { OlderHold } from "./OlderHold.value.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
@@ -17,7 +18,7 @@ export class OlderHeld extends S.Opaque<OlderHeld, { readonly brand: unique symb
     madeOn: S.Int,
     why: OlderHold,
     closed: OlderClosed.pipe(S.Array, S.OptionFromOptionalKey)
-  }).annotate({ description: "One of the person's rows on hold, as an older page kept it" })
+  }).pipe($I.annotate("OlderHeld", { description: "One of the person's rows on hold, as an older page kept it" }))
 ) {}
 export declare namespace OlderHeld {
   export interface Encoded {

@@ -100,12 +100,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import type { Kind } from "./Kinds.schema.ts"
 import { Layer, Placement, UiHolds, endingOf, isVendored, kinds, layerOf, layerWords, place } from "./Kinds.schema.ts"
@@ -126,8 +125,6 @@ import {
 import type { UiExport } from "./internal/uiHoldsCode.ts"
 import { OwnForm, isHandedOn, refusedIn, uiExportsIn } from "./internal/uiHoldsCode.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 
 /**
  * The ledger's file, from each package's folder (`internal/ledger.ts`).
@@ -211,7 +208,7 @@ export const BlockFilesFinding = S.TaggedUnion({
     said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   }
 }).pipe(
-  $I.annoteSchema("BlockFilesFinding", {
+  $I.annotate("BlockFilesFinding", {
     description: "Every block of a model in the file its ending names, or each file whose ending is wrong"
   })
 )
@@ -444,7 +441,7 @@ const BlockCode = S.String.check(
   S.makeFilter((file: string) => !/\.d\.(m|c)?ts$/.test(file) && !/\.(test|spec)\.(m|c)?tsx?$/.test(file), {
     expected: "neither a declaration nor a test"
   })
-).pipe($I.annoteSchema("BlockCode", { description: "A file of a package's code, as the block-files law reads it" }))
+).pipe($I.annotate("BlockCode", { description: "A file of a package's code, as the block-files law reads it" }))
 
 const isCode = (file: string): boolean => S.is(BlockCode)(file)
 
@@ -452,7 +449,7 @@ const isCode = (file: string): boolean => S.is(BlockCode)(file)
 const BlockTest = S.String.check(
   S.isPattern(/\.(m|c)?tsx?$/, { expected: "a TypeScript file" }),
   S.makeFilter((file: string) => !/\.d\.(m|c)?ts$/.test(file), { expected: "not a declaration" })
-).pipe($I.annoteSchema("BlockTest", { description: "A file under a domain's test, as the block-files law reads it" }))
+).pipe($I.annotate("BlockTest", { description: "A file under a domain's test, as the block-files law reads it" }))
 
 const isTest = (file: string): boolean => S.is(BlockTest)(file)
 

@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 
 import { Instant } from "@inventory/kernel/Text"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Who confirmed an import and when
  *
@@ -23,7 +25,7 @@ export class DraftStamp extends S.Opaque<DraftStamp, { readonly brand: unique sy
   S.Struct({
     by: S.String.pipe(S.annotateKey({ description: "Who confirmed, as the member record held it at the press" })),
     at: Instant.pipe(S.annotateKey({ description: "When the confirm was recorded" }))
-  }).annotate({ identifier: "DraftStamp", description: "Who confirmed an import and when" })
+  }).pipe($I.annotate("DraftStamp", { description: "Who confirmed an import and when" }))
 ) {}
 export declare namespace DraftStamp {
   /**
@@ -47,10 +49,11 @@ export declare namespace DraftStamp {
  *
  * @category models
  */
-export const DraftStampJson = S.fromJsonString(DraftStamp).annotate({
-  identifier: "DraftStampJson",
-  description: "Who confirmed an import and when, as the one JSON text the import row is read with"
-})
+export const DraftStampJson = S.fromJsonString(DraftStamp).pipe(
+  $I.annotate("DraftStampJson", {
+    description: "Who confirmed an import and when, as the one JSON text the import row is read with"
+  })
+)
 export type DraftStampJson = typeof DraftStampJson.Type
 export declare namespace DraftStampJson {
   /**

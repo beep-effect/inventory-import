@@ -44,7 +44,6 @@
     "@alchemy.run/github": "2.0.0-beta.88-3b8fa1b",
     "@alchemy.run/neon": "2.0.0-beta.88-3b8fa1b",
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/utils": "workspace:*",
     "@inventory/model-app": "workspace:*",

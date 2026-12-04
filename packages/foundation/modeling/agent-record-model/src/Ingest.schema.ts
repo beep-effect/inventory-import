@@ -10,13 +10,11 @@ import * as S from "effect/Schema"
 
 import { Harness, StoredHarness } from "./Common.schema.ts"
 import { Enrollment, ObjectKey } from "./Evidence.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("Ingest")
+import { $I } from "./internal/identity.ts"
 
 /** The issued credential stays redacted until it crosses the transport or the private token file. */
 export const WriterToken = S.RedactedFromValue(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))).pipe(
-  $I.annoteSchema("WriterToken", { description: "An opaque writer credential" })
+  $I.annotate("WriterToken", { description: "An opaque writer credential" })
 )
 export type WriterToken = typeof WriterToken.Type
 export declare namespace WriterToken {
@@ -26,7 +24,7 @@ export declare namespace WriterToken {
 /** The folder name emitted by capture. */
 export const RunName = S.String.check(S.isPattern(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[0-9a-f]{6}$/)).pipe(
   S.brand("RunName"),
-  $I.annoteSchema("RunName", { description: "The name of one capture run" })
+  $I.annotate("RunName", { description: "The name of one capture run" })
 )
 export type RunName = typeof RunName.Type
 export declare namespace RunName {
@@ -36,7 +34,7 @@ export declare namespace RunName {
 /** The complete set of files a writer can append. */
 export const EvidenceFile = S.String.check(
   S.isPattern(/^(?:manifest\.json|receipts\.json|segments\/[a-f0-9]{64}\.seg)$/)
-).pipe(S.brand("EvidenceFile"), $I.annoteSchema("EvidenceFile", { description: "An evidence file within a run" }))
+).pipe(S.brand("EvidenceFile"), $I.annotate("EvidenceFile", { description: "An evidence file within a run" }))
 export type EvidenceFile = typeof EvidenceFile.Type
 export declare namespace EvidenceFile {
   export type Encoded = string
@@ -51,7 +49,7 @@ export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique 
       S.withDecodingDefaultTypeKey(Effect.succeed([Harness.Enum.ClaudeCode] as const))
     ),
     issuedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the Worker issued this credential" }))
-  }).pipe($I.annoteSchema("WriterGrant", { description: "A writer credential's active grant" }))
+  }).pipe($I.annotate("WriterGrant", { description: "A writer credential's active grant" }))
 ) {}
 export declare namespace WriterGrant {
   export interface Encoded {

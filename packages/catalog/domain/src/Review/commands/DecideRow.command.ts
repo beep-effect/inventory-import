@@ -21,6 +21,7 @@ import * as ActCounted from "../../Import/events/ActCounted.event.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as RowDecided from "../../Row/events/RowDecided.event.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { FlagsText } from "../../values/FlagsText.value.ts"
@@ -42,9 +43,13 @@ import { ActionNoticeText, actionNoticeField } from "../values/ActionNotice.valu
  *
  * @category errors
  */
-export class DecidedSince extends Domain.Rejection("DecidedSince", whose, {
-  description: "Someone decided the row since the sender last saw it: whose decision is there"
-}) {}
+export class DecidedSince extends Domain.Rejection(
+  "DecidedSince",
+  whose,
+  $I.named("DecidedSince", {
+    description: "Someone decided the row since the sender last saw it: whose decision is there"
+  })
+) {}
 
 /**
  * The decision the sender saw was taken back, and an older one is there again: whose
@@ -56,9 +61,13 @@ export class DecidedSince extends Domain.Rejection("DecidedSince", whose, {
  *
  * @category errors
  */
-export class PutBackSince extends Domain.Rejection("PutBackSince", whose, {
-  description: "The decision the sender saw was taken back, and an older one is there again: whose"
-}) {}
+export class PutBackSince extends Domain.Rejection(
+  "PutBackSince",
+  whose,
+  $I.named("PutBackSince", {
+    description: "The decision the sender saw was taken back, and an older one is there again: whose"
+  })
+) {}
 
 /**
  * The decision the sender saw on the row was taken back
@@ -72,7 +81,7 @@ export class PutBackSince extends Domain.Rejection("PutBackSince", whose, {
 export class NoLongerThere extends Domain.Rejection(
   "NoLongerThere",
   {},
-  { description: "The decision the sender saw on the row was taken back" }
+  $I.named("NoLongerThere", { description: "The decision the sender saw on the row was taken back" })
 ) {}
 
 /**
@@ -129,7 +138,9 @@ export class Command extends Domain.Command(
       )
     }
   },
-  { description: "Decide one row of an import's review, naming the decision the sender saw there" }
+  $I.named("DecideRow", {
+    description: "Decide one row of an import's review, naming the decision the sender saw there"
+  })
 ) {}
 
 export declare namespace Command {

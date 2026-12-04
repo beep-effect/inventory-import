@@ -62,14 +62,13 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
 import { complaintOf, defaultsFindingFields, placesIn, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
@@ -77,8 +76,6 @@ import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { isVendoredUi, vendoredPathspecs } from "./internal/uiPackages.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 
 /** The file the baseline is kept in, from the root. */
 export const baselineFile = "defaults-baseline.json"
@@ -297,7 +294,7 @@ class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "How many of each kind the file may hold, in the order of `counts`" })
     ),
     from: FromPaths.pipe(S.annotateKey({ description: "The files main's baseline names that its places came from" }))
-  }).pipe($I.annoteSchema("DefaultsCarried", { description: "A baseline line carried from files main names" }))
+  }).pipe($I.annotate("DefaultsCarried", { description: "A baseline line carried from files main names" }))
 ) {}
 declare namespace Carried {
   export interface Encoded {
@@ -340,7 +337,7 @@ const CarriedLine = Carried.pipe(
 /** A file's line: its four counts alone, or carried from files main's baseline names; stored as it always was. */
 const BaselineLine = S.Union([AloneLine, CarriedLine]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annoteSchema("DefaultsLine", { description: "A file's four counts, alone or carried from files main names" })
+  $I.annotate("BaselineLine", { description: "A file's four counts, alone or carried from files main names" })
 )
 type BaselineLine = typeof BaselineLine.Type
 
@@ -401,7 +398,7 @@ export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly bran
       S.withDecodingDefaultTypeKey(Effect.succeed({}))
     )
   }).pipe(
-    $I.annoteSchema("DefaultsBaseline", {
+    $I.annotate("DefaultsBaseline", {
       description: "For each file, how many fallbacks, absence checks, unwraps and clean-ups it may still hold"
     })
   )
@@ -504,7 +501,7 @@ export const DefaultsFinding = S.TaggedUnion({
     code: S.String.pipe(S.annotateKey({ description: "The code at that place" }))
   }
 }).pipe(
-  $I.annoteSchema("DefaultsFinding", {
+  $I.annotate("DefaultsFinding", {
     description: "The tree holds to the defaults baseline, or each file over it and the places to change"
   })
 )

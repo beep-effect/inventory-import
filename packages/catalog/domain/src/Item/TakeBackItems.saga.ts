@@ -32,6 +32,7 @@ import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.command.ts"
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
+import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Change } from "../values/Change.value.ts"
@@ -95,7 +96,9 @@ export class TakeBackItems extends Domain.Saga(
     },
     result: TakeBackWalk.fields
   },
-  { description: "Take out and put back the items a take-back reaches, and record on the import what was done" }
+  $I.named("TakeBackItems", {
+    description: "Take out and put back the items a take-back reaches, and record on the import what was done"
+  })
 ) {}
 
 /**

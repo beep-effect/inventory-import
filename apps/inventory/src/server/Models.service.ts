@@ -126,6 +126,7 @@ import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { $I } from "../internal/identity.ts"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
@@ -168,10 +169,13 @@ export interface MemberCall {
 }
 
 /** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */
-export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>()(
+export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>(
+  $I.id("ModelsUnreachable")
+)(
   "ModelsUnreachable",
   // Server-side only: logged, never in a response, so its stack is kept.
-  { cause: S.Defect({ includeStack: true }) }
+  { cause: S.Defect({ includeStack: true }) },
+  { description: "The model's Worker did not answer over the binding: a fault of the platform, said as a 502." }
 ) {}
 
 /** The encoded form of `ModelsUnreachable`. */
@@ -203,7 +207,7 @@ export interface ModelsShape {
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
  * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemoryHost`'s.
  */
-export class Models extends Context.Service<Models, ModelsShape>()("@inventory/app/server/Models.service/Models") {
+export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models")) {
   /**
    * Over the service binding to the model's Worker (`MODEL`, declared in `packages/infra/src/Inventory.stack.ts`):
    * every call is a request on the binding, the usage server Api's at `/usage/server` and a page's at its model's

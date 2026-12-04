@@ -11,6 +11,7 @@ import type * as O from "effect/Option"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { ConfirmPlanExpiryPage, ExpiringConfirmPlan } from "./values/ExpiringConfirmPlan.value.ts"
 import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 
@@ -46,5 +47,5 @@ export interface ConfirmPlanStoreShape {
  * @category services
  */
 export class ConfirmPlanStore extends Context.Service<ConfirmPlanStore, ConfirmPlanStoreShape>()(
-  "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port/ConfirmPlanStore"
+  $I.id("ConfirmPlanStore")
 ) {}

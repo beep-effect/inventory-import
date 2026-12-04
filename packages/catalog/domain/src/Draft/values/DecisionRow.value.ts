@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 
@@ -34,7 +35,9 @@ export class DecisionRow extends S.Opaque<DecisionRow, { readonly brand: unique 
     decision: RowDecision,
     holds: Change.pipe(S.annotateKey({ description: "The change of the act that last shaped it" })),
     by: S.String.pipe(S.annotateKey({ description: "The member who made that act" }))
-  }).annotate({ description: "One row's decision as it reads now, and whose act last shaped it" })
+  }).pipe(
+    $I.annotate("DecisionRow", { description: "One row's decision as it reads now, and whose act last shaped it" })
+  )
 ) {}
 export declare namespace DecisionRow {
   /**

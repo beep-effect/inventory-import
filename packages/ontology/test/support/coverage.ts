@@ -20,9 +20,7 @@ import * as Str from "effect/String"
 import type { Vocabulary } from "@beep/vocabulary/Model"
 
 import report from "../../../../explorations/erp-ontology/research/18-party-slice-terms.md?raw"
-import { $OntologyId } from "../../src/internal/identity.ts"
-
-const $I = $OntologyId.create("Coverage")
+import { $I } from "../../src/internal/identity.ts"
 
 /** Report 18 as committed, the text the coverage is read from. */
 export const coverageReport: string = report
@@ -65,14 +63,14 @@ const Row = S.Tuple([
     description: "The fields named in the row"
   }),
   S.String.annotateKey({ description: "The original placement cell" })
-]).pipe($I.annoteSchema("Row", { description: "One parsed row of the coverage table" }))
+]).pipe($I.annotate("Row", { description: "One parsed row of the coverage table" }))
 type Row = typeof Row.Type
 
 const Cells = S.Tuple([
   S.String.annotateKey({ description: "The Sutton type cell" }),
   S.String.annotateKey({ description: "The field cell" }),
   S.String.annotateKey({ description: "The placement cell" })
-]).pipe($I.annoteSchema("Cells", { description: "The three cells of a coverage table row" }))
+]).pipe($I.annotate("Cells", { description: "The three cells of a coverage table row" }))
 
 /** The names a cell gives in backticks, in order. */
 const namesIn = (cell: string): ReadonlyArray<string> =>

@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ConfirmKey, Fields, OrganizationKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
@@ -33,7 +34,7 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
     part: SourcePart.pipe(S.annotateKey({ description: "Which item of that row it is; 0 when the row holds one" })),
     fields: Fields.pipe(S.annotateKey({ description: "Its whole record, as one text" })),
     version: Version.pipe(S.annotateKey({ description: "The id of the change that made this record" }))
-  }).annotate({ description: "One stored item: its origin, its record and its version" })
+  }).pipe($I.annotate("ItemRow", { description: "One stored item: its origin, its record and its version" }))
 ) {}
 export declare namespace ItemRow {
   /**

@@ -10,10 +10,9 @@ import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-const $I = $RepoCliId.create("Repo.schema")
+import { $I } from "./internal/identity.ts"
 
 /**
  * The scratchpad's folder, from the root: a workspace package where an idea is tried against the repository's
@@ -32,7 +31,7 @@ export const scratchpadFolder = "scratchpad"
  */
 // literal-case: the beep.family words people write in each package.json
 export const Family = LiteralKit(["context", "drivers", "foundation", "tooling", "ui-system"]).pipe(
-  $I.annoteSchema("Family", {
+  $I.annotate("Family", {
     description: "A family the command makes packages of: a context's layer, a driver, a foundation library, a tool"
   })
 )
@@ -51,7 +50,7 @@ export declare namespace Family {
  */
 // literal-case: the beep.family words people write in each package.json
 export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).pipe(
-  $I.annoteSchema("Singleton", { description: "A family with one package, which the command makes none of" })
+  $I.annotate("Singleton", { description: "A family with one package, which the command makes none of" })
 )
 /** The decoded value of `Singleton`. */
 export type Singleton = typeof Singleton.Type
@@ -78,7 +77,7 @@ export const FamilyName = LiteralKit([
   "ontology",
   "web-kit",
   "app"
-]).pipe($I.annoteSchema("FamilyName", { description: "A family the repository knows, offered or refused" }))
+]).pipe($I.annotate("FamilyName", { description: "A family the repository knows, offered or refused" }))
 /** The decoded value of `FamilyName`. */
 export type FamilyName = typeof FamilyName.Type
 /** The encoded value of `FamilyName`, written out. */
@@ -93,7 +92,7 @@ export declare namespace FamilyName {
  */
 // literal-case: the beep.layer words people write in each package.json, the context folder names too
 export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
-  $I.annoteSchema("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
+  $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
 )
 /** The decoded value of `ContextLayer`. */
 export type ContextLayer = typeof ContextLayer.Type
@@ -110,7 +109,7 @@ export declare namespace ContextLayer {
  */
 // literal-case: the beep.layer words people write in each package.json
 export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
-  $I.annoteSchema("UiSystemLayer", { description: "A layer of a ui-system package: review or library" })
+  $I.annotate("UiSystemLayer", { description: "A layer of a ui-system package: review or library" })
 )
 /** The decoded value of `UiSystemLayer`. */
 export type UiSystemLayer = typeof UiSystemLayer.Type
@@ -126,7 +125,7 @@ const names = S.Record(S.String, S.Unknown)
  *
  * @category schemas
  */
-export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbol }>($I`BeepBlock`)(
+export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbol }>($I.id("BeepBlock"))(
   {
     family: S.String.pipe(
       S.annotateKey({ description: "foundation, drivers, kernel, context, ..." }),
@@ -153,9 +152,9 @@ export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbo
       S.withConstructorDefault(Effect.succeedNone)
     )
   },
-  $I.annote("BeepBlock", {
+  {
     description: "A workspace's family, for a context package its context and layer, and its module folders"
-  })
+  }
 ) {}
 
 /** The encoded value of `BeepBlock`, written out. */
@@ -173,7 +172,7 @@ export declare namespace BeepBlock {
  *
  * @category schemas
  */
-export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I`Manifest`)(
+export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol }>($I.id("Manifest"))(
   {
     name: S.String.pipe(
       S.annotateKey({ description: "The package's name" }),
@@ -218,7 +217,7 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
     ),
     beep: BeepBlock.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
   },
-  $I.annote("Manifest", { description: "The parts of a package.json the repository's rules read" })
+  { description: "The parts of a package.json the repository's rules read" }
 ) {
   /** Dependency names in runtime, development, and peer order, including repeats. */
   static readonly dependencyNames = (manifest: Manifest): ReadonlyArray<string> =>
@@ -245,7 +244,7 @@ export declare namespace Manifest {
  *
  * @category schemas
  */
-export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: unique symbol }>($I`StrictCeiling`)(
+export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: unique symbol }>($I.id("StrictCeiling"))(
   {
     project: S.String.pipe(S.annotateKey({ description: "The tsconfig the count is taken from" })),
     own: S.Array(S.String).pipe(S.annotateKey({ description: "The folders that are the package's own code" })),
@@ -253,7 +252,7 @@ export class StrictCeiling extends S.Class<StrictCeiling, { readonly brand: uniq
     rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules that are counted" })),
     ceiling: S.Int.pipe(S.annotateKey({ description: "The recorded count: it only ever falls" }))
   },
-  $I.annote("StrictCeiling", { description: "The recorded count of style findings in a package's own code" })
+  { description: "The recorded count of style findings in a package's own code" }
 ) {}
 
 /** The encoded value of `StrictCeiling`, written out. */

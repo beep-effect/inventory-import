@@ -21,6 +21,8 @@ import type { LocatedIssue } from "@beep/locale/Issue"
 import { Issue } from "@beep/locale/Issue"
 import type { WordsShape } from "@beep/locale/Words"
 
+import { $I } from "./internal/identity.ts"
+
 const Label = S.String.annotateKey({ description: "The field and its location in the request" })
 const Bound = S.Finite.annotateKey({ description: "A numeric limit specified by the schema" })
 const Row = S.String.check(S.isPattern(/^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/))
@@ -54,7 +56,7 @@ const RequestIssueText = S.TaggedUnion({
   MaximumProperties: { label: Label, bound: Bound },
   SetAndClear: { row: S.String.annotateKey({ description: "The item in both decision lists" }) },
   More: {}
-})
+}).pipe($I.annotate("RequestIssueText", { description: "Labels and explanations used to present a rejected request." }))
 /**
  * Labels, row locations and explanations used to present a rejected request.
  *

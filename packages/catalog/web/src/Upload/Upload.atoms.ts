@@ -68,6 +68,7 @@ import { ReadRequest } from "../Reading/values/ReadRequest.value.ts"
 import { ReaderProgress } from "../Reading/values/ReaderProgress.value.ts"
 import { StagedRows } from "../Reading/values/StagedRows.value.ts"
 import { ReaderWorkbook } from "../Reading/values/WorkbookDetails.value.ts"
+import { $I } from "../internal/identity.ts"
 import * as UploadState from "./Upload.state.ts"
 import { uploadState } from "./UploadProgress.atoms.ts"
 import { rowsOf } from "./values/RowEstimate.value.ts"
@@ -75,12 +76,18 @@ import { UploadEnd } from "./values/UploadEnd.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
 /** The reader itself failed (not the file): `message` says so, for the person. */
-class ReadFailed extends S.TaggedError<ReadFailed, { readonly brand: unique symbol }>()("ReadFailed", {
-  message: S.String
-}) {}
+class ReadFailed extends S.TaggedError<ReadFailed, { readonly brand: unique symbol }>($I.id("ReadFailed"))(
+  "ReadFailed",
+  { message: S.String },
+  { description: "The reader itself failed while reading the file" }
+) {}
 
 /** The person switched organization while the file was on its way: it was for the one they left. */
-class LeftBehind extends S.TaggedError<LeftBehind, { readonly brand: unique symbol }>()("LeftBehind", {}) {}
+class LeftBehind extends S.TaggedError<LeftBehind, { readonly brand: unique symbol }>($I.id("LeftBehind"))(
+  "LeftBehind",
+  {},
+  { description: "The person switched organizations while uploading a file" }
+) {}
 const isLeftBehind = S.is(LeftBehind)
 
 /**

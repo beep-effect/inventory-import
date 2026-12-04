@@ -11,9 +11,7 @@ import * as S from "effect/Schema"
 
 import { GitHubLogin, MachineName, RepositoryName } from "./Common.schema.ts"
 import { Enrollment } from "./Evidence.schema.ts"
-import { $AgentRecordModelId } from "./internal/identity.ts"
-
-const $I = $AgentRecordModelId.create("LocalEnrollment")
+import { $I } from "./internal/identity.ts"
 
 /**
  * One enrolled repository and the folders it is cloned in on this machine; a session started in a clone or in a
@@ -27,7 +25,7 @@ export class EnrolledRepository extends S.Opaque<EnrolledRepository, { readonly 
     clones: S.NonEmptyArray(
       S.String.check(S.isPattern(/^\/.+[^/]$/, { expected: "an absolute folder with no slash at its end" }))
     ).pipe(S.annotateKey({ description: "The folders it is cloned in on this machine" }))
-  }).pipe($I.annoteSchema("EnrolledRepository", { description: "One enrolled repository and its clones here" }))
+  }).pipe($I.annotate("EnrolledRepository", { description: "One enrolled repository and its clones here" }))
 ) {}
 
 export declare namespace EnrolledRepository {
@@ -55,7 +53,7 @@ export class LocalEnrollment extends S.Opaque<LocalEnrollment, { readonly brand:
     repositories: S.NonEmptyArray(EnrolledRepository).pipe(
       S.annotateKey({ description: "The repositories whose sessions the machine may read" })
     )
-  }).pipe($I.annoteSchema("LocalEnrollment", { description: "The machine's enrollment, as its file holds it" }))
+  }).pipe($I.annotate("LocalEnrollment", { description: "The machine's enrollment, as its file holds it" }))
 ) {}
 
 export declare namespace LocalEnrollment {
@@ -78,7 +76,7 @@ export declare namespace LocalEnrollment {
  * @category models
  */
 export const LocalEnrollmentFromJson = S.fromJsonString(LocalEnrollment).pipe(
-  $I.annoteSchema("LocalEnrollmentFromJson", { description: "The enrollment file's text" })
+  $I.annotate("LocalEnrollmentFromJson", { description: "The enrollment file's text" })
 )
 export type LocalEnrollmentFromJson = typeof LocalEnrollmentFromJson.Type
 export declare namespace LocalEnrollmentFromJson {

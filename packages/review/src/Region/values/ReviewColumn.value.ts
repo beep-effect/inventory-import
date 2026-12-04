@@ -1,6 +1,5 @@
 /**
- * `ReviewColumn`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ReviewColumn`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -9,11 +8,9 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { ColumnKey } from "../../Draft/values/ColumnKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { ColumnMatch } from "./ColumnMatch.value.ts"
 import { ColumnSize } from "./ColumnSize.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** One column of the review: what it is called, how it is sized and drawn, and how it was found in the file. */
 class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>()(
@@ -129,7 +126,7 @@ class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("ReviewColumn", { description: "One column of the review" }))
+  }).pipe($I.annotate("ColumnData", { description: "One column of the review" }))
 ) {}
 
 /** A column's schema-backed metadata and its required drawing capability. */

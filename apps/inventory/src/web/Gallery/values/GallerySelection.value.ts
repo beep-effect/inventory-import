@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { $I } from "../../../internal/identity.ts"
 import { GalleryState } from "./GalleryState.value.ts"
 
 /**
@@ -24,7 +25,7 @@ export class GallerySelection extends S.Opaque<GallerySelection, { readonly bran
       S.annotateKey({ description: "The gallery case selected by its address" }),
       S.withConstructorDefault(Effect.succeed<GalleryState>("default"))
     )
-  }).annotate({ description: "The gallery's selected example" })
+  }).pipe($I.annotate("GallerySelection", { description: "The gallery's selected example" }))
 ) {}
 
 export declare namespace GallerySelection {

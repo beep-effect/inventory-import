@@ -13,11 +13,9 @@ import { XlsxWarning } from "./XlsxDiagnostic.schema.ts"
 import { XlsxDateSystem } from "./XlsxSerial.schema.ts"
 import type { XlsxDroppedKind } from "./XlsxWorkbook.schema.ts"
 import { XlsxSheetCount, XlsxWorkbook } from "./XlsxWorkbook.schema.ts"
-import { $XlsxId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
 export { XlsxContainer } from "./XlsxDiagnostic.schema.ts"
-
-const $I = $XlsxId.create("XlsxRead")
 
 /**
  * A workbook that was read, with the oddities the read went past.
@@ -32,7 +30,7 @@ export class XlsxRead extends S.Opaque<XlsxRead, { readonly brand: unique symbol
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
-  }).pipe($I.annoteSchema("XlsxRead", { description: "A workbook and what was read past" }))
+  }).pipe($I.annotate("XlsxRead", { description: "A workbook and what was read past" }))
 ) {
   /** The kinds of part the file held that are not modelled, each once. */
   static readonly droppedKinds = (read: {
@@ -62,7 +60,7 @@ export class XlsxSheetOutline extends S.Opaque<XlsxSheetOutline, { readonly bran
     hiddenColumns: S.Array(XlsxColumn.annotateKey({ description: "One hidden column" })).pipe(
       S.annotateKey({ description: "The hidden columns" })
     )
-  }).pipe($I.annoteSchema("XlsxSheetOutline", { description: "One sheet, counted and not kept" }))
+  }).pipe($I.annotate("XlsxSheetOutline", { description: "One sheet, counted and not kept" }))
 ) {}
 
 /** `XlsxSheetOutline` on the wire. */
@@ -86,7 +84,7 @@ export class XlsxOutline extends S.Opaque<XlsxOutline, { readonly brand: unique 
     sheets: S.Array(XlsxSheetOutline.annotateKey({ description: "One sheet" })).pipe(
       S.annotateKey({ description: "The sheets, in the workbook's order" })
     )
-  }).pipe($I.annoteSchema("XlsxOutline", { description: "A workbook's date system and its sheets, counted" }))
+  }).pipe($I.annotate("XlsxOutline", { description: "A workbook's date system and its sheets, counted" }))
 ) {}
 
 /** `XlsxOutline` on the wire. */

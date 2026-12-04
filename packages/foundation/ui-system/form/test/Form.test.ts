@@ -49,7 +49,7 @@ import { FormSentence } from "@inventory/form/values/FormSentence.value"
 import { NormalizedFieldProblem } from "@inventory/form/values/NormalizedFieldProblem.value"
 import { Problems, hasProblems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 
-import { $FormId } from "../src/internal/identity.ts"
+import { $I } from "../src/internal/identity.ts"
 import type { SupplierValues } from "./fixtures/Supplier.form.ts"
 import {
   Supplier,
@@ -60,15 +60,13 @@ import {
   supplierAcross
 } from "./fixtures/Supplier.form.ts"
 
-const $I = $FormId.create("test/Form")
-
-class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>()(
+class NameTaken extends S.TaggedError<NameTaken, { readonly brand: unique symbol }>($I.id("NameTaken"))(
   "NameTaken",
   { taken: S.String.annotateKey({ description: "The name another supplier uses" }) },
-  $I.annote("NameTaken", { description: "The supplier name was already in use" })
+  { description: "The supplier name was already in use" }
 ) {}
 
-class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symbol }>()(
+class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symbol }>($I.id("BadRequest"))(
   "BadRequest",
   {
     issues: S.Array(
@@ -80,19 +78,19 @@ class BadRequest extends S.TaggedError<BadRequest, { readonly brand: unique symb
       }).annotateKey({ description: "A refusal about one box" })
     ).annotateKey({ description: "Every refusal the server reports by box" })
   },
-  $I.annote("BadRequest", { description: "The server refused the supplier and gave issues by path" })
+  { description: "The server refused the supplier and gave issues by path" }
 ) {}
 
-class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>()(
+class Offline extends S.TaggedError<Offline, { readonly brand: unique symbol }>($I.id("Offline"))(
   "Offline",
   {},
-  $I.annote("Offline", { description: "The supplier could not be sent while offline" })
+  { description: "The supplier could not be sent while offline" }
 ) {}
 
-class Down extends S.TaggedError<Down, { readonly brand: unique symbol }>()(
+class Down extends S.TaggedError<Down, { readonly brand: unique symbol }>($I.id("Down"))(
   "Down",
   { reference: S.String.annotateKey({ description: "The reference for a failure on our side" }) },
-  $I.annote("Down", { description: "The submit may have failed on our side" })
+  { description: "The submit may have failed on our side" }
 ) {}
 
 const downSaid = "It may not have gone through. Reload the page to see what is stored."
@@ -241,7 +239,7 @@ describe("the definition as a Standard Schema", () => {
   })
 
   it("keeps the schema identifier out of a field's wrong-type message", () => {
-    const SupplierCode = S.String.pipe($I.annoteSchema("SupplierCode", { description: "The supplier code" }))
+    const SupplierCode = S.String.pipe($I.annotate("SupplierCode", { description: "The supplier code" }))
     type Coded = { readonly code: string }
     const validateCode = forms.make({
       schema: S.Struct({ code: SupplierCode }),
@@ -251,14 +249,16 @@ describe("the definition as a Standard Schema", () => {
   })
 
   it("uses underlying types at the paths of wrong fields and unmatched choices", () => {
-    const name = S.String.annotate({ identifier: "@inventory/form/Name" })
-    const standing = S.Literals(["Open", "Closed"]).annotate({ identifier: "@inventory/form/Standing" })
+    const name = S.String.pipe($I.annotate("Name", { description: "A name." }))
+    const standing = S.Literals(["Open", "Closed"]).pipe(
+      $I.annotate("Standing", { description: "The supplier standing." })
+    )
     const readStanding = S.decodeUnknownResult(standing.annotate(emptySupplierName))
-    const tag = S.Literal("Open").annotate({ identifier: "@inventory/form/Tag" })
+    const tag = S.Literal("Open").pipe($I.annotate("Tag", { description: "An open standing tag." }))
     const validateFields = forms.make({
       schema: S.Struct({
         name,
-        count: S.Finite.annotate({ identifier: "@inventory/form/Count" }),
+        count: S.Finite.pipe($I.annotate("Count", { description: "A finite count." })),
         tag,
         standing,
         choice: S.Union([name, S.Finite]),

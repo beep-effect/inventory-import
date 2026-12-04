@@ -41,7 +41,6 @@
   "packages/review/src/Region/values/ColumnSize.value.ts": 1,
   "packages/review/src/Region/values/Fact.value.ts": 1,
   "packages/review/src/Region/values/FilterId.value.ts": 1,
-  "packages/review/src/Region/values/HeldRow.value.ts": 2,
   "packages/review/src/Region/values/ImportChange.value.ts": 4,
   "packages/review/src/Region/values/ImportResult.value.ts": 1,
   "packages/review/src/Region/values/Layout.value.ts": 1,

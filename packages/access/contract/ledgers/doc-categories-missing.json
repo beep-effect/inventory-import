@@ -14,6 +14,5 @@
   "packages/access/contract/src/Session/values/SignInFeatures.value.ts": 2,
   "packages/access/contract/src/Session/values/TestAccount.value.ts": 1,
   "packages/access/contract/src/Session/values/TestAccountsOffer.value.ts": 1,
-  "packages/access/contract/src/internal/identity.ts": 1,
   "packages/access/contract/src/values/AccountEmail.value.ts": 1
 }

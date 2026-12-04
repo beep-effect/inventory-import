@@ -18,6 +18,8 @@ import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
 
+import { $I } from "../internal/identity.ts"
+
 /**
  * An item's unit cost as money: `costText` of its digits.
  *
@@ -98,7 +100,7 @@ class DisplayDimensions extends S.Opaque<DisplayDimensions, { readonly brand: un
     width: DisplayMeasurement,
     height: DisplayMeasurement,
     unit: DisplayUnit
-  }).annotate({ description: "Dimensions with numbers and any named unit for display" })
+  }).pipe($I.annotate("DisplayDimensions", { description: "Dimensions with numbers and any named unit for display" }))
 ) {}
 
 class DisplayVendor extends S.Opaque<DisplayVendor, { readonly brand: unique symbol }>()(
@@ -114,7 +116,7 @@ class DisplayVendor extends S.Opaque<DisplayVendor, { readonly brand: unique sym
       ),
       S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
-  }).annotate({ description: "A vendor's name and exact preference for display" })
+  }).pipe($I.annotate("DisplayVendor", { description: "A vendor's name and exact preference for display" }))
 ) {}
 
 const DisplayVendors = S.NonEmptyArray(DisplayVendor)

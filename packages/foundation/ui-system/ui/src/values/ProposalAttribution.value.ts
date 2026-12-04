@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { Confidence } from "./Confidence.value.ts"
 import { ProposalSource } from "./ProposalSource.value.ts"
 
@@ -14,7 +15,7 @@ export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonl
   S.Struct({
     by: ProposalSource.pipe(S.annotateKey({ description: "Who made the suggestion" }), S.OptionFromOptionalKey),
     confidence: Confidence.pipe(S.annotateKey({ description: "How sure its source is" }), S.OptionFromOptionalKey)
-  }).annotate({ description: "Attribution without inventing a source or confidence." })
+  }).pipe($I.annotate("ProposalAttribution", { description: "Attribution without inventing a source or confidence." }))
 ) {}
 /** `ProposalAttribution` on the wire. */
 export declare namespace ProposalAttribution {

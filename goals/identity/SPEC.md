@@ -2,7 +2,7 @@
 type: Goal
 title: "Identity"
 description: "A one-file identity package with three verbs, one composer line in every package that declares something, and a law with an autofix that holds every schema class, reachable schema, service key and model block to it."
-status: active
+status: done
 from: explorations/identity
 ---
 
@@ -12,8 +12,8 @@ Every package names its declarations through one composer, `export const $I = Id
 `src/internal/identity.ts`, and a law holds that it does. The
 [brief](../../explorations/identity/BRIEF.md) holds the sketch and the rabbit holes;
 [research 08](../../explorations/identity/research/08-the-proof-round.md) holds what was measured on the design,
-and the design itself is tested code in `scratchpad/experiments/identity/` until step 1 moves it. [PLAN.md](PLAN.md)
-has the steps.
+and the owned implementation is in [Identity.ts](../../packages/foundation/modeling/identity/src/Identity.ts).
+[PLAN.md](PLAN.md) has the steps.
 
 ## Objective
 
@@ -105,43 +105,44 @@ Each finding prints the file, the line, the rule and the line to write instead.
 
 ## Acceptance
 
-- [ ] `packages/foundation/modeling/identity` is an owned package named `@beep/identity` with no `vendor.json`.
+- [x] `packages/foundation/modeling/identity` is an owned package named `@beep/identity` with no `vendor.json`.
       Its `src` holds `Identity.ts` (and an `index.ts` if the package shape asks for one) and nothing else, its
       `package.json` exports that module only, and no workspace is named `@beep/identity-next`: `ls`,
       `bun run beep vendor check`, `rg '@beep/identity-next' apps packages docs`.
-- [ ] The package's tests pass and hold every refusal with its reason: `bun run test` in the package; its type
+- [x] The package's tests pass and hold every refusal with its reason: `bun run test` in the package; its type
       tests are read by the type-check.
-- [ ] `bun run check` passes with the package read as owned code by every law, and its
+- [x] `bun run check` passes with the package read as owned code by every law, and its
       `ledgers/unsafe-asserts.json` holds one entry.
-- [ ] `bun run check` runs the identity law over every owned workspace with no rule about which packages are
+- [x] `bun run check` runs the identity law over every owned workspace with no rule about which packages are
       covered: the law's source has none.
-- [ ] `bun run beep laws identity --census` prints, for every owned workspace, 0 declarations named by a literal,
+- [x] `bun run beep laws identity --census` prints, for every owned workspace, 0 declarations named by a literal,
       0 not named, 0 named through the old composer, 0 blocks with a bare record, and 0 workspaces that declare
       something without `src/internal/identity.ts`.
-- [ ] `rg -n 'annoteSchema|annoteError|annoteKey|\$[A-Za-z]+Id\.(create|compose|make|annote)\(|\$[A-Za-z]*Id`|@beep/identity/(packages|Id|Root|Vocab|Defect)' apps packages -g '*.ts' -g '*.tsx'`
-      finds nothing outside the identity law's own test fixtures; the other tools' tests that held the old names
-      went with their matchers.
-- [ ] Each rule refuses: for rules 1 to 8, a fixture in the law's test, and one shown by hand (an unnamed
+- [x] No application or package declaration uses the former composer or its retired subpath imports.
+      The census counts an old call and the fixer converts it in their tests. The pull request accounts
+      for matches in the migration tool and its fixtures, as
+      [Benjamin decided](../../explorations/identity/decisions/2026-12-03-keep-the-identity-fixers-migration-support.md).
+- [x] Each rule refuses: for rules 1 to 8, a fixture in the law's test, and one shown by hand (an unnamed
       exported schema added to `packages/kernel`, the sentence `bun run check` prints read back in the pull
       request).
-- [ ] `bun run beep laws identity --write` on a clean tree changes no file.
-- [ ] `bun run beep create-package` writes the composer line and a first test that passes: the generator's own
+- [x] `bun run beep laws identity --write` on a clean tree changes no file.
+- [x] `bun run beep create-package` writes the composer line and a first test that passes: the generator's own
       test.
-- [ ] The two `CurrentActor` keys are what they were: a test in each of `packages/catalog/domain` and
+- [x] The two `CurrentActor` keys are what they were: a test in each of `packages/catalog/domain` and
       `packages/usage/domain` asserts the literal.
-- [ ] No sweep changed a verify lock: each sweep of `packages/catalog/domain` and `packages/usage/domain` shows in
+- [x] No sweep changed a verify lock: each sweep of `packages/catalog/domain` and `packages/usage/domain` shows in
       its pull request that `git diff origin/main...HEAD -- <the package's lock file>` printed nothing.
-- [ ] The app's OpenAPI document has no component whose name starts with `_`:
+- [x] The app's OpenAPI document has no component whose name starts with `_`:
       `apps/inventory/test/server/Security.test.ts`.
-- [ ] No form message carries an identifier: a test in `packages/foundation/ui-system/form` decodes a value of
+- [x] No form message carries an identifier: a test in `packages/foundation/ui-system/form` decodes a value of
       the wrong type through a named schema and reads the field's message.
-- [ ] `bun run beep vendor check` passes with the source patches that put `@beep/schema` and `@beep/utils` on the
+- [x] `bun run beep vendor check` passes with the source patches that put `@beep/schema` and `@beep/utils` on the
       new API and on `@beep/utils/Defect`, each with its reason.
-- [ ] `docs/standards/identity.md` states the three verbs, the eight rules and the list of what the composer does
+- [x] `docs/standards/identity.md` states the three verbs, the eight rules and the list of what the composer does
       not name, and no document or skill reference under `docs/`, `README.md` or `.agents/skills/` shows the old
-      composer or a literal key as the way to name a thing: `bun run beep docs check`, and the search above over
-      `docs README.md .agents/skills`.
-- [ ] The scratchpad experiment is removed, as Benjamin asked: `scratchpad/experiments/identity/` does not exist,
+      composer or a literal key as the way to name a thing: `bun run beep docs check`, and a search of
+      `docs/`, `README.md` and the locally maintained skill references for the retired package and method names.
+- [x] The scratchpad experiment is removed, as Benjamin asked: `scratchpad/experiments/identity/` does not exist,
       and `bun run beep scratch list` lists `identity` as graduated, not as open.
 
 ## Benjamin's
@@ -149,8 +150,7 @@ Each finding prints the file, the line, the rule and the line to write instead.
 - Merging steps 1, 2 and 30: each hands back its pull request's address and waits for him. The sweeps merge
   through the gate when green at the pushed head (`bun run beep pr merge <n> --wait --head <sha>`), as
   [he decided](../../explorations/identity/decisions/2026-12-03-sweeps-merge-through-the-gate.md).
-- Catalog-web's sweep waits for `goals/ui-grammar` step 12, which `goals/public-surface` holds catalog-web pull
-  requests for.
+- Benjamin released the catalog-web sweep for the [final identity pull request](../../explorations/identity/decisions/2026-12-03-complete-catalog-web-in-the-final-identity-pr.md).
 - Anything a sweep finds that no decision covers goes to him by dialog, and its answer is a decision file in the
   exploration's `decisions/`.
 

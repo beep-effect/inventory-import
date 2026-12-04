@@ -31,7 +31,6 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RepoError } from "../../Cli.errors.ts"
@@ -41,6 +40,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
 import { PathCover, collapsedLine, decodeJsonc } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import {
   diagnosticLines,
   expectError,
@@ -69,8 +69,6 @@ export {
 } from "./ScratchDirectives.rules.ts"
 export { bunFiles, bunInstall, bunTypes, type Install, type Listing, programFiles } from "./ScratchTools.task.ts"
 
-const $I = $RepoCliId.create("commands/Scratch/Scratch.rules")
-
 const scratchpad = scratchpadFolder
 /** An experiment older than this many days is named when the experiments are listed. */
 export const oldAfterDays = 30
@@ -91,7 +89,7 @@ export const GraduationPath = S.String.check(
     (path: string) => path !== scratchpad && !Str.startsWith(`${scratchpad}/`)(path) && !Str.startsWith("..")(path),
     { expected: "a path inside the repository and outside the scratchpad" }
   )
-).pipe($I.annoteSchema("GraduationPath", { description: "Where an experiment may graduate to, from the root" }))
+).pipe($I.annotate("GraduationPath", { description: "Where an experiment may graduate to, from the root" }))
 
 /** The decoded value of `GraduationPath`. */
 export type GraduationPath = typeof GraduationPath.Type
@@ -109,7 +107,7 @@ export declare namespace GraduationPath {
  */
 // literal-case: the status words people write in an experiment note
 export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
-  $I.annoteSchema("Status", { description: "Open, graduated into a package, or dropped" })
+  $I.annotate("Status", { description: "Open, graduated into a package, or dropped" })
 )
 export type Status = typeof Status.Type
 /** `Status` on the wire. */
@@ -127,7 +125,7 @@ const day = S.String.pipe(
  *
  * @category schemas
  */
-export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I`Note`)(
+export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I.id("Note"))(
   {
     // literal-case: the status words people write in an experiment note
     status: S.Literal("open").pipe(S.annotateKey({ description: "An experiment with a folder is open" })),
@@ -139,7 +137,7 @@ export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I`No
       })
     )
   },
-  $I.annote("Note", { description: "What an experiment is, when it started and the libraries only it needs" })
+  { description: "What an experiment is, when it started and the libraries only it needs" }
 ) {}
 /** `Note` on the wire. */
 export declare namespace Note {
@@ -166,7 +164,7 @@ class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   }).pipe(
-    $I.annoteSchema("NoteFrontmatter", {
+    $I.annotate("ScratchNoteFrontmatter", {
       description: "An experiment note with comma-separated libraries in its header"
     })
   )
@@ -182,7 +180,7 @@ const NoteFromFrontmatter = NoteFrontmatter.pipe(S.decodeTo(Note))
 export const Ending = S.TaggedUnion({
   Graduated: { to: S.String.pipe(S.annotateKey({ description: "Where its code went, from the root" })) },
   Dropped: {}
-}).pipe($I.annoteSchema("Ending", { description: "Graduated to a place in the repository, or dropped" }))
+}).pipe($I.annotate("Ending", { description: "Graduated to a place in the repository, or dropped" }))
 
 /**
  * The decoded value of `Ending`.
@@ -213,14 +211,14 @@ export declare namespace Ending {
  *
  * @category schemas
  */
-export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I`Ended`)(
+export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I.id("Ended"))(
   {
     day,
     name: S.String.pipe(S.annotateKey({ description: "The experiment's name" })),
     ending: Ending.pipe(S.annotateKey({ description: "Graduated and where to, or dropped" })),
     learned: S.String.pipe(S.annotateKey({ description: "What was learned, in one line" }))
   },
-  $I.annote("Ended", { description: "An experiment that ended, how, and what was learned" })
+  { description: "An experiment that ended, how, and what was learned" }
 ) {}
 /** `Ended` on the wire. */
 export declare namespace Ended {
@@ -237,7 +235,7 @@ export declare namespace Ended {
  *
  * @category schemas
  */
-export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: unique symbol }>($I`ScratchPackage`)(
+export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: unique symbol }>($I.id("ScratchPackage"))(
   {
     name: S.String.pipe(S.annotateKey({ description: "The scratchpad's package name" })),
     dependencies: S.Record(S.String, S.String).pipe(
@@ -253,7 +251,7 @@ export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: un
       S.annotateKey({ description: "The scratchpad's checks, run as the CLI writes them; none when absent" })
     )
   },
-  $I.annote("ScratchPackage", { description: "The scratchpad's name and what it depends on" })
+  { description: "The scratchpad's name and what it depends on" }
 ) {}
 /** `ScratchPackage` on the wire. */
 export declare namespace ScratchPackage {
@@ -319,7 +317,7 @@ export const ScratchFinding = S.TaggedUnion({
     files: S.Int.pipe(S.annotateKey({ description: "How many files were deleted" })),
     libraries: S.Array(S.String).pipe(S.annotateKey({ description: "The libraries removed with it" }))
   }
-}).pipe($I.annoteSchema("ScratchFinding", { description: "What a scratch command made, found, listed or ended" }))
+}).pipe($I.annotate("ScratchFinding", { description: "What a scratch command made, found, listed or ended" }))
 
 /**
  * The decoded value of `ScratchFinding`.
@@ -518,7 +516,7 @@ export const EndedLogLine = S.String.pipe(
     ),
     encode: SchemaGetter.transform(logLine)
   }),
-  $I.annoteSchema("EndedLogLine", { description: "An ended experiment as its line of the log" })
+  $I.annotate("EndedLogLine", { description: "An ended experiment as its line of the log" })
 )
 
 /** The decoded value of `EndedLogLine`. */
@@ -655,7 +653,9 @@ export const noteText = (options: { readonly name: string; readonly note: Note; 
 
 /** The part of a tsconfig file the scan reads. */
 class Included extends S.Opaque<Included, { readonly brand: unique symbol }>()(
-  S.Struct({ include: S.String.pipe(S.Array, S.optionalKey) })
+  S.Struct({ include: S.String.pipe(S.Array, S.optionalKey) }).pipe(
+    $I.annotate("Included", { description: "The part of a tsconfig file the scan reads." })
+  )
 ) {}
 
 /**
@@ -671,7 +671,7 @@ const IncludeEntry = S.String.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an include entry is not written back from what it names")
   }),
-  $I.annoteSchema("IncludeEntry", { description: "A tsconfig include entry, read as the file or folder it names" })
+  $I.annotate("IncludeEntry", { description: "A tsconfig include entry, read as the file or folder it names" })
 )
 
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A

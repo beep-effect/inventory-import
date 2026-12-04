@@ -37,10 +37,10 @@ import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import type { Curie } from "@beep/identity/Vocab"
 import { Vocabulary } from "@beep/vocabulary/Model"
 import type { LiftPath, PathMark } from "@beep/vocabulary/Pointer"
 import { noTermFor, pathFor, pointerFor, readKeyMark } from "@beep/vocabulary/Pointer"
+import type { Curie } from "@beep/vocabulary/Vocab"
 
 import { Activity } from "@inventory/kernel/Activity"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

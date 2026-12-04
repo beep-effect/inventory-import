@@ -56,6 +56,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { auditColumns } from "./internal/auditLine.ts"
+import { $I } from "./internal/identity.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 import { storedFormat } from "./internal/storedFormat.ts"
@@ -65,47 +66,61 @@ type LookupError = S.SchemaError | SqlError.SqlError
 const projection = "ImportBatches"
 
 class OwnerRow extends S.Opaque<OwnerRow, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String }).annotate({
-    description: "The organization an import's file or confirms are kept under"
-  })
+  S.Struct({ organizationId: S.String }).pipe(
+    $I.annotate("OwnerRow", {
+      description: "The organization an import's file or confirms are kept under"
+    })
+  )
 ) {}
 
 class FileRow extends S.Opaque<FileRow, { readonly brand: unique symbol }>()(
-  S.Struct({ fileName: S.String }).annotate({ description: "A staged import's file name, as importFileRow holds it" })
+  S.Struct({ fileName: S.String }).pipe(
+    $I.annotate("FileRow", { description: "A staged import's file name, as importFileRow holds it" })
+  )
 ) {}
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, importId: S.String }).annotate({
-    description: "One organization's import, as a read names it"
-  })
+  S.Struct({ organizationId: S.String, importId: S.String }).pipe(
+    $I.annotate("Asked", {
+      description: "One organization's import, as a read names it"
+    })
+  )
 ) {}
 
 class MarkAsked extends S.Opaque<MarkAsked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, stream: S.String, seq: S.Int }).annotate({
-    description: "The place of an event, under the organization its marker is kept"
-  })
+  S.Struct({ organizationId: S.String, stream: S.String, seq: S.Int }).pipe(
+    $I.annotate("MarkAsked", {
+      description: "The place of an event, under the organization its marker is kept"
+    })
+  )
 ) {}
 
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
-  S.Struct({ one: S.Int }).annotate({ description: "A row found, whatever it holds" })
+  S.Struct({ one: S.Int }).pipe($I.annotate("Found", { description: "A row found, whatever it holds" }))
 ) {}
 
 class BatchAsked extends S.Opaque<BatchAsked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, importId: S.String, id: S.String }).annotate({
-    description: "One confirm of one organization's import, by its command id"
-  })
+  S.Struct({ organizationId: S.String, importId: S.String, id: S.String }).pipe(
+    $I.annotate("BatchAsked", {
+      description: "One confirm of one organization's import, by its command id"
+    })
+  )
 ) {}
 
 class ConfirmerRow extends S.Opaque<ConfirmerRow, { readonly brand: unique symbol }>()(
-  S.Struct({ confirmedById: S.String, confirmedByName: S.String }).annotate({
-    description: "Who confirmed, as importBatchRow holds them"
-  })
+  S.Struct({ confirmedById: S.String, confirmedByName: S.String }).pipe(
+    $I.annotate("ConfirmerRow", {
+      description: "Who confirmed, as importBatchRow holds them"
+    })
+  )
 ) {}
 
 class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: S.String, importId: S.String, change: S.Int }).annotate({
-    description: "The confirms of one organization's import a take-back recorded at `change` reversed"
-  })
+  S.Struct({ organizationId: S.String, importId: S.String, change: S.Int }).pipe(
+    $I.annotate("ReversedAsked", {
+      description: "The confirms of one organization's import a take-back recorded at `change` reversed"
+    })
+  )
 ) {}
 
 /**
@@ -123,9 +138,10 @@ export const StoredOutcome = S.Union([
     reasonFormat: storedFormat.earlier,
     reason: S.String
   })
-])
-  .pipe(S.toTaggedUnion("reasonFormat"))
-  .annotate({ description: "The recorded outcome and the original English on earlier rows" })
+]).pipe(
+  S.toTaggedUnion("reasonFormat"),
+  $I.annotate("StoredOutcome", { description: "The recorded outcome and the original English on earlier rows" })
+)
 export type StoredOutcome = typeof StoredOutcome.Type
 /**
  * The encoded side of `StoredOutcome`.
@@ -165,7 +181,11 @@ class ChangeWire extends S.Opaque<ChangeWire, { readonly brand: unique symbol }>
     ...Struct.pick(BatchChange.fields, ["rowNumber", "part", "sku"]),
     change: StoredJsonChange,
     decidedByName: S.OptionFromNullOr(S.String)
-  }).annotate({ description: "One value a confirm wrote that differs from the file, on its way to importChangeRow" })
+  }).pipe(
+    $I.annotate("ChangeWire", {
+      description: "One value a confirm wrote that differs from the file, on its way to importChangeRow"
+    })
+  )
 ) {}
 
 /** The most rows one statement carries: each piece is one bound value json_each reads. */

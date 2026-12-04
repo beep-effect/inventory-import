@@ -12,6 +12,5 @@
   "packages/kernel/src/Storage.errors.ts": 3,
   "packages/kernel/src/Terms.rules.ts": 5,
   "packages/kernel/src/Terms.vocab.ts": 5,
-  "packages/kernel/src/Text.schema.ts": 3,
-  "packages/kernel/src/internal/identity.ts": 1
+  "packages/kernel/src/Text.schema.ts": 3
 }

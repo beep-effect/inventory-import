@@ -37,6 +37,8 @@ import * as Span from "@beep/observability/Span"
 
 import { TraceId } from "@inventory/kernel/Ids"
 
+import { $I } from "../../internal/identity.ts"
+
 /** The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure. */
 export const errorType = "error.type"
 
@@ -44,7 +46,7 @@ export const errorType = "error.type"
 class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The failure's name: a tagged error's identifier, or a class's" }))
-  }).annotate({ description: "A failure's name" })
+  }).pipe($I.annotate("Named", { description: "A failure's name" }))
 ) {}
 
 /**

@@ -16,6 +16,7 @@ import { Instant } from "@inventory/kernel/Text"
 import { ItemFields } from "../Item/values/ItemFields.value.ts"
 import { Suggestion } from "../Suggestion/values/Suggestion.value.ts"
 import { personName } from "../internal/described.ts"
+import { $I } from "../internal/identity.ts"
 import { ImportId } from "../values/ImportId.id.ts"
 import { RowId } from "../values/RowId.id.ts"
 import { PressPicture } from "./Press.payload.ts"
@@ -38,7 +39,7 @@ import { UnusedColumn } from "./values/UnusedColumn.value.ts"
  * One file on its way in, without its rows (those are fetched once from `table`, since they never change). While
  * `status` is `open` nothing has been stored as an item.
  */
-export class ImportView extends S.Class<ImportView, { readonly brand: unique symbol }>("ImportView")(
+export class ImportView extends S.Class<ImportView, { readonly brand: unique symbol }>($I.id("ImportView"))(
   {
     id: ImportId.annotateKey({ description: "The import's id: the id its upload was given" }),
     fileName: S.String.annotateKey({
@@ -177,10 +178,11 @@ export class SuggestOutcome extends S.Opaque<SuggestOutcome, { readonly brand: u
     ).annotateKey({
       description: "What was suggested, refused or left open"
     })
-  }).annotate({
-    identifier: "SuggestOutcome",
-    description: "What a request for suggestions did: what it stored, who answered and what happened, in lines"
-  })
+  }).pipe(
+    $I.annotate("SuggestOutcome", {
+      description: "What a request for suggestions did: what it stored, who answered and what happened, in lines"
+    })
+  )
 ) {}
 /** `SuggestOutcome` on the wire. */
 export declare namespace SuggestOutcome {
@@ -209,11 +211,12 @@ export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique 
     older: S.Natural.annotateKey({
       description: "How many more open imports there are, older than those in views. Zero when every one is shown"
     })
-  }).annotate({
-    identifier: "OpenImports",
-    description:
-      "The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each"
-  })
+  }).pipe(
+    $I.annotate("OpenImports", {
+      description:
+        "The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each"
+    })
+  )
 ) {}
 /** `OpenImports` on the wire. */
 export declare namespace OpenImports {
@@ -235,7 +238,7 @@ export class PastImports extends S.Opaque<PastImports, { readonly brand: unique 
         description: `The confirmed imports, last confirmed first, at most ${pastImportsShown}`
       }),
     older: S.Natural.annotateKey({ description: "How many more there are, older than those listed. Zero when all are" })
-  }).annotate({ identifier: "PastImports", description: "The organization's confirmed imports, newest first" })
+  }).pipe($I.annotate("PastImports", { description: "The organization's confirmed imports, newest first" }))
 ) {}
 /** `PastImports` on the wire. */
 export declare namespace PastImports {

@@ -6,9 +6,7 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $LocaleId } from "./internal/identity.ts"
-
-const $I = $LocaleId.create("LocaleTag")
+import { $I } from "./internal/identity.ts"
 
 /**
  * A language the app can be read in: English, Spanish, Spanish as written in Mexico, or the pseudo-locale made from the
@@ -22,7 +20,7 @@ const $I = $LocaleId.create("LocaleTag")
  */
 // literal-case: BCP 47 language tags
 export const LocaleTag = LiteralKit(["en", "es", "es-MX", "en-XA"]).pipe(
-  $I.annoteSchema("LocaleTag", {
+  $I.annotate("LocaleTag", {
     description:
       "A language the app can be read in: English, Spanish, Spanish as written in Mexico, or the pseudo-locale made from the English"
   })
@@ -39,7 +37,7 @@ export declare namespace LocaleTag {
  * @category models
  */
 export const Shipped = LocaleTag.pick(["en", "es", "es-MX"]).pipe(
-  $I.annoteSchema("Shipped", {
+  $I.annotate("Shipped", {
     description:
       "A language a person can choose to read the app in: every language but the pseudo-locale, which only the development switch offers"
   })
@@ -55,7 +53,7 @@ export declare namespace Shipped {
  * @category models
  */
 export const Translated = LocaleTag.pick(["es", "es-MX"]).pipe(
-  $I.annoteSchema("Translated", {
+  $I.annotate("Translated", {
     description: "A language whose words are translated from the English and kept in a catalog of its own"
   })
 )

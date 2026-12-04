@@ -22,11 +22,17 @@ import type { MemberKey } from "@inventory/kernel/Member"
 import { Member, sameMemberKey } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { $I } from "../../src/internal/identity.ts"
+
 /** Who is signed in: a member, or nobody. */
 type Who = O.Option<Member>
 
 /** The session could not be read. */
-class Unread extends S.TaggedError<Unread, { readonly brand: unique symbol }>()("Unread", {}) {}
+class Unread extends S.TaggedError<Unread, { readonly brand: unique symbol }>($I.id("Unread"))(
+  "Unread",
+  {},
+  { description: "The session could not be read" }
+) {}
 
 /**
  * A member, by id, in an organization (Prairie unless the test says otherwise), of an account (its id unless the test

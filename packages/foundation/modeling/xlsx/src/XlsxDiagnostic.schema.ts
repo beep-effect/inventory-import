@@ -12,9 +12,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { XlsxAddress, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
-import { $XlsxId } from "./internal/identity.ts"
-
-const $I = $XlsxId.create("XlsxDiagnostic")
+import { $I } from "./internal/identity.ts"
 
 const path = S.String.check(S.isMaxLength(1024)).pipe(S.annotateKey({ description: "The part's path in the archive" }))
 const sheet = S.String.check(S.isMaxLength(255)).pipe(S.annotateKey({ description: "The sheet's name" }))
@@ -39,7 +37,7 @@ export const XlsxContainer = LiteralKit([
   "OtherZip",
   "OtherOle",
   "NotAnArchive"
-]).pipe($I.annoteSchema("XlsxContainer", { description: "What a file is, from its first bytes and the names inside" }))
+]).pipe($I.annotate("XlsxContainer", { description: "What a file is, from its first bytes and the names inside" }))
 
 /**
  * Runtime type of {@link XlsxContainer}.
@@ -86,7 +84,7 @@ export class NotAWorkbook extends S.Opaque<NotAWorkbook, { readonly brand: uniqu
   S.Struct({
     kind: S.tag("NotAWorkbook"),
     container: XlsxContainer.pipe(S.annotateKey({ description: "What the file is instead" }))
-  }).pipe($I.annoteSchema("NotAWorkbook", { description: "The file is not an .xlsx workbook" }))
+  }).pipe($I.annotate("NotAWorkbook", { description: "The file is not an .xlsx workbook" }))
 ) {}
 
 /** `NotAWorkbook` on the wire. */
@@ -100,7 +98,7 @@ export declare namespace NotAWorkbook {
 /** A part a workbook must have is not in the archive. */
 export class MissingPart extends S.Opaque<MissingPart, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("MissingPart"), path }).pipe(
-    $I.annoteSchema("MissingPart", { description: "A part the workbook names is not in the archive" })
+    $I.annotate("MissingPart", { description: "A part the workbook names is not in the archive" })
   )
 ) {}
 
@@ -115,7 +113,7 @@ export declare namespace MissingPart {
 /** The archive holds one path twice, so two readers could be shown two different workbooks. */
 export class DuplicatePart extends S.Opaque<DuplicatePart, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("DuplicatePart"), path }).pipe(
-    $I.annoteSchema("DuplicatePart", { description: "The archive holds one path twice" })
+    $I.annotate("DuplicatePart", { description: "The archive holds one path twice" })
   )
 ) {}
 
@@ -140,7 +138,7 @@ export const XlsxArchiveDamage = LiteralKit([
   "SizeMismatch",
   "Unsupported",
   "BodyConsumed"
-]).pipe($I.annoteSchema("XlsxArchiveDamage", { description: "How the archive is damaged" }))
+]).pipe($I.annotate("XlsxArchiveDamage", { description: "How the archive is damaged" }))
 
 /**
  * Runtime type of {@link XlsxArchiveDamage}.
@@ -167,7 +165,7 @@ export class DamagedArchive extends S.Opaque<DamagedArchive, { readonly brand: u
     kind: S.tag("DamagedArchive"),
     damage: XlsxArchiveDamage.pipe(S.annotateKey({ description: "How it is damaged" })),
     reason: short("What the zip reader said")
-  }).pipe($I.annoteSchema("DamagedArchive", { description: "The archive is damaged or cut short" }))
+  }).pipe($I.annotate("DamagedArchive", { description: "The archive is damaged or cut short" }))
 ) {}
 
 /** `DamagedArchive` on the wire. */
@@ -187,7 +185,7 @@ export class DamagedXml extends S.Opaque<DamagedXml, { readonly brand: unique sy
     line: whole("1-based line of the problem, 0 when unknown"),
     column: whole("1-based column of the problem, 0 when unknown"),
     reason: short("What the XML reader said")
-  }).pipe($I.annoteSchema("DamagedXml", { description: "A part is not well-formed XML" }))
+  }).pipe($I.annotate("DamagedXml", { description: "A part is not well-formed XML" }))
 ) {}
 
 /** `DamagedXml` on the wire. */
@@ -217,7 +215,7 @@ export const XlsxLimit = LiteralKit([
   "Columns",
   "CellChars",
   "Xml"
-]).pipe($I.annoteSchema("XlsxLimit", { description: "Which cap a read ran into" }))
+]).pipe($I.annotate("XlsxLimit", { description: "Which cap a read ran into" }))
 
 /**
  * Runtime type of {@link XlsxLimit}.
@@ -265,7 +263,7 @@ export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: uni
     kind: S.tag("LimitExceeded"),
     limit: XlsxLimit.pipe(S.annotateKey({ description: "Which cap" })),
     path
-  }).pipe($I.annoteSchema("LimitExceeded", { description: "The file went past one of its caps" }))
+  }).pipe($I.annotate("LimitExceeded", { description: "The file went past one of its caps" }))
 ) {}
 
 /** `LimitExceeded` on the wire. */
@@ -284,7 +282,7 @@ export declare namespace LimitExceeded {
  * @category schemas
  */
 export const XlsxPartProblem = LiteralKit(["NotAWorksheet", "SharedBySheets"]).pipe(
-  $I.annoteSchema("XlsxPartProblem", { description: "How a part is not what the workbook says it is" })
+  $I.annotate("XlsxPartProblem", { description: "How a part is not what the workbook says it is" })
 )
 
 /**
@@ -305,7 +303,7 @@ export class MalformedPart extends S.Opaque<MalformedPart, { readonly brand: uni
     kind: S.tag("MalformedPart"),
     path,
     problem: XlsxPartProblem.pipe(S.annotateKey({ description: "How the part is not what the workbook says" }))
-  }).pipe($I.annoteSchema("MalformedPart", { description: "A part is not what the workbook says it is" }))
+  }).pipe($I.annotate("MalformedPart", { description: "A part is not what the workbook says it is" }))
 ) {}
 
 /** `MalformedPart` on the wire. */
@@ -323,7 +321,7 @@ export declare namespace MalformedPart {
  */
 export class InvalidOptions extends S.Opaque<InvalidOptions, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("InvalidOptions") }).pipe(
-    $I.annoteSchema("InvalidOptions", { description: "The read options are outside their bounds" })
+    $I.annotate("InvalidOptions", { description: "The read options are outside their bounds" })
   )
 ) {}
 
@@ -336,7 +334,7 @@ export declare namespace InvalidOptions {
 
 /** The workbook names no sheet. */
 export class NoSheets extends S.Opaque<NoSheets, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("NoSheets") }).pipe($I.annoteSchema("NoSheets", { description: "The workbook has no sheet" }))
+  S.Struct({ kind: S.tag("NoSheets") }).pipe($I.annotate("NoSheets", { description: "The workbook has no sheet" }))
 ) {}
 
 /** `NoSheets` on the wire. */
@@ -352,7 +350,7 @@ export declare namespace NoSheets {
  * @category schemas
  */
 export const XlsxUnreadableReason = LiteralKit(["SharedString", "Number", "Boolean", "ErrorCode", "Date"]).pipe(
-  $I.annoteSchema("XlsxUnreadableReason", { description: "What kind of value the cell failed to be" })
+  $I.annotate("XlsxUnreadableReason", { description: "What kind of value the cell failed to be" })
 )
 
 /**
@@ -387,7 +385,7 @@ export class UnreadableCell extends S.Opaque<UnreadableCell, { readonly brand: u
     sheet,
     address,
     reason: XlsxUnreadableReason.pipe(S.annotateKey({ description: "What the cell failed to be" }))
-  }).pipe($I.annoteSchema("UnreadableCell", { description: "A cell the file itself gets wrong" }))
+  }).pipe($I.annotate("UnreadableCell", { description: "A cell the file itself gets wrong" }))
 ) {}
 
 /** `UnreadableCell` on the wire. */
@@ -407,7 +405,7 @@ export class BadAddress extends S.Opaque<BadAddress, { readonly brand: unique sy
     sheet,
     row: XlsxRowNumber.pipe(S.annotateKey({ description: "The row it was read in" })),
     raw: short("The reference as written")
-  }).pipe($I.annoteSchema("BadAddress", { description: "A reference that cannot be read or repeats another" }))
+  }).pipe($I.annotate("BadAddress", { description: "A reference that cannot be read or repeats another" }))
 ) {}
 
 /** `BadAddress` on the wire. */
@@ -426,7 +424,7 @@ export class RowOutOfOrder extends S.Opaque<RowOutOfOrder, { readonly brand: uni
     kind: S.tag("RowOutOfOrder"),
     sheet,
     row: XlsxRowNumber.pipe(S.annotateKey({ description: "The row that came late" }))
-  }).pipe($I.annoteSchema("RowOutOfOrder", { description: "A row written after a later one" }))
+  }).pipe($I.annotate("RowOutOfOrder", { description: "A row written after a later one" }))
 ) {}
 
 /** `RowOutOfOrder` on the wire. */
@@ -441,7 +439,7 @@ export declare namespace RowOutOfOrder {
 /** A cell names a style the workbook does not have; it was read as General. */
 export class UnknownStyle extends S.Opaque<UnknownStyle, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("UnknownStyle"), sheet, address, style: whole("The style index the cell names") }).pipe(
-    $I.annoteSchema("UnknownStyle", { description: "A cell names a style the workbook does not have" })
+    $I.annotate("UnknownStyle", { description: "A cell names a style the workbook does not have" })
   )
 ) {}
 
@@ -462,7 +460,7 @@ export class FormatNotShown extends S.Opaque<FormatNotShown, { readonly brand: u
     sheet,
     code: short("The format code"),
     cells: whole("Cells with a number or a date under the format")
-  }).pipe($I.annoteSchema("FormatNotShown", { description: "A format whose displayed text is not worked out" }))
+  }).pipe($I.annotate("FormatNotShown", { description: "A format whose displayed text is not worked out" }))
 ) {}
 
 /** `FormatNotShown` on the wire. */
@@ -478,7 +476,7 @@ export declare namespace FormatNotShown {
 /** A formula with no saved result: the cell reads as blank. */
 export class FormulaWithoutResult extends S.Opaque<FormulaWithoutResult, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("FormulaWithoutResult"), sheet, address }).pipe(
-    $I.annoteSchema("FormulaWithoutResult", { description: "A formula the file saved no result for" })
+    $I.annotate("FormulaWithoutResult", { description: "A formula the file saved no result for" })
   )
 ) {}
 
@@ -494,7 +492,7 @@ export declare namespace FormulaWithoutResult {
 /** A date cell holds serial 60 of the 1900 system: 29 February 1900, a day that never was. */
 export class FictitiousLeapDay extends S.Opaque<FictitiousLeapDay, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("FictitiousLeapDay"), sheet, address }).pipe(
-    $I.annoteSchema("FictitiousLeapDay", { description: "A date cell holds 29 February 1900" })
+    $I.annotate("FictitiousLeapDay", { description: "A date cell holds 29 February 1900" })
   )
 ) {}
 
@@ -514,7 +512,7 @@ export class DeclaredExtentWrong extends S.Opaque<DeclaredExtentWrong, { readonl
     sheet,
     declared: XlsxRange.pipe(S.annotateKey({ description: "The extent the file claims" })),
     found: S.Option(XlsxRange).pipe(S.annotateKey({ description: "The extent of the cells that hold something" }))
-  }).pipe($I.annoteSchema("DeclaredExtentWrong", { description: "A sheet's declared extent misses its cells" }))
+  }).pipe($I.annotate("DeclaredExtentWrong", { description: "A sheet's declared extent misses its cells" }))
 ) {}
 
 /** `DeclaredExtentWrong` on the wire. */
@@ -554,7 +552,7 @@ export const XlsxWarningFinding = LiteralKit([
       DeclaredExtentWrong
     )
   )
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxWarningFinding", { description: "What a read goes past" }))
+  .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxWarningFinding", { description: "What a read goes past" }))
 
 /**
  * Runtime type of {@link XlsxWarningFinding}.
@@ -606,7 +604,7 @@ export const XlsxFatalFinding = XlsxFatalKind.mapMembers(() =>
     InvalidOptions,
     NoSheets
   )
-).pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxFatalFinding", { description: "What stops a read" }))
+).pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxFatalFinding", { description: "What stops a read" }))
 
 /**
  * Runtime type of {@link XlsxFatalFinding}.
@@ -634,7 +632,7 @@ export class XlsxWarning extends S.Opaque<XlsxWarning, { readonly brand: unique 
   S.Struct({
     severity: S.tag("Warning"),
     finding: XlsxWarningFinding.pipe(S.annotateKey({ description: "What was read past" }))
-  }).pipe($I.annoteSchema("XlsxWarning", { description: "An oddity the read went past" }))
+  }).pipe($I.annotate("XlsxWarning", { description: "An oddity the read went past" }))
 ) {}
 
 /** `XlsxWarning` on the wire. */
@@ -650,7 +648,7 @@ export class XlsxFatal extends S.Opaque<XlsxFatal, { readonly brand: unique symb
   S.Struct({
     severity: S.tag("Fatal"),
     finding: XlsxFatalFinding.pipe(S.annotateKey({ description: "What stopped the read" }))
-  }).pipe($I.annoteSchema("XlsxFatal", { description: "A problem that stopped the read" }))
+  }).pipe($I.annotate("XlsxFatal", { description: "A problem that stopped the read" }))
 ) {}
 
 /** `XlsxFatal` on the wire. */
@@ -668,7 +666,7 @@ export declare namespace XlsxFatal {
  */
 export const XlsxDiagnostic = LiteralKit(["Warning", "Fatal"])
   .mapMembers(() => Tuple.make(XlsxWarning, XlsxFatal))
-  .pipe(S.toTaggedUnion("severity"), $I.annoteSchema("XlsxDiagnostic", { description: "One finding and how serious" }))
+  .pipe(S.toTaggedUnion("severity"), $I.annotate("XlsxDiagnostic", { description: "One finding and how serious" }))
 
 /**
  * Runtime type of {@link XlsxDiagnostic}.

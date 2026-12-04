@@ -1,11 +1,14 @@
 /**
- * The identity composer of the agent-record-ingest driver, composed from the root of `@beep/identity/packages`, which has
- * no entry for it, so the identifiers read `@beep/agent-record-ingest/...`, as they would from one.
+ * The identity composer for `@beep/agent-record-ingest`.
  *
  * @packageDocumentation
  */
 
-import { $I } from "@beep/identity/packages"
+import * as Identity from "@beep/identity/Identity"
 
-/** Identity composer for `@beep/agent-record-ingest`. */
-export const $AgentRecordIngestId = $I.compose("agent-record-ingest").$AgentRecordIngestId
+/**
+ * Names the declarations in `@beep/agent-record-ingest`.
+ *
+ * @category constants
+ */
+export const $I = Identity.make("@beep/agent-record-ingest")

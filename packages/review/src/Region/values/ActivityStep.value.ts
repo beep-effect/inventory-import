@@ -1,6 +1,5 @@
 /**
- * `ActivityStep`, as `internal/schema/activity.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `ActivityStep`, as `internal/schema/activity.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -10,14 +9,12 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ReviewId } from "../../internal/identity.ts"
+import { $I } from "../../internal/identity.ts"
 import { FixSource } from "./FixSource.value.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
 
 /** Who took a step of the run: the reader, a rule or a model. */
 export const ActivitySource = LiteralKit(["Read", ...FixSource.literals]).pipe(
-  $I.annoteSchema("ActivitySource", { description: "Who took a step of the run: the reader, a rule or a model" })
+  $I.annotate("ActivitySource", { description: "Who took a step of the run: the reader, a rule or a model" })
 )
 
 /** The decoded value of `ActivitySource`. */
@@ -38,7 +35,7 @@ export class ActivityStep extends S.Opaque<ActivityStep, { readonly brand: uniqu
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     )
-  }).pipe($I.annoteSchema("ActivityStep", { description: "A step of the run, for the Activity drawer." }))
+  }).pipe($I.annotate("ActivityStep", { description: "A step of the run, for the Activity drawer." }))
 ) {}
 
 /** The encoded value of `ActivityStep`, written out. */

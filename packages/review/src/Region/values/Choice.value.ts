@@ -1,6 +1,5 @@
 /**
- * `Choice`, as `ReviewRegion.schema.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `Choice`, as `ReviewRegion.schema.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -10,9 +9,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { CellText } from "../../Draft/values/CellText.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /** One value the person may pick on a row with no default (`problem.choices`). */
 export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
@@ -39,7 +36,7 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.withConstructorDefault(Effect.succeed(false))
     )
-  }).pipe($I.annoteSchema("Choice", { description: "One value the person may pick on a row with no default" }))
+  }).pipe($I.annotate("Choice", { description: "One value the person may pick on a row with no default" }))
 ) {
   /** The label, optional note and suggestion marker as displayed on the button. */
   static buttonText(choice: Choice): string {

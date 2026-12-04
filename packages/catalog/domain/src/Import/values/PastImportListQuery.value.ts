@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
 
+import { $I } from "../../internal/identity.ts"
+
 /**
  * Which confirmed imports the list reads
  *
@@ -23,7 +25,7 @@ export class PastImportListQuery extends S.Opaque<PastImportListQuery, { readonl
     limit: S.OptionFromNullOr(S.Natural).annotateKey({
       description: "The maximum number to return, or none for the full history"
     })
-  }).annotate({ identifier: "PastImportListQuery", description: "Which confirmed imports the list reads" })
+  }).pipe($I.annotate("PastImportListQuery", { description: "Which confirmed imports the list reads" }))
 ) {}
 export declare namespace PastImportListQuery {
   /**

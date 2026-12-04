@@ -20,6 +20,7 @@ import { RequestId } from "@inventory/kernel/Ids"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
+import { $I } from "../internal/identity.ts"
 import { sendNextAct } from "./ReviewActQueue.rules.ts"
 import { ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import type { ReviewActSend } from "./values/ReviewActSend.value.ts"
@@ -183,11 +184,9 @@ export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
 })
 
 /** A tab's queue must be stored before a command can leave the browser. */
-export class ReviewQueueNotKept extends S.TaggedError<ReviewQueueNotKept, { readonly brand: unique symbol }>()(
-  "ReviewQueueNotKept",
-  {},
-  { description: "The browser refused to save a review act before sending it" }
-) {}
+export class ReviewQueueNotKept extends S.TaggedError<ReviewQueueNotKept, { readonly brand: unique symbol }>(
+  $I.id("ReviewQueueNotKept")
+)("ReviewQueueNotKept", {}, { description: "The browser refused to save a review act before sending it" }) {}
 
 export declare namespace ReviewQueueNotKept {
   export interface Encoded {

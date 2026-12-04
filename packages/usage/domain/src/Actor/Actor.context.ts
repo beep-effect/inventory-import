@@ -15,6 +15,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Role } from "@inventory/kernel/Role"
 
+import { $I } from "../internal/identity.ts"
 import { IdText } from "../values/IdText.value.ts"
 
 /**
@@ -26,7 +27,7 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
     organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
     memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
     role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer takes only the assistant's call" }))
-  }).annotate({ description: "The person a command or a read of the usage model acts as" })
+  }).pipe($I.annotate("Actor", { description: "The person a command or a read of the usage model acts as" }))
 ) {}
 /** `Actor` on the wire. */
 export declare namespace Actor {

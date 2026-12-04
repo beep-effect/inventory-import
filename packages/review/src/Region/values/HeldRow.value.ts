@@ -1,6 +1,5 @@
 /**
- * `HeldRow`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it; its identity is the one it had there
- * (`$ReviewId.create("ReviewRegion")`).
+ * `HeldRow`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
  *
  * @packageDocumentation
  */
@@ -10,16 +9,12 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { RowKey } from "../../Draft/values/RowKey.value.ts"
-import { $ReviewId } from "../../internal/identity.ts"
-
-const $I = $ReviewId.create("ReviewRegion")
+import { $I } from "../../internal/identity.ts"
 
 /** Who is behind a row that is not imported. */
 export const HeldBy = LiteralKit(["Person", "Nobody", "Stored"]).pipe(
-  $I.annoteSchema("HeldBy", {
-    description:
-      "person: they left the row out. nobody: it still needs them or cannot be fixed here. stored: already in the " +
-      "system."
+  $I.annotate("HeldBy", {
+    description: "Who is behind a row that is not imported."
   })
 )
 
@@ -30,7 +25,13 @@ export declare namespace HeldBy {
   export type Encoded = "Person" | "Nobody" | "Stored"
 }
 
-/** A row that is not imported, with the reason a person can act on. */
+/**
+ * A row that is not imported, with its reason
+ *
+ * **Details**
+ *
+ * The reason tells the person what they can act on.
+ */
 export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }>()(
   S.Struct({
     id: RowKey.pipe(S.annotateKey({ description: "The row's id" })),
@@ -43,7 +44,7 @@ export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }
           '"Stored" for one already in the system (`row.stored`).'
       })
     )
-  }).pipe($I.annoteSchema("HeldRow", { description: "A row that is not imported, with its reason" }))
+  }).pipe($I.annotate("HeldRow", { description: "A row that is not imported, with its reason" }))
 ) {}
 /** `HeldRow` as it is encoded. */
 export declare namespace HeldRow {

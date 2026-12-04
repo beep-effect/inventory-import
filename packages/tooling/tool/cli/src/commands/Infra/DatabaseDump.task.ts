@@ -27,26 +27,24 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { StageName } from "./InfraSetup.schema.ts"
 import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
-
-const $I = $RepoCliId.create("commands/Infra/DatabaseDump.rules")
 
 /**
  * A dump that stopped: why, and what the owner does next.
  *
  * @category errors
  */
-export class DumpStopped extends S.TaggedError<DumpStopped, { readonly brand: unique symbol }>($I`DumpStopped`)(
+export class DumpStopped extends S.TaggedError<DumpStopped, { readonly brand: unique symbol }>($I.id("DumpStopped"))(
   "DumpStopped",
   { message: S.String.pipe(S.annotateKey({ description: "Why the dump stopped and what the owner does next" })) },
-  $I.annoteError<DumpStopped>("DumpStopped", { description: "A dump of a stage's database that stopped" })
+  { description: "A dump of a stage's database that stopped" }
 ) {}
 
 /** `DumpStopped` as it is written. */
@@ -91,7 +89,7 @@ export const DatabaseRecord = S.fromJsonString(
       accountId: CloudflareId.pipe(S.annotateKey({ description: "The Cloudflare account the database is in" }))
     })
   })
-).pipe($I.annoteSchema("DatabaseRecord", { description: "A stage's database as the state store records it" }))
+).pipe($I.annotate("DatabaseRecord", { description: "A stage's database as the state store records it" }))
 
 /**
  * The decoded value of `DatabaseRecord`.
@@ -118,7 +116,7 @@ export class ListedTable extends S.Opaque<ListedTable, { readonly brand: unique 
   S.Struct({
     name: S.String,
     sql: S.OptionFromNullOr(S.String)
-  })
+  }).pipe($I.annotate("ListedTable", { description: "One table as SQLite lists it." }))
 ) {}
 
 /** `ListedTable` as it is written. */
@@ -131,7 +129,9 @@ export declare namespace ListedTable {
 
 /** What wrangler prints for the one statement: its rows. */
 class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbol }>()(
-  S.Struct({ results: S.Array(ListedTable) })
+  S.Struct({ results: S.Array(ListedTable) }).pipe(
+    $I.annotate("ListedTables", { description: "What wrangler prints for the one statement: its rows." })
+  )
 ) {}
 
 /**
@@ -142,7 +142,7 @@ class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbo
 export const TableListing = ListedTables.pipe(
   S.NonEmptyArray,
   S.fromJsonString,
-  $I.annoteSchema("TableListing", { description: "The tables of a database as wrangler prints them" })
+  $I.annotate("TableListing", { description: "The tables of a database as wrangler prints them" })
 )
 
 /**
@@ -248,7 +248,7 @@ export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique 
     home: S.Option(S.String).pipe(
       S.annotateKey({ description: "The home folder under which the dump is written; a dry run needs none" })
     )
-  }).pipe($I.annoteSchema("DumpRequest", { description: "A validated request for a database dump" }))
+  }).pipe($I.annotate("DumpRequest", { description: "A validated request for a database dump" }))
 ) {}
 
 /** `DumpRequest` as a command hands it in: the stage's name not yet checked. */

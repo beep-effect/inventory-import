@@ -17,13 +17,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { MAX_COLUMN, MAX_ROW } from "./XlsxAddress.schema.ts"
 import { MAX_CELL_CHARS } from "./XlsxCell.schema.ts"
 import { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
-import { $XlsxId } from "./internal/identity.ts"
-
-const $I = $XlsxId.create("XlsxOptions")
+import { $I } from "./internal/identity.ts"
 
 /** Read every sheet. */
 export class XlsxAllSheets extends S.Opaque<XlsxAllSheets, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("All") }).pipe($I.annoteSchema("XlsxAllSheets", { description: "Read every sheet" }))
+  S.Struct({ kind: S.tag("All") }).pipe($I.annotate("XlsxAllSheets", { description: "Read every sheet" }))
 ) {}
 
 /** `XlsxAllSheets` on the wire. */
@@ -40,7 +38,7 @@ export class XlsxNamedSheets extends S.Opaque<XlsxNamedSheets, { readonly brand:
     names: S.NonEmptyArray(XlsxSheetName.annotateKey({ description: "A sheet to read" })).pipe(
       S.annotateKey({ description: "The sheets to read" })
     )
-  }).pipe($I.annoteSchema("XlsxNamedSheets", { description: "Read the sheets of these names" }))
+  }).pipe($I.annotate("XlsxNamedSheets", { description: "Read the sheets of these names" }))
 ) {}
 
 /** `XlsxNamedSheets` on the wire. */
@@ -53,7 +51,7 @@ export declare namespace XlsxNamedSheets {
 
 /** Read the first sheet only. */
 export class XlsxFirstSheet extends S.Opaque<XlsxFirstSheet, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("First") }).pipe($I.annoteSchema("XlsxFirstSheet", { description: "Read the first sheet" }))
+  S.Struct({ kind: S.tag("First") }).pipe($I.annotate("XlsxFirstSheet", { description: "Read the first sheet" }))
 ) {}
 
 /** `XlsxFirstSheet` on the wire. */
@@ -70,7 +68,7 @@ export declare namespace XlsxFirstSheet {
  */
 export const XlsxSheetChoice = LiteralKit(["All", "Named", "First"])
   .mapMembers(() => Tuple.make(XlsxAllSheets, XlsxNamedSheets, XlsxFirstSheet))
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("XlsxSheetChoice", { description: "Which sheets a read keeps" }))
+  .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxSheetChoice", { description: "Which sheets a read keeps" }))
 
 /**
  * Runtime type of {@link XlsxSheetChoice}.
@@ -146,7 +144,7 @@ export class XlsxLimits extends S.Opaque<XlsxLimits, { readonly brand: unique sy
     maxRows: count(MAX_ROW, MAX_ROW, "Most rows read from one sheet"),
     maxColumns: count(MAX_COLUMN + 1, MAX_COLUMN + 1, "Most columns a cell may be at"),
     maxCellChars: count(MAX_CELL_CHARS, MAX_CELL_CHARS, "Most characters in one cell")
-  }).pipe($I.annoteSchema("XlsxLimits", { description: "The caps a read holds a file to" }))
+  }).pipe($I.annotate("XlsxLimits", { description: "The caps a read holds a file to" }))
 ) {
   /** The starting caps: 3 MiB of file, 64 MiB inflated, a worksheet's own bounds. */
   static readonly default: XlsxLimits = XlsxLimits.make({})
@@ -184,7 +182,7 @@ export class XlsxReadOptions extends S.Opaque<XlsxReadOptions, { readonly brand:
       S.withConstructorDefault(Effect.sync(() => XlsxLimits.default)),
       S.withDecodingDefaultTypeKey(Effect.sync(() => XlsxLimits.default))
     )
-  }).pipe($I.annoteSchema("XlsxReadOptions", { description: "How a workbook is read" }))
+  }).pipe($I.annotate("XlsxReadOptions", { description: "How a workbook is read" }))
 ) {
   /** Every sheet, under the starting caps. */
   static readonly default: XlsxReadOptions = XlsxReadOptions.make({})
@@ -204,7 +202,7 @@ export declare namespace XlsxReadOptions {
  * @category schemas
  */
 export const XlsxCompression = LiteralKit(["Deflate", "Store"]).pipe(
-  $I.annoteSchema("XlsxCompression", { description: "Whether the written parts are deflated or stored" })
+  $I.annotate("XlsxCompression", { description: "Whether the written parts are deflated or stored" })
 )
 
 /**
@@ -231,7 +229,7 @@ export class XlsxWriteOptions extends S.Opaque<XlsxWriteOptions, { readonly bran
       S.withConstructorDefault(Effect.succeed("Deflate" as const)),
       S.withDecodingDefaultTypeKey(Effect.succeed("Deflate" as const))
     )
-  }).pipe($I.annoteSchema("XlsxWriteOptions", { description: "How a workbook is written" }))
+  }).pipe($I.annotate("XlsxWriteOptions", { description: "How a workbook is written" }))
 ) {
   /** Deflated parts. */
   static readonly default: XlsxWriteOptions = XlsxWriteOptions.make({})
@@ -261,7 +259,7 @@ export class XlsxCodecOptions extends S.Opaque<XlsxCodecOptions, { readonly bran
       S.withConstructorDefault(Effect.sync(() => XlsxWriteOptions.default)),
       S.withDecodingDefaultTypeKey(Effect.sync(() => XlsxWriteOptions.default))
     )
-  }).pipe($I.annoteSchema("XlsxCodecOptions", { description: "How a codec reads and writes" }))
+  }).pipe($I.annotate("XlsxCodecOptions", { description: "How a codec reads and writes" }))
 ) {
   /** The starting options of both directions. */
   static readonly default: XlsxCodecOptions = XlsxCodecOptions.make({})

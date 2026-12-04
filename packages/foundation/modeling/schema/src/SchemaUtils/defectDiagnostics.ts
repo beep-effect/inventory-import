@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/defectDiagnostics.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/SchemaUtils/defectDiagnostics.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Diagnostics extracted from an unknown failure for errors that carry an
  * optional `cause` and an optional `message`.
@@ -12,9 +12,8 @@ import { flow } from "effect/Function";
 import * as O from "effect/Option";
 import * as P from "effect/Predicate";
 import * as S from "effect/Schema";
-import { $SchemaId } from "../internal/SchemaId.ts";
+import { $I } from "../internal/identity.ts";
 
-const $I = $SchemaId.create("SchemaUtils/defectDiagnostics");
 
 const decodeMessage = S.decodeUnknownOption(S.NonEmptyString);
 
@@ -77,7 +76,7 @@ export class DefectDiagnostics extends S.Opaque<DefectDiagnostics, { readonly br
       description: "Non-empty message extracted from an Error cause.",
     }),
   }).pipe(
-    $I.annoteSchema("DefectDiagnostics", {
+    $I.annotate("DefectDiagnostics", {
       description: "Optional cause and message recovered from an unknown failure for tagged-error constructors.",
     })
   )

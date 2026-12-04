@@ -52,6 +52,7 @@ import { StoredItem } from "./Item/values/StoredItem.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"
+import { $I } from "./internal/identity.ts"
 import { Field } from "./values/Field.value.ts"
 import { ImportId } from "./values/ImportId.id.ts"
 import { ItemId } from "./values/ItemId.id.ts"
@@ -377,10 +378,12 @@ export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand:
     joinOperator: ItemQuery.fields.joinOperator,
     // Optional in the address, so a client written before the search box keeps working: left out, nothing is searched.
     search: ItemQuery.fields.search.pipe(S.withDecodingDefaultKey(Effect.succeed("")))
-  }).annotate({
-    description:
-      '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
-  })
+  }).pipe(
+    $I.annotate("ItemQueryParams", {
+      description:
+        '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
+    })
+  )
 ) {}
 /** `ItemQueryParams` on the wire. */
 export declare namespace ItemQueryParams {
@@ -403,7 +406,7 @@ export declare namespace ItemQueryParams {
 export const typedItemQueryParams: ReadonlyArray<keyof ItemQueryParams.Encoded> = ["search", "filters"]
 
 /** The item id in the address matches no item of the caller's organization: never there, or taken back. */
-export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>()(
+export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>($I.id("ItemNotFound"))(
   "ItemNotFound",
   { reason: ReasonForPerson },
   {
@@ -429,7 +432,7 @@ export declare namespace ItemNotFound {
  * The edit was made on an older revision of the item and says something else than what is stored now: someone
  * changed it in between. Nothing was written; `item` is the item as it is now, for the screen to show.
  */
-export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>()(
+export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: unique symbol }>($I.id("ItemChanged"))(
   "ItemChanged",
   { reason: ReasonForPerson, item: StoredItem },
   {
@@ -454,7 +457,7 @@ export declare namespace ItemChanged {
 
 /** Why an edit of an item is refused: each refusal `edit` answers with, closed once. */
 export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pipe(
-  S.annotate({ identifier: "EditRejection", description: "Why an edit of an item is refused" }),
+  $I.annotate("EditRejection", { description: "Why an edit of an item is refused" }),
   S.toTaggedUnion("_tag")
 )
 /** The decoded value of `EditRejection`. */

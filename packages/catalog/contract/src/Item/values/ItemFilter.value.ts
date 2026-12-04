@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { FilterOperator } from "./FilterOperator.value.ts"
 import { FilterVariant } from "./FilterVariant.value.ts"
 import { ItemFilterColumn } from "./ItemFilterColumn.value.ts"
@@ -32,7 +33,7 @@ export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique sy
     filterId: S.optional(S.String.check(S.isMaxLength(64))).annotateKey({
       description: "The table's own name for this filter. The server does not read it"
     })
-  }).annotate({ identifier: "ItemFilter", description: "One filter as the data table kit holds it" })
+  }).pipe($I.annotate("ItemFilter", { description: "One filter as the data table kit holds it" }))
 ) {}
 /** `ItemFilter` on the wire. */
 export declare namespace ItemFilter {

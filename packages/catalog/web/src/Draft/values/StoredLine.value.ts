@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 import { StoredSide } from "./StoredSide.value.ts"
 
@@ -14,9 +15,11 @@ export class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique sy
   S.Struct({
     sides: S.Array(StoredSide),
     theirs: StoredDecision.pipe(S.OptionFromOptionalKey)
-  }).annotate({
-    description: "One row's line above the review, as this browser keeps it"
-  })
+  }).pipe(
+    $I.annotate("StoredLine", {
+      description: "One row's line above the review, as this browser keeps it"
+    })
+  )
 ) {}
 export declare namespace StoredLine {
   export interface Encoded {

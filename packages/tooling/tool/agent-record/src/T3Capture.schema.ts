@@ -7,16 +7,15 @@
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $AgentRecordId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
-const $I = $AgentRecordId.create("T3Capture")
 /**
  * A T3 Code thread identifier safe in an evidence path
  *
  * @category models
  */
 export const T3ThreadId = S.String.check(S.isPattern(/^[A-Za-z0-9_:-]+$/)).pipe(
-  $I.annoteSchema("T3ThreadId", { description: "A T3 Code thread identifier safe in an evidence path" })
+  $I.annotate("T3ThreadId", { description: "A T3 Code thread identifier safe in an evidence path" })
 )
 export type T3ThreadId = typeof T3ThreadId.Type
 export declare namespace T3ThreadId {
@@ -44,7 +43,7 @@ export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol
       S.OptionFromNullOr
     ),
     branch: S.NonEmptyString.pipe(S.annotateKey({ description: "Git branch recorded by T3 Code" }), S.OptionFromNullOr)
-  }).pipe($I.annoteSchema("T3Thread", { description: "T3 Code thread identity and start time" }))
+  }).pipe($I.annotate("T3Thread", { description: "T3 Code thread identity and start time" }))
 ) {}
 
 export declare namespace T3Thread {
@@ -68,7 +67,7 @@ class T3PageData extends S.Opaque<T3PageData, { readonly brand: unique symbol }>
     providerThreads: S.Array(sqliteRow).pipe(
       S.annotateKey({ description: "Provider identities recorded for the T3 Code thread" })
     )
-  }).pipe($I.annoteSchema("T3PageData", { description: "Captured T3 Code event rows or provider identities" }))
+  }).pipe($I.annotate("T3PageData", { description: "Captured T3 Code event rows or provider identities" }))
 ) {}
 
 /**
@@ -78,7 +77,7 @@ class T3PageData extends S.Opaque<T3PageData, { readonly brand: unique symbol }>
  */
 export const T3Page = T3PageData.pipe(
   S.fromJsonString,
-  $I.annoteSchema("T3Page", { description: "JSON evidence for a page of T3 Code events or provider identities" })
+  $I.annotate("T3Page", { description: "JSON evidence for a page of T3 Code events or provider identities" })
 )
 export type T3Page = typeof T3Page.Type
 export declare namespace T3Page {

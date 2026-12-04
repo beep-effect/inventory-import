@@ -12,6 +12,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NotPermitted, ReviewMovedOn, requireOwnedImport } from "../Import.rejection.ts"
@@ -31,7 +32,7 @@ import * as ImportTakenBack from "../events/ImportTakenBack.event.ts"
 export class NotImported extends Domain.Rejection(
   "NotImported",
   {},
-  { description: "No confirm of this import stands" }
+  $I.named("NotImported", { description: "No confirm of this import stands" })
 ) {}
 
 /**
@@ -46,7 +47,7 @@ export class NotImported extends Domain.Rejection(
 export class ItemsStillBeingWritten extends Domain.Rejection(
   "ItemsStillBeingWritten",
   {},
-  { description: "The import is still writing the items from its last confirm" }
+  $I.named("ItemsStillBeingWritten", { description: "The import is still writing the items from its last confirm" })
 ) {}
 
 /**
@@ -61,7 +62,7 @@ export class ItemsStillBeingWritten extends Domain.Rejection(
 export class MoreKeptThanInForce extends Domain.Rejection(
   "MoreKeptThanInForce",
   {},
-  { description: "A take-back keeps more items than the import has in force" }
+  $I.named("MoreKeptThanInForce", { description: "A take-back keeps more items than the import has in force" })
 ) {}
 
 /**
@@ -82,7 +83,9 @@ export class Command extends Domain.Command(
     events: [ImportTakenBack.Event],
     rejects: [NotPermitted, ImportNotFound, NotImported, ReviewMovedOn, ItemsStillBeingWritten, MoreKeptThanInForce]
   },
-  { description: "Take back everything the import has in force, keeping the items someone changed" }
+  $I.named("TakeBackImport", {
+    description: "Take back everything the import has in force, keeping the items someone changed"
+  })
 ) {}
 
 /**

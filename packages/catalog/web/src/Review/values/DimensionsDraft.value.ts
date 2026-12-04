@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 
+import { $I } from "../../internal/identity.ts"
+
 export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     length: S.String.pipe(
@@ -27,7 +29,11 @@ export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand:
       S.annotateKey({ description: "The dimensions unit, cm or in; old cells naming none were read as cm" }),
       S.withConstructorDefault(Effect.succeed("cm" as const))
     )
-  }).annotate({ description: "The form fields recovered from a dimensions cell, including a cell cut short" })
+  }).pipe(
+    $I.annotate("DimensionsDraft", {
+      description: "The form fields recovered from a dimensions cell, including a cell cut short"
+    })
+  )
 ) {}
 export declare namespace DimensionsDraft {
   export interface Encoded {

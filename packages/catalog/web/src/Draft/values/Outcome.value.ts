@@ -6,6 +6,8 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** How the queue settles a refusal or waits for information it needs. */
 export const Outcome = LiteralKit([
   "Held",
@@ -16,7 +18,7 @@ export const Outcome = LiteralKit([
   "StaysUntil",
   "NamedAndDropped",
   "NotSaved"
-]).annotate({ description: "The queue's disposition for a review command refusal" })
+]).pipe($I.annotate("Outcome", { description: "The queue's disposition for a review command refusal" }))
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
   export type Encoded =

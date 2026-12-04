@@ -9,6 +9,8 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { $I } from "./internal/identity.ts"
+
 /** The fraction of new request traces a stage sends. */
 const TraceSamplingRate = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 })).annotate({
   description: "The fraction of new request traces selected for export, from zero to one."
@@ -25,7 +27,7 @@ export const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).
       encode: (rate) => rate
     })
   ),
-  S.annotate({ description: "The configured trace sampling rate, defaulted when empty" })
+  $I.annotate("TraceSamplingSetting", { description: "The configured trace sampling rate, defaulted when empty" })
 )
 
 /** The configured fraction after applying the default. */

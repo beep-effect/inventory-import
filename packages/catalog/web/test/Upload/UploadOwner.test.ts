@@ -271,8 +271,8 @@ const world = worldWith(false)
 describe("an upload", () => {
   it("keeps the schema names for the end of an upload and the step that failed", () => {
     expect([S.resolveAnnotations(UploadEnd)?.identifier, S.resolveAnnotations(UploadFailureStep)?.identifier]).toEqual([
-      "UploadEnd",
-      "UploadFailureStep"
+      "@inventory/catalog-web/UploadEnd",
+      "@inventory/catalog-web/UploadFailureStep"
     ])
   })
 

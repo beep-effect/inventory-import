@@ -8,6 +8,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../internal/identity.ts"
 import { Change } from "./Change.value.ts"
 
 /**
@@ -21,12 +22,30 @@ import { Change } from "./Change.value.ts"
  * @category models
  */
 export const decision = {
-  change: Change.pipe(S.annotateKey({ description: "The change that recorded it; 0 for none, -1 for one let go" })),
-  by: S.String.pipe(S.annotateKey({ description: "The member who made it" })),
-  step: S.String.pipe(S.annotateKey({ description: "The step it was made in" })),
-  flags: S.String.pipe(S.annotateKey({ description: "The decision's flags, as text" })),
-  madeOn: S.Int.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
-  label: S.String.pipe(S.annotateKey({ description: "What the act was called on screen" }))
+  change: Change.pipe(
+    $I.annotate("LevelChange", { description: "The change that recorded it; 0 for none, -1 for one let go" }),
+    S.annotateKey({ description: "The change that recorded it; 0 for none, -1 for one let go" })
+  ),
+  by: S.String.pipe(
+    $I.annotate("LevelBy", { description: "The member who made it" }),
+    S.annotateKey({ description: "The member who made it" })
+  ),
+  step: S.String.pipe(
+    $I.annotate("LevelStep", { description: "The step it was made in" }),
+    S.annotateKey({ description: "The step it was made in" })
+  ),
+  flags: S.String.pipe(
+    $I.annotate("LevelFlags", { description: "The decision's flags, as text" }),
+    S.annotateKey({ description: "The decision's flags, as text" })
+  ),
+  madeOn: S.Int.pipe(
+    $I.annotate("LevelMadeOn", { description: "The import's matching it was made on" }),
+    S.annotateKey({ description: "The import's matching it was made on" })
+  ),
+  label: S.String.pipe(
+    $I.annotate("LevelLabel", { description: "What the act was called on screen" }),
+    S.annotateKey({ description: "What the act was called on screen" })
+  )
 }
 
 /**
@@ -74,7 +93,7 @@ export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
     stepSize: S.Int.pipe(S.annotateKey({ description: "How long `step` is" })),
     flagsSize: S.Int.pipe(S.annotateKey({ description: "How long `flags` is" })),
     labelSize: S.Int.pipe(S.annotateKey({ description: "How long `label` is" }))
-  }).annotate({ description: "One decision as a row keeps it under the current one" })
+  }).pipe($I.annotate("Level", { description: "One decision as a row keeps it under the current one" }))
 ) {}
 export declare namespace Level {
   /**

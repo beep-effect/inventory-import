@@ -10,6 +10,7 @@
 import * as Domain from "@alchemy.run/domain"
 
 import { Catalog } from "./Catalog.model.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * Every command of the catalog's model, for its search
@@ -24,5 +25,5 @@ import { Catalog } from "./Catalog.model.ts"
 export class CatalogApi extends Domain.Api(
   "CatalogApi",
   { model: Catalog },
-  { description: "Every command of the catalog's model, for its search" }
+  $I.named("CatalogApi", { description: "Every command of the catalog's model, for its search" })
 ) {}

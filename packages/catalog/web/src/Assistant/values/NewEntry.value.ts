@@ -9,6 +9,7 @@ import * as S from "effect/Schema"
 
 import type { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
+import { $I } from "../../internal/identity.ts"
 import type { Applied } from "./Applied.value.ts"
 import { Entry } from "./Entry.value.ts"
 
@@ -19,7 +20,7 @@ export const NewEntry = S.TaggedUnion({
   Applied: { id, prompt, answeredBy, note, applied },
   Refused: { id, prompt, answeredBy, note, reason: S.String },
   Failed: { id, prompt, reason: S.NonEmptyString }
-}).annotate({ description: "One newly answered table-assistant request" })
+}).pipe($I.annotate("NewEntry", { description: "One newly answered table-assistant request" }))
 export type NewEntry = typeof NewEntry.Type
 export declare namespace NewEntry {
   /**

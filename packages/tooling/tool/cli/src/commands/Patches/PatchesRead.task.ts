@@ -15,17 +15,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
-
 import { RepoError } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { jsoncOf, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patches.schema.ts"
 import { patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
-
-const $I = $RepoCliId.create("commands/Patches/PatchesRead.task")
 
 export type { PatchFile, PatchSet, Refused } from "./Patches.schema.ts"
 
@@ -132,7 +129,7 @@ class BunLock extends S.Opaque<BunLock, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "Each resolved package, its entry first naming it as name@resolution" }),
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
-  }).pipe($I.annoteSchema("BunLock", { description: "The packages bun.lock resolves" }))
+  }).pipe($I.annotate("BunLock", { description: "The packages bun.lock resolves" }))
 ) {}
 /** `BunLock` as it is written. */
 declare namespace BunLock {

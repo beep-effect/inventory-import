@@ -7,6 +7,7 @@
 
 import * as S from "effect/Schema"
 
+import { $I } from "../../internal/identity.ts"
 import { ItemFilter } from "./ItemFilter.value.ts"
 import { ItemSearchText } from "./ItemSearchText.value.ts"
 import { ItemSort } from "./ItemSort.value.ts"
@@ -30,7 +31,7 @@ export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symb
       description:
         "Words every item shown must hold in its name, SKU or description, in any order, whatever the filters' join. With no order chosen, the best matches come first"
     })
-  }).annotate({ description: "Which page of the items, in what order, narrowed how" })
+  }).pipe($I.annotate("ItemQuery", { description: "Which page of the items, in what order, narrowed how" }))
 ) {}
 /** `ItemQuery` on the wire. */
 export declare namespace ItemQuery {

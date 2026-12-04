@@ -12,6 +12,7 @@ import * as S from "effect/Schema"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
+import { $I } from "../internal/identity.ts"
 import { RowEstimate } from "./values/RowEstimate.value.ts"
 import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 
@@ -51,7 +52,7 @@ export const State = S.TaggedUnion({
     step: UploadFailureStep.annotateKey({ description: "Reading the file, or saving it" }),
     message: S.String.annotateKey({ description: "What happened and what to do, for the person" })
   }
-}).annotate({ description: "Where one upload stands, as the screen shows it" })
+}).pipe($I.annotate("UploadState", { description: "Where one upload stands, as the screen shows it" }))
 export type State = typeof State.Type
 export declare namespace State {
   /**
@@ -277,9 +278,11 @@ export const Message = S.TaggedUnion({
   Failed: { fileName: S.String, step: UploadFailureStep, message: S.String },
   Ended: {},
   Dismissed: {}
-}).annotate({
-  description: "An event reported by the upload reader, its requests or the person using the upload screen"
-})
+}).pipe(
+  $I.annotate("UploadMessage", {
+    description: "An event reported by the upload reader, its requests or the person using the upload screen"
+  })
+)
 export type Message = typeof Message.Type
 export declare namespace Message {
   /**
@@ -561,7 +564,7 @@ export declare namespace Message {
 export const Intent = S.TaggedUnion({
   MarkLast: {},
   PrefetchReview: {}
-}).annotate({ description: "Work that follows publication of an upload state" })
+}).pipe($I.annotate("UploadIntent", { description: "Work that follows publication of an upload state" }))
 export type Intent = typeof Intent.Type
 export declare namespace Intent {
   /**

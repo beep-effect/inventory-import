@@ -36,6 +36,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { auditLine } from "./internal/auditLine.ts"
+import { $I } from "./internal/identity.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 import { suggestionRows } from "./internal/storedSuggestion.ts"
 import { wholeSuggestion } from "./internal/suggestionRows.ts"
@@ -55,8 +56,7 @@ const SuggestionColumns = suggestionRows.selected.pipe(
       encode: (suggestion) => Effect.succeed({ ...suggestionToStored(suggestion), basisFormat: "Case" as const })
     })
   ),
-  S.annotate({
-    identifier: "SuggestionColumns",
+  $I.annotate("SuggestionColumns", {
     description: "A suggestion as the columns of importSuggestion hold it"
   })
 )

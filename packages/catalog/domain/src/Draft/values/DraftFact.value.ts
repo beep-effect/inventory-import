@@ -13,6 +13,7 @@ import { absentAsNone } from "@beep/schema/Wire"
 
 import { Columns } from "../../Import/values/Columns.value.ts"
 import { ActionNotice } from "../../Review/values/ActionNotice.value.ts"
+import { $I } from "../../internal/identity.ts"
 import { Change, HeldChange } from "../../values/Change.value.ts"
 import { Flags } from "../../values/Flags.value.ts"
 import { Label } from "../../values/Label.value.ts"
@@ -29,8 +30,22 @@ import { DraftStanding } from "./DraftStanding.value.ts"
  */
 export const recordedNoticeField = ActionNotice.pipe(
   absentAsNone({ description: "The action label's message case and parameters, absent on older decisions" }),
-  S.withConstructorDefault(Effect.succeedNone)
+  S.withConstructorDefault(Effect.succeedNone),
+  $I.annotate("RecordedNoticeField", {
+    description: "The typed action notice stored alongside a draft decision or history entry."
+  })
 )
+
+export type recordedNoticeField = typeof recordedNoticeField.Type
+
+export declare namespace recordedNoticeField {
+  /**
+   * The action notice stored when a draft decision carries one.
+   *
+   * @category models
+   */
+  export type Encoded = ActionNotice.Encoded
+}
 
 /**
  * One thing an import's events said that its rows are read from
@@ -117,7 +132,7 @@ export const DraftFact = S.TaggedUnion({
     change: Change.pipe(S.annotateKey({ description: "The change from which the import stood so" })),
     standing: DraftStanding
   }
-}).annotate({ description: "One thing an import's events said that its rows are read from" })
+}).pipe($I.annotate("DraftFact", { description: "One thing an import's events said that its rows are read from" }))
 export type DraftFact = typeof DraftFact.Type
 export declare namespace DraftFact {
   /**

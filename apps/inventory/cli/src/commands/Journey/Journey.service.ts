@@ -22,6 +22,7 @@ import * as NetAddress from "effect/net/NetAddress"
 import type { Browser } from "playwright-core"
 import { chromium } from "playwright-core"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import type { Running } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import type { CommandFailed, ToolUnstarted } from "../../Cli.errors.ts"
@@ -161,9 +162,7 @@ const make = Effect.gen(function* () {
  *
  * @category services
  */
-export class Journey extends Context.Service<Journey, JourneyShape>()(
-  "@inventory/app/cli/src/commands/Journey/Journey.service/Journey"
-) {
+export class Journey extends Context.Service<Journey, JourneyShape>()($I.id("Journey")) {
   /** The journey's ground, on the app around the CLI. */
   static readonly layer = Layer.effect(Journey, make)
 }

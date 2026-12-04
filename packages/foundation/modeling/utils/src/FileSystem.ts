@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/FileSystem.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/src/FileSystem.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * A module containing utilities for interacting with the file system.
  *
@@ -17,7 +17,7 @@
  * @since 0.0.0
  */
 
-import { $UtilsId } from "@beep/identity/packages";
+import { $I } from "./internal/identity.ts";
 import * as A from "effect/Array";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
@@ -30,19 +30,18 @@ import * as P from "effect/Predicate";
 import * as S from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-const $I = $UtilsId.create("FileSystem");
 
 class NodeFileSystemUnavailableError extends S.TaggedError<
   NodeFileSystemUnavailableError,
   { readonly brand: unique symbol }
->($I`NodeFileSystemUnavailableError`)(
+>($I.id("NodeFileSystemUnavailableError"))(
   "NodeFileSystemUnavailableError",
   {
     module: S.tag("node:fs"),
   },
-  $I.annoteError<NodeFileSystemUnavailableError>("NodeFileSystemUnavailableError", {
+  {
     description: "The cause a sync file system helper fails with when node:fs is unavailable.",
-  })
+  }
 ) {}
 
 /**
@@ -122,7 +121,7 @@ export class AppendFileSyncOptions extends S.Opaque<AppendFileSyncOptions, { rea
       description: "Non-negative integer file mode forwarded to node:fs appendFileSync.",
     }),
   }).pipe(
-    $I.annoteSchema("AppendFileSyncOptions", {
+    $I.annotate("AppendFileSyncOptions", {
       description: "Options accepted by appendFileSync.",
     })
   )
@@ -153,7 +152,7 @@ export class RmSyncOptions extends S.Opaque<RmSyncOptions, { readonly brand: uni
       description: "Whether directories should be removed recursively by node:fs rmSync.",
     }),
   }).pipe(
-    $I.annoteSchema("RmSyncOptions", {
+    $I.annotate("RmSyncOptions", {
       description: "Options accepted by rmSync.",
     })
   )
@@ -181,7 +180,7 @@ export class ReaddirSyncOptions extends S.Opaque<ReaddirSyncOptions, { readonly 
       description: "Whether readdirSync should return node:fs Dirent entries instead of names.",
     }),
   }).pipe(
-    $I.annoteSchema("ReaddirSyncOptions", {
+    $I.annotate("ReaddirSyncOptions", {
       description: "Options accepted by readdirSync.",
     })
   )

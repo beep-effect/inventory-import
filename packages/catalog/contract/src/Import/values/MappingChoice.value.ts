@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 
 import { nullAsNone } from "@beep/schema/Wire"
 
+import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 
 /** A column the person chose for a field. `column` none (null on the wire) means none, on purpose. */
@@ -23,10 +24,11 @@ export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: uni
       description:
         "The first revision of the draft on which the field read this column by a person's choice: a decision made on an earlier revision was made before the field read this column, so a decision that rests on the field's column (an accept, an undone fix, and for the SKU a Replace, a Keep-stored or a keep-one-of-two) is not applied. Choosing the column the field already reads changes nothing: the choice keeps the revision it had, 0 when the field read the column by its heading"
     }).pipe(S.withDecodingDefaultKey(Effect.succeed(0)))
-  }).annotate({
-    identifier: "MappingChoice",
-    description: "A column the person chose for a field; column null means none, on purpose"
-  })
+  }).pipe(
+    $I.annotate("MappingChoice", {
+      description: "A column the person chose for a field; column null means none, on purpose"
+    })
+  )
 ) {}
 /** `MappingChoice` on the wire. */
 export declare namespace MappingChoice {

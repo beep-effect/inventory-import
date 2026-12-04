@@ -33,6 +33,8 @@ import type {
 } from "@inventory/ui/components/data-table/data-table-types"
 import { formatDate } from "@inventory/ui/components/data-table/format"
 
+import { $I } from "../../internal/identity.ts"
+
 export const FILTER_VARIANTS = ["text", "number", "date", "boolean", "select"] as const
 
 export const FILTER_OPERATORS = {
@@ -55,7 +57,30 @@ export const JOIN_OPERATORS = ["and", "or"] as const
 
 // Local change: the variants and the operators as LiteralKits, so the data table branches on them with
 // `FilterVariants.match` and `FilterOperators.match` (every case named, checked by the compiler), not a `switch`.
-export const FilterVariants = LiteralKit(FILTER_VARIANTS)
+/**
+ * The kinds of controls a data table uses to filter a column.
+ *
+ * @category models
+ */
+export const FilterVariants = LiteralKit(FILTER_VARIANTS).pipe(
+  $I.annotate("FilterVariants", { description: "The kinds of controls a data table uses to filter a column." })
+)
+export type FilterVariants = typeof FilterVariants.Type
+
+export declare namespace FilterVariants {
+  /**
+   * The filter names used in table configuration.
+   *
+   * @category models
+   */
+  export type Encoded = FilterVariant
+}
+
+/**
+ * The comparisons a data table can apply to a cell when filtering.
+ *
+ * @category models
+ */
 export const FilterOperators = LiteralKit([
   "iLike",
   "notILike",
@@ -70,11 +95,36 @@ export const FilterOperators = LiteralKit([
   "gt",
   "gte",
   "isBetween"
-])
+]).pipe(
+  $I.annotate("FilterOperators", { description: "The comparisons a data table can apply to a cell when filtering." })
+)
+export type FilterOperators = typeof FilterOperators.Type
+
+export declare namespace FilterOperators {
+  /**
+   * The operator names used in table configuration.
+   *
+   * @category models
+   */
+  export type Encoded = FilterOperator
+}
+
 /** The four operators that put a cell before or after a value. */
-export const OrderingOperators = FilterOperators.pick(["lt", "lte", "gt", "gte"])
+export const OrderingOperators = FilterOperators.pick(["lt", "lte", "gt", "gte"]).pipe(
+  $I.annotate("OrderingOperators", { description: "The four operators that put a cell before or after a value." })
+)
 /** One of the four operators that put a cell before or after a value. */
 export type OrderingOperators = typeof OrderingOperators.Type
+
+export declare namespace OrderingOperators {
+  /**
+   * The four ordering operators used in table configuration.
+   *
+   * @category models
+   */
+  // literal-case: The operator names in data-table configuration.
+  export type Encoded = Extract<FilterOperator, "lt" | "lte" | "gt" | "gte">
+}
 
 export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const
 

@@ -89,6 +89,7 @@ import {
 import { Side } from "../Draft/values/Side.value.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
 
 type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
@@ -266,15 +267,19 @@ export const liveReviewStateOf = perKey((id: ImportId) =>
 )
 
 /** What a run of the tab's queue was asked to do. */
-const RunKind = LiteralKit(["Open", "Press", "History", "Retry", "Settle", "Dismiss"]).annotate({
-  description: "Open the queue, queue a press or a history press, retry, settle held rows, or dismiss a refusal"
-})
+const RunKind = LiteralKit(["Open", "Press", "History", "Retry", "Settle", "Dismiss"]).pipe(
+  $I.annotate("RunKind", {
+    description: "Open the queue, queue a press or a history press, retry, settle held rows, or dismiss a refusal"
+  })
+)
 declare namespace RunKind {
   export type Encoded = "Open" | "Press" | "History" | "Retry" | "Settle" | "Dismiss"
 }
 
 class RunOpen extends S.Opaque<RunOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RunKind.Enum.Open) }).annotate({ description: "Open the tab's queue and send what waits" })
+  S.Struct({ kind: S.tag(RunKind.Enum.Open) }).pipe(
+    $I.annotate("RunOpen", { description: "Open the tab's queue and send what waits" })
+  )
 ) {}
 declare namespace RunOpen {
   export interface Encoded {
@@ -286,7 +291,7 @@ class RunPress extends S.Opaque<RunPress, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag(RunKind.Enum.Press),
     press: Act.annotateKey({ description: "The row or group press the region made" })
-  }).annotate({ description: "Queue a press of the region" })
+  }).pipe($I.annotate("RunPress", { description: "Queue a press of the region" }))
 ) {}
 declare namespace RunPress {
   export interface Encoded {
@@ -300,7 +305,7 @@ class RunHistory extends S.Opaque<RunHistory, { readonly brand: unique symbol }>
     kind: S.tag(RunKind.Enum.History),
     direction: LiteralKit(["Undo", "Redo"]).annotateKey({ description: "Whether the step is undone or redone" }),
     step: HistoryStep
-  }).annotate({ description: "Queue an Undo or a Redo of the history" })
+  }).pipe($I.annotate("RunHistory", { description: "Queue an Undo or a Redo of the history" }))
 ) {}
 declare namespace RunHistory {
   export interface Encoded {
@@ -311,7 +316,9 @@ declare namespace RunHistory {
 }
 
 class RunRetry extends S.Opaque<RunRetry, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(RunKind.Enum.Retry) }).annotate({ description: "Try the tab's held acts again" })
+  S.Struct({ kind: S.tag(RunKind.Enum.Retry) }).pipe(
+    $I.annotate("RunRetry", { description: "Try the tab's held acts again" })
+  )
 ) {}
 declare namespace RunRetry {
   export interface Encoded {
@@ -323,7 +330,7 @@ class RunSettle extends S.Opaque<RunSettle, { readonly brand: unique symbol }>()
   S.Struct({
     kind: S.tag(RunKind.Enum.Settle),
     picks: S.Array(LinePick).annotateKey({ description: "The side the person kept for each held row" })
-  }).annotate({ description: "Settle held rows by the person's picks" })
+  }).pipe($I.annotate("RunSettle", { description: "Settle held rows by the person's picks" }))
 ) {}
 declare namespace RunSettle {
   export interface Encoded {
@@ -336,7 +343,7 @@ class RunDismiss extends S.Opaque<RunDismiss, { readonly brand: unique symbol }>
   S.Struct({
     kind: S.tag(RunKind.Enum.Dismiss),
     dismissed: RequestId.annotateKey({ description: "The refused act whose message the person dismissed" })
-  }).annotate({ description: "Forget a refused act the person dismissed" })
+  }).pipe($I.annotate("RunDismiss", { description: "Forget a refused act the person dismissed" }))
 ) {}
 declare namespace RunDismiss {
   export interface Encoded {
@@ -348,7 +355,7 @@ declare namespace RunDismiss {
 /** One request to the tab's queue, each carrying only what it needs. */
 const RunRequest = RunKind.mapMembers(() =>
   Tuple.make(RunOpen, RunPress, RunHistory, RunRetry, RunSettle, RunDismiss)
-).pipe(S.annotate({ description: "One request to the tab's review queue" }), S.toTaggedUnion("kind"))
+).pipe($I.annotate("RunRequest", { description: "One request to the tab's review queue" }), S.toTaggedUnion("kind"))
 type RunRequest = typeof RunRequest.Type
 declare namespace RunRequest {
   export type Encoded =

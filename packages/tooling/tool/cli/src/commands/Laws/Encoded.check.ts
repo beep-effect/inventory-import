@@ -23,7 +23,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -31,13 +30,12 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
+import { $I } from "../../internal/identity.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
-
-const $I = $RepoCliId.create("commands/Laws/Encoded.check")
 
 /** The generated file's path in its package. */
 export const encodedTestFile = "test/Encoded.types.test.ts"
@@ -84,7 +82,7 @@ const formattedAs = Effect.fn("Encoded.formattedAs")(function* (drift: {
  * @category schemas
  */
 export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
-  $I.annoteSchema("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
+  $I.annotate("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
 )
 
 /**
@@ -129,7 +127,7 @@ export const EncodedFinding = S.TaggedUnion({
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }
-}).pipe($I.annoteSchema("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }))
+}).pipe($I.annotate("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }))
 
 /**
  * The decoded value of `EncodedFinding`.
@@ -184,7 +182,7 @@ export class EncodedRun extends S.Opaque<EncodedRun, { readonly brand: unique sy
         description: "The one package's folder, from where the command is run; none reads every package"
       })
     )
-  }).pipe($I.annoteSchema("EncodedRun", { description: "What one run of laws encoded is asked" }))
+  }).pipe($I.annotate("EncodedRun", { description: "What one run of laws encoded is asked" }))
 ) {}
 
 /** The encoded value of `EncodedRun`, written out. */

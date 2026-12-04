@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./Vocab": "./src/Vocab.ts",
     "./Model": "./src/Model.schema.ts",
     "./Taxonomy": "./src/Taxonomy.schema.ts",
     "./Rdf": "./src/Rdf.vocab.ts",
@@ -32,7 +33,6 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "@beep/identity-next": "workspace:*",
     "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },

@@ -10,9 +10,7 @@ import * as S from "effect/Schema"
 import { NotSignedInCause } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 
-import { $AccessWebId } from "../../internal/identity.ts"
-
-const $I = $AccessWebId.create("Session")
+import { $I } from "../../internal/identity.ts"
 
 /** The page's session ended or lost its organization. */
 export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: unique symbol }>()(
@@ -20,7 +18,7 @@ export class StaleNoSession extends S.Opaque<StaleNoSession, { readonly brand: u
     cause: S.tag(NotSignedInCause.Enum.NoSession),
     ended: S.Boolean.pipe(S.annotateKey({ description: "Whether reload keeps the session-ended marker" })),
     had: S.Option(Member).pipe(S.annotateKey({ description: "The member who owned the outgoing page, if any" }))
-  }).pipe($I.annoteSchema("StaleNoSession", { description: "The page's session ended or lost its organization." }))
+  }).pipe($I.annotate("StaleNoSession", { description: "The page's session ended or lost its organization." }))
 ) {}
 
 /** A stale page with no session, as encoded. */

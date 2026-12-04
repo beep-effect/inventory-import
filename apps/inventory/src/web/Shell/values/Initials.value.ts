@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { $I } from "../../../internal/identity.ts"
+
 /**
  * The two initials shown in the signed-in person's avatar
  *
@@ -33,7 +35,7 @@ export const Initials = S.String.pipe(
     encode: SchemaGetter.passthrough()
   }),
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() }),
-  S.annotate({ description: "The two initials shown in the signed-in person's avatar" })
+  $I.annotate("Initials", { description: "The two initials shown in the signed-in person's avatar" })
 )
 
 export type Initials = typeof Initials.Type

@@ -25,6 +25,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { HostedModels } from "./Models.host.ts"
+import { $I } from "./internal/identity.ts"
 
 const retention = Duration.toMillis(Duration.hours(24))
 const pageSize = 100
@@ -38,16 +39,23 @@ const stoppedUnread = "Confirm plan sweep stopped: a step's recorded result no l
 const stoppedD1 = "Confirm plan sweep stopped: D1 kept failing through the step's retries; the next run sweeps again"
 
 /**
- * A D1 statement failed in SQL during one of the sweep's steps. The step's attempt fails with it, where Alchemy's
+ * A D1 statement failed in SQL during one of the sweep's steps.
+ *
+ * **Details**
+ *
+ * The step's attempt fails with it, where Alchemy's
  * workflow retries it; a defect is never retried. It holds text only, because the workflow engine keeps a step's
  * failure as data; the whole cause is logged where it is made.
  */
-export class SweepStepFailed extends S.TaggedError<SweepStepFailed, { readonly brand: unique symbol }>()(
+export class SweepStepFailed extends S.TaggedError<SweepStepFailed, { readonly brand: unique symbol }>(
+  $I.id("SweepStepFailed")
+)(
   "SweepStepFailed",
   {
     step: S.String,
     failure: S.String
-  }
+  },
+  { description: "A D1 statement failed in SQL during one of the sweep's steps." }
 ) {}
 
 /** The encoded form of `SweepStepFailed`. */

@@ -6,12 +6,15 @@
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { $I } from "../../internal/identity.ts"
+
 /** Why no model answered, in the six cases the screens have words for (`modelSentences`). */
-export const AiTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).annotate({
-  description:
-    "noKey: no key is set. off: AI is turned off, with or without a key. Refused: the key was refused or its account has no credit left (trying again " +
-    "will not help). Busy: rate-limited. BadAnswer: an answer that did not fit. Down: anything else."
-})
+export const AiTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).pipe(
+  $I.annotate("AiTrouble", {
+    description:
+      "noKey: no key is set. off: AI is turned off, with or without a key. Refused: the key was refused or its account has no credit left (trying again will not help). Busy: rate-limited. BadAnswer: an answer that did not fit. Down: anything else."
+  })
+)
 
 export const aiTroubles = AiTrouble.literals
 

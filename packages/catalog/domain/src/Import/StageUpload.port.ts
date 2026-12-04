@@ -13,6 +13,7 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "../internal/identity.ts"
 import type { Upload } from "./values/Upload.value.ts"
 
 /**
@@ -34,6 +35,4 @@ export interface StageUploadShape {
  *
  * @category services
  */
-export class StageUpload extends Context.Service<StageUpload, StageUploadShape>()(
-  "@inventory/catalog-domain/Import/StageUpload.port/StageUpload"
-) {}
+export class StageUpload extends Context.Service<StageUpload, StageUploadShape>()($I.id("StageUpload")) {}

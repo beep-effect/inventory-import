@@ -51,12 +51,10 @@ import type {
 import { filled, mappedFields, problemsOf, putProblems } from "./Form.rules.ts"
 import { useAppForm } from "./FormApp.hook.ts"
 import { focusFirstMarked } from "./FormFocus.browser.ts"
-import { $FormId } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 import { FormSentence } from "./values/FormSentence.value.ts"
 import { NormalizedFieldProblem } from "./values/NormalizedFieldProblem.value.ts"
 import { Problems, noProblems } from "./values/Problems.value.ts"
-
-const $I = $FormId.create("Form")
 
 const revalidate = revalidateLogic({ mode: "submit", modeAfterSubmission: "change" })
 
@@ -72,62 +70,19 @@ const validationLogic: ValidationLogicFn = (props) =>
       })
   })
 
-/** The AST used for expected-type text. Union members are described in their encoded form. */
-const expectedType = F.memoize((ast: SchemaAST.AST): SchemaAST.AST => {
-  const schema = S.make<S.Top>(ast)
-  const twin = P.isString(S.resolveAnnotations(schema)?.identifier)
-    ? schema.annotate({ identifier: undefined }).ast
-    : ast
-  return Match.value(twin).pipe(
-    Match.tags({
-      Union: (union) =>
-        new SchemaAST.Union(
-          A.map(union.types, (member) => expectedType(SchemaAST.toEncoded(member))),
-          union.options,
-          union.annotations,
-          union.checks,
-          union.encoding,
-          union.context,
-          union.encodingChecks
-        ),
-      Suspend: (suspended) =>
-        new SchemaAST.Suspend(
-          () => expectedType(suspended.thunk()),
-          suspended.annotations,
-          suspended.checks,
-          suspended.encoding,
-          suspended.context
-        ),
-      // A union names the literal discriminants of a struct or tuple in its expected type.
-      Objects: (struct) =>
-        new SchemaAST.Objects(
-          A.map(struct.propertySignatures, (field) =>
-            SchemaAST.isLiteral(field.type)
-              ? new SchemaAST.PropertySignature(field.name, expectedType(field.type))
-              : field
-          ),
-          struct.indexSignatures,
-          struct.annotations,
-          struct.checks,
-          struct.encoding,
-          struct.context,
-          struct.encodingChecks
-        ),
-      Arrays: (tuple) =>
-        new SchemaAST.Arrays(
-          tuple.isMutable,
-          A.map(tuple.elements, (item) => (SchemaAST.isLiteral(item) ? expectedType(item) : item)),
-          tuple.rest,
-          tuple.annotations,
-          tuple.checks,
-          tuple.encoding,
-          tuple.context,
-          tuple.encodingChecks
-        )
-    }),
-    Match.orElse(() => twin)
-  )
+/** A form describes the type's structure. Effect 4.2's AST renderer walks union members in their encoded form. */
+const expectedType = F.memoize((ast: SchemaAST.AST): string => {
+  if (P.hasProperty(ast, "getExpected") && P.isFunction(ast.getExpected)) {
+    const text: unknown = ast.getExpected(expectedType)
+    if (P.isString(text)) return text
+  }
+  return "a valid value"
 })
+
+// A one-member union describes the same input as its member and can carry the structural expectation without a name.
+const displayType = F.memoize(
+  (ast: SchemaAST.AST) => new SchemaAST.Union([ast], undefined, { expected: expectedType(ast) })
+)
 
 const formatter = SchemaIssue.makeFormatterStandardSchemaV1()
 
@@ -137,15 +92,15 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
   return Match.value(issue).pipe(
     Match.tags({
       InvalidType: (leaf) =>
-        P.isString(leaf.ast.annotations?.message)
+        P.isString(leaf.ast.annotations?.message) || !P.isString(SchemaAST.resolveIdentifier(leaf.ast))
           ? leaf
-          : new SchemaIssue.InvalidType(expectedType(leaf.ast), leaf.input, options),
+          : new SchemaIssue.InvalidType(displayType(leaf.ast), leaf.input, options),
       AnyOf: (union) => {
         if (A.isReadonlyArrayNonEmpty(union.issues))
           return new SchemaIssue.AnyOf(union.ast, A.map(union.issues, forDisplay), union.input, options)
         if (P.isString(union.ast.annotations?.message)) return union
-        const twin = expectedType(union.ast)
-        return SchemaAST.isUnion(twin) ? new SchemaIssue.AnyOf(twin, [], union.input, options) : union
+        // Effect sends an unmatched union straight to its default formatter. A wrong-type leaf lets the reader say it.
+        return new SchemaIssue.InvalidType(displayType(union.ast), union.input, options)
       },
       Composite: (group) => new SchemaIssue.Composite(group.ast, A.map(group.issues, forDisplay), group.input, options),
       Pointer: (pointer) => new SchemaIssue.Pointer(pointer.path, forDisplay(pointer.issue)),
@@ -161,14 +116,14 @@ const forDisplay = (issue: SchemaIssue.Issue): SchemaIssue.Issue => {
  * What was typed could not be read: the problems, each on its field. The failure of a submit that never reached
  * its Effect. A screen does not meet it: TanStack Form validates before it submits.
  */
-export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>()(
+export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: unique symbol }>($I.id("Unreadable"))(
   "Unreadable",
   {
     problems: S.Opaque<Problems, { readonly brand: unique symbol }>()(
-      Problems.pipe($I.annoteKey("Unreadable.problems", { description: "Why the draft could not be read" }))
+      Problems.pipe(S.annotateKey({ description: "Why the draft could not be read" }))
     )
   },
-  $I.annote("Unreadable", { description: "A submission whose draft could not be read" })
+  { description: "A submission whose draft could not be read" }
 ) {}
 
 /** `Unreadable` as it is encoded. */
@@ -184,14 +139,12 @@ export declare namespace Unreadable {
  * may not have reached the submit. Kept whole as `cause`; the press dies with it, so it is said as a defect, in the
  * app's words, and reported.
  */
-export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: unique symbol }>()(
+export class SaveStopped extends S.TaggedError<SaveStopped, { readonly brand: unique symbol }>($I.id("SaveStopped"))(
   "SaveStopped",
   {
-    cause: S.Defect({ includeStack: true }).pipe(
-      $I.annoteKey("SaveStopped.cause", { description: "What TanStack's submit rejected with" })
-    )
+    cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "What TanStack's submit rejected with" }))
   },
-  $I.annote("SaveStopped", { description: "A Save whose own submit rejected before it finished" })
+  { description: "A Save whose own submit rejected before it finished" }
 ) {}
 
 /** `SaveStopped` as it is encoded. */

@@ -10,9 +10,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { $ObservabilityId } from "./internal/identity.ts"
-
-const $I = $ObservabilityId.create("Keys")
+import { $I } from "./internal/identity.ts"
 
 /**
  * Every attribute key a span of ours may carry (Benjamin, 2026-11-29, "span vocabulary"): OpenTelemetry's name where
@@ -100,7 +98,7 @@ export const SpanKey = LiteralKit([
   "http.response.status_class",
   "http.route"
 ]).pipe(
-  $I.annoteSchema("SpanKey", {
+  $I.annotate("SpanKey", {
     description: "An attribute key a span may carry: an id, a count, a size or a word from a fixed set, never content",
     examples: ["import.rows.ready"]
   })
@@ -142,7 +140,7 @@ export const LogKey = LiteralKit([
   "ai.detail",
   "http.origin",
   "http.sec_fetch_site"
-]).pipe($I.annoteSchema("LogKey", { description: "Every key a log line may carry" }))
+]).pipe($I.annotate("LogKey", { description: "Every key a log line may carry" }))
 
 export type LogKey = typeof LogKey.Type
 
@@ -161,7 +159,7 @@ export declare namespace LogKey {
  * @category schemas
  */
 export const SpanValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
-  $I.annoteSchema("SpanValue", { description: "An attribute value: a string, a finite number or a boolean" })
+  $I.annotate("SpanValue", { description: "An attribute value: a string, a finite number or a boolean" })
 )
 
 /**
@@ -216,7 +214,7 @@ export const MetricLabel = LiteralKit([
   "http.response.status_class",
   "http.route"
 ]).pipe(
-  $I.annoteSchema("MetricLabel", {
+  $I.annotate("MetricLabel", {
     description: "A span key that may label a metric: a bounded set of words, never an id",
     examples: ["app.outcome"]
   })
@@ -252,7 +250,7 @@ export type MetricLabels = { readonly [K in MetricLabel]?: string }
  */
 // literal-case: Effect's Tracer.SpanKind (OpenTelemetry's span kinds), which it must equal
 export const SpanKind = LiteralKit(["internal", "server", "client", "producer", "consumer"]).pipe(
-  $I.annoteSchema("SpanKind", { description: "The kind of a span: internal, server, client, producer or consumer" })
+  $I.annotate("SpanKind", { description: "The kind of a span: internal, server, client, producer or consumer" })
 )
 
 /**
@@ -279,7 +277,7 @@ export declare namespace SpanKind {
  * @category schemas
  */
 export const Outcome = LiteralKit(["Ok", "Refused", "Defect", "Interrupted"]).pipe(
-  $I.annoteSchema("Outcome", {
+  $I.annotate("Outcome", {
     description: "How a span's work ended: Ok, Refused, Defect or Interrupted",
     examples: ["Refused"]
   })

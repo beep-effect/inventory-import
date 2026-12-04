@@ -15,9 +15,7 @@ import * as Zip from "effect/encoding/Zip"
 
 import { XlsxSheetState } from "@beep/xlsx/XlsxWorkbook"
 
-import { $XlsxId } from "../../src/internal/identity.ts"
-
-const $I = $XlsxId.create("Fixtures")
+import { $I } from "../../src/internal/identity.ts"
 
 const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 const strictMain = "http://purl.oclc.org/ooxml/spreadsheetml/main"
@@ -91,7 +89,7 @@ export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>(
     )
       .annotateKey({ description: "Additional parts in the requested order" })
       .pipe(S.withConstructorDefault(noParts), S.withDecodingDefaultTypeKey(noParts))
-  }).pipe($I.annoteSchema("Recipe", { description: "Hand-built workbook XML parts and archive ordering" }))
+  }).pipe($I.annotate("Recipe", { description: "Hand-built workbook XML parts and archive ordering" }))
 ) {}
 
 /** `Recipe` on the wire: the explicit fixture inputs before decoding. */
@@ -189,7 +187,7 @@ export class SheetWrapper extends S.Opaque<SheetWrapper, { readonly brand: uniqu
       S.withConstructorDefault(defaultNamespace),
       S.withDecodingDefaultTypeKey(defaultNamespace)
     )
-  }).pipe($I.annoteSchema("SheetWrapper", { description: "Worksheet XML and its surroundings" }))
+  }).pipe($I.annotate("SheetWrapper", { description: "Worksheet XML and its surroundings" }))
 ) {}
 
 /** The worksheet wrapper fields as supplied to the fixture. */
