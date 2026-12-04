@@ -58,11 +58,11 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.singleton.ts` | what a host runs once across its nodes | host | none yet | `block-files`, `boundaries` |
 | `.cli.ts` | an Api as commands of a terminal | host | none yet | `block-files`, `boundaries` |
 | `.toolkit.ts` | an Api as tools of an assistant | host | none yet | `block-files`, `boundaries` |
-| `.mcp.ts` | an Api served over MCP | host | none yet | `block-files`, `boundaries` |
+| `.mcp.ts` | an Api served over MCP | host | [`packages/agent-briefings/host/src/Witness.mcp.ts`](../packages/agent-briefings/host/src/Witness.mcp.ts) | `block-files`, `boundaries` |
 | `.route.ts` | one HTTP route outside an Api | host, app | [`apps/model/src/Model.route.ts`](../apps/model/src/Model.route.ts) | `block-files`, `boundaries` |
 | `.config.ts` | settings read through Effect Config, named for their subject | host, app, driver | [`apps/inventory/src/server/Settings.config.ts`](../apps/inventory/src/server/Settings.config.ts) | `block-files`, `boundaries`, `defaults` |
-| `.table.ts` | one Drizzle table, the file named in PascalCase for it, its const exported under the SQL table name, with its indexes and checks | host | none yet | `block-files`, `boundaries` |
-| `.relations.ts` | the Drizzle relations of a context's tables, which a query reads | host | none yet | `block-files`, `boundaries` |
+| `.table.ts` | one Drizzle table, the file named in PascalCase for it, its const exported under the SQL table name, with its indexes and checks | host | [`packages/catalog/host/src/Item.table.ts`](../packages/catalog/host/src/Item.table.ts) | `block-files`, `boundaries` |
+| `.relations.ts` | the Drizzle relations of a context's tables, which a query reads | host | [`packages/access/host/src/Auth.relations.ts`](../packages/access/host/src/Auth.relations.ts) | `block-files`, `boundaries` |
 | `.screen.tsx` | one component, the screen, which places components and reads atoms: no other component, no atom built | web, app | [`packages/access/web/src/People/PeoplePage.screen.tsx`](../packages/access/web/src/People/PeoplePage.screen.tsx) | `block-files`, `boundaries`, `pattern-keys`, `component-names`, `fast-refresh`, `ref-callbacks`, `screens` |
 | `.atoms.ts` | atoms, write atoms and functions that answer an atom | web, client, review, app, library | [`packages/access/web/src/People/People.atoms.ts`](../packages/access/web/src/People/People.atoms.ts) | `block-files`, `boundaries`, `atom-names`, `atom-builds` |
 | `.runtime.ts` | the context's atom runtime, the factories that make a kit of atoms and the functions and Effects that work through the registry | web, client, review, app, library | [`packages/access/web/src/Access.runtime.ts`](../packages/access/web/src/Access.runtime.ts) | `block-files`, `boundaries`, `atom-builds`, `runs` |
