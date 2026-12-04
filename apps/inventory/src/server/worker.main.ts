@@ -15,28 +15,20 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1 } from "@beep/d1/D1"
 
-import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
-import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-host/Host"
+import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
-import { trialConnection } from "@inventory/access-host/TrialPostgres"
-import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
-import { emailSignInDelivery } from "./SignInCodeDelivery.layer.ts"
 import { collector } from "./Telemetry.layer.ts"
 
 const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))
@@ -61,18 +53,14 @@ const { models, settled } = O.match(O.fromUndefinedOr(env.MODEL), {
 })
 
 const database = D1.layer({ db: env.DB })
-const hasText = S.is(S.NonEmptyString)
-const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (binding) =>
-  trialConnection(Effect.sync(() => binding.connectionString))
+// The ordinary D1 site never loads the PostgreSQL driver or SCIM plugin. A trial loads them when the app builds
+// its request services, after Cloudflare has started the Worker.
+const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (hyperdrive) =>
+  Effect.map(
+    Effect.promise(() => import("./AuthTrial.layer.ts")),
+    ({ trialSite }) => trialSite({ bindings: env, hyperdrive })
+  )
 )
-const accessOnly = env.AUTH_TRIAL_ACCESS_ONLY === "true"
-const trialDelivery =
-  P.isNotUndefined(env.AUTH_EMAIL) && hasText(env.AUTH_EMAIL_FROM)
-    ? O.some(emailSignInDelivery({ binding: env.AUTH_EMAIL, from: env.AUTH_EMAIL_FROM }))
-    : O.none()
-const trialBindingsReady = accessOnly
-  ? P.isUndefined(env.AUTH_EMAIL) && P.isUndefined(env.AUTH_EMAIL_FROM)
-  : O.isSome(trialDelivery)
 const auth = O.match(trial, {
   onNone: () =>
     signIn({
@@ -82,29 +70,14 @@ const auth = O.match(trial, {
       rateLimit: true,
       signInCodes: O.none()
     }),
-  onSome: (connection) =>
-    trialBindingsReady && hasText(env.AUTH_SCIM_TOKEN)
-      ? trialSignIn({
-          connection,
-          d1: env.DB,
-          production: import.meta.env.PROD,
-          credential: Redacted.make(env.AUTH_SCIM_TOKEN),
-          delivery: trialDelivery
-        })
-      : Layer.effect(
-          BetterAuth,
-          Effect.die(Invariant.make({ message: "The authentication trial is missing a required binding." }))
-        )
+  onSome: (site) => Layer.unwrap(Effect.map(site, ({ auth }) => auth))
 })
 
 const app = makeApp({
   access: (build) =>
     O.match(trial, {
       onNone: () => AccessLive(build),
-      onSome: (connection) =>
-        accessServices({ ...build, emailCode: O.isSome(trialDelivery) }).pipe(
-          Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection)))
-        )
+      onSome: (site) => Layer.unwrap(Effect.map(site, ({ access }) => access(build)))
     }),
   database,
   identity: SessionIdentityLive,
