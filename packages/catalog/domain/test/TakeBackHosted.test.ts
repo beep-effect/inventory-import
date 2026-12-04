@@ -84,7 +84,7 @@ type Ran = {
   /** The import after the reopen. */
   readonly after: ImportState.State
   /** Each warning logged while it ran, with what it named. */
-  readonly warned: ReadonlyArray<{ readonly message: unknown; readonly said: unknown }>
+  readonly warned: ReadonlyArray<{ readonly message: unknown; readonly annotations: Readonly<Record<string, unknown>> }>
 }
 
 /**
@@ -100,14 +100,10 @@ type Edit = "None" | "InModel" | "InD1Only"
 const takenBackThenReopened = Effect.fnUntraced(function* (
   edit: Edit
 ): Effect.fn.Return<Ran, StorageUnavailable, Scope.Scope> {
-  const warned: Array<{ readonly message: unknown; readonly said: unknown }> = []
+  const warned: Array<Ran["warned"][number]> = []
   const keepingWarnings = Logger.layer([
-    Logger.make(({ logLevel, message }) => {
-      if (logLevel === "Warn")
-        warned.push({
-          message: A.isArray(message) ? message[0] : message,
-          said: A.isArray(message) ? message[1] : undefined
-        })
+    Logger.map(Logger.formatStructured, ({ level, message, annotations }) => {
+      if (level === "WARN") warned.push({ message, annotations })
     })
   ])
   const memory = yield* Effect.clockWith((clock) =>
@@ -273,13 +269,9 @@ describe("a take-back on the hosted Catalog", () => {
       expect(run.walk).toMatchObject({ result: { removed: 1, restored: 1, kept: 0, keptRows: [] } })
       expect(run.warned).toEqual([
         {
-          message: "The catalog's model and D1 disagree: D1's write goes ahead",
-          said: {
-            importId,
-            takeBack: 2,
-            d1: { removed: 0, kept: 1 },
-            model: { removed: 1, kept: 0, keptRows: [] }
-          }
+          message:
+            'The catalog\'s model and D1 disagree: D1\'s write goes ahead {"d1":{"removed":0,"kept":1},"model":{"removed":1,"kept":0}}',
+          annotations: expect.objectContaining({ "import.id": importId, "import.revision": 2 })
         }
       ])
     })

@@ -178,7 +178,9 @@ const dana = Ready.make({
     organizationId,
     organizationName: DisplayName.make("prairie")
   }),
-  organizations: [OrganizationChoice.make({ id: organizationId, name: DisplayName.make("Prairie") })]
+  organizations: [
+    OrganizationChoice.make({ id: organizationId, memberId: O.none(), name: DisplayName.make("Prairie") })
+  ]
 })
 const nobody = SignedOut.make({ features })
 const inNoOrganization = NoOrganization.make({ email, organizations: [], features })
@@ -397,9 +399,9 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
       const shared: Record<string, string> = {}
       const tab: Record<string, string> = { "signed-out-here": "yes" }
       openPage({ shared, tab })
-      yield* signInAs({ email, password: Redacted.make("a password") })
+      yield* signInAs({ email, password: Redacted.make("a password"), forgetProgress: Effect.void })
       const first = shared["inventory:signed-in-changed"]
-      yield* signInAs({ email, password: Redacted.make("a password") })
+      yield* signInAs({ email, password: Redacted.make("a password"), forgetProgress: Effect.void })
       expect(tab).toEqual({})
       expect(first).toMatch(uuidV4)
       expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)
@@ -469,7 +471,7 @@ describe("a browser that refuses every write to its storage", () => {
       const shared = Object.freeze({})
       const tab = Object.freeze({ "signed-out-here": "yes" })
       openPage({ shared, tab })
-      yield* signInAs({ email, password: Redacted.make("a password") })
+      yield* signInAs({ email, password: Redacted.make("a password"), forgetProgress: Effect.void })
       expect(auth.calls).toEqual(["SignOut", "SignIn"])
       expect(route.exits).toEqual(["/"])
       expect(shared).toEqual({})
@@ -535,7 +537,7 @@ it.effect(
     openPage({ shared: {}, tab: { "signed-out-here": "yes" } })
     auth.refuseSignOut = true
     const account = { email, password: Redacted.make("a password") }
-    yield* signInAs(account)
+    yield* signInAs({ ...account, forgetProgress: Effect.void })
     expect(auth.calls).toEqual(["SignOut", "SignIn"])
     expect(Eq.equals(A.head(auth.credentials), O.some(Credentials.make(account)))).toBe(true)
     expect(route.exits).toEqual(["/"])
@@ -554,7 +556,9 @@ it.effect.each(["replacement sign-in", "SignOut"])(
     auth.refuseSignIn = true
     auth.refuseSignOut = true
     const result = yield* Effect.result(
-      action === "SignOut" ? signOut : signInAs({ email, password: Redacted.make("a password") })
+      action === "SignOut"
+        ? signOut
+        : signInAs({ email, password: Redacted.make("a password"), forgetProgress: Effect.void })
     )
     assertFailure(result, SessionRefused.make({ reason: unreached }))
     expect(auth.calls).toEqual(action === "SignOut" ? ["SignOut"] : ["SignOut", "SignIn"])
@@ -574,7 +578,8 @@ it.effect(
     const result = yield* Effect.result(
       signInAs({
         email: Result.getOrThrow(S.decodeResult(AccountEmail)("marcus@example-works.test")),
-        password: Redacted.make("a password")
+        password: Redacted.make("a password"),
+        forgetProgress: Effect.void
       })
     )
     assertFailure(
@@ -594,7 +599,7 @@ it.effect(
     const tab: Record<string, string> = {}
     openPage({ shared, tab })
     auth.refuseSignIn = true
-    yield* signInAs({ email, password: Redacted.make("a password") })
+    yield* signInAs({ email, password: Redacted.make("a password"), forgetProgress: Effect.void })
     expect(auth.calls).toEqual(["SignOut", "SignIn"])
     expect(R.keys(shared)).toEqual(["inventory:signed-in-changed"])
     expect(shared["inventory:signed-in-changed"]).toMatch(uuidV4)

@@ -112,7 +112,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, SqlClient.Sq
       Request: UserId,
       Result: OrganizationChoice,
       execute: (userId) => sql`
-        SELECT o.id, o.name FROM member m JOIN organization o ON o.id = m.organizationId
+        SELECT o.id, o.name, m.id AS memberId FROM member m JOIN organization o ON o.id = m.organizationId
         WHERE m.userId = ${userId} ORDER BY m.createdAt, m.id`
     })
 

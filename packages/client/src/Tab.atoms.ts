@@ -76,7 +76,7 @@ export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Optio
     ownId({ locks: available.value, first }).pipe(
       Effect.catchTag("LockRefused", () =>
         Effect.logWarning("The browser refused a tab lock.").pipe(
-          Effect.annotateLogs("errorTag", "LockRefused"),
+          Effect.annotateLogs("error.type", "LockRefused"),
           Effect.as(first)
         )
       ),

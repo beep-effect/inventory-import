@@ -41,7 +41,7 @@ export const asAgent: {
   const annotations = AgentRun.annotations(run)
   return effect.pipe(
     Effect.provideService(CurrentAgent, run),
-    Effect.annotateLogs(annotations),
+    Span.logAnnotations(annotations),
     Span.before(annotations),
     Effect.withSpan("Agent.run")
   )

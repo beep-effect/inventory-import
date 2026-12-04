@@ -263,7 +263,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         status: "Ready",
         email: "priya@example-works.test",
         actor: { id: "mem_priya" },
-        organizations: [{ id: "org_prairie", name: "Example Works (test)" }]
+        organizations: [{ id: "org_prairie", memberId: "mem_priya", name: "Example Works (test)" }]
       })
     })
   )
@@ -422,8 +422,8 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         status: "Ready",
         actor: { role: "viewer", organizationId: "org_northline" },
         organizations: [
-          { id: "org_prairie", name: "Example Works (test)" },
-          { id: "org_northline", name: "Sample Supply Co. (test)" }
+          { id: "org_prairie", memberId: "mem_dana", name: "Example Works (test)" },
+          { id: "org_northline", memberId: "mem_dana_northline", name: "Sample Supply Co. (test)" }
         ]
       })
       expect(

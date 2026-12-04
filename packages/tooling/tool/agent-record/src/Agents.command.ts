@@ -23,7 +23,9 @@ import type * as Digest from "effect/crypto/Digest"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { Harness } from "@beep/agent-record-model/Common"
 import { Redactor } from "@beep/agent-record-model/Redactor"
+import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
@@ -31,6 +33,7 @@ import type { LedgerUnreadable, OutboxUnwritable, TransferStopped } from "./Agen
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
+import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
@@ -101,6 +104,10 @@ export const agentsCaptureCommand = Command.make(
     t3Database: Flag.String("t3-database").pipe(
       Flag.withDescription("Also capture enrolled T3 Code projects from this absolute statev2.sqlite path"),
       Flag.optional
+    ),
+    codexHome: Flag.String("codex-home").pipe(
+      Flag.withDescription("Also capture enrolled Codex threads from this absolute Codex home"),
+      Flag.optional
     )
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
@@ -118,20 +125,27 @@ export const agentsCaptureCommand = Command.make(
     const path = yield* Path.Path
     if (O.exists(args.t3Database, (file) => !path.isAbsolute(file)))
       return yield* CaptureStopped.make({ reason: "Give an absolute --t3-database path." })
+    if (O.exists(args.codexHome, (directory) => !path.isAbsolute(directory)))
+      return yield* CaptureStopped.make({ reason: "Give an absolute --codex-home path." })
     const claude = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
-    const reader = O.match(args.t3Database, {
-      onNone: () => claude,
-      onSome: (database) => {
-        const t3 = makeT3CodeReader({ database, enrollment })
-        const readerFor = (source: { readonly harness: string }) => (source.harness === "T3Code" ? t3 : claude)
-        return {
-          sources: (current: Parameters<typeof claude.sources>[0]) =>
-            Effect.map(Effect.all([claude.sources(current), t3.sources(current)], { concurrency: 1 }), A.flatten),
-          files: (source: Parameters<typeof claude.files>[0]) => readerFor(source).files(source),
-          read: (request: Parameters<typeof claude.read>[0]) => readerFor(request.source).read(request)
-        }
-      }
+    const t3 = O.map(args.t3Database, (database) => makeT3CodeReader({ database, enrollment }))
+    const codex = yield* O.match(args.codexHome, {
+      onNone: () => Effect.succeedNone,
+      onSome: (directory) => makeCodexReader({ directory, enrollment }).pipe(Effect.asSome)
     })
+    const readers = [claude, ...O.toArray(t3), ...O.toArray(codex)]
+    const readerFor = Harness.matchOrElse(
+      {
+        T3Code: () => O.getOrElse(t3, () => claude),
+        Codex: () => O.getOrElse(codex, () => claude)
+      },
+      () => claude
+    )
+    const sources: SourceReaderShape["sources"] = (current) =>
+      Effect.forEach(readers, (reader) => reader.sources(current), { concurrency: 1 }).pipe(Effect.map(A.flatten))
+    const files: SourceReaderShape["files"] = (source) => readerFor(source.harness).files(source)
+    const read: SourceReaderShape["read"] = (request) => readerFor(request.source.harness).read(request)
+    const reader = SourceReader.of({ sources, files, read })
     const secrets = yield* machineSecrets
     const summary = yield* capture({ enrollment, data: where.data }).pipe(
       Effect.provideService(SourceReader, reader),
@@ -142,7 +156,7 @@ export const agentsCaptureCommand = Command.make(
   })
 ).pipe(
   Command.withDescription(
-    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code events into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
+    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code and Codex records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
   ),
   examples([
     { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },

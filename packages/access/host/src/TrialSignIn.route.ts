@@ -65,6 +65,7 @@ export const trialSignIn = (input: {
   Layer.effect(
     BetterAuth,
     Effect.gen(function* () {
+      const logContext = yield* Effect.context()
       const settings = yield* authSettings({ production: input.production })
       const keys = BetterAuthSettings.make({
         secret: settings.secret,
@@ -88,7 +89,8 @@ export const trialSignIn = (input: {
             pwnedPasswordCheck: false,
             mayCreateAccount: O.some(() => false),
             passwordToVerify: O.none(),
-            backgroundTasks: O.none()
+            backgroundTasks: O.none(),
+            logContext
           })
           if (!directory) return withSignInCodes(rules, input.delivery)
           const plugin = scim({

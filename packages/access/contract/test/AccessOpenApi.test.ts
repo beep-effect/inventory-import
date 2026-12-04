@@ -106,6 +106,17 @@ describe("the access groups' API document", () => {
     })
   })
 
+  it("publishes the session account's member id as an optional organization field", () => {
+    expect(document.components.schemas["_inventory_access-contract_OrganizationChoice"]).toMatchObject({
+      required: ["id", "name"],
+      properties: { memberId: expect.anything() }
+    })
+    assertSome(
+      fieldDescription({ schema: "OrganizationChoice", key: "memberId" }),
+      "The signed-in account's own membership, used to clear browser progress"
+    )
+  })
+
   it.each([
     { schema: "SignedOut", key: "status", says: "This session's state: nobody is signed in" },
     {

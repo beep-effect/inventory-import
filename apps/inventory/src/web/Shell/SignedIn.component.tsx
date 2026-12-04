@@ -38,6 +38,7 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { AppShell } from "./AppShell.component.tsx"
 import { developmentSignIn, signOutHere } from "./Shell.atoms.ts"
+import { SignOutConfirmation } from "./SignOutConfirmation.component.tsx"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
 
 import "@/Runtime/Session.runtime"
@@ -84,8 +85,18 @@ export function SignedIn(props: SignedInProps) {
   // Drawn anew for each member: keyed by the member's key, and by an empty key while the page has none yet.
   if (SessionView.guards.Ready(view))
     return O.match(drawnFor, {
-      onNone: () => <React.Fragment key="">{props.children}</React.Fragment>,
-      onSome: (key) => <React.Fragment key={key}>{props.children}</React.Fragment>
+      onNone: () => (
+        <React.Fragment key="">
+          {props.children}
+          <SignOutConfirmation />
+        </React.Fragment>
+      ),
+      onSome: (key) => (
+        <React.Fragment key={key}>
+          {props.children}
+          <SignOutConfirmation />
+        </React.Fragment>
+      )
     })
   // Until the answer comes, `features` is none: the test accounts appear with it. A good sign-in asks who is signed in
   // again itself (`refreshSession`, set by the sign-in forms), which this component keeps mounted.
@@ -97,6 +108,7 @@ export function SignedIn(props: SignedInProps) {
   )
   return (
     <AppShell title={props.title}>
+      <SignOutConfirmation />
       {O.isSome(error) ? (
         <Alert variant="destructive" className="mx-auto max-w-sm">
           {/* A piece of the page's code that did not load says so ("A newer version is out"), not that it failed. */}

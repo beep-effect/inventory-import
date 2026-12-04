@@ -814,3 +814,26 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
     )
   )
 })
+
+layer(TestConsole.layer)("ci mask-deploy-emails", (it) => {
+  it.effect("registers each address before output, and stays silent off the Actions runner", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const vars = {
+          PREVIEW_ACCESS: "one@example.test, two@example.test",
+          SIGN_UP: "two@example.test, three@example.test"
+        }
+        const args = ["mask-deploy-emails"]
+        const runner = yield* step({ args, vars: { ...vars, GITHUB_ACTIONS: "true" } })
+        const workstation = yield* step({ args, vars })
+        expect(runner).toMatchObject({
+          out: ["::add-mask::one@example.test", "::add-mask::two@example.test", "::add-mask::three@example.test"],
+          err: [],
+          ended: "ok"
+        })
+        expect(workstation).toMatchObject({ out: [], err: [], ended: "ok" })
+      })
+    )
+  )
+})

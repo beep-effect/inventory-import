@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
 
@@ -30,7 +31,10 @@ export const emailSignInDelivery = ({
           from,
           to: Redacted.value(message.to),
           subject: "Your Inventory sign-in code",
-          text: `Your Inventory sign-in code is ${Redacted.value(message.code)}. It expires in five minutes.`
+          text: A.join(
+            ["Your Inventory sign-in code is ", Redacted.value(message.code), ". It expires in five minutes."],
+            ""
+          )
         }),
       catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
     }).pipe(Effect.asVoid)

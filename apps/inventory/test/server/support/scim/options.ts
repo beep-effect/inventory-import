@@ -1,3 +1,4 @@
+import * as Context from "effect/Context"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Struct from "effect/Struct"
@@ -26,7 +27,8 @@ export const trialSite = ({ database, secret, baseURL }: TrialAuth) =>
       (email) => Redacted.value(email) === "editor@example.test" || Redacted.value(email) === "rollback@example.test"
     ),
     passwordToVerify: O.none(),
-    backgroundTasks: O.none()
+    backgroundTasks: O.none(),
+    logContext: Context.empty()
   })
 
 export const trialOptions = (

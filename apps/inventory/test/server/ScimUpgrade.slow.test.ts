@@ -1,7 +1,7 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
-import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -102,8 +102,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         .pipe(Effect.orDie)
       // Drizzle follows its loader's table order. Compare every statement including duplicates, then run
       // the checked-in file in deployment order against the empty PostgreSQL database.
-      const statements = (parts: ReadonlyArray<string>) => A.sort(A.map(parts, Str.trim), Order.String)
-      expect(statements(Str.split(migration, "\n--> statement-breakpoint\n"))).toEqual(
+      const statements = (parts: ReadonlyArray<string>) => A.sort(parts, Order.String)
+      expect(statements(Str.split(Str.slice(0, -1)(migration), "\n--> statement-breakpoint\n"))).toEqual(
         statements([...ddl, directorySessionView + ";"])
       )
       yield* Effect.promise(() => pool.query(migration))
@@ -467,9 +467,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           FOR EACH ROW EXECUTE FUNCTION interrupt_ack()`)
       )
       const interrupted = yield* Effect.exit(reconcile)
-      assertTrue(Exit.isFailure(interrupted), "the injected acknowledgement failure must reach the consumer")
-      const failureCause = interrupted.cause
-      assertExitFailure(interrupted, failureCause)
+      Exit.match(interrupted, {
+        onFailure: (cause) => expect(Cause.pretty(cause)).toContain("trial interrupted between D1 and PostgreSQL"),
+        onSuccess: () => assert.fail("The injected acknowledgement failure did not reach the consumer.")
+      })
       const removed = () =>
         Effect.promise(() => source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first())
       const tombstone = yield* removed()

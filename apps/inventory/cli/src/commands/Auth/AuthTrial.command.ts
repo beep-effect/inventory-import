@@ -168,8 +168,17 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
       read("Cloudflare could not read the Worker bindings.")
     )
   const siteBindings = (yield* settings(site.value.service)).bindings ?? []
-  const modelBinding = S.Struct({ name: S.Literal("MODEL"), type: S.Literal("service"), service: S.String })
-  const model = A.head(A.filterMap(siteBindings, S.decodeUnknownOption(modelBinding)))
+  const serviceBinding = S.decodeUnknownOption(
+    S.Struct({
+      // literal-case: Cloudflare spells the service binding discriminator in lower case.
+      type: S.Literal("service"),
+      service: S.String
+    })
+  )
+  const model = O.flatMap(
+    A.findFirst(siteBindings, (binding) => binding.name === "MODEL"),
+    (binding) => serviceBinding(binding)
+  )
   if (O.isNone(model)) return yield* failed("The site has no private model service binding.")
   const modelBindings = (yield* settings(model.value.service)).bindings ?? []
   for (const bindings of [siteBindings, modelBindings]) {
