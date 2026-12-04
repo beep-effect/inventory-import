@@ -94,7 +94,8 @@ const replacedEach = ({
  * import * as O from "effect/Option"
  * import { addressSha256 } from "./AlchemyPin.rules.ts"
  *
- * addressSha256("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // => O.some("<64 hex>")
+ * const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+ * addressSha256(`https://pkg.alchemy.run/alchemy/-/${hash}.tgz`) // => O.some(hash)
  * ```
  */
 export const addressSha256 = (spec: unknown): O.Option<string> =>

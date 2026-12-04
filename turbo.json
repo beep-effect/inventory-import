@@ -273,6 +273,7 @@
       "dependsOn": [
         "@beep/repo-cli#patches:installed",
         "@beep/cli-help#transit",
+        "@beep/doc-model#transit",
         "@beep/identity#transit",
         "@beep/schema#transit"
       ],

@@ -375,7 +375,7 @@ export const readKey = ({
  * ```ts
  * import { openedBy } from "./patternKeysCode.ts"
  *
- * openedBy("web") // => ["state", "rules", "screen", "atoms", "runtime", "data", "component"]
+ * openedBy("web") // => ["value", "state", "rules", "screen", "atoms", "runtime", "data", "component", "browser"]
  * ```
  */
 export const openedBy = (layer: Layer): ReadonlyArray<string> =>

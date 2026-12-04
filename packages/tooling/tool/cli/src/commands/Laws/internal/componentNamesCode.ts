@@ -392,7 +392,7 @@ export const namesFaultsOf = (input: {
  * ```ts
  * import { readComponentNames } from "./componentNamesCode.ts"
  *
- * readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" }).found // => [{ line: 1, component: "Row", fault: "Prefix" }]
+ * readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" }).found // => [{ _tag: "Named", line: 1, component: "Row", fault: "Prefix" }]
  * ```
  */
 export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {

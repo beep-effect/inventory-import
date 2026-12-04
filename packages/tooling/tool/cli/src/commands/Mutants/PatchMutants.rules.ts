@@ -32,9 +32,10 @@ export const patchRunLimit = Duration.minutes(5)
  *
  * ```ts
  * import * as O from "effect/Option"
+ * import { PatchRunResult } from "./PatchMutants.schema.ts"
  * import { resultOf } from "./PatchMutants.rules.ts"
  *
- * resultOf({ testResults: [] }) // => O.some({ failed: 0, passed: 0 })
+ * resultOf({ testResults: [] }) // => O.some(PatchRunResult.make({ failed: 0, passed: 0 }))
  * ```
  */
 export const resultOf = (report: VitestReport): O.Option<PatchRunResult> => {
