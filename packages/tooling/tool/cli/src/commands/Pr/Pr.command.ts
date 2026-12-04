@@ -16,6 +16,7 @@ import { example, examples } from "../../Door.data.ts"
 import { openerClaims } from "./OpenerClaims.task.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 import { mergeThroughGate } from "./PrMerge.task.ts"
+import { publishDraft, readyAfterPreflight } from "./PrPublication.task.ts"
 import { PrNumber } from "./Provenance.schema.ts"
 
 const printed = (lines: ReadonlyArray<string>) =>
@@ -165,6 +166,43 @@ export const prMergeCommand = Command.make(
   })
 )
 
+const prDraftCommand = Command.make(
+  "publish-draft",
+  {
+    title: Flag.String("title").pipe(Flag.withDescription("The title for a new draft")),
+    bodyFile: Flag.String("body-file").pipe(Flag.withDescription("The Markdown body to publish with the evidence")),
+    repair: Flag.String("repair").pipe(Flag.withDescription("The shared repair's GitHub issue or PR URL"))
+  },
+  (args) => publishDraft(args).pipe(Effect.flatMap((outcome) => printed(outcomeLines(outcome))))
+).pipe(
+  Command.withShortDescription("Push this branch for draft publication with evidence for any shared main failure"),
+  Command.withDescription(
+    "Checks the exact head and a fresh main. A failing check can pass for draft publication only if the same failure reproduces on untouched main. Attaches the evidence and repair link to the draft."
+  ),
+  example({
+    words:
+      '--title "feat: inventory" --body-file body.md --repair https://github.com/beep-effect/inventory-import/pull/996',
+    does: "Pushes and opens or updates a draft with the shared repair and the check's evidence"
+  })
+)
+
+const prReadyCommand = Command.make(
+  "ready",
+  {
+    number: Argument.Int("number").pipe(
+      Argument.withSchema(PrNumber),
+      Argument.withDescription("The open draft pull request number")
+    )
+  },
+  ({ number }) => readyAfterPreflight(number).pipe(Effect.flatMap(Console.log))
+).pipe(
+  Command.withShortDescription("Mark a draft ready after a green preflight of its head and freshly fetched main"),
+  Command.withDescription(
+    "Checks the draft's exact head merged with freshly fetched main. After a green result, verifies the draft still has that head and marks it ready."
+  ),
+  example({ words: "812", does: "Checks the draft's head and marks it ready only if preflight passes" })
+)
+
 const openerClaimsCommand = Command.make(
   "opener-claims",
   {
@@ -182,8 +220,19 @@ const openerClaimsCommand = Command.make(
   })
 )
 
+/** The pull request commands. */
 export const prCommand = Command.make("pr").pipe(
   Command.withDescription("Pull requests with a provenance footer naming the session that owns them"),
   example({ words: "--help", does: "Lists the pull request commands" }),
-  Command.withSubcommands(A.make(prOpenCommand, prBodyCommand, prFooterCommand, prMergeCommand, openerClaimsCommand))
+  Command.withSubcommands(
+    A.make(
+      prOpenCommand,
+      prBodyCommand,
+      prFooterCommand,
+      prDraftCommand,
+      prReadyCommand,
+      prMergeCommand,
+      openerClaimsCommand
+    )
+  )
 )

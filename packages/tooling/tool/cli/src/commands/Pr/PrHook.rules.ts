@@ -207,6 +207,13 @@ const refusalOf = (words: Words): O.Option<string> => {
     )
     if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "create"])) return O.some(createRefusal(args))
     if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "edit"]) && hasBody(args)) return O.some(editRefusal(args))
+    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "ready"]) && !A.contains(args, "--undo")) {
+      const number = O.getOrElse(
+        A.findFirst(args, (word) => /^[0-9]+$/.test(word)),
+        () => "<number>"
+      )
+      return O.some(`A draft's prospective merge must pass before it is ready. Run bun run beep pr ready ${number}.`)
+    }
     if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "merge"]) && !A.contains(args, "--disable-auto"))
       return O.some(mergeRefusal(args))
     return O.none()

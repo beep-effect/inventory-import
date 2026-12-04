@@ -172,6 +172,14 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
       path: "git config",
       message: `git config could not register the driver: ${failed.value.stderr}`
     })
+  if (yield* repo.exists(repo.join(repo.root, "lefthook.yml"))) {
+    const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", "pre-push"])
+    if (hook.code !== 0)
+      return yield* RepoError.make({
+        path: "lefthook",
+        message: `Could not install the publication hook: ${hook.stderr || hook.stdout}`
+      })
+  }
   const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])
   if (hooks.code !== 0)
     return [
