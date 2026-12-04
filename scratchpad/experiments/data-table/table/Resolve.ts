@@ -9,6 +9,7 @@ import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import type * as P from "effect/Predicate"
 
 import * as React from "react"
 
@@ -17,6 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { GroupByKind, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
+import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { PropertyType } from "../core/Property/Property.model.ts"
 import { $I } from "../internal/identity.ts"
@@ -88,6 +90,12 @@ export interface OverrideCellProps<Row, A> extends CellProps<A> {
 export interface Override<Row, A> {
   readonly label?: string
   readonly cell?: Component<OverrideCellProps<Row, A>>
+  /**
+   * The owner's words for a fixed set of codes ("RawMaterials" reads "raw-materials"), used by the filter chip, the
+   * facet list and the search box; the cell says them through its own override. Decision
+   * a-code-reads-in-its-owners-words.
+   */
+  readonly words?: (value: A) => string
   readonly without?: Removals
 }
 
@@ -131,6 +139,13 @@ export interface ResolvedColumn<Row> {
   readonly filters: ReadonlyArray<FilterInput>
   readonly metrics: ReadonlyArray<PropertyMetricKind>
   readonly groupings: ReadonlyArray<GroupByKind>
+  /**
+   * The owner's words for a value, when the screen's override gives them. A value that is not of the column's data
+   * type has no words (`None`): the cell says it as a mismatch.
+   */
+  readonly words: O.Option<(value: unknown) => O.Option<string>>
+  /** Whether the column can be sorted: the ordering policy's verdict on its data type. */
+  readonly sortable: boolean
   readonly from: { readonly cell: Level; readonly offers: Level }
   readonly problems: ReadonlyArray<ColumnProblem>
 }
@@ -199,6 +214,14 @@ export const resolveReader: {
   const cell = override.cell
   const required = property.definition.presence === "Required"
   const ofItsType = isValueOf(property.definition.dataType)
+  // The reader gives `A` only for a value its data type admits, so a value the guard admits is read as `A` here.
+  const isOwn: P.Refinement<unknown, A> = (value): value is A => ofItsType(value)
+  const words = O.map(
+    O.fromUndefinedOr(override.words),
+    (say) =>
+      (value: unknown): O.Option<string> =>
+        isOwn(value) ? O.some(say(value)) : O.none()
+  )
   const draw = (row: Row): Drawn =>
     O.match(reader.get(row), {
       onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
@@ -221,6 +244,8 @@ export const resolveReader: {
     filters: removing(lower.filters, override.without?.filters),
     metrics: removing(lower.metrics, override.without?.metrics),
     groupings: removing(lower.groupings, override.without?.groupings),
+    words,
+    sortable: orderable[tag],
     from: {
       // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
       cell: cell !== undefined ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",

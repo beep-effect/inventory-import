@@ -9,39 +9,22 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
-
-import { Category, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 
 import * as Filter from "./core/Filter/index.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
-import { itemsMetadata } from "./DataTable.data.ts"
+import { itemsMetadata, itemsSearch } from "./DataTable.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import { interpret } from "./table/Interpret.rules.ts"
-import { searchColumn } from "./table/Search.rules.ts"
 import { TableQuery } from "./table/TableQuery.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 
-const isCategory = S.is(Category)
-
-// PROVISIONAL: the search reads the name, the SKU, the category in the catalog's words, the unit and the tags.
-const options = {
-  locale: "en",
-  search: [
-    searchColumn({ reader: metadata.properties.name }),
-    searchColumn({ reader: metadata.properties.sku }),
-    searchColumn({
-      reader: metadata.properties.category,
-      words: (stored: string) => (isCategory(stored) ? categoryWords[stored] : stored)
-    }),
-    searchColumn({ reader: metadata.properties.uom }),
-    searchColumn({ reader: metadata.properties.tags })
-  ]
-}
+// PROVISIONAL: the search reads the name, the SKU, the category in the catalog's words, the unit and the tags: the
+// items table's text columns, as `itemsSearch` derives them from the table.
+const options = { locale: "en", search: itemsSearch }
 
 const key = (property: string, direction: "Asc" | "Desc") =>
   PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })

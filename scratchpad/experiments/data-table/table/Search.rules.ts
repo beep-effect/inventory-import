@@ -10,7 +10,9 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import type { PropertyReader } from "./Metadata.ts"
+import type { PropertyType } from "../core/Property/Property.model.ts"
+import type { Metadata, PropertyReader } from "./Metadata.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 
 // PROVISIONAL R13: text matches with case and accents ignored. Both sides are decomposed (NFD), their combining marks
 // removed and lower-cased in the reader's language. A letter that is not a base letter plus a mark stays itself:
@@ -99,3 +101,38 @@ export const matchesSearch: {
     return A.every(words, (word) => Str.includes(word)(haystack))
   }
 })
+
+const isText = (type: PropertyType): boolean =>
+  type.type === "String" || (type.type === "Array" && type.elementType.type === "String")
+
+// PROVISIONAL R15 (asked of Benjamin): the search box reads the table's named columns that hold text, or a list of
+// texts, each as the person reads it: in the owner's words where the column gives them, else as stored. A different
+// answer (every text property, or a list the screen names) changes this function only.
+/**
+ * The columns a table's search box reads: each named column of text or of a list of texts, in the owner's words where
+ * the column gives them.
+ *
+ * @category constructors
+ */
+export const searchColumnsOf = <Row>(table: {
+  readonly metadata: Metadata<Row>
+  readonly columns: ReadonlyArray<ResolvedColumn<Row>>
+}): ReadonlyArray<SearchColumn<Row>> =>
+  A.flatMap(table.columns, (column) =>
+    isText(column.property.definition.dataType)
+      ? pipe(
+          A.findFirst(table.metadata.ordered, (reader) => reader.name === column.property.name),
+          O.map((reader) =>
+            searchColumn({
+              reader,
+              words: (stored: string) =>
+                O.getOrElse(
+                  O.flatMap(column.words, (say) => say(stored)),
+                  () => stored
+                )
+            })
+          ),
+          O.toArray
+        )
+      : A.empty()
+  )
