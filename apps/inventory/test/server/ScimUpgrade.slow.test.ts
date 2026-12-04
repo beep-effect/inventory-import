@@ -57,6 +57,7 @@ import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
 import { trialPostgres } from "./support/scim/postgres.ts"
+import { openReview } from "./support/scim/review.ts"
 import * as schema from "./support/scim/schema.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
 
@@ -108,13 +109,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         ),
         (site) => site.dispose
       )
-      const signInDana = Effect.gen(function* () {
+      const signInAs = Effect.fnUntraced(function* (email: string) {
         const signed = yield* oldSite.serve(
           new Request(testOrigin + "/api/auth/sign-in/email", {
             method: "POST",
             headers: { "content-type": "application/json", origin: testOrigin, "sec-fetch-site": "same-origin" },
             body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
-              email: "dana@example-works.test",
+              email,
               password: testAccountPassword
             })
           })
@@ -125,8 +126,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           "; "
         )
       })
-      const cookie = yield* signInDana
-      const northlineCookie = yield* signInDana
+      const cookie = yield* signInAs("dana@example-works.test")
+      const northlineCookie = yield* signInAs("dana@example-works.test")
+      const editorCookie = yield* signInAs("marcus@example-works.test")
       const switched = yield* oldSite.serve(
         new Request(testOrigin + "/api/auth/organization/set-active", {
           method: "POST",
@@ -183,7 +185,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const history = yield* productRows(source)
       expect(A.map(history, (rows) => rows.length)).toEqual([8, 2, 1, 1, 1, 1, 1, 1])
       const first = yield* upgradeTrialAccounts(pool)
-      expect(first).toEqual({ users: 5, accounts: 5, sessions: 2 })
+      expect(first).toEqual({ users: 5, accounts: 5, sessions: 3 })
       const repeat = yield* upgradeTrialAccounts(pool)
       expect(repeat).toEqual({ users: 0, accounts: 0, sessions: 0 })
 
@@ -398,11 +400,32 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           Operations: [{ op: "replace", path: "active", value: false }]
         }
       })
+      const assertReviewClosed = yield* openReview({ http: newTransport, cookie, editor: editorCookie })
+      const beforeRemoval = yield* productRows(source)
       const directoryResponse = yield* deactivate()
       expect(directoryResponse.status).toBe(200)
       const deactivated = yield* Effect.promise(() => directoryResponse.json())
       expect(deactivated).toMatchObject({ id: linked.id, active: false })
       expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
+      const staleConfirm = yield* newSite.serve(
+        new Request(testOrigin + "/api/v1/imports/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63/commit", {
+          method: "POST",
+          headers: { cookie, origin: testOrigin, "content-type": "application/json" },
+          body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+            commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c79",
+            seen: 3,
+            shown: "saved-review",
+            revision: 3,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
+        })
+      )
+      expect(staleConfirm.status).toBe(401)
+      const afterRefusal = yield* productRows(source)
+      expect(afterRefusal).toEqual(beforeRemoval)
+      yield* assertReviewClosed
       const afterDeactivation = yield* modelRead
       expect(Result.isFailure(afterDeactivation) && S.is(NotSignedIn)(afterDeactivation.failure)).toBe(true)
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
@@ -439,6 +462,17 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const again = yield* deactivate()
       expect(again.status).toBe(200)
       yield* reconcile
+      const removalAudit = yield* Effect.promise(() =>
+        source.prepare("SELECT actorId FROM activity WHERE action='PersonRemoved'").all()
+      )
+      expect(removalAudit.results).toEqual([{ actorId: "mem_directory" }])
+      const reviewer = yield* newSite.serve(
+        new Request(testOrigin + "/api/v1/activity", { headers: { cookie: editorCookie } })
+      )
+      expect(reviewer.status).toBe(200)
+      const retained = yield* productRows(source)
+      expect(retained[4]).toEqual(beforeRemoval[4])
+      expect(retained[5]).toEqual(beforeRemoval[5])
       const afterReplay = yield* removed()
       expect(afterReplay).toEqual(tombstone)
       // The old D1-backed site still consults the very same membership tombstone during rollback.
