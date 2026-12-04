@@ -1,0 +1,19 @@
+{
+  "packages/access/contract/src/Access.contract.ts": 5,
+  "packages/access/contract/src/Activity/AuditTrail.read.ts": 1,
+  "packages/access/contract/src/People/People.payload.ts": 3,
+  "packages/access/contract/src/People/People.rejection.ts": 2,
+  "packages/access/contract/src/People/values/AddPersonProblem.value.ts": 2,
+  "packages/access/contract/src/People/values/EmailToFind.value.ts": 2,
+  "packages/access/contract/src/People/values/Person.value.ts": 1,
+  "packages/access/contract/src/Session/Reader.contract.ts": 1,
+  "packages/access/contract/src/Session/SessionState.read.ts": 5,
+  "packages/access/contract/src/Session/values/Membership.value.ts": 1,
+  "packages/access/contract/src/Session/values/OrganizationChoice.value.ts": 1,
+  "packages/access/contract/src/Session/values/ReaderSettings.value.ts": 4,
+  "packages/access/contract/src/Session/values/SignInFeatures.value.ts": 2,
+  "packages/access/contract/src/Session/values/TestAccount.value.ts": 1,
+  "packages/access/contract/src/Session/values/TestAccountsOffer.value.ts": 1,
+  "packages/access/contract/src/internal/identity.ts": 1,
+  "packages/access/contract/src/values/AccountEmail.value.ts": 1
+}

@@ -1,0 +1,8 @@
+{
+  "packages/drivers/openrouter/src/OpenRouter.config.ts": 2,
+  "packages/drivers/openrouter/src/OpenRouter.errors.ts": 1,
+  "packages/drivers/openrouter/src/OpenRouter.schema.ts": 24,
+  "packages/drivers/openrouter/src/internal/identity.ts": 1,
+  "packages/drivers/openrouter/src/internal/offService.ts": 1,
+  "packages/drivers/openrouter/src/internal/plan.ts": 3
+}

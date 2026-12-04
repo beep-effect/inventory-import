@@ -1,0 +1,5 @@
+{
+  "packages/drivers/openrouter/src/OpenRouter.config.ts": 2,
+  "packages/drivers/openrouter/src/OpenRouter.metrics.ts": 3,
+  "packages/drivers/openrouter/src/OpenRouter.schema.ts": 11
+}

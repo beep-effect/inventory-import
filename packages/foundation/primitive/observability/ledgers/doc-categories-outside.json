@@ -1,0 +1,7 @@
+{
+  "packages/foundation/primitive/observability/src/Keys.vocab.ts": 5,
+  "packages/foundation/primitive/observability/src/Logging.ts": 6,
+  "packages/foundation/primitive/observability/src/Meter.rules.ts": 2,
+  "packages/foundation/primitive/observability/src/Refusals.metrics.ts": 1,
+  "packages/foundation/primitive/observability/src/Span.rules.ts": 9
+}
