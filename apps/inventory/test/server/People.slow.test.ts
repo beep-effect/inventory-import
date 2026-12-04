@@ -80,7 +80,7 @@ layer(TypedApp)("people", (it) => {
         email: "marcus@example-works.test",
         memberId: O.some("mem_marcus")
       })
-      yield* signedUp("usr_sam", { name: "Sam Okafor", email: "Sam@Example.test", memberId: O.none() })
+      yield* signedUp("usr_sam", { name: "Sam Okafor", email: "sam@example.test", memberId: O.none() })
       const dana = as("mem_dana")
 
       // Everyone in the organization can see who is in it; only an admin can change it.
@@ -92,7 +92,7 @@ layer(TypedApp)("people", (it) => {
       ])
       const add = {
         payload: AddPerson.make({
-          email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")),
+          email: Result.getOrThrow(S.decodeResult(AccountEmail)("Sam@Example.test")),
           role: "editor"
         })
       }

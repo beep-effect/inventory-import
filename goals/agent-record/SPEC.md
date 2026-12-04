@@ -2,7 +2,7 @@
 type: Goal
 title: "agent-record"
 description: "This repository's Claude Code sessions kept whole on R2 after secrets are stripped on the machine, with a receipt for each run, tables rebuilt from the files, erase by command, and the next harnesses added one at a time."
-status: active
+status: done
 from: explorations/agent-metrics
 ---
 
@@ -64,34 +64,36 @@ From the brief's No-gos and Rabbit holes, the ones that touch this goal:
 
 ## Acceptance
 
-- [ ] Step 1: the five layers (Evidence, Witness, Claim, Outcome, Link) are Effect Schemas and the four ports (a
+- [x] Step 1: the five layers (Evidence, Witness, Claim, Outcome, Link) are Effect Schemas and the four ports (a
       source reader, a redactor, a store of evidence, a reader of tables) are `Context.Service` contracts, with no
       implementation; their tests decode a sample of each record and refuse a run setting given a default.
-- [ ] Step 2: `bun run beep agents capture` writes segments of the enrolled repositories' sessions under
+- [x] Step 2: `bun run beep agents capture` writes segments of the enrolled repositories' sessions under
       `~/.claude/projects` (sub-agent and workflow files included) to a local outbox and a receipt for each source;
       a second run with no new bytes adds no segment and writes an idle receipt. Nothing leaves the machine.
-- [ ] Step 3: the test session with planted canary secrets (known formats, a high-entropy string, a value set in
+- [x] Step 3: the test session with planted canary secrets (known formats, a high-entropy string, a value set in
       the test's environment) comes out with no canary left on every run of `bun run check`, and the manifest's
       counts match the plants by type.
-- [ ] Step 4: `bun run beep agents enroll` issues a machine's token and writes its list of repositories;
+- [x] Step 4: `bun run beep agents enroll` issues a machine's token and writes its list of repositories;
       `bun run beep agents send` empties the outbox through the Worker; a test shows the Worker stamps the sender,
       refuses an overwrite and refuses a delete under a writer's token. Deployed only when Benjamin asks.
-- [ ] Step 5: `bun run beep agents rebuild` writes the Witness tables as date-partitioned Parquet beside the
+- [x] Step 5: `bun run beep agents rebuild` writes the Witness tables as date-partitioned Parquet beside the
       evidence, each row with its parser's version, and prints the count of sessions read and of "unread" rows; a
       second rebuild over the same evidence gives the same rows. The reader of tables, a DuckDB driver package
       made with `bun run beep create-package`, returns those rows by a glob over the partitions.
-- [ ] Step 6: capture and send run on a schedule on the machine; the Worker's daily cron, given receipts in a test,
+- [x] Step 6: capture and send run on a schedule on the machine; the Worker's daily cron, given receipts in a test,
       raises a notice for a quiet machine and none for an idle one, sent the way Benjamin chose.
-- [ ] Step 7: `bun run beep agents erase` removes a session, or a secret by fingerprint, deletes its objects
+- [x] Step 7: `bun run beep agents erase` removes a session, or a secret by fingerprint, deletes its objects
       through the Worker, rebuilds without them, and leaves a tombstone that names what was erased and why, never
       the value.
-- [ ] Step 8: `bun run beep agents rebuild` writes the same-run, part-of and spawned-by claims over Claude Code's
+- [x] Step 8: `bun run beep agents rebuild` writes the same-run, part-of and spawned-by claims over Claude Code's
       own records, each with its rule and the rule's version, and prints how many sub-agent and workflow files it
       could not tie to a parent.
 - [x] Step 9: each added harness declares how its store is captured, writes receipts, and appears in the rebuild
       with its own "unread" count; the order is the one Benjamin gave.
-- [ ] Every count a command prints says what it could not judge beside it (unread files, sources that could not
+- [x] Every count a command prints says what it could not judge beside it (unread files, sources that could not
       be parsed, files with no parent).
+
+[Closure evidence](history/2026-12-04-closed.md) records the landed pull requests and the tests behind each item.
 
 ## Open, Benjamin's
 
