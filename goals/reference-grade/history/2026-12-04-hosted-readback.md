@@ -92,8 +92,11 @@ laws, documentation laws and required build check.
 [repository acceptance](../../repository-acceptance/SPEC.md) are still active.
 
 The [December 3 scheduled proofs](https://github.com/beep-effect/inventory-import/actions/runs/47085834561)
-still ended red when the December 4 runs were checked. The proof and mutant sample in the landed push passed.
-They do not count toward the seven scheduled nights.
+had four green jobs and one red job, [Every mutant of the model but the slow one, nothing replayed](https://github.com/beep-effect/inventory-import/actions/runs/47085834561/job/144181511290).
+The red job named five weakened undo mutants: `undo-history`, `undo-seal`, `undo-stepundone-next`,
+`undo-stepundone-below` and `undo-actcounted-flags`. The [undo witness receipt](2026-12-03-undo-mutation-witnesses.md)
+explains why the prover missed them and records the targeted proof and hosted sample after the fix. The seven-night
+streak starts with the next green scheduled run. GitHub had published no December 4 scheduled run as of 11:12 UTC.
 
 ## Fresh-agent trial route
 
