@@ -29,7 +29,7 @@
   "packages/catalog/host/src/internal/importStaged.ts": 1,
   "packages/catalog/host/src/internal/importTakeBack.ts": 1,
   "packages/catalog/host/src/internal/importUploads.ts": 1,
-  "packages/catalog/host/src/internal/itemRow.ts": 7,
+  "packages/catalog/host/src/internal/itemRow.ts": 6,
   "packages/catalog/host/src/internal/ownValue.ts": 1,
   "packages/catalog/host/src/internal/pieces.ts": 7,
   "packages/catalog/host/src/internal/stockingColumns.ts": 4,
