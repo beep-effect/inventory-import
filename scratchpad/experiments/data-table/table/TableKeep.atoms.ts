@@ -15,7 +15,7 @@ import { location } from "@inventory/ui/Route.atoms"
 import { addressNow, navigate } from "@inventory/ui/Route.browser"
 
 import type { AddressEntry } from "./TableAddress.ts"
-import type { AddressRead, ColumnFormats, QueryAddressOptions } from "./TableAddress.rules.ts"
+import type { AddressRead, ColumnCalculations, ColumnFormats, QueryAddressOptions } from "./TableAddress.rules.ts"
 import { ownsQueryKey, ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView } from "./TableAddress.rules.ts"
 import { TableKeep } from "./TableAddress.ts"
 import { TableQuery } from "./TableQuery.ts"
@@ -86,16 +86,26 @@ export const keptQuery: {
 })
 
 /**
+ * What a view's choices are read against: each column's format catalogue, and its calculations in the totals row.
+ *
+ * @category models
+ */
+export interface ViewChoices {
+  readonly formats: ReadonlyArray<ColumnFormats>
+  readonly totals: ReadonlyArray<ColumnCalculations>
+}
+
+/**
  * The atoms of one table's view over the view it opens with (`base`, read once): `view`, kept where `keep` says, and
- * `refused`, what the address held that could not be read. `formats` is each column's catalogue, by id, which an
- * address's `format` is read against.
+ * `refused`, what the address held that could not be read. `choices` holds each column's format catalogue, by id, and
+ * its calculations, which an address's `format` and `total` are read against.
  *
  * @category constructors
  */
 export const keptView: {
-  (base: Atom.Atom<TableView>, formats: ReadonlyArray<ColumnFormats>): (keep: Atom.Atom<TableKeep>) => KeptView
-  (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, formats: ReadonlyArray<ColumnFormats>): KeptView
-} = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, formats: ReadonlyArray<ColumnFormats>): KeptView => {
+  (base: Atom.Atom<TableView>, choices: ViewChoices): (keep: Atom.Atom<TableKeep>) => KeptView
+  (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, choices: ViewChoices): KeptView
+} = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, { formats, totals }: ViewChoices): KeptView => {
   const local = Atom.writable(
     (get): TableView => get.once(base),
     (ctx, next: TableView) => ctx.setSelf(next)
@@ -103,7 +113,8 @@ export const keptView: {
   const read = Atom.make(
     (get): AddressRead<TableView> =>
       TableKeep.match(get(keep), {
-        Address: ({ prefix }) => readView(entriesOf(get(location).params), { prefix, base: get.once(base), formats }),
+        Address: ({ prefix }) =>
+          readView(entriesOf(get(location).params), { prefix, base: get.once(base), formats, totals }),
         Local: () => ({ value: get(local), refused: [] })
       })
   )
@@ -112,7 +123,7 @@ export const keptView: {
     (ctx, next: TableView) =>
       TableKeep.match(ctx.get(keep), {
         Address: ({ prefix }) =>
-          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base), formats })),
+          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base), formats, totals })),
         Local: () => ctx.set(local, next)
       })
   )

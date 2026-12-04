@@ -23,6 +23,7 @@ import type { ResolvedColumn } from "./table/Resolve.ts"
 import type { TableQuery } from "./table/TableQuery.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import type { TableView } from "./table/TableView.ts"
+import type { TableSummary } from "./table/Totals.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 
 /**
@@ -102,6 +103,8 @@ export interface TableBinding<Row> extends MenuBinding {
   readonly shown: Atom.Atom<AsyncResult.AsyncResult<TableRows<Row>, unknown>>
   /** Every row the table holds, shown under a refused query's note: never the rows of a filter that did not run. */
   readonly all: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Row>, unknown>>
+  /** The totals row's summary under the query and the view: the row count, each chosen calculation, the coverage. */
+  readonly summary: Atom.Atom<AsyncResult.AsyncResult<TableSummary, unknown>>
   readonly quickFacets: ReadonlyArray<PropertyApiName>
   /** How each heading is drawn: a plain label, or today's heading menu (at the end for a number). */
   readonly headings: Readonly<Record<string, HeadingMode>>

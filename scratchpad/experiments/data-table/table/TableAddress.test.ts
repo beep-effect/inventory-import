@@ -20,7 +20,8 @@ import { FormatChoiceId } from "./FormatChoice.ts"
 import { columnFormats } from "./FormatChoice.rules.ts"
 import { ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
-import { hideColumn, initialView } from "./TableView.rules.ts"
+import { chooseTotal, hideColumn, initialView, switchCoverage } from "./TableView.rules.ts"
+import { calculationsOf } from "./TotalChoice.rules.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
@@ -362,4 +363,56 @@ describe("a table's view in the address", () => {
       passed(result)
     })
   )
+})
+
+describe("the totals row's choices in the address", () => {
+  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const totals = A.map(columns, (column) => ({
+    property: column.property.name,
+    calculations: calculationsOf(column.metrics)
+  }))
+  const options = { prefix: "", base, formats: columnFormats(columns), totals }
+
+  it("writes a calculation as its column and name, the coverage line as on, and reads both back", () => {
+    const summed = chooseTotal(chooseTotal(base, name("unitCost"), O.some("Sum")), name("firstReceivedOn"), O.some("Median"))
+    const covered = switchCoverage(summed)
+    expect(writeView(covered, options)).toEqual([
+      ["total", "unitCost.Sum,firstReceivedOn.Median"],
+      ["coverage", "on"]
+    ])
+    expect(readView(writeView(covered, options), options)).toEqual({ value: covered, refused: [] })
+  })
+
+  it("writes no key once each is cleared, keeping the others in place", () => {
+    const chosen = switchCoverage(chooseTotal(base, name("unitCost"), O.some("Avg")))
+    const address: ReadonlyArray<AddressEntry> = [["q", "x"], ...writeView(chosen, options)]
+    const cleared = switchCoverage(chooseTotal(chosen, name("unitCost"), O.none()))
+    const after = replaceOwned(address, ownsViewKey(""), writeView(cleared, options))
+    expect(after).toEqual([["q", "x"]])
+    expect(readView(after, options).value).toEqual(base)
+  })
+
+  it("reads an address written before the totals row as it read it", () => {
+    const old: ReadonlyArray<AddressEntry> = [["hide", "sku"], ["format", "quantityOnHand.Number.Scale.Thousands"]]
+    const read = readView(old, options)
+    expect(read.refused).toEqual([])
+    expect([read.value.coverage, A.every(read.value.columns, (column) => O.isNone(column.total))]).toEqual([false, true])
+  })
+
+  it("refuses a calculation of no column, one its column does not offer, or another coverage, and reads the rest", () => {
+    const read = readView(
+      [
+        ["total", "nope.Sum,name.Sum,unitCost.Bogus,quantityOnHand.Median"],
+        ["coverage", "yes"]
+      ],
+      options
+    )
+    expect(read.refused).toEqual([
+      'total: no column "nope"',
+      'total: "name.Sum" is not a calculation of name',
+      'total: "unitCost.Bogus" is not a calculation of unitCost',
+      'coverage: "yes"'
+    ])
+    expect(read.value).toEqual(chooseTotal(base, name("quantityOnHand"), O.some("Median")))
+  })
 })

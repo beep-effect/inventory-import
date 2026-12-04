@@ -1,9 +1,8 @@
 /**
  * A table's query and view in the page's address, and back: today's compact keys (`sort=sku.asc,name.desc`,
  * `joinOperator=or`, `search=steel`, one key a filtered column, `category=in.Supplies,Packaging`), with no page key,
- * under the table's prefix, and the view's `hide` (or `show`), `pin` and `format` where they differ from the view the
- * table opened with. A
- * tree the compact keys cannot write back exactly goes whole in `where`, as base64url JSON. A bad key is refused with
+ * under the table's prefix, and the view's `hide` (or `show`), `pin`, `format`, `total` and `coverage` where they
+ * differ from the view the table opened with. A tree the compact keys cannot write back exactly goes whole in `where`, as base64url JSON. A bad key is refused with
  * its reason and read as if it were absent.
  *
  * @packageDocumentation
@@ -39,6 +38,7 @@ import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { AddressEntry } from "./TableAddress.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { ColumnPin, ColumnView, TableView } from "./TableView.ts"
+import type { Calculation } from "./Totals.ts"
 
 type ObjectFilter = Filter.ObjectFilter
 
@@ -64,8 +64,19 @@ export interface ColumnFormats {
 }
 
 /**
- * What the view's keys need: the prefix, the view the table opens with (the keys say only how this one differs), and
- * each column's format choices (none given: no column offers one, and a `format` key is refused).
+ * A column's calculations in the totals row: what an address's `total` is read against.
+ *
+ * @category models
+ */
+export interface ColumnCalculations {
+  readonly property: string
+  readonly calculations: ReadonlyArray<Calculation>
+}
+
+/**
+ * What the view's keys need: the prefix, the view the table opens with (the keys say only how this one differs), each
+ * column's format choices (none given: no column offers one, and a `format` key is refused) and each column's
+ * calculations (none given: a `total` key is refused).
  *
  * @category models
  */
@@ -73,6 +84,7 @@ export interface ViewAddressOptions {
   readonly prefix: string
   readonly base: TableView
   readonly formats?: ReadonlyArray<ColumnFormats>
+  readonly totals?: ReadonlyArray<ColumnCalculations>
 }
 
 /**
@@ -94,7 +106,7 @@ const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? ke
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
 const queryKeys = ["sort", "joinOperator", "search", "where"] as const
 /** The view's keys. */
-const viewKeys = ["hide", "show", "pin", "format"] as const
+const viewKeys = ["hide", "show", "pin", "format", "total", "coverage"] as const
 
 /**
  * Whether an address key is one the table's query writes: its sort, join, search, `where`, or a column's key.
@@ -610,6 +622,13 @@ const pinsOf = (view: TableView): ReadonlyArray<string> =>
 const formatsOf = (view: TableView): ReadonlyArray<string> =>
   A.flatMap(view.columns, (column) => A.map(O.toArray(column.format), (id) => `${column.property}.${id}`))
 
+// Each column with a calculation under it as `<column>.<calculation>` (`unitCost.Sum`).
+const totalsOf = (view: TableView): ReadonlyArray<string> =>
+  A.flatMap(view.columns, (column) => A.map(O.toArray(column.total), (total) => `${column.property}.${total}`))
+
+/** The `coverage` key's one value: the coverage line is on. */
+const coverageOn = "on"
+
 const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && A.every(a, (item, index) => item === b[index])
 
@@ -621,9 +640,10 @@ const listKey = (prefix: string, key: (typeof viewKeys)[number], list: ReadonlyA
 
 /**
  * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is),
- * `pin`, the held ones (`name.start`), and `format`, the formatted ones (`quantityOnHand.Number.Scale.Thousands`, an
- * id with a comma quoted as a list's item), each only when it differs from the view the table opened with. An empty
- * list writes no key.
+ * `pin`, the held ones (`name.start`), `format`, the formatted ones (`quantityOnHand.Number.Scale.Thousands`, an
+ * id with a comma quoted as a list's item), `total`, the calculations under the columns (`unitCost.Sum`), and
+ * `coverage=on`, the coverage line, each only when it differs from the view the table opened with. An empty list
+ * writes no key.
  *
  * @category rules
  */
@@ -641,9 +661,15 @@ export const writeView: {
         : listKey(options.prefix, "hide", hidden),
     A.appendAll(
       sameList(pinsOf(view), pinsOf(options.base)) ? [] : listKey(options.prefix, "pin", pinsOf(view)),
-      sameList(formatsOf(view), formatsOf(options.base)) || A.isReadonlyArrayEmpty(formatsOf(view))
-        ? []
-        : [[keyOf(options.prefix, "format"), listText(formatsOf(view))] as const]
+      A.appendAll(
+        sameList(formatsOf(view), formatsOf(options.base)) || A.isReadonlyArrayEmpty(formatsOf(view))
+          ? []
+          : [[keyOf(options.prefix, "format"), listText(formatsOf(view))] as const],
+        A.appendAll(
+          sameList(totalsOf(view), totalsOf(options.base)) ? [] : listKey(options.prefix, "total", totalsOf(view)),
+          view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : []
+        )
+      )
     )
   )
 })
@@ -652,8 +678,9 @@ const namesOf = (text: string): ReadonlyArray<string> => (Str.isEmpty(text) ? []
 
 /**
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
- * columns shown that it opened hidden), `pin` every held one, `format` every formatted one. A name the table does not
- * have, or a format its column does not offer, is refused with why; the rest still apply.
+ * columns shown that it opened hidden), `pin` every held one, `format` every formatted one, `total` every calculation
+ * under a column, `coverage=on` the coverage line. A name the table does not have, a format or a calculation its column
+ * does not offer, or another `coverage`, is refused with why; the rest still apply.
  *
  * @category rules
  */
@@ -713,6 +740,31 @@ export const readView: {
     })
   )
   const formatted = O.map(formats, A.getSuccesses)
+  const calculationsOf = (name: string): ReadonlyArray<Calculation> =>
+    O.match(
+      A.findFirst(options.totals ?? [], (column) => column.property === name),
+      { onNone: () => [], onSome: (column) => column.calculations }
+    )
+  const totals = O.map(at("total"), (text) =>
+    A.map(namesOf(text), (part): Result.Result<readonly [string, Calculation], string> => {
+      const dot = O.getOrElse(Str.indexOf(".")(part), () => -1)
+      const name = dot > 0 ? Str.slice(0, dot)(part) : part
+      const calculation = Str.slice(dot + 1)(part)
+      return !known(name)
+        ? Result.fail(`total: no column "${name}"`)
+        : O.match(
+            A.findFirst(calculationsOf(name), (offered) => dot > 0 && offered === calculation),
+            {
+              onNone: () => Result.fail(`total: "${part}" is not a calculation of ${name}`),
+              onSome: (offered) => Result.succeed([name, offered] as const)
+            }
+          )
+    })
+  )
+  const totalled = O.map(totals, A.getSuccesses)
+  const coverage = O.map(at("coverage"), (text) =>
+    text === coverageOn ? Result.succeed(true) : Result.fail(`coverage: "${text}"`)
+  )
   return {
     value: TableView.make({
       columns: A.map(options.base.columns, (column) =>
@@ -737,16 +789,31 @@ export const readView: {
                 A.findFirst(found, ([name]) => name === column.property),
                 ([, id]) => id
               )
+          }),
+          total: O.match(totalled, {
+            onNone: () => column.total,
+            onSome: (found) =>
+              O.map(
+                A.findFirst(found, ([name]) => name === column.property),
+                ([, calculation]) => calculation
+              )
           })
         })
-      )
+      ),
+      coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on })
     }),
     refused: A.appendAll(
       A.appendAll(
         A.appendAll(refusedHidden, refusedShown),
         O.match(pins, { onNone: () => [], onSome: A.getFailures })
       ),
-      O.match(formats, { onNone: () => [], onSome: A.getFailures })
+      A.appendAll(
+        A.appendAll(
+          O.match(formats, { onNone: () => [], onSome: A.getFailures }),
+          O.match(totals, { onNone: () => [], onSome: A.getFailures })
+        ),
+        O.match(coverage, { onNone: () => [], onSome: (read) => read.pipe(Result.getFailure, O.toArray) })
+      )
     )
   }
 })

@@ -1,6 +1,6 @@
 /**
  * The "Every type" table's atoms: its query, kept in its own atoms (a second table on the page would write the items
- * table's address keys), and the rows and facets the held source gives under it.
+ * table's address keys), and the rows, facets and totals summary the held source gives under it.
  *
  * @packageDocumentation
  */
@@ -19,6 +19,9 @@ import type { TableRows } from "./table/Interpret.rules.ts"
 import { TableKeep } from "./table/TableAddress.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
+import type { TableView } from "./table/TableView.ts"
+import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
+import type { TableSummary } from "./table/Totals.ts"
 
 /**
  * Where the table keeps its query and view: in its own atoms.
@@ -122,6 +125,19 @@ export const everyTypeFacets = Atom.make((get): Effect.Effect<ReadonlyArray<Face
       )
   })
 )
+
+/**
+ * The totals row's summary under the query and a view. Made once, for the view the page lays the table out by.
+ *
+ * @category atoms
+ */
+export const everyTypeSummaryOf = (view: Atom.Atom<TableView>) =>
+  Atom.make((get): Effect.Effect<TableSummary, unknown> =>
+    Result.match(Result.all([get(heldSource), everyTypeTable]), {
+      onFailure: () => Effect.fail("unread" as const),
+      onSuccess: ([source, table]) => source.summary(get(everyTypeQuery), summaryRequestOf(get(view), table.columns))
+    })
+  )
 
 /**
  * The row's key.
