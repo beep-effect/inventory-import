@@ -10,13 +10,15 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 
 import * as ReactDOMServer from "react-dom/server"
 
-import { selectedSample } from "./DataTable.atoms.ts"
+import * as Filter from "./core/Filter/index.ts"
+import { selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
 import { itemsTable, leftOut } from "./DataTable.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
 import type { Without } from "./table/Metadata.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
+import { TableQuery } from "./table/TableQuery.ts"
 
 describe("data-table", () => {
   it("starts with the messy sample and lets the screen select the clean one", () => {
@@ -26,6 +28,34 @@ describe("data-table", () => {
     expect(registry.get(selectedSample)).toBe(ItemSample.Enum.Clean)
     registry.dispose()
   })
+
+  it("starts with the empty query", () => {
+    const registry = AtomRegistry.make()
+    expect(registry.get(tableQuery)).toBe(TableQuery.empty)
+    registry.dispose()
+  })
+
+  it.effect(
+    "shows every row of the sample, then the rows a changed query leaves",
+    Effect.fnUntraced(function* () {
+      const registry = AtomRegistry.make()
+      const all = yield* AtomRegistry.getResult(registry, shownRows)
+      registry.set(
+        tableQuery,
+        TableQuery.make({
+          where: O.some(Filter.every([Filter.eq("category", "Supplies"), Filter.lt("quantityOnHand", 500)]))
+        })
+      )
+      const supplies = yield* AtomRegistry.getResult(registry, shownRows)
+      registry.dispose()
+      expect([all.matching, all.held]).toEqual([155, 155])
+      expect([supplies.matching, supplies.held, A.map(A.take(supplies.rows, 1), (row) => row.sku)]).toEqual([
+        13,
+        155,
+        ["RTN-7687"]
+      ])
+    })
+  )
 })
 
 // The columns of the items table; none when it failed, which the first test below then says.
@@ -80,6 +110,31 @@ describe("the experiment's table", () => {
       "Array",
       "Date"
     ])
+  })
+
+  it("sorts every column but the tags, and gives the category its owner's words", () => {
+    expect(
+      A.map(
+        A.filter(columns, (column) => !column.sortable),
+        (column) => column.property.name
+      )
+    ).toEqual(["tags"])
+    const wordsOf = (name: string, value: unknown) =>
+      O.flatMap(
+        O.flatMap(
+          A.findFirst(columns, (column) => column.property.name === name),
+          (column) => column.words
+        ),
+        (say) => say(value)
+      )
+    // A text that is not one of the category's codes has no owner's words: it is said as typed, never "undefined".
+    expect([
+      wordsOf("category", "RawMaterials"),
+      wordsOf("category", 3),
+      wordsOf("category", "Foo"),
+      wordsOf("category", "raw-materials"),
+      wordsOf("name", "Washer")
+    ]).toEqual([O.some("raw-materials"), O.none(), O.none(), O.none(), O.none()])
   })
 
   it("names stocking as the one field it left out, and why", () => {

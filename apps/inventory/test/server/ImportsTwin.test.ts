@@ -224,7 +224,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         assertTrue(O.isSome(vendor), "expected the second vendor")
         expect([crate.name, crate.stocking, digits(vendor.value.unitCost)]).toEqual([
           "Fiberglass Crate",
-          { kind: "Discontinued", on: "2025-02-26" },
+          { kind: "Discontinued", on: DateTime.makeUnsafe("2025-02-26") },
           "3.87"
         ])
         const past = yield* client.imports.past()

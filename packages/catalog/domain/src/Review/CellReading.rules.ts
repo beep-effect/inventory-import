@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Filter from "effect/Filter"
 import { dual, flow, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
@@ -146,17 +147,18 @@ export const readCount = (text: string): O.Option<number> => {
 }
 
 /**
- * A date written as an ISO date (`2026-03-04`), or none. Any other way of writing a date is read by the review, which
- * proposes the ISO date and, when the text has two readings (03/04/2026), asks which one.
+ * An ISO calendar date (`2026-03-04`) as UTC midnight, or none. The review proposes ISO dates for other spellings and
+ * asks which one when the text has two readings (03/04/2026).
  *
  * **Example** (Keep an ISO calendar date)
  *
  * ```ts
+ * import * as DateTime from "effect/DateTime"
  * import * as O from "effect/Option"
  * import { readDate } from "@inventory/catalog-domain/Review/CellReading.rules"
  *
- * readDate(`2026-03-04`)
- * // => O.some(`2026-03-04`)
+ * O.map(readDate("2026-03-04"), DateTime.formatIso)
+ * // => O.some("2026-03-04T00:00:00.000Z")
  * ```
  *
  * **Example** (Reject an ambiguous slash date)
@@ -171,7 +173,7 @@ export const readCount = (text: string): O.Option<number> => {
  *
  * @category converting
  */
-export const readDate = (text: string): O.Option<string> => decodeIsoDate(Str.trim(text))
+export const readDate = (text: string): O.Option<IsoDate> => decodeIsoDate(Str.trim(text))
 
 /**
  * Whether the text is one of the listed categories, exactly as listed.
@@ -673,8 +675,8 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
   isActive: `${isActive(item.stocking)}`,
   lotTracked: `${item.lotTracked}`,
   tags: A.join(item.tags, "|"),
-  firstReceivedOn: asCellText(item.firstReceivedOn),
-  discontinuedOn: asCellText(discontinuedOn(item.stocking)),
+  firstReceivedOn: asCellText(O.map(item.firstReceivedOn, DateTime.formatIsoDateUtc)),
+  discontinuedOn: asCellText(O.map(discontinuedOn(item.stocking), DateTime.formatIsoDateUtc)),
   dimensions: asCellText(
     O.flatMap(item.dimensions, (sizes) =>
       encodeDimensions({
@@ -713,9 +715,9 @@ const fullYear = (text: string): number => (text.length === 2 ? 2000 + Number(te
 
 export type DateReadings = Data.TaggedEnum<{
   readonly None: {}
-  readonly DayFirst: { readonly date: string }
-  readonly MonthFirst: { readonly date: string }
-  readonly Both: { readonly dayFirst: string; readonly monthFirst: string }
+  readonly DayFirst: { readonly date: IsoDate }
+  readonly MonthFirst: { readonly date: IsoDate }
+  readonly Both: { readonly dayFirst: IsoDate; readonly monthFirst: IsoDate }
 }>
 
 /**
@@ -726,8 +728,8 @@ export type DateReadings = Data.TaggedEnum<{
 export const DateReadings = Data.taggedEnum<DateReadings>()
 
 const readingsOf = (input: {
-  readonly dayFirst: O.Option<string>
-  readonly monthFirst: O.Option<string>
+  readonly dayFirst: O.Option<IsoDate>
+  readonly monthFirst: O.Option<IsoDate>
 }): DateReadings =>
   O.match(input.dayFirst, {
     onNone: () =>
@@ -788,10 +790,10 @@ const readDateGroups = Match.type<string>().pipe(
  * **Example** (Distinguish an unambiguous date from two readings)
  *
  * ```ts
- * import { dateReadings } from "@inventory/catalog-domain/Review/CellReading.rules"
+ * import { DateReadings, dateReadings } from "@inventory/catalog-domain/Review/CellReading.rules"
  *
- * dateReadings("13/04/2026") // => { _tag: "DayFirst", date: "2026-04-13" }
- * dateReadings("03/04/2026") // => { _tag: "Both", dayFirst: "2026-04-03", monthFirst: "2026-03-04" }
+ * DateReadings.$is("DayFirst")(dateReadings("13/04/2026")) // => true
+ * DateReadings.$is("Both")(dateReadings("03/04/2026")) // => true
  * ```
  *
  * @category converting

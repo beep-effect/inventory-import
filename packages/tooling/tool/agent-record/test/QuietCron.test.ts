@@ -8,6 +8,7 @@ import { it } from "@effect/vitest"
 import { assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -48,8 +49,26 @@ it.effect(
           new Miniflare(
             convertV4MiniflareOptions({
               name: "ingest",
-              modules: true,
-              script,
+              modules: [
+                {
+                  type: "ESModule",
+                  path: "fixture.mjs",
+                  contents: `
+                    import ingest from "./ingest.mjs"
+                    export default {
+                      async scheduled(event, env) {
+                        const actualNow = Date.now
+                        Date.now = () => event.scheduledTime
+                        try {
+                          await ingest.scheduled(event, env)
+                        } finally {
+                          Date.now = actualNow
+                        }
+                      }
+                    }`
+                },
+                { type: "ESModule", path: "ingest.mjs", contents: script }
+              ],
               compatibilityDate: "2026-11-01",
               compatibilityFlags: ["nodejs_compat"],
               r2Buckets: ["EVIDENCE"],
@@ -116,6 +135,24 @@ it.effect(
     yield* plant("laptop")("2030-01-07T02:00:00.000Z")
     strictEqual((yield* tick("2030-01-07T02:00:00Z")).outcome, "ok")
     strictEqual((yield* mails).result.length, 2)
+
+    // Anchor both runs to the native upload time from the real bucket.
+    const reservation = "notices/octocat/boundary/claude-code/enrollment-2000-01-01T00:00:00.000Z"
+    const boundaryGrant = yield* json({
+      issuedAt: "2000-01-01T00:00:00.000Z",
+      enrollment: { person, machine: "boundary", repositories: [repository] }
+    })
+    yield* Effect.promise(() => bucket.put("tokens/boundary.json", boundaryGrant))
+    const pending = yield* Effect.promise(() => bucket.put(reservation, "reserved"))
+    const atCutoff = DateTime.fromDateUnsafe(pending.uploaded).pipe(DateTime.addDuration(Duration.hours(1)))
+    const justBefore = atCutoff.pipe(DateTime.subtractDuration(Duration.millis(1)), DateTime.formatIso)
+    strictEqual((yield* tick(justBefore)).outcome, "ok")
+    strictEqual((yield* mails).result.length, 2)
+    const atExpiry = yield* atCutoff.pipe(DateTime.formatIso, tick)
+    strictEqual(atExpiry.outcome, "ok")
+    const afterCutoff = yield* mails
+    strictEqual(afterCutoff.result.length, 3)
+    assertTrue(A.some(afterCutoff.result, (mail) => mail.subject === "Quiet agent: boundary / claude-code"))
   }),
   30000
 )

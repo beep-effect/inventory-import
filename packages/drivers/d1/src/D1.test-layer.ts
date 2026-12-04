@@ -110,7 +110,7 @@ const wranglerConfig = new URL("../wrangler.d1-test.jsonc", import.meta.url)
 const oneTurn = Effect.suspend(() => Clock.Clock.defaultValue().sleep(Duration.millis(1)))
 
 /** Miniflare's own `keepAliveTimeout` for its sockets to workerd: an idle one is let go after a second. */
-const socketKept = 1_000
+const socketKept = Duration.seconds(1)
 
 /**
  * A statement that comes a second or more after the one before it first lets Node's event loop take one turn.
@@ -121,17 +121,19 @@ const socketKept = 1_000
  * next statement goes out on a socket workerd has closed: "fetch failed", "SocketError: other side closed". Measured on
  * this database: with the loop held 13, 14 and 14.5 s the next statement was answered; held 15 and 16 s it failed;
  * held 16, 20 and 25 s with one turn first, every statement reconnected. The turn is given only after a second
- * without one, so the statements of a batch, which follow each other at once, add nothing. Better Auth's statements go
+ * without one, measured on Node's monotonic clock because the timers are real even when the test uses TestClock.
+ * Statements in one batch follow each other at once. Better Auth's statements go
  * through the raw binding and are not covered; none of them follows a long hold.
  */
 const turnAfterIdle = (): Statement.Transformer => {
-  const last = MutableRef.make(performance.now())
+  const clock = Clock.Clock.defaultValue()
+  const last = MutableRef.make(clock.monotonicTimeNanosUnsafe())
   return (statement) =>
     Effect.suspend(() => {
-      const now = performance.now()
-      const idle = now - MutableRef.get(last)
+      const now = clock.monotonicTimeNanosUnsafe()
+      const idle = Duration.nanos(now - MutableRef.get(last))
       MutableRef.set(last, now)
-      return idle < socketKept ? Effect.succeed(statement) : Effect.as(oneTurn, statement)
+      return Duration.isLessThan(idle, socketKept) ? Effect.succeed(statement) : Effect.as(oneTurn, statement)
     })
 }
 

@@ -37,8 +37,8 @@ describe("leftOn", () => {
   })
 
   it("reads all forty on the day after, though the state still holds the day before's forty", () => {
-    expect(dayOf(lastMinute)).toBe(20_783)
-    expect(dayOf(midnight)).toBe(20_784)
+    expect(DateTime.formatIsoDateUtc(dayOf(lastMinute))).toBe("2026-11-26")
+    expect(DateTime.formatIsoDateUtc(dayOf(midnight))).toBe("2026-11-27")
     expect(leftOn(AllowanceTodayState.make({ day: thursday, taken: dailyModelCalls }), dayOf(lastMinute))).toBe(0)
     expect(leftOn(AllowanceTodayState.make({ day: thursday, taken: dailyModelCalls }), dayOf(midnight))).toBe(
       dailyModelCalls
@@ -46,15 +46,15 @@ describe("leftOn", () => {
   })
 
   it("reads all forty for an allowance that has taken no call", () => {
-    expect(leftOn(AllowanceTodayState.make({ day: 0, taken: 0 }), thursday)).toBe(dailyModelCalls)
+    expect(leftOn(AllowanceTodayState.make({ day: DateTime.makeUnsafe(0), taken: 0 }), thursday)).toBe(dailyModelCalls)
   })
 
   // The view's day comes from the host that took the call and `today` from the reader's clock, so right at midnight
   // the state can hold a day later than the reader's. `decide` counts a clock behind against the stored day, and so
   // does this: what the later day took, never a full day.
   it("counts a state one day ahead of the reader's clock against that day, as decide does", () => {
-    expect(leftOn(AllowanceTodayState.make({ day: thursday + 1, taken: dailyModelCalls }), thursday)).toBe(0)
-    expect(leftOn(AllowanceTodayState.make({ day: thursday + 1, taken: 1 }), thursday)).toBe(dailyModelCalls - 1)
+    expect(leftOn(AllowanceTodayState.make({ day: midnight, taken: dailyModelCalls }), thursday)).toBe(0)
+    expect(leftOn(AllowanceTodayState.make({ day: midnight, taken: 1 }), thursday)).toBe(dailyModelCalls - 1)
   })
 
   it("is the same data-first and in a pipe", () => {
@@ -66,8 +66,8 @@ describe("leftOn", () => {
 
 describe("dayOf", () => {
   it("uses day minus one until midnight at the UTC epoch", () => {
-    expect(dayOf(DateTime.makeUnsafe("1969-12-31T23:59:59.999Z"))).toBe(-1)
-    expect(dayOf(DateTime.makeUnsafe("1970-01-01T00:00:00.000Z"))).toBe(0)
+    expect(DateTime.formatIso(dayOf(DateTime.makeUnsafe("1969-12-31T23:59:59.999Z")))).toBe("1969-12-31T00:00:00.000Z")
+    expect(DateTime.toEpochMillis(dayOf(DateTime.makeUnsafe(0)))).toBe(0)
   })
 
   // The command uses the same UTC day calculation when it stamps the event.
@@ -75,16 +75,26 @@ describe("dayOf", () => {
     Story.make(Usage, { layer: AllowanceTodayAnyone })(
       Story.provide(CurrentActor, ana),
       Story.clock(DateTime.toEpochMillis(lastMinute)),
-      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "View" })),
+      Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
       Story.then(
-        Allowance.ref("org_prairie"),
-        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(lastMinute), by: "ana", purpose: "View" })
+        Allowance.ref(ana.organizationId),
+        CallTaken.Event.make({
+          organizationId: ana.organizationId,
+          day: dayOf(lastMinute),
+          by: ana.memberId,
+          purpose: "View"
+        })
       ),
       Story.clock(DateTime.toEpochMillis(midnight)),
-      Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "View" })),
+      Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
       Story.then(
-        Allowance.ref("org_prairie"),
-        CallTaken.Event.make({ organizationId: "org_prairie", day: dayOf(midnight), by: "ana", purpose: "View" })
+        Allowance.ref(ana.organizationId),
+        CallTaken.Event.make({
+          organizationId: ana.organizationId,
+          day: dayOf(midnight),
+          by: ana.memberId,
+          purpose: "View"
+        })
       )
     )
   )

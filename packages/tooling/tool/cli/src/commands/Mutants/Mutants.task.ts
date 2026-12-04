@@ -23,7 +23,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -45,6 +44,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { stopwatch } from "../../internal/time.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import {
   classOf,
@@ -800,9 +800,9 @@ export interface MutantsFlags {
   readonly keep: boolean
   readonly baseline: boolean
   readonly nice: number
-  readonly timeout: number
+  readonly timeout: Duration.Duration
   /** Seconds a proof test may take, set in each copy; the test file's own limit when none. */
-  readonly proofLimit: O.Option<number>
+  readonly proofLimit: O.Option<Duration.Duration>
 }
 
 /** Says one line as the run goes, before its summary. */
@@ -930,7 +930,7 @@ const trialTable: {
 })
 
 const mutantUsageProblem = (flags: MutantsFlags): O.Option<MutantsFinding> => {
-  if (O.isSome(flags.proofLimit) && flags.proofLimit.value >= flags.timeout) {
+  if (O.isSome(flags.proofLimit) && Duration.isGreaterThanOrEqualTo(flags.proofLimit.value, flags.timeout)) {
     return O.some(
       cases.Usage.make({ said: "--proof-limit must be below --timeout: a run stopped from outside leaves no result" })
     )
@@ -1071,7 +1071,7 @@ export const mutants: {
     const home = yield* copiesFolder(packageFolder)
     const sources = yield* copiedFiles(packageFolder)
     const jobs = Num.max(1, flags.jobs)
-    const started = yield* Clock.currentTimeMillis
+    const elapsed = yield* stopwatch
     const loadBefore = yield* loadAverage()
     yield* say(cases.Starting.make({ mutants: ready.length, jobs, load: loadBefore }))
 
@@ -1093,8 +1093,7 @@ export const mutants: {
         mutant: O.Option<Mutant>,
         proof: O.Option<string>
       ): Effect.fn.Return<Trial, RepoError, Scope.Scope> {
-        const began = yield* Clock.currentTimeMillis
-        const took = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - began))
+        const took = yield* stopwatch
         const noResult = (note: string) =>
           Effect.map(took, (t) => Trial.cases.NoResult.make({ key: name, took: t, notes: [note] }))
         // A folder of this trial's own, made at once by mktemp, beside the others as deep as the package: another
@@ -1121,7 +1120,10 @@ export const mutants: {
               `the proof's time limit is found ${found} times in ${proof.value}, where it must be once`
             )
           }
-          yield* repo.write(target, Str.replace(proofLimit, `\n    ${flags.proofLimit.value * 1000}\n  )\n`)(text))
+          yield* repo.write(
+            target,
+            Str.replace(proofLimit, `\n    ${Duration.toMillis(flags.proofLimit.value)}\n  )\n`)(text)
+          )
         }
         if (O.isSome(mutant)) {
           const target = repo.join(copy, mutant.value.file)
@@ -1138,7 +1140,9 @@ export const mutants: {
             limit: flags.timeout
           })
         )
-        const notes = Vitest.Answer.guards.Stopped(answer) ? [`stopped after ${flags.timeout} s`] : []
+        const notes = Vitest.Answer.guards.Stopped(answer)
+          ? [`stopped after ${Duration.toSeconds(flags.timeout)} s`]
+          : []
         const ran = yield* took
         const asked = (path: string): Asked => ({ path: repo.normalize(repo.join(copy, path)), name: path })
         return O.match(answer.report, {
@@ -1269,7 +1273,7 @@ export const mutants: {
         longest: A.reduce(times, Duration.zero, Duration.max)
       })
     })
-    const finished = yield* Clock.currentTimeMillis
+    const wall = yield* elapsed
     const loadAfter = yield* loadAverage()
     const improved = A.map(
       A.filter(chosen, (m) => verdictOf(m, trialFor(m)) === "Improvement"),
@@ -1308,7 +1312,7 @@ export const mutants: {
       cases.Counted.make({ label: "class", counts: classCounts }),
       cases.Counted.make({ label: "trial", counts: trialCounts }),
       ...perTarget,
-      cases.Wall.make({ took: Duration.millis(finished - started), before: loadBefore, after: loadAfter }),
+      cases.Wall.make({ took: wall, before: loadBefore, after: loadAfter }),
       ...(A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []),
       ...failed,
       ...A.map(strays, ({ mutant: m, reason }) =>

@@ -1,0 +1,533 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import * as DataType from "../core/DataType/DataType.model.ts"
+import * as Filter from "../core/Filter/index.ts"
+import { ObjectTypeApiName, PropertyApiName, StructFieldApiName } from "../core/Identifier/Identifier.model.ts"
+import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
+import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
+import * as Property from "../core/Property/index.ts"
+import { DateValue } from "../core/Value/Value.model.ts"
+import type { DynamicRow } from "./Metadata.ts"
+import { Metadata } from "./Metadata.ts"
+import type { HeldOptions, TableRows } from "./Interpret.rules.ts"
+import { interpret } from "./Interpret.rules.ts"
+import { QueryRefused } from "./QueryRefused.ts"
+import { searchColumn, wordsOf } from "./Search.rules.ts"
+import { TableQuery } from "./TableQuery.ts"
+
+// -----------------------------------------------------------------------------
+// One property of every data type, each with a row value and an operand of its first operand family
+// -----------------------------------------------------------------------------
+
+const integer = DataType.IntegerType.make({})
+const string = DataType.StringType.make({})
+
+interface Sample {
+  readonly type: Property.PropertyType
+  readonly value: unknown
+  readonly operand: Filter.PropertyFilter["value"] | undefined
+}
+
+const samples: { readonly [K in PropertyTypeKind]: Sample } = {
+  Boolean: { type: DataType.BooleanType.make({}), value: true, operand: true },
+  Byte: { type: DataType.ByteType.make({}), value: 3, operand: 3 },
+  Short: { type: DataType.ShortType.make({}), value: 3, operand: 3 },
+  Integer: { type: integer, value: 3, operand: 3 },
+  Long: { type: DataType.LongType.make({}), value: BigInt(3), operand: "3" },
+  Float: { type: DataType.FloatType.make({}), value: 1.5, operand: 1.5 },
+  Double: { type: DataType.DoubleType.make({}), value: 1.5, operand: 1.5 },
+  Decimal: { type: DataType.DecimalType.make({}), value: BigDecimal.fromStringUnsafe("4.5"), operand: "4.50" },
+  String: { type: string, value: "Washer", operand: "Washer" },
+  Date: { type: DataType.DateType.make({}), value: "2024-06-19", operand: "2024-06-19" },
+  Timestamp: {
+    type: DataType.TimestampType.make({}),
+    value: DateTime.makeUnsafe("2024-06-19T12:00:00.000Z"),
+    operand: "2024-06-19T12:00:00.000Z"
+  },
+  Array: { type: Property.ArrayType.make({ elementType: string }), value: ["fragile", "hazmat"], operand: "hazmat" },
+  Struct: {
+    type: Property.StructType.make({
+      fields: [Property.StructFieldType.make({ apiName: StructFieldApiName.make("quantity"), dataType: integer })]
+    }),
+    value: { quantity: 7 },
+    operand: undefined
+  }
+}
+
+const numbers = { type: Property.ArrayType.make({ elementType: integer }), value: [1, 20], operand: 20 }
+const allTypes = { ...samples, Numbers: numbers }
+const propertyName = (tag: string) => PropertyApiName.make(`p${tag}`)
+
+const everyType = Metadata.fromObjectType(
+  ObjectType.make({
+    apiName: ObjectTypeApiName.make("EveryType"),
+    displayName: "Every type",
+    primaryKey: propertyName("String"),
+    titleProperty: propertyName("String"),
+    properties: R.fromEntries(
+      A.map(R.toEntries(allTypes), ([tag, sample]) => [
+        propertyName(tag),
+        Property.PropertyDefinition.make({ dataType: sample.type })
+      ])
+    )
+  })
+)
+
+const everyRow: DynamicRow = R.fromEntries(
+  A.map(R.toEntries(allTypes), ([tag, sample]) => [propertyName(tag), sample.value])
+)
+
+const decodeFilter = (input: unknown) => Result.getOrThrow(S.decodeUnknownResult(Filter.ObjectFilter)(input))
+
+// A leaf of any operator, written as the wire writes it.
+const leaf = (operator: Filter.PropertyOperator, property: string, operand: unknown): Filter.ObjectFilter =>
+  decodeFilter({
+    type: operator,
+    property: { type: "Property", apiName: property },
+    value: operator === "In" ? [operand] : operator === "IsNull" ? true : operand
+  })
+
+const options: HeldOptions<DynamicRow> = { locale: "en", search: [] }
+
+const where = (filter: Filter.ObjectFilter) => TableQuery.make({ where: O.some(filter) })
+
+const reasonsOf = (result: Result.Result<TableRows<unknown>, QueryRefused>): ReadonlyArray<string> =>
+  Result.match(result, { onSuccess: () => [], onFailure: (refused) => A.map(refused.reasons, (reason) => reason.type) })
+
+describe("the interpreter agrees with the port's policy", () => {
+  A.forEach(R.toEntries(allTypes), ([tag, sample]) => {
+    it(`runs every operator the port allows on ${tag}`, () => {
+      const operators = Filter.operatorsOf(sample.type)
+      const results = A.map(operators, (operator) => {
+        const query = where(leaf(operator, propertyName(tag), sample.operand))
+        const result = interpret(query, [everyRow], everyType, options)
+        return [operator, reasonsOf(result)] as const
+      })
+      expect(results).toEqual(A.map(operators, (operator) => [operator, []]))
+    })
+
+    // Each sample's operand equals its value (or an element of its list), so each leaf's verdict is known: equal is
+    // kept, strictly less or more is not, "is not set" is not; and its Not keeps the other side. A leaf that kept every
+    // row, or none, fails here.
+    it(`keeps the row each operator should on ${tag}, and its Not the others`, () => {
+      const operators = Filter.operatorsOf(sample.type)
+      const kept = (filter: Filter.ObjectFilter) =>
+        Result.map(interpret(where(filter), [everyRow], everyType, options), (found) => found.matching)
+      // On a list an element below the operand makes "is less than" hold for some element.
+      const below = tag === "Array" || tag === "Numbers" ? 1 : 0
+      const expected: { readonly [K in Filter.PropertyOperator]: number } = {
+        Lt: below,
+        Gt: 0,
+        Lte: 1,
+        Gte: 1,
+        Eq: 1,
+        In: 1,
+        IsNull: 0,
+        Contains: 1,
+        ContainsText: 1,
+        StartsWith: 1,
+        EndsWith: 1
+      }
+      expect(
+        A.map(operators, (operator) => {
+          const filter = leaf(operator, propertyName(tag), sample.operand)
+          return [operator, kept(filter), kept(Filter.not(filter))]
+        })
+      ).toEqual(
+        A.map(operators, (operator) => [
+          operator,
+          Result.succeed(expected[operator]),
+          Result.succeed(1 - expected[operator])
+        ])
+      )
+    })
+  })
+
+  it.each([
+    { tag: "Boolean", operator: "Lt" as const },
+    { tag: "Integer", operator: "ContainsText" as const },
+    { tag: "String", operator: "Contains" as const },
+    { tag: "Struct", operator: "Eq" as const },
+    { tag: "Date", operator: "StartsWith" as const }
+  ])("refuses $operator on $tag, which the port does not allow", ({ tag, operator }) => {
+    const operand = operator === "Lt" ? true : operator === "Eq" ? 1 : operator === "ContainsText" ? "3" : "x"
+    const result = interpret(where(leaf(operator, propertyName(tag), operand)), [everyRow], everyType, options)
+    expect(reasonsOf(result)).toEqual(["OperatorNotAllowed"])
+  })
+
+  it("refuses an empty text to a text leaf, which would keep every row with a value", () => {
+    const run = (filter: Filter.ObjectFilter) => reasonsOf(interpret(where(filter), [everyRow], everyType, options))
+    expect([
+      run(Filter.containsText(propertyName("String"), "")),
+      run(Filter.startsWith(propertyName("String"), "   ")),
+      run(Filter.endsWith(propertyName("Array"), "")),
+      run(Filter.containsText(propertyName("String"), "a"))
+    ]).toEqual([["OperandUnreadable"], ["OperandUnreadable"], ["OperandUnreadable"], []])
+  })
+
+  it("reads a value that is not its column's own as blank everywhere: no comparison, no sort, and 'is not set'", () => {
+    const odd: DynamicRow = { ...everyRow, [propertyName("String")]: "odd", [propertyName("Integer")]: 21.5 }
+    const rows = [everyRow, odd]
+    const ids = (query: TableQuery) =>
+      Result.map(interpret(query, rows, everyType, options), (found) =>
+        A.map(found.rows, (row) => row[propertyName("String")])
+      )
+    const integerOf = propertyName("Integer")
+    expect([
+      ids(where(Filter.lt(integerOf, 1000))),
+      ids(where(Filter.not(Filter.lt(integerOf, 1000)))),
+      ids(where(Filter.isNull(integerOf))),
+      ids(where(Filter.isNotNull(integerOf))),
+      ids(TableQuery.make({ orderBy: [PropertyOrdering.make({ property: integerOf, direction: O.some("Desc") })] }))
+    ]).toEqual([
+      Result.succeed(["Washer"]),
+      Result.succeed(["odd"]),
+      Result.succeed(["odd"]),
+      Result.succeed(["Washer"]),
+      Result.succeed(["Washer", "odd"])
+    ])
+  })
+
+  it("refuses an operand of the wrong family, and one the data type cannot read", () => {
+    const run = (filter: Filter.ObjectFilter) => reasonsOf(interpret(where(filter), [everyRow], everyType, options))
+    expect(run(Filter.eq(propertyName("Integer"), "3"))).toEqual(["OperandMismatch"])
+    expect(run(Filter.eq(propertyName("Integer"), 21.5))).toEqual(["OperandUnreadable"])
+    expect(run(Filter.lt(propertyName("Decimal"), "4.5x"))).toEqual(["OperandUnreadable"])
+    expect(run(Filter.gte(propertyName("Date"), "2023-02-30"))).toEqual(["OperandUnreadable"])
+  })
+
+  it("sorts on every scalar and refuses a list and a group of fields", () => {
+    const sortOn = (tag: string) =>
+      reasonsOf(
+        interpret(
+          TableQuery.make({ orderBy: [PropertyOrdering.make({ property: propertyName(tag) })] }),
+          [everyRow],
+          everyType,
+          options
+        )
+      )
+    const scalars = A.filter(PropertyTypeKind.literals, (tag) => tag !== "Array" && tag !== "Struct")
+    expect(A.flatMap(scalars, sortOn)).toEqual([])
+    expect([sortOn("Array"), sortOn("Struct"), sortOn("Numbers")]).toEqual([
+      ["NotOrderable"],
+      ["NotOrderable"],
+      ["NotOrderable"]
+    ])
+  })
+
+  it("collects every reason at once: an unknown property, an unknown sort key, a bad operand", () => {
+    const query = TableQuery.make({
+      where: O.some(
+        Filter.every([
+          Filter.eq("nowhere", "x"),
+          Filter.eq(propertyName("Integer"), 2.5),
+          Filter.gt(propertyName("Boolean"), true)
+        ])
+      ),
+      orderBy: [PropertyOrdering.make({ property: PropertyApiName.make("elsewhere") })]
+    })
+    const result = interpret(query, [everyRow], everyType, options)
+    // The port's check comes first: while it refuses, the operands are not read.
+    expect(reasonsOf(result)).toEqual(["UnknownProperty", "OperatorNotAllowed", "UnknownSortProperty"])
+    expect(Result.isFailure(result) && S.is(QueryRefused)(result.failure)).toBe(true)
+  })
+
+  it("reads the title and primary key selectors through the object type", () => {
+    const title = Filter.containsText(Property.TitleProperty.make({}), "wash")
+    const key = Filter.eq(Property.PrimaryKeyProperty.make({}), 3)
+    const run = (filter: Filter.ObjectFilter) =>
+      Result.map(interpret(where(filter), [everyRow], everyType, options), (found) => found.matching)
+    expect([run(title), reasonsOf(interpret(where(key), [everyRow], everyType, options))]).toEqual([
+      Result.succeed(1),
+      ["OperandMismatch"]
+    ])
+  })
+
+  it("reads a struct's field", () => {
+    const field = Property.StructFieldOfProperty.make({
+      propertyApiName: propertyName("Struct"),
+      structFieldApiName: StructFieldApiName.make("quantity")
+    })
+    const run = (filter: Filter.ObjectFilter) =>
+      Result.map(interpret(where(filter), [everyRow], everyType, options), (found) => found.matching)
+    expect([run(Filter.gt(field, 6)), run(Filter.gt(field, 7))]).toEqual([Result.succeed(1), Result.succeed(0)])
+  })
+})
+
+// -----------------------------------------------------------------------------
+// What each operator means
+// -----------------------------------------------------------------------------
+
+const items = Metadata.fromSpec({
+  apiName: "Item",
+  primaryKey: "sku",
+  titleProperty: "name",
+  properties: {
+    sku: { dataType: "String", presence: "Required" },
+    name: { dataType: "String", presence: "Required" },
+    note: { dataType: "String", presence: "Optional" },
+    cost: { dataType: "Decimal", presence: "Required" },
+    big: { dataType: "Long", presence: "Required" },
+    day: { dataType: "Date", presence: "Optional" },
+    at: { dataType: "Timestamp", presence: "Optional" },
+    lot: { dataType: "Boolean", presence: "Required" }
+  }
+})
+
+type Item = typeof items extends Metadata<infer Row> ? Row : never
+
+const item = (fields: Partial<Item>): Item => ({
+  sku: fields.name ?? "S",
+  name: "Thing",
+  note: O.none(),
+  cost: BigDecimal.fromStringUnsafe("1"),
+  big: BigInt(0),
+  day: O.none(),
+  at: O.none(),
+  lot: false,
+  ...fields
+})
+
+const day = S.decodeOption(DateValue)
+
+const itemOptions = (locale: string): HeldOptions<Item> => ({
+  locale,
+  search: [searchColumn({ reader: items.properties.name }), searchColumn({ reader: items.properties.note })]
+})
+
+const run = (query: TableQuery, rows: ReadonlyArray<Item>, locale = "en"): ReadonlyArray<Item> =>
+  Result.getOrThrow(interpret(query, rows, items, itemOptions(locale))).rows
+
+const names = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => row.name)
+const skus = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => row.sku)
+const sortedBy = (property: string, direction: "Asc" | "Desc" = "Asc") =>
+  TableQuery.make({
+    orderBy: [PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })]
+  })
+
+describe("text in the person's language", () => {
+  it("sorts accents beside their letter, digits as numbers, capitals among lowercase", () => {
+    const rows = A.map(["Zeta", "Item 10", "arbol", "Banana", "Árbol", "Item 2", "apple"], (name) => item({ name }))
+    // Plain code-unit order would put every capital first and "Item 10" before "Item 2".
+    expect(names(run(sortedBy("name"), rows))).toEqual([
+      "apple",
+      "arbol",
+      "Árbol",
+      "Banana",
+      "Item 2",
+      "Item 10",
+      "Zeta"
+    ])
+  })
+
+  it("sorts ñ after n in Spanish, and as an n in English", () => {
+    const rows = A.map(["ñandu", "nube", "oso"], (name) => item({ name }))
+    expect([names(run(sortedBy("name"), rows, "es")), names(run(sortedBy("name"), rows, "en"))]).toEqual([
+      ["nube", "ñandu", "oso"],
+      ["ñandu", "nube", "oso"]
+    ])
+  })
+
+  it("matches the text leaves without case or accents, but ß is not ss", () => {
+    const rows = A.map(["Árbol Grande", "Steel Towels — Ø12 µm Größe", "Washer"], (name) => item({ name }))
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows))
+    expect(find(Filter.containsText("name", "ARBOL"))).toEqual(["Árbol Grande"])
+    expect(find(Filter.startsWith("name", "árbol g"))).toEqual(["Árbol Grande"])
+    expect(find(Filter.endsWith("name", "GROSSE"))).toEqual([])
+    expect(find(Filter.endsWith("name", "größe"))).toEqual(["Steel Towels — Ø12 µm Größe"])
+    expect(find(Filter.containsText("name", "o12"))).toEqual([])
+  })
+
+  it("is equal only when it is the same text", () => {
+    const rows = A.map(["Supplies", "supplies"], (name) => item({ name }))
+    expect(names(run(where(Filter.eq("name", "Supplies")), rows))).toEqual(["Supplies"])
+  })
+})
+
+describe("numbers and days", () => {
+  it("compares decimals exactly, never as floats", () => {
+    const tenth = BigDecimal.fromStringUnsafe("0.1")
+    const rows = [
+      item({ name: "sum", cost: BigDecimal.sum(tenth, BigDecimal.fromStringUnsafe("0.2")) }),
+      item({ name: "four and a half", cost: BigDecimal.fromStringUnsafe("4.5") }),
+      item({ name: "a hair over", cost: BigDecimal.fromStringUnsafe("0.30000000000000001") })
+    ]
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows))
+    expect(find(Filter.eq("cost", "4.50"))).toEqual(["four and a half"])
+    expect(find(Filter.eq("cost", "0.3"))).toEqual(["sum"])
+    expect(find(Filter.gt("cost", "0.3"))).toEqual(["four and a half", "a hair over"])
+  })
+
+  it("orders a long beyond 2^53", () => {
+    const rows = [
+      item({ name: "plus one", big: BigInt("9007199254740993") }),
+      item({ name: "two to the 53", big: BigInt("9007199254740992") })
+    ]
+    expect(names(run(sortedBy("big"), rows))).toEqual(["two to the 53", "plus one"])
+    expect(names(run(where(Filter.eq("big", "9007199254740993")), rows))).toEqual(["plus one"])
+  })
+})
+
+describe("instants and yes or no", () => {
+  const at = (iso: string) => O.some(DateTime.makeUnsafe(iso))
+
+  it("orders instants by their time, not their text, a blank last both ways", () => {
+    // The same day written in two offsets: as text "09:00+02:00" comes after "08:00Z", as a time it is before.
+    const rows = [
+      item({ name: "eight utc", at: at("2024-06-19T08:00:00.000Z") }),
+      item({ name: "none" }),
+      item({ name: "seven utc", at: at("2024-06-19T09:00:00.000+02:00") }),
+      item({ name: "next day", at: at("2024-06-20T00:00:00.000Z") })
+    ]
+    expect([names(run(sortedBy("at", "Asc"), rows)), names(run(sortedBy("at", "Desc"), rows))]).toEqual([
+      ["seven utc", "eight utc", "next day", "none"],
+      ["next day", "eight utc", "seven utc", "none"]
+    ])
+  })
+
+  it("puts No before Yes, and Yes before No when reversed", () => {
+    const rows = [item({ name: "yes", lot: true }), item({ name: "no", lot: false })]
+    expect([names(run(sortedBy("lot", "Asc"), rows)), names(run(sortedBy("lot", "Desc"), rows))]).toEqual([
+      ["no", "yes"],
+      ["yes", "no"]
+    ])
+  })
+})
+
+describe("blanks", () => {
+  const rows = [
+    item({ name: "none", day: O.none() }),
+    item({ name: "late", day: day("2025-01-02") }),
+    item({ name: "also none", day: O.none() }),
+    item({ name: "early", day: day("2019-01-02") })
+  ]
+
+  it("sort last both ways, in the order they had", () => {
+    expect([names(run(sortedBy("day", "Asc"), rows)), names(run(sortedBy("day", "Desc"), rows))]).toEqual([
+      ["early", "late", "none", "also none"],
+      ["late", "early", "none", "also none"]
+    ])
+  })
+
+  it("never match a comparison, and Not keeps them", () => {
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), rows))
+    expect(find(Filter.lt("day", "2030-01-01"))).toEqual(["late", "early"])
+    expect(find(Filter.not(Filter.lt("day", "2030-01-01")))).toEqual(["none", "also none"])
+    expect(find(Filter.isNull("day"))).toEqual(["none", "also none"])
+    expect(find(Filter.isNotNull("day"))).toEqual(["late", "early"])
+  })
+
+  it("include empty text, and 'is not' keeps blank rows", () => {
+    const notes = [
+      item({ name: "x", note: O.some("x") }),
+      item({ name: "empty", note: O.some("") }),
+      item({ name: "none" })
+    ]
+    const find = (filter: Filter.ObjectFilter) => names(run(where(filter), notes))
+    expect(find(Filter.isNull("note"))).toEqual(["empty", "none"])
+    expect(find(Filter.ne("note", "x"))).toEqual(["empty", "none"])
+  })
+})
+
+describe("combinators, lists and ties", () => {
+  it("lets an empty In match every row, as the port says", () => {
+    const rows = [item({ name: "a" }), item({ name: "b" })]
+    expect(names(run(where(Filter.oneOf("name", [])), rows))).toEqual(["a", "b"])
+  })
+
+  it("keeps tied rows in the order they were held", () => {
+    const rows = [
+      item({ sku: "A", lot: true }),
+      item({ sku: "B", lot: false }),
+      item({ sku: "C", lot: true }),
+      item({ sku: "D", lot: false })
+    ]
+    const held = skus(rows)
+    expect(skus(run(sortedBy("lot"), rows))).toEqual([held[1], held[3], held[0], held[2]])
+    expect(skus(run(sortedBy("lot", "Desc"), rows))).toEqual([held[0], held[2], held[1], held[3]])
+  })
+
+  it("matches an element operator on a list when some element matches", () => {
+    const list = Metadata.fromObjectType(
+      ObjectType.make({
+        apiName: ObjectTypeApiName.make("Lists"),
+        displayName: "Lists",
+        primaryKey: PropertyApiName.make("id"),
+        titleProperty: PropertyApiName.make("id"),
+        properties: {
+          [PropertyApiName.make("id")]: Property.PropertyDefinition.make({ dataType: string }),
+          [PropertyApiName.make("sizes")]: Property.PropertyDefinition.make({ dataType: numbers.type })
+        }
+      })
+    )
+    const rows: ReadonlyArray<DynamicRow> = [
+      { id: "small", sizes: [1, 2] },
+      { id: "mixed", sizes: [1, 40] },
+      { id: "none", sizes: [] }
+    ]
+    const ids = (filter: Filter.ObjectFilter) =>
+      Result.map(interpret(where(filter), rows, list, options), (found) => A.map(found.rows, (row) => row.id))
+    expect([ids(Filter.gt("sizes", 30)), ids(Filter.contains("sizes", 2)), ids(Filter.isNull("sizes"))]).toEqual([
+      Result.succeed(["mixed"]),
+      Result.succeed(["small"]),
+      Result.succeed(["none"])
+    ])
+  })
+})
+
+describe("search", () => {
+  it("needs every word, in any searched column, case and accents ignored", () => {
+    const rows = [
+      item({ name: "Steel Tube", note: O.some("Árbol") }),
+      item({ name: "Steel Box" }),
+      item({ name: "Tube Clamp" })
+    ]
+    const search = (text: string) => names(run(TableQuery.make({ search: text }), rows))
+    expect(search("steel tube")).toEqual(["Steel Tube"])
+    expect(search("  ARBOL ")).toEqual(["Steel Tube"])
+    expect(search("   ")).toEqual(["Steel Tube", "Steel Box", "Tube Clamp"])
+    expect(wordsOf("  Größe  Árbol ", "en")).toEqual(["große", "arbol"])
+  })
+
+  it("counts what matched against what was held", () => {
+    const rows = [item({ name: "Steel" }), item({ name: "Brass" })]
+    const result = interpret(TableQuery.make({ search: "steel" }), rows, items, itemOptions("en"))
+    expect(Result.map(result, ({ matching, held }) => [matching, held])).toEqual(Result.succeed([1, 2]))
+  })
+})
+
+describe("the query as data", () => {
+  it("starts empty and decodes a missing key to its default", () => {
+    const decoded = Result.getOrThrow(S.decodeResult(TableQuery)({}))
+    expect([decoded.where, decoded.orderBy, decoded.search]).toEqual([O.none(), [], ""])
+    expect([TableQuery.empty.where, TableQuery.empty.orderBy, TableQuery.empty.search]).toEqual([O.none(), [], ""])
+  })
+
+  it("round-trips a query through its encoded form and refuses a search over 200 characters", () => {
+    const query = TableQuery.make({
+      where: O.some(Filter.every([Filter.containsText("name", "steel")])),
+      orderBy: [PropertyOrdering.make({ property: PropertyApiName.make("name"), direction: O.some("Desc") })],
+      search: "tube"
+    })
+    const encoded = Result.getOrThrow(S.encodeResult(TableQuery)(query))
+    expect(encoded).toEqual({
+      where: {
+        type: "And",
+        filters: [{ type: "ContainsText", property: { type: "Property", apiName: "name" }, value: "steel" }]
+      },
+      orderBy: [{ property: "name", direction: "Desc" }],
+      search: "tube"
+    })
+    expect(Result.getOrThrow(S.decodeResult(TableQuery)(encoded))).toEqual(query)
+    expect(Result.isFailure(S.decodeResult(TableQuery)({ search: Str.repeat(201)("x") }))).toBe(true)
+  })
+})

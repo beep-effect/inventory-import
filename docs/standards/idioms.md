@@ -134,3 +134,18 @@ rules, round three" and "native array and string methods, round two" in `explora
 Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`, `laws native-arrays <file>…`),
 each law reads only those. That is how the Claude Code edit hook (`bun run beep hook idioms`) answers an edit at once,
 with the line and what to write.
+
+## ID-4. Use Effect values throughout temporal logic
+
+Decode an instant into `DateTime.Utc` and an elapsed interval into `Duration.Duration` where their encoding enters
+the program. Choose the codec by the declared unit. `S.DateTimeUtcFromMillis` reads epoch milliseconds.
+A stored allowance day uses a count of UTC days. For a resolved civil date, validate the calendar day, hold UTC
+midnight, and format with `DateTime.formatIsoDateUtc`. Keep unresolved input available for review.
+
+Compare UTC instants with the DateTime order. `DateTime.distance(start, end)` yields a signed duration.
+Use `Effect.timed` for an operation measured on one process's monotonic clock. Retain duration precision until the
+external consumer specifies its units and rounding. The [reference inventory](../../goals/canonical-effect-time/API.md)
+lists the installed constructors and codecs. The edit hook advises on arithmetic and ordering over time projections and native clock readings. The public kernel Instant requires a valid ISO date-time with an explicit zone, and encodes canonical UTC text.
+The [temporal trait](../../.agents/traits/temporal-values-stay-canonical.md) covers values whose meaning depends on their callers.
+
+Judged: the reviewer

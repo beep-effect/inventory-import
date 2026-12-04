@@ -59,17 +59,17 @@ its own session. A sign-in service, a consent screen and a viewer that stays up 
 - [x] Step 1: an MCP client connected to the server command lists one tool, read-only SQL; a `SELECT` over the
       Witness tables returns rows, and an `INSERT`, a `DELETE`, a `COPY ... TO` and an `ATTACH` are each refused
       with the reason, shown by a test of the server.
-- [ ] Step 2: the briefings are built on a schedule for each package and each skill, and a second tool serves
+- [x] Step 2: the briefings are built on a schedule for each package and each skill, and a second tool serves
       them; each briefing states when it was built, how many events it holds and what it could not see (sessions
       unread, merges with no link). A test shows an event with only an inferred link left out.
-- [ ] Step 2: a test builds a briefing from a session holding a planted marker and shows it is written only under
+- [x] Step 2: a test builds a briefing from a session holding a planted marker and shows it is written only under
       the private store's prefix; `git grep <marker>` on the branch finds nothing.
 - [ ] Step 3: a command prints, for a session, the briefings it read, taken from its tool calls; over a day it
       prints how many sessions it could read tool calls for and how many it could not.
 - [x] Step 4: `bun run beep agents view <session>` starts a viewer locally, sends it the session as OpenTelemetry
       spans, and the session's turns, model calls and tool calls are seen in the viewer; nothing stays running
       after the command ends.
-- [ ] Step 5: `.mcp.json` and each other harness configuration in the repository that takes an MCP server (such
+- [x] Step 5: `.mcp.json` and each other harness configuration in the repository that takes an MCP server (such
       as `.codex/config.toml`) start the server, and a session of each lists its tools.
 
 ## Open, Benjamin's

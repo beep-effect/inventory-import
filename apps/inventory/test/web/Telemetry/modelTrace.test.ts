@@ -171,8 +171,8 @@ it.live(
     /** A press on the page, in the page's telemetry: a read of the day's count, then its live read's first state. */
     const press = Effect.gen(function* () {
       const usage = yield* memberApi.UsageMemberApi.Client
-      yield* usage.AllowanceToday.get("org_prairie", { atLeast: [] })
-      yield* usage.AllowanceToday.watch("org_prairie").pipe(Stream.take(1), Stream.runDrain)
+      yield* usage.AllowanceToday.get(dana.organizationId, { atLeast: [] })
+      yield* usage.AllowanceToday.watch(dana.organizationId).pipe(Stream.take(1), Stream.runDrain)
     }).pipe(
       Effect.withSpan("press"),
       Effect.provideContext(client),

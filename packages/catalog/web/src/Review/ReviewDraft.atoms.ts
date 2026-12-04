@@ -923,7 +923,8 @@ export const reviewUntickedOf = perKey((id: ImportId) => {
     Atom.map(member, (signedIn) => scopeFor(signedIn, id)),
     apiNow
   )
-  return perKey((epoch: number) => {
+  return perKey((epoch: number | "live") => {
+    if (epoch === "live") return source
     const read = whileCurrent({ id, epoch, source })
     return Atom.writable(
       (get) => get(read),

@@ -55,6 +55,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`collect-with-a-filter`](../../.agents/traits/collect-with-a-filter.md) | Collecting accepted values from a pure reader. | — |
 | [`match-on-the-extracted-value`](../../.agents/traits/match-on-the-extracted-value.md) | Ordered cases that parse or normalize an open input. | — |
 | [`select-paths-with-path-filter`](../../.agents/traits/select-paths-with-path-filter.md) | Selecting files by a combination of include and exclude patterns. | — |
+| [`temporal-values-stay-canonical`](../../.agents/traits/temporal-values-stay-canonical.md) | whether interpreted time values stay canonical through application logic until their consumer requires encoding | — |
 
 Rung 2 (reuse the schema `effect/Schema` ships) is not a trait: a classifier matches what the trait shows it and does
 not know what ships. `bun run beep schema-idioms lookup <wire-type>` answers that

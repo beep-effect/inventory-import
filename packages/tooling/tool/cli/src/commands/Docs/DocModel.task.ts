@@ -11,7 +11,7 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
@@ -25,6 +25,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { WholeMillis, stopwatch } from "../../internal/time.ts"
 import { DocLinkTargets } from "../Laws/DocLaw.schema.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
@@ -48,7 +49,7 @@ export const ModelFinding = S.TaggedUnion({
     records: countKey("How many export, namespace and member records the model holds"),
     links: countKey("How many links the records write"),
     unresolved: countKey("How many of them resolve to no record"),
-    millis: countKey("How long reading and writing took, in milliseconds")
+    millis: WholeMillis.pipe(S.annotateKey({ description: "How long reading and writing took" }))
   },
   Current: {
     output: outputKey
@@ -116,7 +117,7 @@ export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match
   Inputs: ({ output }) => out(`docs model  wrote compiler input hash to ${output}`),
   Written: ({ output, packages, modules, records, links, unresolved, millis }) =>
     out(
-      `docs model  ${output} written: ${packages} packages, ${modules} modules, ${records} records, ${links} links (${unresolved} resolve to no record), in ${millis} ms`
+      `docs model  ${output} written: ${packages} packages, ${modules} modules, ${records} records, ${links} links (${unresolved} resolve to no record), in ${Math.trunc(Duration.toMillis(millis))} ms`
     ),
   Current: ({ output }) => out(`docs model  ${output} is current: its sources are unchanged (--force writes it again)`),
   Unresolved: ({ file, line, raw, reason }) => out(`  link resolves to no record  ${file}:${line}  ${raw}  ${reason}`)
@@ -246,7 +247,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
 ): Effect.fn.Return<ReadonlyArray<ModelFinding>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
   const repo = yield* Repo
   const extractor = yield* DocExtractor
-  const started = yield* Clock.currentTimeMillis
+  const elapsed = yield* stopwatch
   const all = yield* extractor.packages
   if (options.workspaceInputsOnly === true) {
     if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
@@ -330,7 +331,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
     yield* repo.write(repo.join(repo.root, one.value.dir, ".data/docs/targets.json"), targetJson)
   }
   const unresolved = yield* unresolvedFindings(encoded)
-  const ended = yield* Clock.currentTimeMillis
+  const millis = yield* elapsed
   const links =
     A.length(A.flatMap(encoded.apis, linksOf)) +
     A.reduce(
@@ -350,7 +351,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
       records: A.length(encoded.apis),
       links,
       unresolved: A.length(unresolved),
-      millis: Math.max(0, ended - started)
+      millis
     }),
     ...unresolved
   ]

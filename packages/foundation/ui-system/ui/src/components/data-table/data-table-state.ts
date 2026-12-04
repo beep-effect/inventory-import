@@ -214,8 +214,8 @@ export const localTableState = Atom.family((_instance: string) => Atom.make<Tabl
  */
 export interface OneTimer {
   readonly start: {
-    (ms: number): (run: () => void) => void
-    (run: () => void, ms: number): void
+    (delay: Duration.Input): (run: () => void) => void
+    (run: () => void, delay: Duration.Input): void
   }
   readonly cancel: () => void
 }
@@ -234,11 +234,10 @@ export const oneTimer = Atom.family((_instance: string) =>
     }
     get.addFinalizer(cancel)
     return {
-      start: dual(2, (run: () => void, ms: number): void => {
+      start: dual(2, (run: () => void, delay: Duration.Input): void => {
         cancel()
         waiting = pageRuntime().runFork(
-          Duration.millis(ms).pipe(
-            Effect.sleep,
+          Effect.sleep(delay).pipe(
             Effect.andThen(
               Effect.sync(() => {
                 waiting = undefined
@@ -250,7 +249,7 @@ export const oneTimer = Atom.family((_instance: string) =>
       }),
       cancel
     }
-  }).pipe(Atom.setIdleTTL(0))
+  }).pipe(Atom.setIdleTTL(Duration.zero))
 )
 
 /** What two number boxes hold while typed into: each box's text, or null for the value it shows from the filter. */

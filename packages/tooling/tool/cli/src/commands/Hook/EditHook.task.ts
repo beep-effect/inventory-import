@@ -75,6 +75,7 @@ import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
+import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
 
 /** What a hook needs of the platform: files, paths, processes and a digest. */
 type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
@@ -199,8 +200,8 @@ const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
 
 const encodeHint = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
-/** The advisory switch and filter diagnostics for one file, encoded as Claude Code context. */
-const idiomHint = Effect.fn("EditHook.idiomHint")(function* (
+/** Render syntax-based idiom suggestions as one edit-hook response. */
+const idiomAdvice = Effect.fn("EditHook.idiomAdvice")(function* (
   edited: Edited
 ): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
   const repo = yield* Repo
@@ -208,7 +209,7 @@ const idiomHint = Effect.fn("EditHook.idiomHint")(function* (
   if (!readsSwitches(file)) return ""
   const source = yield* repo.text(edited.file)
   const read = readSwitches({ file, source })
-  const hints = LawRead.$match(read, {
+  const syntaxHints = LawRead.$match(read, {
     Stopped: () => A.empty<string>(),
     Read: ({ found }) =>
       A.appendAll(
@@ -220,6 +221,7 @@ const idiomHint = Effect.fn("EditHook.idiomHint")(function* (
         schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
       )
   })
+  const hints = A.appendAll(syntaxHints, temporalIdiomHints({ file, source }))
   if (A.isReadonlyArrayEmpty(hints)) return ""
   return yield* encodeHint(
     IdiomHookOutput.make({
@@ -255,7 +257,7 @@ const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
           )
     if (O.isSome(refusal)) return O.some({ refusal, hint: "" })
     if (input.hook !== "idioms") return O.none()
-    const hint = yield* idiomHint(edited.value).pipe(Effect.orElseSucceed(() => ""))
+    const hint = yield* idiomAdvice(edited.value).pipe(Effect.orElseSucceed(() => ""))
     return O.some({ refusal, hint })
   },
   Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))

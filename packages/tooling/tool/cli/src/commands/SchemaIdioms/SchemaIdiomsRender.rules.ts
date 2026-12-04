@@ -18,6 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
+import { SchemaIdiomKind } from "./SchemaIdiomHints.schema.ts"
 import type { SchemaIndex } from "./SchemaIdioms.schema.ts"
 import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexSlice } from "./SchemaIdioms.schema.ts"
 
@@ -258,7 +259,12 @@ const hintLine = (hint: SchemaIdiomHint): string => {
     A.map(hint.shipped, (name) => `S.${name}`),
     " · "
   )
-  return `L${hint.line} ${hint.field}${identifier}: the name reads as ${hint.readsAs} but the schema decodes to a primitive. Shipped: ${shipped}`
+  const units = SchemaIdiomKind.is.CalendarDay(hint.kind)
+    ? " Decode the wire unit to UTC midnight. An epoch day counts whole days since 1970-01-01."
+    : SchemaIdiomKind.is.Duration(hint.kind)
+      ? " Match the encoded unit. Seconds need a seconds codec."
+      : ""
+  return `L${hint.line} ${hint.field}${identifier}: the name reads as ${hint.readsAs} but the schema decodes to a primitive. Shipped: ${shipped}${units}`
 }
 
 /**

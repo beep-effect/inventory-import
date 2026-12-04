@@ -208,12 +208,11 @@ export const memoryConfirms = ({
         const replaced = changedReplaced(kept)
         const all = A.dedupeWith([...created, ...replaced], (a, b) => a.item.id === b.item.id)
         // An item with no recorded update sorts after every one that has one.
-        const when = (entry: MemItem): O.Option<number> =>
-          O.map(entry.updated, (update) => DateTime.toEpochMillis(update.at))
+        const when = (entry: MemItem): O.Option<DateTime.Utc> => O.map(entry.updated, (update) => update.at)
         return A.sort(
           all,
           Order.combine(
-            Order.flip(Order.mapInput(O.makeOrder(Order.Number), when)),
+            Order.flip(Order.mapInput(O.makeOrder(DateTime.Order), when)),
             Order.mapInput(Order.String, (entry: MemItem) => entry.item.sku)
           )
         )

@@ -6,7 +6,7 @@
  *   plan step or a pull request number. Who and when live in the decision and in git; the why stays in the comment.
  *   One place a line.
  * - `comment-paths:check`: no comment names a repository path. Code is named in backticks, or linked with
- *   `@see {@link X}`, which the checker resolves. One place a path.
+ *   a symbol such as {@link ListedSpec}, which the checker resolves. One place a path.
  * - `decision-pointers:check`: a comment line that is `decision: <slug>` and nothing else names one file of a
  *   `decisions/` folder, `<date>-<slug>.md`, and that decision's `governs:` list names the file, or the declaration
  *   the pointer sits in or stands above, as `file#name`; each entry of a `governs:` list names a file there is, and a

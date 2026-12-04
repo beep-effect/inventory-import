@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -112,7 +113,7 @@ describe("a tab's notices as this browser keeps them", () => {
 
 describe("a notice left for another tab", () => {
   it.effect(
-    "is written under that tab's key as this text",
+    "writes the notice under its tab and drops only tabs older than thirty days",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       yield* TestClock.setTime(millis)
       yield* Effect.addFinalizer(() =>
@@ -120,7 +121,15 @@ describe("a notice left for another tab", () => {
           vi.unstubAllGlobals()
         })
       )
-      const kept: Record<string, string> = {}
+      const cutoff = DateTime.subtractDuration(at, Duration.days(30))
+      const tooOld = DateTime.subtractDuration(cutoff, Duration.millis(1))
+      const olderNotice = (at: DateTime.Utc): string =>
+        `[{"_tag":"TakenUp","importId":"00000000-0000-4000-8000-000000000001","fileName":null,"rows":["row-1"],"named":false,"at":${DateTime.toEpochMillis(at)}}]`
+      const kept: Record<string, string> = {
+        "progress:v1:org_prairie:mem_dana:notices%3Aat-cutoff": olderNotice(cutoff),
+        "progress:v1:org_prairie:mem_dana:notices%3Atoo-old": olderNotice(tooOld),
+        "progress:v1:org_prairie:mem_other:notices%3Atoo-old": olderNotice(tooOld)
+      }
       // The browser's Storage sets the order of its members.
       const storage = {
         getItem: (key: string) => StorageTwin.getItem(kept, key),
@@ -175,6 +184,8 @@ describe("a notice left for another tab", () => {
         named: false
       })
       expect(kept).toEqual({
+        "progress:v1:org_prairie:mem_dana:notices%3Aat-cutoff": olderNotice(cutoff),
+        "progress:v1:org_prairie:mem_other:notices%3Atoo-old": olderNotice(tooOld),
         "progress:v1:org_prairie:mem_dana:notices%3Atab-gone":
           `[{"_tag":"TakenUp","importId":"00000000-0000-4000-8000-000000000001","fileName":"items_messy.csv",` +
           `"rows":["row-1"],"named":false,"at":1764400000000}]`

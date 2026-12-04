@@ -20,6 +20,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -42,6 +43,7 @@ import { err, out } from "../../Report.schema.ts"
 import { entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
 import { PathCover, collapsedLine, decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { CivilDay } from "../../internal/time.ts"
 import {
   diagnosticLines,
   expectError,
@@ -72,7 +74,7 @@ export { bunFiles, bunInstall, bunTypes, type Install, type Listing, programFile
 
 const scratchpad = scratchpadFolder
 /** An experiment older than this many days is named when the experiments are listed. */
-export const oldAfterDays = 30
+export const oldAfter = Duration.days(30)
 /** An experiment with more files than this is named when the experiments are listed. */
 export const largeAfterFiles = 200
 
@@ -116,10 +118,7 @@ export declare namespace Status {
   export type Encoded = "open" | "graduated" | "dropped"
 }
 
-const day = S.String.pipe(
-  S.check(S.isPattern(/^\d{4}-\d{2}-\d{2}$/)),
-  S.annotateKey({ description: "A day, as 2026-11-22" })
-)
+const day = CivilDay.pipe(S.annotateKey({ description: "A day, as 2026-11-22" }))
 
 /**
  * The head of an experiment's `NOTE.md`: what it is, since when, and what it needs that nothing else does.
@@ -153,6 +152,7 @@ export declare namespace Note {
 class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Note.fields,
+    started: S.toEncoded(day),
     libraries: S.String.pipe(
       S.annotateKey({ description: "Comma-separated package names from the note header" }),
       S.decodeTo(
@@ -284,7 +284,10 @@ export const ScratchFinding = S.TaggedUnion({
     name,
     template: Template.pipe(S.annotateKey({ description: "What it started from" })),
     started: day,
-    days: S.Int.pipe(S.annotateKey({ description: "How many days ago it started" })),
+    days: S.Int.pipe(
+      S.decodeTo(S.Duration, SchemaTransformation.transform({ decode: Duration.days, encode: Duration.toDays })),
+      S.annotateKey({ description: "How many days ago it started" })
+    ),
     files: S.Int.pipe(S.annotateKey({ description: "How many files it holds" }))
   },
   Warned: { name, why: S.String.pipe(S.annotateKey({ description: "What is past its limit" })) },
@@ -484,7 +487,7 @@ const endingWords: (ending: Ending) => string = Ending.match({
  * @category rules
  */
 export const logLine = (ended: Ended): string =>
-  `- ${ended.day} ${ended.name}: ${endingWords(ended.ending)}. ${ended.learned}`
+  `- ${DateTime.formatIsoDateUtc(ended.day)} ${ended.name}: ${endingWords(ended.ending)}. ${ended.learned}`
 
 /** A line of the log: `- <day> <name>: graduated to <where>. <learned>`, or `dropped.` for the ending. */
 const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated to (\S+)|dropped)\. (.+)$/
@@ -501,14 +504,20 @@ export const EndedLogLine = S.String.pipe(
       Effect.mapError(
         Effect.fromOption(
           O.flatMap(Str.match(logLinePattern)(line), (match) =>
-            O.map(O.all({ day: A.get(match, 1), name: A.get(match, 2), learned: A.get(match, 4) }), (said) =>
-              Ended.make({
-                ...said,
-                ending: O.match(O.flatMap(A.get(match, 3), O.fromUndefinedOr), {
-                  onNone: () => Ending.cases.Dropped.make({}),
-                  onSome: (to) => Ending.cases.Graduated.make({ to })
+            O.map(
+              O.all({
+                day: O.flatMap(A.get(match, 1), S.decodeOption(day)),
+                name: A.get(match, 2),
+                learned: A.get(match, 4)
+              }),
+              (said) =>
+                Ended.make({
+                  ...said,
+                  ending: O.match(O.flatMap(A.get(match, 3), O.fromUndefinedOr), {
+                    onNone: () => Ending.cases.Dropped.make({}),
+                    onSome: (to) => Ending.cases.Graduated.make({ to })
+                  })
                 })
-              })
             )
           )
         ),
@@ -555,7 +564,7 @@ export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding
   Listed: ({ open }) => out(`scratch:list  ${plural(open, "experiment is", "experiments are")} open`),
   Open: ({ name: slug, template, started, days, files }) =>
     out(
-      `  open  ${slug} (${template}), since ${started}: ${plural(days, "day", "days")}, ${plural(files, "file", "files")}`
+      `  open  ${slug} (${template}), since ${DateTime.formatIsoDateUtc(started)}: ${plural(Duration.toDays(days), "day", "days")}, ${plural(files, "file", "files")}`
     ),
   Warned: ({ name: slug, why }) =>
     out(
@@ -635,7 +644,7 @@ export const noteText = (options: { readonly name: string; readonly note: Note; 
     [
       "---",
       `status: ${options.note.status}`,
-      `started: ${options.note.started}`,
+      `started: ${DateTime.formatIsoDateUtc(options.note.started)}`,
       `template: ${options.note.template}`,
       `libraries: ${A.join(options.note.libraries, ", ")}`,
       "---",
@@ -813,7 +822,7 @@ const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Read
   return { dir, experimentsDir, experiments, manifestFile, manifestText, manifest }
 })
 
-const today = Effect.map(DateTime.now, DateTime.formatIsoDateUtc)
+const today = Effect.map(DateTime.now, DateTime.startOf("day"))
 
 /** A `package.json`'s text with one block of names and versions changed. */
 const withBlock: {
@@ -926,8 +935,6 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   )
 })
 
-const dayMillis = 86_400_000
-
 /**
  * `scratch list`: what is open, how old and how large, what is past a limit, and what the ended ones taught.
  *
@@ -940,7 +947,7 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
 > {
   const repo = yield* Repo
   const state = yield* reading()
-  const now = yield* DateTime.now
+  const now = yield* today
   const open = A.flatMap(state.experiments, (experiment): ReadonlyArray<ScratchFinding> => {
     const files = A.filter(experiment.paths, (path) => !ownState(path) && /\.[A-Za-z0-9]+$/.test(path)).length
     return O.match(experiment.note, {
@@ -951,12 +958,11 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
         })
       ],
       onSome: (note) => {
-        const days = O.match(DateTime.make(note.started), {
-          onNone: () => 0,
-          onSome: (started) => Math.floor((DateTime.toEpochMillis(now) - DateTime.toEpochMillis(started)) / dayMillis)
-        })
+        const age = DateTime.distance(note.started, now)
         const reasons = A.appendAll(
-          days > oldAfterDays ? [`is ${days} days old (more than ${oldAfterDays})`] : [],
+          Duration.isGreaterThan(age, oldAfter)
+            ? [`is ${Duration.toDays(age)} days old (more than ${Duration.toDays(oldAfter)})`]
+            : [],
           files > largeAfterFiles ? [`holds ${files} files (more than ${largeAfterFiles})`] : []
         )
         return A.prepend<ScratchFinding, ScratchFinding>(
@@ -965,7 +971,7 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
             name: experiment.slug,
             template: note.template,
             started: note.started,
-            days,
+            days: age,
             files
           })
         )
