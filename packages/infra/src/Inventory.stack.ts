@@ -386,6 +386,7 @@ export const inventory = Effect.gen(function* () {
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection, subdomain }) => ({
+        authSenderId: subdomain.subdomainId,
         authSenderReady: subdomain.enabled,
         authProjectId: project.projectId,
         authBranchId: branch.branchId,

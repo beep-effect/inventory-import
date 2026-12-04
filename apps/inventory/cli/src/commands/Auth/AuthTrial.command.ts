@@ -21,6 +21,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import type { Credentials as CfCredentials } from "@distilled.cloud/cloudflare/Credentials"
 import { CredentialsFromEnv as cloudflareCredentials } from "@distilled.cloud/cloudflare/Credentials"
 import * as D1 from "@distilled.cloud/cloudflare/d1"
+import * as EmailSending from "@distilled.cloud/cloudflare/email-sending"
 import * as Hyperdrive from "@distilled.cloud/cloudflare/hyperdrive"
 import * as Workers from "@distilled.cloud/cloudflare/workers"
 import * as Neon from "@distilled.cloud/neon"
@@ -151,7 +152,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   readonly hyperdriveId: string
   readonly mailbox: Redacted.Redacted<string>
 }): Effect.fn.Return<
-  { readonly site: string; readonly model: string },
+  { readonly site: string; readonly model: string; readonly zoneId: string },
   CommandFailed,
   CfCredentials | HttpClient.HttpClient
 > {
@@ -202,7 +203,7 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   ) {
     return yield* failed("The observed send binding or the private model bindings differ from the dedicated stage.")
   }
-  return { site: site.value.service, model: model.value.service }
+  return { site: site.value.service, model: model.value.service, zoneId: site.value.zoneId }
 })
 
 /** Compare the branch returned by Neon with the origin Hyperdrive actually uses. */
@@ -267,12 +268,21 @@ const trial = Effect.fn("auth.trial")(function* (
   const parentId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
   const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
   const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
+  const subdomainId = yield* Config.NonEmptyString("AUTH_INTEGRATION_SENDER_ID")
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
   const hostname = `auth-integration.${zone}`
   const workers = yield* checkWorkers({ accountId, hostname, zone, databaseId, hyperdriveId, mailbox })
+  const sender = yield* EmailSending.getSubdomain({ zoneId: workers.zoneId, subdomainId }).pipe(
+    read("Cloudflare could not read the sending subdomain in the integration site's zone.")
+  )
+  if (sender.tag !== subdomainId || sender.name !== `mail.${hostname}`)
+    return yield* failed("The sending subdomain differs from the one deployed for the integration site.")
+  if (!sender.enabled) return yield* failed("Cloudflare has not enabled the sending subdomain. Check its DNS status.")
+  if (sender.previewEnabled !== false)
+    return yield* failed("Cloudflare must confirm that email message previews are off.")
   const connection = yield* checkBranch({ accountId, projectId, branchId, parentId, orgId, hyperdriveId })
   yield* Console.log(
-    `Verified ${hostname}, Workers ${workers.site} and ${workers.model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}.`
+    `Verified ${hostname}, Workers ${workers.site} and ${workers.model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}, enabled sender ${sender.tag} with message previews off.`
   )
   if (seed) yield* prepare({ accountId, databaseId, connection, mailbox })
 })

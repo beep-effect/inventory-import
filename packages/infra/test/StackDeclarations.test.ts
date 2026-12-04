@@ -544,7 +544,9 @@ layer(
       })
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(websiteEnv(stack)).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
-      const ready = yield* Output.evaluate(outputs.authSenderReady, { AuthSender: { enabled: false } })
+      const sender = { AuthSender: { subdomainId: "trial-sender", enabled: false } }
+      expect(yield* Output.evaluate(outputs.authSenderId, sender)).toBe("trial-sender")
+      const ready = yield* Output.evaluate(outputs.authSenderReady, sender)
       expect(ready).toBe(false)
     })
   )

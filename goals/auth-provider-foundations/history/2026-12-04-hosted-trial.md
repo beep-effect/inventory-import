@@ -12,8 +12,8 @@ Benjamin operates the integration stage in the preview account. Use the exact co
 
 1. Load the preview account’s Alchemy profile, scoped Cloudflare and Neon credentials, `AUTH_INTEGRATION_ZONE`, `AUTH_INTEGRATION_NEON_ORG`, the verified `AUTH_INTEGRATION_MAILBOX`, and a private random `AUTH_INTEGRATION_SCIM_TOKEN` through the operator’s private environment. Use the same token on the second apply. The fixture uses a separate private `AUTH_INTEGRATION_REVIEWER_PASSWORD` of at least twenty characters for the second administrator. Keep the session free of shell tracing.
 2. Run `bunx alchemy plan --stage auth-integration --profile inventory-preview`. Check the organization, synthetic parent, child branch, D1, Hyperdrive, sender, public site and private model Worker. The PostgreSQL migration applies only on the child. Confirm sender verification and DNS readiness in Cloudflare.
-3. Run `bunx alchemy deploy --stage auth-integration --profile inventory-preview`. Copy its five nonsecret outputs to the operator environment as shown below. Keep the first set of IDs.
-4. Run `bun run beep app auth trial`. It uses Distilled to look up the live custom domain and its Worker, follows the private model service binding, checks both Workers’ database IDs, compares the email restriction to the intended recipient and checks the Hyperdrive origin against Neon’s child-branch endpoint. It prints the resource IDs on success. Wait for the provider to report sender readiness before the first email.
+3. Run `bunx alchemy deploy --stage auth-integration --profile inventory-preview`. Copy its six nonsecret resource IDs to the operator environment as shown below. Keep the first set of IDs.
+4. Run `bun run beep app auth trial`. It uses Distilled to look up the live custom domain and its Worker, follows the private model service binding, checks both Workers’ database IDs, compares the email restriction to the intended recipient and checks the Hyperdrive origin against Neon’s child-branch endpoint. In the site’s observed Cloudflare zone it reads the sending subdomain by its deployed ID. The command reports success when the expected sender is enabled and message previews are off. If DNS is still pending, repeat the readback after validation.
 5. Repeat the Alchemy plan and apply using the same inputs and run the readback again. Record both sets of IDs, the sender state and any changes. Once the bindings match, run `bun run beep app auth trial --prepare`. A repeat leaves existing credentials and removed memberships as they are.
 
 | Stack output | Operator environment variable |
@@ -23,6 +23,7 @@ Benjamin operates the integration stage in the preview account. Use the exact co
 | `authParentBranchId` | `AUTH_INTEGRATION_PARENT_ID` |
 | `authRosterId` | `AUTH_INTEGRATION_ROSTER_ID` |
 | `authHyperdriveId` | `AUTH_INTEGRATION_HYPERDRIVE_ID` |
+| `authSenderId` | `AUTH_INTEGRATION_SENDER_ID` |
 
 The CLI reads `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `NEON_API_KEY` from the same private environment. The domain is `auth-integration.<zone>`. The controlled recipient signs in as Dana. The second administrator signs in as `reviewer@inventory-trial.invalid` using the private reviewer password. Keep each account in its own browser profile.
 

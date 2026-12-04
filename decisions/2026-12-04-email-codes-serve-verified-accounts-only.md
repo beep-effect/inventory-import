@@ -33,3 +33,5 @@ own.
 ## Adoption
 
 Benjamin chose “Adopt after CI” for this email sign-in change. Adoption requires a hosted result on the combined PR for the regression that withholds a code from an unverified account, refuses its correct code and preserves its password and existing session. The PostgreSQL trial and hosted deployment retain their [separate acceptance criteria](../goals/auth-provider-foundations/SPEC.md).
+
+The condition was met on combined PR head `346b431aa`. All eight email-code tests passed, including the unverified-account case. Benjamin’s adoption applies to verified-only email sign-in. [Hosted regression](https://github.com/beep-effect/inventory-import/actions/runs/47292956512/job/144906610374)
