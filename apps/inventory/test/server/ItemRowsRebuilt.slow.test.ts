@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -259,7 +260,7 @@ const hosted = Effect.fn("test.hosted")(function* (input: {
   readonly platform: ReturnType<typeof InMemory.make>
   readonly raise: number
   readonly record: boolean
-}): Effect.fn.Return<void, never, D1 | SqlClient.SqlClient> {
+}): Effect.fn.Return<void, never, D1 | D1Client.D1Client | SqlClient.SqlClient> {
   yield* Effect.scoped(
     Effect.gen(function* () {
       const model = yield* Layer.build(catalogOn(input))
@@ -274,7 +275,11 @@ type Errors = SqlError.SqlError | S.SchemaError
 layer(TestDatabase)("ItemRows rebuilt by a new version, on D1", (it) => {
   it.effect(
     "the store emptied and the version raised, the run over the history leaves what a fresh build at that version leaves",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Errors, D1 | SqlClient.SqlClient | Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Errors,
+      D1 | D1Client.D1Client | SqlClient.SqlClient | Scope.Scope
+    > {
       // Built at the version the Worker hosts, the history recorded and written.
       const platform = InMemory.make({ manual: true })
       yield* hosted({ platform, raise: 0, record: true })

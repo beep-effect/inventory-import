@@ -12,17 +12,20 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm"
+
+import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { outcomesPageOf, rowOutcomeOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
@@ -38,8 +41,12 @@ import {
 } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { importBatchRow } from "./ImportBatchRow.table.ts"
 import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
+import { importChangeRow } from "./ImportChangeRow.table.ts"
+import { importOutcomeRow } from "./ImportOutcomeRow.table.ts"
 import { $I } from "./internal/identity.ts"
+import { drizzleReads } from "./internal/reads.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
@@ -85,33 +92,51 @@ class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
  * @category layers
  * @since 0.0.0
  */
-export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClient.SqlClient> = Layer.effect(
+export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client.D1Client> = Layer.effect(
   ImportResultStore,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient
+    const query = yield* drizzleReads
 
     // The newest confirm stored under the organization: by when it was recorded, then by its id, as the twin orders.
     const findNewest = SqlSchema.findOneOption({
       Request: Asked,
       Result: NewestRow,
-      execute: ({
-        organizationId,
-        importId
-      }) => sql`SELECT id, confirmedByName AS importedBy, confirmedAt AS importedAt, created
-        FROM importBatchRow
-        WHERE organizationId = ${organizationId} AND importId = ${importId}
-        ORDER BY confirmedAt DESC, id DESC LIMIT 1`
+      execute: ({ organizationId, importId }) =>
+        query((db) =>
+          db
+            .select({
+              id: importBatchRow.id,
+              importedBy: importBatchRow.confirmedByName,
+              importedAt: importBatchRow.confirmedAt,
+              created: importBatchRow.created
+            })
+            .from(importBatchRow)
+            .where(and(eq(importBatchRow.organizationId, organizationId), eq(importBatchRow.importId, importId)))
+            .orderBy(desc(importBatchRow.confirmedAt), desc(importBatchRow.id))
+            .limit(1)
+        )
     })
     const findRows = SqlSchema.findAll({
       Request: Asked,
       Result: S.Unknown,
-      execute: ({
-        organizationId,
-        importId
-      }) => sql`SELECT importId, rowNumber, part, sku, name, outcome, reason, reasonFormat,
-          decidedBy
-        FROM importOutcomeRow WHERE organizationId = ${organizationId} AND importId = ${importId}
-        ORDER BY rowNumber, part`
+      execute: ({ organizationId, importId }) =>
+        query((db) =>
+          db
+            .select({
+              importId: importOutcomeRow.importId,
+              rowNumber: importOutcomeRow.rowNumber,
+              part: importOutcomeRow.part,
+              sku: importOutcomeRow.sku,
+              name: importOutcomeRow.name,
+              outcome: importOutcomeRow.outcome,
+              reason: importOutcomeRow.reason,
+              reasonFormat: importOutcomeRow.reasonFormat,
+              decidedBy: importOutcomeRow.decidedBy
+            })
+            .from(importOutcomeRow)
+            .where(and(eq(importOutcomeRow.organizationId, organizationId), eq(importOutcomeRow.importId, importId)))
+            .orderBy(importOutcomeRow.rowNumber, importOutcomeRow.part)
+        )
     })
     const decodeOutcomes = decodeStoredRows({ row: StoredOutcome, step: "ImportResultStore.rowsOf" })
     // A value a rule wrote counts where its row was created or replaced: each row once, each value once, and only
@@ -120,18 +145,38 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     const findFixed = SqlSchema.findOne({
       Request: InForce,
       Result: FixedCounts,
-      execute: ({ organizationId, importId, batch }) => sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows,
-          COUNT(*) AS cells
-        FROM importChangeRow c JOIN importOutcomeRow o
-          ON o.organizationId = c.organizationId AND o.importId = c.importId AND o.rowNumber = c.rowNumber
-            AND o.part = c.part
-        WHERE c.organizationId = ${organizationId} AND c.importId = ${importId} AND c.batch = ${batch}
-          AND c.how = 'AppliedByRule' AND o.outcome IN ('Created', 'Updated')`
+      execute: ({ organizationId, importId, batch }) =>
+        query((db) =>
+          db
+            .select({
+              rows: sql<number>`count(distinct ${importChangeRow.rowNumber} || '.' || ${importChangeRow.part})`,
+              cells: count()
+            })
+            .from(importChangeRow)
+            .innerJoin(
+              importOutcomeRow,
+              and(
+                eq(importOutcomeRow.organizationId, importChangeRow.organizationId),
+                eq(importOutcomeRow.importId, importChangeRow.importId),
+                eq(importOutcomeRow.rowNumber, importChangeRow.rowNumber),
+                eq(importOutcomeRow.part, importChangeRow.part)
+              )
+            )
+            .where(
+              and(
+                eq(importChangeRow.organizationId, organizationId),
+                eq(importChangeRow.importId, importId),
+                eq(importChangeRow.batch, batch),
+                eq(importChangeRow.how, "AppliedByRule"),
+                inArray(importOutcomeRow.outcome, ["Created", "Updated"])
+              )
+            )
+        )
     })
 
     const rowsOf = Effect.fn("ImportResultStore.rowsOf")(function* (
       asked: Asked
-    ): Effect.fn.Return<ReadonlyArray<RowOutcome>, S.SchemaError | SqlError.SqlError | StorageUnavailable> {
+    ): Effect.fn.Return<ReadonlyArray<RowOutcome>, S.SchemaError | D1Error | StorageUnavailable> {
       const rows = yield* decodeOutcomes(findRows(asked))
       return A.map(rows, (row) => rowOutcomeOf(BatchOutcome.make({ ...row })))
     })
@@ -139,10 +184,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     const latest: ImportResultStoreShape["latest"] = Effect.fn("ImportResultStore.latest")(
       function* (
         asked
-      ): Effect.fn.Return<
-        StoredResult,
-        S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError | StorageUnavailable
-      > {
+      ): Effect.fn.Return<StoredResult, S.SchemaError | D1Error | Cause.NoSuchElementError | StorageUnavailable> {
         const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
         const newest = yield* findNewest(at)
         if (O.isNone(newest)) return NotConfirmedResult.make({})
@@ -158,7 +200,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
       function* (
         asked
-      ): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | SqlError.SqlError | StorageUnavailable> {
+      ): Effect.fn.Return<ReturnType<typeof outcomesPageOf>, S.SchemaError | D1Error | StorageUnavailable> {
         const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
         // Until the newest confirm's items are written there are no rows of it to page.
         const newest = yield* findNewest(at)
@@ -171,4 +213,4 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, SqlClien
 
     return ImportResultStore.of({ latest, outcomes })
   })
-)
+).pipe(Layer.provide(Drizzle.layer))

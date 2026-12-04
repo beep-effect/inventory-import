@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import type * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -157,7 +158,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
-      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | D1Client.D1Client | Scope.Scope
     > {
       const sql = yield* SqlClient.SqlClient
       const client = yield* HttpApiTest.groups(Api, ["imports"])
