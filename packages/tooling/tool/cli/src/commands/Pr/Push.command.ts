@@ -93,7 +93,7 @@ export const pushFeatureBranch = Effect.fn("Push.featureBranch")(function* (
 /**
  * `beep push` publishes the current feature branch to origin.
  *
- * @category commands
+ * @category programs
  */
 export const pushCommand = Command.make(
   "push",

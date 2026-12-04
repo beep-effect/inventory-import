@@ -161,20 +161,12 @@ const wholesale = ["--mirror", "--all", "--branches", "--tags", "--follow-tags",
 
 const deletes = (word: string): boolean => word === "--delete" || holds(word, "d")
 
-/** What a destination is, said for the refusal, when it is one CLAUDE.md keeps for Benjamin. */
-const kept = (name: string): O.Option<string> => O.map(keptRef(name), keptRefWords)
-
 /**
- * The checked-out branch when the push guard reserves it, including an exact tag match reported by Git.
+ * The push destination when it is reserved, with a name to print in the refusal.
  *
- * @category rules
+ * @category formatting
  */
-export const guardedPushTarget: {
-  (tagExists: boolean): (name: string) => O.Option<string>
-  (name: string, tagExists: boolean): O.Option<string>
-} = dual(2, (name: string, tagExists: boolean): O.Option<string> =>
-  O.orElse(kept(name), () => (tagExists ? kept(`refs/tags/${name}`) : O.none()))
-)
+export const keptPushTarget = (name: string): O.Option<string> => O.map(keptRef(name), keptRefWords)
 
 const isHead = (name: string) => name === "HEAD" || name === "@"
 
@@ -229,7 +221,7 @@ export const pushRefusal: {
   const target = A.findFirst(named, (name) =>
     O.flatMap(
       O.orElse(name, () => branch),
-      kept
+      keptPushTarget
     ).pipe(O.map((what) => (O.isNone(name) ? `the checked-out branch, ${what}` : what)))
   )
   const said = O.firstSomeOf([

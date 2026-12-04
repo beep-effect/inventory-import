@@ -9,9 +9,9 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A credential-free SSH or HTTPS URL for this repository on GitHub.
+ * A GitHub push URL for beep-effect/inventory-import
  *
- * @category schemas
+ * @category models
  */
 export const PushUrl = S.String.check(
   S.isPattern(
@@ -22,10 +22,13 @@ export const PushUrl = S.String.check(
   )
 ).pipe($I.annotate("PushUrl", { description: "A GitHub push URL for beep-effect/inventory-import" }))
 
-/** The decoded push URL. */
 export type PushUrl = typeof PushUrl.Type
 
-/** The spelling taken from Git's push URL list. */
 export declare namespace PushUrl {
+  /**
+   * The URL spelling taken from Git's push URL list.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
