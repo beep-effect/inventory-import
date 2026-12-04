@@ -25,6 +25,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -47,9 +48,10 @@ import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
+import { checkGreenSteps } from "../src/commands/Ci/PrePush.task.ts"
 import { runPrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { procFiles, writeProc } from "./support/proc.ts"
+import { procFiles, tableInMemory, writeProc } from "./support/proc.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The recording process in the fixture `/proc`, and its start time there. */
@@ -83,6 +85,8 @@ interface Recorded {
 const recorderIn = Effect.fnUntraced(function* (input: {
   readonly folder?: string
   readonly limit?: ByteSize.ByteSize
+  /** A real meter sampling every 10 ms over a table in memory, each listing of the table counted here. */
+  readonly listings?: Ref.Ref<number>
 }): Effect.fn.Return<Recorded, PlatformError, FileSystem.FileSystem | Path.Path | Repo | HostBudget | Scope.Scope> {
   const repo = yield* Repo
   const folder = input.folder ?? repo.join(repo.root, ".records")
@@ -91,10 +95,17 @@ const recorderIn = Effect.fnUntraced(function* (input: {
     root: procRoot,
     files: procFiles({ processes: [{ pid: self, name: "bun", ppid: 1, start: selfStart }] })
   })
+  const recorder = CheckRecorder.layerAt({
+    folder,
+    host: "test",
+    ...(input.limit === undefined ? {} : { limit: input.limit })
+  })
   const built = yield* Layer.build(
-    CheckRecorder.layerAt({ folder, host: "test", ...(input.limit === undefined ? {} : { limit: input.limit }) }).pipe(
-      Layer.provide(Layer.mergeAll(ProcessMeter.layerNone, ProcessTable.layerAt({ procRoot, self })))
-    )
+    input.listings === undefined
+      ? recorder.pipe(Layer.provide(Layer.mergeAll(ProcessMeter.layerNone, ProcessTable.layerAt({ procRoot, self }))))
+      : recorder.pipe(
+          Layer.provide(Layer.provideMerge(ProcessMeter.layerEvery(Duration.millis(10)), tableInMemory(input.listings)))
+        )
   )
   return { recorder: Context.get(built, CheckRecorder), folder, file: repo.join(folder, "test.ndjson") }
 })
@@ -305,6 +316,29 @@ describe("the check recorder", () => {
     )
   )
 
+  it.effect("still appends the Ended line when moving the full file aside fails", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const { recorder, folder, file } = yield* recorderIn({ limit: ByteSize.bytes(1) })
+        // Four old "archives" that cannot be removed (folders that are not empty), so the rotation after the move
+        // fails, as it does when another run ending at once moved or removed the same file first.
+        yield* Effect.forEach(
+          ["test.0-a.ndjson", "test.0-b.ndjson", "test.0-c.ndjson", "test.0-d.ndjson"],
+          (name) => fs.makeDirectory(`${folder}/${name}/kept`, { recursive: true }),
+          { concurrency: 1, discard: true }
+        )
+        yield* fs.writeFileString(file, "full\n")
+        yield* recorder.recorded(Effect.void, typesRun)
+        // The move itself went through: the Started line is in the new archive, the Ended line in the file.
+        const read = yield* recorder.lines
+        expect(A.map(read.lines, CheckRecordLine.guards.Started)).toEqual([true, false])
+        expect(read.unread).toBe(1)
+      }).pipe(withEnvironment({}))
+    )
+  )
+
   it.effect("records a step of a push as a run of its own inside the push, its note its own", () =>
     inTree(
       {},
@@ -401,6 +435,108 @@ describe("the check recorder", () => {
         const id = O.getOrThrow(said.id)
         expect(said.answer.code).toBe(0)
         expect(said.answer.stdout).toBe(`${id} ${repo.root}/.scratch/preflight-home`)
+      })
+    )
+  )
+
+  it.effect("turns recording off for a hook step's child when the push itself is not recorded", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = yield* Config.String("PATH")
+        // No recording is open: the push was turned off, ran without a recorder, or could not write its start.
+        const answer = yield* runPrePushStep({
+          cwd: repo.root,
+          step: {
+            name: "Shows its environment",
+            args: [
+              "-e",
+              "console.log(`${process.env.BEEP_CHECK_RECORD} ${process.env.BEEP_CHECK_RECORDED_BY ?? 'none'}`)"
+            ]
+          },
+          capture: true
+        }).pipe(withEnvironment({ PATH: path }))
+        expect(answer.code).toBe(0)
+        expect(answer.stdout).toBe("0 none")
+      })
+    )
+  )
+
+  it.effect("starts no sampler on GitHub's runner", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const listings = yield* Ref.make(0)
+        const { recorder } = yield* recorderIn({ listings })
+        yield* recorder
+          .recorded(TestClock.adjust(Duration.millis(100)), typesRun)
+          .pipe(withEnvironment({ GITHUB_ACTIONS: "true" }))
+        const onRunner = yield* Ref.get(listings)
+        expect(onRunner).toBe(0)
+        // The same run off the runner samples: the meter is real, so the zero above is the recorder's doing.
+        yield* recorder.recorded(TestClock.adjust(Duration.millis(100)), typesRun).pipe(withEnvironment({}))
+        const offRunner = yield* Ref.get(listings)
+        expect(offRunner).toBeGreaterThan(0)
+      })
+    )
+  )
+
+  it.effect("records a push's steps with the turbo counts each wrote, and a failing step as failed with its code", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const { recorder, file } = yield* recorderIn({})
+        const path = yield* Config.String("PATH")
+        // A step's turbo run summary, as turbo writes it under the checkout's .turbo/runs.
+        const summary = (written: { readonly name: string; readonly attempted: number; readonly cached: number }) =>
+          `require("fs").mkdirSync(".turbo/runs",{recursive:true});require("fs").writeFileSync(".turbo/runs/${written.name}.json",` +
+          `JSON.stringify({execution:{attempted:${written.attempted},cached:${written.cached},failed:0}}));`
+        const push = RunStart.make({
+          subject: RunSubject.cases.Push.make({ via: "Preflight", destination: "feat/x", head: "abc", base: "def" }),
+          args: [],
+          where: O.some({ worktree: repo.root, commit: O.some("abc") })
+        })
+        const refused = yield* recorder
+          .recorded(
+            checkGreenSteps({
+              cwd: repo.root,
+              root: repo.root,
+              head: "abc",
+              steps: [
+                {
+                  name: "Writes two summaries",
+                  args: [
+                    "-e",
+                    `${summary({ name: "a", attempted: 3, cached: 1 })}${summary({ name: "b", attempted: 2, cached: 2 })}`
+                  ]
+                },
+                { name: "Fails", args: ["-e", "process.exit(3)"] }
+              ]
+            }),
+            push
+          )
+          .pipe(
+            Effect.flip,
+            // Each step finds the recorder as a service, as it does in the CLI's tree.
+            Effect.provideService(CheckRecorder, recorder),
+            withEnvironment({ PATH: path })
+          )
+        expect(refused.message).toBe("Fails exited 3")
+        const lines = yield* linesOf(file)
+        const ended = A.filter(lines, CheckRecordLine.guards.Ended)
+        const subjects = A.map(A.filter(lines, CheckRecordLine.guards.Started), (line) =>
+          RunSubject.guards.PushStep(line.subject)
+        )
+        // The push first, then each of its two steps.
+        expect(subjects).toEqual([false, true, true])
+        const counts = TurboCounts.make({ attempted: 5, cached: 3, failed: 0 })
+        expect(A.map(ended, (line) => [line.outcome, A.map(line.turbo, (kept) => kept.counts)])).toEqual([
+          [RunOutcome.cases.Passed.make({}), [O.some(counts)]],
+          [RunOutcome.cases.Failed.make({ code: 3 }), [O.none()]],
+          [RunOutcome.cases.Stopped.make({ message: "Fails exited 3" }), [O.some(counts), O.none()]]
+        ])
       })
     )
   )

@@ -20,6 +20,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -856,13 +857,20 @@ export const MemoryUsage = S.TaggedUnion({
       S.annotateKey({ description: "Most of VmRSS summed: an upper bound, a shared file page counts once per process" })
     ),
     largestProcess: Bytes.pipe(
-      S.annotateKey({ description: "The largest VmHWM of one process: what getrusage's children maxrss would say" })
+      S.annotateKey({
+        description:
+          "The largest VmHWM of one process seen at a sample, the recording process included (its peak since it began)"
+      })
     ),
     processesMost: Count0.pipe(S.annotateKey({ description: "The most processes of the tree at one sample" })),
     threadsMost: Count0.pipe(S.annotateKey({ description: "The most threads of the tree at one sample" })),
     samples: Count.pipe(S.annotateKey({ description: "How many samples were taken" })),
     every: S.DurationFromMillis.pipe(S.annotateKey({ description: "The time between two samples" })),
-    leftRunning: Count0.pipe(S.annotateKey({ description: "Descendants still alive when the run ended" })),
+    leftRunning: Count0.pipe(
+      S.annotateKey({
+        description: "Descendants still alive when the run ended, any reparented out of the tree included"
+      })
+    ),
     heaviest: S.Array(ProgramPeak).pipe(S.annotateKey({ description: "At most eight programs, largest first" }))
   },
   NotMeasured: { reason: S.String.pipe(S.annotateKey({ description: "Why it was not measured, as a sentence" })) }
@@ -1380,9 +1388,12 @@ export const historyRuns = (input: {
   readonly lines: ReadonlyArray<CheckRecordLine>
   readonly alive: (process: RecordingProcess) => boolean
 }): ReadonlyArray<HistoryRun> => {
-  const ended = A.filter(input.lines, CheckRecordLine.guards.Ended)
+  // The Ended lines by id, the first of an id kept, so each Started line finds its end at once.
+  const ended = HashMap.fromIterable(
+    A.reverse(A.map(A.filter(input.lines, CheckRecordLine.guards.Ended), (line) => [line.id, line] as const))
+  )
   return A.map(A.filter(input.lines, CheckRecordLine.guards.Started), (started): HistoryRun => {
-    const end = A.findFirst(ended, (line) => line.id === started.id)
+    const end = HashMap.get(ended, started.id)
     if (O.isSome(end)) return HistoryRun.cases.Finished.make({ started, ended: end.value })
     return input.alive(RecordingProcess.make({ pid: started.pid, startTicks: started.startTicks }))
       ? HistoryRun.cases.Going.make({ started })
@@ -1608,7 +1619,8 @@ export const besideEverySamples = 5
 export const heaviestKept = 8
 
 /**
- * Clock ticks a second, USER_HZ: 100 on every mainstream Linux (`getconf CLK_TCK`).
+ * Clock ticks a second, USER_HZ: 100 on every mainstream Linux (`getconf CLK_TCK`); a host with another USER_HZ is
+ * not supported, and its CPU numbers would be off by the ratio.
  *
  * @category constants
  */

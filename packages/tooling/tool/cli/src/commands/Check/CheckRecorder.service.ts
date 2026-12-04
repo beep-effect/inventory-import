@@ -12,9 +12,10 @@
  *
  * Each line is appended whole, in one write to a file opened for appending, so two runs that end at once never
  * interleave their lines. The file is under the cache home: `XDG_CACHE_HOME` when it is set, `$HOME/.cache` when
- * not, so a hook step's child, whose `HOME` is a folder of its clone but whose `XDG_CACHE_HOME` is the host's, still
- * reaches the host's file. Past `recordLimit` the file is moved to an archive beside it before the next `Ended` line,
- * and only the newest `archivesKept` archives stay.
+ * not. A hook step's child, whose `HOME` is a folder of its clone, records nothing of its own: the hook tells it the
+ * recording that measures it, or that recording is off. Past `recordLimit` the file is moved to an archive beside it
+ * before the next `Ended` line, and only the newest `archivesKept` archives stay; a move that fails (another run
+ * moved it first) never keeps the `Ended` line out.
  *
  * @packageDocumentation
  */
@@ -342,7 +343,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     })
   })
 
-  /** Ends a recorded run: closes its window, appends `Ended` (moving a full file aside first) and prints its line. */
+  /** Ends a recorded run: closes its window, moves a full file aside if it can, appends `Ended` and says it. */
   const endRun = Effect.fnUntraced(function* <A, E>(run: {
     readonly folder: string
     readonly started: CheckRecordLine.Started
@@ -362,7 +363,11 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       besideMost: reading.besideMost,
       turbo: yield* Ref.get(run.notes)
     })
-    yield* rotate(run.folder)
+    // Rotation is best effort and apart from the append: when another run ending at once moved the file first, or
+    // the folder refuses the move, the Ended line still goes in.
+    yield* rotate(run.folder).pipe(
+      Effect.ignore({ log: "Debug", message: "The full records file was not moved aside; the next run tries again" })
+    )
     yield* append({ folder: run.folder, line: ended })
     yield* Console.log(runSentence({ started: run.started, ended }))
   })

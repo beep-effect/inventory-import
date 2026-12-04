@@ -19,6 +19,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -26,12 +27,9 @@ import type { MeterReading } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CpuUsage, MemoryUsage } from "../src/commands/Check/CheckRecord.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
-import type { ProcMemory, ProcStat } from "../src/commands/Check/ProcessTable.schema.ts"
-import { procMemoryOf, procStatOf } from "../src/commands/Check/ProcessTable.schema.ts"
-import type { ProcessTableShape } from "../src/commands/Check/ProcessTable.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import type { FixtureProcess } from "./support/proc.ts"
-import { meminfoText, procFiles, statLine, statusText, writeProc } from "./support/proc.ts"
+import { meminfoText, procFiles, tableInMemory, writeProc } from "./support/proc.ts"
 import { testHost } from "./support/tree.ts"
 
 /** This process in the fixture. */
@@ -190,7 +188,33 @@ layer(NodeServices.layer)("the meter", (it) => {
   )
 
   it.effect(
-    "shares one sampler between windows open at once, each keeping its own maxima",
+    "keeps a descendant reparented out of the tree, and its children, until it ends",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const { meter, root } = yield* meterOver({ every: never, present: true })
+      const own: FixtureProcess = { pid: self, name: "bun", ppid: 1, memory: { anon: 10, resident: 10, peak: 10 } }
+      const left = (ppid: number): FixtureProcess => ({
+        pid: 104,
+        name: "esbuild",
+        ppid,
+        memory: { anon: 500, resident: 500, peak: 500 }
+      })
+      yield* writeProc({ root, files: procFiles({ processes: [own, left(self)] }) })
+      const window = yield* meter.open
+      // Its parent exited without waiting for it: the subreaper (here pid 1) is its parent now, and it started a child.
+      const child: FixtureProcess = { pid: 105, name: "sh", ppid: 104, memory: { anon: 40, resident: 40, peak: 40 } }
+      yield* writeProc({ root, files: procFiles({ processes: [own, left(1), child] }) })
+      const reading = yield* window.end
+      const memory = O.getOrThrow(measured(reading))
+      expect([memory.peakAnon, memory.processesMost, memory.leftRunning]).toEqual([kib(550), 3, 2])
+    })
+  )
+
+  it.effect(
+    "keeps each window's own maxima when windows are open at once",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       PlatformError,
@@ -236,42 +260,47 @@ layer(NodeServices.layer)("the meter", (it) => {
   )
 })
 
-/** A process table held in memory: this process alone, so a sample does no I/O and the test clock alone drives it. */
-const tableInMemory = Layer.sync(ProcessTable, () => {
-  const pid = 100
-  const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
-  const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
-  const stats: ProcessTableShape["stats"] = Effect.succeed([own])
-  const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
-    _pid: number
-  ): Effect.fn.Return<O.Option<ProcStat>> {
-    return yield* Effect.succeedSome(own)
-  })
-  const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
-    _pid: number
-  ): Effect.fn.Return<O.Option<ProcMemory>> {
-    return yield* Effect.succeedSome(held)
-  })
-  const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
-    _pid: number
-  ): Effect.fn.Return<O.Option<string>> {
-    return yield* Effect.succeedNone
-  })
-  const host: ProcessTableShape["host"] = Effect.succeedNone
-  const self: ProcessTableShape["self"] = Effect.succeed(own)
-  return ProcessTable.of({ stats, stat, memory, commandLine, host, self })
+/** A meter sampling every 10 ms over a table in memory, and the count of the table's listings it made. */
+const meterInMemory = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly meter: ProcessMeter["Service"]; readonly listings: Ref.Ref<number> },
+  never,
+  Scope.Scope
+> {
+  const listings = yield* Ref.make(0)
+  const built = yield* Layer.build(
+    ProcessMeter.layerEvery(Duration.millis(10)).pipe(
+      Layer.provide(Layer.mergeAll(tableInMemory(listings), HostBudget.layerOf(testHost)))
+    )
+  )
+  return { meter: Context.get(built, ProcessMeter), listings }
 })
 
 describe("the meter's sampler", () => {
   it.effect(
+    "runs one sampler however many windows are open, and stops it when the last one ends",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const { meter, listings } = yield* meterInMemory()
+      const outer = yield* meter.open
+      const inner = yield* meter.open
+      const opened = yield* Ref.get(listings)
+      yield* TestClock.adjust(Duration.millis(100))
+      // Ten intervals of 10 ms: one sampler lists the table about ten times, two would list it about twenty.
+      const sampled = (yield* Ref.get(listings)) - opened
+      expect(sampled).toBeGreaterThanOrEqual(8)
+      expect(sampled).toBeLessThanOrEqual(12)
+      yield* inner.end
+      yield* outer.end
+      const ended = yield* Ref.get(listings)
+      yield* TestClock.adjust(Duration.millis(100))
+      const later = yield* Ref.get(listings)
+      expect(later).toBe(ended)
+    })
+  )
+
+  it.effect(
     "samples on its own every interval while a window is open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const built = yield* Layer.build(
-        ProcessMeter.layerEvery(Duration.millis(10)).pipe(
-          Layer.provide(Layer.mergeAll(tableInMemory, HostBudget.layerOf(testHost)))
-        )
-      )
-      const meter = Context.get(built, ProcessMeter)
+      const { meter } = yield* meterInMemory()
       const window = yield* meter.open
       yield* TestClock.adjust(Duration.millis(100))
       const reading = yield* window.end

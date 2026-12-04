@@ -208,6 +208,11 @@ export const baselineRefusal = (input: {
     return O.none()
   }
   if (O.isSome(request.ref)) return O.some(`--ref is for push-code and push-document; ${request.case} takes none.`)
+  // The warm-up round's label is the label and `-warmup`, which must still be a label of at most 64.
+  if (request.case === "warm" && request.label.length > 57)
+    return O.some(
+      `--label ${request.label} is too long for warm, whose warm-up adds -warmup; give at most 57 characters.`
+    )
   if (request.atOnce > 1 && given !== request.atOnce)
     return O.some(
       `--at-once ${request.atOnce} for ${request.case} needs as many worktrees, one a copy; --worktrees gave ${given}.`

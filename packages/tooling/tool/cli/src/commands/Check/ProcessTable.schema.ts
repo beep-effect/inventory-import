@@ -282,10 +282,14 @@ export const treeOf = (input: {
 /** The programs that run a script named by their first argument, whose name alone says nothing. */
 const runners = ["bun", "node"]
 
+/** Bun's words that only say how to run what follows (`bun run check`, `bun x vitest`), so the name is the next. */
+const runnerWords = ["run", "x", "exec"]
+
 /**
  * What a program is called in a record: its name, and for `bun` and `node` the base name of the script it runs, the
- * first argument that is not a flag (`bun vitest`, `node tsserver.js`). `cmdline` is `/proc/<pid>/cmdline`, its
- * arguments ended by NUL; none, or one with no script, gives the name alone.
+ * first argument that is not a flag nor one of bun's `run`, `x` and `exec` (`bun vitest` for `bun x vitest run`,
+ * `bun check` for `bun run check`, `node tsserver.js`). `cmdline` is `/proc/<pid>/cmdline`, its arguments ended by
+ * NUL; none, or one with no script, gives the name alone.
  *
  * @category getters
  */
@@ -293,7 +297,9 @@ export const programOf = (input: { readonly name: string; readonly cmdline: O.Op
   if (!A.contains(runners, input.name)) return input.name
   const script = O.flatMap(input.cmdline, (cmdline) =>
     A.findFirst(A.drop(Str.split("\u0000")(cmdline), 1), (argument) =>
-      Str.isNonEmpty(argument) && !Str.startsWith("-")(argument) ? A.last(Str.split("/")(argument)) : O.none()
+      Str.isNonEmpty(argument) && !Str.startsWith("-")(argument) && !A.contains(runnerWords, argument)
+        ? A.last(Str.split("/")(argument))
+        : O.none()
     )
   )
   return O.match(script, { onNone: () => input.name, onSome: (name) => `${input.name} ${name}` })

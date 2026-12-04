@@ -99,6 +99,8 @@ export const checkHistory = Effect.fn("Check.history")(function* (flags: {
         })
       )
   })
+  if (O.exists(flags.last, (last) => last < 1))
+    return yield* RepoError.make({ path: "--last", message: "--last is a count of runs: 1 or more." })
   const read = yield* recorder.lines
   const live = yield* liveProcesses(read.lines)
   const runs = historyRuns({ lines: read.lines, alive: (process) => HashSet.has(live, processKey(process)) })
@@ -183,7 +185,7 @@ export const checkHistoryCommand = Command.make(
     "List the check runs this host recorded: wall time, CPU, peak memory, widths, runs beside it and how each ended"
   ),
   Command.withDescription(
-    "List the check runs this host recorded, newest first: when each started, what ran, in which worktree and commit, its time on the clock, the CPU seconds of its process tree, the most memory the tree held (private, the number to use, and resident, an upper bound), the tasks turbo ran and replayed, the widths and where each came from, the most other check runs beside it, how many recorded runs overlapped it, the least memory the host had available, and how it ended. " +
+    "List the check runs this host recorded, newest first: when each started, what ran, in which worktree and commit, its time on the clock, the CPU seconds of its process and every descendant it reaped, the most memory the tree held (private, the number to use, and resident, an upper bound), the tasks turbo ran and replayed, the widths and where each came from, the most other check runs beside it, how many recorded runs overlapped it, the least memory the host had available, and how it ended. " +
       "Every `bun run check`, `check:changed`, `check run`, `check laws`, `check packages`, `check types`, `check proofs`, `ci preflight` and pre-push hook (the push and each of its steps) on a workstation writes a record to `~/.cache/beep/check-records/<host>.ndjson` (under `XDG_CACHE_HOME` when it is set); GitHub's runner records nothing, `BEEP_CHECK_RECORD=0` turns it off and `BEEP_CHECK_LABEL` labels the runs. " +
       'A number not measured says "not measured" and why. A run with no end is "going" while its process (its pid with its start time) lives, and "unended" once it is gone. The last line counts the lines that could not be read.'
   ),

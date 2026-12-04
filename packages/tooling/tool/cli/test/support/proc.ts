@@ -8,10 +8,17 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+
+import type { ProcMemory, ProcStat } from "../../src/commands/Check/ProcessTable.schema.ts"
+import { procMemoryOf, procStatOf } from "../../src/commands/Check/ProcessTable.schema.ts"
+import type { ProcessTableShape } from "../../src/commands/Check/ProcessTable.service.ts"
+import { ProcessTable } from "../../src/commands/Check/ProcessTable.service.ts"
 
 /** One fixture process: what its stat, status and command line say. */
 export interface FixtureProcess {
@@ -141,3 +148,36 @@ export const writeProc = Effect.fnUntraced(function* (input: {
     { concurrency: 1, discard: true }
   )
 })
+
+/**
+ * A process table held in memory: this process (pid 100) alone, so a sample does no I/O and the test clock alone drives
+ * it. Each listing of the table adds one to `listings`, so a test counts the samples taken.
+ */
+export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTable> =>
+  Layer.sync(ProcessTable, () => {
+    const pid = 100
+    const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
+    const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
+    const stats: ProcessTableShape["stats"] = Effect.as(
+      Ref.update(listings, (n) => n + 1),
+      A.make(own)
+    )
+    const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<ProcStat>> {
+      return yield* Effect.succeedSome(own)
+    })
+    const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<ProcMemory>> {
+      return yield* Effect.succeedSome(held)
+    })
+    const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<string>> {
+      return yield* Effect.succeedNone
+    })
+    const host: ProcessTableShape["host"] = Effect.succeedNone
+    const self: ProcessTableShape["self"] = Effect.succeed(own)
+    return ProcessTable.of({ stats, stat, memory, commandLine, host, self })
+  })

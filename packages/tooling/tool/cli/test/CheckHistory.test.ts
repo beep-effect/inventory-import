@@ -248,7 +248,7 @@ describe("check history's table", () => {
     ])
   })
 
-  it("shows a run with no end as going while its pid lives with its start time, and as unended when it does not", () => {
+  it("shows a run with no end as going or unended, as the reader of live processes answers for its pid and start", () => {
     const lines = [
       startedLine({ id: "a-1", minute: 0, pid: 41233, startTicks: 900 }),
       startedLine({ id: "b-1", minute: 1, pid: 39911, startTicks: 500 })

@@ -157,16 +157,17 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   steps) append a `Started` and an `Ended` line to `~/.cache/beep/check-records/<host>.ndjson` (`XDG_CACHE_HOME` in
   place of `~/.cache` when it is set; past 8 MiB the file moves to an archive beside it, three kept). A record holds
   what ran, the worktree and commit, start and end, each width and where it came from, the other runs beside it, the
-  CPU seconds of the run's process tree (the kernel's count for every descendant it reaped), the most memory the tree
-  held at once (sampled from `/proc` every 2 s; "not measured" with the reason where there is none, never a zero), the
+  CPU seconds of the run's process and every descendant it reaped (a descendant left running past its parent is not
+  counted), the most memory the tree held at once (sampled from `/proc` every 2 s; "not measured" with the reason where there is none, never a zero), the
   least memory the host had available, turbo's tasks and replays, and how the run ended, and the run prints it in one
   line at its end. `bun run beep check history` lists the records (`--summary` gives medians by kind and label), and
   `bun run beep check baseline` repeats a case of the check-footprint baseline under a label (`--dry` starts nothing).
   Recording never changes a check: a record that cannot be written is one sentence on standard error and the run's
   exit, output and widths are as before. GitHub's runner records nothing, `BEEP_CHECK_RECORD=0` turns it off,
-  `BEEP_CHECK_LABEL` labels runs, and a hook step's own check is not recorded twice (`BEEP_CHECK_RECORDED_BY`); no
-  `BEEP_` name is in any `env`, `globalEnv` or `passThroughEnv` of `turbo.json`, so none changes a cache key
-  (`packages/tooling/tool/cli/test/TurboCache.test.ts`). The CLI's own tests run with `BEEP_CHECK_RECORD=0`.
+  `BEEP_CHECK_LABEL` labels runs, and a hook step's own check never records itself (`BEEP_CHECK_RECORDED_BY`, or
+  `BEEP_CHECK_RECORD=0` when the push is not recorded); no `BEEP_` name is in the global `env` or any task's `env` of
+  a `turbo.json`, so none changes a cache key (`passThroughEnv` may let one through, unhashed;
+  `packages/tooling/tool/cli/test/TurboCache.test.ts`). The CLI's own tests run with `BEEP_CHECK_RECORD=0`.
 - **No test re-asserts what the types or another test already prove.** Check: each test names the rule it protects.
 
 ## Documentation

@@ -6,9 +6,11 @@
  *
  * CPU comes from this process's own counters (`utime + stime + cutime + cstime`): the kernel adds a child's CPU to its
  * parent's when the parent reaps it, so the counters hold the exact total of every descendant reaped by then, which a
- * sampled sum would miss for each short process that lived between two samples. Memory comes from sampling: every
- * `sampleEvery` the tree is found by parent in the process table and each member's memory read. Every `/proc` read is
- * `ProcessTable`'s; this module reads no file.
+ * sampled sum would miss for each short process that lived between two samples. A descendant whose parent exits
+ * without waiting for it is reaped by pid 1 or a subreaper instead, so its CPU is not counted. Memory comes from
+ * sampling: every `sampleEvery` the tree is found by parent in the process table and each member's memory read; a
+ * member reparented out of the tree is kept by its pid and start time, but one that left the tree between two
+ * samples, before it was ever seen, is missed. Every `/proc` read is `ProcessTable`'s; this module reads no file.
  *
  * One sampler serves a process: windows open at once (a run and a part of it) share its samples and keep their own
  * maxima, and it stops when the last window ends.
@@ -29,6 +31,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
@@ -274,6 +277,9 @@ const readingOf = (input: {
   return MeterReading.make({ cpu, memory, host, besideMost: peaks.besideMost })
 }
 
+/** A process's key across samples: its pid with its start time, so a reused pid is another process. */
+const memberKey = (stat: ProcStat): string => `${stat.pid}:${stat.startTicks}`
+
 /** This process's CPU and its reaped children's, in clock ticks. */
 const ticksOf = (stat: ProcStat) => stat.ownTicks + stat.reapedTicks
 
@@ -291,6 +297,10 @@ const meterEvery = Effect.fnUntraced(function* (
   const sampler = yield* Ref.make(O.none<Fiber.Fiber<never>>())
   // A program's name by `<pid>:<startTicks>`, so a command line is read once per process and a reused pid is read anew.
   const programs = yield* Ref.make(MutableHashMap.empty<string, string>())
+  // The tree's members at the last sample, by `<pid>:<startTicks>`. A descendant whose parent exits without waiting
+  // for it is reparented out of the tree (to pid 1 or a subreaper); it is kept by its key, with its own descendants,
+  // for as long as it lives, so its memory still counts and it is still running when the run ends.
+  const treeKeys = yield* Ref.make(HashSet.empty<string>())
 
   /** The program a member of the tree runs: its name, and for bun and node the script, read once per process. */
   const programOfStat = Effect.fnUntraced(function* (input: {
@@ -315,8 +325,22 @@ const meterEvery = Effect.fnUntraced(function* (
   const takeSample = Effect.fnUntraced(function* (root: number): Effect.fn.Return<Result.Result<Sample, string>> {
     const listed = yield* Effect.result(table.stats)
     if (Result.isFailure(listed)) return Result.fail(listed.failure.reason)
-    const tree = treeOf({ stats: listed.success, root })
-    if (!A.isReadonlyArrayNonEmpty(tree)) return Result.fail(`process ${root} is not in the process table`)
+    const found = treeOf({ stats: listed.success, root })
+    if (!A.isReadonlyArrayNonEmpty(found)) return Result.fail(`process ${root} is not in the process table`)
+    const before = yield* Ref.get(treeKeys)
+    const foundPids = HashSet.fromIterable(A.map(found, (stat) => stat.pid))
+    const escaped = A.filter(
+      listed.success,
+      (stat) => !HashSet.has(foundPids, stat.pid) && HashSet.has(before, memberKey(stat))
+    )
+    const tree = A.dedupeWith(
+      A.appendAll(
+        found,
+        A.flatMap(escaped, (stat) => treeOf({ stats: listed.success, root: stat.pid }))
+      ),
+      (left, right) => left.pid === right.pid
+    )
+    yield* Ref.set(treeKeys, HashSet.fromIterable(A.map(tree, memberKey)))
     const known = yield* Ref.get(programs)
     const seen = MutableHashMap.empty<string, string>()
     const read = yield* Effect.forEach(

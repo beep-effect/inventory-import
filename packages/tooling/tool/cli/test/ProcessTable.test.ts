@@ -143,6 +143,13 @@ describe("a program's name", () => {
     expect(programOf({ name: "bun", cmdline: O.some("bun\u0000") })).toBe("bun")
     expect(programOf({ name: "bun", cmdline: O.none() })).toBe("bun")
   })
+
+  it("names what bun runs past its run, x and exec, so turbo's package tasks and tools are told apart", () => {
+    expect(programOf({ name: "bun", cmdline: O.some("bun\u0000run\u0000check\u0000") })).toBe("bun check")
+    expect(programOf({ name: "bun", cmdline: O.some("bun\u0000x\u0000vitest\u0000run\u0000") })).toBe("bun vitest")
+    expect(programOf({ name: "bun", cmdline: O.some("bun\u0000--bun\u0000x\u0000tsgo\u0000") })).toBe("bun tsgo")
+    expect(programOf({ name: "bun", cmdline: O.some("bun\u0000run\u0000--silent\u0000beep\u0000") })).toBe("bun beep")
+  })
 })
 
 /** A process table over a fixture `/proc` of `files` in a folder of the test's own, with `self` taken as this process. */

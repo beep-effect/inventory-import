@@ -370,7 +370,17 @@ ${A.join(
   )
 })
 
-const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
+/**
+ * Runs a prospective merge's steps one after another in its checkout, stopping at the first that exits non-zero.
+ *
+ * **Details**
+ *
+ * Inside a recorded push each step is a recorded run of its own, a part of the push, with the turbo counts of the
+ * summaries it wrote noted to the step and to the push; a failing step is recorded as failed with its exit code.
+ *
+ * @category programs
+ */
+export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
   cwd,
   root,
   head,

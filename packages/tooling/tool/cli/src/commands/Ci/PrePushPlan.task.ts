@@ -17,7 +17,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
-import { recordedByVariable } from "../Check/CheckRecord.schema.ts"
+import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { tierTasks } from "../Check/CheckTier.schema.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
@@ -306,10 +306,12 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem
-  // The recording that measures this step's whole tree, when there is one: its child records nothing of its own.
+  // The hook owns its tree's record, so the step's child never records one of its own: it is told the recording
+  // that measures it, or, when the push is not recorded (turned off, not given a recorder, or its start not
+  // written), that recording is off; the child's stripped environment carries neither on its own.
   const recording = yield* CurrentRecording
   const recordedBy = O.match(recording, {
-    onNone: () => ({}),
+    onNone: () => ({ [recordVariable]: "0" }),
     onSome: ({ id }) => ({ [recordedByVariable]: id })
   })
   const home = `${cwd}/.scratch/preflight-home`

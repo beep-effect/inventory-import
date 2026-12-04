@@ -137,6 +137,29 @@ describe("a width in a record", () => {
     )
   })
 
+  it("decodes an Ended line exactly as this version writes it, kept as text so a later schema must still read it", () => {
+    // Written by this version of the recorder (one heaviest program kept), widths with and without their count, one from
+    // a source this reader does not know. This text is never regenerated: a change that cannot read it breaks history.
+    const line =
+      '{"_tag":"Ended","v":1,"id":"mx8xmf5y-mbs6hz","at":1796385849063,"outcome":{"_tag":"Passed"},' +
+      '"cpu":{"_tag":"Measured","time":1674340},"memory":{"_tag":"Measured","peakAnon":7100649472,' +
+      '"peakResident":7489581056,"largestProcess":5289238528,"processesMost":22,"threadsMost":576,"samples":110,' +
+      '"every":2000,"leftRunning":0,"heaviest":[{"program":"tsrs","processesMost":1,"largestProcess":5289238528,' +
+      '"threadsMost":134}]},"host":{"leastAvailable":87463964672,"mostSwapUsed":17902256128,' +
+      '"mostMemoryPressure10":0},"besideMost":0,"turbo":[{"words":["check","lint"],' +
+      '"turbo":{"text":"4","count":4,"source":"Caller"},' +
+      '"vitest":{"text":"auto","source":"SomethingLater"},"runs":1,"counts":{"attempted":474,"cached":0,"failed":0}}]}'
+    const decoded = O.filter(decodeLine(line), CheckRecordLine.guards.Ended)
+    const note = O.flatMap(decoded, (ended) => A.head(ended.turbo))
+    expect(O.map(decoded, (ended) => ended.id)).toEqual(O.some("mx8xmf5y-mbs6hz"))
+    expect(O.map(note, (kept) => O.map(kept.turbo, (width) => [width.text, width.count, width.source]))).toEqual(
+      O.some(O.some(["4", O.some(4), "Caller"]))
+    )
+    expect(O.map(note, (kept) => O.map(kept.vitest, (width) => [width.text, width.count, width.source]))).toEqual(
+      O.some(O.some(["auto", O.none(), "SomethingLater"]))
+    )
+  })
+
   it("passes over a broken line and a line of a later version, never failing on them", () => {
     expect(decodeLine("{ not json")).toEqual(O.none())
     const written = Result.getOrThrow(S.encodeResult(CheckRecordLine)(endedOf("a-b")))
@@ -146,7 +169,7 @@ describe("a width in a record", () => {
 })
 
 describe("the runs of the records", () => {
-  it("is going only while a process with the run's pid and start time lives, and unended once it is gone", () => {
+  it("asks the reader whether each run's pid with its start time lives: going when it does, unended when not", () => {
     const lines = [
       startedOf({ id: "a-1", pid: 10, startTicks: O.some(500) }),
       startedOf({ id: "b-2", pid: 11, startTicks: O.some(600) }),

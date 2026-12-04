@@ -17,6 +17,7 @@ import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
 import type { BaselineLaunch } from "../src/commands/Check/CheckBaseline.command.ts"
@@ -72,6 +73,18 @@ describe("check baseline's refusals", () => {
       )
     )
     assertNone(baselineRefusal({ request: request({ case: "warm" }), dirty: [], offMain: ["this worktree"] }))
+  })
+
+  it("refuses a warm label too long to take -warmup, and takes one that just fits", () => {
+    const fits = `baseline-${Str.repeat(48)("a")}`
+    const long = `${fits}a`
+    expect(baselineRefusal({ request: request({ case: "warm", label: long }), ...clean })).toEqual(
+      O.some(`--label ${long} is too long for warm, whose warm-up adds -warmup; give at most 57 characters.`)
+    )
+    assertNone(baselineRefusal({ request: request({ case: "warm", label: fits }), ...clean }))
+    expect(baselineRounds({ request: request({ case: "warm", label: fits }), here: "/w" })[0]?.[0]?.label).toBe(
+      `${fits}-warmup`
+    )
   })
 })
 
