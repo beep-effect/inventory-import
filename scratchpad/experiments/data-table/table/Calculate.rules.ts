@@ -102,12 +102,9 @@ const floatKinds = ["Float", "Double"] as const
 const isWholeKind = (tag: PropertyTypeKind): boolean => A.contains<PropertyTypeKind>(wholeKinds, tag)
 const isFloatKind = (tag: PropertyTypeKind): boolean => A.contains<PropertyTypeKind>(floatKinds, tag)
 
-// PROVISIONAL PT9 (asked of Benjamin: how many digits a total of floats or doubles shows): a sum, an average or a
-// median worked out over floats is held at single precision, as the Float it is, at the 7 significant digits a float
-// keeps ("763.4", the cells' own 1.1 to 42.9 added; a median "21.45"), and drawn in the fewest digits that read back as
-// it; over doubles it is held at 15 significant digits, the digits a double always keeps, so binary noise
-// ("2.7142860000000004") is never shown. A float beyond single
-// precision's range is out of range. A different answer changes this one rule.
+// A sum, an average or a median of floats is held at the 7 significant digits a float keeps ("763.4", out of range
+// beyond single precision's range) and of doubles at 15, so binary noise is never shown, as
+// decisions/2026-12-04-a-float-total-shows-the-digits-its-type-keeps.md says.
 const floatTotal = (
   tag: PropertyTypeKind,
   calculation: Calculation,
@@ -157,7 +154,7 @@ const decimalFits = (type: PropertyType, value: BigDecimal.BigDecimal): boolean 
 
 // PROVISIONAL PT6 (grounded, not asked: the port's Sum gives a Numeric, not a value of the column's own type): a sum of
 // bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer), not by the
-// column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as PT9 says).
+// column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as `floatTotal` says).
 const sumOf = (
   type: PropertyType,
   values: A.NonEmptyReadonlyArray<unknown>,
@@ -201,10 +198,9 @@ const halfEven = (numerator: bigint, divisor: bigint): bigint => {
 // decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md says.
 const statedDecimals = (type: PropertyType): O.Option<number> => (type.type === "Decimal" ? type.scale : O.none())
 
-// PROVISIONAL PT3 (asked of Benjamin: how many decimals an average shows), for every column whose type states no
-// decimals: the average of whole numbers, longs and decimals is exact division rounded once, half to even, at two
-// decimals more than the most any value holds (an Integer's average to 2 decimals); of floats and doubles, a double.
-// Nothing rounds it again: it is printed with every digit it holds.
+// An average of a column whose type states no decimals is exact division rounded once, half to even, at two decimals
+// more than the most any value holds (an Integer's to 2; of floats and doubles, a double, printed with every digit it
+// holds), as decisions/2026-12-04-an-average-of-whole-numbers-shows-two-decimals.md says.
 const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
@@ -345,8 +341,8 @@ export const sameInItsUnit =
 
 const sameUnit = O.makeEquivalence(Str.Equivalence)
 
-// PROVISIONAL PT4 (asked of Benjamin: distinct tags or distinct lists): a list column counts its distinct elements, as
-// the facets and the filters read a list ("fragile, kitted" holds two values); a blank is never a distinct value.
+// A list column counts its distinct elements, as the facets and the filters read a list, and a blank is never a
+// distinct value, as decisions/2026-12-04-distinct-of-a-list-counts-its-elements.md says.
 const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number =>
   PropertyType.matchOrElse(
     column.type,
@@ -369,10 +365,10 @@ const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number
  *
  * **Details**
  *
- * Count is the rows; Filled the rows holding a value, of the rows; Distinct the different values (a list's elements,
- * PT4). Sum, Average, Min, Max and the median read only the rows with a value: none reads "Not set"; more than one unit
+ * Count is the rows; Filled the rows holding a value, of the rows; Distinct the different values (a list's elements).
+ * Sum, Average, Min, Max and the median read only the rows with a value: none reads "Not set"; more than one unit
  * reads "Mixed units" (PT1). A sum is exact for its data type and refused beyond its range (PT6); an average is rounded
- * once, to the decimals its column's type states, else as PT3 says; the median is exact.
+ * once, to the decimals its column's type states, else at two decimals more than its values hold; the median is exact.
  *
  * **Gotchas**
  *
