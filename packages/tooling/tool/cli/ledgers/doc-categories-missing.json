@@ -59,7 +59,7 @@
   "packages/tooling/tool/cli/src/commands/Decisions/Decisions.check.ts": 4,
   "packages/tooling/tool/cli/src/commands/Decisions/Decisions.command.ts": 4,
   "packages/tooling/tool/cli/src/commands/Decisions/Decisions.rules.ts": 17,
-  "packages/tooling/tool/cli/src/commands/Decisions/Decisions.schema.ts": 79,
+  "packages/tooling/tool/cli/src/commands/Decisions/Decisions.schema.ts": 78,
   "packages/tooling/tool/cli/src/commands/Decisions/Decisions.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Decisions/Freeze.check.ts": 3,
   "packages/tooling/tool/cli/src/commands/Decisions/Supersession.rules.ts": 2,
