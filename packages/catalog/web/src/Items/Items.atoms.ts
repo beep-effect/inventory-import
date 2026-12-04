@@ -88,8 +88,10 @@ export const itemsPage = shown(
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(
           Effect.gen(function* () {
-            const sort = yield* Effect.forEach(asked.sorting, (entry) => ItemSort.makeEffect(entry))
-            const filters = yield* Effect.forEach(asked.filters, (entry) => ItemFilter.makeEffect(entry))
+            const sort = yield* Effect.forEach(asked.sorting, (entry) => ItemSort.makeEffect(entry), { concurrency: 1 })
+            const filters = yield* Effect.forEach(asked.filters, (entry) => ItemFilter.makeEffect(entry), {
+              concurrency: 1
+            })
             return yield* ItemQueryParams.makeEffect({
               page: asked.page,
               perPage: asked.perPage,

@@ -29,7 +29,6 @@ import { throwInTest } from "@beep/test-throw"
 
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { maxStagedNoteMessageLength } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { ReadMessage, isLast, throttleProgress } from "@inventory/catalog-web/Reading/Reader.rules"
 import type { ReadRequest } from "@inventory/catalog-web/Reading/values/ReadRequest.value"
 import { ReaderCause } from "@inventory/catalog-web/Reading/values/ReaderCause.value"
@@ -204,9 +203,9 @@ describe("the reader worker", () => {
   )
 
   it.effect(
-    "shortens a generated warning and keeps the headings and rows",
+    "keeps the headings and rows when a duplicate-heading warning abbreviates a name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModuleNotLoaded> {
-      const heading = Str.repeat(maxStagedNoteMessageLength + 100)("x")
+      const heading = Str.repeat(4100)("x")
       const file = new File([`SKU,${heading},${heading}\nBRK-040,Steel bracket,One\n`], "items.csv")
       const [headMessage, chunkMessage, done] = yield* readIn({ csv: "Built", file })
       assertTrue(ReadMessage.$is("Head")(headMessage), "expected the staged head")
@@ -217,8 +216,8 @@ describe("the reader worker", () => {
       expect(A.map(head.columns, (column) => column.label)).toEqual(["SKU", heading, `${heading} (column C)`])
       const duplicate = A.findFirst(head.notes, (note) => note.kind === "DuplicateHeader")
       assertTrue(O.isSome(duplicate), "expected the duplicate-heading warning")
-      expect(duplicate.value.message).toHaveLength(maxStagedNoteMessageLength)
-      expect(duplicate.value.message).toMatch(/…$/u)
+      expect(duplicate.value.message).toContain('..." (columns B and C)')
+      expect(duplicate.value.message).not.toContain(heading)
     })
   )
 

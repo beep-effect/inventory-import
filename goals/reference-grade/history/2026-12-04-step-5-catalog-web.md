@@ -22,3 +22,9 @@ values are fixed lists within the catalog's bounds.
 
 The source scan found no remaining `disableChecks` properties in catalog web. The [final PR](https://github.com/beep-effect/inventory-import/pull/1043)
 deletes its ledger. The hosted laws, type-checks and tests supply the acceptance evidence.
+
+The [first hosted catalog web run](https://github.com/beep-effect/inventory-import/actions/runs/47283161536/job/144874689540)
+required explicit sequential validation for the Items sort and filter entries. It also showed that the duplicate-heading
+message in the worker fixture was already abbreviated by the reader. The worker test now checks that the headings
+survive intact despite that abbreviation. The staging test supplies overlong warning text directly and checks the
+limit, the ellipsis and preservation of the warning's row numbers.
