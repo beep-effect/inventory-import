@@ -41,14 +41,21 @@ The next push contains one PR merge, [#1038](https://github.com/beep-effect/inve
 Its timeline records removal for reason `merged`. The merge commit
 `882074e4e52ed40e124bd1319ca92e4b2e430010` matches the commit its
 [merge-group CI](https://github.com/beep-effect/inventory-import/actions/runs/47288161627) passed.
-The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47289676365) was still in
-progress when this provenance was verified.
+The [push CI run](https://github.com/beep-effect/inventory-import/actions/runs/47289676365) passed.
+The remote `reference` ref subsequently matched that commit.
 
 ## Cancelled pushes
 
 The next two push runs, [47289742789](https://github.com/beep-effect/inventory-import/actions/runs/47289742789)
 and [47289905814](https://github.com/beep-effect/inventory-import/actions/runs/47289905814), ended cancelled.
-The spec requires twenty push runs in a row to pass. The cancellations break that sequence even if the
-earlier third push passes. The next candidate is
+The CI workflow groups `main` pushes under one concurrency key. The group keeps one waiting run, so a newer
+push can replace a waiting run while another is still running. The two cancellations break the sequence of
+three green pushes. The next candidate is
 [47289954868](https://github.com/beep-effect/inventory-import/actions/runs/47289954868), on
 `d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`.
+
+[Pull request #1043](https://github.com/beep-effect/inventory-import/pull/1043) gives each main push CI run its own
+concurrency group. Pull request, release and merge-group runs keep their existing groups. Main push runs can finish
+out of order. The ledger command therefore tries recent successful pushes and rejects any candidate that makes it
+compare HEAD with itself, including when a newer green commit's merge base is HEAD. The reference workflow only
+advances the ref, even when an older passing run finishes later.

@@ -52,7 +52,7 @@ A's [merge-group CI run](https://github.com/beep-effect/inventory-import/actions
 independently green head as its second parent. Both fixture files are present in the tree. The catalog-domain
 job failed on the two intended assertions. Each test found the other fixture file and failed with
 `expected true to be false`. The [job log](https://github.com/beep-effect/inventory-import/actions/runs/47287410283/job/144887329959)
-shows both failures. The queue removal reason still needs to be verified.
+shows both failures.
 
 GitHub retired that group branch while A remained in the queue. It rebuilt B at
 `d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`, which
@@ -63,5 +63,8 @@ again failed the two intended assertions in its
 [catalog-domain job](https://github.com/beep-effect/inventory-import/actions/runs/47289678086/job/144894796223).
 
 B subsequently merged at `d2e7466f60e00c962eb5b3dee5d2678fc200ad4c`. Its timeline records removal
-from the queue for reason `merged`. A remained open at the front of the queue, waiting for the rebuilt
-combined run. Cleanup of B's file waits for the refusal receipt for A.
+from the queue for reason `merged`. The rebuilt run's
+[required aggregate check](https://github.com/beep-effect/inventory-import/actions/runs/47289678086/job/144898412417)
+also failed. On 2026-12-04 at 07:38:10 UTC GitHub removed A from the queue with reason `failed_checks`.
+The pull request had no queue entry and was then closed unmerged. [Cleanup pull request #1049](https://github.com/beep-effect/inventory-import/pull/1049)
+deletes only B's test and goes through the normal hosted checks and merge queue.

@@ -176,9 +176,11 @@ const holdsAll = Effect.fn("Ci.holdsAll")(function* (input: {
 /** What git answers of one candidate: whether it holds the ledgers, whether HEAD holds it, and where they meet. */
 const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
   readonly commit: string
+  readonly head: string
   readonly laws: ReadonlyArray<string>
 }): Effect.fn.Return<BaseCandidate, never, Repo> {
   const repo = yield* Repo
+  if (input.commit === input.head) return BaseCandidate.cases.Missing.make({ commit: input.commit })
   const holds = yield* holdsAll(input)
   if (!holds) return BaseCandidate.cases.Missing.make({ commit: input.commit })
   const ancestor = yield* gitSays(["merge-base", "--is-ancestor", input.commit, "HEAD"])
@@ -189,7 +191,10 @@ const askedOf = Effect.fn("Ci.askedOf")(function* (input: {
     ),
     Effect.orElseSucceed(() => O.none<string>())
   )
-  const joined = O.isSome(met) && (yield* holdsAll({ commit: met.value, laws: input.laws })) ? met : O.none<string>()
+  const joined =
+    O.isSome(met) && met.value !== input.head && (yield* holdsAll({ commit: met.value, laws: input.laws }))
+      ? met
+      : O.none<string>()
   return BaseCandidate.cases.Apart.make({ commit: input.commit, joined })
 })
 
@@ -206,25 +211,27 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
 > {
   const runner = yield* Runner
   const github = yield* CiGitHub
+  const repo = yield* Repo
+  const checked = yield* repo.run("git", ["rev-parse", "--verify", "HEAD"])
+  if (checked.code !== 0)
+    return yield* RepoError.make({ path: "git", message: `git could not resolve HEAD: ${Str.trim(checked.stderr)}` })
+  const head = readLine(checked.stdout)
   const branch = yield* given("GITHUB_REF_NAME").pipe(Effect.orElseSucceed(() => O.none<string>()))
   const before = yield* given("BEFORE").pipe(Effect.orElseSucceed(() => O.none<string>()))
-  // With no branch named there is no branch's passing run to ask for.
+  // Main's push runs can finish out of order. Look past newer successes for a usable earlier run.
   const passed = yield* O.match(branch, {
-    onNone: (): Effect.Effect<O.Option<string>, RepoError> => Effect.succeedNone,
-    onSome: github.passingPushHead
+    onNone: (): Effect.Effect<ReadonlyArray<string>, RepoError> => Effect.succeed([]),
+    onSome: (name) => github.passingPushHeads(name, name === "main" ? 20 : 1)
   }).pipe(
     Effect.catch((error) =>
-      Effect.andThen(
-        Effect.andThen(Console.error(error.message), Console.log(ghWarning)),
-        Effect.succeed(O.none<string>())
-      )
+      Effect.andThen(Effect.andThen(Console.error(error.message), Console.log(ghWarning)), Effect.succeed([]))
     )
   )
   const files = yield* treeFiles("HEAD")
   const laws = ledgerNames(files)
   const candidates = yield* Effect.forEach(
     baseCandidates({ branch, passed, before }),
-    (commit) => askedOf({ commit, laws }),
+    (commit) => askedOf({ commit, head, laws }),
     { concurrency: 1 }
   )
   const base = ledgerBase(candidates)
@@ -331,7 +338,7 @@ const stagingFacts = Effect.fn("Ci.stagingFacts")(function* (
 ): Effect.fn.Return<StagingFacts, RepoError, Repo | CiGitHub> {
   const repo = yield* Repo
   const github = yield* CiGitHub
-  const passed = yield* github.passingPushHead("main")
+  const passed = A.head(yield* github.passingPushHeads("main", 1))
   if (O.isNone(passed)) return StagingFacts.make({ checked, behind: false, ahead: false })
   if (passed.value === checked) return StagingFacts.make({ checked, passed, behind: true, ahead: true })
   // Fetched by name, not by hash: a server need not hand out a commit asked for by its hash, and a commit of main

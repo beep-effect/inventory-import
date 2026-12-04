@@ -121,8 +121,8 @@ export declare namespace NewIssue {
  * @category services
  */
 export interface CiGitHubShape {
-  /** The commit of the last push of `ci.yml` on `branch` whose run passed, if any. */
-  readonly passingPushHead: (branch: string) => Effect.Effect<O.Option<string>, RepoError>
+  /** Recent successful push commits for `ci.yml` on `branch`, newest push first. */
+  readonly passingPushHeads: (branch: string, limit: number) => Effect.Effect<ReadonlyArray<string>, RepoError>
   /** Every comment on an issue or a pull request, oldest first, every page. */
   readonly comments: (issue: IssueRef) => Effect.Effect<ReadonlyArray<IssueComment>, RepoError>
   /** Writes a comment's new body. */
@@ -213,9 +213,10 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       })
     })
 
-    const passingPushHead: CiGitHubShape["passingPushHead"] = Effect.fn("CiGitHub.passingPushHead")(function* (
-      branch: string
-    ): Effect.fn.Return<O.Option<string>, RepoError> {
+    const passingPushHeads: CiGitHubShape["passingPushHeads"] = Effect.fn("CiGitHub.passingPushHeads")(function* (
+      branch: string,
+      limit: number
+    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
       const step = `Listing the passing pushes of ${branch}`
       const said = yield* gh({
         step,
@@ -231,7 +232,7 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
           "--status",
           "success",
           "--limit",
-          "1",
+          `${limit}`,
           "--json",
           "headSha"
         ],
@@ -240,7 +241,7 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       const runs = yield* S.decodeEffect(RunOnWire.pipe(S.Array, S.fromJsonString))(said).pipe(
         Effect.mapError(ghUndecoded(step))
       )
-      return O.map(A.head(runs), (run) => run.headSha)
+      return A.map(runs, (run) => run.headSha)
     })
 
     const comments: CiGitHubShape["comments"] = Effect.fn("CiGitHub.comments")(function* (
@@ -319,6 +320,6 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       yield* send({ step, method: "POST", path: `repos/${issue.repository}/issues`, document })
     })
 
-    return CiGitHub.of({ passingPushHead, comments, editComment, addComment, openWithLabel, openIssue })
+    return CiGitHub.of({ passingPushHeads, comments, editComment, addComment, openWithLabel, openIssue })
   })
 )
