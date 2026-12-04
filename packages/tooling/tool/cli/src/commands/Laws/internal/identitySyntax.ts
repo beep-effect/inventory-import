@@ -77,13 +77,33 @@ export const identifierOf = (node: Node): O.Option<string> =>
     : O.none()
 
 /** Local names introduced by a declaration in a named export. */
-export const declaredNames = (declaration: Node): ReadonlyArray<string> =>
+const declaredNames = (declaration: Node): ReadonlyArray<string> =>
   declaration.type === "VariableDeclaration"
     ? A.filterMap(
         list(declaration, "declarations"),
         Filter.fromPredicateOption((declarator) => O.flatMap(field(declarator, "id"), identifierOf))
       )
     : A.fromOption(O.flatMap(field(declaration, "id"), identifierOf))
+
+/** Local names of a named export. The fixer also reserves individually type-only names in a mixed export list. */
+export const localNamedExports = (input: {
+  readonly statement: Node
+  readonly includeTypeSpecifiers: boolean
+}): ReadonlyArray<string> => {
+  const { statement, includeTypeSpecifiers } = input
+  if (statement.type !== "ExportNamedDeclaration" || statement["exportKind"] === "type") return []
+  if (O.isSome(field(statement, "source"))) return []
+  const declared = O.match(field(statement, "declaration"), { onNone: () => [], onSome: declaredNames })
+  const listed = A.filterMap(
+    list(statement, "specifiers"),
+    Filter.fromPredicateOption((specifier) =>
+      !includeTypeSpecifiers && specifier["exportKind"] === "type"
+        ? O.none()
+        : O.flatMap(field(specifier, "local"), identifierOf)
+    )
+  )
+  return A.appendAll(declared, listed)
+}
 
 /** The text a node writes out: a string, or a template with nothing put into it. */
 export const textOf = (node: Node): O.Option<string> => {
