@@ -27,6 +27,7 @@ import { FilterMenuScope } from "./primitives/FilterMenu.atoms.ts"
 import { operatorWord } from "./primitives/QueryWords.data.ts"
 import { relativeWords } from "./primitives/RelativeWords.data.ts"
 import { ConditionKind } from "./table/Condition.ts"
+import { holdsInstants } from "./table/DayOnInstant.rules.ts"
 import { Facet } from "./table/Facet.ts"
 import { FilterMenuRow } from "./table/FilterMenu.ts"
 import type { RowDraft } from "./table/FilterMenu.ts"
@@ -40,10 +41,12 @@ import {
   chooseOrder,
   conditionKindOf,
   daysChosen,
+  instantDaysChosen,
   operandOf,
   orderShown,
   rangeChosen,
   setDays,
+  setInstantDays,
   setWithin,
   setOrderBy,
   setRangeOf,
@@ -256,24 +259,32 @@ const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: Me
   const query = useAtomValue(props.table.query)
   const setQuery = useAtomSet(props.table.query)
   const property = PropertyApiName.make(props.column.property.name)
+  // A column of instants takes its days as the filter menu writes them there: from a day's start to the next's.
+  const instants = holdsInstants(props.column)
   return (
     <DataTableDateFilter
       title={props.column.label}
       multiple
-      value={O.map(daysChosen(query, property), (days) => ({ from: String(days.from), to: O.map(days.to, String) }))}
+      value={
+        instants
+          ? instantDaysChosen(query, property)
+          : O.map(daysChosen(query, property), (days) => ({ from: String(days.from), to: O.map(days.to, String) }))
+      }
       // Days picked replace a quick choice, and Clear clears both.
       onChange={(days) =>
         setQuery(
-          setDays(
-            setWithin(query, property, O.none()),
-            property,
-            O.flatMap(days, (chosen) =>
-              O.map(operand(props.column, chosen.from), (from) => ({
-                from,
-                to: O.flatMap(chosen.to, (last) => operand(props.column, last))
-              }))
-            )
-          )
+          instants
+            ? setInstantDays(setWithin(query, property, O.none()), property, days)
+            : setDays(
+                setWithin(query, property, O.none()),
+                property,
+                O.flatMap(days, (chosen) =>
+                  O.map(operand(props.column, chosen.from), (from) => ({
+                    from,
+                    to: O.flatMap(chosen.to, (last) => operand(props.column, last))
+                  }))
+                )
+              )
         )
       }
       quick={{

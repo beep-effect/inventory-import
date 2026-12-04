@@ -21,6 +21,7 @@ import {
   TwoValueOperator
 } from "./Condition.ts"
 import { FacetChoice } from "./Facet.ts"
+import { instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import {
   DraftProblem,
@@ -47,6 +48,9 @@ import {
   reverseSortKey,
   setDays,
   setFacet,
+  setInstantDays,
+  instantDaysChosen,
+  setWithin,
   tickedChoice,
   setJoin,
   setOrderBy,
@@ -490,6 +494,25 @@ describe("the slider and the calendar", () => {
       toFilter(one("firstReceivedOn", "Is", "2024-01-03"))
     ])
     expect(O.isNone(setDays(range, day, O.none()).where)).toBe(true)
+  })
+
+  // A column of instants: the calendar's days are written as the row path writes them, and read back as days.
+  it("writes days picked on a column of instants as the filter menu does, and reads them back as days", () => {
+    const at = name("createdAt")
+    const oneDay = setInstantDays(TableQuery.empty, at, O.some({ from: "2024-01-03", to: O.none() }))
+    expect(conditionsOf(oneDay)).toEqual([O.getOrThrow(instantFilterOfDays(at, "Is", ["2024-01-03"]))])
+    expect(instantDaysChosen(oneDay, at)).toEqual(O.some({ from: "2024-01-03", to: O.none() }))
+    const range = setInstantDays(oneDay, at, O.some({ from: "2024-01-03", to: O.some("2024-02-01") }))
+    expect(conditionsOf(range)).toEqual([
+      O.getOrThrow(instantFilterOfDays(at, "Between", ["2024-01-03", "2024-02-01"]))
+    ])
+    expect(instantDaysChosen(range, at)).toEqual(O.some({ from: "2024-01-03", to: O.some("2024-02-01") }))
+    expect(conditionsOf(setInstantDays(range, at, O.some({ from: "2024-01-03", to: O.some("2024-01-03") })))).toEqual([
+      O.getOrThrow(instantFilterOfDays(at, "Is", ["2024-01-03"]))
+    ])
+    expect(O.isNone(setInstantDays(range, at, O.none()).where)).toBe(true)
+    // A quick choice replaces the days picked.
+    expect(O.isNone(setWithin(range, at, O.some("Last7Days")).where)).toBe(true)
   })
 })
 

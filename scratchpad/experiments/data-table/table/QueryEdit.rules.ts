@@ -31,6 +31,7 @@ import {
   TwoValueOperator
 } from "./Condition.ts"
 import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
+import { daysOfInstantFilter, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import { FacetChoice } from "./Facet.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
@@ -481,20 +482,26 @@ const ownedBy = (
 
 // Writes a quick control's condition in its place: added at the end when it had none, removed when there is none
 // now, the other conditions and the join kept.
+const writeOwned = (
+  query: TableQuery,
+  owned: O.Option<{ readonly index: number }>,
+  next: O.Option<ObjectFilter>
+): TableQuery =>
+  O.match(owned, {
+    onNone: () => O.match(next, { onNone: () => query, onSome: (filter) => addCondition(query, filter) }),
+    onSome: ({ index }) =>
+      O.match(next, {
+        onNone: () => removeCondition(query, index),
+        onSome: (filter) => replaceCondition(query, index, filter)
+      })
+  })
+
 const setOwned = (
   query: TableQuery,
   property: PropertyApiName,
   operators: ReadonlyArray<ConditionOperator>,
   next: O.Option<Condition>
-): TableQuery =>
-  O.match(ownedBy(query, property, operators), {
-    onNone: () => O.match(next, { onNone: () => query, onSome: (condition) => addCondition(query, toFilter(condition)) }),
-    onSome: ({ index }) =>
-      O.match(next, {
-        onNone: () => removeCondition(query, index),
-        onSome: (condition) => replaceCondition(query, index, toFilter(condition))
-      })
-  })
+): TableQuery => writeOwned(query, ownedBy(query, property, operators), O.map(next, toFilter))
 
 const rangeOperators: ReadonlyArray<ConditionOperator> = ["Between"]
 
@@ -620,7 +627,8 @@ export const setWithin: {
   (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery
 } = dual(3, (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery => {
   const others = A.filter(query.within, (within) => within.property !== property)
-  return withParts(O.isSome(range) ? setDays(query, property, O.none()) : query, {
+  const withoutDays = setInstantDays(setDays(query, property, O.none()), property, O.none())
+  return withParts(O.isSome(range) ? withoutDays : query, {
     within: O.match(range, {
       onNone: () => others,
       onSome: (chosen) => A.append(others, WithinRange.make({ property, range: chosen }))
@@ -661,6 +669,76 @@ export const setDays: {
           {
             onNone: (): Condition => Condition.cases.One.make({ property, operator: "Is", value: from }),
             onSome: (last): Condition => Condition.cases.Two.make({ property, operator: "Between", from, to: last })
+          }
+        )
+      )
+    )
+)
+
+// The first condition the calendar wrote on a column of instants: one that reads back as one day or a first and a
+// last day on it, as the filter menu reads it.
+const instantDaysOwned = (
+  query: TableQuery,
+  property: PropertyApiName
+): O.Option<{ readonly index: number; readonly days: ReadonlyArray<string> }> =>
+  A.findFirst(conditionsOf(query), (filter, index) =>
+    pipe(
+      daysOfInstantFilter(filter),
+      O.filter((draft) => draft.property === property && A.contains(dayOperators, draft.operator)),
+      O.map((draft) => ({ index, days: draft.texts }))
+    )
+  )
+
+/**
+ * The days today's calendar shows chosen on a column of instants (a Timestamp): the day or days a condition it wrote
+ * reads back as, as the filter menu reads them.
+ *
+ * @category rules
+ */
+export const instantDaysChosen: {
+  (property: PropertyApiName): (
+    query: TableQuery
+  ) => O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  (query: TableQuery, property: PropertyApiName): O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+} = dual(2, (query: TableQuery, property: PropertyApiName) =>
+  O.flatMap(instantDaysOwned(query, property), ({ days }) =>
+    O.map(A.get(days, 0), (from) => ({ from, to: A.get(days, 1) }))
+  )
+)
+
+/**
+ * Sets the days today's calendar writes on a column of instants, as the filter menu writes a day there: one day as
+ * "is" (from its start to the start of the next), a first and a last as "is between" (the start of the first to the
+ * end of the last), the same day twice as one day; none removes it.
+ *
+ * @category rules
+ */
+export const setInstantDays: {
+  (
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  ): (query: TableQuery) => TableQuery
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  ): TableQuery
+} = dual(
+  3,
+  (
+    query: TableQuery,
+    property: PropertyApiName,
+    days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  ): TableQuery =>
+    writeOwned(
+      query,
+      instantDaysOwned(query, property),
+      O.flatMap(days, ({ from, to }) =>
+        O.match(
+          O.filter(to, (last) => last !== from),
+          {
+            onNone: () => instantFilterOfDays(property, "Is", [from]),
+            onSome: (last) => instantFilterOfDays(property, "Between", [from, last])
           }
         )
       )
