@@ -164,12 +164,13 @@ describe("a width in a record", () => {
   })
 
   it("decodes two lines the recorder wrote on the workstation before ceilings and lanes came", () => {
-    // Two real lines of one run, copied from a host's records file as they were written: a Started line and its Ended
-    // line, whose turbo run was shared by two runs. This text is never regenerated.
+    // Two real lines of one run, copied from a host's records file as they were written but for the host's name and
+    // the worktree's folder: a Started line and its Ended line, whose turbo run was shared by two runs. This text is
+    // never regenerated.
     const started =
-      '{"_tag":"Started","v":1,"id":"mx9dej6l-y5on0u","pid":2233492,"startTicks":13840266,"host":"DankStati' +
-      'on","ci":false,"subject":{"_tag":"Changed"},"worktree":"/home/elpresidank/YeeBois/opportunities/inve' +
-      'ntory-import/.claude/worktrees/cf-recorder","commit":"c2d31bb46dff2909bc9c13d157f240ddbcf22d65","arg' +
+      '{"_tag":"Started","v":1,"id":"mx9dej6l-y5on0u","pid":2233492,"startTicks":13840266,"host":"workstati' +
+      'on","ci":false,"subject":{"_tag":"Changed"},"worktree":"/work/inventory-import/.claude/worktrees/lan' +
+      'e","commit":"c2d31bb46dff2909bc9c13d157f240ddbcf22d65","arg' +
       's":[],"at":1796412135837,"beside":1,"load":{"cpus":48,"memory":134351122432,"available":80829763584,' +
       '"swapUsed":18924531712,"load1":27.37,"memoryPressure10":0.02}}'
     const ended =

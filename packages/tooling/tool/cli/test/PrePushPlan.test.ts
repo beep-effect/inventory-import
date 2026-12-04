@@ -234,14 +234,14 @@ const pushAt = (file: O.Option<string>): O.Option<PushHost> =>
     PushHost.make({
       run: HostRun.make({ runs: 1, file }),
       env: O.match(file, {
-        onNone: () => ({ BEEP_HOST_BUDGET: "/home/u/.config/beep/host-budget.json" }),
-        onSome: (run) => ({ BEEP_HOST_BUDGET: "/home/u/.config/beep/host-budget.json", BEEP_HOST_RUN: run })
+        onNone: () => ({ BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json" }),
+        onSome: (run) => ({ BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json", BEEP_HOST_RUN: run })
       })
     })
   )
 
 /** The run file of the push the steps below are part of. */
-const runFile = O.some("/home/u/.cache/beep/host-runs/48213-k2j9x")
+const runFile = O.some("/people/u/.cache/beep/host-runs/48213-k2j9x")
 
 /** What a stand-in step says of its environment: these variables, each null when it is not set. */
 const shownVariables = [
@@ -344,8 +344,8 @@ describe("a step's environment", () => {
   it("is the clone's home, the push's budget file and run, and the step's ceilings, whatever tries to set HOME", () => {
     const step: PrePushStep = { ...rootLaws, env: { HOME: "/elsewhere", SLOW_SHARD: "1/2" } }
     const push = PushHost.make({
-      run: HostRun.make({ runs: 2, file: O.some("/home/u/.cache/beep/host-runs/48213-k2j9x") }),
-      env: { BEEP_HOST_BUDGET: "/home/u/.config/beep/host-budget.json", HOME: "/also-elsewhere" }
+      run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
+      env: { BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json", HOME: "/also-elsewhere" }
     })
     expect(
       prePushStepEnv({
@@ -359,7 +359,7 @@ describe("a step's environment", () => {
       SLOW_SHARD: "1/2",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",
-      BEEP_HOST_BUDGET: "/home/u/.config/beep/host-budget.json",
+      BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json",
       BEEP_CHECK_RECORD: "0"
     })
   })
@@ -391,8 +391,8 @@ describe("a step's environment", () => {
       const shown = yield* S.decodeEffect(S.fromJsonString(S.Record(S.String, S.NullOr(S.String))))(said.answer.stdout)
       expect(shown).toEqual({
         HOME: `${said.root}/.scratch/preflight-home`,
-        BEEP_HOST_BUDGET: "/home/u/.config/beep/host-budget.json",
-        BEEP_HOST_RUN: "/home/u/.cache/beep/host-runs/48213-k2j9x",
+        BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json",
+        BEEP_HOST_RUN: "/people/u/.cache/beep/host-runs/48213-k2j9x",
         BEEP_TURBO_CEILING: "2",
         BEEP_VITEST_CEILING: "2",
         TURBO_CONCURRENCY: null,
@@ -406,7 +406,7 @@ describe("a step's environment", () => {
 describe("a step's first line", () => {
   it("says where the step is counted and its ceilings, or that it starts no turbo", () => {
     expect(prePushStepLine({ step: rootLaws, push: pushAt(runFile) })).toBe(
-      "LOCAL CI root laws: bun run --silent beep check laws --shard root. Counted among the host's check runs as /home/u/.cache/beep/host-runs/48213-k2j9x (this push); takes its part of the host's widths, at most 10 tasks at once and 1 test worker."
+      "LOCAL CI root laws: bun run --silent beep check laws --shard root. Counted among the host's check runs as /people/u/.cache/beep/host-runs/48213-k2j9x (this push); takes its part of the host's widths, at most 10 tasks at once and 1 test worker."
     )
     expect(
       prePushStepLine({
@@ -418,7 +418,7 @@ describe("a step's first line", () => {
         push: pushAt(runFile)
       })
     ).toBe(
-      "LOCAL CI model proofs: bun run --silent beep check run -- turbo run prove --summarize. Counted among the host's check runs as /home/u/.cache/beep/host-runs/48213-k2j9x (this push); takes its part of the host's widths, at most 2 tasks at once."
+      "LOCAL CI model proofs: bun run --silent beep check run -- turbo run prove --summarize. Counted among the host's check runs as /people/u/.cache/beep/host-runs/48213-k2j9x (this push); takes its part of the host's widths, at most 2 tasks at once."
     )
     expect(
       prePushStepLine({
@@ -429,7 +429,7 @@ describe("a step's first line", () => {
         push: pushAt(runFile)
       })
     ).toBe(
-      "LOCAL CI two reviewers: bun run --cwd apps/inventory two-reviewers -- --expect chosen. Counted among the host's check runs as /home/u/.cache/beep/host-runs/48213-k2j9x (this push); it starts no turbo, so it has no width to share."
+      "LOCAL CI two reviewers: bun run --cwd apps/inventory two-reviewers -- --expect chosen. Counted among the host's check runs as /people/u/.cache/beep/host-runs/48213-k2j9x (this push); it starts no turbo, so it has no width to share."
     )
     expect(prePushStepLine({ step: rootLaws, push: pushAt(O.none()) })).toBe(
       "LOCAL CI root laws: bun run --silent beep check laws --shard root. The push is not counted among the host's check runs, so the step counts itself under the clone's home, where no other run looks, and takes the widths of a run alone, at most 10 tasks at once and 1 test worker."
@@ -455,7 +455,7 @@ describe("a step's first line", () => {
         })
       )
       expect(A.map(printed, String)).toEqual([
-        "LOCAL Says nothing: bun -e 0. Counted among the host's check runs as /home/u/.cache/beep/host-runs/48213-k2j9x (this push); it starts no turbo, so it has no width to share.",
+        "LOCAL Says nothing: bun -e 0. Counted among the host's check runs as /people/u/.cache/beep/host-runs/48213-k2j9x (this push); it starts no turbo, so it has no width to share.",
         "PASS Says nothing"
       ])
     })
