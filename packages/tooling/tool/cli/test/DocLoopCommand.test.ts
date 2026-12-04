@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -70,6 +71,22 @@ const git = Effect.fn("DocLoopTest.git")(function* (
   return Str.trim(answer.stdout)
 })
 
+const crashHarness = new URL("./support/docLoopCrash.ts", import.meta.url).pathname
+
+const abrupt = Effect.fn("DocLoopTest.abrupt")(function* (
+  at: "BeforeCheckout" | "BeforeRename"
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const program = `import { interruptDocLoop } from ${json(crashHarness)}; import * as Effect from "effect/Effect"; await Effect.runPromise(interruptDocLoop(${json({ cwd: repo.root, at })}));`
+  const stopped = yield* Effect.result(
+    repo.run("bun", ["--eval", program], { cwd: new URL("..", import.meta.url).pathname })
+  )
+  if (Result.isFailure(stopped)) expect(stopped.failure.message).toContain("SIGKILL")
+  else expect(stopped.success.code, stopped.success.stderr + stopped.success.stdout).toBe(137)
+  const marker = yield* repo.text(repo.join(repo.root, ".git", at))
+  expect(marker).toBe("ready\n")
+})
+
 const workspace = (name: string) => ({
   dir: `packages/${name}`,
   name: `@fixture/${name}`,
@@ -92,7 +109,7 @@ const auth = json({ loggedIn: true, apiProvider: "firstParty", authMethod: "clau
 
 fixtures("docs loop through public command", (spec) => {
   spec.effect(
-    "sets one package PR, preserves refuted and foreign changes, and does no work on a repeat",
+    "recovers interrupted publication and produces exactly one reviewed package PR",
     () =>
       inTree(
         initial,
@@ -128,10 +145,7 @@ fixtures("docs loop through public command", (spec) => {
           )
           yield* repo.write(
             repo.join(repo.root, first),
-            Str.replace(
-              "right = 20",
-              "right = 21"
-            )(Str.replace("left = 10", "left = 11")(Str.replace("value + 1", "value + 2")(original)))
+            Str.replace("left = 10", "left = 11")(Str.replace("value + 1", "value + 2")(original))
           )
           yield* repo.write(repo.join(repo.root, second), Str.replace("=> 1", "=> 3")(secondOriginal))
           yield* git("add", "--all")
@@ -191,7 +205,7 @@ fixtures("docs loop through public command", (spec) => {
                   expect(code(aliasId)).toContain("function readImpl(value: number): number")
                   expect(code(aliasId)).toContain("value + 2")
                   expect(code(sharedId)).toContain("left = 11")
-                  expect(code(sharedId)).toContain("right = 21")
+                  expect(code(sharedId)).toContain("right = 20")
                   const goodFindings = [
                     {
                       id: "addition",
@@ -226,11 +240,15 @@ fixtures("docs loop through public command", (spec) => {
             (command: string, args: ReadonlyArray<string>, options?: RepoOptions) => {
               if (command === "bun")
                 return Ref.get(phase).pipe(Effect.map((current) => (current === "Check" ? refusedTool : ok())))
-              if (command === "git" && (A.contains(args, "commit") || A.contains(args, "push")))
+              if (
+                command === "git" &&
+                (A.contains(args, "commit") || A.contains(args, "push") || A.contains(args, "switch"))
+              )
                 return Ref.get(phase).pipe(
                   Effect.flatMap((current) =>
                     (current === "Commit" && A.contains(args, "commit")) ||
-                    (current === "Push" && A.contains(args, "push"))
+                    (current === "Push" && A.contains(args, "push")) ||
+                    (current === "Switch" && A.contains(args, "switch"))
                       ? Effect.succeed(refusedTool)
                       : repo.run(command, args, options)
                   )
@@ -308,10 +326,33 @@ fixtures("docs loop through public command", (spec) => {
           yield* fs.remove(ledgerDirectory)
           yield* fs.rename(outsideDirectory, ledgerDirectory)
 
+          yield* Ref.set(phase, "Switch")
+          const failedSwitch = yield* Effect.result(run)
+          expect(failedSwitch._tag).toBe("Failure")
+          const baseBranch = yield* git("branch", "--show-current")
+          expect(baseBranch).toBe("main")
+          const reviewedCalls = yield* Ref.get(calls)
+          yield* abrupt("BeforeCheckout")
+          const interruptedBranch = yield* git("branch", "--show-current")
+          expect(interruptedBranch).toBe("main")
+          yield* abrupt("BeforeRename")
+          const abandoned = yield* git("ls-files", "--others", "--exclude-standard")
+          expect(abandoned).toContain(".beep-doc-review-")
+          const decoy = repo.join(repo.root, "packages/first/src/.beep-doc-review-other")
+          yield* repo.write(decoy, "other work\n")
+          yield* Ref.set(phase, "Ready")
+          const refusedDecoy = yield* Effect.result(run)
+          expect(refusedDecoy._tag).toBe("Failure")
+          const preservedDecoy = yield* repo.text(decoy)
+          expect(preservedDecoy).toBe("other work\n")
+          const remaining = yield* git("ls-files", "--others", "--exclude-standard")
+          expect(remaining).toBe("packages/first/src/.beep-doc-review-other")
+          yield* repo.remove(decoy)
           yield* Ref.set(phase, "Check")
           const failedCheck = yield* Effect.result(run)
           expect(failedCheck._tag).toBe("Failure")
           const reviewCalls = yield* Ref.get(calls)
+          expect(reviewCalls).toBe(reviewedCalls)
           const plannedSource = yield* repo.text(repo.join(repo.root, first))
           expect(plannedSource).toBe(Str.replace("Adds one.", "Adds two.")(source))
           const otherEdit = plannedSource + "// Another person's words.\n"

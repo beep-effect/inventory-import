@@ -25,13 +25,7 @@ import { DocExtractor } from "./DocExtract.service.ts"
 import type { ConfirmedCommentEdit, LoopComment } from "./DocLoopFix.rules.ts"
 import { fixLoopComments, loopComments } from "./DocLoopFix.rules.ts"
 import { proposeDocFixes } from "./DocLoopFix.task.ts"
-import {
-  checkDocLoopWrites,
-  docLoopBase,
-  publishDocLoop,
-  resumeDocLoop,
-  startDocLoopBranch
-} from "./DocLoopPublication.task.ts"
+import { checkDocLoopWrites, docLoopBase, publishDocLoop, resumeDocLoop } from "./DocLoopPublication.task.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
 import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
 import { stalePackage } from "./DocStale.task.ts"
@@ -253,9 +247,10 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   yield* docLoopWorkstation
   const repo = yield* Repo
   const pkg = yield* packageFor(asked)
+  const extractor = yield* DocExtractor
   const proseFile = `${pkg.dir}/ledgers/docs-prose-reviewed.json`
   const codeFile = `${pkg.dir}/ledgers/docs-reviewed.json`
-  const resumed = yield* resumeDocLoop({ pkg, allowed: [...pkg.files, proseFile, codeFile] })
+  const resumed = yield* resumeDocLoop({ pkg })
   if (O.isSome(resumed)) return resumed.value
   yield* checkDocLoopWrites({ dir: pkg.dir, files: [proseFile, codeFile] })
   const stale = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] })
@@ -302,11 +297,22 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
         text: comment.value.text,
         code: ""
       })
-    const chunks = O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>)
-    const written = Str.slice(candidate.range[0], candidate.range[1])(module.value.source)
-    const covered = A.map(candidate.segments, ({ file, text }) => `${file}\n${text}`)
-    MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${candidate.file}\n${written}`, ...covered]))
     reviewed.push(candidate.id)
+  }
+  if (A.isReadonlyArrayNonEmpty(reviewed)) {
+    const fingerprints = yield* extractor.fingerprintSources(pkg)
+    for (const record of fingerprints) {
+      if (O.isNone(record.block)) continue
+      const [start] = record.block.value.range
+      const id = `${record.file}:${start}`
+      const target = MutableHashMap.get(docsById, id)
+      const module = R.get(sources, record.file)
+      if (O.isNone(target) || O.isNone(module)) continue
+      const chunks = O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>)
+      const written = Str.slice(record.range[0], record.range[1])(module.value.source)
+      const covered = A.map(record.segments, ({ file, text }) => `${file}\n${text}`)
+      MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${record.file}\n${written}`, ...covered]))
+    }
   }
   const docTargets = A.map(A.fromIterable(docsById), ([id, target]) => ({
     ...target,
@@ -351,7 +357,6 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   )
   const newLedger = `${encoded}\n`
   const writeProse = newLedger !== originalLedger && (existed || A.isReadonlyArrayNonEmpty(hashes))
-  const branch = yield* startDocLoopBranch({ dir: pkg.dir, base })
   yield* Effect.forEach(
     modules,
     Effect.fnUntraced(function* ({ file, source }): Effect.fn.Return<void, RepoError, Repo> {
@@ -370,7 +375,6 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   }))
   return yield* publishDocLoop({
     pkg,
-    branch,
     base,
     reviewed,
     ledgerBefore,
