@@ -237,7 +237,13 @@ const isEmptyLine = (line: EnvLine): boolean => EnvLine.guards.Other(line) && Eq
  * onePasswordSaid("[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset") // true
  */
 export const onePasswordSaid = (stderr: string): boolean =>
-  A.some(linesOf(stderr), (line) => Str.startsWith("[ERROR] ")(line) || Str.includes("error initializing client")(line))
+  A.some(
+    linesOf(stderr),
+    (line) =>
+      Str.startsWith("[ERROR] ")(line) ||
+      Str.includes("error initializing client")(line) ||
+      Str.startsWith("op: no usable agent backend credential")(line)
+  )
 
 export const reasonOf = (answer: { readonly stdout: string; readonly stderr: string }) => {
   const said = Str.isEmpty(Str.trim(answer.stderr)) ? Str.trim(answer.stdout) : Str.trim(answer.stderr)

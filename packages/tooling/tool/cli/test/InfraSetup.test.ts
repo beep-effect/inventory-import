@@ -1953,6 +1953,7 @@ workstationTests("infra setup: who did not answer", (it) => {
 
   it("op's own error lines are told from a tool's", () => {
     expect(onePasswordSaid(opDownSaid)).toBe(true)
+    expect(onePasswordSaid("op: no usable agent backend credential; run op-agent-auth doctor")).toBe(true)
     expect(onePasswordSaid("error initializing client: connecting to desktop app: read: connection reset")).toBe(true)
     expect(onePasswordSaid("[ERROR] 2026/11/22 10:00:00 authorization prompt dismissed, please try again")).toBe(true)
     expect(onePasswordSaid("Authentication error [code: 10001]")).toBe(false)
