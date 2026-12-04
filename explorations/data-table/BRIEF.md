@@ -199,7 +199,8 @@ Each ends on the served scratch screen and says what was typed and what was read
 
 Each is asked when its step is reached:
 
-- Where blanks sort, and how text is collated (slice 2).
+- How the Items page's SQL reaches the order of text in the person's language (the second goal). Where blanks sort
+  and how text is ordered in a held list were answered at slice 2.
 - Which calculation each column shows before a person chooses one (slice 4).
 - Which packages and family the experiment graduates into, and whether the port's concept names are kept now that
   Foundry's are no constraint (when the experiment ends).

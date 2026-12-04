@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: slice 2 of the experiment, "Asked" (TableQuery, TableView and the interpreter's filter and ordering; sorting on several columns, a filter from a column's menu, chips joined by and/or, the search box), which first asks where blanks sort and how text is collated; the brief stays a draft until the five slices are done.
+next: slice 2 of the experiment, "Asked" (TableQuery, TableView and the interpreter's filter and ordering; sorting on several columns, a filter from a column's menu, chips joined by and/or, the search box); the brief stays a draft until the five slices are done.
 ---
 
 # Data table
@@ -51,7 +51,7 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 
 ## What is decided
 
-Twenty-six answers on 2026-12-04, in seven rounds, each a file in `decisions/` (four, which a person sees directly,
+Twenty-nine answers on 2026-12-04, in eight rounds, each a file in `decisions/` (six, which a person sees directly,
 in the root's `decisions/`):
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
@@ -78,6 +78,9 @@ in the root's `decisions/`):
   type's identity and its column is reported, not drawn.
 - A calendar day reads as written, year-month-day; a fixed set of codes reads in its owner's words, and as stored
   where the owner gives none.
+- A row with a blank value sorts last, whichever way the sort runs; text sorts in the person's language, case and
+  accents ignored and digits as numbers, in the lists held in the browser.
+- A derived object type's API name is the row schema's whole identifier, and its display name the last part.
 
 ## Open questions
 
@@ -86,7 +89,7 @@ and put to Benjamin again before a goal is seeded.
 
 Deferred, each asked when its step is reached (the brief's "Deferred" gives the step):
 
-- Where blanks sort, and how text is collated.
+- How the Items page's SQL reaches the order of text in the person's language (its own goal).
 - Which calculation each column shows before a person chooses one.
 - Which packages and family the experiment graduates into, whether the port's concept names are kept, and whether
   the calendar day's brand moves into `@beep/schema`.
@@ -118,3 +121,5 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   query and refuses by name what it cannot type; a kit, a resolution at three levels and a table of named columns;
   primitives in the house style. The real `StoredItem` derives with stocking left out by name, and both samples
   draw on the scratch screen (155 and 25 rows). Three reviewers' findings fixed; a seventh round answered.
+- 2026-12-04: slice 1 published as pull request 1047, migrated to the redesigned identity composer after the
+  rebase. An eighth round answered for slice 2: blanks sort last, text in the person's language.
