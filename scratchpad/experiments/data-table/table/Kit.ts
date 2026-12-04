@@ -1,0 +1,229 @@
+/**
+ * The kit: the floor, one entry for each data type, and above it the value types' own entries. A kit draws a value
+ * into a React element and says what a column offers; it renders nothing itself.
+ *
+ * @packageDocumentation
+ * @since 0.0.0
+ */
+import * as A from "effect/Array"
+import * as Data from "effect/Data"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+import type { ReactElement, ReactNode } from "react"
+import { createElement } from "react"
+
+import type { GroupingOf, MetricOf } from "../core/Aggregation/Aggregation.policy.ts"
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
+import type { DecodedValue } from "../core/Value/Value.behavior.ts"
+import { isValue } from "../core/Value/Value.behavior.ts"
+import type { PropertyDescription } from "./Metadata.ts"
+import type { FilterInputOf, Offers } from "./Offers.ts"
+import type { ValueType, ValueTypeProblem } from "./ValueType.ts"
+import { ValueTypes } from "./ValueType.ts"
+
+/**
+ * A cell: a function component of its props.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type Component<Props> = (props: Props) => ReactNode
+
+/**
+ * What a cell receives: its value, present and typed, and the property it belongs to.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface CellProps<A> {
+  readonly value: A
+  readonly property: PropertyDescription
+}
+
+/**
+ * One kit entry, for values of type `A` on data type `T`. Each offer is bounded by `T`'s policy row.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface Entry<A, T extends PropertyTypeKind> {
+  readonly cell: Component<CellProps<A>>
+  readonly filters: ReadonlyArray<FilterInputOf<T>>
+  readonly metrics: ReadonlyArray<MetricOf<T>>
+  readonly groupings: ReadonlyArray<GroupingOf<T>>
+}
+
+/**
+ * The floor: one entry for each data type, each typed by the value that type decodes to. A missing type is a compile
+ * error.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type DataTypeEntries = { readonly [T in PropertyTypeKind]: Entry<DecodedValue[T], T> }
+
+/**
+ * What drawing one cell gives: nothing to show, the element, or a value its guard refused (shown, never hidden).
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type Drawn = Data.TaggedEnum<{
+  Blank: {}
+  Shown: { readonly element: ReactElement }
+  Mismatch: { readonly expected: string }
+}>
+
+/**
+ * Constructors and matchers of {@link Drawn}.
+ *
+ * @category constructors
+ * @since 0.0.0
+ */
+export const Drawn = Data.taggedEnum<Drawn>()
+
+// A cell is drawn as an element, never called as a function, so a cell may use hooks.
+const element = <A>(cell: Component<CellProps<A>>, value: A, property: PropertyDescription): ReactElement =>
+  createElement(cell, { value, property })
+
+// Draws a value through the floor. Generic in `T`, so `entries[tag]` and `isValue[tag]` belong to the same data type
+// (the correlated-union pattern): the guard narrows the value to `DecodedValue[T]`, and the entry takes it. No cast.
+const drawByDataType = <T extends PropertyTypeKind>(
+  entries: DataTypeEntries,
+  tag: T,
+  value: unknown,
+  property: PropertyDescription
+): Drawn => {
+  const entry: Entry<DecodedValue[T], T> = entries[tag]
+  const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
+  return guard(value)
+    ? Drawn.Shown({ element: element(entry.cell, value, property) })
+    : Drawn.Mismatch({ expected: tag })
+}
+
+// The floor's offers for a data type; generic, so `entries[tag]` is that type's entry.
+const floorOffers = <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T): Offers => {
+  const entry: Entry<DecodedValue[T], T> = entries[tag]
+  return { filters: entry.filters, metrics: entry.metrics, groupings: entry.groupings }
+}
+
+/**
+ * A value type's entry, its value's type closed behind its schema's guard, so a kit holds many in one map with no
+ * cast. Made only by {@link Kit.valueType}: its offers were checked against its own data type there.
+ */
+class ValueEntry {
+  readonly #valueEntry = "ValueEntry"
+  readonly type: ValueType<unknown, PropertyTypeKind>
+  readonly draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn
+  /** `None` when the entry only makes the value type known: the floor of its data type draws and offers. */
+  readonly offers: O.Option<Offers>
+  constructor(
+    type: ValueType<unknown, PropertyTypeKind>,
+    draw: (value: unknown, property: PropertyDescription, floor: DataTypeEntries) => Drawn,
+    offers: O.Option<Offers>
+  ) {
+    this.type = type
+    this.draw = draw
+    this.offers = offers
+  }
+
+  /** Whether a value is a `ValueEntry` made by {@link Kit.valueType}. */
+  static readonly is = (input: unknown): input is ValueEntry => P.isReadonlyObject(input) && #valueEntry in input
+}
+
+export type { ValueEntry }
+
+/**
+ * A kit: the floor, the value types' entries by identity, and the table of value types the adapter reads. A plain
+ * value, composed and passed in; nothing is registered globally. The adapter is called with `kit.valueTypes`, so the
+ * adapter and the kit can never disagree on which value types exist.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class Kit {
+  readonly #kit = "Kit"
+  readonly byDataType: DataTypeEntries
+  readonly byValueType: HashMap.HashMap<ValueTypeApiName, ValueEntry>
+  readonly valueTypes: ValueTypes
+  private constructor(
+    byDataType: DataTypeEntries,
+    byValueType: HashMap.HashMap<ValueTypeApiName, ValueEntry>,
+    valueTypes: ValueTypes
+  ) {
+    this.byDataType = byDataType
+    this.byValueType = byValueType
+    this.valueTypes = valueTypes
+  }
+
+  /** What the kit's table of value types did not take. Every kit is tested to have none. */
+  get problems(): ReadonlyArray<ValueTypeProblem> {
+    return this.valueTypes.problems
+  }
+
+  /** Draws a present value through the floor of its data type: its guard, then its cell, or a `Mismatch`. */
+  drawByDataType(tag: PropertyTypeKind, value: unknown, property: PropertyDescription): Drawn {
+    return drawByDataType(this.byDataType, tag, value, property)
+  }
+
+  /** What the floor of a data type offers. */
+  offersByDataType(tag: PropertyTypeKind): Offers {
+    return floorOffers(this.byDataType, tag)
+  }
+
+  /** Whether a value is a `Kit` made here. */
+  static readonly is = (input: unknown): input is Kit => P.isReadonlyObject(input) && #kit in input
+
+  /** The floor. A missing data type, a cell of the wrong value, or an offer outside the policy is a compile error. */
+  static readonly byDataType = (entries: DataTypeEntries): Kit => new Kit(entries, HashMap.empty(), ValueTypes.empty)
+
+  /**
+   * One value type's entry. Its cell receives the schema's decoded type, and its offers are bounded by the value
+   * type's own data type. Without an entry, the value type is only made known (the adapter can type its fields), and
+   * the floor of its data type draws it, still through the schema's guard.
+   */
+  static readonly valueType: {
+    <A, T extends PropertyTypeKind>(type: ValueType<A, T>): ValueEntry
+    <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entry: Entry<NoInfer<A>, NoInfer<T>>): ValueEntry
+  } = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entry?: Entry<A, T>): ValueEntry => {
+    // Built once for the entry, never on a draw.
+    const is = S.is(type.schema)
+    const expected: string = O.getOrElse(type.identity, () => type.dataType)
+    return entry === undefined
+      ? new ValueEntry(
+          type,
+          (value, property, floor) =>
+            is(value) ? drawByDataType(floor, type.dataType, value, property) : Drawn.Mismatch({ expected }),
+          O.none()
+        )
+      : new ValueEntry(
+          type,
+          (value, property) =>
+            is(value) ? Drawn.Shown({ element: element(entry.cell, value, property) }) : Drawn.Mismatch({ expected }),
+          O.some({ filters: entry.filters, metrics: entry.metrics, groupings: entry.groupings })
+        )
+  }
+
+  // PROVISIONAL P4: each entry goes through the kit's own ValueTypes.add, so the first of an identity wins for the
+  // adapter and the kit alike; a later one, or one with no identity, is a problem and changes nothing.
+  /** Refines a kit with value types' entries, in order. Returns a new kit. */
+  static readonly byValueType: {
+    (entries: ReadonlyArray<ValueEntry>): (kit: Kit) => Kit
+    (kit: Kit, entries: ReadonlyArray<ValueEntry>): Kit
+  } = dual(
+    2,
+    (kit: Kit, entries: ReadonlyArray<ValueEntry>): Kit =>
+      A.reduce(entries, kit, (acc, entry) => {
+        const added = ValueTypes.add(acc.valueTypes, entry.type)
+        const byValueType = O.match(entry.type.identity, {
+          onNone: () => acc.byValueType,
+          onSome: (identity) => (added.taken ? HashMap.set(acc.byValueType, identity, entry) : acc.byValueType)
+        })
+        return new Kit(acc.byDataType, byValueType, added.valueTypes)
+      })
+  )
+}

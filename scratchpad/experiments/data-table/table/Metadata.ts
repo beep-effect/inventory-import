@@ -16,7 +16,11 @@ import * as SchemaAST from "effect/SchemaAST"
 
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
+import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
+import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
+import type { Presence } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
+import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { classify } from "./Classify.rules.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
@@ -111,6 +115,43 @@ export interface DeriveOptions<Row, Omitted extends ColumnName<Row>> {
   readonly omit?: ReadonlyArray<Omitted>
 }
 
+/**
+ * A property written by hand in a spec: a scalar data type (an array or a struct needs a schema that says what it
+ * holds) and a presence.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface PropertySpec {
+  readonly dataType: SharedValueKind
+  readonly presence: Presence
+}
+
+/**
+ * The row a spec describes: the decoded value of each data type, an `Option` of it where the property may be absent.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export type RowOf<Properties extends { readonly [name: string]: PropertySpec }> = {
+  readonly [K in keyof Properties]: Properties[K]["presence"] extends "Required"
+    ? DecodedValue[Properties[K]["dataType"]]
+    : O.Option<DecodedValue[Properties[K]["dataType"]]>
+}
+
+/**
+ * Metadata written as a value, for a table that has no schema.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export interface Spec<Properties extends { readonly [name: string]: PropertySpec }> {
+  readonly apiName: string
+  readonly primaryKey: Extract<keyof Properties, string>
+  readonly titleProperty: Extract<keyof Properties, string>
+  readonly properties: Properties
+}
+
 type Derived<Row> = Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>
 
 const refuse = <Row>(path: ReadonlyArray<string>, reason: UntypedField["reason"]): Derived<Row> =>
@@ -196,6 +237,46 @@ export class Metadata<Row> {
     return success === undefined
       ? refuse([], { _tag: "NotARow" })
       : Metadata.fromAst<Without<Sch["Type"], Omitted>>(success.ast, valueTypes, options)
+  }
+
+  /**
+   * Metadata written as a value, its row type read from the data types. The names are checked by the compiler; the
+   * primary key's data type is not.
+   *
+   * **Gotchas**
+   *
+   * `ObjectType.make` runs the port's key checks and throws when the primary key's data type cannot identify a row
+   * (a `Decimal` or `Float` key). A spec is written by hand, so that is a mistake in the code, not in data.
+   */
+  static fromSpec<const Properties extends { readonly [name: string]: PropertySpec }>(
+    spec: Spec<Properties>
+  ): Metadata<RowOf<Properties>> {
+    return Metadata.unsafeOf<RowOf<Properties>>(
+      ObjectType.make({
+        apiName: ObjectTypeApiName.make(spec.apiName),
+        displayName: defaultLabel(spec.apiName),
+        primaryKey: PropertyApiName.make(spec.primaryKey),
+        titleProperty: PropertyApiName.make(spec.titleProperty),
+        properties: R.fromEntries(
+          A.map(
+            R.toEntries(spec.properties),
+            ([name, property]) =>
+              [
+                PropertyApiName.make(name),
+                PropertyDefinition.make({
+                  dataType: scalarPropertyType(property.dataType),
+                  presence: property.presence
+                })
+              ] as const
+          )
+        )
+      })
+    )
+  }
+
+  /** The metadata of an object type known only at run time: its row's values are raw, read through the guards. */
+  static fromObjectType(objectType: ObjectType): Metadata<DynamicRow> {
+    return Metadata.unsafeOf<DynamicRow>(objectType)
   }
 
   private static fromAst<Row>(
