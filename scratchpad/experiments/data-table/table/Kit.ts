@@ -325,8 +325,9 @@ export class Kit {
     )
   }
 
-  // PROVISIONAL P4: each entry goes through the kit's own ValueTypes.add, so the first of an identity wins for the
-  // adapter and the kit alike; a later one, or one with no identity, is a problem and changes nothing.
+  // This rests on PROVISIONAL P4 (`ValueTypes.add` in `table/ValueType.ts`): each entry goes through the kit's own
+  // ValueTypes.add, so the first of an identity wins for the adapter and the kit alike; a later one, or one with no
+  // identity, is a problem and changes nothing.
   /** Refines a kit with value types' entries, in order. Returns a new kit. */
   static readonly byValueType: {
     (entries: ReadonlyArray<ValueEntry>): (kit: Kit) => Kit
