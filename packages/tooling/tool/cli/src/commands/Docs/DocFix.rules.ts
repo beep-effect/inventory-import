@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { Node, createWrappedNode, ts } from "ts-morph"
@@ -164,23 +165,66 @@ const removeBlock =
     }
   }
 
-const refusedTagEdits = (parsed: ts.SourceFile): ReadonlyArray<Edit> => {
+const refusedTagEdits = (parsed: ts.SourceFile): Result.Result<ReadonlyArray<Edit>, string> => {
   const edits = A.empty<Edit>()
+  let problem: string | undefined
   const visit = (node: ts.Node): void => {
+    if (problem !== undefined) return
     for (const doc of attachedDocs(node)) {
-      const raw = doc.getText()
-      const text = removeRefusedTags({ raw, moduleHeader: isModuleBlock(doc) })
+      const raw = Str.slice(doc.pos, doc.end)(parsed.text)
+      const removed = removeRefusedTags({ raw, doc, moduleHeader: isModuleBlock(doc) })
+      if (Result.isFailure(removed)) {
+        problem = removed.failure
+        return
+      }
+      const text = removed.success
       if (text === raw) continue
+      const empty = A.every(blockLines(text), (line) => Str.isEmpty(Str.trim(line)))
+      const deletion = removeBlock(parsed)(doc)
+      const separated =
+        !/[\r\n]/.test(raw) &&
+        (/[ \t]/.test(parsed.text[doc.pos - 1] ?? "") || /[ \t]/.test(parsed.text[doc.end] ?? ""))
       edits.push(
-        A.every(blockLines(text), (line) => Str.isEmpty(Str.trim(line)))
-          ? removeBlock(parsed)(doc)
+        empty && (deletion.start < doc.pos || deletion.end > doc.end || separated)
+          ? deletion
           : { start: doc.pos, end: doc.end, text }
       )
     }
     ts.forEachChild(node, visit)
   }
   visit(parsed)
-  return edits
+  return problem === undefined ? Result.succeed(edits) : Result.fail(problem)
+}
+
+const refusedPlan = (source: string) => (message: string) => ({
+  text: source,
+  places: 0,
+  leftTwins: [],
+  removedTwins: 0,
+  problem: O.some(message)
+})
+
+const fixTags = (parsed: ts.SourceFile) => {
+  const source = parsed.text
+  const refused = refusedPlan(source)
+  const edits = refusedTagEdits(parsed)
+  if (Result.isFailure(edits)) return refused(edits.failure)
+  let text = source
+  let before = source.length
+  for (const { start, end, text: replacement } of A.sort(
+    edits.success,
+    Order.mapInput(Order.flip(Order.Number), (edit: Edit) => edit.start)
+  )) {
+    if (start < 0 || start >= end || end > before) return refused("JSDoc block edits overlap or leave the source")
+    text = Str.slice(0, start)(text) + replacement + Str.slice(end)(text)
+    before = start
+  }
+  if (A.isReadonlyArrayNonEmpty(edits.success)) {
+    const repeated = refusedTagEdits(ts.createSourceFile(parsed.fileName, text, ts.ScriptTarget.Latest, true))
+    if (Result.isFailure(repeated)) return refused(repeated.failure)
+    if (A.isReadonlyArrayNonEmpty(repeated.success)) return refused("Refused tag removals would require another pass")
+  }
+  return { text, places: edits.success.length, leftTwins: [], removedTwins: 0, problem: O.none<string>() }
 }
 
 /**
@@ -203,19 +247,14 @@ export interface DocFixInput {
 export const fixSource = (input: DocFixInput) => {
   const { kind, file, source, records } = input
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+  if (kind === "tags") return fixTags(parsed)
   const host = hostsIn(parsed)
   const nl = Str.includes("\r\n")(source) ? "\r\n" : "\n"
-  const edits = kind === "tags" ? [...refusedTagEdits(parsed)] : A.empty<Edit>()
+  const edits = A.empty<Edit>()
   const leftTwins: Array<{ readonly offset: number; readonly message: string }> = []
   let removedTwins = 0
-  const refused = (message: string) => ({
-    text: source,
-    places: 0,
-    leftTwins: [],
-    removedTwins: 0,
-    problem: O.some(message)
-  })
-  for (const api of kind === "tags" ? [] : records) {
+  const refused = refusedPlan(source)
+  for (const api of records) {
     if (api.scope === "Member") continue
     const node = O.getOrUndefined(host(api.source.range))
     if (node === undefined) return refused(`Cannot locate the declaration of ${api.apiFqn}`)

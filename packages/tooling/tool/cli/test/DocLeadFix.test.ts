@@ -11,9 +11,11 @@ import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
 
 import { Repo } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { docsFixCommand } from "../src/commands/Docs/DocMaintenance.command.ts"
 import { fixDocRecords } from "../src/commands/Docs/DocMaintenance.task.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -125,6 +127,110 @@ it.effect(
         expect(appliedSource).toBe(expected)
         const repeated = yield* fix(true)
         expect(repeated[0]?.text).toContain("0 places changed")
+      }).pipe(withExtractor),
+      pkgDir
+    )
+  },
+  60_000
+)
+
+it.effect(
+  "applies nested tag repairs through the public command and leaves fenced Markdown byte for byte",
+  () => {
+    const lines = [
+      "/**",
+      " * Callback prose.",
+      " *",
+      " * @callback Y",
+      " * @param p first",
+      " * @returns the result",
+      " * @category models",
+      " */",
+      "export const callback = 1",
+      "/**",
+      " * Quote prose.",
+      " * @since old",
+      " * > ```",
+      " * > @returns is example text",
+      " * > ```",
+      " *",
+      " * After the quote.",
+      " * @deprecated Use the callback.",
+      " */",
+      "export const quote = 2",
+      "/**",
+      " * Fence prose.",
+      " * @callback Y",
+      " * @param p first",
+      " * ```",
+      " * @attr preserve",
+      " * @property {string} y foo",
+      " * ```",
+      " * - ~~~text",
+      " *   First example line.",
+      " *",
+      " *   @returns list example",
+      " *   ~~~",
+      " *",
+      " * After the list.",
+      " * @category models",
+      " */",
+      "export const fence = 3",
+      "/** Inline prose. @callback Y @param p first @returns the result @category models */",
+      "export const inline = 4",
+      ""
+    ]
+    const original = A.join(lines, "\n")
+    const expected = pipe(
+      A.filter(
+        lines,
+        (line) => !A.contains([" * @callback Y", " * @param p first", " * @returns the result", " * @since old"], line)
+      ),
+      A.join("\n"),
+      Str.replace("@callback Y @param p first @returns the result ", "")
+    )
+    const cli = Command.runWith(docsFixCommand, { version: "0.0.0" })
+    const args = ["tags", "--package", "@fixture/sample"]
+    return inTree(
+      { ...config, [first]: original },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const path = repo.join(repo.root, first)
+        yield* repo.run("git", ["init", "-q"])
+        yield* cli(args)
+        const previewSource = yield* repo.text(path)
+        expect(previewSource).toBe(original)
+        yield* cli([...args, "--write"])
+        const appliedSource = yield* repo.text(path)
+        expect(appliedSource).toBe(expected)
+        const repeated = yield* fixDocRecords({ kind: "tags", asked: O.some("@fixture/sample"), write: true })
+        const repeatedSource = yield* repo.text(path)
+        expect(repeated[0]?.text).toContain("0 places changed")
+        expect(repeatedSource).toBe(expected)
+      }).pipe(withExtractor),
+      pkgDir
+    )
+  },
+  60_000
+)
+
+it.effect(
+  "keeps earlier files intact when a malformed tag would expose another tag after removal",
+  () => {
+    const original = "/** Prose. @since old */\nexport const first = 1\n"
+    const unsafe = "/** @ before @bad @param {a /** nested\n * @returns answer */\nexport const second = 2\n"
+    return inTree(
+      { ...config, [first]: original, [second]: unsafe },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["init", "-q"])
+        const error = yield* Effect.flip(fixDocRecords({ kind: "tags", asked: O.some("@fixture/sample"), write: true }))
+        const firstSource = yield* repo.text(repo.join(repo.root, first))
+        const secondSource = yield* repo.text(repo.join(repo.root, second))
+        expect(error.path).toBe(`./${second}`)
+        expect(error.message).toContain("would require another pass")
+        expect(firstSource).toBe(original)
+        expect(secondSource).toBe(unsafe)
       }).pipe(withExtractor),
       pkgDir
     )
