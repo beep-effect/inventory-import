@@ -1,8 +1,8 @@
 /**
  * The access context's database failures as the person's refusal, `StorageUnavailable` (decision of 2026-12-01, "a
  * storage failure is one kernel refusal"). Only the database failing is a refusal. A request the code encoded, or rows
- * our own tables hold, that a Schema refuses is a defect: right code rules it out. The driver's error is logged at
- * Warn beside the refusal's own line, for whoever reads the log; it never reaches the wire.
+ * our own tables hold, that a Schema refuses is a defect: right code rules it out. The log names the driver error's
+ * tag and the storage operation. Driver messages and nested causes can include bound values.
  *
  * @packageDocumentation
  */
@@ -14,19 +14,21 @@ import type * as SqlError from "effect/sql/SqlError"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Stage } from "@beep/d1/D1Error"
+import * as Span from "@beep/observability/Span"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-/** The refusal for a failed read, its driver error logged first. */
+/** The refusal for a failed read or write, with a bounded driver diagnostic. */
 const unreachable = ({
   during,
   failure
 }: {
   readonly during: StorageUnavailable["during"]
-  readonly failure: unknown
+  readonly failure: SqlError.SqlError | D1Error | BetterAuthError
 }) =>
-  Effect.logWarning("The records could not be reached", failure).pipe(
+  Effect.logWarning("The records could not be reached").pipe(
+    Effect.annotateLogs({ "error.type": Span.errorType(failure), "app.storage.during": during }),
     Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
   )
 

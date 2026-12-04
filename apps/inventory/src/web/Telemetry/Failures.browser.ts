@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { FailureReporting } from "@inventory/client/SayError.runtime"
@@ -18,16 +17,18 @@ import { TraceId } from "@inventory/kernel/Ids"
 
 import { appRuntime } from "@/Runtime/Api.runtime"
 
-import { errorType, tagOf } from "./Failures.layer.ts"
+import { tagOf } from "./Failures.layer.ts"
 
 /**
- * The line of a failure that is not a bug. In development the failure itself, for whoever is debugging. In a deployed
- * stage one Warn line with its tag and never the failure, which carries request URLs with import ids.
+ * The line for a refusal carries its tag. The failure can carry request URLs or values from the form.
  */
-const failureLine = (error: unknown): Effect.Effect<void> =>
-  import.meta.env.DEV
-    ? Effect.logError("[failure]", error)
-    : Effect.logWarning("A failure was said").pipe(Effect.annotateLogs(R.getSomes({ [errorType]: tagOf(error) })))
+const failureLine = (error: unknown): Effect.Effect<void> => {
+  const line = Effect.logWarning("A failure was said")
+  return O.match(tagOf(error), {
+    onNone: () => line,
+    onSome: (tag) => line.pipe(Effect.annotateLogs("error.type", tag))
+  })
+}
 
 /**
  * Reports a defect under a trace opened for it, and answers that trace's id (decision "a defect in the browser opens

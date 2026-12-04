@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -18,12 +19,14 @@ import type { AccountEmail } from "@inventory/access-contract/values/AccountEmai
 import { switchOrganization } from "@inventory/access-web/Session/Session.atoms"
 import { refreshSession, sessionView, stalePage } from "@inventory/access-web/Session/Session.atoms"
 import { signInAs } from "@inventory/access-web/Session/Session.browser"
-import { signInWithPassword, signOut, signedOutHere } from "@inventory/access-web/Session/Session.browser"
+import { signInWithPassword, signOutAfter, signedOutHere } from "@inventory/access-web/Session/Session.browser"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 import { sayError } from "@inventory/client/SayError.rules"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 
+import type { UnsentProgress } from "./SignOutProgress.browser.ts"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
 
 /**
@@ -44,48 +47,131 @@ export const switchSaid = Atom.fn(
   })
 )
 
+interface SignOutRequest {
+  readonly account: SessionView["email"]
+  readonly unsent: UnsentProgress
+  readonly read: typeof import("./SignOutProgress.browser.ts").countUnsentProgress
+  readonly run: (view: SessionView) => Effect.Effect<void>
+}
+
 /**
- * Signing in as another test account, said as it happens. When it works the page reloads, so only a refusal is said.
+ * The current confirmation and the action waiting for the person's decision.
+ *
+ * @category constants
+ */
+export const signOutConfirmation = Atom.make<O.Option<SignOutRequest>>(O.none())
+
+const askBeforeSignOut = Effect.fnUntraced(function* (input: {
+  readonly get: Atom.FnContext
+  readonly run: (forgetProgress: Effect.Effect<void>) => Effect.Effect<void>
+}): Effect.fn.Return<void> {
+  const view = input.get(sessionView)
+  const progress = yield* loadChunk(() => import("./SignOutProgress.browser.ts")).pipe(
+    Effect.asSome,
+    Effect.catchTag("ChunkNotLoaded", (refused) =>
+      Effect.as(
+        Effect.sync(() => toastError(refused, { lead: O.some("You are still signed in.") })),
+        O.none()
+      )
+    )
+  )
+  if (O.isNone(progress)) return
+  const { countUnsentProgress: read, forgetSignOutProgress } = progress.value
+  const unsent = yield* read({ session: view, registry: input.get.registry })
+  const run = (view: SessionView) => input.run(forgetSignOutProgress(view))
+  if (!Eq.equals(view.email, input.get.registry.get(sessionView).email)) return
+  if (unsent.files > 0 || unsent.decisions > 0) {
+    input.get.set(signOutConfirmation, O.some({ account: view.email, unsent, read, run }))
+    return
+  }
+  yield* run(view)
+})
+
+/**
+ * The person chose whether to proceed. Ask again if more work has accumulated since the dialog opened.
  *
  * @category programs
  */
+export const confirmSignOut = Atom.fn(
+  Effect.fnUntraced(function* (confirmed: boolean, get: Atom.FnContext): Effect.fn.Return<void> {
+    const pending = get(signOutConfirmation)
+    get.set(signOutConfirmation, O.none())
+    if (!confirmed || O.isNone(pending)) return
+    const { account, read, run, unsent } = pending.value
+    const view = get(sessionView)
+    if (!Eq.equals(account, view.email)) return
+    const now = yield* read({ session: view, registry: get.registry })
+    if (!Eq.equals(account, get.registry.get(sessionView).email)) return
+    if (now.files > unsent.files || now.decisions > unsent.decisions) {
+      get.set(signOutConfirmation, O.some({ account, read, run, unsent: now }))
+      return
+    }
+    yield* run(view)
+  })
+)
+
+/**
+ * Signing in as another test account, said as it happens. When it works the page reloads, so only a refusal is said.
+ * @category programs
+ */
 export const signInSaid = Atom.fn(
-  (target: {
-    readonly email: AccountEmail
-    readonly password: string
-    readonly name: string
-    readonly from: string
-  }) => {
-    const switching = toast.loading(`Signing in as ${target.name}`)
-    return signInAs({ email: target.email, password: Redacted.make(target.password) }).pipe(
-      Effect.catch((refused) =>
-        Effect.sync(() => {
-          toast.dismiss(switching)
-          toastError(refused, { lead: O.some(`Still signed in as ${target.from}.`) })
+  (
+    target: {
+      readonly email: AccountEmail
+      readonly password: string
+      readonly name: string
+      readonly from: string
+    },
+    get: Atom.FnContext
+  ) =>
+    askBeforeSignOut({
+      get,
+      run: (forgetProgress) =>
+        Effect.suspend(() => {
+          const switching = toast.loading(`Signing in as ${target.name}`)
+          return signInAs({
+            email: target.email,
+            password: Redacted.make(target.password),
+            forgetProgress
+          }).pipe(
+            Effect.catch((refused) =>
+              Effect.sync(() => {
+                toast.dismiss(switching)
+                toastError(refused, { lead: O.some(`Still signed in as ${target.from}.`) })
+              })
+            )
+          )
         })
-      )
-    )
-  }
+    })
 )
 
 /**
  * Signing out; a refusal is said, and the person stays signed in.
- *
  * @category programs
  */
-export const signOutSaid = Atom.fn((_: void) =>
-  signOut.pipe(
-    Effect.catch((refused) => Effect.sync(() => toastError(refused, { lead: O.some("You are still signed in.") })))
-  )
+export const signOutSaid = Atom.fn((_: void, get) =>
+  askBeforeSignOut({
+    get,
+    run: (forgetProgress) =>
+      signOutAfter(forgetProgress).pipe(
+        Effect.catch((refused) => Effect.sync(() => toastError(refused, { lead: O.some("You are still signed in.") })))
+      )
+  })
 )
 
 /**
  * Signing out from the page that asks for a first organization. A refusal leaves the person where they are.
- *
  * @category programs
  */
-export const signOutHere = Atom.fn((_: void) =>
-  Effect.ignore(signOut, { log: "Warn", message: "Signing out was refused" })
+export const signOutHere = Atom.fn((_: void, get) =>
+  askBeforeSignOut({
+    get,
+    run: (forgetProgress) =>
+      Effect.ignore(signOutAfter(forgetProgress), {
+        log: "Warn",
+        message: "Signing out was refused"
+      })
+  })
 )
 
 /**
@@ -110,8 +196,9 @@ export const developmentSignIn = Atom.make((get) => {
   return signInWithPassword({ email, password: Redacted.make(password) }).pipe(
     Effect.andThen(Effect.sync(() => get.set(refreshSession, undefined))),
     Effect.as(DevelopmentSignIn.Enum.Idle),
-    Effect.catch((cause) =>
-      Effect.logError("Signing in as the first test account failed", cause).pipe(
+    Effect.catch((failure) =>
+      Effect.logError("Signing in as the first test account failed").pipe(
+        Effect.annotateLogs("error.type", failure.name),
         Effect.as(DevelopmentSignIn.Enum.Failed)
       )
     )

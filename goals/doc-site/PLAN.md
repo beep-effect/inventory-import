@@ -11,7 +11,7 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The deferred questions asked: the component export, the view-helper exception to the dual law, Shiki | `doc-standard` | todo |
+| 1 | The deferred questions asked: the component export, the view-helper exception to the dual law, Shiki | `doc-standard` | done |
 | 2 | `apps/docs` in the workspace, passing `bun run check`, one module page from the model | 1 | todo |
 | 3 | Every module: pages, `.md` twins, the `llms.txt` files | 2 | todo |
 | 4 | JSON-LD and its graph test | 2 | todo |

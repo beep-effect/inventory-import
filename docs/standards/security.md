@@ -28,7 +28,8 @@ reach: kit
 
 - **Secrets stay on the server**, are read as redacted settings ([settings](config-and-logs.md)), are never logged,
   and no commit holds one. Check: `bun run check` runs the key scan over every file git would commit
-  (`bun run beep laws keys`).
+  (`bun run beep laws keys`). The scan matches OpenRouter and Anthropic key shapes and PEM private-key headers.
+  GitHub and 1Password token shapes are outside that scan.
 - **Cookies are `HttpOnly`, `Secure` in production and `SameSite=Lax` at least**, so no script reads a session.
   Check: the `Set-Cookie` header under `bun run start`.
 - **Every write checks the role on the server and that the request came from our own pages** (`requireRole`, and the

@@ -11,6 +11,7 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
@@ -484,6 +485,7 @@ export class ItemsApi extends HttpApiGroup.make("items")
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("page", "/page", { query: ItemQueryParams, success: ItemPage })
+      .annotate(HttpApi.RedactedNames, { query: typedItemQueryParams })
       .annotate(OpenApi.Summary, "One page of items, sorted and filtered")
       .annotate(
         OpenApi.Description,

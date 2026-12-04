@@ -85,6 +85,7 @@ const mounted = [
   "ontology",
   "patches",
   "pr",
+  "purge",
   "quality",
   "release",
   "schema-idioms",

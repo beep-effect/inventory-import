@@ -34,6 +34,7 @@ export const KeptScript = LiteralKit([
   "lint",
   "lint:fix",
   "prepare",
+  "purge",
   "start",
   "test",
   "version-sync"
@@ -67,6 +68,7 @@ export declare namespace KeptScript {
     | "lint"
     | "lint:fix"
     | "prepare"
+    | "purge"
     | "start"
     | "test"
     | "version-sync"
