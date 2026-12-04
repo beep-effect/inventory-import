@@ -1,9 +1,10 @@
 /**
  * What `pr merge` reads and decides, as schemas: a job of a CI run and its state, the pull request's own run on its
- * head and the `main` it tested, `main`'s last finished run, everything the gate weighs, its answer, and what the
- * check of the head merged with the current `main` found.
+ * head and the `main` it tested, `main`'s last finished run, how `main` takes a merge, everything the gate weighs, its
+ * answer, what the check of the head merged with the current `main` found, and what GitHub said to the merge request.
  *
- * The one thing not to break: the gate merges only on `Merge`, and every other answer says in words what to do.
+ * The one thing not to break: the gate submits only on `Merge` or `Queue`, and every other answer says in words what
+ * to do.
  *
  * @packageDocumentation
  */
@@ -187,6 +188,29 @@ export declare namespace MainRun {
 }
 
 /**
+ * How main takes a pull request's merge: through its merge queue, which runs CI on the merge first, or directly.
+ *
+ * @category models
+ */
+export const MainLanding = LiteralKit(["Queue", "Direct"]).pipe(
+  $I.annotate("MainLanding", {
+    description:
+      "How main takes a pull request's merge: through its merge queue, which runs CI on the merge first, or directly."
+  })
+)
+
+export type MainLanding = typeof MainLanding.Type
+
+export declare namespace MainLanding {
+  /**
+   * `MainLanding` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = "Queue" | "Direct"
+}
+
+/**
  * A pull request, as the merge gate reads it
  *
  * **Details**
@@ -237,7 +261,10 @@ export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique sy
     ),
     run: PrRun.pipe(S.annotateKey({ description: "Its own run of CI on its head" })),
     main: MainRun.pipe(S.annotateKey({ description: "main's last finished push run" })),
-    mainNow: commit("The commit `origin/main` names now")
+    mainNow: commit("The commit `origin/main` names now"),
+    landing: MainLanding.pipe(
+      S.annotateKey({ description: "How main takes a merge: through its merge queue or directly" })
+    )
   }).pipe($I.annotate("MergeInput", { description: "What the gate weighs for one pull request" }))
 ) {}
 
@@ -250,10 +277,11 @@ export declare namespace MergeInput {
     readonly run: PrRun.Encoded
     readonly main: MainRun.Encoded
     readonly mainNow: string
+    readonly landing: MainLanding.Encoded
   }
 }
 
-const VerdictKind = LiteralKit(["Merge", "Wait", "Recheck", "Refuse"])
+const VerdictKind = LiteralKit(["Merge", "Wait", "Recheck", "Queue", "Refuse"])
 
 /** Merge now: the run tested the current `main`, and every job passed. */
 class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
@@ -267,7 +295,10 @@ class Wait extends S.Opaque<Wait, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/** The run passed on an older `main`, or names none: check the head merged with the current one first. */
+/**
+ * The run passed on an older `main`, or names none, and `main` takes merges directly: check the head merged with the
+ * current one first.
+ */
 class Recheck extends S.Opaque<Recheck, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Recheck"),
@@ -278,6 +309,26 @@ class Recheck extends S.Opaque<Recheck, { readonly brand: unique symbol }>()(
     to: commit("The current `main`, which the head is merged with"),
     sentence
   }).pipe($I.annotate("Recheck", { description: "Check the head merged with the current main" }))
+) {}
+
+/**
+ * The run passed on an older `main`, or names none, and `main` has a merge queue: submit it, and the queue checks the
+ * head merged with the current `main` before it lands.
+ */
+class Queue extends S.Opaque<Queue, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("Queue"),
+    from: S.String.pipe(
+      S.annotateKey({ description: "The `main` the run tested, when it names one" }),
+      S.OptionFromOptionalKey
+    ),
+    to: commit("The current `main`, which the merge queue merges the head with"),
+    sentence
+  }).pipe(
+    $I.annotate("Queue", {
+      description: "Submit to the merge queue, which checks the merge with the current main"
+    })
+  )
 ) {}
 
 /** Not now, and why, in words a person acts on. */
@@ -294,7 +345,7 @@ class Refuse extends S.Opaque<Refuse, { readonly brand: unique symbol }>()(
  *
  * @category models
  */
-export const MergeVerdict = VerdictKind.mapMembers(() => Tuple.make(Merge, Wait, Recheck, Refuse)).pipe(
+export const MergeVerdict = VerdictKind.mapMembers(() => Tuple.make(Merge, Wait, Recheck, Queue, Refuse)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("MergeVerdict", { description: "The gate's answer for one pull request" })
 )
@@ -331,6 +382,30 @@ export declare namespace MergeVerdict {
       readonly sentence: string
     }
   }
+  /**
+   * The `Queue` answer: submit it, and main's merge queue checks the merge with the current main.
+   *
+   * @category models
+   */
+  export type Queue = Extract<MergeVerdict, { readonly kind: "Queue" }>
+  /**
+   * The `Queue` answer's wire form.
+   *
+   * @category models
+   */
+  export namespace Queue {
+    /**
+     * The `Queue` answer on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly kind: "Queue"
+      readonly from?: string
+      readonly to: string
+      readonly sentence: string
+    }
+  }
   export type Refuse = Extract<MergeVerdict, { readonly kind: "Refuse" }>
   export namespace Refuse {
     export interface Encoded {
@@ -338,7 +413,7 @@ export declare namespace MergeVerdict {
       readonly sentence: string
     }
   }
-  export type Encoded = Merge.Encoded | Wait.Encoded | Recheck.Encoded | Refuse.Encoded
+  export type Encoded = Merge.Encoded | Wait.Encoded | Recheck.Encoded | Queue.Encoded | Refuse.Encoded
 }
 
 const RecheckKind = LiteralKit(["Passed", "Conflict", "Red"])
@@ -407,4 +482,126 @@ export declare namespace RecheckOutcome {
     }
   }
   export type Encoded = Passed.Encoded | Conflict.Encoded | Red.Encoded
+}
+
+const SubmissionKind = LiteralKit(["Merged", "Queued", "ChecksPending"])
+
+/** GitHub merged the pull request: the merge commit it reports. */
+class Merged extends S.Opaque<Merged, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("Merged"), commit: commit("The merge commit GitHub reports") }).pipe(
+    $I.annotate("Merged", { description: "GitHub merged the pull request" })
+  )
+) {}
+
+/** GitHub took the merge request and still shows the pull request open: it is in the merge queue. */
+class Queued extends S.Opaque<Queued, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("Queued") }).pipe(
+    $I.annotate("Queued", {
+      description: "GitHub took the merge request and still shows the pull request open"
+    })
+  )
+) {}
+
+/**
+ * GitHub did not take the merge request yet: the pull request is not ready for the merge queue, most often because a
+ * check of it has not reported. `gh pr merge` then falls back to auto-merge, which the repository does not allow, and
+ * the same request a few minutes later goes through.
+ */
+class ChecksPending extends S.Opaque<ChecksPending, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("ChecksPending"),
+    said: S.String.pipe(S.annotateKey({ description: "What gh said, on one line" }))
+  }).pipe(
+    $I.annotate("ChecksPending", {
+      description: "Not taken yet: the pull request is not ready for the merge queue"
+    })
+  )
+) {}
+
+/**
+ * What GitHub said to the merge request: merged, in the merge queue, or not taken yet.
+ *
+ * @category models
+ */
+export const MergeSubmission = SubmissionKind.mapMembers(() => Tuple.make(Merged, Queued, ChecksPending)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annotate("MergeSubmission", {
+    description: "What GitHub said to the merge request: merged, in the merge queue, or not taken yet."
+  })
+)
+
+export type MergeSubmission = typeof MergeSubmission.Type
+
+export declare namespace MergeSubmission {
+  /**
+   * GitHub merged the pull request.
+   *
+   * @category models
+   */
+  export type Merged = Extract<MergeSubmission, { readonly kind: "Merged" }>
+  /**
+   * The `Merged` answer's wire form.
+   *
+   * @category models
+   */
+  export namespace Merged {
+    /**
+     * The `Merged` answer on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly kind: "Merged"
+      readonly commit: string
+    }
+  }
+  /**
+   * GitHub took the merge request and still shows the pull request open.
+   *
+   * @category models
+   */
+  export type Queued = Extract<MergeSubmission, { readonly kind: "Queued" }>
+  /**
+   * The `Queued` answer's wire form.
+   *
+   * @category models
+   */
+  export namespace Queued {
+    /**
+     * The `Queued` answer on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly kind: "Queued"
+    }
+  }
+  /**
+   * GitHub did not take the merge request yet.
+   *
+   * @category models
+   */
+  export type ChecksPending = Extract<MergeSubmission, { readonly kind: "ChecksPending" }>
+  /**
+   * The `ChecksPending` answer's wire form.
+   *
+   * @category models
+   */
+  export namespace ChecksPending {
+    /**
+     * The `ChecksPending` answer on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly kind: "ChecksPending"
+      readonly said: string
+    }
+  }
+  /**
+   * `MergeSubmission` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = Merged.Encoded | Queued.Encoded | ChecksPending.Encoded
 }
