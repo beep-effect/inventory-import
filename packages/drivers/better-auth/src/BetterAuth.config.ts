@@ -43,19 +43,14 @@ export const PublicUrl = S.URL.check(
   })
 ).pipe($I.annotate("PublicUrl", { description: "The address people open the app at, as an http(s) origin" }))
 
-/**
- * The decoded value of `PublicUrl`.
- *
- * @category models
- */
 export type PublicUrl = typeof PublicUrl.Type
 
-/**
- * `PublicUrl` as it is given.
- *
- * @category models
- */
 export declare namespace PublicUrl {
+  /**
+   * An HTTP or HTTPS origin represented by a URL value.
+   *
+   * @category models
+   */
   export type Encoded = URL
 }
 
@@ -86,12 +81,12 @@ export class BetterAuthSettings extends S.Opaque<BetterAuthSettings, { readonly 
   }).pipe($I.annotate("BetterAuthSettings", { description: "The settings Better Auth is built from" }))
 ) {}
 
-/**
- * `BetterAuthSettings` as the host gives them.
- *
- * @category schemas
- */
 export declare namespace BetterAuthSettings {
+  /**
+   * The host's deployment mode, optional signing secret and optional public origin.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly secret?: Redacted.Redacted<string>
     readonly publicUrl?: PublicUrl.Encoded

@@ -36,46 +36,51 @@ const emitReference = (origin: string): Plugin => ({
     const emit = (asset: { readonly fileName: string; readonly source: string }) =>
       this.emitFile({ type: "asset", ...asset })
     const fail = (message: string) => this.error(message)
-    return Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const reference = yield* fs
-        .readFileString(modelFile)
-        .pipe(Effect.flatMap(S.decodeEffect(DocModelJson)), Effect.map(referenceOf))
-      if (A.isReadonlyArrayEmpty(reference.modules)) fail("The documentation model contains no public modules.")
-      const highlighter = yield* Effect.acquireRelease(
-        Effect.promise(() => createHighlighter({ themes: ["github-light"], langs: [...languages] })),
-        (highlighter) => Effect.sync(() => highlighter.dispose())
-      )
-      const { Page } = componentsOf({ reference, origin, highlighter })
-      const paths = [
-        "/",
-        ...A.map(reference.packages, ({ path }) => path),
-        ...A.map(reference.modules, ({ path }) => path)
-      ]
-      yield* Effect.forEach(
-        paths,
-        (path) =>
-          HtmlServer.renderToHtml(Page, { path }, { static: true }).pipe(
-            Effect.tap(({ bodyAttributes, failures, head, html, htmlAttributes }) =>
-              Effect.sync(() => {
-                if (A.isReadonlyArrayNonEmpty(failures)) fail(`Could not prerender ${path}.`)
-                emit({
-                  fileName: `${Str.slice(1)(path)}index.html`,
-                  source: `<!doctype html><html ${htmlAttributes}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}</head><body ${bodyAttributes}>${html}</body></html>\n`
+    const render = Effect.fnUntraced(
+      function* () {
+        const fs = yield* FileSystem.FileSystem
+        const reference = yield* fs
+          .readFileString(modelFile)
+          .pipe(Effect.flatMap(S.decodeEffect(DocModelJson)), Effect.map(referenceOf))
+        if (A.isReadonlyArrayEmpty(reference.modules)) fail("The documentation model contains no public modules.")
+        const highlighter = yield* Effect.acquireRelease(
+          Effect.promise(() => createHighlighter({ themes: ["github-light"], langs: [...languages] })),
+          (highlighter) => Effect.sync(() => highlighter.dispose())
+        )
+        const { Page } = componentsOf({ reference, origin, highlighter })
+        const paths = [
+          "/",
+          ...A.map(reference.packages, ({ path }) => path),
+          ...A.map(reference.modules, ({ path }) => path)
+        ]
+        yield* Effect.forEach(
+          paths,
+          (path) =>
+            HtmlServer.renderToHtml(Page, { path }, { static: true }).pipe(
+              Effect.tap(({ bodyAttributes, failures, head, html, htmlAttributes }) =>
+                Effect.sync(() => {
+                  if (A.isReadonlyArrayNonEmpty(failures)) fail(`Could not prerender ${path}.`)
+                  emit({
+                    fileName: `${Str.slice(1)(path)}index.html`,
+                    source: `<!doctype html><html ${htmlAttributes}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}</head><body ${bodyAttributes}>${html}</body></html>\n`
+                  })
                 })
-              })
-            )
-          ),
-        { concurrency: 1, discard: true }
-      )
-      emit({ fileName: "llms.txt", source: rootLlms({ origin, reference }) })
-      A.forEach(reference.packages, (pkg) =>
-        emit({ fileName: `${Str.slice(1)(pkg.path)}llms.txt`, source: packageLlms({ origin, pkg }) })
-      )
-      A.forEach(reference.modules, (page) =>
-        emit({ fileName: `${Str.slice(1)(page.path)}index.md`, source: markdownOf({ page, hrefs: reference.hrefs }) })
-      )
-    }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer), Effect.runPromise)
+              )
+            ),
+          { concurrency: 1, discard: true }
+        )
+        emit({ fileName: "llms.txt", source: rootLlms({ origin, reference }) })
+        A.forEach(reference.packages, (pkg) =>
+          emit({ fileName: `${Str.slice(1)(pkg.path)}llms.txt`, source: packageLlms({ origin, pkg }) })
+        )
+        A.forEach(reference.modules, (page) =>
+          emit({ fileName: `${Str.slice(1)(page.path)}index.md`, source: markdownOf({ page, hrefs: reference.hrefs }) })
+        )
+      },
+      Effect.scoped,
+      Effect.provide(NodeFileSystem.layer)
+    )
+    return Effect.runPromise(render())
   }
 })
 
@@ -87,7 +92,7 @@ export default defineConfig(({ mode }) => {
     plugins: [tailwindcss(), emitReference(`https://${Str.isEmpty(hostname) ? "docs.example.invalid" : hostname}`)],
     build: {
       reportCompressedSize: false,
-      rollupOptions: {
+      rolldownOptions: {
         input: { site: fileURLToPath(new URL("./src/site.css", import.meta.url)) },
         output: {
           assetFileNames: ({ names }) =>

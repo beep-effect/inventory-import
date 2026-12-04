@@ -28,6 +28,7 @@ import { fixLoopComments, loopComments } from "./DocLoopFix.rules.ts"
 import { proposeDocFixes } from "./DocLoopFix.task.ts"
 import { checkDocLoopWrites, docLoopBase, publishDocLoop, resumeDocLoop } from "./DocLoopPublication.task.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
+import { DocFindingKind } from "./DocLoopReview.schema.ts"
 import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
 import type { FingerprintSource } from "./DocSource.rules.ts"
 import { stalePackage } from "./DocStale.task.ts"
@@ -180,7 +181,7 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
         text: target.text,
         evidence: finding.evidence,
         replacement: fix.value.replacement,
-        requiresCategoryChange: finding.kind === "WrongCategory"
+        requiresCategoryChange: DocFindingKind.is.WrongCategory(finding.kind)
       }
     }),
     { concurrency: 1 }
@@ -246,11 +247,15 @@ const pullRequestBody = (input: {
   )
 }
 
-const sourceChunksForTargets = (
-  fingerprints: ReadonlyArray<FingerprintSource>,
-  sources: Readonly<Record<string, SourceReview>>,
+const sourceChunksForTargets = ({
+  fingerprints,
+  sources,
+  docsById
+}: {
+  fingerprints: ReadonlyArray<FingerprintSource>
+  sources: Readonly<Record<string, SourceReview>>
   docsById: MutableHashMap.MutableHashMap<string, DocReviewTarget>
-) => {
+}) => {
   const chunksById = MutableHashMap.empty<string, ReadonlyArray<string>>()
   for (const record of fingerprints) {
     if (O.isNone(record.block)) continue
@@ -298,7 +303,7 @@ const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   if (A.isReadonlyArrayEmpty(candidates)) return docsById
   const extractor = yield* DocExtractor
   const fingerprints = yield* extractor.fingerprintSources(pkg)
-  const chunksById = sourceChunksForTargets(fingerprints, sources, docsById)
+  const chunksById = sourceChunksForTargets({ fingerprints, sources, docsById })
   for (const [id, target] of docsById) {
     MutableHashMap.set(docsById, id, {
       ...target,
@@ -396,12 +401,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     : { targets: [], missing: 0 }
   const docTargets = A.map(A.fromIterable(docsById), ([, target]) => target)
   const missingCategoryBlocks = categories.missing
-  const targets = [
-    ...docTargets,
-    ...categories.targets,
-    ...A.filter(prose, (target) => !A.contains(already, target.id))
-  ]
-  if (A.isReadonlyArrayEmpty(targets)) {
+  const generalTargets = [...docTargets, ...A.filter(prose, (target) => !A.contains(already, target.id))]
+  const targets = generalTargets.length + categories.targets.length
+  if (targets === 0) {
     return [
       `${pkg.name}: no documentation findings to review.`,
       ...(missingCategoryBlocks > 0
@@ -411,7 +413,11 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   }
 
   const base = yield* docLoopBase({ applyOnly })
-  const batches = yield* Effect.forEach(reviewBatches(targets), verdictsFor, { concurrency: 1 })
+  const batches = yield* Effect.forEach(
+    [...reviewBatches(generalTargets), ...reviewBatches(categories.targets)],
+    verdictsFor,
+    { concurrency: 1 }
+  )
   const fixesByBatch = yield* Effect.forEach(batches, fixesFor, { concurrency: 1 })
   const fixes = A.flatten(fixesByBatch)
   const byFile = A.groupBy(fixes, (edit) => edit.file)
@@ -476,7 +482,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     title: `docs: review ${pkg.name}`,
     body: pullRequestBody({
       pkg: pkg.name,
-      targets: targets.length,
+      targets,
       verdicts: A.flatten(batches),
       applyOnly,
       missingCategoryBlocks

@@ -21,7 +21,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 import { isDocReviewTarget, reviewEvidence, validateDocFindings, validateDocVerdicts } from "./DocLoopReview.rules.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
-import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
+import { DocFindingKind, DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
 
 /**
  * The subscription model that judges each documentation finding.
@@ -257,7 +257,7 @@ const checkLensFindings = Effect.fn("DocLoop.checkLensFindings")(function* (inpu
   for (const target of input.targets) {
     if (
       target.categoryMissing === true &&
-      !A.some(findings, (finding) => finding.targetId === target.id && finding.kind === "WrongCategory")
+      !A.some(findings, (finding) => finding.targetId === target.id && DocFindingKind.is.WrongCategory(finding.kind))
     )
       return yield* unavailable(`The documentation lens omitted the missing category in ${target.file}:${target.line}.`)
   }

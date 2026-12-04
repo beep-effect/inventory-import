@@ -3,6 +3,8 @@
  * and a typed session lookup. What Better Auth is configured to do (roles, hooks, rate limits, cookies) is the host's;
  * the secret policy, the spans and the error channel are this driver's.
  *
+ * **Details**
+ *
  * Every call into Better Auth is a span (`BetterAuth.handle`, `BetterAuth.session`) carrying the endpoint and the
  * answer's status, never an email, a password or a cookie.
  *
@@ -151,13 +153,55 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
   /**
    * Better Auth from the settings and the host's options. In production a missing or short secret fails with
    * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
-   * start (its database adapter or a plugin throws) fails with `BetterAuthError`, operation `start`.
+   * start (its database adapter or a plugin throws) fails with `BetterAuthError`, operation `Start`.
    */
   static readonly layer: {
+    /**
+     * Data-first. Supply the host settings and options callback together.
+     *
+     * **Example** (Build a layer with per-request origins)
+     *
+     * ```ts
+     * import { BetterAuth } from "@beep/better-auth/BetterAuth"
+     * import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+     * import * as Layer from "effect/Layer"
+     * import * as O from "effect/Option"
+     * import * as Redacted from "effect/Redacted"
+     *
+     * const settings = BetterAuthSettings.make({ production: false })
+     * const layer = BetterAuth.layer(settings, ({ baseURL, secret }) => ({
+     *   baseURL: O.getOrUndefined(baseURL),
+     *   secret: Redacted.value(secret)
+     * }))
+     * Layer.isLayer(layer)
+     * // => true
+     * ```
+     */
     (
       settings: BetterAuthSettings,
       options: (resolved: ResolvedAuth) => BetterAuthOptions
     ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>
+    /**
+     * Data-last. Bind the options callback before choosing the host settings.
+     *
+     * **Example** (Reuse the host options across deployments)
+     *
+     * ```ts
+     * import { BetterAuth } from "@beep/better-auth/BetterAuth"
+     * import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+     * import * as Layer from "effect/Layer"
+     * import * as Redacted from "effect/Redacted"
+     *
+     * const forSettings = BetterAuth.layer(({ secret, secureCookies }) => ({
+     *   secret: Redacted.value(secret),
+     *   advanced: { useSecureCookies: secureCookies }
+     * }))
+     * const development = forSettings(BetterAuthSettings.make({ production: false }))
+     * const production = forSettings(BetterAuthSettings.make({ production: true }))
+     * [Layer.isLayer(development), Layer.isLayer(production)]
+     * // => [true, true]
+     * ```
+     */
     (
       options: (resolved: ResolvedAuth) => BetterAuthOptions
     ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>

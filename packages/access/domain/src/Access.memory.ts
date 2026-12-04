@@ -20,33 +20,37 @@ import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 import { $I } from "./internal/identity.ts"
 
-export { /**
- * The access tables in memory, initially empty
- *
- * @category models
- */
-AccessMemoryState, /**
- * How a membership row stands to a sign-in account
- *
- * @category models
- */
-MembershipLink, /**
- * A sign-in account and its normalized lookup key
- *
- * @category models
- */
-MemoryAccount, /**
- * A membership row in the access twin
- *
- * @category models
- */
-MemoryMembership } from "./AccessState.memory.ts"
-export { /**
- * The mutable access state shared by the in-memory service implementations.
- *
- * @category services
- */
-AccessMemoryRef } from "./AccessState.memory.ts"
+export {
+  /**
+   * The access tables in memory, initially empty
+   *
+   * @category models
+   */
+  AccessMemoryState /**
+   * How a membership row stands to a sign-in account
+   *
+   * @category models
+   */,
+  MembershipLink /**
+   * A sign-in account and its normalized lookup key
+   *
+   * @category models
+   */,
+  MemoryAccount /**
+   * A membership row in the access twin
+   *
+   * @category models
+   */,
+  MemoryMembership
+} from "./AccessState.memory.ts"
+export {
+  /**
+   * The mutable access state shared by the in-memory service implementations.
+   *
+   * @category services
+   */
+  AccessMemoryRef
+} from "./AccessState.memory.ts"
 
 /**
  * The twin seed boundary, normalizing account keys and filling absent tables
@@ -92,7 +96,7 @@ export type AccessSeed = AccessSeedInput.Encoded
  * The three ports in memory, starting from `seed`. Also provides the state itself, so a test can read what was
  * written.
  *
- * @category layers
+ * @category constructors
  */
 export const accessMemory = (seed?: AccessSeedInput.Encoded): Layer.Layer<AccessPorts | AccessMemoryRef> =>
   Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, AuditTrailStore.memory).pipe(

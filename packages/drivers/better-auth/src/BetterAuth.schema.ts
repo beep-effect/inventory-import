@@ -41,19 +41,14 @@ export const AuthUserId = IdText.pipe(
   $I.annotate("AuthUserId", { description: "Better Auth's account id: who signed in" })
 )
 
-/**
- * The decoded value of `AuthUserId`.
- *
- * @category ids
- */
 export type AuthUserId = typeof AuthUserId.Type
 
-/**
- * `AuthUserId` : its text, without the brand.
- *
- * @category ids
- */
 export declare namespace AuthUserId {
+  /**
+   * The account identifier as issued by Better Auth.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -71,19 +66,14 @@ export const AuthOrganizationId = IdText.pipe(
   $I.annotate("AuthOrganizationId", { description: "Better Auth's organization id" })
 )
 
-/**
- * The decoded value of `AuthOrganizationId`.
- *
- * @category ids
- */
 export type AuthOrganizationId = typeof AuthOrganizationId.Type
 
-/**
- * `AuthOrganizationId` : its text, without the brand.
- *
- * @category ids
- */
 export declare namespace AuthOrganizationId {
+  /**
+   * The organization identifier as issued by Better Auth.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -94,19 +84,14 @@ export declare namespace AuthOrganizationId {
  */
 export const AuthEmail = Email.pipe($I.annotate("AuthEmail", { description: "The email an account signs in with" }))
 
-/**
- * The decoded value of `AuthEmail`.
- *
- * @category models
- */
 export type AuthEmail = typeof AuthEmail.Type
 
-/**
- * `AuthEmail` on the wire.
- *
- * @category models
- */
 export declare namespace AuthEmail {
+  /**
+   * The account email before schema decoding.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -141,12 +126,12 @@ export class AuthSession extends S.Opaque<AuthSession, { readonly brand: unique 
   )
 ) {}
 
-/**
- * `AuthSession` on the wire.
- *
- * @category schemas
- */
 export declare namespace AuthSession {
+  /**
+   * The account ID and email, the expiry instant and the optional active organization.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly userId: AuthUserId.Encoded
     readonly email: AuthEmail.Encoded
@@ -193,19 +178,14 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
   )
 ).pipe($I.annotate("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }))
 
-/**
- * The decoded value of `AuthSessionAnswer`.
- *
- * @category models
- */
 export type AuthSessionAnswer = typeof AuthSessionAnswer.Type
 
-/**
- * `AuthSessionAnswer` as Better Auth hands it: nobody (`null`), or a session and its user.
- *
- * @category models
- */
 export declare namespace AuthSessionAnswer {
+  /**
+   * The SDK answer with a session and its user, or null when nobody is signed in.
+   *
+   * @category models
+   */
   export type Encoded = {
     readonly session: {
       readonly userId: AuthUserId.Encoded
@@ -240,19 +220,14 @@ export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maxim
   $I.annotate("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
 )
 
-/**
- * The decoded value of `AuthEndpoint`.
- *
- * @category models
- */
 export type AuthEndpoint = typeof AuthEndpoint.Type
 
-/**
- * `AuthEndpoint` on the wire.
- *
- * @category models
- */
 export declare namespace AuthEndpoint {
+  /**
+   * The endpoint text before schema decoding.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -297,31 +272,54 @@ export const AuthSecret = AuthSecretKind.mapMembers(() => Tuple.make(ConfiguredS
   $I.annotate("AuthSecret", { description: "How sessions are signed" })
 )
 
-/**
- * The decoded value of `AuthSecret`.
- *
- * @category models
- */
 export type AuthSecret = typeof AuthSecret.Type
 
-/**
- * Each case of `AuthSecret`, and `AuthSecret` on the wire.
- *
- * @category models
- */
 export declare namespace AuthSecret {
-  /** Sessions are signed with the configured secret. */
+  /**
+   * Sessions are signed with the configured secret.
+   *
+   * @category models
+   */
   export type Configured = Extract<AuthSecret, { readonly kind: "Configured" }>
-  /** Development only: a random secret for this process. */
+  /**
+   * Development only: a random secret for this process.
+   *
+   * @category models
+   */
   export type Ephemeral = Extract<AuthSecret, { readonly kind: "Ephemeral" }>
+  /**
+   * The tagged signing choice supplied to the driver.
+   *
+   * @category models
+   */
   export type Encoded = Configured.Encoded | Ephemeral.Encoded
+  /**
+   * The configured signing case's encoded representation.
+   *
+   * @category models
+   */
   export namespace Configured {
+    /**
+     * The configured case carries a redacted signing secret.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Configured"
       readonly secret: Redacted.Redacted<string>
     }
   }
+  /**
+   * The development signing case's encoded representation.
+   *
+   * @category models
+   */
   export namespace Ephemeral {
+    /**
+     * The ephemeral case requests a process-local signing secret.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Ephemeral"
     }
@@ -376,19 +374,14 @@ export const RoutePath = S.String.pipe(
   $I.annotate("RoutePath", { description: "A route's path without its trailing slashes" })
 )
 
-/**
- * The decoded value of `RoutePath`.
- *
- * @category models
- */
 export type RoutePath = typeof RoutePath.Type
 
-/**
- * `RoutePath` as it is written.
- *
- * @category models
- */
 export declare namespace RoutePath {
+  /**
+   * The route path text before trailing slashes are removed.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -437,12 +430,12 @@ export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly br
   )
 ) {}
 
-/**
- * `AuthDriverOptions` as the library resolves them.
- *
- * @category schemas
- */
 export declare namespace AuthDriverOptions {
+  /**
+   * The SDK options for base path and trailing-slash matching.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly basePath?: string | null | undefined
     readonly advanced?: { readonly skipTrailingSlashes?: boolean | undefined } | undefined

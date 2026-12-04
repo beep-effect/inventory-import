@@ -107,24 +107,29 @@ class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Opened", { description: "Workbook metadata and archive bytes before reading rows" }))
 ) {}
 
-export type { /**
- * Workbook metadata and archive bytes before reading rows
- *
- * @category models
- */
-Opened, /**
- * A worksheet listed in the workbook XML
- *
- * @category models
- */
-SheetEntry, /**
- * Cached rendering information for a worksheet style
- *
- * @category models
- */
-StyleFormat }
+export type {
+  /**
+   * Workbook metadata and archive bytes before reading rows
+   *
+   * @category models
+   */
+  Opened /**
+   * A worksheet listed in the workbook XML
+   *
+   * @category models
+   */,
+  SheetEntry /**
+   * Cached rendering information for a worksheet style
+   *
+   * @category models
+   */,
+  StyleFormat
+}
 
-/** What the sheet reader needs to know of a number format. */
+/** What the sheet reader needs to know of a number format.
+ *
+ * @category converting
+ */
 export const styleOf = (format: XlsxNumberFormat): StyleFormat => {
   const dated = isDateFormat(format.code)
   return StyleFormat.make({
@@ -316,6 +321,8 @@ const spreadsheetTyped = Effect.fnUntraced(function* (input: {
 /**
  * Opens a workbook: checks what the file is, counts every part against the caps, and reads the workbook part, the
  * styles and the shared text. The sheets' own XML is left for the pass that reads rows.
+ *
+ * @category programs
  */
 export const open = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array

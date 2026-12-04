@@ -16,7 +16,7 @@ import * as Struct from "effect/Struct"
 import { RepoError } from "../../Cli.errors.ts"
 import { docGotchas } from "./DocBlock.rules.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
-import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
+import { DocFindingKind, DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
 
 /**
  * Selects the source evidence shared with the documentation lens and its independent verifier.
@@ -97,7 +97,7 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
     const target = MutableHashMap.get(targetsById, finding.targetId)
     if (O.isNone(target)) return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
     if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
-    if (target.value.categoryOnly === true && finding.kind !== "WrongCategory")
+    if (target.value.categoryOnly === true && !DocFindingKind.is.WrongCategory(finding.kind))
       return yield* refusal(`Finding "${finding.id}" is outside the target's category review.`)
     const span = yield* evidenceSpan({ finding, target: target.value })
     const prior = O.getOrElse(MutableHashMap.get(reviewed, finding.targetId), A.empty<Span>)

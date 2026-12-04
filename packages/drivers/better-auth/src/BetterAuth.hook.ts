@@ -3,6 +3,8 @@
  * an Effect leaves as a Promise: one of the Promise law's entry points, and the only one for hooks. A host's options
  * write no Promise.
  *
+ * **Details**
+ *
  * The one thing not to break: a refusal must reject with Better Auth's own `APIError`, or Better Auth answers 500 where
  * the person should read why (a closed sign-up reads "FORBIDDEN" with its sentence).
  *
@@ -35,12 +37,12 @@ export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: un
   { description: "A hook refused what Better Auth was about to do" }
 ) {}
 
-/**
- * `HookRefused` on the wire.
- *
- * @category errors
- */
 export declare namespace HookRefused {
+  /**
+   * The refusal's tag and message.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HookRefused"
     readonly message: string
@@ -62,7 +64,7 @@ export type AuthBackgroundTasks = NonNullable<NonNullable<BetterAuthOptions["adv
  * @example
  * before: (user) => hook(mayCreate(user.email) ? Effect.void : Effect.fail(HookRefused.make({ message: closed })))
  *
- * @category runners
+ * @category converting
  */
 export const hook = <A>(effect: Effect.Effect<A, HookRefused>) =>
   Effect.runPromise(

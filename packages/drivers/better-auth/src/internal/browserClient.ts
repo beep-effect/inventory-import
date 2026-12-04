@@ -24,7 +24,11 @@ type ClientOptions = Pick<NonNullable<Parameters<typeof createAuthClient>[0]>, "
 export const makeBrowserClient = (options: ClientOptions) =>
   createAuthClient({ ...options, plugins: [organizationClient()] })
 
-/** The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret. */
+/**
+ * The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret.
+ *
+ * @category constants
+ */
 export const browserClient: BrowserClient = makeBrowserClient({
   fetchOptions: {
     onRequest: (context) => {

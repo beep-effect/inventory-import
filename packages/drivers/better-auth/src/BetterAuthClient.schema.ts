@@ -38,12 +38,12 @@ export class Credentials extends S.Opaque<Credentials, { readonly brand: unique 
   }).pipe($I.annotate("Credentials", { description: "An email and its password, as typed on the sign-in form" }))
 ) {}
 
-/**
- * `Credentials` on the wire.
- *
- * @category schemas
- */
 export declare namespace Credentials {
+  /**
+   * The sign-in form's email and password as strings.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: string
     readonly password: string
@@ -67,12 +67,12 @@ export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique sy
   }).pipe($I.annotate("NewAccount", { description: "A new account, as typed on the sign-up form" }))
 ) {}
 
-/**
- * `NewAccount` on the wire.
- *
- * @category schemas
- */
 export declare namespace NewAccount {
+  /**
+   * The account name, email and password as strings.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly email: string
@@ -96,12 +96,12 @@ export class NewOrganization extends S.Opaque<NewOrganization, { readonly brand:
   }).pipe($I.annotate("NewOrganization", { description: "A new organization the signed-in person will run" }))
 ) {}
 
-/**
- * `NewOrganization` on the wire.
- *
- * @category schemas
- */
 export declare namespace NewOrganization {
+  /**
+   * The organization's name and slug as strings.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly slug: string
@@ -115,8 +115,9 @@ export declare namespace NewOrganization {
  *
  * Better Auth did not do what the browser asked. `status` is the refusal's HTTP status, none when no answer came (the
  * network, or an answer that could not be read); `sentence` is Better Auth's own message ("Invalid email or password"),
- * when it gave one: the provider's text, which a screen maps to the app's words by `code` rather than showing as it is
- * (decision 2026-12-01, every failure in the app's words). `code` is Better Auth's machine-readable reason, when given.
+ * when it gave one. A screen uses Better Auth's machine-readable `code`, when present, to choose the app's wording.
+ *
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
  * @category errors
  */
@@ -146,9 +147,10 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
  * **Details**
  *
  * Better Auth's browser client could not be fetched: after a deploy, the page asks for a chunk of its code that is no
- * longer served. Not a refusal and not a bug: a screen says that a newer version is out, with Reload (decision
- * 2026-12-01, every failure in the app's words, and a missing chunk offers Reload). `cause` is what the browser rejected
- * the import with, kept whole for the log; it stays in the page.
+ * longer served. The screen says a newer version is available and offers Reload. `cause` retains the import rejection
+ * for the browser log.
+ *
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
  * @category errors
  */
@@ -167,24 +169,24 @@ export class BetterAuthClientNotLoaded extends S.TaggedError<
   }
 ) {}
 
-/**
- * `BetterAuthClientNotLoaded` on the wire.
- *
- * @category errors
- */
 export declare namespace BetterAuthClientNotLoaded {
+  /**
+   * The serialized cause of the rejected browser import.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BetterAuthClientNotLoaded"
     readonly cause: S.Json
   }
 }
 
-/**
- * `BetterAuthRefused` on the wire.
- *
- * @category errors
- */
 export declare namespace BetterAuthRefused {
+  /**
+   * The refusal's optional HTTP status, code and message.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BetterAuthRefused"
     readonly status: O.Option<number>
@@ -238,12 +240,12 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
   }).pipe($I.annotate("ClientAnswer", { description: "Whether Better Auth did what the browser asked" }))
 ) {}
 
-/**
- * `ClientAnswer` as the client answers.
- *
- * @category schemas
- */
 export declare namespace ClientAnswer {
+  /**
+   * A nullable SDK error with its status and optional code and message.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly error: {
       readonly status: number

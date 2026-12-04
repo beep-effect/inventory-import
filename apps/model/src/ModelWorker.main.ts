@@ -51,6 +51,7 @@ export { ModelWorkerEnv, ModelWorkerName, modelWorkerEnv } from "./Bindings.rule
  */
 export { Collector } from "./Telemetry.layer.ts"
 
+/** Supply the telemetry collector used by the model Worker. */
 export { ModelWorkerCollector } from "./Telemetry.layer.ts"
 export { traceSamplingRate } from "./TraceSampling.config.ts"
 

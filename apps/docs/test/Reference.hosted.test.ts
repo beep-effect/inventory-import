@@ -27,8 +27,9 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 const dist = fileURLToPath(new URL("../dist", import.meta.url))
 const modelFile = fileURLToPath(new URL("../../../.data/docs/model.json", import.meta.url))
 
-it.effect("loads the JSON-LD of every generated page as a connected graph with no blank nodes", () =>
-  Effect.gen(function* () {
+it.effect(
+  "loads the JSON-LD of every generated page as a connected graph with no blank nodes",
+  Effect.fnUntraced(function* () {
     const fs = yield* FileSystem.FileSystem
     const model = yield* fs.readFileString(modelFile).pipe(Effect.flatMap(S.decodeEffect(DocModelJson)))
     const publicModules = A.filter(model.modules, ({ public: published }) => published === true)
@@ -62,43 +63,44 @@ it.effect("loads the JSON-LD of every generated page as a connected graph with n
         expect(graph.match(object, type)).not.toHaveLength(0)
       }
     }
-  }).pipe(Effect.provide(NodeFileSystem.layer))
+  }, Effect.provide(NodeFileSystem.layer))
 )
 
-it.effect("reads the Role module with JavaScript disabled in light, dark, and at 390 pixels", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const server = yield* Effect.acquireRelease(
-      Effect.promise(() =>
-        preview({ root, configFile: false, appType: "mpa", preview: { host: "127.0.0.1", port: 0 } })
-      ),
-      (server) =>
-        Effect.callback<void>((resume) => {
-          server.httpServer.close(() => resume(Effect.void))
-        })
-    )
-    const browser = yield* Effect.acquireRelease(
-      Effect.promise(() => chromium.launch()),
-      (browser) => Effect.promise(() => browser.close())
-    )
-    const address = yield* O.fromNullishOr(server.httpServer.address()).pipe(
-      O.flatMap((address) => (P.isObject(address) ? O.some(address) : O.none())),
-      Effect.fromOption
-    )
-    const origin = `http://127.0.0.1:${address.port}`
-    const path = "/reference/@inventory/kernel/modules/Role/"
-    const artifacts = `${dist}/../.scratch`
-    yield* fs.makeDirectory(artifacts, { recursive: true })
+it.effect(
+  "reads the Role module with JavaScript disabled in light, dark, and at 390 pixels",
+  Effect.fnUntraced(
+    function* () {
+      const fs = yield* FileSystem.FileSystem
+      const server = yield* Effect.acquireRelease(
+        Effect.promise(() =>
+          preview({ root, configFile: false, appType: "mpa", preview: { host: "127.0.0.1", port: 0 } })
+        ),
+        (server) =>
+          Effect.callback<void>((resume) => {
+            server.httpServer.close(() => resume(Effect.void))
+          })
+      )
+      const browser = yield* Effect.acquireRelease(
+        Effect.promise(() => chromium.launch()),
+        (browser) => Effect.promise(() => browser.close())
+      )
+      const address = yield* O.fromNullishOr(server.httpServer.address()).pipe(
+        O.flatMap((address) => (P.isObject(address) ? O.some(address) : O.none())),
+        Effect.fromOption
+      )
+      const origin = `http://127.0.0.1:${address.port}`
+      const path = "/reference/@inventory/kernel/modules/Role/"
+      const artifacts = `${dist}/../.scratch`
+      yield* fs.makeDirectory(artifacts, { recursive: true })
 
-    const variants = [
-      { name: "light", colorScheme: "light", viewport: { width: 1320, height: 900 } },
-      { name: "dark", colorScheme: "dark", viewport: { width: 1320, height: 900 } },
-      { name: "phone-390", colorScheme: "light", viewport: { width: 390, height: 844 } }
-    ] as const
-    const backgrounds = yield* Effect.forEach(
-      variants,
-      ({ name, colorScheme, viewport }) =>
-        Effect.gen(function* () {
+      const variants = [
+        { name: "light", colorScheme: "light", viewport: { width: 1320, height: 900 } },
+        { name: "dark", colorScheme: "dark", viewport: { width: 1320, height: 900 } },
+        { name: "phone-390", colorScheme: "light", viewport: { width: 390, height: 844 } }
+      ] as const
+      const backgrounds = yield* Effect.forEach(
+        variants,
+        Effect.fnUntraced(function* ({ name, colorScheme, viewport }: (typeof variants)[number]) {
           const page = yield* Effect.promise(() => browser.newPage({ javaScriptEnabled: false, viewport, colorScheme }))
           const response = yield* Effect.promise(() => page.goto(origin + path))
           expect(response?.status()).toBe(200)
@@ -136,8 +138,11 @@ it.effect("reads the Role module with JavaScript disabled in light, dark, and at
           yield* Effect.promise(() => page.close())
           return layout.background
         }),
-      { concurrency: 1 }
-    )
-    expect(A.dedupe(backgrounds)).toHaveLength(2)
-  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer))
+        { concurrency: 1 }
+      )
+      expect(A.dedupe(backgrounds)).toHaveLength(2)
+    },
+    Effect.scoped,
+    Effect.provide(NodeFileSystem.layer)
+  )
 )
