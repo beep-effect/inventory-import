@@ -1,0 +1,7 @@
+{
+  "base": "8e93159cc00358de489a71c5de1089f567e92f33",
+  "exports": {
+    "RootDeclaration:Value:@beep/duckdb/WitnessTables.service.tableReaderLayer": "67536fe6aaf588acc6840be5ae6c88486fc9e4bce278f0c8034c2bf7a265eeba:94c9f58d98ebd148e92a0f8e26b6ed3ae613253bd6b8e9c74caf39ab1c0c9fc8",
+    "RootDeclaration:Value:@beep/duckdb/internal/identity.$DuckdbId": "f0fe6f2aa427604d0dabd5b70b2977462a1b8639b8a13c79deaa948aebd83885:c6590d9a5b20bfa3459461296194f27cb3be62dfc466bd63e13cd6dc1bf1dadf"
+  }
+}

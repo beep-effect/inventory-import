@@ -794,7 +794,7 @@ export const importsEndpoints = Effect.gen(function* () {
     // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
     const takenBack = confirmed ? [] : draft.takenBack
     const fixed = confirmed ? yield* imports.fixed(draft.id, actor.organizationId) : { rows: 0, cells: 0 }
-    // What a press names, as the catalog's model holds the import; none where the server runs without it.
+    // What a press names when the server can read the model's picture of the import.
     const press = O.isSome(commands)
       ? yield* commands.value.press({ importId: draft.id, actor })
       : O.none<PressPicture>()
@@ -845,6 +845,7 @@ export const importsEndpoints = Effect.gen(function* () {
       history,
       takeBack,
       takenBack,
+      legacyReview: !draft.modelStaged && O.isNone(press),
       press
     })
   })
