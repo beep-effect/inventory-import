@@ -526,9 +526,8 @@ describe("the check recorder", () => {
           ["Types", ["--filter=@beep/cli-help"]],
           ["Types", ["--filter=@x/a"]]
         ])
-        const last = A.last(endedOf(lines))
-        assertTrue(O.isSome(last), "expected the command's Ended line")
-        expect([last.value.outcome, A.map(last.value.turbo, (kept) => kept.counts)]).toEqual([
+        const last = yield* Effect.fromOption(A.last(endedOf(lines)))
+        expect([last.outcome, A.map(last.turbo, (kept) => kept.counts)]).toEqual([
           RunOutcome.cases.Passed.make({}),
           [counts]
         ])

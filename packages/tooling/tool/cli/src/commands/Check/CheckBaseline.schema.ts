@@ -1,5 +1,5 @@
 /**
- * The cases of the check-footprint baseline, as data: what each runs under `bun`, and the one file the one-file case
+ * The cases of the baseline of what a check costs, as data: what each runs under `bun`, and the one file the one-file case
  * edits. `check baseline <case>` runs a case and records each run under a label; `check history --summary` reads them.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import type { HostLoad } from "./CheckRecord.schema.ts"
 import { RunLabel, RunSubject } from "./CheckRecord.schema.ts"
 
 /**
- * A case of the check-footprint baseline
+ * A case of the baseline of what a check costs
  *
  * **Details**
  *
@@ -37,7 +37,7 @@ export const BaselineCase = LiteralKit([
   "types",
   "promises",
   "tests"
-]).pipe($I.annotate("BaselineCase", { description: "A case of the check-footprint baseline" }))
+]).pipe($I.annotate("BaselineCase", { description: "A case of the baseline of what a check costs" }))
 
 export type BaselineCase = typeof BaselineCase.Type
 

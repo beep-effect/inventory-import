@@ -1,5 +1,5 @@
 /**
- * `bun run beep check baseline <case>`: runs one case of the check-footprint baseline a number of times, each run
+ * `bun run beep check baseline <case>`: runs one case of the baseline of what a check costs a number of times, each run
  * recorded under a label, and prints the summary of the label's runs; with `--dry` it prints what it would start and
  * for how long, and starts nothing.
  *

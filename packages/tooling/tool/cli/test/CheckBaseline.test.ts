@@ -201,10 +201,10 @@ describe("the baseline command", () => {
         const fs = yield* FileSystem.FileSystem
         const start = DateTime.makeUnsafe(Date.UTC(2026, 11, 5, 2, 0))
         // A warm run that passed in 4 minutes, and one interrupted after 10 seconds.
-        const run = (id: string, seconds: number, outcome: RunOutcome) => [
+        const run = (ran: { readonly id: string; readonly seconds: number; readonly outcome: RunOutcome }) => [
           CheckRecordLine.cases.Started.make({
             v: 1,
-            id: RecordId.make(id),
+            id: RecordId.make(ran.id),
             pid: 100,
             startTicks: O.none(),
             host: "test",
@@ -220,9 +220,9 @@ describe("the baseline command", () => {
           }),
           CheckRecordLine.cases.Ended.make({
             v: 1,
-            id: RecordId.make(id),
-            at: DateTime.addDuration(start, Duration.seconds(seconds)),
-            outcome,
+            id: RecordId.make(ran.id),
+            at: DateTime.addDuration(start, Duration.seconds(ran.seconds)),
+            outcome: ran.outcome,
             cpu: CpuUsage.cases.NotMeasured.make({ reason: "a test" }),
             memory: MemoryUsage.cases.NotMeasured.make({ reason: "a test" }),
             host: O.none(),
@@ -231,8 +231,8 @@ describe("the baseline command", () => {
           })
         ]
         const lines = [
-          ...run("p-1", 240, RunOutcome.cases.Passed.make({})),
-          ...run("i-1", 10, RunOutcome.cases.Interrupted.make({}))
+          ...run({ id: "p-1", seconds: 240, outcome: RunOutcome.cases.Passed.make({}) }),
+          ...run({ id: "i-1", seconds: 10, outcome: RunOutcome.cases.Interrupted.make({}) })
         ]
         // Under .git, so the worktree stays clean for the baseline's refusal of one with changes.
         const folder = repo.join(repo.root, ".git", "records")
