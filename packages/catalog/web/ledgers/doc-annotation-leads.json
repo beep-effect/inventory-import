@@ -62,7 +62,5 @@
   "packages/catalog/web/src/Review/Vendors.form.ts": 1,
   "packages/catalog/web/src/Review/values/DimensionsDraft.value.ts": 1,
   "packages/catalog/web/src/Review/values/ReviewLocal.value.ts": 1,
-  "packages/catalog/web/src/Review/values/VendorDraft.value.ts": 1,
-  "packages/catalog/web/src/Upload/Upload.atoms.ts": 2,
-  "packages/catalog/web/src/Upload/Upload.state.ts": 7
+  "packages/catalog/web/src/Review/values/VendorDraft.value.ts": 1
 }

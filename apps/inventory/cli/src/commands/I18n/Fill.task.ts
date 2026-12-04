@@ -1,0 +1,181 @@
+/**
+ * Translate missing and stale catalog entries, and write only after every answer passes the catalog checks.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Console from "effect/Console"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+
+import { Parser, Store } from "n3"
+import { ts } from "ts-morph"
+
+import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+
+import { App } from "../../App.service.ts"
+import { CommandFailed } from "../../Cli.errors.ts"
+import type { MissingRow } from "./Catalog.task.ts"
+import { catalogFailure, catalogRows, readCatalogFile, setTranslation } from "./Catalog.task.ts"
+import { checkTranslation } from "./Translation.rules.ts"
+
+const labels = "http://www.w3.org/2004/02/skos/core#prefLabel"
+
+interface Term {
+  readonly english: string
+  readonly translated: string
+}
+
+const termList = Effect.fn("I18n.termList")(function* (): Effect.fn.Return<
+  ReadonlyArray<Term>,
+  CommandFailed,
+  App | FileSystem.FileSystem
+> {
+  const app = yield* App
+  const graph = new Store()
+  for (const path of [
+    "packages/ontology/generated/inventory.owl.ttl",
+    "packages/ontology/generated/inventory.skos.ttl"
+  ]) {
+    const turtle = yield* readCatalogFile(app.file("..", "..", path))
+    const quads = yield* Effect.try({
+      try: () => new Parser().parse(turtle),
+      catch: () => catalogFailure({ path, message: "The ontology could not be read as Turtle" })
+    })
+    graph.addQuads(quads)
+  }
+  return A.flatMap(graph.getQuads(null, labels, null, null), (quad) => {
+    if (quad.object.termType !== "Literal" || quad.object.language !== "en") return []
+    return A.flatMap(graph.getObjects(quad.subject, labels, null), (term) =>
+      term.termType === "Literal" && term.language === "es"
+        ? [{ english: quad.object.value, translated: term.value }]
+        : []
+    )
+  })
+})
+
+/** Check each provider key, message and term before the caller writes any source file. */
+export const applyBatch = Effect.fn("I18n.applyBatch")(function* (input: {
+  readonly batch: ReadonlyArray<MissingRow>
+  readonly terms: ReadonlyArray<Term>
+  readonly answer: ReadonlyArray<{ readonly key: string; readonly text: string }>
+  readonly model: string
+  readonly on: string
+}): Effect.fn.Return<void, CommandFailed | S.SchemaError> {
+  const { batch } = input
+  if (input.answer.length !== batch.length)
+    return yield* catalogFailure({
+      path: batch[0]?.key ?? "i18n fill",
+      message: "The translation batch returned the wrong number of rows"
+    })
+  for (const [index, row] of batch.entries()) {
+    const returned = A.filter(input.answer, (entry) => entry.key === String(index))
+    if (!A.isReadonlyArrayNonEmpty(returned) || returned.length !== 1)
+      return yield* catalogFailure({ path: row.key, message: "The translation answer omitted or repeated this key" })
+    const text = yield* Effect.fromResult(
+      checkTranslation({ ...row, translated: returned[0].text, terms: input.terms })
+    ).pipe(Effect.mapError((message) => catalogFailure({ path: row.key, message })))
+    yield* setTranslation({ row, text, model: input.model, on: input.on })
+  }
+})
+
+const translate = Effect.fn("I18n.translate")(function* (input: {
+  readonly rows: ReadonlyArray<MissingRow>
+  readonly terms: ReadonlyArray<Term>
+}): Effect.fn.Return<void, CommandFailed | S.SchemaError, OpenRouter> {
+  const router = yield* OpenRouter
+  const now = yield* DateTime.now
+  const on = DateTime.formatIsoDateUtc(now)
+  for (const batch of A.chunksOf(input.rows, 12)) {
+    const rows = A.map(batch, (row, index) => ({
+      key: String(index),
+      context: row.book,
+      message: row.name,
+      english: row.english
+    }))
+    const prompt = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({ terms: input.terms, rows })
+    const question = ModelPrompt.make({
+      name: "SpanishCatalog",
+      system: O.some(
+        "Translate user-facing inventory software messages into natural Spanish. Use formal address consistently when speaking to the reader. Preserve MessageFormat 2 variables, functions, options, selectors and plural branches exactly. Preserve literal identifiers, item codes and keyboard shortcuts. Keep the accepted file values true and false exactly as lowercase English tokens wherever the input mentions them. Use the approved Spanish terms. Return each numbered key exactly once with the translated text."
+      ),
+      prompt
+    })
+    const answer = yield* router
+      .generateObject(question, S.Struct({ rows: S.Array(S.Struct({ key: S.String, text: S.String })) }))
+      .pipe(
+        Effect.mapError((failure) =>
+          catalogFailure({
+            path: batch[0].key,
+            message: `OpenRouter could not translate this batch (${failure.trouble})`
+          })
+        )
+      )
+    yield* applyBatch({ batch, terms: input.terms, answer: answer.value.rows, model: answer.answered.model, on })
+  }
+})
+
+const configuredModel = Effect.fn("I18n.configuredModel")(function* (): Effect.fn.Return<
+  Layer.Layer<OpenRouter>,
+  CommandFailed,
+  App | FileSystem.FileSystem
+> {
+  const app = yield* App
+  const path = app.file("wrangler.jsonc")
+  const source = yield* readCatalogFile(path)
+  const config = ts.parseConfigFileTextToJson(path, source)
+  const { vars } = yield* S.decodeUnknownEffect(
+    S.Struct({ vars: S.Struct({ AI_MODEL: ModelId, AI_FALLBACK_MODELS: S.String }) })
+  )(config.config).pipe(
+    Effect.mapError(() => catalogFailure({ path, message: "The inventory model settings could not be read" }))
+  )
+  const key = yield* Config.Redacted("OPENROUTER_API_KEY").pipe(
+    Effect.mapError(() =>
+      catalogFailure({
+        path: "OPENROUTER_API_KEY",
+        message: "OpenRouter needs its configured key to fill missing entries"
+      })
+    )
+  )
+  const fallbackModels = yield* S.decodeEffect(S.Array(ModelId))(
+    A.filter(A.map(Str.split(vars.AI_FALLBACK_MODELS, ","), Str.trim), Str.isNonEmpty)
+  ).pipe(Effect.mapError(() => catalogFailure({ path, message: "Invalid fallback model identifier" })))
+  return OpenRouter.layerFetch(
+    OpenRouterSettings.make({ model: vars.AI_MODEL, fallbackModels, apiKey: O.some(key) }),
+    ModelPolicy.default
+  )
+})
+
+/** Fill the repository's Spanish catalogs using the model configured for the inventory application. */
+export const fillSpanish = Effect.fn("I18n.fillSpanish")(function* (
+  model: Effect.Effect<Layer.Layer<OpenRouter>, CommandFailed, App | FileSystem.FileSystem> = configuredModel()
+): Effect.fn.Return<void, CommandFailed | S.SchemaError, App | FileSystem.FileSystem | Scope.Scope> {
+  const rows = yield* catalogRows()
+  if (A.isReadonlyArrayEmpty(rows)) return yield* Console.log("Spanish is current. No files changed.")
+  const terms = yield* termList()
+  const files = HashMap.fromIterable(A.map(rows, (row) => [row.file.getFilePath(), row] as const))
+  const layer = yield* model
+  const context = yield* Layer.build(layer)
+  yield* translate({ rows, terms }).pipe(Effect.provideContext(context))
+  for (const [path, row] of files) {
+    if ((yield* readCatalogFile(path)) !== row.original)
+      return yield* catalogFailure({ path, message: "This catalog changed while its translations were being prepared" })
+  }
+  const fs = yield* FileSystem.FileSystem
+  for (const [path, row] of files)
+    yield* fs
+      .writeFileString(path, row.file.getFullText())
+      .pipe(Effect.mapError(() => catalogFailure({ path, message: "Could not write the translated entries" })))
+  yield* Console.log(`Filled ${rows.length} Spanish entries in ${HashMap.size(files)} files.`)
+})

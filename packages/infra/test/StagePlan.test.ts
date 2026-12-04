@@ -360,7 +360,7 @@ describe("the plan of a stage", () => {
     expect(planOf("dev_ben")).toMatchObject({ kind: "Personal", deployed: false })
   })
 
-  it("only production is at a host name, holds a model key, and has no seed", () => {
+  it("ordinary rehearsals use workers.dev and synthetic seeds without a model key", () => {
     const others = A.map(["pr-1", "pr-999", "staging", "test_a", "dev_a"], planOf)
     expect(A.every(others, (other) => other.address.at === "WorkersDev")).toBe(true)
     expect(A.every(others, (other) => other.modelKey.from === "Nowhere")).toBe(true)
@@ -391,7 +391,7 @@ describe("the plan of a stage", () => {
     const refused = kindOf("live_ben")
     assertFailure(refused, UnknownStage.make({ stage: "live_ben" }))
     expect(refused.failure.message).toBe(
-      '"live_ben" is not a stage of this app. Name one with --stage: prod, staging, pr-<number>, test_<user> or dev_<user>.'
+      '"live_ben" is not a stage of this app. Name one with --stage: prod, staging, auth-integration, pr-<number>, test_<user> or dev_<user>.'
     )
   })
 
@@ -427,7 +427,9 @@ describe("the plan of a stage", () => {
   // production is never seeded or given test accounts, and a personal stage is never deployed.
   it.prop("every plan the schema allows is the one its stage name gives", [Arbitrary.schema(StagePlan)], ([value]) => {
     expect(planFor(value.stage)).toEqual(Result.succeed(value))
-    expect(testPasswordOf(value) === "None").toBe(value.kind === "Production" || value.kind === "Personal")
+    expect(testPasswordOf(value) === "None").toBe(
+      value.kind === "Production" || value.kind === "Personal" || value.kind === "AuthIntegration"
+    )
   })
 
   describe("the password a stage's test accounts take", () => {

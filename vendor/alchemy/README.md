@@ -12,7 +12,7 @@
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `3b8fa1b` of the library's `main`, pinned on 2026-12-03: 19 packages, 41.4 MB as files.
+The commit is `3b8fa1b` of the library's `main`, pinned on 2026-12-03: 21 packages, 42.0 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -24,6 +24,7 @@ The commit is `3b8fa1b` of the library's `main`, pinned on 2026-12-03: 19 packag
 | `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 309.1 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 7 |
 | `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 204.9 kB | 3 |
+| `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 340.6 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
 | `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 121.4 kB | 1 |
 | `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.3 kB | 1 |
@@ -33,6 +34,7 @@ The commit is `3b8fa1b` of the library's `main`, pinned on 2026-12-03: 19 packag
 | `@distilled.cloud/core` | 1.0.0-rc.23 | Apache-2.0 | 424.7 kB | 0 |
 | `@distilled.cloud/github` | 1.0.0-rc.23 | Apache-2.0 | 2.4 MB | 1 |
 | `@distilled.cloud/iceberg` | 1.0.0-rc.23 | Apache-2.0 | 100.1 kB | 1 |
+| `@distilled.cloud/neon` | 1.0.0-rc.23 | Apache-2.0 | 264.5 kB | 1 |
 | `@distilled.cloud/s3` | 1.0.0-rc.23 | Apache-2.0 | 488.4 kB | 2 |
 | `alchemy` | 2.0.0-beta.88 | Apache-2.0 | 1.9 MB | 2 |
 <!-- pin:end -->

@@ -22,6 +22,7 @@ import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
 import { agentsCommand, appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
+import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
 import { lintCommand } from "./commands/Lint/Lint.command.ts"
@@ -62,6 +63,7 @@ export const rootCommand = Command.make("beep").pipe(
     depsCommand,
     docsCommand(() => tree),
     hookCommand,
+    i18nCommand,
     infraCommand,
     lawsCommand,
     lintCommand,

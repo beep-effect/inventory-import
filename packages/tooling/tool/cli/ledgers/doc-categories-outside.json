@@ -89,7 +89,6 @@
   "packages/tooling/tool/cli/src/commands/Forward/Forward.data.ts": 1,
   "packages/tooling/tool/cli/src/commands/Forward/Forward.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Forward/Forward.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts": 6,
   "packages/tooling/tool/cli/src/commands/Hook/Hook.rules.ts": 5,
   "packages/tooling/tool/cli/src/commands/Hook/Hook.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Hook/Hook.task.ts": 3,

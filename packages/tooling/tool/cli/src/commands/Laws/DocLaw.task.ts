@@ -29,29 +29,12 @@ import { fixSource } from "../Docs/DocFix.rules.ts"
 import { linkResolver } from "../Docs/DocLinks.rules.ts"
 import { DocModel } from "../Docs/DocModel.schema.ts"
 import { leadFindings } from "./DocAnnotationLeads.check.ts"
-import { docBlocks } from "./DocBlocks.check.ts"
 import { categoryFindings, categoryRules } from "./DocCategories.check.ts"
+import type { DocLaw } from "./DocLaw.data.ts"
+import { docChecks, docLawNames } from "./DocLaw.data.ts"
 import type { DocPlace } from "./DocLaw.schema.ts"
 import { DocLinkTargets, DocPackageFindings } from "./DocLaw.schema.ts"
-import { docLayout } from "./DocLayout.check.ts"
-import { docLinks } from "./DocLinks.check.ts"
-import { docOverloads } from "./DocOverloads.check.ts"
-import { docTags } from "./DocTags.check.ts"
 import { ledgerAgainst, ledgerOnMain, ledgerShard, readLedger, writeLedger } from "./internal/ledger.ts"
-
-const blockChecks = {
-  "doc-blocks": docBlocks,
-  "doc-layout": docLayout,
-  "doc-links": docLinks,
-  "doc-overloads": docOverloads,
-  "doc-tags": docTags
-}
-
-/** The documentation laws that have package findings and a workspace ledger. */
-export const docLawNames: ReadonlyArray<DocLaw> = [...R.keys(blockChecks), "doc-categories", "doc-annotation-leads"]
-
-/** A documentation law that contributes to the workspace ledger gate. */
-export type DocLaw = keyof typeof blockChecks | "doc-categories" | "doc-annotation-leads"
 
 const modelWorkspaces = Effect.fn("DocLaw.modelWorkspaces")(function* (): Effect.fn.Return<
   ReadonlyArray<Workspace>,
@@ -148,7 +131,9 @@ const placesOf = Effect.fn("DocLaw.places")(function* (input: {
   readonly model: DocModel.Encoded
 }): Effect.fn.Return<ReadonlyArray<DocPlace.Encoded>, RepoError, Repo> {
   const { law, model } = input
+  if (law === "doc-categories" || law === "doc-annotation-leads") return yield* maintenancePlaces({ law, model })
   const repo = yield* Repo
+  const check = yield* docChecks[law]
   if (
     law === "doc-links" &&
     (A.some(model.modules, (m) => A.isReadonlyArrayNonEmpty(m.signatureLinks ?? [])) ||
@@ -175,7 +160,7 @@ const placesOf = Effect.fn("DocLaw.places")(function* (input: {
           see: A.map(b.see, (see) => ({ ...see, links: A.map(see.links, link) }))
         }
       }
-    return docLinks({
+    return check({
       ...model,
       modules: A.map(model.modules, (b) => ({
         ...linked(b)([]),
@@ -187,8 +172,7 @@ const placesOf = Effect.fn("DocLaw.places")(function* (input: {
       apis: A.map(model.apis, (b) => linked(b)(b.namespacePath))
     })
   }
-  if (law === "doc-categories" || law === "doc-annotation-leads") return yield* maintenancePlaces({ law, model })
-  return blockChecks[law](model)
+  return check(model)
 })
 
 const readModel = Effect.fn("DocLaw.readModel")(function* (

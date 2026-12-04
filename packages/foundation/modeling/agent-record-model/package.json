@@ -16,6 +16,7 @@
     "./LocalEnrollment": "./src/LocalEnrollment.schema.ts",
     "./Link": "./src/Link.schema.ts",
     "./Outcome": "./src/Outcome.schema.ts",
+    "./PullEvidence": "./src/PullEvidence.schema.ts",
     "./Redactor": "./src/Redactor.ts",
     "./SourceReader": "./src/SourceReader.ts",
     "./TableReader": "./src/TableReader.ts",

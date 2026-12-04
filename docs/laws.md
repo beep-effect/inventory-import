@@ -173,7 +173,7 @@ copied tests included, with no override.
   places in 67 files on 2026-12-01, compared with main's as the bans' ledgers are, and only falls.
 - **A union is told apart by its own match** (Benjamin, 2026-11-30, "unions:check holds SF-6 and the census closes
   the rest"; `docs/standards/schema-first.md`, SF-6; goals/schema-and-unions, step 3): in any code file under `apps/`
-  and `packages/` that is not a test, no `switch` (one on a `_tag` is `tags:check`'s), no discriminator (`kind`,
+  and `packages/` that is not a test, no discriminator (`kind`,
   `type`, `status`, `state`, `mode`, `variant`, `step`, `outcome`) compared by hand with a word some schema declares
   (`LiteralKit`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag), and no `S.Union` with a struct or class
   member that no `S.toTaggedUnion` closes (`unions:check`, `bun run beep laws unions`). The law reads the syntax tree;
@@ -390,6 +390,9 @@ copied tests included, with no override.
   exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
   kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
   beep-effect (`goals/package-quality-loop/beep-effect.md`).
+- **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
+  the statement and the match APIs to use. `hook idioms` gives the same guidance as an advisory hint. See
+  [No switch statement](standards/no-switch.md) for coverage and the matcher choices.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with

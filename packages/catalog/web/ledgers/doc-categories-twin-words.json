@@ -20,7 +20,5 @@
   "packages/catalog/web/src/Result/values/ResultFilter.value.ts": 1,
   "packages/catalog/web/src/Review/Dimensions.form.ts": 3,
   "packages/catalog/web/src/Review/Vendors.form.ts": 1,
-  "packages/catalog/web/src/Review/values/StoredAnswer.value.ts": 1,
-  "packages/catalog/web/src/Upload/Upload.atoms.ts": 1,
-  "packages/catalog/web/src/Upload/Upload.state.ts": 3
+  "packages/catalog/web/src/Review/values/StoredAnswer.value.ts": 1
 }

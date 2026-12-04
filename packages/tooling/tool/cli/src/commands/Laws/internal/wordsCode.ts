@@ -30,6 +30,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
@@ -184,20 +185,17 @@ const isTable = (input: { readonly value: unknown; readonly namespaces: Readonly
 const boundIn = (pattern: unknown): ReadonlyArray<{ readonly name: string; readonly start: number }> => {
   if (!isNode(pattern)) return []
   if (pattern.type === syntaxNodeTypes.Identifier) return [{ name: nameOf(pattern), start: pattern.start }]
-  switch (pattern.type) {
-    case "ObjectPattern":
-      return A.flatMap(nodes(pattern["properties"]), (property) =>
+  return Match.value(pattern.type).pipe(
+    Match.when("ObjectPattern", () =>
+      A.flatMap(nodes(pattern["properties"]), (property) =>
         property.type === "RestElement" ? boundIn(property["argument"]) : boundIn(property["value"])
       )
-    case "ArrayPattern":
-      return A.flatMap(nodes(pattern["elements"]), boundIn)
-    case "AssignmentPattern":
-      return boundIn(pattern["left"])
-    case "RestElement":
-      return boundIn(pattern["argument"])
-    default:
-      return []
-  }
+    ),
+    Match.when("ArrayPattern", () => A.flatMap(nodes(pattern["elements"]), boundIn)),
+    Match.when("AssignmentPattern", () => boundIn(pattern["left"])),
+    Match.when("RestElement", () => boundIn(pattern["argument"])),
+    Match.orElse(() => [])
+  )
 }
 
 /** What a declared name holds, as the law reads it: a function, a table of constants, or any other value. */

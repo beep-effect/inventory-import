@@ -11,7 +11,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -174,8 +174,10 @@ const editedFiles = {
   "notes.md": "# notes\n"
 }
 
-/** A checkout of its own whose program, asked `hook <name>`, refuses with words of its own. */
-const otherCheckout = Effect.fn("HookCommandTest.otherCheckout")(function* (): Effect.fn.Return<
+/** A checkout of its own with a stand-in program for `hook <name>`. */
+const otherCheckout = Effect.fn("HookCommandTest.otherCheckout")(function* (
+  program = 'console.error("said by its own checkout")\nprocess.exit(2)\n'
+): Effect.fn.Return<
   string,
   PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
@@ -187,8 +189,7 @@ const otherCheckout = Effect.fn("HookCommandTest.otherCheckout")(function* (): E
     "packages/x/src/a.ts": "export const a = 1\n",
     "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts":
       'Command.make("defaults", {}, () => run)\nCommand.make("idioms", {}, () => run)\n',
-    // A stand-in for that checkout's program: it says so on standard error and refuses.
-    "packages/tooling/tool/cli/src/bin.main.ts": 'console.error("said by its own checkout")\nprocess.exit(2)\n'
+    "packages/tooling/tool/cli/src/bin.main.ts": program
   }
   yield* Effect.forEach(
     R.toEntries(files),
@@ -216,6 +217,47 @@ layer(services, { timeout: "120 seconds" })("the hooks after an edit, run as Cla
       expect(ran.err).toEqual([
         `${file}  dual:check: 1 places where 0 are allowed, at lines 7; write ${dualPlainSpec.instead}\n1 new breaks in 1 files`
       ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hook idioms suggests match APIs on stdout and exits successfully",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const path = yield* Path.Path
+      const folder = yield* planted({
+        "select.ts": `${header}export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n`
+      })
+      const file = path.join(folder, "select.ts")
+      const ran = yield* hooked({ hook: "idioms", stdin: edit(file) })
+      assertSuccess(ran.ended, undefined)
+      expect(ran.err).toEqual([])
+      expect(ran.out).toContain("additionalContext")
+      expect(ran.out).toContain("a switch statement")
+      expect(ran.out).toContain("effect/Match")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hook idioms renders its own hint for an edit in another checkout",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const externalContext = json({
+        hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "Message from the other checkout" }
+      })
+      const other = yield* otherCheckout(`console.log(${json(externalContext)})\n`)
+      const clean = yield* hooked({ hook: "idioms", stdin: edit(path.join(other, "packages/x/src/a.ts")) })
+      silent(clean)
+
+      const changed = path.join(other, "packages/x/src/checkout-note\nextra.ts")
+      yield* fs.writeFileString(changed, `${header}export function select(value: number) { switch (value) {} }\n`)
+      const ran = yield* hooked({ hook: "idioms", stdin: edit(changed) })
+      assertSuccess(ran.ended, undefined)
+      expect(ran.err).toEqual([])
+      expect(ran.out).toContain("Line 7  a switch statement")
+      expect(ran.out).toContain("effect/Match")
+      expect(ran.out).not.toContain("Message from the other checkout")
+      expect(ran.out).not.toContain("checkout-note")
     }, Effect.scoped)
   )
 
