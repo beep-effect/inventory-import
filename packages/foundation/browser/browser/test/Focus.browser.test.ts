@@ -15,7 +15,7 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
-import { focusReturned } from "@beep/browser/Focus.browser"
+import { focusReturned } from "@beep/browser/Focus"
 
 /** A stand-in page: the returned function gives focus back to an element that has the attribute `mark`, or none. */
 const focusEvents = Effect.fnUntraced(function* (): Effect.fn.Return<

@@ -17,7 +17,7 @@ import type * as Scope from "effect/Scope"
 
 import { afterEach, vi } from "vitest"
 
-import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { installPageRuntime, pageRuntime } from "@beep/browser/PageRuntime"
 
 import { early, forgetEarly, takeEarly } from "@inventory/client/Early.browser"
 

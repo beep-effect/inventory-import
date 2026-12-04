@@ -63,7 +63,7 @@ import {
 } from "@tanstack/react-table"
 
 // Local change: timers and the history clock run on the page's one runtime.
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import {
   createDataGridCoreRowModel,

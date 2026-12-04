@@ -19,9 +19,8 @@ Effect is read at `~/YeeBois/references/effect/effect`, commit `685a5aec5a`; a p
 owns the names EI-1 to EI-5. Ours are PS-1 to PS-14. The counts behind each answer are in
 [the census](../../explorations/ideal-architecture/research/06-public-surface-census.md).
 
-The check of most rules is `bun run beep laws internals`. Today it reports and refuses nothing; step 13 of the plan
-puts it into `bun run check`, once steps 6 to 12 have fixed what it lists. Until then a rule checked only by it is
-held by review.
+The check of most rules is `bun run beep laws internals`. The root check runs it as `internals:check`. Every owned break fails the check.
+Vendored findings stay visible for the upstream note.
 
 ## The words
 
@@ -209,9 +208,7 @@ No law reads "opened but unread".
 In a UI package `internal/` holds `identity.ts` and nothing else, and private means only "not in `exports`"
 ([no exemption](../../explorations/ideal-architecture/decisions/2026-11-29-internal-is-no-exemption-in-a-ui-package.md),
 [identity.ts](../../explorations/ideal-architecture/decisions/2026-11-29-identity-ts-is-the-one-file-internal-holds-in-a-ui-package.md)).
-Check: `laws block-files`. The files still under a UI package's `internal/` move with
-[goals/ui-grammar](../../goals/ui-grammar/PLAN.md), steps 12 and 13; step 12 of goals/public-surface reads the UI
-packages against this standard once those close.
+Check: `laws block-files`.
 
 ## `identity.ts`
 

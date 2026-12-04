@@ -41,7 +41,6 @@ import ModelWorker, {
   traceSamplingRate
 } from "@inventory/model-app/Worker"
 
-import { authIntegration } from "./AuthIntegration.stack.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
@@ -58,6 +57,7 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
+import { authIntegration } from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 
 /**

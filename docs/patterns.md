@@ -83,7 +83,7 @@ record: Effect.fn("records.record")(function* ({ params }) {
   return found.value
 })
 
-// web: one read per code, each an atom made once and kept by its key (`perKey` from `@beep/browser/PerKey.runtime`)
+// web: one read per code, each an atom made once and kept by its key (`perKey` from `@beep/browser/PerKey`)
 const record = perKey((code: string) => catalogApi.query((api) => api.items.record({ params: { code } })))
 // in the screen: useAtomValue(record(code)), an AsyncResult with the endpoint's own failures
 ```

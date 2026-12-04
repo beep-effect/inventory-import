@@ -16,7 +16,7 @@ import * as O from "effect/Option"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Atom from "effect/reactivity/Atom"
 
-import { localStore } from "@beep/browser/Storage.browser"
+import { localStore } from "@beep/browser/Storage"
 
 import { refusal, storedJson } from "./Kept.browser.ts"
 

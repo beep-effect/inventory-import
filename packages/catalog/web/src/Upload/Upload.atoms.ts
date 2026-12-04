@@ -26,7 +26,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
-import { data, droppedFiles, query } from "@beep/browser/Dom.browser"
+import { data, droppedFiles, query } from "@beep/browser/Dom"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"

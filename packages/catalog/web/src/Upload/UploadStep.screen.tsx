@@ -17,7 +17,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import * as React from "react"
 
-import { inputInPicker } from "@beep/browser/Dom.browser"
+import { inputInPicker } from "@beep/browser/Dom"
 
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { request } from "@inventory/client/Http.browser"

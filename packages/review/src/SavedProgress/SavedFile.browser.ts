@@ -13,7 +13,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
-import { fileDatabase } from "@beep/browser/Storage.browser"
+import { fileDatabase } from "@beep/browser/Storage"
 
 import type { ProgressScope } from "./SavedProgress.rules.ts"
 import { progressKey } from "./SavedProgress.rules.ts"

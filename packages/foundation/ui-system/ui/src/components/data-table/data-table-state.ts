@@ -30,7 +30,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 // Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"

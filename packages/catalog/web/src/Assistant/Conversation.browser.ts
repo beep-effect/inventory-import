@@ -15,7 +15,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { browserStorage, storageText } from "@beep/browser/Storage.browser"
+import { browserStorage, storageText } from "@beep/browser/Storage"
 
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 

@@ -11,7 +11,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 /**
  * A piece of the page's code could not be loaded: after a deploy, the page asks for a chunk that is no longer served.

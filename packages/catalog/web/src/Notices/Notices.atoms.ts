@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { member } from "@inventory/client/Member.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"

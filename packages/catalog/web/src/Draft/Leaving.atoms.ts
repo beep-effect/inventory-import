@@ -10,8 +10,8 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { sharedStorage } from "@beep/browser/Storage.browser"
-import { browserWindow } from "@beep/browser/Window.browser"
+import { sharedStorage } from "@beep/browser/Storage"
+import { browserWindow } from "@beep/browser/Window"
 
 import { member } from "@inventory/client/Member.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"

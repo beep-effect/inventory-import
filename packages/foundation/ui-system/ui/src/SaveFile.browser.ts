@@ -11,7 +11,7 @@ import * as Exit from "effect/Exit"
 import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 /**
  * Saves text as a CSV file from the browser, under the name given. The text is made by the caller at the press, so a

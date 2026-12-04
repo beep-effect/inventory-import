@@ -9,7 +9,7 @@ import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import { firstChild, viewport } from "@beep/browser/Dom.browser"
+import { firstChild, viewport } from "@beep/browser/Dom"
 
 /** Whether a strip has chips hidden past its left and right edges. */
 type More = { readonly left: boolean; readonly right: boolean }

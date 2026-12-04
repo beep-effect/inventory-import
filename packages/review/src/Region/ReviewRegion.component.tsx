@@ -29,8 +29,8 @@ import {
 } from "lucide-react"
 import * as React from "react"
 
-import { byId } from "@beep/browser/Dom.browser"
-import { platform } from "@beep/browser/Window.browser"
+import { byId } from "@beep/browser/Dom"
+import { platform } from "@beep/browser/Window"
 
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {

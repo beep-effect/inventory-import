@@ -15,8 +15,8 @@ import * as Neon from "@alchemy.run/neon"
 
 import { Email } from "@beep/schema/Email"
 
-import { Hostname } from "./Stage.schema.ts"
-import { $InfraId } from "./internal/identity.ts"
+import { Hostname } from "../Stage.schema.ts"
+import { $InfraId } from "./identity.ts"
 
 const $I = $InfraId.create("AuthIntegration")
 
