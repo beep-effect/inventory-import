@@ -105,7 +105,7 @@ describe("ui packages, from what the workspaces declare", () => {
       uiPackageOf({ dir: "apps/inventory", family: O.none(), layer: O.none() }),
       uiPackageOf({ dir: "packages/foundation/ui-system/ui", family: O.some("ui-system"), layer: O.some("library") })
     ])
-    expect(isUiFile("apps/inventory/src/web/pages/ActivityPage.screen.tsx", packages)).toBe(true)
+    expect(isUiFile("apps/inventory/src/web/Activity/ActivityPage.screen.tsx", packages)).toBe(true)
     expect(isUiFile("apps/inventory/src/server/index.ts", packages)).toBe(false)
     expect(isUiFile("apps/inventory/src/api/Api.ts", packages)).toBe(false)
     expect(isUiFile("packages/foundation/ui-system/ui/src/PageHeader.component.tsx", packages)).toBe(true)

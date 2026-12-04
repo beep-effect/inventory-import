@@ -103,7 +103,7 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the layer provides Collector, a Context.Reference whose value is an Option of an exporter function"
   },
   {
-    file: "apps/inventory/test/web/traceContext.test.ts",
+    file: "apps/inventory/test/web/Telemetry/traceContext.test.ts",
     places: 1,
     reason:
       "the test client is HttpClient.make's value; rebuilding it with X.of would drop the prototype methods get() uses"

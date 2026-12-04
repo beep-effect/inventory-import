@@ -223,7 +223,7 @@ export declare namespace OpenImports {
   }
 }
 
-/** How many past imports the first screen and the activity view are sent. The rest are counted. */
+/** How many past imports the Upload screen is sent. The rest are counted. */
 export const pastImportsShown = 50
 
 /** The organization's confirmed imports, newest first, and how many older ones were left out. */

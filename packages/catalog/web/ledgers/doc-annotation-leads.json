@@ -48,7 +48,6 @@
   "packages/catalog/web/src/Import/values/ImportStep.value.ts": 1,
   "packages/catalog/web/src/Import/values/OpenWorkbook.value.ts": 1,
   "packages/catalog/web/src/Items/ItemEdit.form.ts": 3,
-  "packages/catalog/web/src/Items/values/EditorState.value.ts": 1,
   "packages/catalog/web/src/Items/values/ItemSave.value.ts": 1,
   "packages/catalog/web/src/Notices/values/Notice.value.ts": 1,
   "packages/catalog/web/src/Notices/values/NoticesKept.value.ts": 1,

@@ -25,12 +25,11 @@
   ],
   "files": {
     "apps/inventory/src/api/v1/Document.rules.ts": [3, 0, 0, 0],
-    "apps/inventory/src/web/Workspace.component.tsx": [1, 0, 0, 0],
-    "apps/inventory/src/web/components/app/AppSidebar.component.tsx": [2, 0, 0, 0],
-    "apps/inventory/src/web/pages/ActivityPage.screen.tsx": [1, 0, 0, 0],
+    "apps/inventory/src/web/Activity/ActivityPage.screen.tsx": [1, 0, 0, 0],
+    "apps/inventory/src/web/Shell/AppSidebar.component.tsx": [1, 0, 0, 0],
     "apps/inventory/test/server/AddressLimit.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/stack/Stack.slow.test.ts": [1, 0, 0, 0],
-    "apps/inventory/test/web/session.test.ts": [1, 0, 0, 0],
+    "apps/inventory/test/web/Shell/session.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/web/support/page.ts": [1, 0, 0, 0],
     "packages/access/host/src/Auth.config.ts": [2, 0, 0, 0],
     "packages/access/web/src/AuditEvents/AuditEvents.atoms.ts": {

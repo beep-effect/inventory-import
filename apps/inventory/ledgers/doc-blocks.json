@@ -7,6 +7,5 @@
   "apps/inventory/src/server/Model.route.ts": 1,
   "apps/inventory/src/server/Models.service.ts": 1,
   "apps/inventory/src/server/Security.rules.ts": 2,
-  "apps/inventory/src/web/Workspace.component.tsx": 1,
-  "apps/inventory/src/web/components/app/ThemeToggle.component.tsx": 1
+  "apps/inventory/src/web/Shell/ThemeToggle.component.tsx": 1
 }
