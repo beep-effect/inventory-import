@@ -354,7 +354,9 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 
 - The Boolean quick filter says false and true; today's says Yes and No (the floor gives booleans no words).
 - A Float shows its single-precision digits (1.100000023841858); an empty String shows nothing, not "Not set".
-- `hide` writes every hidden column whenever the hidden set differs from the one the table opened with.
+- `hide` writes every hidden column whenever the hidden set differs from the one the table opened with; with none
+  hidden it writes `show`, the columns shown that the table opened hidden, never an empty `hide=`. An empty `pin`
+  writes no key and reads back as opened (no control reaches it).
 - View loads lazily, as the menus do; today's does not.
 - On the Every type tab the header line still counts the items.
 - The commit that put Items in the address imports the Every type files the next commit adds: the commit between does

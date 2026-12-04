@@ -1,7 +1,7 @@
 /**
  * A table's query and view in the page's address, and back: today's compact keys (`sort=sku.asc,name.desc`,
  * `joinOperator=or`, `search=steel`, one key a filtered column, `category=in.Supplies,Packaging`), with no page key,
- * under the table's prefix, and the view's `hide` and `pin` where they differ from the view the table opened with. A
+ * under the table's prefix, and the view's `hide` (or `show`) and `pin` where they differ from the view the table opened with. A
  * tree the compact keys cannot write back exactly goes whole in `where`, as base64url JSON. A bad key is refused with
  * its reason and read as if it were absent.
  *
@@ -80,7 +80,7 @@ const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? ke
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
 const queryKeys = ["sort", "joinOperator", "search", "where"] as const
 /** The view's keys. */
-const viewKeys = ["hide", "pin"] as const
+const viewKeys = ["hide", "show", "pin"] as const
 
 /**
  * Whether an address key is one the table's query writes: its sort, join, search, `where`, or a column's key.
@@ -595,27 +595,40 @@ const pinsOf = (view: TableView): ReadonlyArray<string> =>
 const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && A.every(a, (item, index) => item === b[index])
 
+// An empty list writes no key, so `?hide=` never stays in the address. Every column shown where the table opened with
+// some hidden is written as `show`, the columns shown that it opened hidden, so the view is still kept. No held column
+// where it opened with some held writes no key and reads back as opened (no control of the screen reaches it).
+const listKey = (prefix: string, key: (typeof viewKeys)[number], list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
+  A.isReadonlyArrayEmpty(list) ? [] : [[keyOf(prefix, key), A.join(list, ",")] as const]
+
 /**
- * Writes a view as address keys: `hide`, the hidden columns, and `pin`, the held ones (`name.start`), each only when
- * it differs from the view the table opened with.
+ * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is), and
+ * `pin`, the held ones (`name.start`), each only when it differs from the view the table opened with. An empty list
+ * writes no key.
  *
  * @category rules
  */
 export const writeView: {
   (options: ViewAddressOptions): (view: TableView) => ReadonlyArray<AddressEntry>
   (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry>
-} = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> =>
-  A.appendAll(
-    sameList(hiddenOf(view), hiddenOf(options.base)) ? [] : [[keyOf(options.prefix, "hide"), A.join(hiddenOf(view), ",")] as const],
-    sameList(pinsOf(view), pinsOf(options.base)) ? [] : [[keyOf(options.prefix, "pin"), A.join(pinsOf(view), ",")] as const]
+} = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> => {
+  const hidden = hiddenOf(view)
+  const openedHidden = hiddenOf(options.base)
+  return A.appendAll(
+    sameList(hidden, openedHidden)
+      ? []
+      : A.isReadonlyArrayEmpty(hidden)
+        ? listKey(options.prefix, "show", openedHidden)
+        : listKey(options.prefix, "hide", hidden),
+    sameList(pinsOf(view), pinsOf(options.base)) ? [] : listKey(options.prefix, "pin", pinsOf(view))
   )
-)
+})
 
 const namesOf = (text: string): ReadonlyArray<string> => (Str.isEmpty(text) ? [] : Str.split(text, ","))
 
 /**
- * Reads a view from the address over the view the table opened with: `hide` says every hidden column, `pin` every
- * held one. A name the table does not have is refused with why; the rest still apply.
+ * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the
+ * columns shown that it opened hidden), `pin` every held one. A name the table does not have is refused with why; the rest still apply.
  *
  * @category rules
  */
@@ -629,7 +642,11 @@ export const readView: {
       ([, text]) => text
     )
   const known = (name: string) => A.some(options.base.columns, (column) => column.property === name)
-  const hidden = O.map(at("hide"), namesOf)
+  // `hide` names every hidden column; `show` the columns shown that the table opened hidden.
+  const shown = O.map(at("show"), namesOf)
+  const hidden = O.orElse(O.map(at("hide"), namesOf), () =>
+    O.map(shown, (names) => A.filter(hiddenOf(options.base), (name) => !A.contains(names, name)))
+  )
   const pins = O.map(at("pin"), (text) =>
     A.map(namesOf(text), (part): Result.Result<readonly [string, ColumnPin], string> => {
       const dot = O.getOrElse(Str.lastIndexOf(".")(part), () => -1)
@@ -643,6 +660,10 @@ export const readView: {
   const refusedHidden = O.match(hidden, {
     onNone: () => [],
     onSome: (names) => A.map(A.filter(names, (name) => !known(name)), (name) => `hide: no column "${name}"`)
+  })
+  const refusedShown = O.match(shown, {
+    onNone: () => [],
+    onSome: (names) => A.map(A.filter(names, (name) => !known(name)), (name) => `show: no column "${name}"`)
   })
   const pinned = O.map(pins, A.getSuccesses)
   return {
@@ -665,6 +686,9 @@ export const readView: {
         })
       )
     }),
-    refused: A.appendAll(refusedHidden, O.match(pins, { onNone: () => [], onSome: A.getFailures }))
+    refused: A.appendAll(
+      A.appendAll(refusedHidden, refusedShown),
+      O.match(pins, { onNone: () => [], onSome: A.getFailures })
+    )
   }
 })

@@ -249,6 +249,14 @@ describe("a table's view in the address", () => {
     ])
   })
 
+  it("writes no empty key: every column shown again is written as the columns shown that it opened hidden", () => {
+    const shown = TableView.make({
+      columns: A.map(base.columns, (column) => ColumnView.make({ ...column, hidden: false }))
+    })
+    expect(writeView(shown, options)).toEqual([["show", "reorderPoint,lotTracked,tags,firstReceivedOn,dimensions,createdAt"]])
+    expect(readView(writeView(shown, options), options).value).toEqual(shown)
+  })
+
   it("refuses a column the table does not have", () => {
     const read = readView([["hide", "sku,nope"], ["pin", "name.middle"]], options)
     expect(read.refused).toEqual(['hide: no column "nope"', 'pin: "name.middle"'])
@@ -276,9 +284,21 @@ describe("a table's view in the address", () => {
       )
       const json = S.encodeResult(TableView.pipe(S.fromJsonString))
       const encode = (view: TableView) => json(view).pipe(Result.getSuccess, O.getOrUndefined)
+      // No held column writes no key, so it reads back as the opened view's held columns (`listKey`).
+      const expected = (view: TableView) =>
+        TableView.make({
+          columns: A.map(view.columns, (column, index) =>
+            ColumnView.make({
+              ...column,
+              pin: A.some(view.columns, (found) => found.pin !== "None")
+                ? column.pin
+                : O.getOrElse(A.get(base.columns, index), () => column).pin
+            })
+          )
+        })
       const result = yield* Arbitrary.checkEffect(views, (view) => {
         const back = readView(writeView(view, options), options)
-        return A.isReadonlyArrayEmpty(back.refused) && encode(back.value) === encode(view)
+        return A.isReadonlyArrayEmpty(back.refused) && encode(back.value) === encode(expected(view))
       }, { runs: 200 })
       passed(result)
     })
