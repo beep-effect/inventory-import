@@ -10,6 +10,8 @@ Benjamin operates the integration stage in the preview account. Use the exact co
 
 ## Deploy and verify
 
+The [state-store upgrade](https://github.com/beep-effect/inventory-import/pull/1046) landed on main as `8e1fb7b0b`. The trial branch integrated it in `ecb32cd3a`. Use the commit whose own hosted Preview succeeds in [the trial PR](https://github.com/beep-effect/inventory-import/pull/1042).
+
 1. Load the preview account’s Alchemy profile, scoped Cloudflare and Neon credentials, `AUTH_INTEGRATION_ZONE`, `AUTH_INTEGRATION_NEON_ORG`, the verified `AUTH_INTEGRATION_MAILBOX`, and a private random `AUTH_INTEGRATION_SCIM_TOKEN` through the operator’s private environment. Use the same token on the second apply. The fixture uses a separate private `AUTH_INTEGRATION_REVIEWER_PASSWORD` of at least twenty characters for the second administrator. Keep the session free of shell tracing.
 2. Run `bunx alchemy plan --stage auth-integration --profile inventory-preview`. Check the organization, synthetic parent, child branch, D1, Hyperdrive, sender, public site and private model Worker. The PostgreSQL migration applies only on the child. Confirm sender verification and DNS readiness in Cloudflare.
 3. Run `bunx alchemy deploy --stage auth-integration --profile inventory-preview`. Copy its six nonsecret resource IDs to the operator environment as shown below. Keep the first set of IDs.
