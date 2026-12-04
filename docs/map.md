@@ -70,7 +70,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.service.ts` | one Context.Service and the Layer that makes it | kernel, driver, infra, ontology, tool, app | [`packages/tooling/tool/cli/src/Repo.service.ts`](../packages/tooling/tool/cli/src/Repo.service.ts) | `block-files`, `boundaries`, `service-shape` |
 | `.errors.ts` | the tagged errors a package fails with | kernel, driver, tool, library | [`packages/tooling/tool/cli/src/Cli.errors.ts`](../packages/tooling/tool/cli/src/Cli.errors.ts) | `block-files`, `boundaries`, `reporting`, `die` |
 | `.layer.ts` | one Layer that provides what others ask for, named for what it provides | app | [`apps/inventory/src/server/App.layer.ts`](../apps/inventory/src/server/App.layer.ts) | `block-files`, `boundaries`, `loggers` |
-| `.main.ts` | a process's entry: it wires the Layers and runs | web, ontology, tool, app | [`packages/tooling/tool/cli/src/bin.main.ts`](../packages/tooling/tool/cli/src/bin.main.ts) | `block-files`, `boundaries`, `scripts` |
+| `.main.ts` | a process's entry: it wires the Layers and runs. A host holds only src/bin.main.ts | web, ontology, tool, app, host | [`packages/tooling/tool/cli/src/bin.main.ts`](../packages/tooling/tool/cli/src/bin.main.ts) | `block-files`, `boundaries`, `scripts` |
 | `.stack.ts` | one Alchemy stack, or an entry of one | infra | [`packages/infra/src/Inventory.stack.ts`](../packages/infra/src/Inventory.stack.ts) | `block-files`, `boundaries` |
 | `.data.ts` | a table of constants | web, review, ontology, tool, app, library | [`packages/access/web/src/Access.data.ts`](../packages/access/web/src/Access.data.ts) | `block-files`, `boundaries`, `words` |
 | `.vocab.ts` | a vocabulary, as one registry value | kernel, library | [`packages/foundation/primitive/observability/src/Keys.vocab.ts`](../packages/foundation/primitive/observability/src/Keys.vocab.ts) | `block-files`, `boundaries`, `ontology-terms` |
@@ -134,6 +134,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `literal-case` | Every literal member and tag is PascalCase, or its call carries the mark literal-case with why it keeps its spelling | offered to beep-effect |
 | `locale-format` | Reader formatting goes through @beep/locale and catalogs are checked against their cases | own |
 | `loggers` | No Logger.layer on the server that drops Logger.tracerLogger: a log line stays an event on its span | offered to beep-effect |
+| `logging-privacy` | Check log arguments and keys, Redacted openings and schema diagnostics | offered to beep-effect |
 | `lower` | Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none | own |
 | `metrics` | No metric made outside a .metrics.ts file, and none labelled past the allowed subset | offered to beep-effect |
 | `model-inputs` | Every file a model reaches through its relative imports is an input of verify | own |
