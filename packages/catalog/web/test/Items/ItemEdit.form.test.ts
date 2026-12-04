@@ -162,7 +162,10 @@ describe("the item form against the recorded reader verdicts", () => {
         { concurrency: 1 }
       )
       const recorded = yield* fingerprint(verdicts)
-      expect(recorded).toBe("71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257")
+      expect(
+        recorded,
+        "Compare the field verdicts and wire edits with the recorded cases. For a new field, keep the existing-field verdicts in this fingerprint and assert the new field separately."
+      ).toBe("71e76ffc0afc8d1d4bbc7a84eea14c0aab17c24ce6a82a82f9a428e6fc826257")
     })
   )
 })
@@ -234,7 +237,10 @@ describe("a stored item's boxes against formOf", () => {
         { concurrency: 1 }
       )
       const recorded = yield* fingerprint(verdicts)
-      expect(recorded).toBe("e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91")
+      expect(
+        recorded,
+        "Compare the opened boxes with the recorded cases. For a new box, keep the existing boxes in this fingerprint and assert the new box's initial value and round trip separately."
+      ).toBe("e89c508e1812aa8e715b28f37db1d4e28b5fea1a5cb1c348e5d50c66e6489f91")
       // An item within what an edit may hold reads back as it is stored.
       yield* Effect.forEach(
         A.filter(items, (item) => !O.exists(item.description, (text) => Str.length(text) > maxDescriptionLength)),
