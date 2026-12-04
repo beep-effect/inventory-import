@@ -110,6 +110,11 @@ describe("Drizzle without a database", () => {
         build: (db) => db.select({ a: checked.id, id: checked.id }).from(checked)
       })
       expect(twice).toMatchObject({ stage: "Encode", cause: DrizzleAnswerRefused.make({ field: "a" }) })
+      const renamed = yield* refusalOf({
+        reads,
+        build: (db) => db.select({ total: sql<number>`count(*)`.as("n") }).from(checked)
+      })
+      expect(renamed).toMatchObject({ stage: "Encode", cause: DrizzleAnswerRefused.make({ field: "total" }) })
       expect(MutableHashSet.size(reads)).toBe(0)
     })
   )

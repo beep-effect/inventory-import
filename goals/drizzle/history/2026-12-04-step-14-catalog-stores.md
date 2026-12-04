@@ -112,6 +112,40 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
     `ConfirmRefusedAfterModel` (31 tests).
   - catalog-host's tests pass (213), and `apps/model`'s fast tests (111).
 
+## ItemStore
+
+- **Moved:** every statement.
+  - The page and its count, in one `D1.batch` as before. Each is a `Drizzle.statement` resolved where the page is
+    read, on the store's own `Drizzle`, because its conditions and order are the page's own.
+  - The facets: the counts of each category, unit and flag, and the totals, in one `D1.batch`.
+  - The words-as-typed lookup and the item read after an edit wrote nothing, through `Drizzle.query`.
+  - The edit: the audit line, an `INSERT … SELECT` into access-host's `activity`, then the `UPDATE … RETURNING`,
+    both under the same `EXISTS` guard, built with `exists` over `item`.
+  - Every column a filter or a sort names is now `item`'s own Drizzle column, so a column that does not exist is
+    still a type error.
+- **Outside the store:**
+  - `Drizzle.statement` now accepts an expression answered under its own `.as` name, keyed by that name. Drizzle
+    writes `<expression> as "<key>"`, so D1 answers it under the key, as a column under its stored name. The
+    counts, the minimums and the maximums need it. A column under another key, or an expression without `.as`
+    or under another key, is still refused. A fast test refuses an expression under another key, and the slow test
+    counts rows through one.
+  - `internal/itemRow.ts` gains `itemSelection`, `item`'s columns keyed by their stored names. `itemColumns` stays
+    for `internal/importReads.ts`, ImportStore's, until that moves.
+- **Stays raw, with a reason:**
+  - The full-text search: `rowid IN (SELECT rowid FROM itemSearch WHERE itemSearch MATCH …)`, and the
+    words-as-typed lookup's `EXISTS (… MATCH value …)` over `json_each`. The FTS5 table is not declared, by step 7.
+  - The `json_each` lists: a search word's LIKE patterns and a filter's list of values, one bound value each.
+  - The filters' text: `instr(lower(…))`, `IS NOT`, the empty tests and `CAST(unitCost AS REAL)`. Each is an `sql`
+    fragment over `item`'s columns, with every value bound.
+  - The orders: `COLLATE NOCASE`, `CAST … AS REAL` and `(column IS NULL) ASC`.
+  - The audit line's `json_object(…)` fact and its fixed `'ItemEdited'` and `''`.
+- **Checked:**
+  - `@beep/d1`, `catalog-host` (source and tests) and `apps/model` type-check.
+  - Both packages lint clean. The laws for defaults, dual, fn-return, schema-types, identity, imports,
+    boundaries, comment paths, collections, hazards and format pass.
+- **Not checked here:** no suite ran locally. Hosted CI runs the Items slow tests, the d1 slow test and the
+  journeys.
+
 ## What stays raw, so far
 
 | Store | Statement | Reason |
@@ -121,3 +155,4 @@ Only these two stores use catalog's `internal/auditLine.ts`, so they moved toget
 | `HeldItems` | `ORDER BY rowid` on `itemRowCopy` | `rowid` is no declared column; the write order has no other key |
 | `SuggestionStore` | the whole-suggestion condition | a `CASE` with a fixed cap; an `sql` fragment over the table's columns |
 | `ConfirmPlanStore` | the expiry page's row-value cursor; the piece insert's `(SELECT 1)` source | a row-value comparison and a select without a table; no builder writes either |
+| `ItemStore` | the FTS5 `MATCH` subqueries; `json_each` lists; filter and order fragments; the audit fact's `json_object` | `itemSearch` is not declared; one bound value per list; `instr`, `COLLATE NOCASE`, `CAST` and `IS NULL` ordering have no builder; all over `item`'s columns |
