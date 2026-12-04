@@ -205,6 +205,7 @@ const pullRequestBody = (input: {
   readonly pkg: string
   readonly targets: number
   readonly verdicts: ReadonlyArray<FindingWithVerdict>
+  readonly applyOnly: boolean
 }) => {
   const receipt = A.map(
     input.verdicts,
@@ -222,11 +223,15 @@ const pullRequestBody = (input: {
         onEmpty: () => ["The lens reported no findings."],
         onNonEmpty: (lines) => lines
       }),
-      "",
-      "## Checks",
-      "",
-      "- \`bun run check:changed\` passed before commit. The publication hook ran on push.",
-      ""
+      ...(input.applyOnly
+        ? []
+        : [
+            "",
+            "## Checks",
+            "",
+            "- \`bun run check:changed\` passed before commit. The publication hook ran on push.",
+            ""
+          ])
     ],
     "\n"
   )
@@ -237,20 +242,22 @@ const pullRequestBody = (input: {
  *
  * @category programs
  */
-export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
-  asked: string
-): Effect.fn.Return<
+export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
+  readonly asked: string
+  readonly applyOnly: boolean
+}): Effect.fn.Return<
   ReadonlyArray<string>,
   RepoError | Config.ConfigError,
   Repo | DocExtractor | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner | GitHub | SessionSources
 > {
   yield* docLoopWorkstation
+  const { asked, applyOnly } = input
   const repo = yield* Repo
   const pkg = yield* packageFor(asked)
   const extractor = yield* DocExtractor
   const proseFile = `${pkg.dir}/ledgers/docs-prose-reviewed.json`
   const codeFile = `${pkg.dir}/ledgers/docs-reviewed.json`
-  const resumed = yield* resumeDocLoop({ pkg })
+  const resumed = yield* resumeDocLoop({ pkg, applyOnly })
   if (O.isSome(resumed)) return resumed.value
   yield* checkDocLoopWrites({ dir: pkg.dir, files: [proseFile, codeFile] })
   const stale = yield* stalePackage({ pkg, seed: false, write: false, reviewed: [] })
@@ -321,7 +328,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   const targets = [...docTargets, ...A.filter(prose, (target) => !A.contains(already, target.id))]
   if (A.isReadonlyArrayEmpty(targets)) return [`${pkg.name}: no documentation findings to review.`]
 
-  const base = yield* docLoopBase()
+  const base = yield* docLoopBase({ applyOnly })
   const batches = yield* Effect.forEach(reviewBatches(targets), verdictsFor, { concurrency: 1 })
   const fixesByBatch = yield* Effect.forEach(batches, fixesFor, { concurrency: 1 })
   const fixes = A.flatten(fixesByBatch)
@@ -375,6 +382,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   }))
   return yield* publishDocLoop({
     pkg,
+    applyOnly,
     base,
     reviewed,
     ledgerBefore,
@@ -383,6 +391,6 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
       ...(writeProse ? [{ file: proseFile, before: existed ? originalLedger : null, content: newLedger }] : [])
     ],
     title: `docs: review ${pkg.name}`,
-    body: pullRequestBody({ pkg: pkg.name, targets: targets.length, verdicts: A.flatten(batches) })
+    body: pullRequestBody({ pkg: pkg.name, targets: targets.length, verdicts: A.flatten(batches), applyOnly })
   })
 })

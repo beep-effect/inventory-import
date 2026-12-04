@@ -51,15 +51,20 @@ const git = (args: ReadonlyArray<string>) => checked({ command: "git", args })
 const head = git(["rev-parse", "--verify", "HEAD"]).pipe(Effect.map(Str.trim))
 
 /**
- * Checks that review starts from a clean copy of the local main tracking ref.
+ * Pins the clean checkout used for review. Automatic publication starts at the local main tracking ref.
  *
  * @category programs
  */
-export const docLoopBase = Effect.fn("Docs.loopBase")(function* (): Effect.fn.Return<string, RepoError, Repo> {
+export const docLoopBase = Effect.fn("Docs.loopBase")(function* ({
+  applyOnly
+}: {
+  readonly applyOnly: boolean
+}): Effect.fn.Return<string, RepoError, Repo> {
   const state = yield* git(["status", "--porcelain=v1", "--untracked-files=all"])
   if (Str.isNonEmpty(state))
     return yield* RepoError.make({ path: "docs loop", message: "Start the loop in a clean dedicated checkout" })
   const current = yield* head
+  if (applyOnly) return current
   const base = yield* git(["rev-parse", "--verify", "refs/remotes/origin/main"]).pipe(Effect.map(Str.trim))
   if (current !== base)
     return yield* RepoError.make({ path: "docs loop", message: "Start the package review at origin/main" })
@@ -121,6 +126,10 @@ class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique sym
     }),
     startedAt: S.NonEmptyString.annotateKey({ description: "The original branch ref or detached HEAD" }),
     branch: S.NonEmptyString.annotateKey({ description: "The branch owned by this review" }),
+    applyOnly: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the reviewed edits stay in the original checkout" }),
+      S.withDecodingDefaultKey(Effect.succeed(false))
+    ),
     files: S.Array(ReviewFile).annotateKey({ description: "The expected updates at the current phase" }),
     reviewed: S.Array(S.String).annotateKey({ description: "The export IDs cleared by the review" }),
     ledgerBefore: S.String.annotateKey({ description: "The fingerprint ledger read at the reviewed base" }),
@@ -233,12 +242,13 @@ const savedWorktree = Effect.fn("Docs.savedLoopWorktree")(function* (input: {
   const { dir, files, branch, base } = receipt
   const refuse = (message: string) => RepoError.make({ path: branch, message })
   const current = yield* head
-  const actualBranch = yield* branchName
+  const actualBranch = yield* checkoutName
+  const expectedBranch = receipt.applyOnly ? receipt.startedAt : `refs/heads/${branch}`
   const actualFiles = yield* changedFiles()
   const names = A.map(files, (row) => row.file)
   if (
     current !== base ||
-    actualBranch !== branch ||
+    actualBranch !== expectedBranch ||
     (applying
       ? !A.every(actualFiles, (file) => A.contains(names, file))
       : !samePaths({ expected: names, actual: actualFiles }))
@@ -427,13 +437,17 @@ const publishSaved = Effect.fn("Docs.continueLoopPublication")(function* (input:
   const github = yield* GitHub
   const refuse = (message: string) => RepoError.make({ path: receipt.branch, message })
   if (receipt.branch !== branchFor(receipt)) return yield* refuse("The receipt does not name its owned branch")
-  yield* reviewBranch(receipt)
+  if (!receipt.applyOnly) yield* reviewBranch(receipt)
   const current = yield* head
   if (current === receipt.base) {
     yield* applyReview(receipt)
     if (!receipt.planned) {
       receipt = yield* planLedger({ pkg, receipt, path })
       yield* applyReview(receipt)
+    }
+    if (receipt.applyOnly) {
+      yield* repo.remove(path)
+      return [receipt.body, "Reviewed edits and fingerprints are ready in the worktree."]
     }
     if (A.isReadonlyArrayEmpty(receipt.files)) {
       yield* repo.remove(path)
@@ -448,7 +462,7 @@ const publishSaved = Effect.fn("Docs.continueLoopPublication")(function* (input:
     yield* git(["--literal-pathspecs", "add", "--", ...files])
     yield* git(["--literal-pathspecs", "commit", "--only", "-m", receipt.title, "--", ...files])
   }
-  if (!receipt.planned) return yield* refuse("The branch advanced before its saved review was applied")
+  if (receipt.applyOnly || !receipt.planned) return yield* refuse("The branch advanced before its saved review was applied")
   const commit = yield* head
   yield* confirmedCommit({ receipt, commit })
   const ref = `refs/heads/${receipt.branch}`
@@ -540,6 +554,7 @@ const continuePublication = Effect.fn("Docs.lockLoopPublication")(function* (
       if (
         receipt.branch !== input.receipt.branch ||
         receipt.base !== input.receipt.base ||
+        receipt.applyOnly !== input.receipt.applyOnly ||
         receipt.dir !== pkg.dir ||
         !A.every(receipt.files, (row) => A.contains(allowed, row.file)) ||
         A.dedupe(A.map(receipt.files, (row) => row.file)).length !== receipt.files.length
@@ -557,6 +572,7 @@ const continuePublication = Effect.fn("Docs.lockLoopPublication")(function* (
  */
 export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
   readonly pkg: DocPackage
+  readonly applyOnly: boolean
 }): Effect.fn.Return<O.Option<ReadonlyArray<string>>, RepoError, PublicationServices> {
   const repo = yield* Repo
   const path = yield* receiptPath
@@ -570,6 +586,11 @@ export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
       path,
       message: `This worktree has a saved review for ${receipt.dir} on ${receipt.branch}`
     })
+  if (receipt.applyOnly !== input.applyOnly)
+    return yield* RepoError.make({
+      path,
+      message: receipt.applyOnly ? "Resume the saved review with --apply-only" : "Resume the saved review without --apply-only"
+    })
   const lines = yield* continuePublication({ receipt, path, pkg: input.pkg })
   return O.some(lines)
 })
@@ -581,6 +602,7 @@ export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
  */
 export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   readonly pkg: DocPackage
+  readonly applyOnly: boolean
   readonly base: string
   readonly edits: ReadonlyArray<{ readonly file: string; readonly before: string | null; readonly content: string }>
   readonly reviewed: ReadonlyArray<string>
@@ -588,11 +610,11 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   readonly title: string
   readonly body: string
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, PublicationServices> {
-  const { pkg, base, edits, reviewed, ledgerBefore, title, body } = input
+  const { pkg, applyOnly, base, edits, reviewed, ledgerBefore, title, body } = input
   const path = yield* receiptPath
   const refuse = (message: string) => RepoError.make({ path, message })
   const dir = pkg.dir
-  const current = yield* docLoopBase()
+  const current = yield* docLoopBase({ applyOnly })
   if (current !== base) return yield* refuse("The review base changed before its plan could be saved")
   const startedAt = yield* checkoutName
   const publicationId = Str.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())
@@ -611,6 +633,7 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   const receipt = ReviewReceipt.make({
     dir,
     branch,
+    applyOnly,
     base,
     publicationId,
     startedAt,
@@ -621,7 +644,7 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
     body,
     planned: false
   })
-  const still = yield* docLoopBase()
+  const still = yield* docLoopBase({ applyOnly })
   const checkout = yield* checkoutName
   if (still !== base || checkout !== startedAt) return yield* refuse("The original checkout changed during review")
   yield* putReceipt({ path, receipt, first: true })

@@ -22,15 +22,18 @@ import { $I } from "./internal/identity.ts"
 export const MAX_TEXT_UNITS = 536_870_888
 
 /**
- * A 0-based position or count in decoded text.
+ * A 0-based position or count in decoded text, within the length a JavaScript string can have
  *
- * **Example** (A valid index)
+ * **Example** (Accepted and rejected indexes)
  *
  * ```ts
+ * import { strictEqual } from "node:assert/strict"
  * import { CsvIndex } from "@beep/csv/CsvPosition"
  * import * as S from "effect/Schema"
  *
- * S.is(CsvIndex)(12) // => true
+ * strictEqual(S.is(CsvIndex)(0), true)
+ * strictEqual(S.is(CsvIndex)(-1), false)
+ * strictEqual(S.is(CsvIndex)(0.5), false)
  * ```
  *
  * @category schemas

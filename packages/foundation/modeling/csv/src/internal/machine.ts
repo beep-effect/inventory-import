@@ -49,7 +49,7 @@ import { $I } from "./identity.ts"
 
 // ── the state between chunks, as schemas ─────────────────────────────────────────────────────────────────────────────
 
-/** Where the machine is inside a record. */
+/** Before a field */
 export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("FieldStart") }).pipe($I.annotate("FieldStart", { description: "Before a field" }))
 ) {}

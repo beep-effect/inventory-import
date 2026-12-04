@@ -64,6 +64,11 @@ It records the reviewed fingerprints alongside the edits. Run the same command a
 When the reviewed code and comments are unchanged, it prints that there is nothing to review and makes no
 model calls.
 
+For a review that belongs in a larger pull request, start at a clean commit in that branch and run
+`bun run beep docs loop <package> --apply-only`. The command applies comment changes and updates the ledgers
+in the current worktree, then prints the verdicts for the pull request body. The owning pull request supplies
+the checks and publication. Use the same flag when resuming an interrupted apply-only review.
+
 ## Sub-agents
 
 The agents in `.claude/agents/` each read their own rules: a brief never restates them.

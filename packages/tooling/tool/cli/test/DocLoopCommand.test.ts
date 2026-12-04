@@ -109,7 +109,7 @@ const auth = json({ loggedIn: true, apiProvider: "firstParty", authMethod: "clau
 
 fixtures("docs loop through public command", (spec) => {
   spec.effect(
-    "recovers interrupted publication and produces exactly one reviewed package PR",
+    "recovers publication, opens one reviewed package PR and can apply the same review locally",
     () =>
       inTree(
         initial,
@@ -246,13 +246,16 @@ fixtures("docs loop through public command", (spec) => {
             (input) => P.isString(input[0]),
             (command: string, args: ReadonlyArray<string>, options?: RepoOptions) => {
               if (command === "bun")
-                return Ref.get(phase).pipe(Effect.map((current) => (current === "Check" ? refusedTool : ok())))
+                return Ref.get(phase).pipe(
+                  Effect.map((current) => (current === "Check" || current === "ApplyOnly" ? refusedTool : ok()))
+                )
               if (
                 command === "git" &&
                 (A.contains(args, "commit") || A.contains(args, "push") || A.contains(args, "switch"))
               )
                 return Ref.get(phase).pipe(
                   Effect.flatMap((current) =>
+                    current === "ApplyOnly" ||
                     (current === "Commit" && A.contains(args, "commit")) ||
                     (current === "Push" && A.contains(args, "push")) ||
                     (current === "Switch" && A.contains(args, "switch"))
@@ -284,12 +287,14 @@ fixtures("docs loop through public command", (spec) => {
               )
             )
           })
-          const run = cli(["loop", "@fixture/first"]).pipe(
-            Effect.provideService(GitHub, resumedGitHub),
-            Effect.provideService(Repo, Repo.of({ ...repo, run: fakeRun })),
-            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
-            withEnv({})
-          )
+          const loop = (...flags: ReadonlyArray<string>) =>
+            cli(["loop", "@fixture/first", ...flags]).pipe(
+              Effect.provideService(GitHub, resumedGitHub),
+              Effect.provideService(Repo, Repo.of({ ...repo, run: fakeRun })),
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeSpawner),
+              withEnv({})
+            )
+          const run = loop()
           const declined = yield* Effect.flip(run)
           expect(declined).toBeInstanceOf(Error)
           const afterDecline = yield* git("status", "--porcelain")
@@ -407,6 +412,21 @@ fixtures("docs loop through public command", (spec) => {
           expect(afterRepeat).toBe(beforeRepeat)
           const published = yield* Ref.get(github.created)
           expect(published).toHaveLength(1)
+
+          yield* git("switch", "--detach", "origin/main")
+          const localBase = yield* git("rev-parse", "HEAD")
+          yield* Ref.set(phase, "ApplyOnly")
+          const applyOnly = loop("--apply-only")
+          yield* applyOnly
+          expect(yield* git("rev-parse", "HEAD")).toBe(localBase)
+          expect(yield* git("branch", "--show-current")).toBe("")
+          expect(yield* git("diff", "--cached", "--name-only")).toBe("")
+          expect(yield* repo.text(repo.join(repo.root, first))).toBe(now)
+          expect(yield* Ref.get(github.created)).toHaveLength(1)
+          const reviewedLocally = yield* Ref.get(calls)
+          expect(reviewedLocally).toBeGreaterThan(afterRepeat)
+          yield* applyOnly
+          expect(yield* Ref.get(calls)).toBe(reviewedLocally)
         })
       ),
     30_000
