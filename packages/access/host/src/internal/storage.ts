@@ -33,18 +33,28 @@ const unreachable = ({
   )
 
 /**
- * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies.
+ * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies,
+ * and so does a Drizzle select that could not be built (a `D1Error` at `encode`): right code rules both out.
  *
  * @example findAll(organization).pipe(readRefused("People.list"))
  */
 export const readRefused =
   (query: string) =>
-  <A, R>(effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError, R>): Effect.Effect<A, StorageUnavailable, R> =>
-    Effect.catchTags(effect, {
-      SchemaError: () =>
-        Effect.die(Invariant.make({ message: `${query}: its request or the stored rows failed their own Schema` })),
-      SqlError: (failure) => unreachable({ during: "Read", failure })
+  <A, R>(
+    effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError | D1Error, R>
+  ): Effect.Effect<A, StorageUnavailable, R> => {
+    const defect = (why: string) => Effect.die(Invariant.make({ message: `${query}: ${why}` }))
+    return Effect.catchTags(effect, {
+      SchemaError: () => defect("its request or the stored rows failed their own Schema"),
+      SqlError: (failure) => unreachable({ during: "Read", failure }),
+      D1Error: (failure) =>
+        D1Stage.match(failure.stage, {
+          Execute: () => unreachable({ during: "Read", failure }),
+          Encode: () => defect(failure.message),
+          Decode: () => defect(failure.message)
+        })
     })
+  }
 
 /**
  * One D1 batch, run as one transaction: its SQL failing is "write", so nothing of it was saved; a statement it could

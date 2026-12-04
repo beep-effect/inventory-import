@@ -12,7 +12,7 @@
  * Each exported name gives one place at most, its fault the first that holds:
  *
  * - `Keyed`: its value is made by `perKey(…)` or `Atom.family(…)` and its name does not end in `Of`. `perKey` is the
- *   local name a named import of `perKey` binds, whatever module it comes from (today `@beep/browser/PerKey.runtime`),
+ *   local name a named import of `perKey` binds, whatever module it comes from (today `@beep/browser/PerKey`),
  *   a namespace import's `.perKey`, or the file's own top-level `perKey`, where it
  *   is declared. `Atom.family` is `.family` of a namespace import of `effect/reactivity/Atom`, or a named import of
  *   `family` from it.

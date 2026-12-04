@@ -98,6 +98,7 @@ describe("the two-reviewer undo notice", () => {
       marcusBefore: changed,
       told: "Row 172 was changed by Marcus Oyelaran and stays",
       after: { Dana: screen, Marcus: screen },
+      sampleItems: "155 items",
       problems: []
     }
     expect(differences({ seen, expect: "chosen" })).toEqual([

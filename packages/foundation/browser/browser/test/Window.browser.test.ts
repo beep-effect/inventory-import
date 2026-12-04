@@ -9,8 +9,8 @@
 import { afterEach, describe, expect, it, vi } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { fileDatabase, localStore } from "@beep/browser/Storage.browser"
-import { browserLocks, browserWindow, platform } from "@beep/browser/Window.browser"
+import { fileDatabase, localStore } from "@beep/browser/Storage"
+import { browserLocks, browserWindow, platform } from "@beep/browser/Window"
 import { throwInTest } from "@beep/test-throw"
 
 afterEach(() => {

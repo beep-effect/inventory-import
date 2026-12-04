@@ -53,7 +53,7 @@ type Failure = Config.ConfigError | S.SchemaError | RebuildStopped | PlatformErr
 const runErase = Effect.fn("agents.erase")(function* (input: {
   readonly worker: O.Option<string>
   readonly session: O.Option<string>
-  readonly harness: O.Option<"ClaudeCode" | "T3Code" | "Codex">
+  readonly harness: O.Option<"ClaudeCode" | "T3Code" | "Codex" | "Grok">
   readonly fingerprint: O.Option<string>
   readonly byteLength: O.Option<number>
   readonly person: O.Option<string>
@@ -173,7 +173,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
       .apply({ params: { operation } })
       .pipe(Effect.mapError(() => stop("Could not confirm the evidence edits. Rerun this erase to resume.")))
   }
-  const published = yield* publishSharedRebuild(url)
+  const published = yield* publishSharedRebuild({ url, erase: true })
   yield* client
     .finish({ params: { operation }, query: { generation: published.generation } })
     .pipe(Effect.mapError(() => stop("Could not confirm Witness cleanup. Rerun this erase to resume.")))
@@ -191,7 +191,8 @@ export const eraseCommand = Command.make(
     harness: Flag.ChoiceWithValue("harness", [
       ["claude-code", "ClaudeCode"],
       ["t3-code", "T3Code"],
-      ["codex", "Codex"]
+      ["codex", "Codex"],
+      ["grok", "Grok"]
     ]).pipe(Flag.withDescription("Harness that owns the session (default claude-code)"), Flag.optional),
     person: optionalText({ name: "person", description: "Stamped GitHub login when choosing a sender" }),
     machine: optionalText({ name: "machine", description: "Stamped machine when choosing a sender" }),

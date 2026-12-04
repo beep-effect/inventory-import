@@ -117,8 +117,8 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 - [data-table](data-table/README.md): a data table derived from the model, to replace the one in the UI package:
   columns, cell values, faceted filters, sorting, aggregation and grouping matched from `@alchemy.run/domain` blocks
   through a port of OSDK's core, drawn by new React primitives, with the Signalt table as the reference for look and
-  feel. Captured on 2026-12-04; six research reports, twenty-two decisions and a draft brief, with a scratchpad
-  experiment to build before the brief is signed.
+  feel. Captured on 2026-12-04; six research reports, twenty-nine decisions and a draft brief, with a scratchpad
+  experiment whose first slice of five is built.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

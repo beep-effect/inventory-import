@@ -33,6 +33,7 @@ import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ComparedValue } from "@inventory/catalog-contract/Import/values/ComparedValue.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -73,7 +74,7 @@ import { keepSome } from "./Mapping.rules.ts"
 import { costText, countText } from "./ValueText.rules.ts"
 import type { Context, FileRow } from "./internal/context.ts"
 import { makeContext, ofEachField, preferredOf } from "./internal/context.ts"
-import { fault } from "./internal/faults.ts"
+import { Wrong, fault } from "./internal/faults.ts"
 import { proposeFor } from "./internal/proposals.ts"
 import { DateField } from "./values/DateField.value.ts"
 import { ProblemKindId } from "./values/ProblemKindId.value.ts"
@@ -203,38 +204,42 @@ export const noHistory: {
 
 const isItemName = S.is(ItemFields.fields.name)
 
+const problemFields = {
+  field: S.Option(Field),
+  reason: RowReason,
+  ask: S.Option(S.String),
+  choices: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+  note: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
+  proposal: S.Option(Proposal).pipe(S.withConstructorDefault(Effect.succeedNone)),
+  rivals: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([])))
+}
+
+const ProblemTone = LiteralKit(["Blocker", "Decision"])
+
 /**
  * The review's Problem record.
  *
  * **Details**
  *
- * Why a row is not ready, in words for the person.
+ * The tone distinguishes the reasons a reviewed row needs attention.
  *
  * @category models
  */
-export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: ProblemKindId,
-    tone: S.Literals(["Blocker", "Decision"]),
-    field: S.Option(Field),
-    reason: RowReason,
-    ask: S.Option(S.String),
-    choices: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
-    note: S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    proposal: S.Option(Proposal).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    rivals: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([])))
-  }).pipe($I.annotate("Problem", { description: "The review's Problem record." }))
-) {}
+export const Problem = ProblemTone.mapMembers(() =>
+  Tuple.make(
+    S.Struct({ kind: ProblemKindId, tone: S.tag("Blocker"), ...problemFields }),
+    S.Struct({ kind: ProblemKindId, tone: S.tag("Decision"), ...problemFields })
+  )
+).pipe($I.annotate("Problem", { description: "The review's Problem record." }), S.toTaggedUnion("tone"))
+export type Problem = typeof Problem.Type
 export declare namespace Problem {
   /**
    * The `Problem` shape as it is encoded.
    *
    * @category models
    */
-  export interface Encoded {
+  interface EncodedFields {
     readonly kind: ProblemKindId.Encoded
-    /** blocker: only a typed or chosen value settles it (Cannot import). decision: there is a proposal or a choice to take. */
-    readonly tone: "Blocker" | "Decision"
     readonly field: O.Option<Field.Encoded>
     /** The case the catalog words for the not-imported file. */
     readonly reason: RowReason.Encoded
@@ -248,6 +253,18 @@ export declare namespace Problem {
     /** The ids (`rowId`) of the other rows that share this row's SKU. */
     readonly rivals: ReadonlyArray<string>
   }
+  interface EncodedBlocker extends EncodedFields {
+    readonly tone: "Blocker"
+  }
+  interface EncodedDecision extends EncodedFields {
+    readonly tone: "Decision"
+  }
+  /**
+   * The review problem as it crosses a boundary.
+   *
+   * @category models
+   */
+  export type Encoded = EncodedBlocker | EncodedDecision
 }
 
 /**
@@ -706,7 +723,7 @@ const inForce: {
   2,
   (proposed: Proposal, decision: RowDecision): boolean =>
     A.contains(decision.accepted, proposed.field)
-    || (proposed.lossless && !A.contains(decision.reverted, proposed.field))
+    || (proposalTraits(proposed.reading).lossless && !A.contains(decision.reverted, proposed.field))
 )
 
 const typedValue: {
@@ -811,7 +828,9 @@ const toneOf: {
   (proposed: O.Option<Proposal>): (kind: ProblemKindId) => "Blocker" | "Decision"
   (kind: ProblemKindId, proposed: O.Option<Proposal>): "Blocker" | "Decision"
 } = dual(2, (kind: ProblemKindId, proposed: O.Option<Proposal>): "Blocker" | "Decision" =>
-  O.exists(proposed, (p) => O.isNone(p.suggestionId)) || A.contains(choiceKinds, kind) ? "Decision" : "Blocker"
+  O.exists(proposed, (p) => O.isNone(proposalTraits(p.reading).suggestionId)) || A.contains(choiceKinds, kind)
+    ? "Decision"
+    : "Blocker"
 )
 
 /**
@@ -850,13 +869,16 @@ const problemsOf: {
           values[field] === row.file[field]
             ? O.filter(proposeFor(ctx, row, field), (p) => p.kind === wrong.kind)
             : O.none<Proposal>()
-        return Problem.make({
+        const action = Wrong.$match(wrong, {
+          Replace: ({ ask }) => ({ ask: O.some(ask) }),
+          Pick: ({ ask, choices }) => ({ ask: O.some(ask), choices }),
+          Formatting: () => ({ ask: O.none() })
+        })
+        return Problem.cases[toneOf(wrong.kind, proposed)].make({
+          ...action,
           kind: wrong.kind,
-          tone: toneOf(wrong.kind, proposed),
           field: O.some(field),
           reason: wrong.reason,
-          ask: wrong.ask,
-          choices: wrong.choices,
           proposal: proposed
         })
       })
@@ -906,7 +928,7 @@ const problemsOf: {
           })
         ]
       : []
-    const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => p.lossless)
+    const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => proposalTraits(p.reading).lossless)
     return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
   }
 )
@@ -1120,7 +1142,13 @@ export const review = (input: {
       if (O.isSome(proposed) && inForce(proposed.value, decision)) {
         const p = proposed.value
         const accepted = A.contains(decision.accepted, field)
-        const proposal = { field, from: text, to: p.to, basis: p.basis, confidence: O.some(p.confidence) }
+        const proposal = {
+          field,
+          from: text,
+          to: p.to,
+          basis: p.basis,
+          confidence: O.some(proposalTraits(p.reading).confidence)
+        }
         // In force without an accept only when it is a form-only rule's fix: `inForce` says so.
         const change = accepted
           ? Change.cases.AcceptedProposal.make({ ...proposal, source: p.by })
@@ -1445,7 +1473,7 @@ export const firstDecisions = (input: {
   return R.fromEntries(
     keepSome(current.rows, (row) => {
       const safe = A.map(
-        A.filter(row.proposals, (proposal) => proposal.lossless),
+        A.filter(row.proposals, (proposal) => proposalTraits(proposal.reading).lossless),
         (proposal) => proposal.field
       )
       return A.isReadonlyArrayEmpty(safe) ? O.none() : O.some([row.id, decisionOf({ reverted: safe })] as const)

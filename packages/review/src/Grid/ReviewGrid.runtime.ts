@@ -19,7 +19,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type { VirtualItem } from "@tanstack/react-virtual"
 import { Virtualizer, elementScroll, observeElementOffset, observeElementRect } from "@tanstack/react-virtual"
 
-import { query } from "@beep/browser/Dom.browser"
+import { query } from "@beep/browser/Dom"
 
 import { choicesOf } from "../Draft/DraftWords.rules.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"

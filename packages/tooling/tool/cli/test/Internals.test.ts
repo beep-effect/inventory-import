@@ -1,7 +1,6 @@
 /**
  * `laws internals`, the reader of goals/public-surface (an app's `cli/` folder is read too): one case of each rule of docs/standards/internals.md it
- * reads, what a `null` entry closes, and what it prints of a workspace and a file. It reports only, so no case fails
- * the command.
+ * reads, what a `null` entry closes, and what it prints of a workspace and a file. Owned breaks fail the command.
  *
  * @packageDocumentation
  */
@@ -16,8 +15,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import type { InternalsOptions } from "../src/commands/Laws/Internals.check.ts"
 import { internals } from "../src/commands/Laws/Internals.check.ts"
-import type { InternalsRule } from "../src/commands/Laws/Internals.schema.ts"
-import { internalsSentence } from "../src/commands/Laws/Internals.schema.ts"
+import { InternalsRule, internalsSentence } from "../src/commands/Laws/Internals.schema.ts"
 import { captureOf, nameFormOf, openedBy, waysInto } from "../src/commands/Laws/internal/internalsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -86,10 +84,10 @@ const host = "packages/host"
 
 describe("laws internals", () => {
   it.effect(
-    "reports one place for each rule a workspace breaks, and fails nothing",
+    "refuses each rule broken by an owned workspace",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(tree, report(everything))
-      expect(said.failed).toBe(false)
+      expect(said.failed).toBe(true)
       expect(printed(said)).toEqual([
         "out: internals:check  read 3 workspaces, 16 files: 8 public, 6 internal, 2 test, 0 vendored, 0 generated",
         "out: internals:check  no-exports: 1",
@@ -107,26 +105,79 @@ describe("laws internals", () => {
         "out: internals:check  self-import: 1",
         "out: internals:check  internal-name: 1",
         "out: internals:check  unexported-public: 1",
-        "out: no-exports  packages/bare  packages/bare/package.json:1  no exports field",
-        `out: exported-internal  ${host}  ${host}/package.json:5  ./Secret opens ./src/internal/secret.ts`,
-        `out: reachable-internal  ${host}  ${host}/src/internal/Hidden.value.ts:1  ./*.value opens it as ./internal/Hidden.value`,
-        `out: undenied-internal  ${host}  ${host}/package.json:1  a pattern key can reach src/Deep/internal/: no "./Deep/internal/*": null`,
-        `out: undenied-internal  ${host}  ${host}/package.json:1  a pattern key can reach src/internal/: no "./internal/*": null`,
-        `out: dead-key  ${host}  ${host}/package.json:6  ./Gone names no file: ./src/Gone.ts`,
-        `out: stray-wildcard  ${host}  ${host}/package.json:7  ./*.value is a pattern key, and no law reads this package's keys`,
-        `out: index-key  ${host}  ${host}/package.json:8  ./index opens ./src/index.ts`,
-        `out: index-key  ${host}  ${host}/package.json:9  ./Folder opens ./src/Folder/index.ts`,
-        `out: barrel  ${host}  ${host}/src/Folder/index.ts:1  an index file`,
-        `out: barrel  ${host}  ${host}/src/index.ts:1  an index file`,
-        `out: reexported-internal  ${host}  ${host}/src/Thing.ts:6  re-exports from "./internal/secret.ts"`,
-        `out: internal-signature  ${host}  ${host}/src/Thing.ts:8  Kept names Hidden of "./internal/Hidden.value.ts"`,
-        `out: internal-cycle  ${host}  ${host}/src/internal/loop.ts:1  "../Thing.ts" imports this file back`,
-        `out: unexported-import  ${host}  ${host}/cli/src/Run.ts:1  "@t/lib/Closed" is not exported`,
-        `out: unexported-import  ${host}  ${host}/src/Thing.ts:4  "@t/lib/Closed" is not exported`,
-        `out: self-import  ${host}  ${host}/src/Thing.ts:3  "@t/host/Thing"`,
-        `out: internal-name  ${host}  ${host}/src/internal/Hidden.value.ts:1  a kind ending (.value)`,
-        "out: unexported-public  packages/lib  packages/lib/src/Loose.ts:1  outside internal/, and no key opens it"
+        "err: no-exports  packages/bare  packages/bare/package.json:1  no exports field",
+        `err: exported-internal  ${host}  ${host}/package.json:5  ./Secret opens ./src/internal/secret.ts`,
+        `err: reachable-internal  ${host}  ${host}/src/internal/Hidden.value.ts:1  ./*.value opens it as ./internal/Hidden.value`,
+        `err: undenied-internal  ${host}  ${host}/package.json:1  a pattern key can reach src/Deep/internal/: no "./Deep/internal/*": null`,
+        `err: undenied-internal  ${host}  ${host}/package.json:1  a pattern key can reach src/internal/: no "./internal/*": null`,
+        `err: dead-key  ${host}  ${host}/package.json:6  ./Gone names no file: ./src/Gone.ts`,
+        `err: stray-wildcard  ${host}  ${host}/package.json:7  ./*.value is a pattern key, and no law reads this package's keys`,
+        `err: index-key  ${host}  ${host}/package.json:8  ./index opens ./src/index.ts`,
+        `err: index-key  ${host}  ${host}/package.json:9  ./Folder opens ./src/Folder/index.ts`,
+        `err: barrel  ${host}  ${host}/src/Folder/index.ts:1  an index file`,
+        `err: barrel  ${host}  ${host}/src/index.ts:1  an index file`,
+        `err: reexported-internal  ${host}  ${host}/src/Thing.ts:6  re-exports from "./internal/secret.ts"`,
+        `err: internal-signature  ${host}  ${host}/src/Thing.ts:8  Kept names Hidden of "./internal/Hidden.value.ts"`,
+        `err: internal-cycle  ${host}  ${host}/src/internal/loop.ts:1  "../Thing.ts" imports this file back`,
+        `err: unexported-import  ${host}  ${host}/cli/src/Run.ts:1  "@t/lib/Closed" is not exported`,
+        `err: unexported-import  ${host}  ${host}/src/Thing.ts:4  "@t/lib/Closed" is not exported`,
+        `err: self-import  ${host}  ${host}/src/Thing.ts:3  "@t/host/Thing"`,
+        `err: internal-name  ${host}  ${host}/src/internal/Hidden.value.ts:1  a kind ending (.value)`,
+        "err: unexported-public  packages/lib  packages/lib/src/Loose.ts:1  outside internal/, and no key opens it"
       ])
+    })
+  )
+
+  it.effect(
+    "leaves a program alone: a package whose keys open no module has no unexported public file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/runner/package.json": json({
+            name: "@t/runner",
+            bin: { runner: "./src/bin.main.ts" },
+            exports: { "./package.json": "./package.json" }
+          }),
+          "packages/runner/src/bin.main.ts": 'import { serve } from "./Serve.ts"\nexport const main = serve\n',
+          "packages/runner/src/Serve.ts": "export const serve = 1\n",
+          "packages/runner/src/internal/identity.ts": identity
+        },
+        report(only("unexported-public"))
+      )
+      expect(said.failed).toBe(false)
+    })
+  )
+
+  it.effect(
+    "treats a manifest key that targets source code as a module export",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/runner/package.json": json({
+            name: "@t/runner",
+            bin: { runner: "./src/bin.main.ts" },
+            exports: { "./package.json": "./src/Serve.ts" }
+          }),
+          "packages/runner/src/bin.main.ts": 'import { serve } from "./Serve.ts"\nexport const main = serve\n',
+          "packages/runner/src/Serve.ts": "export const serve = 1\n"
+        },
+        report(only("unexported-public"))
+      )
+      expect(said.failed).toBe(true)
+      expect(printed(said)).toContain(
+        "err: unexported-public  packages/runner  packages/runner/src/bin.main.ts:1  outside internal/, and no key opens it"
+      )
+    })
+  )
+
+  it.effect(
+    "each rule fails the check when selected on its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      yield* Effect.forEach(
+        InternalsRule.literals,
+        (rule) => Effect.map(inTree(tree, report(only(rule))), (said) => expect(said.failed, rule).toBe(true)),
+        { concurrency: 1 }
+      )
     })
   )
 
@@ -159,10 +210,10 @@ describe("laws internals", () => {
       expect(printed(said)).toEqual([
         "out: internals:check  read 1 workspaces, 3 files: 1 public, 2 internal, 0 test, 0 vendored, 0 generated",
         "out: internals:check  internal-signature: 4",
-        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:5  take names Row of "./internal/rows.ts"',
-        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:6  State names RowSchema of "./internal/rows.ts"',
-        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:7  Shape names Rows of "./internal/rows.ts"',
-        'out: internal-signature  packages/lib  packages/lib/src/Open.ts:8  State names Row of "./internal/rows.ts"'
+        'err: internal-signature  packages/lib  packages/lib/src/Open.ts:5  take names Row of "./internal/rows.ts"',
+        'err: internal-signature  packages/lib  packages/lib/src/Open.ts:6  State names RowSchema of "./internal/rows.ts"',
+        'err: internal-signature  packages/lib  packages/lib/src/Open.ts:7  Shape names Rows of "./internal/rows.ts"',
+        'err: internal-signature  packages/lib  packages/lib/src/Open.ts:8  State names Row of "./internal/rows.ts"'
       ])
     })
   )
@@ -191,7 +242,7 @@ describe("laws internals", () => {
       expect(printed(opened)).toEqual([
         "out: internals:check  read 1 workspaces, 3 files: 1 public, 2 internal, 0 test, 0 vendored, 0 generated",
         "out: internals:check  reachable-internal: 1",
-        "out: reachable-internal  packages/lib  packages/lib/src/internal/Hidden.value.ts:1  ./*.value opens it as ./internal/Hidden.value"
+        "err: reachable-internal  packages/lib  packages/lib/src/internal/Hidden.value.ts:1  ./*.value opens it as ./internal/Hidden.value"
       ])
     })
   )
@@ -213,6 +264,7 @@ describe("laws internals", () => {
         },
         report({ rule: O.none(), workspaces: true, files: true })
       )
+      expect(said.failed).toBe(false)
       expect(printed(said)).toEqual([
         "out: internals:check  read 1 workspaces, 4 files: 0 public, 1 internal, 1 test, 1 vendored, 1 generated",
         "out: internals:check  barrel: 1 (1 vendored)",

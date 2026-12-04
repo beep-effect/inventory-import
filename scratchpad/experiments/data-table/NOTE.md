@@ -1,0 +1,236 @@
+---
+status: open
+started: 2026-12-04
+template: screen
+libraries:
+---
+
+# Data table
+
+Can a data table derive its columns and behavior from a real inventory row model? See the
+[exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", and slice 2,
+"Asked" (at the end).
+
+## How to run it
+
+- `bun run beep scratch test data-table`: the port's core, the adapter, the kit and resolution, the formatting, and
+  every sample row drawn through the derived table.
+- `bun run beep scratch check`: the type-checker with the Effect diagnostics. `table/Table.types.ts` holds the
+  type-level attacks (`@ts-expect-error` lines); only this check reads it.
+- `bun run beep scratch serve`, then open `/experiments/data-table/` at the address Vite prints (5273, or the next
+  free port).
+
+## What was tried
+
+The source: `ScratchItems` (`source/`) is a paged Alchemy query whose row is the catalog's `StoredItem`, on Alchemy's
+in-memory host. Both public samples go through the app's spreadsheet reader and pure import review; the Ready rows
+are kept, with deterministic ids and creation metadata.
+
+The layers, bottom up:
+
+- `core/`: the port of OSDK's core, pruned to the table's core and changed in place where the table needed it
+  (presence and options on a property, the `Day` brand, safe integers, policy tables `as const`).
+- `table/`: the adapter (`Metadata.fromSchema`, `Metadata.fromQuery`, `Classify.rules.ts`) derives the port's object
+  type from the row's schema, or refuses each field it cannot type with a reason (`UntypedField.schema.ts`). The kit
+  (`Kit.ts`) holds a cell and its offers for each data type and, above it, value types' own entries. `Resolve.ts`
+  resolves a column at three levels (the screen's override of the property, the value type, the data type), and
+  `Table.ts` names the columns a screen shows.
+- `primitives/`: the house-style cells (`Cell.component.tsx`), the grid over `@inventory/ui`'s table
+  (`Table.component.tsx`) and the "Could not type" note.
+- `kit/ExperimentKit.data.ts`: `floorKit` (a cell for each of the 13 data types) refined by the catalog's unit cost
+  (its own money cell) and its day (made known, drawn by the floor's day cell).
+- `DataTable.data.ts`: the items table, nine named columns: name (the title, semibold), SKU (a property override:
+  `Code`, monospaced, label "SKU"), category (an override: the catalog's `categoryWords`), unit (an override of the
+  label only), quantity on hand (an override that reads the row's unit: "3,911 BX"), unit cost (the value type's
+  money cell), lot tracked, tags (the floor's list cell, badges), first received on. Created at is not named: every
+  sample row carries the same placeholder time. Stocking is left out by name; `leftOut` is what the adapter says of
+  it, shown under the table as "Not shown".
+
+## What was found
+
+- The real `StoredItem` derives. With nothing left out the adapter refuses one field: stocking, a union of three
+  shapes. With stocking left out, all nine named columns resolve with no column problem, and the experiment kit has
+  no problems.
+- Every cell of every sample row draws: 155 rows of `items_messy.csv` give 1,373 cells shown and 22 blank, 25 rows of
+  `items_clean.csv` give 222 shown and 3 blank, none missing and no mismatch in either. Every blank is in First
+  received on (`DataTable.test.ts`). Every value, an override's too, is held to its column's data type all the way
+  down (`isValueOf`) before a cell receives it, so this covers every named column.
+- Where each column's cell comes from (`from.cell`): SKU, category and quantity on hand from property overrides,
+  unit cost from its value type, every other column from its data type. First received on is from the data type too: its value type is only made
+  known (no entry of its own), so the floor's day cell draws it, through the value type's guard.
+- Seen on screen, 2026-12-04: "items_messy.csv · 155 rows" under the h1; the headings Name, SKU, Category, Unit,
+  Quantity on hand, Unit cost, Lot tracked, Tags, First received on, Created at; the first row "Fiberglass Crate" in
+  semibold, XRR-0266 in JetBrains Mono, Packaging, BX, 3,911, $4.58, No, a "fragile" badge, 2024-01-03, and the
+  creation time in the browser's zone; quantity and unit cost right-aligned; "Not set" in grey for an empty first
+  received on (Copper Void Fill) and for an empty tag list; no red cell; the note "Could not type / Stocking: one of
+  3 different shapes, and a column shows one kind of value. Leave it out of the table by name." Clicking
+  items_clean.csv gives "items_clean.csv · 25 rows" and 25 rows.
+- Against the file: XRR-0266's line says 3911, 4.58 and "packaging"; the screen says 3,911, $4.58 and Packaging (the
+  review's spelling). RTN-7687's quantity cell is empty in the file and the screen shows 0, which is what the review
+  stored.
+- After the review of slice 1: the category is drawn in the catalog's words, as the Items page draws it
+  ("raw-materials"), by a property override, since `Category` carried no identifier a value type could match (main
+  has since named it `@inventory/catalog-contract/Category`; the override stays). The
+  quantity carries its unit through an override that receives the row (provisional, asked of Benjamin). A list of
+  groups (vendors) or a value type below the top level is said as a column problem, `NestedNotDrawn`, until it is
+  decided how a nested value reads (provisional, asked of Benjamin); vendors is not on the screen.
+- Seen on screen after the review, at 1440x900 and 390x844: row 1 "Fiberglass Crate | XRR-0266 | packaging | BX |
+  3,911 BX | $4.58 | No | fragile | 2024-01-03"; the note "Not shown / Stocking is not shown: it holds one of 3
+  different shapes."; the sample switch two ghost buttons, the chosen one pressed and muted; the title, the switch
+  and the table start at 36 px (16 px at 390); no red cell; no console error.
+
+## Provisional choices
+
+Each sits in one named place, so a different answer is a small change.
+
+- P1, the calendar day's brand: a local `Day` in `core/Value/Value.model.ts`, and `DateValue` is `Day`. The bridge
+  from the catalog's `IsoDate` is `receivedDayType` in `kit/CatalogValueTypes.data.ts`.
+- P2, Integer: a safe integer held as a JavaScript number, the constant `IntegerRange` in
+  `core/Value/Value.model.ts`.
+- P3, the object type's primary key and title: required in the adapter's options and typed by the row's names,
+  `DeriveOptions` in `table/Metadata.ts`.
+- P4, two value types of one identity: the first wins and the second is a problem (`ValueTypes.add` in
+  `table/ValueType.ts`, used by `Kit.byValueType` in `table/Kit.ts`); the experiment kit is tested to have none.
+- The object type's display name is the last part of the row's identifier (`<package>/<Name>`) in sentence case,
+  "Stored item", while its API name keeps the whole identifier (`Metadata.fromSchema` in `table/Metadata.ts`).
+- A column's default label is the field's name in sentence case (`defaultLabel` in `table/Label.rules.ts`); an
+  override relabels it ("SKU", "Unit").
+- A day is shown as written, year-month-day (`DateCell` in `primitives/Cell.component.tsx`).
+- An override's cell receives the row (`OverrideCellProps` in `table/Resolve.ts`); a value type's and the floor's
+  cells do not.
+- A nested value the floor cannot draw as its own is a column problem, `NestedNotDrawn` (`table/Resolve.ts`).
+- A missing required value reads "Missing, and it is required" (`cellWords.missing`).
+
+## Slice 2, "Asked"
+
+### What was tried
+
+- The query is data: `table/TableQuery.ts` holds the port's tagged filter tree (`where`), the port's orderings
+  (`orderBy`) and a search text. The port gained three text leaves (`ContainsText`, `StartsWith`, `EndsWith`, String
+  only) and an ordering policy (`core/Ordering/Ordering.policy.ts`: lists and groups of fields cannot be sorted).
+- An interpreter of our own, pure (`table/Interpret.rules.ts` over `Evaluate`, `Order` and `Search`): it holds the
+  query to `checkFilter` and `checkOrdering`, reads every operand once with the port's `operandCodec`, and refuses
+  with every reason (`QueryRefused`). `TableSource.held` wraps it behind the `ItemsSource` tag; `shownRows` reads the
+  rows through the tag only.
+- The toolbar's edits are pure rules (`table/QueryEdit.rules.ts`); the screen sets the one atom `tableQuery` with them.
+  Chips, sort marks and the count are read from it.
+- The primitives (`primitives/`): `HeaderMenu` (a heading's menu and its filter popup), `FilterPopup` (its draft in a
+  `ScopedAtom`, `FilterPopup.atoms.ts`), `FilterBar` (chips, the all/any switch, Clear filters), `SortMenu`, `Search`,
+  `NoMatch`, `Toolbar`, `CountLine`, `RefusalNote`; every word in `QueryWords.data.ts`, every sentence in
+  `QueryWords.rules.ts`.
+
+### What was found
+
+- All 22 oracle queries (computed by hand over the 155 messy rows, outside the interpreter) agree on count, first three
+  and last SKU (`DataTable.oracle.test.ts`).
+- The sample cannot prove the collator: its names sort the same by the locale collator and by code units. The
+  interpreter's fixtures prove it (`table/Interpret.test.ts`).
+- The design system's `TableSearch` component takes a TanStack table, which this is not. Its atoms (`BoxScope` from
+  `@inventory/ui/TableSearch.atoms`) take a narrower shape, a `get`/`subscribe`/`setGlobalFilter` view of a search;
+  `Search.runtime.ts` gives the query's search that shape through the registry, and `Search.component.tsx` draws the
+  same field (about 40 lines) over the design system's box. The behaviour (300 ms pause, Enter, Escape, "/") is the
+  design system's; "Clear filters and search" empties the box too, which the box hears as a change from elsewhere.
+- A Radix dropdown item that opens a popover closes it at once: the menu gives the focus back to the heading, outside
+  the popover. The heading's popup is asked for ("Opening") and opened when the menu has closed (its
+  `onCloseAutoFocus`), in `HeaderMenu.component.tsx`.
+- With a header menu in every heading the nine columns are wider than 1440 px less the page's padding: First received
+  on sits partly under the right edge until the table is scrolled. The chevron beside each label was dropped for that.
+
+### Seen on screen, 2026-12-04
+
+Served with `bun run beep scratch serve` (5273), looked at in the headless browser at 1440x900, then 390x844.
+Screenshots in `.scratch/shots/slice2-*.png`.
+
+- Start: "155 rows" under the toolbar (search box, outline "Sort"), headings as buttons, no filled button on the page.
+- Quantity on hand, heading menu, Sort ascending: RTN-7687, YYE-9806, PVU-3982 (all 0), last XPT-5900 (4,869);
+  "Sort · 1"; the heading reads "sorted ascending, first" to a screen reader and carries `aria-sort="ascending"`.
+  Sort descending: XPT-5900 (4,869), GWV-6853 (4,808), KZW-7683 (4,779), last YVH-6686 (0 BX), as Q1.
+- Category, heading menu, Sort ascending: it replaced the quantity sort. Sort menu: "1 Category A to Z Remove";
+  "Then sort by" listed every column but Category and Tags; chose Unit cost, then clicked its "Smallest first",
+  which turned to "Largest first". Headings show ↑1 on Category and ↓2 on Unit cost; rows GQE-1239 ($38.03),
+  TLE-8163 ($36.24), PHG-5450 ($34.44), last VBM-0657 (supplies, $1.34), as Q2.
+- First received on, Sort ascending: TAP-3952 (2019-01-02), YFK-3237, EBV-7767; row 133 KUX-3681 (2025-12-06); rows
+  134 to 155 the 22 "Not set", AME-7813 first, CVZ-8180 last. Sort descending: KUX-3681, CCS-4847, ZCV-7984; row 133
+  TAP-3952; the same 22 "Not set" at the end, AME-7813 to CVZ-8180, as Q3 and Q4. Then Remove sort.
+- Category, Filter…: the popup "Category", Condition "contains" (the kit's order: text first). Chose "is any of":
+  five checkboxes raw-materials, components, finished-goods, packaging, supplies. Apply with none ticked: "Choose at
+  least one value." under them, the popup stayed. Ticked supplies, Apply: "37 of 155 rows", RTN-7687, YTY-5462,
+  ZWF-1191, last HUC-4272, chip "Category is any of supplies", as Q6.
+- Quantity on hand, Filter…, "is at most", typed 21.5, Apply: the field marked invalid, "Type a whole number.", the
+  popup stayed. Typed 499, Apply: "13 of 155 rows", RTN-7687, YTY-5462, KVV-6957, last TZX-2522, as Q7; the switch
+  "Show rows that match all / any" appeared. Clicked any: "66 of 155 rows", RTN-7687, YTY-5462, YYE-9806, last
+  HUC-4272, as Q8.
+- Edited the chip "Quantity on hand is at most 499": the popup opened with "is at most" and 499; chose "is between",
+  From 10, To 500, Apply: the chip reads "Quantity on hand is between 10 and 500" in place, the join stayed any,
+  "45 of 155 rows" (37 supplies and 8 others from 13 to 492; no oracle for this one). Removed the Category chip
+  (its x is named "Remove filter Category is any of supplies"): "12 of 155 rows", the switch gone. Clear filters.
+- Typed "steel" in Search: after the pause "11 of 155 rows", NNW-7155, LSU-7088, VBM-0657, last CJL-7383, as Q9.
+- With "steel" still searched, Name, Filter…, contains "zzz": "0 of 155 rows"; the header kept, one row across the 9
+  columns: "No rows match these filters. Clear filters and search" (first drawn as "No rows match “steel”.", which
+  hid the filter; changed to name the filters whenever one is on). Clear filters and search: "155 rows", the search
+  box empty, no chip. A search alone ("zzzq", Enter) reads "No rows match “zzzq”."; Escape brought back 155.
+- 390x844: the search box, Sort, then the chip and Clear filters wrap onto their own rows; the page does not scroll
+  sideways (scroll width 390); the table scrolls inside its frame. The popup fits the width.
+- Console: no error and no warning in the whole session (Vite's connect lines and React's DevTools note only).
+- Not seen on screen: a refused query's note (the popup reads every value first, so the screen cannot send one; the
+  sentences are tested), the clean sample under a query, the dark theme, Lighthouse.
+
+### Provisional choices of slice 2
+
+Each sits in one named place.
+
+- R5 a blank is also an empty text or an empty list: `isBlank` in `table/Order.rules.ts`.
+- R6 "is not" and "is none of" keep blank rows (two-valued Not): `table/Evaluate.rules.ts`.
+- R12 lists and groups of fields cannot be sorted: `orderable` in `core/Ordering/Ordering.policy.ts`.
+- R13 the text leaves fold case and accents; equality on text is exact: `fold` in `table/Search.rules.ts`.
+- R15 the search reads the named text and list-of-text columns in the owner's words: `searchColumnsOf` in
+  `table/Search.rules.ts`.
+- R16 one join for the whole bar: `withChips` in `table/QueryEdit.rules.ts`.
+- R18 a code sorts by its stored value: `orderFor` in `table/Order.rules.ts`.
+- R19 a heading's sort replaces the sort unless the column is in it: `sortOnly` in `table/QueryEdit.rules.ts`.
+- R20, R21 "is any of" only where the property lists its values, "is not set" only where a blank can occur:
+  `offered` in `table/QueryEdit.rules.ts`.
+- R29 the text conditions are not offered on a property that lists its values (Category and Unit open on "is any
+  of"): `offersText` in `table/QueryEdit.rules.ts`.
+- R30 a value that is not its column's own is blank to the whole interpreter (comparisons, the sort and "is not
+  set"): `isBlankFor` in `table/Order.rules.ts`.
+- `aria-sort` sits on the first sort key's heading only (one per table, as ARIA asks); the others say their place in
+  words: `MenuHead` in `primitives/HeaderMenu.component.tsx`.
+- A range needs both ends ("Type both ends of the range."): `conditionOfDraft` in `table/QueryEdit.rules.ts`.
+
+### After review
+
+Three reviewers read slice 2; what they showed was fixed at its cause, each with a test:
+
+- A condition is a tagged union by how many values its operator takes (`table/Condition.ts`): "is between" with one
+  end cannot be made. A range whose start is after its end is refused ("From must not be after To.").
+- A code's words are given only for one of its codes: a chip on Category never reads "undefined".
+- The text conditions are no longer offered on Category or Unit (R29): their leaves compared the stored code while
+  everything else says the owner's words, so "contains raw-materials" found 0 rows where the search found 35.
+- One blank (R30), and an empty text to a text leaf is refused.
+- The unions branch by their own `match`; the popup's state and the operator cases are LiteralKits; both services
+  are keyed through `$I.id` (the census now refuses a key written by hand); every new schema has a property test.
+- The search adapter (`primitives/Search.runtime.ts`) still shapes the query's search like a TanStack table's for the
+  design system's box, as recorded above; its cast is gone. Whether the box gets a contract free of TanStack is
+  asked of Benjamin.
+
+Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it says so:
+
+- Category heading, Filter…: a dialog named "Filter Category" offering only "is any of" and "is none of", the five
+  categories in the owner's words. Apply with none ticked: "Choose at least one value." (role alert). Ticked
+  supplies, Enter on Apply filter: "37 of 155 rows", the focus on the chip "Category is any of supplies".
+- Name heading, Filter…: "contains", "starts with", "ends with"; Escape: the focus back on the Name heading.
+- Quantity on hand, Filter…, "is at most" 499: "13 of 155 rows", RTN-7687, YTY-5462, KVV-6957, last TZX-2522 (Q7),
+  the focus on the new chip. The heading's Filter… again opened that chip ("is at most", 499), not an empty popup.
+  "is between" From 500 To 10: "From must not be after To.", From marked invalid, the popup open. From 10 To 500: the
+  chip "Quantity on hand is between 10 and 500" in place, "4 of 155 rows" under all, "45 of 155 rows" under any.
+- Enter on the second chip's x: "37 of 155 rows", the focus on "Remove filter Category is any of supplies"; Enter
+  again: "155 rows", the focus in the search box.
+- Sorted Category, Unit cost, Name: the Unit cost heading's name reads "Unit cost (sorted ascending, 2 of 3)". The
+  Sort popover is a dialog named "Sort"; Enter on the second key's Remove left the focus on "Remove Name", then on
+  "Remove Category"; Escape gave it to "Sort · 1".
+- 390x844: no "/" hint in the search box, the page scroll width 390, the Sort popover from x 32 and the Unit cost
+  filter popup from x 16 (both measured while opening).
+- Console: no error and no warning.
+- Not seen on screen: the Sort popover closed once after two "Then sort by" choices in a row in the scripted browser;
+  not looked into.

@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./internal/*": null,
     "./*.atoms": "./src/*.atoms.ts",
     "./*.runtime": "./src/*.runtime.ts",
     "./*.rules": "./src/*.rules.ts",
@@ -41,13 +42,13 @@
     "sonner": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-3b8fa1b",
+    "@alchemy.run/domain": "2.0.0-beta.88-0346630",
     "@beep/test-throw": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "alchemy": "2.0.0-beta.88-3b8fa1b",
+    "alchemy": "2.0.0-beta.88-0346630",
     "vitest": "catalog:"
   },
   "peerDependencies": {

@@ -11,7 +11,7 @@ import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 import type { WordsShape } from "@beep/locale/Words"
 
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"

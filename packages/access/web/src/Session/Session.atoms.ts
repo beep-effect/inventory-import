@@ -25,7 +25,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { sharedStorage } from "@beep/browser/Storage.browser"
+import { sharedStorage } from "@beep/browser/Storage"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 

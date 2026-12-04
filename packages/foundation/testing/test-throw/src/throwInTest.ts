@@ -10,10 +10,17 @@
 /**
  * Throws `error`, as the platform a test double stands for would. Only a test calls it.
  *
- * @example
+ * **Example** (A storage double throws the browser's original refusal)
+ *
+ * ```ts
+ * import { throws } from "node:assert/strict"
  * import { throwInTest } from "@beep/test-throw"
  *
- * const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
+ * const refused = new DOMException("The operation is insecure.", "SecurityError")
+ * const readStorage = () => throwInTest(refused)
+ *
+ * throws(readStorage, (error) => error === refused)
+ * ```
  */
 export const throwInTest = (error: Error): never => {
   throw error

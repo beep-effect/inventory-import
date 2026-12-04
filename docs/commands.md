@@ -104,6 +104,7 @@ ledger rises once for a new rule").
 | `hazards:check` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
 | `identity:check` | Checks that each declaration takes its name from its package composer |
 | `imports:check` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
+| `internals:check` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check |
 | `keys:check` | No key-shaped string is in any file git would commit |
 | `literal-aliases:check` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `literal-case:check` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
@@ -277,6 +278,7 @@ The repository's documents
 | `bun run beep docs fix categories` | Write generated categories and remove twin blocks whose words the value retains. Reports the count for each package. Add --write to apply the edits. |
 | `bun run beep docs fix leads` | Copy annotation descriptions into doc-block leads. Reports the count for each package. Add --write to apply the edits. |
 | `bun run beep docs fix tags` | Remove refused tag entries. Move any prose or examples from those entries into the block first. Reports the count for each package. Add --write to apply the edits. |
+| `bun run beep docs loop` | On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings on Opus and apply only confirmed comment replacements from Codex. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. If publication fails, rerun the same command in its worktree to resume from the saved edits and verdicts. |
 | `bun run beep docs graph` | Read every Markdown file git would commit under `docs/`, `goals/`, `explorations/` and the root `decisions/` as one corpus: the frontmatter parsed as YAML, every link of the body outside code (a fence, an indented block, a code span, a comment, in a quote or not) resolved against its file, the whole a graph of documents and links (goals/documents-graph, step 1). Print the count of documents, of each `type` and of links (to a file that is there, to a path where nothing is, outside the repository), then each document that could not be read, each frontmatter block that is no YAML mapping and each link to a path where nothing is, with the file and the line. For each link field print its value count, resolved count and each unresolved identifier with the kinds it takes. Fails nothing: it exits 0 whatever it finds in the documents. |
 | `bun run beep docs glossary` | Check the generated glossary of working and trade words, including each mistake and both directions of broader relations. Use --write to update the page. |
 | `bun run beep docs migrate-glossary` | Preview the trade glossary migration. With --write, create the missing term files and generate the page. An existing term must match the migration exactly. |
@@ -291,6 +293,7 @@ The repository's documents
 | `bun run beep docs units` | Print JSON with units at the commit and the identifiers touched since its first parent. The clone and its locally swept origin/main come from the machine enrollment. Each packet path identifies its packet; only a changed numbered plan row identifies a step. |
 | `bun run beep docs rework` | Print rework observations with the rewriting commits and line counts. Exclude later numbered steps of the same goal. A window still open at the locally swept tip is unknown unless rework has already been observed. |
 | `bun run beep docs decision-outcomes` | Read one JSON decision outcome per file from enrolled main, using the recorded decision agreement |
+| `bun run beep docs briefing-evidence` | Read package and skill inventory and stated outcome references from enrolled main. |
 
 ### `bun run beep hook`
 
@@ -370,7 +373,7 @@ The repository's rules over its own source
 | `bun run beep laws hazards` | Every hazard is a line `// hazard:` in a function's body, or the **Gotchas** section of a declaration's doc block, never another spelling (`docs/laws.md`) |
 | `bun run beep laws identity` | Checks that each declaration takes its name from its package composer |
 | `bun run beep laws imports` | Every Effect import comes from its module's own path under its one name (`imports:fix` repairs code) |
-| `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line; a report |
+| `bun run beep laws internals` | Each place a workspace breaks a rule of the public-surface standard, by rule, package, file and line. Owned breaks fail the check |
 | `bun run beep laws keys` | No key-shaped string is in any file git would commit |
 | `bun run beep laws literal-aliases` | Every named set of words is a LiteralKit and its type, never a type alias that is a union of string literals, but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws literal-case` | Every string member of a LiteralKit, S.Literals or S.Literal, every S.tag, S.tagDefaultOmit, S.TaggedStruct, S.TaggedClass, S.TaggedError, Data.TaggedError or Data.TaggedClass tag and every S.TaggedUnion or Data.TaggedEnum key in code under apps/ and packages/, tests included, is PascalCase (an acronym as one word), or its call carries `// literal-case: <why>` on the line above it (`docs/standards/schema-first.md`, SF-12) |
@@ -547,12 +550,14 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions and optional T3 Code and Codex records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
+| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
 | `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
 | `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
 | `bun run beep agents rebuild` | Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory |
 | `bun run beep agents erase` | Erase shared evidence by session or secret fingerprint, record a tombstone and rebuild Witness |
 | `bun run beep agents view` | View one locally rebuilt session as OpenTelemetry spans. The viewer listens only on loopback and closes when the command ends |
+| `bun run beep agents mcp` | Serve private briefings and read-only Witness SQL over local MCP for an enrolled repository. |
+| `bun run beep agents build-briefings` | Build private package and skill briefings as part of a new shared Witness generation. |
 | `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
 | `bun run beep agents outcomes` | Record new first-parent main commits, their pull requests and checks for enrolled repositories |
 | `bun run beep agents links` | Print private session-to-merge coverage first, followed by each link with its evidence and confidence. |

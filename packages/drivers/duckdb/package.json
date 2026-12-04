@@ -8,6 +8,8 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./WitnessSnapshot": "./src/WitnessSnapshot.service.ts",
+    "./WitnessSql": "./src/WitnessSql.service.ts",
     "./WitnessTables": "./src/WitnessTables.service.ts"
   },
   "scripts": {

@@ -28,7 +28,7 @@ import {
 } from "../../Import/Import.rejection.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
-import { Change } from "../../values/Change.value.ts"
+import { Change, RedoneChange } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
 import { Patch } from "../../values/Patch.value.ts"
@@ -83,7 +83,7 @@ export class Command extends Domain.Command(
       count: Size,
       label: Label,
       notice: actionNoticeField,
-      redoes: S.optional(Change).annotateKey({ description: "The undone change this act redoes" })
+      redoes: RedoneChange
     },
     events: [GroupDecided.Event, GroupCounted.Event],
     rejects: [NotPermitted, ImportNotFound, NotOpen, StepTaken, ConfirmedSince, ReviewMovedOn, MatchedSince],
@@ -238,7 +238,6 @@ export const decide: {
     if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })
     if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
     const change = life.state.changes + 1
-    const redoes = O.fromUndefinedOr(cmd.redoes)
     return [
       group.record(
         GroupDecided.Event.make({
@@ -265,7 +264,7 @@ export const decide: {
           label: cmd.label,
           by: actor.memberId,
           top: change,
-          ...(O.isSome(redoes) ? { redoes: redoes.value } : {})
+          redoes: cmd.redoes
         })
       )
     ]

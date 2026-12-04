@@ -10,6 +10,7 @@
   ],
   "exports": {
     "./package.json": "./package.json",
+    "./internal/*": null,
     "./*.component": "./src/*.component.tsx",
     "./*.atoms": "./src/*.atoms.ts",
     "./*.rules": "./src/*.rules.ts",

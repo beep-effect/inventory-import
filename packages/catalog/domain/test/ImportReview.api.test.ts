@@ -301,6 +301,7 @@ const typeRowThree = {
   flags: typed,
   madeOn: 0,
   label: "Decide",
+  redoes: O.none(),
   notice: ""
 }
 
@@ -315,6 +316,7 @@ const leaveOutThreeAndFour = {
   rows: rowsThreeAndFour,
   count: 2,
   label: "2 rows",
+  redoes: O.none(),
   notice: ""
 }
 

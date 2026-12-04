@@ -11,7 +11,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { sharedStorage } from "@beep/browser/Storage.browser"
+import { sharedStorage } from "@beep/browser/Storage"
 
 import type { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
 import { entriesToSend, tabQueueOf, waitingAtOf } from "@inventory/catalog-web/Draft/Draft.atoms"

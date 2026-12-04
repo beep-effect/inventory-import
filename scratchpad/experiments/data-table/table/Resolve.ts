@@ -1,0 +1,290 @@
+/**
+ * Resolution: one column from a property, at three levels, most specific first: the screen's override of the
+ * property, the value type's entry, the data type's floor.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as Data from "effect/Data"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import type * as P from "effect/Predicate"
+
+import * as React from "react"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { GroupByKind, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
+import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
+import { orderable } from "../core/Ordering/Ordering.policy.ts"
+import { isValueOf } from "../core/Property/Property.behavior.ts"
+import type { PropertyType } from "../core/Property/Property.model.ts"
+import { $I } from "../internal/identity.ts"
+import type { CellProps, Component, Kit } from "./Kit.ts"
+import { Drawn } from "./Kit.ts"
+import { defaultLabel } from "./Label.rules.ts"
+import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
+import type { FilterInput } from "./Offers.ts"
+
+/**
+ * The three levels of the match, most specific first.
+ *
+ * @category models
+ */
+export const Level = LiteralKit(["Property", "ValueType", "DataType"]).pipe(
+  $I.annotate("Level", { description: "Which level of the match gave a part of a column." })
+)
+
+/**
+ * Runtime type of {@link Level}.
+ *
+ * @category models
+ */
+export type Level = typeof Level.Type
+
+/**
+ * Companion namespace for {@link Level}.
+ *
+ * @category type-level
+ */
+export declare namespace Level {
+  /**
+   * Encoded form of {@link Level}.
+   *
+   * @category type-level
+   */
+  export type Encoded = typeof Level.Encoded
+}
+
+/**
+ * What an override may take away. It can never add an offer, so it can never offer what the policy forbids.
+ *
+ * @category models
+ */
+export interface Removals {
+  readonly filters?: ReadonlyArray<FilterInput>
+  readonly metrics?: ReadonlyArray<PropertyMetricKind>
+  readonly groupings?: ReadonlyArray<GroupByKind>
+}
+
+// PROVISIONAL (asked of Benjamin): an override's cell receives the row as well as its value, so one screen can draw a
+// quantity with the unit beside it in the row ("3,911 BX"). A value type's and the floor's cells stay row-free: they
+// are said once for every row that holds the value. A different answer changes this interface and `resolveReader`.
+/**
+ * What an override's cell receives: its value, its property, and the whole row, typed.
+ *
+ * @category models
+ */
+export interface OverrideCellProps<Row, A> extends CellProps<A> {
+  readonly row: Row
+}
+
+/**
+ * One property's override on one screen: a heading, a cell typed by the present value and the row, and offers
+ * removed.
+ *
+ * @category models
+ */
+export interface Override<Row, A> {
+  readonly label?: string
+  readonly cell?: Component<OverrideCellProps<Row, A>>
+  /**
+   * The owner's words for a fixed set of codes ("RawMaterials" reads "raw-materials"), used by the filter chip, the
+   * facet list and the search box; the cell says them through its own override. Decision
+   * a-code-reads-in-its-owners-words.
+   */
+  readonly words?: (value: A) => string
+  readonly without?: Removals
+}
+
+/**
+ * A problem the resolution found in a column. Every resolved column's list is tested to be empty.
+ *
+ * @category models
+ */
+export type ColumnProblem = Data.TaggedEnum<{
+  /** The property names a value type the kit has on another data type: the floor drew it instead. */
+  ValueTypeOnOtherDataType: {
+    readonly identity: ValueTypeApiName
+    readonly entry: PropertyTypeKind
+    readonly property: PropertyTypeKind
+  }
+  /**
+   * PROVISIONAL (asked of Benjamin): the column holds a value its floor cell cannot draw as its own: a value with its
+   * own value type's entry below the top (a vendor's unit cost), or a list or a group of fields inside a list or a
+   * group (drawn as a count, or as "not shown"). Said here until it is decided how a nested value reads.
+   */
+  NestedNotDrawn: { readonly path: ReadonlyArray<string> }
+}>
+
+/**
+ * Constructors and matchers of {@link ColumnProblem}.
+ *
+ * @category constructors
+ */
+export const ColumnProblem = Data.taggedEnum<ColumnProblem>()
+
+/**
+ * A column as the primitives read it: a plain value, its row type the only parameter. `from` says which level gave
+ * the cell and which gave the offers.
+ *
+ * @category models
+ */
+export interface ResolvedColumn<Row> {
+  readonly property: PropertyDescription
+  readonly label: string
+  readonly draw: (row: Row) => Drawn
+  readonly filters: ReadonlyArray<FilterInput>
+  readonly metrics: ReadonlyArray<PropertyMetricKind>
+  readonly groupings: ReadonlyArray<GroupByKind>
+  /**
+   * The owner's words for a value, when the screen's override gives them. A value that is not of the column's data
+   * type has no words (`None`): the cell says it as a mismatch.
+   */
+  readonly words: O.Option<(value: unknown) => O.Option<string>>
+  /** Whether the column can be sorted: the ordering policy's verdict on its data type. */
+  readonly sortable: boolean
+  readonly from: { readonly cell: Level; readonly offers: Level }
+  readonly problems: ReadonlyArray<ColumnProblem>
+}
+
+// The first place inside a column's type that the floor's list or fields cell cannot draw as its own, by path.
+const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>> => {
+  const entryOf = (identity: O.Option<ValueTypeApiName>) =>
+    O.flatMap(identity, (found) => HashMap.get(kit.byValueType, found))
+  const container = (inner: PropertyType) => inner.type === "Array" || inner.type === "Struct"
+  return type.type === "Array"
+    ? type.elementValueTypeApiName.pipe(entryOf, O.isSome) || container(type.elementType)
+      ? O.some(A.append(path, "[]"))
+      : nestedNotDrawn(kit, type.elementType, A.append(path, "[]"))
+    : type.type === "Struct"
+      ? A.findFirst(type.fields, (field) => {
+          const at = A.append(path, field.apiName)
+          return field.valueTypeApiName.pipe(entryOf, O.isSome) || container(field.dataType)
+            ? O.some(at)
+            : nestedNotDrawn(kit, field.dataType, at)
+        })
+      : O.none()
+}
+
+const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> => {
+  const gone = O.getOrElse(O.fromUndefinedOr(removed), (): ReadonlyArray<N> => [])
+  return A.filter(names, (name) => !A.contains(gone, name))
+}
+
+/**
+ * Resolves one column. Total: every path ends in a `Drawn`, and the floor is a record over every data type, so
+ * nothing is left unhandled. Lazy: a draw calls only the level that won. Generic in `A`, so an override's cell is
+ * called with exactly what the reader gives.
+ *
+ * **Details**
+ *
+ * An absent value is `Blank` where the property may be absent, and `Missing` where it is required. A present value
+ * is held to the property's data type all the way down before any cell receives it, an override's cell too: what
+ * fails is a `Mismatch`, never drawn as if it fitted.
+ *
+ * @category constructors
+ */
+export const resolveReader: {
+  <Row, A>(reader: PropertyReader<Row, A>, override: Override<Row, A>): (kit: Kit) => ResolvedColumn<Row>
+  <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row>
+} = dual(3, <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row> => {
+  const property: PropertyDescription = { name: reader.name, definition: reader.definition }
+  const tag = property.definition.dataType.type
+  const found = O.flatMap(property.definition.valueTypeApiName, (identity) => HashMap.get(kit.byValueType, identity))
+  const byType = O.filter(found, (entry) => entry.type.dataType === tag)
+  const problems = A.appendAll(
+    O.match(found, {
+      onNone: (): ReadonlyArray<ColumnProblem> => [],
+      onSome: (entry) =>
+        entry.type.dataType === tag
+          ? []
+          : A.map(O.toArray(property.definition.valueTypeApiName), (identity) =>
+              ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
+            )
+    }),
+    A.map(O.toArray(nestedNotDrawn(kit, property.definition.dataType, [property.name])), (path) =>
+      ColumnProblem.NestedNotDrawn({ path })
+    )
+  )
+  const typeOffers = O.flatMap(byType, (entry) => entry.offers)
+  const lower = O.getOrElse(typeOffers, () => kit.offersByDataType(tag))
+  const cell = override.cell
+  const required = property.definition.presence === "Required"
+  // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
+  // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed
+  // operand that is not a code ("Foo", "raw-materials") is not, and gets no owner's words.
+  const ofItsType = isValueOf(property.definition.dataType)
+  // A list of codes holds codes only.
+  const isCode = (codes: ReadonlyArray<string>, value: unknown): boolean =>
+    A.isArray(value) ? A.every(value, (element) => isCode(codes, element)) : A.some(codes, (code) => code === value)
+  const isOwn: P.Refinement<unknown, A> = (value): value is A =>
+    ofItsType(value) &&
+    O.match(property.definition.options, { onNone: () => true, onSome: (codes) => isCode(codes, value) })
+  const words = O.map(
+    O.fromUndefinedOr(override.words),
+    (say) =>
+      (value: unknown): O.Option<string> =>
+        isOwn(value) ? O.some(say(value)) : O.none()
+  )
+  const draw = (row: Row): Drawn =>
+    O.match(reader.get(row), {
+      onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
+      onSome: (value) =>
+        cell !== undefined
+          ? isOwn(value)
+            ? Drawn.Shown({ element: React.createElement(cell, { value, property, row }) })
+            : Drawn.Mismatch({ expected: tag })
+          : O.match(byType, {
+              onNone: () => kit.drawByDataType(tag, value, property),
+              onSome: (entry) => entry.draw(value, property, kit.byDataType)
+            })
+    })
+  return {
+    property,
+    label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
+      O.getOrElse(property.definition.displayName, () => defaultLabel(property.name))
+    ),
+    draw,
+    filters: removing(lower.filters, override.without?.filters),
+    metrics: removing(lower.metrics, override.without?.metrics),
+    groupings: removing(lower.groupings, override.without?.groupings),
+    words,
+    sortable: orderable[tag],
+    from: {
+      // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
+      cell: cell !== undefined ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",
+      offers: override.without !== undefined ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType"
+    },
+    problems
+  }
+})
+
+/**
+ * Resolves one named property of a metadata value, its override typed by `Row[K]` with absence removed.
+ *
+ * @category constructors
+ */
+export const resolve: {
+  <Row, K extends ColumnName<Row>>(
+    metadata: Metadata<Row>,
+    name: K,
+    override: Override<Row, Present<Row[K]>>
+  ): (kit: Kit) => ResolvedColumn<Row>
+  <Row, K extends ColumnName<Row>>(
+    kit: Kit,
+    metadata: Metadata<Row>,
+    name: K,
+    override: Override<Row, Present<Row[K]>>
+  ): ResolvedColumn<Row>
+} = dual(
+  4,
+  <Row, K extends ColumnName<Row>>(
+    kit: Kit,
+    metadata: Metadata<Row>,
+    name: K,
+    override: Override<Row, Present<Row[K]>>
+  ): ResolvedColumn<Row> => resolveReader(kit, metadata.properties[name], override)
+)

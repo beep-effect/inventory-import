@@ -88,7 +88,7 @@ From the brief's No-gos and Rabbit holes, the ones that touch this goal:
 - [ ] Step 8: `bun run beep agents rebuild` writes the same-run, part-of and spawned-by claims over Claude Code's
       own records, each with its rule and the rule's version, and prints how many sub-agent and workflow files it
       could not tie to a parent.
-- [ ] Step 9: each added harness declares how its store is captured, writes receipts, and appears in the rebuild
+- [x] Step 9: each added harness declares how its store is captured, writes receipts, and appears in the rebuild
       with its own "unread" count; the order is the one Benjamin gave.
 - [ ] Every count a command prints says what it could not judge beside it (unread files, sources that could not
       be parsed, files with no parent).

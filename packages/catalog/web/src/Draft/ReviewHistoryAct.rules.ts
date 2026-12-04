@@ -164,7 +164,7 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
     importId,
     opening: read.opening,
     madeOn: matchingOf(read),
-    redoes: selected.change,
+    redoes: O.some(selected.change),
     step: commandId,
     label: selected.label,
     ...R.getSomes({ notice })

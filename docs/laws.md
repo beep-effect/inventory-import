@@ -827,8 +827,8 @@ ledger part, so a base from before the marker is still a base.
 - **`laws internals`** reads every workspace against [the public-surface standard](standards/internals.md), PS-1
   to PS-14: its `exports`, every file under `src/` and `test/` (and an app's `cli/`), and each file's imports, with
   a key resolved as node resolves it. It lists each place that breaks a rule under the rule's name, a vendored one
-  marked `(vendored)`; `--workspaces` and `--files` print what each workspace and file is. It reports and refuses
-  nothing until step 13 of goals/public-surface puts it into `bun run check`. Its tests are
+  marked `(vendored)`; `--workspaces` and `--files` print what each workspace and file is. The root check runs
+  `internals:check` and fails on each owned break. Its tests are
   `packages/tooling/tool/cli/test/Internals.test.ts`.
 - **`laws pattern-keys`** (`pattern-keys:check`) holds a UI package's `exports` the way `laws boundaries` holds a
   domain's: every UI package (`internal/uiPackages.ts`: a slice's web package, the client, the review region, the kit

@@ -18,7 +18,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { RowData, Table } from "@tanstack/react-table"
 
-import { closest } from "@beep/browser/Dom.browser"
+import { closest } from "@beep/browser/Dom"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { $I } from "./internal/identity.ts"

@@ -11,7 +11,7 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { pageRuntime } from "@beep/browser/PageRuntime.runtime"
+import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { $I } from "./internal/identity.ts"
 

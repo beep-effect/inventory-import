@@ -218,7 +218,13 @@ const standInGitHub = Effect.fn("test.standInGitHub")(function* (): Effect.fn.Re
       A.map((pr) => (pr.number === update.number ? PullRequest.make({ ...pr, body: update.body }) : pr))
     )
   })
-  return { prs, sweeps, created, writes, service: GitHub.of({ openFor, openSweeps, view, create, setBody }) }
+  return {
+    prs,
+    sweeps,
+    created,
+    writes,
+    service: GitHub.of({ openFor, latestForBranch: openFor, openSweeps, view, create, setBody })
+  }
 })
 
 /** The in-memory pull requests and recorded calls for one test. */

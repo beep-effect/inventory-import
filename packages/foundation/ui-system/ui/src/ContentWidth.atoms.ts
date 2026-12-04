@@ -10,7 +10,7 @@
 
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { sidebarWasOpen } from "./ContentWidth.browser.ts"
 import { drawerBelow, narrowBelow, sidebarFolded, sidebarOpen } from "./ContentWidth.data.ts"

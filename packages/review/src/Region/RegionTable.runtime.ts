@@ -19,7 +19,7 @@ import type { Table } from "@tanstack/react-table"
 import { table_setOptions } from "@tanstack/react-table/static-functions"
 import { toast } from "sonner"
 
-import { closest, data, query } from "@beep/browser/Dom.browser"
+import { closest, data, query } from "@beep/browser/Dom"
 
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"

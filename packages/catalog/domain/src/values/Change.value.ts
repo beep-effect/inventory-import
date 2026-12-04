@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -31,6 +32,31 @@ export declare namespace Change {
    * @category models
    */
   export type Encoded = number
+}
+
+/**
+ * The earlier change a redo repeats, if any.
+ *
+ * **Details**
+ *
+ * A missing or undefined input key means no redo. Encoding omits the key when the change is absent.
+ *
+ * @category models
+ */
+export const RedoneChange = Change.pipe(
+  S.annotateKey({ description: "The undone change this act redoes" }),
+  S.OptionFromOptional,
+  S.withConstructorDefault(Effect.succeedNone),
+  $I.annotate("RedoneChange", { description: "The earlier change a redo repeats, if any." })
+)
+export type RedoneChange = typeof RedoneChange.Type
+export declare namespace RedoneChange {
+  /**
+   * The optional change number on the wire.
+   *
+   * @category models
+   */
+  export type Encoded = number | undefined
 }
 
 /** A change that names one: changes are numbered from 1. */

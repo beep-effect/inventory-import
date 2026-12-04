@@ -56,13 +56,13 @@ its own session. A sign-in service, a consent screen and a viewer that stays up 
 
 ## Acceptance
 
-- [ ] Step 1: an MCP client connected to the server command lists one tool, read-only SQL; a `SELECT` over the
+- [x] Step 1: an MCP client connected to the server command lists one tool, read-only SQL; a `SELECT` over the
       Witness tables returns rows, and an `INSERT`, a `DELETE`, a `COPY ... TO` and an `ATTACH` are each refused
       with the reason, shown by a test of the server.
-- [ ] Step 2: the briefings are built on a schedule for each package and each skill, and a second tool serves
+- [x] Step 2: the briefings are built on a schedule for each package and each skill, and a second tool serves
       them; each briefing states when it was built, how many events it holds and what it could not see (sessions
       unread, merges with no link). A test shows an event with only an inferred link left out.
-- [ ] Step 2: a test builds a briefing from a session holding a planted marker and shows it is written only under
+- [x] Step 2: a test builds a briefing from a session holding a planted marker and shows it is written only under
       the private store's prefix; `git grep <marker>` on the branch finds nothing.
 - [ ] Step 3: a command prints, for a session, the briefings it read, taken from its tool calls; over a day it
       prints how many sessions it could read tool calls for and how many it could not.
@@ -74,7 +74,6 @@ its own session. A sign-in service, a consent screen and a viewer that stays up 
 
 ## Open, Benjamin's
 
-- Whether a reader other than the MCP server on an enrolled machine is let in, and how: asked at step 1.
 - Who may run SQL over content, as against over metadata, is left open by
   [the MCP server decision](../../explorations/agent-metrics/decisions/2026-12-03-the-mcp-server-is-briefings-and-read-only-sql.md);
   it is the brief's "who may read content", asked when a second person joins, not at a step of this goal.
@@ -104,7 +103,11 @@ All in [the packet's decisions](../../explorations/agent-metrics/decisions/), on
 - [built here, liftable](../../explorations/agent-metrics/decisions/2026-12-03-built-here-liftable.md): nothing
   inventory-specific in the server or briefings.
 - [the brief matches](../../explorations/agent-metrics/decisions/2026-12-03-the-brief-matches.md): seeded only,
-  started when Benjamin says.
+  started by the enrolled-machine decision below.
+- [enrolled machine only](decisions/2026-12-03-enrolled-machine-only.md): step 1 serves read-only SQL through the local
+  MCP server on an enrolled machine.
+- [launch local host](decisions/2026-12-03-launch-local-host.md): the CLI launches the host as a process, and a read-only
+  machine credential limits it to repository-scoped R2 snapshots.
 - [start viewer only](decisions/2026-12-03-start-viewer-only.md): step 4 can proceed from the landed agent-record rebuild.
 
 A step that meets a new question writes it there.

@@ -218,6 +218,12 @@ it.effect("refuses a group act with a part naming no rows", () =>
   }).pipe(Effect.flip)
 )
 
+it("generates valid review marks, row views and fix groups", () => {
+  new TestSchema.Asserts(CellMark).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(RowView).arbitrary().verifyGeneration()
+  new TestSchema.Asserts(FixGroup).arbitrary().verifyGeneration()
+})
+
 it("documents optional review fields on the encoded keys", () => {
   const fields = [
     {

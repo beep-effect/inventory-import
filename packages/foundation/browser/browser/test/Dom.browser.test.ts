@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it, vi } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { byId, parameter, portalTarget, refCallback } from "@beep/browser/Dom.browser"
+import { byId, parameter, portalTarget, refCallback } from "@beep/browser/Dom"
 
 afterEach(() => {
   vi.unstubAllGlobals()

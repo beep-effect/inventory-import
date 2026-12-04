@@ -37,6 +37,7 @@ import { glossaryPage } from "../src/commands/Docs/Glossary.rules.ts"
 import { kindGuides } from "../src/commands/Laws/KindGuides.data.ts"
 import { lawsCommand } from "../src/commands/Laws/Laws.command.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
+import { githubFixtureLayer, sessionFixtureLayer } from "./support/pr.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, repoRunLayer } from "./support/tree.ts"
 
@@ -137,7 +138,9 @@ const runCommand =
               : repo.run(command, args, options)
           )
         )
-        const cli = (words: ReadonlyArray<string>) => beep(words).pipe(Effect.provideContext(runner))
+        const prFixtures = yield* Layer.build(Layer.merge(githubFixtureLayer, sessionFixtureLayer))
+        const cli = (words: ReadonlyArray<string>) =>
+          beep(words).pipe(Effect.provideContext(runner), Effect.provideContext(prFixtures))
         yield* cli(["docs", "commands", "--write"])
         yield* cli(["docs", "map", "--write"])
         yield* Effect.forEach(
@@ -243,7 +246,7 @@ describe("docs check, whole", () => {
         A.zipWith(A.take(out, said.length), said, (line, start) => (Str.startsWith(start)(line) ? start : line))
       ).toEqual(said)
       const report = [
-        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 64 links into the repository each name a path that is there",
+        "docs:check OK  the frontmatter of 17 documents is a YAML mapping or absent, and their 67 links into the repository each name a path that is there",
         "docs:check OK  17 documents held to OKF 0.3: 9 in docs/, 3 in goals/, 3 in explorations/, 2 in decisions/; 5 of them an index.md or a log.md, held to the format's rule for one",
         "field links  from: 1 value, 1 resolved",
         "field links  about: 0 values, 0 resolved",

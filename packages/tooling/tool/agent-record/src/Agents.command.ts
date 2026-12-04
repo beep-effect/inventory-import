@@ -16,10 +16,12 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -29,13 +31,16 @@ import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
-import type { LedgerUnreadable, OutboxUnwritable, TransferStopped } from "./AgentRecordTool.errors.ts"
+import type { LedgerUnreadable, OutboxUnwritable, TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { briefingsCommand } from "./Briefings.command.ts"
+import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
 import { capture, captureSentence } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
+import { makeGrokReader } from "./GrokReader.service.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
@@ -44,7 +49,7 @@ import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
-import { sharedRebuild } from "./SharedRebuild.task.ts"
+import { publishSharedRebuild, sharedRebuild } from "./SharedRebuild.task.ts"
 import { makeT3CodeReader } from "./T3CodeReader.service.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
 import { viewCommand } from "./View.command.ts"
@@ -108,6 +113,10 @@ export const agentsCaptureCommand = Command.make(
     codexHome: Flag.String("codex-home").pipe(
       Flag.withDescription("Also capture enrolled Codex threads from this absolute Codex home"),
       Flag.optional
+    ),
+    grokSessions: Flag.String("grok-sessions").pipe(
+      Flag.withDescription("Also capture enrolled Grok Build sessions from this absolute sessions path"),
+      Flag.optional
     )
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
@@ -127,17 +136,24 @@ export const agentsCaptureCommand = Command.make(
       return yield* CaptureStopped.make({ reason: "Give an absolute --t3-database path." })
     if (O.exists(args.codexHome, (directory) => !path.isAbsolute(directory)))
       return yield* CaptureStopped.make({ reason: "Give an absolute --codex-home path." })
+    if (O.exists(args.grokSessions, (directory) => !path.isAbsolute(directory)))
+      return yield* CaptureStopped.make({ reason: "Give an absolute --grok-sessions path." })
     const claude = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
     const t3 = O.map(args.t3Database, (database) => makeT3CodeReader({ database, enrollment }))
     const codex = yield* O.match(args.codexHome, {
       onNone: () => Effect.succeedNone,
       onSome: (directory) => makeCodexReader({ directory, enrollment }).pipe(Effect.asSome)
     })
-    const readers = [claude, ...O.toArray(t3), ...O.toArray(codex)]
+    const grok = yield* O.match(args.grokSessions, {
+      onNone: () => Effect.succeedNone,
+      onSome: (sessions) => makeGrokReader({ sessions, enrollment }).pipe(Effect.asSome)
+    })
+    const readers = [claude, ...O.toArray(t3), ...O.toArray(codex), ...O.toArray(grok)]
     const readerFor = Harness.matchOrElse(
       {
         T3Code: () => O.getOrElse(t3, () => claude),
-        Codex: () => O.getOrElse(codex, () => claude)
+        Codex: () => O.getOrElse(codex, () => claude),
+        Grok: () => O.getOrElse(grok, () => claude)
       },
       () => claude
     )
@@ -156,7 +172,7 @@ export const agentsCaptureCommand = Command.make(
   })
 ).pipe(
   Command.withDescription(
-    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code and Codex records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
+    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
   ),
   examples([
     { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },
@@ -197,24 +213,38 @@ const rebuildCommand = Command.make(
   })
 )
 
+const rebuildMachineFlags = {
+  enrollment: Flag.String("enrollment").pipe(
+    Flag.withDescription("The rebuild machine's enrollment file"),
+    Flag.optional
+  ),
+  worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
+}
+
+const rebuildMachine = Effect.fn("agents.rebuildMachine")(function* (args: {
+  readonly enrollment: O.Option<string>
+  readonly worker: O.Option<string>
+}): Effect.fn.Return<
+  { readonly file: string; readonly enrollment: LocalEnrollment; readonly url: string },
+  Config.ConfigError | EnrollmentUnreadable | TransferStopped,
+  FileSystem.FileSystem | Path.Path
+> {
+  const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
+  const enrollment = yield* readEnrollment(where.enrollment)
+  const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+  const url = yield* urlOf(origin)
+  return { file: where.enrollment, enrollment, url }
+})
+
 const outcomesCommand = Command.make(
   "outcomes",
-  {
-    enrollment: Flag.String("enrollment").pipe(
-      Flag.withDescription("The rebuild machine's enrollment file"),
-      Flag.optional
-    ),
-    worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
-  },
+  rebuildMachineFlags,
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
     Config.ConfigError | PlatformError.PlatformError | S.SchemaError | TransferStopped | EnrollmentUnreadable,
     FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
   > {
-    const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
-    const enrollment = yield* readEnrollment(where.enrollment)
-    const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
-    const url = yield* urlOf(origin)
+    const { enrollment, url } = yield* rebuildMachine(args)
     const summary = yield* sweep({ enrollment, url })
     yield* Console.log(summary)
   })
@@ -230,6 +260,45 @@ const mergeReportArgs = {
   enrollment: Flag.String("enrollment").pipe(Flag.withDescription("The local enrollment file"), Flag.optional),
   data: Flag.String("data").pipe(Flag.withDescription("The local rebuilt record directory"), Flag.optional)
 }
+
+const buildBriefingsCommand = Command.make(
+  "build-briefings",
+  rebuildMachineFlags,
+  Effect.fnUntraced(function* (
+    args
+  ): Effect.fn.Return<
+    void,
+    | Config.ConfigError
+    | EnrollmentUnreadable
+    | TransferStopped
+    | RebuildStopped
+    | ViewStopped
+    | S.SchemaError
+    | PlatformError.PlatformError,
+    | FileSystem.FileSystem
+    | Path.Path
+    | ChildProcessSpawner.ChildProcessSpawner
+    | Scope.Scope
+    | HttpClient.HttpClient
+    | Digest.Digest
+    | SecureRandom.SecureRandom
+  > {
+    const { file, enrollment, url } = yield* rebuildMachine(args)
+    const publication = yield* publishSharedRebuild({
+      url,
+      build: ({ data, unread, publish }) =>
+        Effect.forEach(
+          enrollment.repositories,
+          ({ repository }) => buildRepositoryBriefings({ file, data, enrollment, repository, unread, publish }),
+          { concurrency: 1, discard: true }
+        )
+    })
+    yield* Console.log(`Published Witness generation ${publication.generation} with private briefings.`)
+  }, Effect.scoped)
+).pipe(
+  Command.withDescription("Build private package and skill briefings as part of a new shared Witness generation."),
+  example({ does: "Rebuilds from private evidence and publishes briefings for the enrolled repositories" })
+)
 
 const mergeReportInput = Effect.fn("agents.mergeReportInput")(function* (args: {
   readonly repository: string
@@ -284,6 +353,8 @@ export const agentsCommand = Command.make("agents").pipe(
       rebuildCommand,
       eraseCommand,
       viewCommand,
+      briefingsCommand,
+      buildBriefingsCommand,
       scheduleCommand,
       outcomesCommand,
       linksCommand,

@@ -336,7 +336,8 @@ export const decide: {
           actor: actor.memberId,
           actorName: O.some(actor.name),
           flags: under.flags,
-          madeOn: under.madeOn
+          madeOn: under.madeOn,
+          redoes: O.none()
         })
       )
     ]

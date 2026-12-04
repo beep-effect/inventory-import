@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { perKey } from "@beep/browser/PerKey.runtime"
+import { perKey } from "@beep/browser/PerKey"
 
 import { keptRuntime } from "../Kept/Kept.runtime.ts"
 import type { NowIn, ProgressScope } from "./SavedProgress.rules.ts"
