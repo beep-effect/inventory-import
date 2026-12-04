@@ -470,7 +470,7 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
             const locations = () =>
               A.map(A.dedupe(found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` }))
             return O.match(standingOf(ledger.success, { file, now: A.length(found) - excepted }), {
-              onNone: () => A.length(found) === excepted ? [] : locations(),
+              onNone: () => (A.length(found) === excepted ? [] : locations()),
               onSome: (standing) =>
                 named && !Standing.guards.Grew(standing)
                   ? []
