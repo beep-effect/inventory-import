@@ -13,6 +13,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
 import type { Shipped } from "@beep/locale/LocaleTag"
+import { ReaderLocale } from "@beep/locale/ReaderLocale"
+import { wordsFor } from "@beep/locale/Words"
 
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
@@ -115,9 +117,12 @@ export const activityEndpoints = Effect.gen(function* () {
   const recent = Effect.fn("activity.recent")(function* (): Effect.fn.Return<
     ReadonlyArray<Activity>,
     StorageUnavailable,
-    CurrentActor
+    CurrentActor | ReaderLocale
   > {
-    return yield* accessHandlers.recentActivity().pipe(Effect.provideService(AuditTrailStore, store))
+    const reader = yield* ReaderLocale
+    return yield* accessHandlers
+      .recentActivity(wordsFor(reader.formatters))
+      .pipe(Effect.provideService(AuditTrailStore, store))
   })
   return { recent }
 })

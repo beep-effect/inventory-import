@@ -1,9 +1,6 @@
 /**
- * Nothing in the scratchpad names a person's machine: no absolute home path (`/home/<name>/`, `/Users/<name>/`,
- * `C:\Users\<name>`) and no private folder an agent or a tool keeps outside the repository (`~/.claude`,
- * `.config/Claude`, notes kept beside a session, a temporary folder of Claude's). The repository is public, and an
- * experiment is where a path copied from a terminal or a fixture lands most easily (secrets and private names are
- * still refused in the scratchpad). Key-shaped strings are `laws keys`'s.
+ * Searches repository files for private home paths. The scratchpad also refuses private folders kept by tools.
+ * Known synthetic and CI accounts are allowed only in the files that use them.
  *
  * It names the file and line, never what it found: CI's logs are public too. A real customer's name has no pattern;
  * no list of names exists to refuse, so that part rests on the person.
@@ -16,6 +13,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
@@ -25,13 +23,40 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { readLine } from "../../Text.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/PrivatePaths.rules")
 
 /** A home folder of a named person on Linux, macOS or Windows, or a folder kept outside the repository. */
 export const privatePath =
-  "(^|[^A-Za-z0-9_.-])(/home/[a-z_][a-z0-9_-]*/|/Users/[A-Za-z][A-Za-z0-9._-]*/|[A-Za-z]:[\\\\/]Users[\\\\/][A-Za-z]|~/\\.claude\\b|\\.config/Claude\\b|side-session-notes|claude-tmp/)"
+  "(^|[^A-Za-z0-9_.-])(/home/[A-Za-z0-9_][A-Za-z0-9._-]*|/Users/[A-Za-z0-9_][A-Za-z0-9._-]*|[A-Za-z]:[\\\\/]Users[\\\\/][A-Za-z]|~/\\.claude\\b|\\.config/Claude\\b|side-session-notes|claude-tmp/)"
+
+// Each exception names both the fixture file and its synthetic Linux account.
+const fixtureAccounts: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "goals/redacted-audit/LEDGER.md": ["ada", "ben", "rows", "someone"],
+  "goals/redacted-audit/PLAN.md": ["ada", "someone"],
+  "goals/redacted-audit/census/critic.md": ["ada", "ben", "rows", "someone"],
+  "goals/redacted-audit/census/tooling.md": ["ben", "runner", "someone"],
+  "goals/redacted-audit/history/2026-12-03-step-1-ledger.md": ["ada", "runner", "someone"],
+  "packages/foundation/modeling/agent-record-model/test/Records.test.ts": ["someone"],
+  "packages/infra/test/LocalWorkerName.test.ts": ["ada"],
+  "packages/tooling/tool/agent-record/src/Agents.command.ts": ["me"],
+  "packages/tooling/tool/agent-record/src/Transfer.command.ts": ["me"],
+  "packages/tooling/tool/agent-record/test/Redaction.test.ts": ["canary", "someone"],
+  "packages/tooling/tool/cli/test/Hook.test.ts": ["someone"],
+  "packages/tooling/tool/cli/test/HookCommand.test.ts": ["someone"],
+  "packages/tooling/tool/cli/test/Infra.test.ts": ["ben"],
+  "packages/tooling/tool/cli/test/PushHook.test.ts": ["someone"]
+}
+
+const permitted = (record: string): boolean => {
+  const hit = /^(.+?):[0-9]+:(.*)$/.exec(record)
+  if (hit === null) return false
+  const [, file, match] = hit
+  if (file === undefined || match === undefined || Str.startsWith(file, scratchpadFolder + "/")) return false
+  const account = /(?:^|[^A-Za-z0-9_.-])\/home\/([A-Za-z0-9._-]+)/.exec(match)?.[1]
+  if (account !== undefined) return A.contains(fixtureAccounts[file] ?? [], account)
+  return !/(?:\/Users\/|[A-Za-z]:[\\/]Users[\\/])/.test(match)
+}
 
 /**
  * What `laws private-paths` finds: nothing, or a refusal and each place one is. Never what was found.
@@ -44,7 +69,8 @@ export const PrivatePathsFinding = S.TaggedUnion({
   At: { place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })) }
 }).pipe(
   $I.annoteSchema("PrivatePathsFinding", {
-    description: "No home path or private folder in the scratchpad, or a refusal and each place one is"
+    description:
+      "No private home path in the repository or private folder in the scratchpad, or a refusal and each place one is"
   })
 )
 
@@ -85,16 +111,17 @@ export declare namespace PrivatePathsFinding {
  * @category rendering
  */
 export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = PrivatePathsFinding.match({
-  Clean: () => out("private-paths:check OK  no home path or private folder in any file of the scratchpad"),
+  Clean: () =>
+    out("private-paths:check OK  no private home path in the repository or private folder in the scratchpad"),
   Refused: () =>
     err(
-      "private-paths:check FAIL  a home path or a private folder is named in the scratchpad (the repository is public): write a path from the repository's root, or a placeholder, at:"
+      "private-paths:check FAIL  a private home path is named in the repository or a private folder in the scratchpad: write a path from the repository's root, or a placeholder, at:"
     ),
   At: ({ place }) => err(place)
 })
 
 /**
- * Searches every file of the scratchpad git would commit.
+ * Searches every text file git would commit.
  *
  * @category rules
  */
@@ -104,17 +131,21 @@ export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* ():
   Repo
 > {
   const repo = yield* Repo
-  const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-E", privatePath, "--", scratchpadFolder])
+  const answer = yield* repo.run("git", ["grep", "--untracked", "-I", "-n", "-o", "-E", privatePath, "--"])
   // git grep answers 1 when nothing matched; anything above is git failing, which is no answer.
   if (answer.code > 1) {
-    const said = yield* readLine(answer.stderr)
     return yield* RepoError.make({
       path: "git grep",
-      message: `git could not search ${scratchpadFolder}/: ${said}`
+      message: "git could not search the repository for private paths"
     })
   }
-  const hits = yield* readGrepHits(answer.stdout)
-  const found = A.map(hits, ({ file, line }) => `${file}:${line}`)
+  const hits = yield* readGrepHits(
+    A.join(
+      A.filter(Str.split(answer.stdout, "\n"), (record) => !permitted(record)),
+      "\n"
+    )
+  )
+  const found = A.dedupe(A.map(hits, ({ file, line }) => `${file}:${line}`))
   return A.isArrayNonEmpty(found)
     ? A.prepend<PrivatePathsFinding, PrivatePathsFinding>(
         A.map(found, (place) => PrivatePathsFinding.cases.At.make({ place })),

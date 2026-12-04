@@ -123,7 +123,7 @@ ledger rises once for a new rule").
 | `patches:prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
 | `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `plural-helpers:check` | Plural words come from the catalog |
-| `private-paths:check` | No home path or private folder is named in any file of the scratchpad |
+| `private-paths:check` | Check every repository file for private home paths and the scratchpad for private folders |
 | `promises:check` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `props-types:check` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `provenance:check` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
@@ -369,7 +369,7 @@ The repository's rules over its own source
 | `bun run beep laws pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `bun run beep laws places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not |
 | `bun run beep laws plural-helpers` | Plural words come from the catalog |
-| `bun run beep laws private-paths` | No home path or private folder is named in any file of the scratchpad |
+| `bun run beep laws private-paths` | Check every repository file for private home paths and the scratchpad for private folders |
 | `bun run beep laws promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `bun run beep laws props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `bun run beep laws provenance` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |

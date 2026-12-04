@@ -9,7 +9,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import type * as Statement from "effect/sql/Statement"
 
@@ -29,42 +28,45 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
 
   // The line, with the import's file name as its detail, read in the same statement: none when the import is not the
   // organization's. `landed` is the attempt's own write as it would be stored.
-  const insertLine: {
-    (draft: string, landed: Statement.Fragment): (line: Line.Encoded) => Statement.Statement<unknown>
-    (line: Line.Encoded, draft: string, landed: Statement.Fragment): Statement.Statement<unknown>
-  } = dual(
-    3,
-    (line: Line.Encoded, draft: string, landed: Statement.Fragment): Statement.Statement<unknown> =>
-      sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt)
-        SELECT ${line.id}, ${line.org}, ${line.actor}, ${line.name}, ${line.action}, d.fileName, ${line.agent},
-          ${line.reference}, ${line.at}
+  const insertLine = (input: {
+    readonly line: Line.Encoded
+    readonly draft: string
+    readonly tag: "ConfirmFailed" | "TakeBackFailed"
+    readonly landed: Statement.Fragment
+  }) => {
+    const { line, draft, tag, landed } = input
+    return sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt, fact)
+        SELECT ${line.id}, ${line.org}, ${line.actor}, ${line.name}, ${tag}, '', ${line.agent},
+          ${line.reference}, ${line.at}, json_object('_tag', ${tag}, 'fileName', d.fileName)
         FROM importDraft d
         WHERE d.organizationId = ${line.org} AND d.id = ${draft} AND NOT EXISTS (${landed})
         RETURNING id`
-  )
+  }
 
   // A confirm landed when one of the confirms it sent is stored: each confirm's batch writes its own row first.
   const confirmLine = D1.statement({
     Request: S.Struct({ line: ActivityLine, draft: S.String, confirms: S.String.pipe(S.Array, S.fromJsonString) }),
     Result: Ids,
     execute: (r) =>
-      insertLine(
-        r.line,
-        r.draft,
-        sql`SELECT 1 FROM importBatch WHERE organizationId = ${r.line.org}
+      insertLine({
+        line: r.line,
+        draft: r.draft,
+        tag: "ConfirmFailed",
+        landed: sql`SELECT 1 FROM importBatch WHERE organizationId = ${r.line.org}
           AND id IN (SELECT value FROM json_each(${r.confirms}))`
-      )
+      })
   })
   // A take-back landed when a confirm is marked with its id: its batch marks them first, and acts only on those.
   const takeBackLine = D1.statement({
     Request: S.Struct({ line: ActivityLine, draft: S.String, takeBack: S.String }),
     Result: Ids,
     execute: (r) =>
-      insertLine(
-        r.line,
-        r.draft,
-        sql`SELECT 1 FROM importBatch WHERE organizationId = ${r.line.org} AND takeBackId = ${r.takeBack}`
-      )
+      insertLine({
+        line: r.line,
+        draft: r.draft,
+        tag: "TakeBackFailed",
+        landed: sql`SELECT 1 FROM importBatch WHERE organizationId = ${r.line.org} AND takeBackId = ${r.takeBack}`
+      })
   })
 
   const failed = Effect.fn("Imports.failed")(
@@ -84,7 +86,7 @@ export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {
     Request: S.Struct({ org: S.String, confirm: S.String }),
     Result: Ids,
     execute: (r) => sql`SELECT id FROM activity WHERE organizationId = ${r.org} AND id = ${r.confirm}
-        AND action = ${failedAction.Confirm}`
+        AND ((fact IS NULL AND action = ${failedAction.Confirm}) OR (fact IS NOT NULL AND action = 'ConfirmFailed'))`
   })
 
   const confirmFailed = Effect.fn("Imports.confirmFailed")(

@@ -5,17 +5,21 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as O from "effect/Option"
 
 import { removedLine, reopenedLine } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 describe("Import Activity wording", () => {
   it("says why a taken-back or confirmed import was reopened", () => {
     expect(reopenedLine({ fileName: "items.csv", takenBack: true })).toEqual({
       action: "ReopenedAnImport",
+      fact: O.some(ActivityFact.cases.ReopenedAfterTakeBack.make({ fileName: "items.csv" })),
       detail: "items.csv: to review again after it was taken back"
     })
     expect(reopenedLine({ fileName: "items.csv", takenBack: false })).toEqual({
       action: "ReopenedAnImport",
+      fact: O.some(ActivityFact.cases.ReopenedForRows.make({ fileName: "items.csv" })),
       detail: "items.csv: to fix the rows that were not imported"
     })
   })
@@ -23,10 +27,12 @@ describe("Import Activity wording", () => {
   it("counts the rows and says whether the removed import ever imported", () => {
     expect(removedLine({ fileName: "single.csv", rowCount: 1, imported: false })).toEqual({
       action: "RemovedAnImport",
+      fact: O.some(ActivityFact.cases.RemovedOpen.make({ fileName: "single.csv", rows: 1 })),
       detail: "single.csv: 1 row, nothing had been imported"
     })
     expect(removedLine({ fileName: "items.csv", rowCount: 2, imported: true })).toEqual({
       action: "RemovedAnImport",
+      fact: O.some(ActivityFact.cases.RemovedAfterTakeBack.make({ fileName: "items.csv", rows: 2 })),
       detail: "items.csv: 2 rows, every item it created had been taken back"
     })
   })

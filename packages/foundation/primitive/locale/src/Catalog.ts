@@ -5,7 +5,15 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+
+import { sha256 } from "@noble/hashes/sha2.js"
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
+
 import type { Entry } from "./Entry.schema.ts"
+import { SourceHash } from "./Entry.schema.ts"
 import type { Formatters } from "./Formatters.ts"
 import type { Translated } from "./LocaleTag.schema.ts"
 
@@ -146,3 +154,41 @@ export type Book<Cases extends Sayable> = {
   /** How a parameter is written, where the reader's formatters do not write it. */
   readonly parameters?: ParameterWords<Cases>
 } & { readonly [Language in Translated]: Translation<Cases> }
+
+// Lengths separate the fields even when the message itself contains a newline or a catalog key.
+const field = (value: string): string => `${value.length}:${value}`
+type TextBook = {
+  readonly en: Readonly<Record<string, string>>
+  readonly es: Readonly<Record<string, { readonly text: string }>>
+  readonly "es-MX": Readonly<Record<string, { readonly text: string }>>
+}
+const bookLines = ({
+  group,
+  name,
+  book
+}: {
+  readonly group: string
+  readonly name: string
+  readonly book: TextBook
+}) => {
+  const lines = ({
+    language,
+    texts
+  }: {
+    readonly language: string
+    readonly texts: Readonly<Record<string, string>>
+  }) =>
+    A.map(R.toEntries(texts), ([key, text]) => field(group) + field(name) + field(language) + field(key) + field(text))
+  return [
+    ...lines({ language: "en", texts: book.en }),
+    ...lines({ language: "es", texts: R.map(book.es, (entry) => entry.text) }),
+    ...lines({ language: "es-MX", texts: R.map(book["es-MX"], (entry) => entry.text) })
+  ]
+}
+/** Hash the exact shipped words in named books, independent of their declaration order. */
+export const catalogEditionOf = (groups: Readonly<Record<string, Readonly<Record<string, TextBook>>>>): SourceHash => {
+  const entries = A.flatMap(R.toEntries(groups), ([group, books]) =>
+    A.flatMap(R.toEntries(books), ([name, book]) => bookLines({ group, name, book }))
+  )
+  return SourceHash.make(bytesToHex(sha256(utf8ToBytes(A.join(A.sort(entries, Order.String), "")))))
+}

@@ -23,6 +23,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import type { ReaderLocale } from "@beep/locale/ReaderLocale"
+
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -232,7 +234,7 @@ type Committing = ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>
 type StoringError = Effect.Error<Staging> | Effect.Error<Committing>
 type StoringNeeds = Exclude<
   Effect.Services<Staging> | Effect.Services<Committing> | Effect.Services<typeof importsEndpoints>,
-  CurrentActor
+  CurrentActor | ReaderLocale
 >
 
 /** The organization's two items, and `table` staged: the stored items its review compares with. */

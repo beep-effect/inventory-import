@@ -134,7 +134,7 @@ layer(stores)("D1 take-back", (it) => {
       const removed = yield* store.remove(reopened.value, editor)
       expect(removed).toBe(false)
       const removalLines = yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId}
-        AND action = 'RemovedAnImport'`
+        AND action IN ('RemovedOpen', 'RemovedAfterTakeBack')`
       expect(removalLines).toEqual([])
 
       const takeBack = yield* random.uuidV4()
@@ -159,8 +159,8 @@ layer(stores)("D1 take-back", (it) => {
       )
       expect(wroteFailure).toBe(false)
       const takeBackLines = yield* sql`SELECT id, action FROM activity WHERE organizationId = ${editor.organizationId}
-        AND action IN (${line.action}, ${failureLine.action})`
-      expect(takeBackLines).toEqual([{ id: line.id, action: line.action }])
+        AND action IN ('TookBack', 'TakeBackFailed')`
+      expect(takeBackLines).toEqual([{ id: line.id, action: "TookBack" }])
       const after = yield* store.items(editor.organizationId)
       expect(after).toEqual(before)
       const history = yield* store.history(replacement, editor.organizationId)

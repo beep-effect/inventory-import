@@ -80,7 +80,7 @@ export const readsOf = (kit: ImportStoreKit) => {
     Result: ChangeRow,
     execute: (org) =>
       sql`SELECT c.importId, d.fileName, c.rowNumber, c.sku, c.field, c.fromValue AS "from", c.toValue AS "to",
-            c.source, c.decidedBy, c.decidedByName, c.how, c.basis, c.confidence, c.createdAt,
+            c.source, c.decidedBy, c.decidedByName, c.how, c.basis, c.basisFormat, c.confidence, c.createdAt,
             c.part, (b.takeBackId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM item i
               WHERE i.organizationId = c.organizationId AND i.batchId = c.batchId AND i.sourceRow = c.rowNumber
                 AND i.sourcePart = c.part)
@@ -102,7 +102,7 @@ export const readsOf = (kit: ImportStoreKit) => {
     Request: Scope,
     Result: OutcomeRead,
     execute: ({ org, id }) =>
-      sql`SELECT rowNumber, part, sku, name, outcome, reason, decidedBy, decidedByName FROM importOutcome
+      sql`SELECT rowNumber, part, sku, name, outcome, reason, reasonFormat, decidedBy, decidedByName FROM importOutcome
           WHERE organizationId = ${org} AND importId = ${id} ORDER BY rowNumber, part`
   })
   const findItems = SqlSchema.findAll({

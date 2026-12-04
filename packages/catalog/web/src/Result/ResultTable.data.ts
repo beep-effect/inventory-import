@@ -7,9 +7,12 @@
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { RowOutcome, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import {
+  RowOutcome,
+  englishOutcomeReason,
+  outcomeReasonOf
+} from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
 
@@ -42,7 +45,7 @@ export const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
       return RowOutcome.guards.NotImported(row)
         ? DecidedBy.match(row.decidedBy, {
             Person: (person) =>
-              `${englishFailure(row.reason)} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`,
+              `${englishOutcomeReason(row.reason)} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`,
             Nobody: () => reason
           })
         : reason

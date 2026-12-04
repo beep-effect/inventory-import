@@ -374,7 +374,7 @@ const docsUnitsCommand = Command.make(
     "Print JSON with units at the commit and the identifiers touched since its first parent. The clone and its locally swept origin/main come from the machine enrollment. Each packet path identifies its packet; only a changed numbered plan row identifies a step."
   ),
   example({
-    words: "octocat/example --enrollment /home/me/record/enrollment.json",
+    words: "octocat/example --enrollment ~/record/enrollment.json",
     does: "Prints units for the latest locally swept main commit"
   })
 )

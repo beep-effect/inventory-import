@@ -11,9 +11,10 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowLocation, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -200,8 +201,8 @@ describe("a keep and its rivals", () => {
         DecidedBy.guards.Person(row.decidedBy) ? row.decidedBy.name : O.none()
       ])
     ).toEqual([
-      [3, englishReason(copyOfRow2), O.some("Ana Ruiz")],
-      [4, englishReason(clashWithRow2), O.some("Ana Ruiz")]
+      [3, OutcomeReason.cases.RowReasons.make({ reasons: [copyOfRow2] }), O.some("Ana Ruiz")],
+      [4, OutcomeReason.cases.RowReasons.make({ reasons: [clashWithRow2] }), O.some("Ana Ruiz")]
     ])
   })
 })

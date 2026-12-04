@@ -5,7 +5,10 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 
 /**
  * The line written when the file is staged. The adapter looks up the member's name when writing it.
@@ -15,6 +18,7 @@ import * as S from "effect/Schema"
  */
 export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonly brand: unique symbol }>()(
   S.Struct({
+    fact: ActivityFact.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     kind: S.tag("Upload"),
     by: S.String.pipe(S.annotateKey({ description: "The member who staged the file" })),
     action: S.Literal("UploadedAFile").pipe(S.annotateKey({ description: "The title shown in Activity" })),
@@ -23,6 +27,7 @@ export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonl
 ) {}
 export declare namespace DraftUploadActivity {
   export interface Encoded {
+    readonly fact?: ActivityFact.Encoded
     readonly kind: "Upload"
     readonly by: string
     readonly action: "UploadedAFile"

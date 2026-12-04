@@ -32,6 +32,7 @@ import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -45,7 +46,6 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
-import { keptChangedSince } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
@@ -296,7 +296,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
         ["TakenBack", ""],
-        ["Updated", keptChangedSince(run.replaced)]
+        ["Updated", OutcomeReason.cases.KeptChangedSince.make({ sku: run.replaced })]
       ])
       const line = O.getOrThrow(A.last(run.batches.lines))
       expect([line.action, line.byName, line.detail]).toEqual([
@@ -344,7 +344,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       expect(HashMap.get(run.rows, `${organizationId}/${run.created}`)).toMatchObject(O.some({ version: "edited" }))
       const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
-        ["Created", keptChangedSince(run.created)],
+        ["Created", OutcomeReason.cases.KeptChangedSince.make({ sku: run.created })],
         ["TakenBack", ""]
       ])
     })

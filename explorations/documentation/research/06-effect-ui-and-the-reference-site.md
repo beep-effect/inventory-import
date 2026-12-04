@@ -10,7 +10,7 @@ tags: [documentation, publishing, effect-ui, research]
 Read on 2026-12-03. Web pages were fetched with the firecrawl CLI and `curl`; GitHub with `gh` until its API rate
 limit ran out, then with a shallow `git clone`. Local paths are in the worktree
 `.claude/worktrees/documentation` (branch `documentation/exploration`, at `79d29c24`) unless they start with
-`/home/elpresidank/YeeBois/references/` (the Effect checkout at `07c9262e`, 2026-12-03). Clones and scrapes are in
+`~/YeeBois/references/` (the Effect checkout at `07c9262e`, 2026-12-03). Clones and scrapes are in
 the session scratchpad and are not kept.
 
 The short version: "effect ui" is not a styled component kit for React. It is Effect's own frontend framework
@@ -166,7 +166,7 @@ hits). `Cloudflare.Website.StaticSite` (StaticSite.d.ts:241) does not need it. T
   tag is refused as `forbidden-tag` (Jsdocs.ts:1505-1511). `**When to use**` must start with "Use to", "Use when",
   "Use as" or "Use with" (Jsdocs.ts:1108, 1228). So Effect's checker refuses `@param`, `@returns` and `@typeParam`.
   Benjamin wants all three.
-- beep-effect's extension is `@beep/repo-docgen` 0.0.2 (`/home/elpresidank/YeeBois/projects/beep-effect/packages/tooling/tool/docgen/package.json`)
+- beep-effect's extension is `@beep/repo-docgen` 0.0.2 (`~/YeeBois/projects/beep-effect/packages/tooling/tool/docgen/package.json`)
   and adds `ProofManifest.ts` and `Version.ts` to the upstream file set. I did not read it: the sibling report
   `01-effect-docgen.md` covers docgen.
 

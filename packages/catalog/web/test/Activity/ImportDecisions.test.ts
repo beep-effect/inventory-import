@@ -19,12 +19,20 @@ import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
 
+import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
+
+import { changeHowBook } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { importDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.atoms"
+import { importDecisionColumnList, importDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.atoms"
 import { ImportDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.component"
 import { importDecisionsCaption } from "@inventory/catalog-web/Activity/ImportDecisions.data"
 import { importDecisionColumns } from "@inventory/catalog-web/Activity/ImportDecisionsTable.data"
+import { decisionColumnsFor } from "@inventory/catalog-web/Activity/ImportDecisionsTable.rules"
 import { settle } from "@inventory/client/TestWorld"
 import { when } from "@inventory/ui/Dates.rules"
 import type { ListColumn, ListTable } from "@inventory/ui/ListTable.component"
@@ -107,6 +115,22 @@ const shown: {
 }))
 
 const decode = S.decodeEffect(ChangeRecord)
+
+it.effect(
+  "renders a new change in the selected language and preserves the English on an older record",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const reader = Reader.make({ ...English.formatters.reader, tag: readerTags.preview })
+    const words = wordsFor(Formatters.make(reader))
+    const basis = O.getOrThrow(A.findFirst(decisionColumnsFor(words), (column) => column.id === "basis"))
+    const current = yield* decode(typed)
+    const original = yield* decode({ ...typed, recordedHow: "typed or chose a value" })
+    const earlierBasis = yield* decode(byRule)
+    expect(shown(basis, current).value).toEqual(O.some(words.say("Typed", changeHowBook)))
+    expect(shown(basis, original).value).toEqual(O.some("typed or chose a value"))
+    expect(shown(basis, earlierBasis).value).toEqual(O.some("The file says each"))
+    expect(shown(basis, current).value).not.toEqual(shown(basis, original).value)
+  })
+)
 
 it.effect(
   "draws each column of the list with the words, cells and titles a person reads",
@@ -236,7 +260,9 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     const rule = yield* decode(byRule)
     const model = yield* decode(accepted)
-    expect(ReactDOMServer.renderToStaticMarkup(React.createElement(ImportDecisions))).toBe("")
+    expect(
+      ReactDOMServer.renderToStaticMarkup(React.createElement(ImportDecisions, { columns: importDecisionColumnList }))
+    ).toBe("")
     const call = table.mock.lastCall
     assertDefined(call)
     const [props] = call

@@ -5,6 +5,9 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import * as English from "@beep/locale/English"
+
+import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -79,6 +82,7 @@ export const confirm = Effect.fnUntraced(function* (input: {
   const line = yield* audit("Imported items")
   const result = yield* imports.commit(
     ConfirmWrite.make({
+      stamp: stampFor(English.words.tag),
       draft,
       fileName: head.fileName,
       confirm: id,

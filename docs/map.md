@@ -19,7 +19,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.schema.ts` | a schema that is no value object: a wire shape, a tool's input, a registry | contract, domain, kernel, driver, client, infra, ontology, tool, app, library | [`packages/catalog/domain/src/Item/ItemText.schema.ts`](../packages/catalog/domain/src/Item/ItemText.schema.ts) | `block-files`, `boundaries`, `pattern-keys`, `opaque-structs`, `schema-types`, `encoded` |
 | `.read.ts` | what an endpoint answers | contract | [`packages/catalog/contract/src/Item/Item.read.ts`](../packages/catalog/contract/src/Item/Item.read.ts) | `block-files`, `boundaries`, `opaque-structs`, `schema-types`, `encoded` |
 | `.payload.ts` | what an endpoint takes | contract | [`packages/catalog/contract/src/Item/ItemQuery.payload.ts`](../packages/catalog/contract/src/Item/ItemQuery.payload.ts) | `block-files`, `boundaries`, `opaque-structs`, `schema-types`, `encoded` |
-| `.catalog.ts` | the words for the cases of a schema | contract, client | [`packages/catalog/contract/src/Import/RowReason.catalog.ts`](../packages/catalog/contract/src/Import/RowReason.catalog.ts) | `block-files`, `boundaries` |
+| `.catalog.ts` | the words for the cases of a schema | contract, client, kernel | [`packages/catalog/contract/src/Import/RowReason.catalog.ts`](../packages/catalog/contract/src/Import/RowReason.catalog.ts) | `block-files`, `boundaries` |
 | `.contract.ts` | the context's HTTP groups; in an app, the Api that joins them | contract, app | [`packages/catalog/contract/src/Catalog.contract.ts`](../packages/catalog/contract/src/Catalog.contract.ts) | `block-files`, `boundaries` |
 | `.rejection.ts` | a failure several callers handle | contract, domain | [`packages/catalog/domain/src/Item/Item.rejection.ts`](../packages/catalog/domain/src/Item/Item.rejection.ts) | `block-files`, `boundaries`, `reporting`, `schema-types` |
 | `.command.ts` | one Domain.Command, its events and its rejections | contract, domain, ontology, tool | [`packages/catalog/domain/src/Item/commands/CreateItem.command.ts`](../packages/catalog/domain/src/Item/commands/CreateItem.command.ts) | `block-files`, `boundaries`, `module-folders`, `scripts` |
@@ -147,7 +147,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `pattern-keys` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception | offered to beep-effect |
 | `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
 | `plural-helpers` | Plural words come from the catalog | own |
-| `private-paths` | No home path or private folder is named in any file of the scratchpad | offered to the kit |
+| `private-paths` | Check every repository file for private home paths and the scratchpad for private folders | offered to the kit |
 | `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
 | `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
 | `provenance` | No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number | offered to beep-effect |

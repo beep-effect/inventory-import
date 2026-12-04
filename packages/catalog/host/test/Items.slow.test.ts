@@ -455,9 +455,10 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const final = yield* items.list()
       const stored = A.findFirst(final, (item) => item.id === original.id)
       expect(stored).toEqual(O.some(edited))
-      const activity = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-       AND action = 'EditedAnItem'`
-      expect(activity).toEqual([{ detail: "ABC-0002 Steel Bracket, checked" }])
+      const activity =
+        yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
+       AND action = 'ItemEdited'`
+      expect(activity).toEqual([{ sku: "ABC-0002", name: "Steel Bracket, checked" }])
     })
   )
   it.effect(
@@ -507,8 +508,9 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       assertTrue(S.is(ItemNotFound)(refused.failure), "the removed item must return ItemNotFound")
       const after = yield* items.list()
       assertNone(A.findFirst(after, (item) => item.id === id))
-      const edits = yield* sql`SELECT detail FROM activity WHERE organizationId = ${editor.organizationId}
-        AND action = 'EditedAnItem' AND detail LIKE 'ABC-0005 %'`
+      const edits =
+        yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
+        AND action = 'ItemEdited' AND json_extract(fact, '$.sku') = 'ABC-0005'`
       expect(edits).toEqual([])
     })
   )

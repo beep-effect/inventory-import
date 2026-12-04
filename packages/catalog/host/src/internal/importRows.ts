@@ -21,7 +21,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { DecidedBy, DecidedByKind } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { RowOutcome, maxReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import {
+  OutcomeReason as RecordedReason,
+  RowOutcome,
+  maxReason,
+  outcomeOf
+} from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields, onePreferredAtMost } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -38,6 +43,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { piece } from "./pieces.ts"
 import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
+import { storedFormat } from "./storedFormat.ts"
 
 /** Who is acting and where: every write is scoped to the actor's organization and names them in the audit line. */
 export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>()(
@@ -200,7 +206,7 @@ export declare namespace ItemsPiece {
 export const OutcomeReason = PlannedRow.cases.NotImported.fields.reason
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
-  export type Encoded = string
+  export type Encoded = Extract<PlannedRow.Encoded, { readonly status: "Already" }>["reason"]
 }
 
 /**
@@ -543,28 +549,54 @@ const OutcomePart = optionalPart(Part)
  * Option, so a row a person left out whose name is missing, or is not one a person can read (from before names had a
  * rule), says a person did and names no one; a reason longer than the result reads is cut to it. The strict rules are on what is written (`OutcomeInsert`).
  */
-export class OutcomeRow extends S.Opaque<OutcomeRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...outcomePlace,
-    part: OutcomePart,
-    outcome: OutcomeKind,
-    reason: StoredReason,
-    decidedBy: S.OptionFromNullOr(DecidedByKind),
-    decidedByName: S.OptionFromNullOr(S.String)
-  }).annotate({ description: "What the confirms did with one item of the file, as stored by any version" })
-) {}
-
+const outcomeFields = {
+  ...outcomePlace,
+  part: OutcomePart,
+  outcome: OutcomeKind,
+  decidedBy: S.OptionFromNullOr(DecidedByKind),
+  decidedByName: S.OptionFromNullOr(S.String)
+}
+/** Outcome columns for a row whose reason was stored as prose. */
+export const earlierOutcomeFields = {
+  ...outcomeFields,
+  reasonFormat: storedFormat.earlier,
+  reason: StoredReason
+}
+/** Outcome columns for a row whose reason was stored as a case. */
+export const currentOutcomeFields = {
+  ...outcomeFields,
+  reasonFormat: storedFormat.current,
+  reason: S.fromJsonString(RecordedReason)
+}
+/** A D1 outcome distinguished by the storage format of its reason. */
+export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earlierOutcomeFields)]).pipe(
+  S.toTaggedUnion("reasonFormat")
+)
+export type OutcomeRow = typeof OutcomeRow.Type
 export declare namespace OutcomeRow {
-  export interface Encoded {
-    readonly rowNumber: RowNumber.Encoded
-    readonly part: Part.Encoded
-    readonly sku: string
-    readonly name: string
-    readonly outcome: OutcomeKind.Encoded
-    readonly reason: StoredReason.Encoded
-    readonly decidedBy: DecidedByKind.Encoded | null
-    readonly decidedByName: string | null
-  }
+  export type Encoded =
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly outcome: OutcomeKind.Encoded
+        readonly reason: StoredReason.Encoded
+        readonly decidedBy: DecidedByKind.Encoded | null
+        readonly decidedByName: string | null
+        readonly reasonFormat: "Case"
+      }
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly outcome: OutcomeKind.Encoded
+        readonly reason: StoredReason.Encoded
+        readonly decidedBy: DecidedByKind.Encoded | null
+        readonly decidedByName: string | null
+        readonly reasonFormat?: null
+      }
 }
 
 const outcomeWithPart = (row: OutcomeRow): RowOutcome =>

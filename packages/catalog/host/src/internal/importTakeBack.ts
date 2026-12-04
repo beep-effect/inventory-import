@@ -118,16 +118,10 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
           WHERE organizationId = ${r.org} AND takeBackId = ${r.takeBack})`
       const restored = sql`(SELECT COALESCE(SUM(restored), 0) FROM importBatch
           WHERE organizationId = ${r.org} AND takeBackId = ${r.takeBack})`
-      return sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
-          SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'TookBackAnImport',
-            ${r.fileName} || ': removed ' || ${removed} || CASE WHEN ${removed} = 1 THEN ' item' ELSE ' items' END
-              || CASE WHEN ${restored} = 0 THEN ''
-                WHEN ${restored} = 1 THEN ', restored 1 item it had replaced'
-                ELSE ', restored ' || ${restored} || ' items it had replaced' END
-              || CASE WHEN ${kept} = 0 THEN ''
-                WHEN ${kept} = 1 THEN ', kept 1 that had changed since'
-                ELSE ', kept ' || ${kept} || ' that had changed since' END,
-            ${r.at}
+      return sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
+          SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'TookBack', '', ${r.at},
+            json_object('_tag', 'TookBack', 'fileName', ${r.fileName}, 'removed', ${removed},
+              'restored', ${restored}, 'kept', ${kept})
           WHERE EXISTS ${ofTakeBack(r.org, r.takeBack)}`
     }
   })
@@ -135,7 +129,9 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   const markOutcomes = D1.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', decidedBy = NULL,
+    execute: (
+      r
+    ) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', reasonFormat = NULL, decidedBy = NULL,
           decidedByName = NULL
         WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Created'
           AND EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org} AND item.importId = ${r.id}
@@ -146,7 +142,9 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   const markReplacedOutcomes = D1.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', decidedBy = NULL,
+    execute: (
+      r
+    ) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', reasonFormat = NULL, decidedBy = NULL,
           decidedByName = NULL
         WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Updated'
           AND EXISTS (SELECT 1 FROM importReplaced p WHERE p.organizationId = ${r.org} AND p.importId = ${r.id}

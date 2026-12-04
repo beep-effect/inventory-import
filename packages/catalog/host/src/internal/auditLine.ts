@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -15,6 +16,7 @@ import { D1, NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 
 /** One audit line as the activity table holds it. */
@@ -91,12 +93,37 @@ export declare namespace ActivityLine {
   export type Encoded = Line.Encoded
 }
 
-/** The insert of one audit line. */
-export const auditLine = (sql: SqlClient.SqlClient) =>
-  D1.statement({
-    Request: ActivityLine,
-    Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, agent,
-        reference)
-      VALUES (${r.id}, ${r.org}, ${r.actor}, ${r.name}, ${r.action}, ${r.detail}, ${r.at}, ${r.agent}, ${r.reference})`
+/** The two original columns of a historical line, or the code of the fact recorded today. */
+export const auditColumns = (entry: {
+  readonly action: string
+  readonly detail: string
+  readonly fact: O.Option<ActivityFact>
+}) =>
+  O.match(entry.fact, {
+    onNone: () => ({ action: entry.action, detail: entry.detail }),
+    onSome: (fact) => ({ action: fact._tag, detail: "" })
   })
+
+/** The insert of one audit line. */
+export const auditLine = (sql: SqlClient.SqlClient) => {
+  const insert = D1.statement({
+    Request: S.Struct({
+      line: ActivityLine,
+      action: S.String,
+      detail: S.String,
+      fact: ActivityFact.pipe(S.fromJsonString, S.OptionFromNullOr)
+    }),
+    Result: NoRows,
+    execute: ({
+      line: r,
+      action,
+      detail,
+      fact
+    }) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, agent,
+        reference, fact)
+      VALUES (${r.id}, ${r.org}, ${r.actor}, ${r.name}, ${action},
+        ${detail}, ${r.at}, ${r.agent}, ${r.reference}, ${fact})`
+  })
+  return (entry: { readonly line: Activity; readonly fact: O.Option<ActivityFact> }) =>
+    insert({ ...entry, ...auditColumns({ ...entry.line, fact: entry.fact }) })
+}

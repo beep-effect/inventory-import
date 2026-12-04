@@ -22,6 +22,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -92,7 +93,7 @@ const bounded: {
       Effect.catch((failure) =>
         Effect.succeed<Part<A>>({
           found: empty,
-          notes: [`provenance: ${instead}: ${failure.lookup} failed (${failure.reason})`]
+          notes: [`provenance: ${instead}: ${failure.lookup} failed (${diagnosticPath({ text: failure.reason })})`]
         })
       )
     )

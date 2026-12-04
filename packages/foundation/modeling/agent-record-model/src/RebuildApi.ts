@@ -10,6 +10,8 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { GitHubLogin, MachineName, RepositoryName } from "./Common.schema.ts"
 import { EvidenceFile, RunName } from "./Ingest.schema.ts"
 import { CommitId, Merge } from "./Outcome.schema.ts"
@@ -17,6 +19,9 @@ import { WitnessTable } from "./Witness.schema.ts"
 import { $AgentRecordModelId } from "./internal/identity.ts"
 
 const $I = $AgentRecordModelId.create("RebuildApi")
+/** Physical partitions published under one rebuild generation. */
+// literal-case: These are the physical Parquet table names used in generation paths.
+export const GenerationTable = LiteralKit([...WitnessTable.literals, "claim"])
 const errors = [HttpApiError.Unauthorized, HttpApiError.InternalServerError] as const
 const binary = S.Uint8Array.pipe(HttpApiSchema.asUint8Array())
 const generation = S.String.check(S.isPattern(/^[0-9a-f-]{36}$/))
@@ -74,7 +79,7 @@ export const rebuildGroup = HttpApiGroup.make("rebuild").add(
   }),
   HttpApiEndpoint.get("current", "/rebuild/current", { success: WitnessGeneration, error: errors }),
   HttpApiEndpoint.put("partition", "/rebuild/partition", {
-    query: { generation, table: WitnessTable, partition },
+    query: { generation, table: GenerationTable, partition },
     payload: binary,
     error: [...errors, HttpApiError.Conflict]
   }),

@@ -707,7 +707,8 @@ describe("suggestions, over the twins", () => {
         const after = yield* imports.get({ query: { row: [RowId.make("row-5")] }, params }).pipe(as(marcus))
         expect(after.suggestions).toEqual(first.made)
         const forRow = O.getOrThrow(A.head(first.made))
-        expect(ProposalEvidence.guards.Legacy(forRow.basis)).toBe(true)
+        assertTrue(ProposalEvidence.guards.NameOtherWords(forRow.basis))
+        expect(forRow.basis.row).toBe(5)
         expect(after.rowDetails).toMatchObject([
           { id: "row-5", proposals: [{ suggestionId: O.some(forRow.id), basis: forRow.basis }] }
         ])
@@ -1062,9 +1063,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       const history = yield* imports.changes().pipe(as(marcus))
       expect(O.getOrThrow(A.findFirst(history, ({ sku }) => sku === "AAA-0001"))).toMatchObject({
         change: {
-          basis: ProposalEvidence.cases.Legacy.make({
-            text: '" Oak Crate " has spaces around it on 1 row; the text itself is kept.'
-          })
+          basis: ProposalEvidence.cases.TrimSpaces.make({ cell: " Oak Crate ", rows: 1 })
         }
       })
       const takenBackBySku = Effect.map(imports.changes().pipe(as(marcus)), (changes) =>
