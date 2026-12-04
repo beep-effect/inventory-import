@@ -69,7 +69,17 @@ export const ItemCellQuantity = ({ row }: ItemCellQuantityProps) => (
     {wholeNumber.format(row.original.quantityOnHand)} {row.original.uom}
   </div>
 )
+/**
+ * The row an aisle label cell is given.
+ *
+ * @category models
+ */
 export type ItemCellAisleLabelProps = ItemCellRow
+/**
+ * An item's aisle label as its cell shows it: the text, cut to the column with the whole label on hover, or "Not set".
+ *
+ * @category formatting
+ */
 export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
   O.match(row.original.aisleLabel, {
     onNone: () => <NotSet />,
