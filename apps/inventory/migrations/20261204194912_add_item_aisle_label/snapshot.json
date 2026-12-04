@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "308b5e1d-c2c5-4ed3-a168-f81425983860",
+  "id": "d4ac3336-c0bf-4a7c-bc3a-7dcb82da175b",
   "prevIds": [
     "53c56a9f-0463-41ca-bf1f-8e2fdfc4d154"
   ],
@@ -3344,16 +3344,6 @@
     },
     {
       "table": "item",
-      "name": "aisleLabel",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "item",
       "name": "importId",
       "type": "text",
       "notNull": true,
@@ -3455,6 +3445,16 @@
     {
       "table": "item",
       "name": "updatedAt",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "item",
+      "name": "aisleLabel",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

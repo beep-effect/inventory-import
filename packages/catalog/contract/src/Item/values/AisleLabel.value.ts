@@ -12,16 +12,16 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Where on the floor an item is kept, as plain text with the spaces round it trimmed. */
+/** Where on the floor the item is kept, as plain text; spaces round it are trimmed. */
 export const AisleLabel = S.String.pipe(
   S.decodeTo(S.NonEmptyString.check(S.isTrimmed()), SchemaTransformation.trim()),
   $I.annotate("AisleLabel", {
-    description: "Where on the floor the item is kept, as plain text; spaces round it are trimmed"
+    description: "Where on the floor the item is kept, as plain text; spaces round it are trimmed."
   })
 )
-/** The decoded value of `AisleLabel`. */
+/** Where on the floor the item is kept. */
 export type AisleLabel = typeof AisleLabel.Type
-/** The encoded value of `AisleLabel`, written out. */
+/** Where on the floor the item is kept, as plain text. */
 export declare namespace AisleLabel {
   export type Encoded = string
 }

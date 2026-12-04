@@ -39,7 +39,6 @@ export const item = sqliteTable(
     discontinuedOn: text("discontinuedOn"),
     dimensions: text("dimensions"),
     vendors: text("vendors").notNull().default("[]"),
-    aisleLabel: text("aisleLabel"),
     importId: text("importId").notNull(),
     batchId: text("batchId").notNull(),
     sourceRow: integer("sourceRow").notNull(),
@@ -50,7 +49,8 @@ export const item = sqliteTable(
     revision: integer("revision").notNull().default(1),
     updatedById: text("updatedById"),
     updatedBy: text("updatedBy"),
-    updatedAt: text("updatedAt")
+    updatedAt: text("updatedAt"),
+    aisleLabel: text("aisleLabel")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.id] }),

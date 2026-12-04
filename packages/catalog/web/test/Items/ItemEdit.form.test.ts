@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -17,6 +18,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
@@ -156,7 +158,10 @@ describe("the item form against the recorded reader verdicts", () => {
               return Effect.succeed(["problems", A.sort(R.toEntries(problems.fields), byField)])
             },
             onSuccess: (edited) =>
-              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(Effect.map((wire) => ["edit", wire]))
+              // The aisle label came after these verdicts were recorded: its own assertions are below.
+              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(
+                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel"])])
+              )
           })
         }),
         { concurrency: 1 }
@@ -232,7 +237,8 @@ describe("a stored item's boxes against formOf", () => {
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
-          return A.sort(R.toEntries(boxes), byField)
+          // The aisle label came after these verdicts were recorded: its own assertions are below.
+          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel"])), byField)
         }),
         { concurrency: 1 }
       )
@@ -315,3 +321,24 @@ it.effect(
     expect(A.every(reorder, S.is(S.Option(Count)))).toBe(true)
   })
 )
+
+describe("the aisle label box", () => {
+  it.effect(
+    "sends a typed label trimmed and an empty box as null, and opens on the stored label and reads it back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      const labelled = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel: "  A-12 " }))
+      const sent = yield* onTheWire(ItemEdit.make({ ...labelled, revision: 1 }))
+      expect(sent.aisleLabel).toBe("A-12")
+      const emptied = yield* Effect.fromResult(itemEditForm.read({ ...good, aisleLabel: "   " }))
+      const sentEmpty = yield* onTheWire(ItemEdit.make({ ...emptied, revision: 1 }))
+      expect(sentEmpty.aisleLabel).toBe(null)
+
+      const unlabelled = yield* boxesOf(stored)
+      expect(unlabelled.aisleLabel).toBe("")
+      const opened = yield* boxesOf(StoredItem.make({ ...stored, aisleLabel: O.some("B-3") }))
+      expect(opened.aisleLabel).toBe("B-3")
+      const back = yield* Effect.fromResult(itemEditForm.read(opened))
+      assertSome(back.aisleLabel, "B-3")
+    })
+  )
+})

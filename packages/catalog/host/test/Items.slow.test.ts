@@ -523,9 +523,9 @@ layer(fixture)("the D1 Items endpoints", (it) => {
     > {
       const items = yield* itemsEndpoints
       const listed = yield* items.list()
-      const target = A.findFirst(listed, (item) => item.sku === "ABC-0004")
-      assertTrue(O.isSome(target), "the edit target must exist")
-      const original = target.value
+      const original = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0004")).pipe(
+        Effect.orDie
+      )
       // An item an import stored has no label.
       assertNone(original.aisleLabel)
       const params = { id: original.id }
