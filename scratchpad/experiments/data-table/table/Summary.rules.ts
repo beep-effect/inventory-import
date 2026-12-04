@@ -1,7 +1,8 @@
 /**
  * What a held source sums up over the rows a query leaves, pure: the rows its filter and search keep, in the order they
  * are held (a sort never changes a total), each chosen calculation held first to the port's metrics policy, then worked
- * out by `Calculate.rules.ts`, and each column's coverage asked for.
+ * out by `Calculate.rules.ts`, each column's coverage asked for, and the groups asked for with their subtotals
+ * (`Group.rules.ts`).
  *
  * @packageDocumentation
  */
@@ -22,6 +23,7 @@ import { PropertyByName } from "../core/Property/Property.model.ts"
 import { calculate, coverageOf } from "./Calculate.rules.ts"
 import type { TotalCell } from "./Calculate.rules.ts"
 import type { Held } from "./Facet.rules.ts"
+import { groupTree, levelReader } from "./Group.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import type { PropertyReader } from "./Metadata.ts"
 import type { Refusal } from "./QueryRefused.ts"
@@ -122,14 +124,17 @@ const refusalsOf = <A>(summed: Summed<A>): ReadonlyArray<Refusal> =>
   Result.match(summed, { onFailure: (refused): ReadonlyArray<Refusal> => refused, onSuccess: A.empty })
 
 /**
- * The summary of the rows a query leaves: how many, each chosen calculation and each column's coverage asked for.
+ * The summary of the rows a query leaves: how many, each chosen calculation, each column's coverage asked for, and
+ * the groups asked for, each with its count and the same calculations over its rows.
  *
  * **Details**
  *
  * The rows are the ones the query's filter and search keep, in the order they are held: the query's sort is not run,
- * so a float sum is added in one order whatever the sort. A calculation the column's data type does not admit (a sum
- * of a text) is refused by the port's metrics policy, an unknown column too; a refusal of the query's filter is
- * returned with every reason, as the rows would be.
+ * so a float sum is added in one order whatever the sort, in a group as in the whole. A calculation the column's data
+ * type does not admit (a sum of a text) is refused by the port's metrics policy, a grouping by a column whose data type
+ * allows none (a list, a group of fields) by the port's groupings policy, an unknown column too; a refusal of the
+ * query's filter is returned with every reason, as the rows would be. A group's rows are named by the text of their
+ * primary key.
  *
  * @category rules
  */
@@ -143,15 +148,39 @@ export const summarize: {
     onSuccess: ({ rows }) => {
       const totals = collect(A.map(request.totals, (total) => totalOf(held, rows, total)))
       const coverage = collect(A.map(request.coverage, (property) => coverageFor(held, rows, property)))
-      // Every reason at once: a refused total and an unknown coverage column are both said.
-      const refused = A.appendAll(refusalsOf(totals), refusalsOf(coverage))
+      const key = readerOf(held, held.metadata.objectType.primaryKey)
+      const keyOfRow = (row: Row): string =>
+        O.getOrElse(
+          O.map(
+            O.flatMap(key, (reader) => reader.get(row)),
+            (value) => (P.isString(value) ? value : String(value))
+          ),
+          () => ""
+        )
+      const groups = Result.flatMap(
+        collect(A.map(request.groupBy, (level) => levelReader(held, level))),
+        (levels) =>
+          groupTree(
+            rows,
+            levels,
+            (groupRows) => collect(A.map(request.totals, (total) => totalOf(held, groupRows, total))),
+            keyOfRow
+          )
+      )
+      // Every reason at once: a refused total, an unknown coverage column and a refused grouping are all said; a total
+      // refused under the totals row is not said again for each group.
+      const refused = A.appendAll(
+        A.appendAll(refusalsOf(totals), refusalsOf(coverage)),
+        totals.pipe(refusalsOf, A.isReadonlyArrayNonEmpty) ? [] : refusalsOf(groups)
+      )
       return A.isReadonlyArrayNonEmpty(refused)
         ? Result.fail(refused)
         : Result.succeed(
             TableSummary.make({
               rows: rows.length,
               totals: Result.getOrElse(totals, A.empty),
-              coverage: Result.getOrElse(coverage, A.empty)
+              coverage: Result.getOrElse(coverage, A.empty),
+              groups: Result.getOrElse(groups, A.empty)
             })
           )
     }

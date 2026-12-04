@@ -12,6 +12,8 @@ import * as O from "effect/Option"
 import type { PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { PropertyOrConstant, ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
+import { GroupLevel } from "./Group.ts"
+import { groups } from "./Group.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 import { shownColumns } from "./TableView.rules.ts"
 import type { TableView } from "./TableView.ts"
@@ -23,7 +25,7 @@ import { SummaryRequest, TotalRequest } from "./Totals.ts"
  *
  * @category models
  */
-export type TotalsColumn = Pick<ResolvedColumn<never>, "property" | "format" | "metrics">
+export type TotalsColumn = Pick<ResolvedColumn<never>, "property" | "format" | "metrics" | "groupings">
 
 /**
  * The calculations a column offers: Count (the rows), then each metric its data type admits in the policy's order, the
@@ -74,7 +76,8 @@ export const offers: {
 
 /**
  * What a view asks its source to sum up: each shown column's chosen calculation it offers, with the sibling its own
- * format reads a unit from; and, when the coverage line is on, every shown column.
+ * format reads a unit from; when the coverage line is on, every shown column; and each column the rows are grouped by
+ * that may group them, shown or not, with the sibling its unit is read from.
  *
  * **Details**
  *
@@ -107,6 +110,14 @@ export const summaryRequestOf: {
         )
       )
     ),
-    coverage: view.coverage ? A.map(shown, ({ viewed }) => viewed.property) : []
+    coverage: view.coverage ? A.map(shown, ({ viewed }) => viewed.property) : [],
+    groupBy: A.getSomes(
+      A.map(view.groupBy, (property) =>
+        O.map(
+          A.findFirst(columns, (column) => column.property.name === property && groups(column)),
+          (column) => GroupLevel.make({ property, unit: O.flatMap(column.format, unitSiblingOf) })
+        )
+      )
+    )
   })
 })

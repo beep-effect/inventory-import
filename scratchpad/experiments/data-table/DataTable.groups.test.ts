@@ -1,0 +1,241 @@
+/**
+ * The groups of the messy sample's stored rows, through the held source as the screen asks for them, against the rule 9
+ * oracle: Category then UoM with each group's count and subtotals, worked out apart from the engine (Python's Decimal
+ * over the same stored rows), written here as they came out; and the group counts of First received, Qty on hand and
+ * Active.
+ */
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Stream from "effect/Stream"
+
+import { itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
+import { itemsDerived } from "./ItemsDerived.data.ts"
+import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
+import { ItemSample } from "./source/ScratchItems.query.ts"
+import { GroupLevel } from "./table/Group.ts"
+import { groupedValueText } from "./table/Group.rules.ts"
+import { TableQuery } from "./table/TableQuery.ts"
+import { TableSource } from "./table/TableSource.ts"
+import { ColumnView, TableView } from "./table/TableView.ts"
+import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
+import type { Calculation, GroupNode } from "./table/Totals.ts"
+import { SummaryRequest, TotalValue } from "./table/Totals.ts"
+
+const metadata = Result.getOrThrow(itemsMetadata)
+const table = Result.getOrThrow(itemsTable)
+const options = { locale: "en", search: itemsSearch, words: itemsWords }
+
+const messyRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
+  Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy })), A.map(itemsDerived.row))
+)
+
+// A result as the oracle writes it.
+const written = (result: TotalValue): string =>
+  TotalValue.match(result, {
+    Counted: ({ count, of }) => O.match(of, { onNone: () => `${count}`, onSome: (rows) => `${count} of ${rows}` }),
+    Value: ({ value, unit }) =>
+      `${
+        BigDecimal.isBigDecimal(value)
+          ? value.pipe(BigDecimal.normalize, BigDecimal.format)
+          : DateTime.isDateTime(value)
+            ? DateTime.formatIso(value)
+            : `${value}`
+      }${O.match(unit, { onNone: () => "", onSome: (found) => ` ${found}` })}`,
+    NotSet: () => "NOT SET",
+    MixedUnits: ({ units }) => `MIXED ${A.join(units, ",")}`,
+    OutOfRange: () => "OUT OF RANGE"
+  })
+
+// A group as the oracle writes it: its key, its count, then each subtotal in the request's order.
+interface Written {
+  readonly key: string
+  readonly count: number
+  readonly subtotals: ReadonlyArray<string>
+  readonly groups: ReadonlyArray<Written>
+}
+
+const writtenGroup = (group: GroupNode): Written => ({
+  key: groupedValueText(group.key),
+  count: group.count,
+  subtotals: A.map(group.subtotals, (total) => written(total.result)),
+  groups: A.map(group.groups, writtenGroup)
+})
+
+const leaf = (key: string, count: number, subtotals: ReadonlyArray<string>): Written => ({
+  key,
+  count,
+  subtotals,
+  groups: []
+})
+
+// The oracle's Category then UoM: Unit cost Sum, Qty on hand Sum (in the row's unit), First received Filled.
+const oracleSums: ReadonlyArray<Written> = [
+  {
+    key: "Components",
+    count: 29,
+    subtotals: ["554.7511", "MIXED BX,EA", "24 of 29"],
+    groups: [leaf("BX", 13, ["253.1856", "30135 BX", "11 of 13"]), leaf("EA", 16, ["301.5655", "39219 EA", "13 of 16"])]
+  },
+  {
+    key: "FinishedGoods",
+    count: 26,
+    subtotals: ["11179.75", "61542 EA", "23 of 26"],
+    groups: [leaf("EA", 26, ["11179.75", "61542 EA", "23 of 26"])]
+  },
+  {
+    key: "Packaging",
+    count: 28,
+    subtotals: ["205.67", "MIXED BX,EA", "23 of 28"],
+    groups: [leaf("BX", 18, ["124.41", "32837 BX", "15 of 18"]), leaf("EA", 10, ["81.26", "14941 EA", "8 of 10"])]
+  },
+  {
+    key: "RawMaterials",
+    count: 35,
+    subtotals: ["7662.45", "MIXED KG,M", "30 of 35"],
+    groups: [leaf("KG", 20, ["3808.95", "32687 KG", "19 of 20"]), leaf("M", 15, ["3853.5", "33705 M", "11 of 15"])]
+  },
+  {
+    key: "Supplies",
+    count: 37,
+    subtotals: ["977.38", "MIXED L,BX,EA", "33 of 37"],
+    groups: [
+      leaf("BX", 13, ["330.29", "24452 BX", "10 of 13"]),
+      leaf("EA", 11, ["297.34", "19900 EA", "10 of 11"]),
+      leaf("L", 13, ["349.75", "8804 L", "13 of 13"])
+    ]
+  }
+]
+
+// The oracle's medians of Unit cost, Category then UoM.
+const oracleMedians: ReadonlyArray<readonly [string, string, ReadonlyArray<readonly [string, string]>]> = [
+  ["Components", "19.52", [["BX", "19.52"], ["EA", "19.32775"]]],
+  ["FinishedGoods", "354.185", [["EA", "354.185"]]],
+  ["Packaging", "7.635", [["BX", "7.23"], ["EA", "9.57"]]],
+  ["RawMaterials", "273.39", [["KG", "214.47"], ["M", "310.32"]]],
+  ["Supplies", "24.21", [["BX", "21.62"], ["EA", "25.71"], ["L", "27.11"]]]
+]
+
+const column = (property: string, total: O.Option<Calculation>) =>
+  ColumnView.make({ property: PropertyApiName.make(property), total })
+
+const groupedBy = (groupBy: ReadonlyArray<string>, columns: TableView["columns"]) =>
+  TableView.make({ columns, groupBy: A.map(groupBy, (property) => PropertyApiName.make(property)) })
+
+const allLeaves = (groups: ReadonlyArray<GroupNode>): ReadonlyArray<GroupNode> =>
+  A.flatMap(groups, (group) => (A.isReadonlyArrayNonEmpty(group.groups) ? allLeaves(group.groups) : [group]))
+
+layer(scratchItemsLayer)("the groups against the oracle", (it) => {
+  it.effect(
+    "groups Category then UoM with each group's count and subtotals as the oracle does, a code in the order its words read",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      const view = groupedBy(["category", "uom"], [
+        column("unitCost", O.some("Sum")),
+        column("quantityOnHand", O.some("Sum")),
+        column("firstReceivedOn", O.some("Filled"))
+      ])
+      const summary = yield* source.summary(TableQuery.make({}), summaryRequestOf(view, table.columns))
+      expect(A.map(summary.groups, writtenGroup)).toEqual(oracleSums)
+      // The groups add up to the count line, which still counts rows.
+      expect(summary.rows).toBe(155)
+      expect(A.reduce(summary.groups, 0, (sum, group) => sum + group.count)).toBe(155)
+      expect(A.reduce(allLeaves(summary.groups), 0, (sum, group) => sum + group.rows.length)).toBe(155)
+    })
+  )
+
+  it.effect(
+    "works out the median of each group as the oracle does",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      const view = groupedBy(["category", "uom"], [column("unitCost", O.some("Median"))])
+      const summary = yield* source.summary(TableQuery.make({}), summaryRequestOf(view, table.columns))
+      const medians = A.map(summary.groups, (group) => [
+        groupedValueText(group.key),
+        written(group.subtotals[0]?.result ?? TotalValue.cases.NotSet.make({})),
+        A.map(group.groups, (inner) => [
+          groupedValueText(inner.key),
+          written(inner.subtotals[0]?.result ?? TotalValue.cases.NotSet.make({}))
+        ])
+      ])
+      expect(medians).toEqual(oracleMedians)
+    })
+  )
+
+  it.effect(
+    "puts the blank days in Not set, last, and every other day in a group of its own",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      const summary = yield* source.summary(
+        TableQuery.make({}),
+        summaryRequestOf(groupedBy(["firstReceivedOn"], [column("name", O.none())]), table.columns)
+      )
+      expect(summary.groups.length).toBe(133)
+      const last = A.last(summary.groups)
+      expect(O.map(last, (group) => [group.key._tag, group.count])).toEqual(O.some(["NotSet", 22]))
+      expect(O.map(A.head(summary.groups), (group) => groupedValueText(group.key))).toEqual(O.some("2019-01-02"))
+    })
+  )
+
+  it.effect(
+    "keys a quantity on its value and its unit together, and Active on yes or no",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      const byQuantity = yield* source.summary(
+        TableQuery.make({}),
+        summaryRequestOf(groupedBy(["quantityOnHand"], [column("name", O.none())]), table.columns)
+      )
+      expect(byQuantity.groups.length).toBe(130)
+      // Asked with no unit, the same column keys on the value alone (PG1's other reading).
+      const byValue = yield* source.summary(
+        TableQuery.make({}),
+        SummaryRequest.make({
+          totals: [],
+          coverage: [],
+          groupBy: [GroupLevel.make({ property: PropertyApiName.make("quantityOnHand") })]
+        })
+      )
+      expect(byValue.groups.length).toBe(125)
+      const active = yield* source.summary(
+        TableQuery.make({}),
+        summaryRequestOf(groupedBy(["isActive"], [column("name", O.none())]), table.columns)
+      )
+      expect(A.map(active.groups, (group) => [groupedValueText(group.key), group.count])).toEqual([
+        ["false", 14],
+        ["true", 141]
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses grouping by a list of text and by a group of fields, naming the column",
+    Effect.fnUntraced(function* () {
+      const rows = yield* messyRows
+      const source = TableSource.held(rows, metadata, options)
+      for (const property of ["tags", "dimensions", "vendors"]) {
+        const refused = yield* Effect.flip(
+          source.summary(
+            TableQuery.make({}),
+            SummaryRequest.make({
+              totals: [],
+              coverage: [],
+              groupBy: [GroupLevel.make({ property: PropertyApiName.make(property) })]
+            })
+          )
+        )
+        expect([property, A.map(refused.reasons, (reason) => reason.type)]).toEqual([property, ["GroupingNotAllowed"]])
+      }
+      // The view never asks it: a column that may not group is left out of the request.
+      expect(summaryRequestOf(groupedBy(["tags"], [column("name", O.none())]), table.columns).groupBy).toEqual([])
+    })
+  )
+})
