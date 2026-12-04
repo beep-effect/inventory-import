@@ -38,6 +38,7 @@ import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround, everyTypeTable } from "./EveryType.data.tsx"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
+import { itemsNoun } from "./primitives/QueryWords.rules.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 
 const itemsRefused = Atom.make((get) => A.appendAll(get(tableQueryRefused), get(tableViewRefused)))
@@ -71,7 +72,12 @@ export const itemsBinding = Result.map(
     rowKey: (row) => row.id,
     titleOf: (row) => row.name,
     display: [],
-    words: { search: queryWords.searchItems, noneMatch: queryWords.noItemsMatch, none: "No items yet." }
+    words: {
+      noun: itemsNoun,
+      search: queryWords.searchItems,
+      noneMatch: queryWords.noItemsMatch,
+      none: "No items yet."
+    }
   })
 )
 
@@ -142,6 +148,11 @@ export const everyTypeBinding = Result.map(
     rowKey: everyTypeKey,
     titleOf: (row) => row.name,
     display: [blanksColumn],
-    words: { search: "Search every type", noneMatch: "No rows match these filters.", none: "No rows yet." }
+    words: {
+      noun: { one: "row", many: "rows" },
+      search: "Search every type",
+      noneMatch: "No rows match these filters.",
+      none: "No rows yet."
+    }
   })
 )

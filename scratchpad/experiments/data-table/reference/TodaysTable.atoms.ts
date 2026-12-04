@@ -10,7 +10,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { sampleRows } from "../DataTable.atoms.ts"
-import type { ItemRow } from "../source/ItemsSource.service.ts"
+import { $I } from "../internal/identity.ts"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 /**
  * The tabs: the derived table, today's `ListTable` over the same rows for comparison, and the derived table of every
@@ -18,7 +19,9 @@ import type { ItemRow } from "../source/ItemsSource.service.ts"
  *
  * @category models
  */
-export const TableTab = LiteralKit(["Derived", "Todays", "EveryType"])
+export const TableTab = LiteralKit(["Derived", "Todays", "EveryType"]).pipe(
+  $I.annotate("TableTab", { description: "The scratch screen's tabs: the derived table, today's, and every type." })
+)
 
 /**
  * Runtime type of {@link TableTab}.
@@ -30,7 +33,7 @@ export type TableTab = typeof TableTab.Type
 /** The tab shown, the derived table first. */
 export const shownTab = Atom.make<TableTab>(TableTab.Enum.Derived)
 
-/** The selected sample's rows, none until they are read. */
-export const todaysRows: Atom.Atom<ReadonlyArray<ItemRow>> = Atom.map(sampleRows, (rows) =>
-  AsyncResult.getOrElse(rows, (): ReadonlyArray<ItemRow> => [])
+/** The selected sample's stored items, whole (today's table reads their stocking), none until they are read. */
+export const todaysRows: Atom.Atom<ReadonlyArray<StoredItem>> = Atom.map(sampleRows, (rows) =>
+  AsyncResult.getOrElse(rows, (): ReadonlyArray<StoredItem> => [])
 )

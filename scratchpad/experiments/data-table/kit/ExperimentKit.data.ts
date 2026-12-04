@@ -36,7 +36,7 @@ export const floorKit = Kit.byDataType({
   Short: numeric,
   Integer: numeric,
   Long: numeric,
-  Float: numeric,
+  Float: { ...numeric, cell: Cell.Float },
   Double: numeric,
   Decimal: { ...numeric, cell: Cell.Decimal },
   String: {

@@ -33,12 +33,36 @@ export type NamedColumn = Pick<ResolvedColumn<never>, "property" | "label" | "wo
  *
  * @category rules
  */
-export const countSentence = (count: { readonly matching: number; readonly held: number }): string => {
-  const unit = (counted: number) => (counted === 1 ? queryWords.item : queryWords.items)
+export const countSentence: {
+  (noun: CountNoun): (count: CountOf) => string
+  (count: CountOf, noun: CountNoun): string
+} = dual(2, (count: CountOf, noun: CountNoun): string => {
+  const unit = (counted: number) => (counted === 1 ? noun.one : noun.many)
   return count.matching !== count.held
-    ? `${formatWhole(count.matching)} ${queryWords.of} ${formatWhole(count.held)} ${queryWords.items}`
+    ? `${formatWhole(count.matching)} ${queryWords.of} ${formatWhole(count.held)} ${noun.many}`
     : `${formatWhole(count.held)} ${unit(count.held)}`
-}
+})
+
+/**
+ * The noun a count line counts, said once and in the plural.
+ *
+ * @category models
+ */
+export type CountNoun = { readonly one: string; readonly many: string }
+
+/**
+ * The rows a count line reads: those the query keeps, of those held.
+ *
+ * @category models
+ */
+export type CountOf = { readonly matching: number; readonly held: number }
+
+/**
+ * Today's Items page counts items.
+ *
+ * @category constants
+ */
+export const itemsNoun: CountNoun = { one: queryWords.item, many: queryWords.items }
 
 // The port's leaves in today's words, lower case inside a sentence.
 const portOperatorWords: { readonly [K in PropertyOperator]: string } = {

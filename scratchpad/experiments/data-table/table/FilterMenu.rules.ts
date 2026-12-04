@@ -12,30 +12,19 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ConditionOperator, Join } from "./Condition.ts"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "./Condition.ts"
 import { FilterMenuRow } from "./FilterMenu.ts"
-import type { RowKey } from "./FilterMenu.ts"
+import type { RowDraft, RowKey } from "./FilterMenu.ts"
 import type { PropertyDescription } from "./Metadata.ts"
+import { daysOfInstantFilter, holdsInstants, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import { conditionOfDraft, conditionsOf, fromFilter, joinOf, toFilter, withConditions } from "./QueryEdit.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
 
 const isNoValue = S.is(NoValueOperator)
 const isSeveral = S.is(SeveralValueOperator)
 const isTwo = S.is(TwoValueOperator)
-
-/**
- * What one row of the menu reads as: its field, its comparison and its value as text (none, one, the two ends, or
- * the values picked).
- *
- * @category models
- */
-export interface RowDraft {
-  readonly property: PropertyApiName
-  readonly operator: ConditionOperator
-  readonly texts: ReadonlyArray<string>
-}
 
 /**
  * The rows the menu shows: the query's conditions in their order, each under the key the menu held for it, and the
@@ -77,12 +66,15 @@ export const menuRows: {
  * @category rules
  */
 export const draftOf: (row: FilterMenuRow) => O.Option<RowDraft> = FilterMenuRow.match({
+  // A day picked against a column of instants reads as that day first; every other condition as it was written.
   Applied: ({ filter }) =>
-    O.map(fromFilter(filter, {}), (condition) => ({
-      property: condition.property,
-      operator: condition.operator,
-      texts: A.map(valuesOf(condition), (value) => String(value))
-    })),
+    O.orElse(daysOfInstantFilter(filter), () =>
+      O.map(fromFilter(filter, {}), (condition) => ({
+        property: condition.property,
+        operator: condition.operator,
+        texts: A.map(valuesOf(condition), (value) => String(value))
+      }))
+    ),
   Pending: ({ property, operator, texts }) => O.some({ property, operator, texts })
 })
 
@@ -106,8 +98,8 @@ export const textsFor: {
 })
 
 /**
- * The row a draft makes: `Applied` with its condition when every value it needs is read as the column's data type,
- * `Pending` otherwise (nothing typed yet, a range with one end, a value the column cannot read).
+ * The row a draft makes: `Applied` with its condition when every value it needs is read as the column's data type (a
+ * day against a column of instants as that day's bounds), `Pending` otherwise (nothing typed yet, a range with one end, a value the column cannot read).
  *
  * @category rules
  */
@@ -117,10 +109,16 @@ export const rowFrom: {
 } = dual(
   3,
   (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow =>
-    Result.match(conditionOfDraft(column, draft.operator, draft.texts), {
-      onSuccess: (condition) => FilterMenuRow.cases.Applied.make({ key, filter: toFilter(condition) }),
-      onFailure: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
-    })
+    holdsInstants(column) && !isNoValue(draft.operator)
+      ? // A day picked against instants: the bounds of that day, as today's reads it.
+        O.match(instantFilterOfDays(PropertyApiName.make(column.property.name), draft.operator, draft.texts), {
+          onSome: (filter) => FilterMenuRow.cases.Applied.make({ key, filter }),
+          onNone: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
+        })
+      : Result.match(conditionOfDraft(column, draft.operator, draft.texts), {
+          onSuccess: (condition) => FilterMenuRow.cases.Applied.make({ key, filter: toFilter(condition) }),
+          onFailure: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
+        })
 )
 
 /**

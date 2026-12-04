@@ -24,7 +24,7 @@ import { operatorWord } from "./primitives/QueryWords.data.ts"
 import { ConditionKind } from "./table/Condition.ts"
 import { Facet } from "./table/Facet.ts"
 import { FilterMenuRow } from "./table/FilterMenu.ts"
-import type { RowDraft } from "./table/FilterMenu.rules.ts"
+import type { RowDraft } from "./table/FilterMenu.ts"
 import { replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import {

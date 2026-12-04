@@ -26,6 +26,7 @@ import { Button } from "@inventory/ui/components/button"
 import { selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
+import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
@@ -42,7 +43,7 @@ import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.comp
 import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
 import { queryWords } from "./primitives/QueryWords.data.ts"
-import { countSentence } from "./primitives/QueryWords.rules.ts"
+import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
 import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
 import { TableSearch } from "./primitives/TableSearch.component.tsx"
@@ -55,7 +56,16 @@ import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { PropertyType } from "./core/Property/Property.model.ts"
 import { Facet } from "./table/Facet.ts"
 import { Drawn } from "./table/Kit.ts"
-import { clearAll, facetChosen, setFacet, setSearch, sortFirst } from "./table/QueryEdit.rules.ts"
+import {
+  chooseOrder,
+  clearAll,
+  facetChosen,
+  orderShown,
+  setFacet,
+  setSearch,
+  sortFirst,
+  withOrderShown
+} from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { hideColumn, placeHeld, shownColumns, shownWidths, toggleColumn } from "./table/TableView.rules.ts"
@@ -248,7 +258,13 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
   return placeHeld(
     A.appendAll(
       properties,
-      A.map(binding.display, (display): Slot<Row> => ({ kind: "Display", id: display.id, width: display.width, pin: display.pin, display }))
+      A.map(binding.display, (display): Slot<Row> => ({
+        kind: "Display",
+        id: display.id,
+        width: display.width,
+        pin: display.pin,
+        display
+      }))
     )
   )
 }
@@ -284,10 +300,12 @@ const DerivedTable = <Row,>(props: {
   const setView = useAtomSet(binding.view)
   const narrow = useAtomValue(isNarrow)
   const slots = useSlots(binding)
-  const first = A.head(query.orderBy)
+  // The order shown: the one chosen, else the table's own (Items: SKU ascending), which its heading says.
+  const shownOrder = orderShown(query, binding.defaultOrder)
+  const first = A.head(shownOrder)
   const sortedBy = (name: string) =>
     O.match(
-      A.findFirst(query.orderBy, (key) => key.property === name),
+      A.findFirst(shownOrder, (key) => key.property === name),
       {
         onNone: () => "None" as const,
         onSome: (key) => O.getOrElse(key.direction, () => "Asc" as const)
@@ -309,7 +327,7 @@ const DerivedTable = <Row,>(props: {
       )
     const column = slot.column
     const name = column.property.name
-    const kind = binding.headings[name] ?? "Label"
+    const kind = binding.headings[name] ?? HeadingMode.Enum.Label
     const ariaSort = O.getOrUndefined(
       O.map(
         O.filter(first, (key) => key.property === name),
@@ -318,7 +336,7 @@ const DerivedTable = <Row,>(props: {
     )
     return (
       <DataTableHead key={name} column={place(slot)} sort={ariaSort}>
-        {kind === "Label" ? (
+        {HeadingMode.is.Label(kind) ? (
           column.label
         ) : (
           <DataTableColumnHeader
@@ -326,9 +344,17 @@ const DerivedTable = <Row,>(props: {
             sorted={sortedBy(name)}
             canSort={column.sortable}
             canHide={!A.contains(binding.alwaysShown, name)}
-            onSort={(direction) => setQuery(sortFirst(query, PropertyApiName.make(name), direction))}
+            onSort={(direction) =>
+              setQuery(
+                chooseOrder(
+                  query,
+                  sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
+                  binding.defaultOrder
+                )
+              )
+            }
             onHide={() => setView(hideColumn(view, PropertyApiName.make(name)))}
-            {...(kind === "MenuEnd" ? { className: "justify-end" } : {})}
+            {...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})}
           />
         )}
       </DataTableHead>
@@ -377,6 +403,19 @@ const DerivedTable = <Row,>(props: {
         {A.map(binding.quickFacets, (property) => (
           <QuickFacet key={property} binding={binding} property={property} />
         ))}
+        {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
+        <React.Suspense
+          fallback={A.filterMap(binding.rangeFilters, (name) =>
+            Result.fromOption(
+              O.map(columnNamed(binding, name), (column) => (
+                <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
+              )),
+              () => undefined
+            )
+          )}
+        >
+          <LazyRangeStrip table={binding} />
+        </React.Suspense>
         {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
         <React.Suspense fallback={<StandIn icon={<ArrowDownUp className="text-muted-foreground" />} label="Sort" />}>
           <LazySortMenu table={binding} />
@@ -477,22 +516,6 @@ const BoundTable = <Row,>(props: {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <AddressRefused refused={binding.refused} />
-      <React.Suspense
-        fallback={
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Range filters">
-            {A.filterMap(binding.rangeFilters, (name) =>
-              Result.fromOption(
-                O.map(columnNamed(binding, name), (column) => (
-                  <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
-                )),
-                () => undefined
-              )
-            )}
-          </div>
-        }
-      >
-        <LazyRangeStrip table={binding} />
-      </React.Suspense>
       {AsyncResult.matchWithError(shown, {
         onInitial: () => <BoundSkeleton binding={binding} />,
         onError: (error) =>
@@ -528,6 +551,14 @@ const tabWords = {
   [TableTab.Enum.EveryType]: "Every type"
 } as const
 
+// The line under the title: the rows the shown table holds and shows, in its own noun.
+const CountLine = <Row,>(props: { readonly binding: TableBinding<Row>; readonly failed: string }) =>
+  AsyncResult.match(useAtomValue(props.binding.shown), {
+    onInitial: () => <PageHeaderLine loading />,
+    onFailure: () => <PageHeaderLine>{props.failed}</PageHeaderLine>,
+    onSuccess: ({ value }) => <PageHeaderLine>{countSentence(value, props.binding.words.noun)}</PageHeaderLine>
+  })
+
 export const DataTableScreen = () => {
   const sample = useAtomValue(selectedSample)
   const setSample = useAtomSet(selectedSample)
@@ -535,25 +566,35 @@ export const DataTableScreen = () => {
   const setTab = useAtomSet(shownTab)
   const shown = useAtomValue(shownRows)
   const fileName = sampleFileNames[sample]
+  const itemsLine = AsyncResult.match(shown, {
+    onInitial: () => <PageHeaderLine loading />,
+    onFailure: () => <PageHeaderLine>{fileName}</PageHeaderLine>,
+    onSuccess: ({ value }) => <PageHeaderLine>{countSentence(value, itemsNoun)}</PageHeaderLine>
+  })
   const readFailed = (
     <p role="alert">
       Could not read the rows of {fileName}. Reload the page; if it happens again, run the experiment's tests.
     </p>
   )
   return (
-    <main className="flex h-full min-w-0 flex-col pb-8">
+    // Today's shell: the page as high as the window, so the table scrolls inside its frame under its heading row.
+    <main className="flex h-svh min-w-0 flex-col overflow-hidden">
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>Data table</PageHeaderTitle>
-          {AsyncResult.match(shown, {
-            onInitial: () => <PageHeaderLine loading />,
-            onFailure: () => <PageHeaderLine>{fileName}</PageHeaderLine>,
-            onSuccess: ({ value }) => <PageHeaderLine>{countSentence(value)}</PageHeaderLine>
+          {TableTab.match(tab, {
+            Derived: () => itemsLine,
+            Todays: () => itemsLine,
+            EveryType: () =>
+              Result.match(everyTypeBinding, {
+                onFailure: () => itemsLine,
+                onSuccess: (binding) => <CountLine binding={binding} failed="Every type" />
+              })
           })}
         </PageHeaderContent>
       </PageHeader>
       {/* The page header's own inline padding, so the switches and the table line up under the title. */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 sm:px-9">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pb-3 sm:px-9">
         <div className="flex flex-wrap gap-6">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Sample file">
             {A.map(ItemSample.literals, (option) => (
@@ -576,27 +617,39 @@ export const DataTableScreen = () => {
             ))}
           </div>
         </div>
-        {tab === TableTab.Enum.Todays ? (
-          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-3 sm:-mx-9">
-            <TodaysMenus />
-            <TodaysTable />
-          </div>
-        ) : tab === TableTab.Enum.EveryType ? (
-          Result.match(everyTypeBinding, {
-            onFailure: (fields) => <UntypedNote fields={fields} />,
-            onSuccess: (binding) => (
-              <BoundTable binding={binding} failed={<p role="alert">Could not read the rows of every type.</p>} />
-            )
-          })
-        ) : (
-          Result.match(itemsBinding, {
-            // The row could not be typed: the refusal, never a guess at a table.
-            onFailure: (fields) => <UntypedNote fields={fields} />,
-            onSuccess: (binding) => (
-              <BoundTable binding={binding} failed={readFailed} after={<LeftOutNote fields={leftOut} />} />
-            )
-          })
-        )}
+        {TableTab.match(tab, {
+          Todays: () => (
+            <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-3 sm:-mx-9">
+              <TodaysMenus />
+              <TodaysTable />
+            </div>
+          ),
+          // Each table keyed by its binding: switching tabs makes every menu's state again over that table's query.
+          EveryType: () =>
+            Result.match(everyTypeBinding, {
+              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onSuccess: (binding) => (
+                <BoundTable
+                  key={binding.id}
+                  binding={binding}
+                  failed={<p role="alert">Could not read the rows of every type.</p>}
+                />
+              )
+            }),
+          Derived: () =>
+            Result.match(itemsBinding, {
+              // The row could not be typed: the refusal, never a guess at a table.
+              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onSuccess: (binding) => (
+                <BoundTable
+                  key={binding.id}
+                  binding={binding}
+                  failed={readFailed}
+                  after={<LeftOutNote fields={leftOut} />}
+                />
+              )
+            })
+        })}
       </div>
     </main>
   )

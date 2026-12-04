@@ -23,6 +23,7 @@ import type { ResolvedColumn } from "./table/Resolve.ts"
 import type { TableQuery } from "./table/TableQuery.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import type { TableView } from "./table/TableView.ts"
+import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 
 /**
  * How a heading is drawn: today's heading menu (`Menu`), the same with its label at the end for a column of numbers
@@ -115,6 +116,8 @@ export interface TableBinding<Row> extends MenuBinding {
   readonly titleOf: (row: Row) => string
   readonly display: ReadonlyArray<DisplayColumn<Row>>
   readonly words: {
+    /** What one row and several rows are called in the count ("item", "items"). */
+    readonly noun: CountNoun
     readonly search: string
     /** The empty row when the table holds rows and none match. */
     readonly noneMatch: string

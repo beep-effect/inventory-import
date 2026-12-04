@@ -60,3 +60,11 @@ export const FilterMenuRow = S.TaggedUnion({
  * @category models
  */
 export type FilterMenuRow = typeof FilterMenuRow.Type
+
+/**
+ * What one row of the menu reads as: its field, its comparison and its value as text (none, one, the two ends, or the
+ * values picked). The fields of a `Pending` row, less its key.
+ *
+ * @category models
+ */
+export type RowDraft = Omit<typeof FilterMenuRow.cases.Pending.Type, "_tag" | "key">

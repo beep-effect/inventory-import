@@ -56,7 +56,7 @@ import {
 import type { ConditionKind, ConditionOperator, Join } from "../table/Condition.ts"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "../table/Condition.ts"
 import type { FilterMenuRow } from "../table/FilterMenu.ts"
-import type { RowDraft } from "../table/FilterMenu.rules.ts"
+import type { RowDraft } from "../table/FilterMenu.ts"
 import { draftOf, textsFor } from "../table/FilterMenu.rules.ts"
 import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"

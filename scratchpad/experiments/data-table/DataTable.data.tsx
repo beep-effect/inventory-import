@@ -6,13 +6,14 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { aroundTable, labels, quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
-import { when } from "@inventory/ui/Dates.rules"
+import { day, when } from "@inventory/ui/Dates.rules"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
@@ -59,9 +60,10 @@ export const itemsMetadata = Metadata.fromQuery(ScratchItems, experimentKit.valu
 /**
  * The items table: today's Items columns in today's order and words (`ItemColumnLayout.data.ts`), each the row can
  * name. Two of today's fifteen cannot be named: Active and Discontinued are read from `stocking`, a union of three
- * shapes the adapter refuses (it is left out by name, below), so neither has a property to draw. The SKU is drawn as a
+ * shapes the adapter refuses (it is left out by name, below, and a field left out is never read), so neither has a
+ * property to draw. Whether they may be drawn from the row is asked of Benjamin. The SKU is drawn as a
  * code, the category in the catalog's words, the quantity and the reorder point with the row's unit, the tags as
- * today's comma line, the dimensions and the vendors in today's words, and Added as the time with who added it.
+ * today's comma line, the dimensions and the vendors in today's words, and Added as the day with who added it.
  *
  * @category data
  */
@@ -132,9 +134,10 @@ export const itemsTable = Result.map(itemsMetadata, (metadata) =>
     })
     .column("createdAt", {
       label: labels.createdAt,
+      // As today's Added: the day in words and who, the full time on hover.
       cell: ({ value, row }) => (
         <span title={`${when(value)} · ${row.createdBy}`}>
-          {when(value)} · {row.createdBy}
+          {day(value, DateTime.nowUnsafe())} · {row.createdBy}
         </span>
       )
     })

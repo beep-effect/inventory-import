@@ -932,7 +932,8 @@ const isKeptAsText = S.is(PropertyTypeKind.pick(["Decimal", "Long", "Date", "Tim
 /**
  * Reads what a person typed as the operand of a column: decoded by the port's codec for the column's data type
  * (through a list to its elements), then written in the family the port's policy takes. A decimal, a long, a day and
- * a timestamp stay text (so "4.50" keeps its digits); the other numbers become numbers; a yes or no a boolean. Fails
+ * a timestamp stay text (so "4.50" keeps its digits); the other numbers become numbers (a float rounded to single
+ * precision, as it is held); a yes or no a boolean. Fails
  * with the data type it could not be read as ("21.5" on a whole number, "4.5x" on a decimal, nothing typed).
  *
  * @category rules
@@ -955,9 +956,12 @@ export const operandOf: {
       Result.flatMap((decoded): Result.Result<ScalarValue, PropertyTypeKind> =>
         isKeptAsText(tag)
           ? Result.succeed(text)
-          : P.isNumber(decoded) || P.isBoolean(decoded)
-            ? Result.succeed(decoded)
-            : Result.fail(tag)
+          : P.isNumber(decoded)
+            ? // A float holds single precision: 1.1 typed is the float its cell reads as 1.1.
+              Result.succeed(PropertyTypeKind.is.Float(tag) ? Math.fround(decoded) : decoded)
+            : P.isBoolean(decoded)
+              ? Result.succeed(decoded)
+              : Result.fail(tag)
       )
     )
   }
