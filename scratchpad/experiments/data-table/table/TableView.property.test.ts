@@ -41,9 +41,22 @@ describe("a table's view as a schema", () => {
         columns: [
           { property: "quantityOnHand", hidden: false, pin: "None", format: "Number.Scale.Thousands" },
           { property: "sku", hidden: false, pin: "None" }
-        ]
+        ],
+        coverage: false
       })
     )
     expect(Result.isFailure(decode({ columns: [{ property: "sku", format: "" }] }))).toBe(true)
+  })
+
+  it("keeps a column's chosen calculation and the coverage switch, nothing chosen and off when not said", () => {
+    const decode = S.decodeUnknownResult(TableView)
+    const encode = S.encodeUnknownResult(TableView)
+    expect(Result.flatMap(decode({ columns: [{ property: "unitCost", total: "Sum" }], coverage: true }), encode)).toEqual(
+      Result.succeed({ columns: [{ property: "unitCost", hidden: false, pin: "None", total: "Sum" }], coverage: true })
+    )
+    expect(Result.flatMap(decode({ columns: [{ property: "sku" }] }), encode)).toEqual(
+      Result.succeed({ columns: [{ property: "sku", hidden: false, pin: "None" }], coverage: false })
+    )
+    expect(Result.isFailure(decode({ columns: [{ property: "sku", total: "Percentile" }] }))).toBe(true)
   })
 })

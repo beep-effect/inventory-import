@@ -13,6 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { $I } from "../internal/identity.ts"
 import { FormatChoiceId } from "./FormatChoice.ts"
+import { Calculation } from "./Totals.ts"
 
 /**
  * Where a column is held when the table scrolls sideways: at the start, at the end, or nowhere.
@@ -69,8 +70,8 @@ export type ColumnWidth = typeof ColumnWidth.Type
 
 /**
  * One column as the person sees it: hidden or shown, pinned or not, its width (none: the column takes the room
- * the others leave, as a held list's column with no width does today), and the format chosen for it (none: Default,
- * the column's own drawing).
+ * the others leave, as a held list's column with no width does today), the format chosen for it (none: Default,
+ * the column's own drawing), and the calculation chosen under it in the totals row (none: nothing chosen).
  *
  * @category models
  */
@@ -94,6 +95,10 @@ export class ColumnView extends S.Opaque<ColumnView, { readonly brand: unique sy
     format: S.OptionFromOptionalKey(FormatChoiceId).pipe(
       S.annotateKey({ description: "The format chosen for the column, by its id; none draws it as it opened." }),
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    total: S.OptionFromOptionalKey(Calculation).pipe(
+      S.annotateKey({ description: "The calculation chosen under the column in the totals row; none when nothing is." }),
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("ColumnView", { description: "One column as the person sees it." }))
 ) {}
@@ -115,6 +120,7 @@ export declare namespace ColumnView {
     readonly pin?: ColumnPin.Encoded
     readonly width?: number
     readonly format?: string
+    readonly total?: Calculation.Encoded
   }
 }
 
@@ -129,7 +135,8 @@ const eachOnce = S.makeFilter(
 )
 
 /**
- * A table's view: its columns in display order, each property at most once.
+ * A table's view: its columns in display order, each property at most once, and whether the coverage line under the
+ * headings is on (off when not said, so the table first reads as today's).
  *
  * @category models
  */
@@ -138,6 +145,11 @@ export class TableView extends S.Opaque<TableView, { readonly brand: unique symb
     columns: S.NonEmptyArray(ColumnView).pipe(
       S.check(eachOnce),
       S.annotateKey({ description: "The columns in display order, each property once." })
+    ),
+    coverage: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether each heading says how many rows hold a value; off when not said." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annotate("TableView", { description: "A table's view: its columns in display order." }))
 ) {}
@@ -155,6 +167,7 @@ export declare namespace TableView {
    */
   export interface Encoded {
     readonly columns: A.NonEmptyReadonlyArray<ColumnView.Encoded>
+    readonly coverage?: boolean
   }
 }
 

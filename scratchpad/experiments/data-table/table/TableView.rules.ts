@@ -12,6 +12,7 @@ import * as Order from "effect/Order"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { FormatChoiceId } from "./FormatChoice.ts"
+import type { Calculation } from "./Totals.ts"
 import type { ColumnLayout } from "./TableView.ts"
 import { ColumnPin } from "./TableView.ts"
 import { ColumnView, TableView } from "./TableView.ts"
@@ -78,6 +79,7 @@ const changeColumn = (
   change: (column: ColumnView) => ColumnView
 ): TableView =>
   TableView.make({
+    ...view,
     columns: A.map(view.columns, (column) => (column.property === property ? change(column) : column))
   })
 
@@ -104,6 +106,25 @@ export const chooseFormat: {
 } = dual(3, (view: TableView, property: PropertyApiName, format: O.Option<FormatChoiceId>): TableView =>
   changeColumn(view, property, (column) => ColumnView.make({ ...column, format }))
 )
+
+/**
+ * Chooses the calculation under a column in the totals row, or none ("None" in its menu), in its place.
+ *
+ * @category rules
+ */
+export const chooseTotal: {
+  (property: PropertyApiName, total: O.Option<Calculation>): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName, total: O.Option<Calculation>): TableView
+} = dual(3, (view: TableView, property: PropertyApiName, total: O.Option<Calculation>): TableView =>
+  changeColumn(view, property, (column) => ColumnView.make({ ...column, total }))
+)
+
+/**
+ * Switches the coverage line under the headings on or off, as the View list's "Coverage" does.
+ *
+ * @category rules
+ */
+export const switchCoverage = (view: TableView): TableView => TableView.make({ ...view, coverage: !view.coverage })
 
 /**
  * Shows a hidden column or hides a shown one, in its place, as the View list's tick does.
