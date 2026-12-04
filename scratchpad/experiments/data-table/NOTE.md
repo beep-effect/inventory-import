@@ -746,11 +746,12 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   the calendar on a column of instants are written and read back as the filter menu writes them there
   (`setInstantDays`, `instantDaysChosen`). Today's tab shows today's skeleton while its rows load, says why when they
   cannot be read, counts its rows in the header line, sorts Added by time, and passes today's blank rule to its cards.
-- PH1, PT5 and PC1 are each one named rule carrying its PROVISIONAL comment: `headingHasMenu`
+- PH1, PT5 and PC1 were each one named rule carrying its PROVISIONAL comment: `headingHasMenu`
   (`DerivedTable.binding.ts`: the six plain-label headings get no Format and no Group by; since replaced by
   `headingEntries`, see "Decided, the second round"), `formatCount`
-  (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts) and `groupIconAlone`
-  (`primitives/GroupMenu.rules.ts`, read by the Group menu and by the toolbar's stand-in while the menu loads).
+  (`primitives/CellFormat.rules.ts`: Count, Filled and Distinct drawn as plain whole counts; still PROVISIONAL) and
+  `groupIconAlone` (`primitives/GroupMenu.rules.ts`, read by the Group menu and by the toolbar's stand-in while the
+  menu loads; since decided as built, and its comment names the decision's path, no longer PROVISIONAL).
   `namingUnit` in `table/FormatChoice.rules.ts` says it rests on PG1 (since decided, and named by its decision's path).
 - A chosen calculation always shows its name, in quiet small text on its own line above the value; the value is lined
   up with its column below. The totals row is one line high while nothing is chosen and two once anything is, every
