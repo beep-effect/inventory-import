@@ -147,8 +147,11 @@ export declare namespace TableUnreadable {
 }
 
 /**
- * The agent loop's store of replay candidates could not be read or written: the bucket did not answer, a key lies
- * outside the loop's own prefix, or a stored candidate does not decode.
+ * The store of replay candidates could not be read or written
+ *
+ * **Details**
+ *
+ * The bucket did not answer, a key lies outside the loop's own prefix, or a stored candidate does not decode.
  *
  * @category errors
  */
@@ -168,8 +171,12 @@ export class CandidateStoreFailed extends S.TaggedError<CandidateStoreFailed, { 
   }
 }
 
-/** `CandidateStoreFailed` on the wire. */
 export declare namespace CandidateStoreFailed {
+  /**
+   * A failure of the candidate store, as stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CandidateStoreFailed"
     readonly key: string

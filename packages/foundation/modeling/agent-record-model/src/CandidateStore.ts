@@ -25,7 +25,11 @@ import { candidateKey, candidatePrefix, ReplayCandidate } from "./ReplayCandidat
 import { $I } from "./internal/identity.ts"
 
 /**
- * What a put did: wrote the candidate, or found one already stored under its key and left it as it was.
+ * What a put of a replay candidate did
+ *
+ * **Details**
+ *
+ * It wrote the candidate, or found one already stored under its key and left it as it was.
  *
  * @category models
  */
@@ -34,6 +38,11 @@ export const PutResult = LiteralKit(["Written", "AlreadyStored"]).pipe(
 )
 export type PutResult = typeof PutResult.Type
 export declare namespace PutResult {
+  /**
+   * What a put did, as stored.
+   *
+   * @category models
+   */
   export type Encoded = PutResult
 }
 

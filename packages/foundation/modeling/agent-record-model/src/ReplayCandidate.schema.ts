@@ -25,7 +25,7 @@ const FailureKind = LiteralKit(["Reworked", "Reverted"]).pipe(
 )
 
 /**
- * Lines the merge added that later commits rewrote within thirty days.
+ * A merge whose lines were rewritten within thirty days
  *
  * @category models
  */
@@ -39,8 +39,12 @@ export class Reworked extends S.Opaque<Reworked, { readonly brand: unique symbol
   }).pipe($I.annotate("Reworked", { description: "A merge whose lines were rewritten within thirty days" }))
 ) {}
 
-/** `Reworked` on the wire. */
 export declare namespace Reworked {
+  /**
+   * A reworked failure, as stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Reworked"
     readonly by: A.NonEmptyReadonlyArray<string>
@@ -49,7 +53,7 @@ export declare namespace Reworked {
 }
 
 /**
- * A later commit on the main line reverted the merge.
+ * A merge a later commit reverted
  *
  * @category models
  */
@@ -60,8 +64,12 @@ export class Reverted extends S.Opaque<Reverted, { readonly brand: unique symbol
   }).pipe($I.annotate("Reverted", { description: "A merge a later commit reverted" }))
 ) {}
 
-/** `Reverted` on the wire. */
 export declare namespace Reverted {
+  /**
+   * A reverted failure, as stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Reverted"
     readonly by: string
@@ -69,7 +77,7 @@ export declare namespace Reverted {
 }
 
 /**
- * Why a merge counts as failed.
+ * Why a merge counts as failed
  *
  * @category models
  */
@@ -79,12 +87,21 @@ export const Failure = FailureKind.mapMembers(() => Tuple.make(Reworked, Reverte
 )
 export type Failure = typeof Failure.Type
 export declare namespace Failure {
+  /**
+   * A failure, as stored.
+   *
+   * @category models
+   */
   export type Encoded = Reworked.Encoded | Reverted.Encoded
 }
 
 /**
- * A failing case cut from one session: the session, the merge it is linked to and why that merge failed, and the
- * redacted text of the session's own files with the segments it was read from.
+ * A failing case cut from one session
+ *
+ * **Details**
+ *
+ * It holds the session, the merge it is linked to and why that merge failed, and the redacted text of the session's
+ * own files with the segments it was read from.
  *
  * @category models
  */
@@ -104,8 +121,12 @@ export class ReplayCandidate extends S.Opaque<ReplayCandidate, { readonly brand:
   }).pipe($I.annotate("ReplayCandidate", { description: "A failing case cut from one session" }))
 ) {}
 
-/** `ReplayCandidate` on the wire. */
 export declare namespace ReplayCandidate {
+  /**
+   * A replay candidate, as stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly session: SessionKey.Encoded
@@ -118,8 +139,12 @@ export declare namespace ReplayCandidate {
 }
 
 /**
- * Why a failed merge's session could not be cut: more than one session is linked to the merge, the session's
- * segments are not in the record that was read, a segment's bytes do not match its digest, or the bytes are not text.
+ * Why a failed merge's session could not be cut
+ *
+ * **Details**
+ *
+ * More than one session is linked to the merge, the session's segments are not in the record that was read, a
+ * segment's bytes do not match its digest, or the bytes are not text.
  *
  * @category models
  */
@@ -128,6 +153,11 @@ export const UncutReason = LiteralKit(["SeveralSessions", "SegmentsMissing", "Di
 )
 export type UncutReason = typeof UncutReason.Type
 export declare namespace UncutReason {
+  /**
+   * A reason a case was not cut, as stored.
+   *
+   * @category models
+   */
   export type Encoded = UncutReason
 }
 
@@ -144,7 +174,7 @@ export const uncutWords = UncutReason.match({
 })
 
 /**
- * A failed merge whose session the loop could not cut, and why.
+ * A failed merge whose session could not be cut
  *
  * @category models
  */
@@ -156,8 +186,12 @@ export class Uncut extends S.Opaque<Uncut, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Uncut", { description: "A failed merge whose session could not be cut" }))
 ) {}
 
-/** `Uncut` on the wire. */
 export declare namespace Uncut {
+  /**
+   * A merge that was not cut, as stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly merge: string
