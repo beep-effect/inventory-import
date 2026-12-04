@@ -18,6 +18,7 @@ import * as React from "react"
 
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
+import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
   FacetedContent,
@@ -142,6 +143,7 @@ export const DataTableSortMenu = ({
   onChange: onSortingChange,
   onReset: onSortingReset
 }: DataTableSortMenuProps) => {
+  const dir = useDirection()
   const id = React.useId()
   const labelId = React.useId()
   const descriptionId = React.useId()
@@ -201,6 +203,7 @@ export const DataTableSortMenu = ({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          dir={dir}
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
           className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
@@ -249,7 +252,7 @@ export const DataTableSortMenu = ({
         </PopoverContent>
       </Popover>
       <SortableOverlay>
-        <div className="flex items-center gap-2">
+        <div dir={dir} className="flex items-center gap-2">
           <div className="h-8 w-45 rounded-lg bg-primary/10" />
           <div className="h-8 w-24 rounded-lg bg-primary/10" />
           <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
@@ -270,6 +273,7 @@ interface DataTableSortItemProps {
 }
 
 function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onSortRemove }: DataTableSortItemProps) {
+  const dir = useDirection()
   const fieldListboxId = `${sortItemId}-field-listbox`
   const fieldTriggerId = `${sortItemId}-field-trigger`
   const directionListboxId = `${sortItemId}-direction-listbox`
@@ -313,7 +317,11 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
               <ChevronsUpDown className="opacity-50" />
             </Button>
           </FacetedTrigger>
-          <FacetedContent id={fieldListboxId} className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)">
+          <FacetedContent
+            dir={dir}
+            id={fieldListboxId}
+            className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)"
+          >
             <FacetedInput placeholder="Search fields..." />
             <FacetedList>
               <FacetedEmpty>No fields found.</FacetedEmpty>

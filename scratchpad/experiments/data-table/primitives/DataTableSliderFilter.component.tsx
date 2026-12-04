@@ -17,6 +17,7 @@ import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
+import { useDirection } from "@inventory/ui/components/direction"
 import { InputGroup, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Label } from "@inventory/ui/components/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
@@ -60,6 +61,7 @@ export interface DataTableSliderFilterProps {
  * @category components
  */
 export const DataTableSliderFilter = ({ title, unit: unitOption, bounds, value, onChange }: DataTableSliderFilterProps) => {
+  const dir = useDirection()
   const id = React.useId()
   const unit = O.getOrUndefined(unitOption)
 
@@ -181,7 +183,7 @@ export const DataTableSliderFilter = ({ title, unit: unitOption, bounds, value, 
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} align="start" className="flex w-auto flex-col gap-4">
+      <PopoverContent aria-label={`${title} filter`} dir={dir} align="start" className="flex w-auto flex-col gap-4">
         <div className="flex flex-col gap-3">
           <p className="leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
             {title}

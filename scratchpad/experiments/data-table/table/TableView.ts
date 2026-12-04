@@ -154,7 +154,8 @@ export declare namespace TableView {
 /**
  * How a screen lays one column out when the table opens: its width (none takes the room the others leave) and, for a
  * column that may step aside when the page is short of room, its place in that queue (lowest steps aside first); a
- * column with no place always shows. Today's Items columns are written this way (`ItemColumnLayout.data.ts`).
+ * column with no place always shows; and where it is held when the table scrolls sideways (a held list pins its first
+ * column at the start and its end columns at the end). Today's Items columns are written this way (`ItemColumnLayout.data.ts`).
  *
  * @category models
  */
@@ -168,6 +169,11 @@ export class ColumnLayout extends S.Opaque<ColumnLayout, { readonly brand: uniqu
     stepsAside: S.OptionFromOptionalKey(S.Int.check(S.isGreaterThanOrEqualTo(1))).pipe(
       S.annotateKey({ description: "Its place in the queue to step aside when short of room; none always shows." }),
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    pin: ColumnPin.pipe(
+      S.annotateKey({ description: "Where the column is held when the table opens; nowhere when not said." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ColumnPin>("None")),
+      S.withConstructorDefault(Effect.succeed<ColumnPin>("None"))
     )
   }).pipe($I.annotate("ColumnLayout", { description: "How a screen lays one column out when the table opens." }))
 ) {}
@@ -187,5 +193,6 @@ export declare namespace ColumnLayout {
     readonly property: string
     readonly width?: number
     readonly stepsAside?: number
+    readonly pin?: ColumnPin.Encoded
   }
 }

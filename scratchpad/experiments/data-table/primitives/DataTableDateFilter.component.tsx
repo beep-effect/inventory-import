@@ -13,6 +13,7 @@ import type { DateRange } from "react-day-picker"
 
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
+import { useDirection } from "@inventory/ui/components/direction"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Separator } from "@inventory/ui/components/separator"
 
@@ -48,6 +49,7 @@ export interface DataTableDateFilterProps {
  * @category components
  */
 export const DataTableDateFilter = ({ title, multiple, value, onChange }: DataTableDateFilterProps) => {
+  const dir = useDirection()
   // Worked out in each draw from the filter's value; nothing here is held between draws.
   const from = O.flatMap(value, (days) => dateOfDay(days.from))
   const to = O.flatMap(value, (days) => O.flatMap(days.to, dateOfDay))
@@ -112,7 +114,7 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange }: DataTa
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} className="w-auto p-0" align="start">
+      <PopoverContent aria-label={`${title} filter`} dir={dir} className="w-auto p-0" align="start">
         {multiple ? (
           <Calendar
             autoFocus

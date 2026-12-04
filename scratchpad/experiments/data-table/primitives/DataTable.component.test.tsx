@@ -18,31 +18,31 @@ const header = (sorted: "Asc" | "Desc" | "None", canSort = true, canHide = true)
     />
   )
 
+const nameColumn = { id: "name", width: 200, pin: "Start", offset: 0 } as const
+const skuColumn = { id: "sku", width: 104, pin: "None", offset: 0 } as const
+
 describe("today's frame, carried", () => {
   const html = ReactDOMServer.renderToStaticMarkup(
     <DataTable
       label="Items"
       toolbar={<div>toolbar</div>}
-      columns={[
-        ["name", 200],
-        ["sku", 104]
-      ]}
+      columns={[nameColumn, skuColumn]}
       head={
         <>
-          <DataTableHead width={200} sort="ascending">
+          <DataTableHead column={nameColumn} sort="ascending">
             Name
           </DataTableHead>
-          <DataTableHead width={104} sort={undefined}>
+          <DataTableHead column={skuColumn} sort={undefined}>
             SKU
           </DataTableHead>
         </>
       }
     >
       <DataTableRow>
-        <DataTableCell width={200} refused={false}>
+        <DataTableCell column={nameColumn} refused={false}>
           Washer
         </DataTableCell>
-        <DataTableCell width={104} refused>
+        <DataTableCell column={skuColumn} refused>
           Missing
         </DataTableCell>
       </DataTableRow>
@@ -57,9 +57,14 @@ describe("today's frame, carried", () => {
   })
 
   it("gives each cell its column's width and today's classes, a refused one tinted", () => {
-    expect(html).toContain('[&amp;&gt;[role=checkbox]]:translate-y-[2px] data-[sticky=end]:sticky data-[sticky=end]:right-0 data-[sticky=end]:bg-background data-[sticky=end]:shadow-[inset_1px_0_var(--color-border)] overflow-hidden" style="position:relative;width:200px">Washer')
-    expect(html).toContain("bg-danger text-danger-foreground")
-    expect(html).toContain("width:104px")
+    expect(html).toContain('overflow-hidden bg-danger text-danger-foreground" style="position:relative;width:104px">Missing')
+  })
+
+  it("holds a pinned column at its edge over the row's background, as today's pinning does", () => {
+    expect(html).toContain(
+      'overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]'
+    )
+    expect(html).toContain('style="inset-inline-start:0px;position:sticky;width:200px;z-index:20">Washer')
   })
 
   it("says why there are no rows across every column", () => {

@@ -160,7 +160,14 @@ export const itemsLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
     "vendors",
     "createdAt"
   ] as const,
-  (id) => ColumnLayout.make({ property: PropertyApiName.make(id), width: O.some(widths[id][0]), stepsAside: widths[id][1] })
+  (id) =>
+    ColumnLayout.make({
+      property: PropertyApiName.make(id),
+      width: O.some(widths[id][0]),
+      stepsAside: widths[id][1],
+      // As today's list table: its first column held at the start while the rest scroll sideways.
+      pin: id === "name" ? "Start" : "None"
+    })
 )
 
 /**

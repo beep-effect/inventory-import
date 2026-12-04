@@ -5,7 +5,7 @@ import * as O from "effect/Option"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ColumnLayout } from "./TableView.ts"
-import { hideColumn, initialView, shownColumns, shownWidths, steppedAside, toggleColumn } from "./TableView.rules.ts"
+import { hideColumn, initialView, shownColumns, shownLayout, shownWidths, steppedAside, toggleColumn } from "./TableView.rules.ts"
 
 const name = PropertyApiName.make
 
@@ -59,6 +59,38 @@ describe("changing the view", () => {
         ["sku", 120],
         ["name", 160]
       ]
+    ])
+  })
+})
+
+describe("pinned columns", () => {
+  const pinned: A.NonEmptyReadonlyArray<ColumnLayout> = [
+    ColumnLayout.make({ property: name("sku"), width: O.some(120) }),
+    ColumnLayout.make({ property: name("name"), width: O.some(200), pin: "Start" }),
+    ColumnLayout.make({ property: name("uom"), width: O.some(100), pin: "End" }),
+    ColumnLayout.make({ property: name("tags"), width: O.some(90), pin: "Start" }),
+    ColumnLayout.make({ property: name("edit"), width: O.some(48), pin: "End" })
+  ]
+
+  it("lays the held columns out first and last, each sticking after the held widths before it", () => {
+    expect(
+      A.map(shownLayout(initialView(pinned, 2000, 74), 2000, 74), (column) => [column.property, column.pin, column.offset])
+    ).toEqual([
+      ["name", "Start", 0],
+      ["tags", "Start", 200],
+      ["sku", "None", 0],
+      ["uom", "End", 48],
+      ["edit", "End", 0]
+    ])
+  })
+
+  it("leaves a hidden held column out of the offsets", () => {
+    const view = hideColumn(initialView(pinned, 2000, 74), name("name"))
+    expect(A.map(shownLayout(view, 2000, 74), (column) => [column.property, column.offset])).toEqual([
+      ["tags", 0],
+      ["sku", 0],
+      ["uom", 48],
+      ["edit", 0]
     ])
   })
 })

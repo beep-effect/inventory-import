@@ -64,7 +64,7 @@ import type { Metadata } from "./table/Metadata.ts"
 import { clearAll, facetChosen, setFacet, setSearch, sortFirst } from "./table/QueryEdit.rules.ts"
 import { QueryRefused } from "./table/QueryRefused.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
-import { hideColumn, shownWidths, toggleColumn } from "./table/TableView.rules.ts"
+import { hideColumn, shownLayout, toggleColumn } from "./table/TableView.rules.ts"
 
 const isRefused = S.is(QueryRefused)
 
@@ -196,9 +196,12 @@ const ItemsTable = (props: { readonly table: ItemsTableShape; readonly rows: Rea
   const view = useAtomValue(tableView)
   const setView = useAtomSet(tableView)
   const room = useAtomValue(contentWidth)
-  const shown = A.filterMap(shownWidths(view, room, itemsAround), ([property, width]) =>
+  const shown = A.filterMap(shownLayout(view, room, itemsAround), (laid) =>
     Result.fromOption(
-      O.map(columnNamed(props.table, property), (column) => ({ column, width })),
+      O.map(columnNamed(props.table, laid.property), (column) => ({
+        column,
+        place: { id: laid.property, width: laid.width, pin: laid.pin, offset: laid.offset }
+      })),
       () => undefined
     )
   )
@@ -212,7 +215,7 @@ const ItemsTable = (props: { readonly table: ItemsTableShape; readonly rows: Rea
       }
     )
   const filtered = O.isSome(query.where) || Str.isNonEmpty(query.search)
-  const head = A.map(shown, ({ column, width }) => {
+  const head = A.map(shown, ({ column, place }) => {
     const name = column.property.name
     const kind = itemsHeadings[name] ?? "Label"
     const ariaSort = O.getOrUndefined(
@@ -222,7 +225,7 @@ const ItemsTable = (props: { readonly table: ItemsTableShape; readonly rows: Rea
       )
     )
     return (
-      <DataTableHead key={name} width={width} sort={ariaSort}>
+      <DataTableHead key={name} column={place} sort={ariaSort}>
         {kind === "Label" ? (
           column.label
         ) : (
@@ -282,7 +285,7 @@ const ItemsTable = (props: { readonly table: ItemsTableShape; readonly rows: Rea
     <DataTable
       label="Items"
       toolbar={toolbar}
-      columns={A.map(shown, ({ column, width }) => [column.property.name, width] as const)}
+      columns={A.map(shown, ({ place }) => place)}
       head={head}
       className="min-h-0 flex-1"
     >
@@ -297,12 +300,12 @@ const ItemsTable = (props: { readonly table: ItemsTableShape; readonly rows: Rea
       ) : (
         A.map(props.rows, (row) => (
           <DataTableRow key={row.id}>
-            {A.map(shown, ({ column, width }) => {
+            {A.map(shown, ({ column, place }) => {
               const drawn = column.draw(row)
               return (
                 <DataTableCell
                   key={column.property.name}
-                  width={width}
+                  column={place}
                   refused={Drawn.$is("Mismatch")(drawn) || Drawn.$is("Missing")(drawn)}
                 >
                   {cellContent(props.table, column, row)}

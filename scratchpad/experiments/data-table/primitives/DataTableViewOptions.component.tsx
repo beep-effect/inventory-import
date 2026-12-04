@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import { Settings2 } from "lucide-react"
 
 import { Button } from "@inventory/ui/components/button"
+import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
   FacetedContent,
@@ -40,9 +41,17 @@ export interface ViewColumn {
 export interface DataTableViewOptionsProps {
   readonly columns: ReadonlyArray<ViewColumn>
   readonly onToggle: (id: string) => void
+  /** Today's word overrides. */
+  readonly labels?: {
+    readonly view: string
+    readonly trigger: string
+    readonly dialog: string
+    readonly search: string
+    readonly empty: string
+  }
 }
 
-const words = {
+const english = {
   view: "View",
   trigger: "View columns",
   dialog: "Columns",
@@ -55,7 +64,10 @@ const words = {
  *
  * @category components
  */
-export const DataTableViewOptions = (props: DataTableViewOptionsProps) => (
+export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
+  const dir = useDirection()
+  const words = props.labels ?? english
+  return (
   <Faceted
     multiple
     value={A.map(
@@ -69,7 +81,7 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => (
         {words.view}
       </Button>
     </FacetedTrigger>
-    <FacetedContent aria-label={words.dialog} align="end" className="w-44">
+    <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44">
       <FacetedInput placeholder={words.search} />
       <FacetedList>
         <FacetedEmpty>{words.empty}</FacetedEmpty>
@@ -84,4 +96,5 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => (
       </FacetedList>
     </FacetedContent>
   </Faceted>
-)
+  )
+}

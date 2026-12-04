@@ -22,6 +22,7 @@ import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
+import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
   FacetedContent,
@@ -172,6 +173,7 @@ export const DataTableFilterMenu = ({
   onJoin,
   onReset
 }: DataTableFilterMenuProps) => {
+  const dir = useDirection()
   const id = React.useId()
   const labelId = React.useId()
   const descriptionId = React.useId()
@@ -214,6 +216,7 @@ export const DataTableFilterMenu = ({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          dir={dir}
           aria-describedby={descriptionId}
           aria-labelledby={labelId}
           className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
@@ -262,7 +265,10 @@ export const DataTableFilterMenu = ({
         </PopoverContent>
       </Popover>
       <SortableOverlay>
-        <div className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2">
+        <div
+          dir={dir}
+          className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2"
+        >
           <div className="h-8 rounded-lg bg-primary/10" />
           <div className="h-8 rounded-lg bg-primary/10" />
           <div className="h-8 rounded-lg bg-primary/10" />
@@ -486,6 +492,7 @@ function FilterFieldSelector({
   onOpenChange,
   onFilterUpdate
 }: FilterFieldSelectorProps) {
+  const dir = useDirection()
   return (
     <Faceted
       open={open}
@@ -509,7 +516,7 @@ function FilterFieldSelector({
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </FacetedTrigger>
-      <FacetedContent id={listboxId} className="w-auto max-w-80 min-w-40">
+      <FacetedContent dir={dir} id={listboxId} className="w-auto max-w-80 min-w-40">
         <FacetedInput placeholder="Search fields..." />
         <FacetedList>
           <FacetedEmpty>No fields found.</FacetedEmpty>
@@ -679,6 +686,7 @@ function BooleanFilterValue({ filterKey, draft, column, inputId, open, onOpenCha
 }
 
 function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChange, onFilterUpdate }: FilterValueInputProps) {
+  const dir = useDirection()
   const listboxId = `${inputId}-listbox`
   const multiple = isSeveral(draft.operator)
   const items = A.map(column.options, (option) => ({ label: option.label, value: option.value }))
@@ -696,7 +704,7 @@ function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChan
           <FacetedValue placeholder={`Select option${multiple ? "s" : ""}...`} />
         </Button>
       </FacetedTrigger>
-      <FacetedContent id={listboxId} className="w-50">
+      <FacetedContent dir={dir} id={listboxId} className="w-50">
         <FacetedInput aria-label={`Search ${column.label} options`} placeholder="Search options..." />
         <FacetedList>
           <FacetedEmpty>No options found.</FacetedEmpty>
@@ -738,6 +746,7 @@ function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChan
 }
 
 function DateFilterValue({ filterKey, draft, column, inputId, open, onOpenChange, onFilterUpdate }: FilterValueInputProps) {
+  const dir = useDirection()
   const listboxId = `${inputId}-listbox`
   const label = column.label
   const startDay = O.filter(A.get(draft.texts, 0), Str.isNonEmpty)
@@ -760,7 +769,7 @@ function DateFilterValue({ filterKey, draft, column, inputId, open, onOpenChange
           <bdi className="truncate">{O.getOrElse(dayText, () => "Pick a date")}</bdi>
         </Button>
       </PopoverTrigger>
-      <PopoverContent id={listboxId} align="start" className="w-auto p-0">
+      <PopoverContent dir={dir} id={listboxId} align="start" className="w-auto p-0">
         {isTwo(draft.operator) ? (
           <Calendar
             aria-label={`Select ${label} date range`}

@@ -32,12 +32,18 @@ export interface DataTableColumnHeaderProps {
   readonly onHide: () => void
   /** Today's `justify-end` for a column of numbers. */
   readonly className?: string
+  /** Today's word overrides for the menu's three items. */
+  readonly labels?: {
+    readonly ascending: string
+    readonly descending: string
+    readonly hide: string
+  }
 }
 
 // The mark's place (right) comes from the dropdown menu component; here only the icon's colour.
 const menuItem = "[&_svg:not([class*='text-'])]:text-muted-foreground"
 
-const words = { ascending: "Asc", descending: "Desc", hide: "Hide" }
+const english = { ascending: "Asc", descending: "Desc", hide: "Hide" }
 
 /**
  * A column's heading: its label alone when it can neither sort nor hide, else today's menu.
@@ -72,7 +78,7 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) =>
               onClick={() => props.onSort("Asc")}
             >
               <ChevronUp />
-              {words.ascending}
+              {(props.labels ?? english).ascending}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               className={menuItem}
@@ -80,14 +86,14 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) =>
               onClick={() => props.onSort("Desc")}
             >
               <ChevronDown />
-              {words.descending}
+              {(props.labels ?? english).descending}
             </DropdownMenuCheckboxItem>
           </>
         )}
         {props.canHide && (
           <DropdownMenuCheckboxItem className={menuItem} checked={false} onClick={props.onHide}>
             <EyeOff />
-            {words.hide}
+            {(props.labels ?? english).hide}
           </DropdownMenuCheckboxItem>
         )}
       </DropdownMenuContent>
