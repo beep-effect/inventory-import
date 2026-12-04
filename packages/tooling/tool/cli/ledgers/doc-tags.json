@@ -15,7 +15,6 @@
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyTar.rules.ts#@example": 4,
   "packages/tooling/tool/cli/src/commands/Check/CheckTier.schema.ts#@example": 2,
-  "packages/tooling/tool/cli/src/commands/Check/HostBudget.schema.ts#@example": 3,
   "packages/tooling/tool/cli/src/commands/Ci/Ci.rules.ts#@example": 4,
   "packages/tooling/tool/cli/src/commands/Conflicts/Conflicts.rules.ts#@example": 2,
   "packages/tooling/tool/cli/src/commands/Decisions/Decisions.rules.ts#@example": 1,
