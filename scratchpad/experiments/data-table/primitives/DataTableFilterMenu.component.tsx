@@ -740,7 +740,9 @@ function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChan
     <Faceted
       open={open}
       onOpenChange={onOpenChange}
-      value={O.getOrUndefined(A.get(draft.texts, 0))}
+      // Controlled when empty too, as today's (its value is then ""): undefined made the list keep its own last pick,
+      // so a value unticked showed again.
+      value={O.getOrElse(A.get(draft.texts, 0), () => "")}
       onValueChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: value === undefined ? [] : [value] })}
       items={items}
     >
