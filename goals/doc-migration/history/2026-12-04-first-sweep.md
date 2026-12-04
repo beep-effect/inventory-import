@@ -20,3 +20,17 @@ decision with a code pointer.
 
 Package-wide editorial review, the remaining legacy examples and overloads, and removal of the remaining ledgers
 are open. The pull request's hosted checks supply the acceptance evidence.
+
+
+## Package sweeps
+
+The current extraction has zero documentation-law findings for the kernel, documentation model, test-throw,
+DuckDB, agent-record ingest, usage contract and usage domain packages. The browser package still has four legacy
+example tags. The usage domain's two argument orders are documented for displaying what remains, folding a call
+into the view, folding an event into the allowance and deciding whether to count a request. The generator produced
+eight runnable example tests for those overloads.
+
+The [usage decisions](../../../explorations/alchemy-domain/DECISIONS.md) retain the recorded choices about the
+daily reset, the fields kept on a call, who may read the allowance, and the required client middleware. The
+[decision on uncounted calls](../../../decisions/2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer.md)
+now points back to the gateway sentence and answer type.

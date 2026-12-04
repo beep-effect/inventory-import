@@ -1,5 +1,0 @@
-{
-  "packages/usage/domain/src/Allowance/Allowance.aggregate.ts": 2,
-  "packages/usage/domain/src/Allowance/Allowance.transition.ts": 2,
-  "packages/usage/domain/src/Allowance/AllowanceToday.view.ts": 2
-}

@@ -1,9 +1,6 @@
 /**
- * What a member's browser may read of the usage model: the day's count of its own organization, and nothing to send.
- * No screen reads it yet (Benjamin, 2026-11-26: "No screen yet; any member may read"); who may read which key is the
- * view's `validate` (`Allowance/AllowanceToday.view.ts`). Every kind is listed, since a kind left out is served whole
- * (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: no command is on this Api, so a browser never
- * takes a call itself.
+ * Let a member's browser read its organization's model-call count. The view's `validate` establishes who may read
+ * each key. This API explicitly excludes commands so a browser cannot spend the allowance directly.
  *
  * @packageDocumentation
  */

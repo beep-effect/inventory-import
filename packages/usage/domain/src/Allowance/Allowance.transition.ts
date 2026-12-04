@@ -2,6 +2,8 @@
  * The rules of every step of an allowance: what its one command may make of the state before it. Each is written as
  * it was in the aggregate's file, with its type on its name: the lock keeps a rule's text, and this is that text.
  *
+ * **Details**
+ *
  * The one thing not to break: every rule is one comparison the prover reads.
  *
  * @packageDocumentation
@@ -28,7 +30,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 /**
  * Within one day the count only rises, by one call at a time.
  *
- * @category rules
+ * @category properties
  */
 export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
@@ -39,7 +41,7 @@ export const WithinADayTheCountRisesByOne: Rule = ({ before, after }) =>
 /**
  * A new day's count starts at 1.
  *
- * @category rules
+ * @category properties
  */
 export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(after)
@@ -49,7 +51,7 @@ export const ANewDayStartsAtOne: Rule = ({ before, after }) =>
 /**
  * A day changes only forward: a clock behind the stored day counts against the stored day.
  *
- * @category rules
+ * @category properties
  */
 export const ADayChangesOnlyForward: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
@@ -59,7 +61,7 @@ export const ADayChangesOnlyForward: Rule = ({ before, after }) =>
 /**
  * An allowance never changes organization.
  *
- * @category rules
+ * @category properties
  */
 export const AnAllowanceNeverChangesOrganization: Rule = ({ before, after }) =>
   !AllowanceState.guards.Counting(before)
@@ -69,7 +71,7 @@ export const AnAllowanceNeverChangesOrganization: Rule = ({ before, after }) =>
 /**
  * Only its own organization takes a call from it.
  *
- * @category rules
+ * @category properties
  */
 export const OnlyItsOwnOrganizationTakesACall: Asked = Effect.fn("Allowance.OnlyItsOwnOrganizationTakesACall")(
   function* ({ command }) {
@@ -81,7 +83,7 @@ export const OnlyItsOwnOrganizationTakesACall: Asked = Effect.fn("Allowance.Only
  * A viewer takes only the table assistant's call (today's endpoints: the assistant is open to every member, the
  * check and the suggestions need an editor).
  *
- * @category rules
+ * @category properties
  */
 export const AViewerTakesOnlyTheAssistantsCall: Asked = Effect.fn("Allowance.AViewerTakesOnlyTheAssistantsCall")(
   function* ({ command }) {
@@ -92,7 +94,7 @@ export const AViewerTakesOnlyTheAssistantsCall: Asked = Effect.fn("Allowance.AVi
 /**
  * Every call taken says who asked and for what, as the command was sent.
  *
- * @category rules
+ * @category properties
  */
 export const EveryCallSaysWhoAndWhatFor: Asked = Effect.fn("Allowance.EveryCallSaysWhoAndWhatFor")(function* ({
   command,

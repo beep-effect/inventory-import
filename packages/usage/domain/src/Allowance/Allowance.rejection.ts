@@ -32,7 +32,7 @@ export class AllowanceNotFound extends Domain.Rejection(
   })
 ) {
   /**
-   * A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). A field, not a
+   * A refusal: one Info line naming who was refused what, with no stack. A field, not a
    * getter: the model's Api decodes a rejection to its schema's type, where the key is optional.
    */
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"

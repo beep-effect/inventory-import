@@ -27,7 +27,11 @@ const EpochDay = S.Int.check(S.isBetween({ minimum: firstEpochDay, maximum: last
 const fromEpochDay = (day: number): DateTime.Utc => DateTime.addDuration(epoch, Duration.days(day))
 const dayBounds = { minimum: fromEpochDay(firstEpochDay), maximum: fromEpochDay(lastEpochDay) }
 
-/** The UTC day containing the given UTC instant. */
+/**
+ * The UTC day containing the given UTC instant.
+ *
+ * @category converting
+ */
 export const dayOf = (at: DateTime.Utc): DateTime.Utc => DateTime.startOf(at, "day")
 
 /**
@@ -61,11 +65,14 @@ export const UtcDay = EpochDay.pipe(
   $I.annotate("UtcDay", { description: "The UTC day as a whole number of days since 1970-01-01." })
 )
 
-/** The decoded UTC midnight. */
 export type UtcDay = typeof UtcDay.Type
 
-/** The UTC epoch day on the wire. */
 export declare namespace UtcDay {
+  /**
+   * A UTC midnight encoded as a signed number of days since the Unix epoch.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -81,12 +88,12 @@ export class Fresh extends S.Opaque<Fresh, { readonly brand: unique symbol }>()(
     $I.annotate("Fresh", { description: "An allowance no call was taken from yet" })
   )
 ) {}
-/**
- * `Fresh` on the wire.
- *
- * @category models
- */
 export declare namespace Fresh {
+  /**
+   * An allowance with no call recorded, carrying the Fresh status.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Fresh"
   }
@@ -113,12 +120,12 @@ export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol
     })
   )
 ) {}
-/**
- * `Counting` on the wire.
- *
- * @category models
- */
 export declare namespace Counting {
+  /**
+   * The organization, encoded UTC day, and count stored after at least one call.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly status: "Counting"
     readonly organizationId: OrganizationId.Encoded
@@ -143,18 +150,13 @@ export const State = Status.mapMembers(() => Tuple.make(Fresh, Counting)).pipe(
   }),
   S.toTaggedUnion("status")
 )
-/**
- * The decoded value of `State`: `Fresh` or `Counting`, told apart by `status`.
- *
- * @category models
- */
 export type State = typeof State.Type
-/**
- * `State` on the wire: `Fresh` or `Counting`.
- *
- * @category models
- */
 export declare namespace State {
+  /**
+   * The fresh or counting allowance distinguished by its status field.
+   *
+   * @category models
+   */
   export type Encoded = Fresh.Encoded | Counting.Encoded
 }
 /**
@@ -173,7 +175,7 @@ type Invariant = (state: State) => boolean
 /**
  * Never more than forty calls counted for one day, and a counted day has at least its first call.
  *
- * @category rules
+ * @category properties
  */
 export const NeverMoreThanFortyInADay: Invariant = (s) =>
   AllowanceState.guards.Fresh(s) || (s.taken >= 1 && s.taken <= dailyModelCalls)

@@ -1,6 +1,8 @@
 /**
  * What a model call is for. The usage model's `TakeCall` is sent with it, and the `ModelAllowance` gateway asks with it.
  *
+ * **Details**
+ *
  * The one thing not to break: each purpose points to a notation in `inv:ModelCallPurposeScheme` and is a word the `modelCall` table's check allows. One added here is added to neither: add it to the scheme, the table's
  * check as well.
  *
@@ -16,7 +18,11 @@ import { $I } from "../../internal/identity.ts"
 // The identifier keeps the subject it had in ModelCall.payload.ts: the annotation reads "Allowance/ModelCall".
 const purposeLiterals = ["View", "Check", "Suggest"] as const
 
-/** Each app purpose's stable concept notation in the inventory vocabulary. */
+/**
+ * Each app purpose's stable concept notation in the inventory vocabulary.
+ *
+ * @category constants
+ */
 export const modelCallPurposeNotation = {
   View: "view",
   Check: "check",
@@ -43,13 +49,12 @@ export const ModelCallPurpose = LiteralKit(purposeLiterals).pipe(
   })
 )
 
-/**
- * The decoded value of `ModelCallPurpose`.
- *
- * @category models
- */
 export type ModelCallPurpose = typeof ModelCallPurpose.Type
-/** The encoded value of `ModelCallPurpose`, written out. */
 export declare namespace ModelCallPurpose {
+  /**
+   * The supported call purposes as they are sent over the service boundary.
+   *
+   * @category models
+   */
   export type Encoded = "View" | "Check" | "Suggest"
 }

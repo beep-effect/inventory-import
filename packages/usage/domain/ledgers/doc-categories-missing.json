@@ -1,7 +1,0 @@
-{
-  "packages/usage/domain/src/Actor/Actor.context.ts": 1,
-  "packages/usage/domain/src/Actor/Session.middleware.ts": 1,
-  "packages/usage/domain/src/Allowance/Allowance.state.ts": 5,
-  "packages/usage/domain/src/Allowance/AllowanceLeft.rules.ts": 1,
-  "packages/usage/domain/src/Allowance/AllowanceToday.view.ts": 1
-}

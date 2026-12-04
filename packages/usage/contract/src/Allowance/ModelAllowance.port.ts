@@ -1,13 +1,11 @@
 /**
- * The daily allowance of model calls, as another part of the app may ask for it: every feature that asks a model
- * takes one call from its organization's allowance first, and this is the only way in. It moved here from the access
- * contract at move 2's hosted half (Benjamin, 2026-11-27: "packages/usage/contract, which also takes the
- * `ModelAllowance` gateway"), when its Layer became a `TakeCall` sent to the usage model's server Api over the service binding
- * (the site's Worker, `apps/inventory/src/server/Models.service.ts`). Its shape did not change, so the catalog's port and the three askers
- * (the table assistant, the suggestions, the check that the key works) did not either.
+ * Every feature that asks a model first takes a call from its organization's daily allowance through `ModelAllowance`.
+ * The site's Worker sends `TakeCall` to the usage model over its service binding.
  *
- * The one thing not to break: the 40 come back together at midnight UTC (decision 25), and the sentence a person reads
- * when they are used says so; a feature with a path by the rules answers by its rules instead of failing.
+ * **Details**
+ *
+ * The forty calls return together at midnight UTC. The allowance reports when a call cannot be counted so a caller
+ * with a rules-based path can use it without asking a model.
  *
  * @packageDocumentation
  */
@@ -26,21 +24,28 @@ import { dailyModelCalls } from "./ModelCall.payload.ts"
 import type { AllowanceAnswer } from "./values/AllowanceAnswer.value.ts"
 import type { ModelCallPurpose } from "./values/ModelCallPurpose.value.ts"
 
-/** The words for an allowance that is used up, the start of every sentence that says so. */
+/**
+ * The words for an allowance that is used up, the start of every sentence that says so.
+ *
+ * @category constants
+ */
 export const usedUpWords = `The day's ${dailyModelCalls} AI calls are used`
 
 /**
  * The sentence a person reads when the day's calls are used and nothing answers by its rules instead (the check that
- * the key works): when they come back, at midnight UTC (decision 25; the words are Benjamin's, 2026-11-27,
- * "Midnight UTC").
+ * the key works). It tells the person that the calls return at midnight UTC.
+ *
+ * @category constants
  */
 export const usedUpSentence = Sentence.make(`${usedUpWords}. They come back at midnight UTC.`)
 
 /**
  * The sentence a person reads when the day's calls could not be counted (the usage model's Worker unreachable or
  * failing) and nothing answers by its rules instead (the check that the key works), and the reason the rules give
- * when they answer in the model's place (decision of 2026-12-01, "When the day's AI calls cannot be counted, the model
- * is not asked and the rules answer").
+ * when they answer in the model's place.
+ * decision: 2026-12-01-when-the-ai-calls-cannot-be-counted-the-rules-answer
+ *
+ * @category constants
  */
 export const uncountedSentence = Sentence.make(
   "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
@@ -66,17 +71,17 @@ export class ModelCallsUncounted extends S.TaggedError<ModelCallsUncounted, { re
     httpApiStatus: 503
   }
 ) {
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
 }
-/**
- * `ModelCallsUncounted` on the wire.
- *
- * @category models
- */
 export declare namespace ModelCallsUncounted {
+  /**
+   * The refusal returned when the allowance service cannot count a call.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ModelCallsUncounted"
     readonly reason: Sentence.Encoded
@@ -103,17 +108,17 @@ export class ModelCallsUsedUp extends S.TaggedError<ModelCallsUsedUp, { readonly
     httpApiStatus: 429
   }
 ) {
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
 }
-/**
- * `ModelCallsUsedUp` on the wire.
- *
- * @category models
- */
 export declare namespace ModelCallsUsedUp {
+  /**
+   * The refusal returned when the organization's daily allowance is exhausted.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ModelCallsUsedUp"
     readonly reason: Sentence.Encoded

@@ -1,6 +1,0 @@
-{
-  "packages/usage/domain/src/Allowance/Allowance.state.ts": 1,
-  "packages/usage/domain/src/Allowance/Allowance.transition.ts": 7,
-  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts": 1,
-  "packages/usage/domain/src/Allowance/events/CallTaken.event.ts": 1
-}
