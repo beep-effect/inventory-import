@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 
-import { HeadingFacts, headingEntries } from "./HeadingMenu.rules.ts"
+import { HeadingFacts, headingEntries, movesWithItsMenu, resizable } from "./HeadingMenu.rules.ts"
 
 const everything = { sortable: true, hideable: true, formats: true, groups: true }
 const still = { moveLeft: false, moveRight: false, pinnable: false, unpinnable: false }
@@ -28,5 +28,56 @@ describe("a heading's menu", () => {
 
   it("lists nothing on a plain heading whose column has neither (Tags, Dimensions, Vendors): its label alone", () => {
     expect(headingEntries(facts({ plain: true, ...everything, formats: false, groups: false }))).toEqual([])
+  })
+})
+
+describe("moving and pinning from a heading's menu", () => {
+  const moves = { moveLeft: true, moveRight: true, pinnable: true, unpinnable: false }
+
+  it("lists Move left, Move right and Pin to start after today's entries and Format and Group by", () => {
+    expect(headingEntries(facts({ plain: false, ...everything, ...moves }))).toEqual([
+      "Sort",
+      "Hide",
+      "Format",
+      "GroupBy",
+      "MoveLeft",
+      "MoveRight",
+      "Pin"
+    ])
+    expect(headingEntries(facts({ plain: false, ...everything, ...moves, pinnable: false, unpinnable: true }))).toEqual([
+      "Sort",
+      "Hide",
+      "Format",
+      "GroupBy",
+      "MoveLeft",
+      "MoveRight",
+      "Unpin"
+    ])
+  })
+
+  it("lists each only where its column can take it: no Move left on the first column, no Move right on the last", () => {
+    expect(headingEntries(facts({ plain: false, ...everything, ...moves, moveLeft: false }))).not.toContain("MoveLeft")
+    expect(headingEntries(facts({ plain: false, ...everything, ...moves, moveRight: false }))).not.toContain("MoveRight")
+  })
+
+  it("gives a plain heading with a menu the same entries after Format and Group by (Active, Lot tracked, Discontinued)", () => {
+    expect(headingEntries(facts({ plain: true, ...everything, ...moves }))).toEqual([
+      "Format",
+      "GroupBy",
+      "MoveLeft",
+      "MoveRight",
+      "Pin"
+    ])
+  })
+
+  it("gives no menu to a heading that is its label alone, whatever its column can do (Tags, Dimensions, Vendors)", () => {
+    expect(
+      headingEntries(facts({ plain: true, ...everything, formats: false, groups: false, ...moves, unpinnable: true }))
+    ).toEqual([])
+    expect(movesWithItsMenu(facts({ plain: true, ...everything, formats: false, groups: false }))).toBe(false)
+  })
+
+  it("gives every column of the view a resize handle, and none to a column the screen draws beside the view", () => {
+    expect([resizable({ ofTheView: true }), resizable({ ofTheView: false })]).toEqual([true, false])
   })
 })
