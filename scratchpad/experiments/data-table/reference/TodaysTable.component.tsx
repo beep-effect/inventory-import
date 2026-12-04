@@ -37,6 +37,8 @@ const column = (id: keyof typeof widths, rest: Omit<ListColumn<StoredItem>, "id"
 const none = { cell: O.none(), title: O.none() }
 const yesNo = (value: boolean) => (value ? "Yes" : "No")
 
+// Each column's `blank` is the Items page's (`ItemsPage.screen.tsx`, its cards' `blank`): a phone card leaves off the
+// line of a value the item does not have, never "Not set".
 const columns: ReadonlyArray<ListColumn<StoredItem>> = [
   column("name", { ...none, value: O.some((row) => row.name) }),
   column("sku", { value: O.some((row) => row.sku), cell: O.some((row) => <Code>{row.sku}</Code>), title: O.none() }),
@@ -57,6 +59,7 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
   column("reorderPoint", {
     align: "right",
     value: O.some((row) => O.getOrElse(row.reorderPoint, () => -1)),
+    blank: (row) => O.isNone(row.reorderPoint),
     cell: O.some((row) =>
       O.match(row.reorderPoint, { onNone: () => <NotSet />, onSome: (point) => `${formatWhole(point)} ${row.uom}` })
     ),
@@ -66,6 +69,7 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
   column("lotTracked", { ...none, value: O.some((row) => yesNo(row.lotTracked)), sortable: false }),
   column("tags", {
     value: O.some((row) => A.join(row.tags, ", ")),
+    blank: (row) => A.isReadonlyArrayEmpty(row.tags),
     cell: O.some((row) => (A.isReadonlyArrayEmpty(row.tags) ? <NotSet /> : A.join(row.tags, ", "))),
     title: O.none(),
     sortable: false
@@ -73,6 +77,7 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
   // As today's Items cell: the held instant (midnight UTC) written as its UTC day.
   column("firstReceivedOn", {
     value: O.some((row) => O.getOrElse(O.map(row.firstReceivedOn, DateTime.formatIsoDateUtc), () => "")),
+    blank: (row) => O.isNone(row.firstReceivedOn),
     cell: O.some((row) =>
       O.match(row.firstReceivedOn, {
         onNone: () => <NotSet />,
@@ -83,6 +88,7 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
   }),
   column("discontinuedOn", {
     value: O.some((row) => O.getOrElse(O.map(discontinuedOn(row.stocking), DateTime.formatIsoDateUtc), () => "")),
+    blank: (row) => O.isNone(discontinuedOn(row.stocking)),
     cell: O.some((row) =>
       O.match(discontinuedOn(row.stocking), {
         onNone: () => <NotSet />,
@@ -94,6 +100,7 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
   }),
   column("dimensions", {
     value: O.some((row) => O.match(row.dimensions, { onNone: () => "", onSome: dimensionsText })),
+    blank: (row) => O.isNone(row.dimensions),
     cell: O.some((row) =>
       O.match(row.dimensions, {
         onNone: () => <NotSet />,
@@ -105,6 +112,7 @@ const columns: ReadonlyArray<ListColumn<StoredItem>> = [
   }),
   column("vendors", {
     value: O.some((row) => row.vendors.length),
+    blank: (row) => A.isReadonlyArrayEmpty(row.vendors),
     cell: O.some((row) =>
       A.isReadonlyArrayEmpty(row.vendors) ? (
         <NotSet />
