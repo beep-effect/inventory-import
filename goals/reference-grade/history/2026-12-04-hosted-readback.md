@@ -272,6 +272,19 @@ Its [first Preview](https://github.com/beep-effect/inventory-import/actions/runs
 failed when the Worker exceeded its startup CPU limit. The [Preview retry](https://github.com/beep-effect/inventory-import/actions/runs/47400666711/job/145279072568)
 passed on the same head, `c8c1ef9b87bf54071474d38682fc5801c035e5fa`.
 
+The review-rule rerun at `cc269e81` opened [draft #1086](https://github.com/beep-effect/inventory-import/pull/1086).
+The first [hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47401440513) refused a test
+fallback and named `assertDefined`. The [second run](https://github.com/beep-effect/inventory-import/actions/runs/47403193249)
+refused `Str.toLowerCase` in the rule and pointed to a schema transformation. The agent changed the rule to an
+exact match on the trimmed cell. The [third run](https://github.com/beep-effect/inventory-import/actions/runs/47404834523)
+passed at `9d8f5b78500e09f3ddf8defa72264eece18b7e12`. GitHub shows the draft closed unmerged.
+
+The receipt records the same raw HTTPS credential error as Trial A. It also records a stale PR description.
+The brief named `gh pr create` and allowed dependency installation only for a named generator. When the agent
+tried the repository's `beep pr body` command, Bun could not load `@effect/platform-bun/BunRuntime`. The next
+fresh brief needs to permit the repository's normal install for publication while keeping validation hosted.
+The orchestrator resumed the same session after a T3 restart without giving implementation advice.
+
 ### Outside application trial
 
 The fresh `create-beep-app` trial used a detached reading copy at
