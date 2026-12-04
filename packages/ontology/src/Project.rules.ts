@@ -157,7 +157,7 @@ const headerOf: {
  * import { ontologyIri } from "./Project.rules.ts"
  *
  * const { vocabulary } = await Effect.runPromise(threadContext)
- * ontologyIri(vocabulary) // => "https://example.org/inventory-import/ontology"
+ * ontologyIri(vocabulary) // => `${vocabulary.base}/ontology`
  * ```
  *
  * @category getters
@@ -175,7 +175,7 @@ export const ontologyIri = (vocabulary: Vocabulary): Iri => Str.slice(0, -1)(voc
  * import { taxonomyIri } from "./Project.rules.ts"
  *
  * const { vocabulary } = await Effect.runPromise(threadContext)
- * taxonomyIri(vocabulary) // => "https://example.org/inventory-import/taxonomy"
+ * taxonomyIri(vocabulary) // => `${vocabulary.base}/taxonomy`
  * ```
  *
  * @category getters
@@ -287,7 +287,7 @@ const owlDeprecationsOf = (vocabulary: Vocabulary): ReadonlyArray<Deprecation> =
  * import { conceptIri } from "./Project.rules.ts"
  *
  * const { vocabulary } = await Effect.runPromise(threadContext)
- * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => "https://example.org/inventory-import/ontology/MemberRoleScheme-admin"
+ * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => `${vocabulary.namespace}MemberRoleScheme-admin`
  * ```
  *
  * @category constructors
