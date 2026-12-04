@@ -14,7 +14,7 @@
   "packages/catalog/contract/src/Catalog.contract.ts": 8,
   "packages/catalog/contract/src/Import/Decision.payload.ts": 3,
   "packages/catalog/contract/src/Import/Import.read.ts": 6,
-  "packages/catalog/contract/src/Import/Import.rejection.ts": 17,
+  "packages/catalog/contract/src/Import/Import.rejection.ts": 15,
   "packages/catalog/contract/src/Import/Press.payload.ts": 6,
   "packages/catalog/contract/src/Import/ProposalEvidence.catalog.ts": 4,
   "packages/catalog/contract/src/Import/ReviewFailure.catalog.ts": 3,

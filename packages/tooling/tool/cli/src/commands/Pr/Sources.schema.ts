@@ -302,3 +302,38 @@ export declare namespace PullRequest {
     readonly headRefName: string
   }
 }
+
+/**
+ * An open pull request, as far as goals done reads it
+ *
+ * **Details**
+ *
+ * As `gh pr list --state open` prints it with `--json number,title,url,body,headRefName`: what `goals done` reads to
+ * tell a goal's pull requests from the others.
+ *
+ * @category models
+ */
+export class OpenPullRequest extends S.Opaque<OpenPullRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: PrNumber.pipe(S.annotateKey({ description: "Its number" })),
+    title: S.String.pipe(S.annotateKey({ description: "Its title" })),
+    url: S.URLFromString.pipe(S.annotateKey({ description: "Its address" })),
+    body: S.String.pipe(S.annotateKey({ description: "Its body as it stands" })),
+    headRefName: S.String.pipe(S.annotateKey({ description: "Its branch" }))
+  }).pipe($I.annotate("OpenPullRequest", { description: "An open pull request, as far as goals done reads it" }))
+) {}
+
+export declare namespace OpenPullRequest {
+  /**
+   * An open pull request, as far as goals done reads it
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly number: number
+    readonly title: string
+    readonly url: string
+    readonly body: string
+    readonly headRefName: string
+  }
+}

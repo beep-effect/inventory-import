@@ -1,0 +1,22 @@
+---
+type: Plan
+title: "Consoles as code, plan"
+description: The steps and current status of consoles as code.
+---
+
+# Plan
+
+The [specification](SPEC.md) gives acceptance. The [brief](../../explorations/agent-autonomy/BRIEF.md) gives the sketch.
+Use one pull request per repository step and record it here. Where a row covers more than one repository, land each
+repository's change in its own pull request in the stated order. For a home file that no repository owns, edit in
+place with a dated backup, except for the obsolete credential backup slated for deletion.
+
+This goal waits for Benjamin's word to start. [Start decision](../../explorations/agent-autonomy/decisions/2026-12-04-the-two-rewrites-start-at-once.md).
+
+| # | Repository or location | Step | Waits on | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Inventory Import | Register and install the private organization GitHub App and store its key blind. Prove one-hour installation mint and scoped access. | Start word, agent sign-in and blind secret capture | todo |
+| 2 | Inventory Import | Bootstrap Cloudflare's token-minting credential and prove scoped, expiring tokens with readback. | 1 | todo |
+| 3 | Inventory Import | Move GitHub environments, repo and queue rulesets, branch settings and cache configuration to code. Run the cache probes. | 1 | todo |
+| 4 | Inventory Import | Move preview Access, signup allowlist and HTTPS redirect to Alchemy where supported. Verify the preview and staging acceptance paths, rotation and the dedicated stage. | 2 | todo |
+| 5 | Inventory Import | Close the doc-site deploy and hosted Alchemy move holds as their dependencies are ready. Record proofs and remaining conditional holds against report 02. | 3, 4 | todo |

@@ -1,8 +1,9 @@
 /**
  * Rows of a save that waited, over any order of what two people do: nothing is written unasked over what somebody else
- * decided. Each person saves with the decisions they know the server may hold (`over`), loses answers, matches columns
- * there and back, stocks items and takes them back, confirms and reopens. The run keeps who last pressed each row (a
- * save that wrote it, changed or not) and when each screen read the import. After every save, a row not named as
+ * decided. Each person saves with the decisions they know the server may hold (`over`), loses answers, stocks items
+ * and takes them back, confirms and reopens. A match is the model's `MatchColumn` and never reaches this save, so no
+ * step sends one. The run keeps who last pressed each row (a save that wrote it, changed or not) and when each screen
+ * read the import. After every save, a row not named as
  * decided otherwise was last pressed by its sender, or by somebody else in a save her screen had already read when she
  * decided it, or holds what she named as it reads or what she writes; it was also stored, just before, as a decision
  * she named, her own, or one the server held at her screen's revision. A row named is left as it was. Over the
@@ -30,7 +31,6 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
-  ColumnNotFound,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -42,7 +42,6 @@ import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values
 import { RowDecision, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -59,8 +58,6 @@ const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 type Line = Partial<Record<(typeof headings)[number], string>>
-const column = (heading: (typeof headings)[number]): number =>
-  O.getOrThrow(A.findFirstIndex(headings, (candidate) => candidate === heading))
 const tableOf: {
   (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
   (lines: ReadonlyArray<Line>, fileName: string): StagedTable
@@ -100,28 +97,15 @@ class Live extends S.Opaque<Live, { readonly brand: unique symbol }>()(
   })
 ) {}
 
-const StepKind = LiteralKit([
-  "Save",
-  "Live",
-  "Read",
-  "MatchCost",
-  "MatchCostBack",
-  "MatchSku",
-  "MatchSkuBack",
-  "Stock",
-  "Unstock",
-  "Confirm"
-]).annotate({ description: "What happened while a row decision could be waiting" })
+const StepKind = LiteralKit(["Save", "Live", "Read", "Stock", "Unstock", "Confirm"]).annotate({
+  description: "What happened while a row decision could be waiting"
+})
 
 const Step = StepKind.mapMembers(() =>
   Tuple.make(
     Save,
     Live,
     S.Struct({ kind: S.tag("Read"), who: Who }),
-    S.Struct({ kind: S.tag("MatchCost") }),
-    S.Struct({ kind: S.tag("MatchCostBack") }),
-    S.Struct({ kind: S.tag("MatchSku") }),
-    S.Struct({ kind: S.tag("MatchSkuBack") }),
     S.Struct({ kind: S.tag("Stock") }),
     S.Struct({ kind: S.tag("Unstock") }),
     S.Struct({ kind: S.tag("Confirm") })
@@ -166,7 +150,6 @@ const played = Effect.fnUntraced(function* (
   void,
   | AcceptsTakenBack
   | AlreadyImported
-  | ColumnNotFound
   | DraftBusy
   | DraftMoved
   | FileProblem
@@ -239,16 +222,6 @@ const played = Effect.fnUntraced(function* (
           )
       }
     )
-  )
-  type Matched = Effect.Effect<
-    Effect.Success<ReturnType<typeof imports.match>>,
-    Effect.Error<ReturnType<typeof imports.match>>
-  >
-  const match: {
-    (heading: (typeof headings)[number]): (field: Field) => Matched
-    (field: Field, heading: (typeof headings)[number]): Matched
-  } = dual(2, (field: Field, heading: (typeof headings)[number]): Matched =>
-    imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus))
   )
   const stock = Effect.gen(function* () {
     const staged = yield* stage(stockTable).pipe(as(marcus))
@@ -403,10 +376,6 @@ const played = Effect.fnUntraced(function* (
               Effect.flatMap(readScreen(members[who]), (screen) =>
                 Ref.update(screens, (all) => ({ ...all, [who]: screen }))
               ),
-            MatchCost: () => match("unitCost", "Net cost"),
-            MatchCostBack: () => match("unitCost", "unit_cost"),
-            MatchSku: () => match("sku", "Alt code"),
-            MatchSkuBack: () => match("sku", "sku"),
             Stock: () => stock,
             Unstock: () => unstock,
             Confirm: () => confirm
@@ -417,7 +386,7 @@ const played = Effect.fnUntraced(function* (
   )
 })
 
-describe("a row that waited, over any order of saves, lost answers, matches, items and confirms", () => {
+describe("a row that waited, over any order of saves, lost answers, items and confirms", () => {
   describe("is never written over what somebody else decided", () => {
     it.effect.prop(
       "a row not named was last pressed by its sender or before her screen read it, and stored as a decision she named",

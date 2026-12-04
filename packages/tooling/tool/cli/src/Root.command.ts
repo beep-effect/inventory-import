@@ -1,7 +1,8 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
  * `lint fix` (`bun run lint:fix`), `patches`, `decisions` (the list of them, and a frozen log's added entries moved
- * to files), `conflicts census` (where merges conflicted, by kind of file), `pr` (pull request provenance), `hook`
+ * to files), `conflicts census` (where merges conflicted, by kind of file), `goals done` (whether a goal is complete on
+ * main), `pr` (pull request provenance), `hook`
  * (the checks Claude Code runs around a tool call), `ci` (the workflows' steps), `release`, `mutants`, and
  * `infra` (the owner's setup before a first deploy); and `app` and `ontology`, which hand their words to those CLIs.
  *
@@ -21,6 +22,7 @@ import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
 import { agentsCommand, appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
+import { goalsCommand } from "./commands/Goals/Goals.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
@@ -63,6 +65,7 @@ export const rootCommand = Command.make("beep").pipe(
     decisionsCommand,
     depsCommand,
     docsCommand(() => tree),
+    goalsCommand,
     hookCommand,
     i18nCommand,
     infraCommand,
