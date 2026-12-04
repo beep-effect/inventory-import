@@ -15,6 +15,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
+import { maxAisleLabelLength } from "./values/AisleLabel.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
@@ -68,7 +69,20 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     }),
     firstReceivedOn: ItemFields.fields.firstReceivedOn.annotateKey({
       messageMissingKey: "Give the first received date, or null for none."
-    })
+    }),
+    // Trimmed before it is checked, like the name; an empty box is sent as null, so an item can be saved without one.
+    // The checks are `AisleLabel`'s, written on the unnamed string as the name's are, so the API document holds no
+    // second, encoded copy of a named schema.
+    aisleLabel: S.String.pipe(
+      S.decodeTo(
+        S.NonEmptyString.check(S.isMaxLength(maxAisleLabelLength), S.isTrimmed()),
+        SchemaTransformation.trim()
+      ),
+      nullAsNone({
+        description: "Where the item stands in the store, 1 to 60 characters; null for none",
+        messageMissingKey: "Give the aisle label, or null for none."
+      })
+    )
   }).pipe(
     $I.annotate("ItemEdit", {
       description: "The plain values one item should have after an edit, and the revision it was made on"
@@ -89,5 +103,6 @@ export declare namespace ItemEdit {
     readonly stocking: Stocking.Encoded
     readonly lotTracked: boolean
     readonly firstReceivedOn: string | null
+    readonly aisleLabel: string | null
   }
 }

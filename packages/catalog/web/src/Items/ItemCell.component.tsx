@@ -125,6 +125,26 @@ export const ItemCellVendors = ({ row }: ItemCellVendorsProps) => {
     </span>
   )
 }
+/**
+ * The row an aisle label cell is drawn for.
+ *
+ * @category models
+ */
+export type ItemCellAisleLabelProps = ItemCellRow
+/**
+ * Where the item stands, as written in the editor; an item without one says so, as every empty cell does.
+ *
+ * @category formatting
+ */
+export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
+  O.match(row.original.aisleLabel, {
+    onNone: () => <NotSet />,
+    onSome: (label) => (
+      <span className="block truncate" title={label}>
+        {label}
+      </span>
+    )
+  })
 export type ItemCellAddedProps = ItemCellRow
 export const ItemCellAdded = ({ row }: ItemCellAddedProps) => {
   const registry = useAtomValue(registryOf)

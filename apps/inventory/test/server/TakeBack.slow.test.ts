@@ -392,7 +392,8 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
             reorderPoint: insert.reorderPoint,
             stocking: insert.stocking,
             lotTracked: insert.lotTracked,
-            firstReceivedOn: insert.firstReceivedOn
+            firstReceivedOn: insert.firstReceivedOn,
+            aisleLabel: insert.aisleLabel
           })
         })
         .pipe(marcus)

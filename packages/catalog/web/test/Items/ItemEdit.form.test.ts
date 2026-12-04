@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { Count } from "@inventory/catalog-contract/Item/values/Count.value"
@@ -30,6 +31,7 @@ import { Problems } from "@inventory/form/values/Problems.value"
 import {
   ItemBoxes,
   activeAndDiscontinued,
+  aisleLabelTooLong,
   boxesOf,
   costUnread,
   descriptionTooLong,
@@ -156,7 +158,11 @@ describe("the item form against the recorded reader verdicts", () => {
               return Effect.succeed(["problems", A.sort(R.toEntries(problems.fields), byField)])
             },
             onSuccess: (edited) =>
-              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(Effect.map((wire) => ["edit", wire]))
+              // Recorded before the aisle label existed: every case leaves its box empty, so it is left out here and
+              // read in its own tests below.
+              onTheWire(ItemEdit.make({ ...edited, revision })).pipe(
+                Effect.map((wire) => ["edit", Struct.omit(wire, ["aisleLabel"])])
+              )
           })
         }),
         { concurrency: 1 }
@@ -183,6 +189,7 @@ const stored = StoredItem.make({
   firstReceivedOn: O.none(),
   dimensions: O.none(),
   vendors: [],
+  aisleLabel: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
   createdBy: "Dana Whitfield",
   revision
@@ -229,7 +236,8 @@ describe("a stored item's boxes against formOf", () => {
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
-          return A.sort(R.toEntries(boxes), byField)
+          expect(boxes.aisleLabel).toBe("")
+          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel"])), byField)
         }),
         { concurrency: 1 }
       )
@@ -265,6 +273,33 @@ describe("the item form's sentences", () => {
     expect(descriptionTooLong(33_000)).toBe("Description is 33,000 characters long. It can hold 32,767: shorten it.")
     expect(fields({ description: Str.repeat(maxDescriptionLength)("x") })).toEqual({})
   })
+
+  it.effect(
+    "reads the aisle label without its spaces, an empty box as none, and refuses one over 60 characters",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      const read = (aisleLabel: string) => Effect.fromResult(itemEditForm.read({ ...good, aisleLabel }))
+      expect((yield* read("  A3-12 ")).aisleLabel).toEqual(O.some("A3-12"))
+      expect((yield* read("")).aisleLabel).toEqual(O.none())
+      expect((yield* read("   ")).aisleLabel).toEqual(O.none())
+      expect(fields({ aisleLabel: Str.repeat(60)("a") })).toEqual({})
+      expect(fields({ aisleLabel: Str.repeat(61)("a") })).toEqual({ aisleLabel: aisleLabelTooLong })
+      expect(aisleLabelTooLong).toBe("Aisle label is longer than 60 characters. Shorten it.")
+    })
+  )
+
+  it.effect(
+    "opens a labelled item on its label and saves it back unchanged",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      const labelled = StoredItem.make({ ...stored, aisleLabel: O.some("B2-04") })
+      const boxes = yield* boxesOf(labelled)
+      expect(boxes.aisleLabel).toBe("B2-04")
+      const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
+      const sent = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
+      expect(sent.aisleLabel).toBe("B2-04")
+      const cleared = yield* Effect.fromResult(itemEditForm.read({ ...boxes, aisleLabel: "" }))
+      expect((yield* onTheWire(ItemEdit.make({ ...cleared, revision }))).aisleLabel).toBeNull()
+    })
+  )
 
   it("refuses an empty quantity and says so, and still reads a typed 0", () => {
     // Cleared, or spaces only: nothing is read as 0, so a slip never stores 0 for an item that holds 1952.

@@ -218,7 +218,14 @@ export const commitStep: {
             items,
             MemItem.make({
               organizationId: org,
-              item: StoredItem.make({ id, ...row.item, createdAt: at, createdBy: audit.actorName, revision: 1 }),
+              item: StoredItem.make({
+                id,
+                ...row.item,
+                aisleLabel: O.none(),
+                createdAt: at,
+                createdBy: audit.actorName,
+                revision: 1
+              }),
               importId: write.draft,
               confirm: write.confirm,
               rowNumber: row.rowNumber,

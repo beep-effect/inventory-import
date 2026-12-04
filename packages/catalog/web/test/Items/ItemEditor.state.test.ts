@@ -36,6 +36,7 @@ const item = StoredItem.make({
   firstReceivedOn: O.none(),
   dimensions: O.none(),
   vendors: [],
+  aisleLabel: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-19T05:06:15.445Z"),
   createdBy: "Dana Whitfield",
   revision: 3

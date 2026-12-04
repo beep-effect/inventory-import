@@ -336,6 +336,7 @@ const storedItemsOf = Effect.fnUntraced(function* (
         StoredItem.make({
           ...fields,
           id: ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${at + 1}`)}`),
+          aisleLabel: O.none(),
           createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
           createdBy: marcus.name,
           revision: 1

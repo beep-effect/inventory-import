@@ -1,7 +1,8 @@
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -512,6 +513,42 @@ layer(fixture)("the D1 Items endpoints", (it) => {
         yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
         AND action = 'ItemEdited' AND json_extract(fact, '$.sku') = 'ABC-0005'`
       expect(edits).toEqual([])
+    })
+  )
+})
+
+layer(fixture)("the aisle label on D1", (it) => {
+  it.effect(
+    "reads none for an imported item, keeps a saved label after a fresh read, and clears it again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Forbidden | ItemChanged | ItemNotFound | StorageUnavailable | Cause.NoSuchElementError,
+      ItemsNeeds
+    > {
+      const items = yield* itemsEndpoints
+      const listed = yield* items.list()
+      const original = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === "ABC-0003"))
+      // An item stored before the label existed, or by an import, has none.
+      assertNone(original.aisleLabel)
+      const params = { id: original.id }
+      const labelled = yield* items.edit({
+        params,
+        payload: ItemEdit.make({ ...original, aisleLabel: O.some("B2-04") })
+      })
+      assertSome(labelled.aisleLabel, "B2-04")
+      expect(labelled.revision).toBe(original.revision + 1)
+      // Read again from the table, as a reload of the Items page reads it.
+      const page = yield* items.list()
+      const reread = A.findFirst(page, (item) => item.id === original.id)
+      assertSome(
+        O.flatMap(reread, (item) => item.aisleLabel),
+        "B2-04"
+      )
+      // The other items still read without one.
+      expect(A.filter(page, (item) => O.isSome(item.aisleLabel)).length).toBe(1)
+      const cleared = yield* items.edit({ params, payload: ItemEdit.make({ ...labelled, aisleLabel: O.none() }) })
+      assertNone(cleared.aisleLabel)
+      expect(cleared.revision).toBe(labelled.revision + 1)
     })
   )
 })

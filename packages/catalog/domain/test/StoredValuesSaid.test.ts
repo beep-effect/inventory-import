@@ -52,6 +52,7 @@ const storedAs = (line: Readonly<Record<string, string>>): StoredItem =>
   StoredItem.make({
     ...O.getOrThrow(A.getUnsafe(reviewOf({ lines: [line], storedItems: [] }).rows, 0).item),
     id: ItemId.make("00000000-0000-4000-8000-000000000001"),
+    aisleLabel: O.none(),
     revision: 1,
     createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
     createdBy: "Member ana"

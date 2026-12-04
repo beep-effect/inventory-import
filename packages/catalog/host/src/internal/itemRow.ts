@@ -112,4 +112,4 @@ export declare namespace StoredItemFromRow {
 /** The columns of `item` that `ItemRow` reads, in one place for every query that answers items. */
 export const itemColumns = (sql: SqlClient.SqlClient) =>
   sql`id, sku, name, description, category, uom, unitCost, quantityOnHand, reorderPoint, isActive, lotTracked, tags,
-    firstReceivedOn, discontinuedOn, dimensions, vendors, createdAt, createdBy, revision`
+    firstReceivedOn, discontinuedOn, dimensions, vendors, aisleLabel, createdAt, createdBy, revision`

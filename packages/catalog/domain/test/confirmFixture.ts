@@ -38,6 +38,7 @@ export const confirmStock = A.map(
       ...O.getOrThrow(row.item),
       name: row.rowNumber === 3 ? "Older Bolt" : row.values.name,
       id: ItemId.make(`00000000-0000-4000-8000-00000000000${row.rowNumber}`),
+      aisleLabel: O.none(),
       revision: 1,
       createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
       createdBy: "Member ana"

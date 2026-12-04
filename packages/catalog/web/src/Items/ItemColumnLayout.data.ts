@@ -25,6 +25,7 @@ export const widths = {
   discontinuedOn: [124, O.some(4)],
   dimensions: [176, O.some(2)],
   vendors: [232, O.some(9)],
+  aisleLabel: [120, O.some(10)],
   createdAt: [180, O.some(1)]
 } as const satisfies Record<string, readonly [number, O.Option<number>]>
 export type ColumnId = keyof typeof widths
@@ -51,6 +52,7 @@ export const labels: Record<ColumnId, string> = {
   discontinuedOn: "Discontinued",
   dimensions: "Dimensions",
   vendors: "Vendors",
+  aisleLabel: "Aisle label",
   createdAt: "Added"
 }
 

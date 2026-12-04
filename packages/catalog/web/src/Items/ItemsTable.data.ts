@@ -28,6 +28,7 @@ const tableOptions = {
     discontinuedOn: { enableSorting: false },
     dimensions: { enableSorting: false },
     vendors: { enableSorting: false },
+    aisleLabel: { enableSorting: false },
     createdAt: {},
     edit: { enableSorting: false }
   },

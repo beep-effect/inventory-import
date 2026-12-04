@@ -37,7 +37,7 @@ export const sameAsEdit: {
    * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
    *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
    *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
-   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
    * const item = StoredItem.make({
    *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",
@@ -67,7 +67,7 @@ export const sameAsEdit: {
    * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
    *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
    *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
-   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+   *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
    * }))
    * const item = StoredItem.make({
    *   ...edit, id: ItemId.make("10000000-0000-4000-8000-000000000010"), sku: "BLT-0008",

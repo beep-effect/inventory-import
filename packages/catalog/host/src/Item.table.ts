@@ -49,7 +49,9 @@ export const item = sqliteTable(
     revision: integer("revision").notNull().default(1),
     updatedById: text("updatedById"),
     updatedBy: text("updatedBy"),
-    updatedAt: text("updatedAt")
+    updatedAt: text("updatedAt"),
+    // Added after the table held rows, so it stands last, as ALTER TABLE ADD put it; null for an item without one.
+    aisleLabel: text("aisleLabel")
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.id] }),
