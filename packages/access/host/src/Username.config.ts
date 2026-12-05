@@ -52,7 +52,9 @@ const usernameLookup =
         return yield* Effect.fail(failed())
       const canonical = yield* S.decodeUnknownEffect(TypedUsername)(condition.value).pipe(Effect.mapError(failed))
       const registry = yield* client
-      const id = O.fromNullOr(yield* registry.UsernameOwner({ username: canonical }).pipe(Effect.mapError(failed)))
+      const id = yield* registry
+        .UsernameOwner({ username: canonical })
+        .pipe(Effect.mapError(failed), Effect.map(O.fromNullOr))
       if (O.isNone(id)) return null
       return yield* Effect.tryPromise({
         try: () => adapter.findOne<T>({ ...query, where: [{ field: "id", value: id.value }] }),

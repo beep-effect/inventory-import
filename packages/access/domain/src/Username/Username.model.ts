@@ -38,7 +38,7 @@ const usernameOwner = UsernameOwner.toLayer(
     }: {
       readonly username: Username
     }): Effect.fn.Return<UserId | null> {
-      const claimant = O.fromNullOr(yield* claims.get(UsernameClaim.ref(username)))
+      const claimant = yield* claims.get(UsernameClaim.ref(username)).pipe(Effect.map(O.fromNullOr))
       if (O.isNone(claimant)) return null
       // The account is the first stream in the transaction. A delayed release on the name cannot authorize its former owner.
       const current = yield* accounts.get(AccountUsername.ref(claimant.value))
