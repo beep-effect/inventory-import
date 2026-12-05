@@ -11,6 +11,7 @@ import { describe, it } from "@effect/vitest"
 import { assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -69,8 +70,9 @@ describe("the guard's schemas", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const code = yield* S.decodeEffect(WorkStatus)("23")
       const signal = yield* S.decodeEffect(WorkStatus)('"SIGINT"')
-      deepStrictEqual(workExitStatus(code), { _tag: "Exited", code: ChildProcessSpawner.ExitCode(23) })
-      deepStrictEqual(workExitStatus(signal), { _tag: "Signaled", signal: "SIGINT" })
+      const { Exited, Signaled } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
+      deepStrictEqual(workExitStatus(code), Exited({ code: ChildProcessSpawner.ExitCode(23) }))
+      deepStrictEqual(workExitStatus(signal), Signaled({ signal: "SIGINT" }))
     })
   )
 })
