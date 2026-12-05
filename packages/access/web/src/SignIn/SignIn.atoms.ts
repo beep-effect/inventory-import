@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { NewOrganization } from "@beep/better-auth/ClientSchema"
+import { NewOrganization, readLastLoginMethod } from "@beep/better-auth/ClientSchema"
 
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -33,6 +33,15 @@ import type { ShownForm } from "./values/ShownForm.value.ts"
  * that does not come is logged at Debug; the press that needs it says so, with Reload.
  */
 export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
+
+/**
+ * The method on this browser when the signed-out page mounts.
+ *
+ * @category constants
+ */
+export const previousLogin = Atom.make(() =>
+  O.flatMap(O.fromNullishOr(globalThis.document?.cookie), readLastLoginMethod)
+)
 
 /** Which of the page's two forms is shown. */
 export const shownForm = Atom.make<ShownForm>("SignIn")
