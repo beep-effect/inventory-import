@@ -26,6 +26,7 @@ import type { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { ArrayType, StructFieldType, StructType } from "../core/Property/Property.model.ts"
 import { DateValue, Day } from "../core/Value/Value.model.ts"
 import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
+import type { HeldRepresentation } from "./HeldRepresentation.ts"
 import type { UntypedReason } from "./UntypedField.schema.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
 import type { ValueType, ValueTypes } from "./ValueType.ts"
@@ -112,6 +113,20 @@ const representationId = (ast: SchemaAST.AST): O.Option<string> =>
       P.hasProperty(representation, "id") && P.isString(representation.id) ? O.some(representation.id) : O.none()
     )
   )
+
+/**
+ * Reads the outer absence representation of a decoded field. The table's presence flag groups Option and null
+ * together, but a cell receives the held field and must distinguish them.
+ *
+ * @category projections
+ */
+export const heldRepresentation = (ast: SchemaAST.AST): HeldRepresentation => {
+  if (O.contains(representationId(ast), "effect/schema/Option")) return "Option"
+  if (!SchemaAST.isUnion(ast)) return "Plain"
+  const nullable = A.some(ast.types, SchemaAST.isNull)
+  const undefinable = A.some(ast.types, SchemaAST.isUndefined)
+  return nullable ? (undefinable ? "Nullish" : "Nullable") : (undefinable ? "Undefinable" : "Plain")
+}
 
 const stringLiterals = (asts: ReadonlyArray<SchemaAST.AST>): O.Option<A.NonEmptyReadonlyArray<string>> => {
   const literals = A.flatMap(asts, (ast) => (SchemaAST.isLiteral(ast) && P.isString(ast.literal) ? [ast.literal] : []))

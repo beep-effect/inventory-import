@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as ReactDOMServer from "react-dom/server"
 
 import { itemsMetadata } from "../DataTable.data.tsx"
 import { everyTypeKit, everyTypeMetadata } from "../EveryType.data.tsx"
@@ -13,7 +14,7 @@ import { ObjectTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import { ScratchItems } from "../source/ScratchItems.query.ts"
 import { checkDefinition, decodeDefinition } from "./Definition.rules.ts"
-import { Kit } from "./Kit.ts"
+import { Drawn, Kit } from "./Kit.ts"
 import { Metadata } from "./Metadata.ts"
 import { NamedCell } from "./NamedCell.ts"
 import { Text } from "./Table.fixture.ts"
@@ -133,6 +134,46 @@ describe("a definition held against its row and kit", () => {
     ]), everyType, readKit))).toBe(true)
   })
 
+  it("draws Option, plain and nullable sibling fields in their declared decoded representations", () => {
+    const FlagAsOption = S.Struct({ id: S.String, flag: S.OptionFromOptionalKey(S.Boolean) })
+    const PlainFlag = S.Struct({ id: S.String, flag: S.Boolean })
+    const NullableFlag = S.Struct({ id: S.String, flag: S.NullOr(S.Boolean) })
+    const pick = { primaryKey: "id", titleProperty: "id" } as const
+    const kit = Kit.withCells(everyTypeKit, {
+      OptionFlag: NamedCell.reading({ flag: FlagAsOption.fields.flag }, S.String, ({ fields }) =>
+        O.match(fields.flag, { onNone: () => "missing", onSome: (flag) => flag ? "yes" : "no" })
+      ),
+      PlainFlag: NamedCell.reading({ flag: PlainFlag.fields.flag }, S.String, ({ fields }) => fields.flag ? "yes" : "no"),
+      NullableFlag: NamedCell.reading({ flag: NullableFlag.fields.flag }, S.String, ({ fields }) =>
+        fields.flag === null ? "null" : fields.flag ? "yes" : "no"
+      )
+    })
+    const optional = Result.getOrThrow(Metadata.fromSchema(FlagAsOption, kit.valueTypes, pick))
+    const plain = Result.getOrThrow(Metadata.fromSchema(PlainFlag, kit.valueTypes, pick))
+    const nullable = Result.getOrThrow(Metadata.fromSchema(NullableFlag, kit.valueTypes, pick))
+    const column = (name: string) => ({ objectType: "Row", columns: [{ property: "id", drawing: { _tag: "Cell", name } }] })
+    const checked = (name: string, row: Parameters<typeof decodeDefinition>[1]) =>
+      Result.getOrThrow(decodeDefinition(column(name), row, kit))
+    const optionTable = Result.getOrThrow(Table.fromDefinition(optional, kit, checked("OptionFlag", optional)))
+    const plainTable = Result.getOrThrow(Table.fromDefinition(plain, kit, checked("PlainFlag", plain)))
+    const nullableTable = Result.getOrThrow(Table.fromDefinition(nullable, kit, checked("NullableFlag", nullable)))
+    const text = (drawn: Drawn | undefined) => drawn?._tag === "Shown"
+      ? ReactDOMServer.renderToStaticMarkup(drawn.element)
+      : drawn?._tag
+    const optionalRow = S.decodeResult(FlagAsOption)
+    expect(A.map([{ id: "a", flag: true }, { id: "b" }], (input) =>
+      text(optionTable.columns[0]?.draw(Result.getOrThrow(optionalRow(input))))
+    )).toEqual(["yes", "missing"])
+    expect(text(plainTable.columns[0]?.draw({ id: "c", flag: false }))).toBe("no")
+    expect(text(nullableTable.columns[0]?.draw({ id: "d", flag: true }))).toBe("yes")
+    expect(text(nullableTable.columns[0]?.draw({ id: "e", flag: null }))).toBe("null")
+    expect(A.map([plain, nullable], (row) => decodeDefinition(column("OptionFlag"), row, kit).pipe(Result.flip, Result.getOrThrow)))
+      .toMatchObject([
+        [{ _tag: "CellReadIncompatible", column: "id", field: "flag", expectedHeld: "Option", actualHeld: "Plain" }],
+        [{ _tag: "CellReadIncompatible", column: "id", field: "flag", expectedHeld: "Option", actualHeld: "Nullable" }]
+      ])
+  })
+
   it("checks the opening and removals against each property's actual policy", () => {
     expect(readProblems(every([
       { property: "name", opening: { filterKind: "Date" } },
@@ -158,6 +199,36 @@ describe("a definition held against its row and kit", () => {
     const table = Result.getOrThrow(Table.fromDefinition(everyType, readKit, allowed))
     expect(table.columns[0]?.filters).not.toContain("Blank")
     expect(allowed.definition.opening.rangeFilters).toEqual(["byte", "day"])
+  })
+
+  it("refuses opening controls whose required offers were removed", () => {
+    expect(readProblems(every([
+      { property: "byte", without: { filters: ["Range"] } },
+      { property: "day", without: { filters: ["DateRange"] } },
+      { property: "flag", without: { filters: ["Facet"] } }
+    ], { rangeFilters: ["byte", "day"], quickFacets: ["flag"] }))).toMatchObject([
+      { _tag: "RangeFilterNotFor", column: "byte" },
+      { _tag: "RangeFilterNotFor", column: "day" },
+      { _tag: "QuickFacetNotFor", column: "flag" }
+    ])
+  })
+
+  it("lists primitive array elements through Contains and refuses arrays of structs", () => {
+    const row = S.Struct({
+      id: S.String,
+      tags: S.Array(S.String),
+      sizes: S.Array(S.Struct({ width: S.Int }))
+    })
+    const metadata = Result.getOrThrow(Metadata.fromSchema(row, everyTypeKit.valueTypes, {
+      primaryKey: "id", titleProperty: "id"
+    }))
+    const listed = (property: "tags" | "sizes") => ({
+      objectType: metadata.objectType.apiName,
+      columns: [{ property, opening: { listed: true } }]
+    })
+    expect(Result.isSuccess(decodeDefinition(listed("tags"), metadata, everyTypeKit))).toBe(true)
+    expect(decodeDefinition(listed("sizes"), metadata, everyTypeKit).pipe(Result.flip, Result.getOrThrow))
+      .toMatchObject([{ _tag: "ListedNotFor", column: "sizes", dataType: "Array" }])
   })
 
   it("makes a column named as an address key and records the note", () => {

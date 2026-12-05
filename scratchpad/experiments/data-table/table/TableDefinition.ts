@@ -12,6 +12,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -23,6 +24,7 @@ import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { FormatViolation, ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import { ConditionKind } from "./Condition.ts"
+import { HeldRepresentation } from "./HeldRepresentation.ts"
 import { FormatParameters } from "./FormatChoice.ts"
 import { FilterInput } from "./Offers.ts"
 import { TableKeep } from "./TableAddress.ts"
@@ -209,17 +211,17 @@ export declare namespace ColumnDrawing {
  */
 export class OfferRemovals extends S.Opaque<OfferRemovals, { readonly brand: unique symbol }>()(
   S.Struct({
-    filters: S.Array(FilterInput).pipe(
+    filters: S.Array(FilterInput.annotateKey({ description: "One filter input to remove." })).pipe(
       S.annotateKey({ description: "Filter inputs the column does not offer; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<FilterInput>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<FilterInput>>([]))
     ),
-    metrics: S.Array(PropertyMetricKind).pipe(
+    metrics: S.Array(PropertyMetricKind.annotateKey({ description: "One metric to remove." })).pipe(
       S.annotateKey({ description: "Metrics the column does not offer; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyMetricKind>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyMetricKind>>([]))
     ),
-    groupings: S.Array(GroupByKind).pipe(
+    groupings: S.Array(GroupByKind.annotateKey({ description: "One grouping to remove." })).pipe(
       S.annotateKey({ description: "Groupings the column does not offer; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<GroupByKind>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<GroupByKind>>([]))
@@ -389,31 +391,41 @@ export declare namespace DerivedProperty {
   }
 }
 
+const eachSortPropertyOnce = S.makeFilter(
+  (order: ReadonlyArray<PropertyOrdering>) => A.dedupe(A.map(order, (key) => key.property)).length === order.length,
+  {
+    description: "Each column appears at most once in the opening order.",
+    message: "The opening sorts by a column twice",
+    arbitraryConstraint: { uniqueBy: (key: PropertyOrdering) => key.property }
+  }
+)
+
 /**
- * How a table opens: the order its rows open in, the quick filters in its toolbar, and the columns that are always
- * shown. Each is empty when not said.
+ * The rows' opening order, toolbar controls and always-shown columns. Each is empty when omitted.
  *
  * @category models
  */
 export class TableOpening extends S.Opaque<TableOpening, { readonly brand: unique symbol }>()(
   S.Struct({
     order: S.Array(PropertyOrdering).pipe(
+      S.check(eachSortPropertyOnce),
       S.annotateKey({ description: "The order the rows open in, first key first; the source's own when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyOrdering>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyOrdering>>([]))
     ),
-    quickFacets: S.Array(PropertyApiName).pipe(
+    quickFacets: S.Array(PropertyApiName.annotateKey({ description: "A column with a quick filter." })).pipe(
+      S.check(S.isUnique({ message: "A quick filter names a column twice" })),
       S.annotateKey({ description: "The columns with a quick filter in the toolbar, in its order; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
     ),
-    rangeFilters: S.Array(PropertyApiName).pipe(
+    rangeFilters: S.Array(PropertyApiName.annotateKey({ description: "A column with a range control." })).pipe(
       S.check(S.isUnique({ message: "A range filter names a column twice" })),
       S.annotateKey({ description: "The columns with a range control, in toolbar order; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
     ),
-    alwaysShown: S.Array(PropertyApiName).pipe(
+    alwaysShown: S.Array(PropertyApiName.annotateKey({ description: "A column kept visible." })).pipe(
       S.annotateKey({ description: "The columns that never step aside or hide; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
@@ -500,6 +512,16 @@ const openingNamesColumns = S.makeFilter(
   }
 )
 
+const alwaysShownDoesNotStepAside = S.makeFilter(
+  ({ columns, opening }: { readonly columns: ReadonlyArray<ColumnDefinition>; readonly opening: TableOpening }) =>
+    A.every(columns, (column) => !O.isSome(column.opening.stepsAside) || !A.contains(opening.alwaysShown, column.property)),
+  {
+    title: "An always-shown column stays visible",
+    description: "A column that stays visible has no place in the queue to step aside.",
+    message: "An always-shown column cannot have a steps-aside place"
+  }
+)
+
 /**
  * A table's definition: the row it is for, where its state is kept (in a component's own atoms when not said), the
  * properties it derives, its columns in display order (each property once, no two at one place in the steps-aside
@@ -531,7 +553,7 @@ export class TableDefinition extends S.Opaque<TableDefinition, { readonly brand:
       S.annotateKey({ description: "How the table opens; in the source's order with no quick filter when not said." })
     )
   })
-    .check(openingNamesColumns)
+    .check(openingNamesColumns, alwaysShownDoesNotStepAside)
     .pipe($I.annotate("TableDefinition", { description: "A table's definition: what it shows and how it opens." }))
 ) {}
 
@@ -616,7 +638,9 @@ export const DefinitionProblem = S.TaggedUnion({
     expected: PropertyType.pipe(S.annotateKey({ description: "The type the cell reads." })),
     actual: PropertyType.pipe(S.annotateKey({ description: "The type the row has." })),
     expectedPresence: Presence.pipe(S.annotateKey({ description: "Whether the cell requires the field." })),
-    actualPresence: Presence.pipe(S.annotateKey({ description: "Whether the row requires the field." }))
+    actualPresence: Presence.pipe(S.annotateKey({ description: "Whether the row requires the field." })),
+    expectedHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the cell expects the field to be held." })),
+    actualHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the row holds the field, when known." }))
   },
   FilterKindNotFor: {
     column,
@@ -624,6 +648,7 @@ export const DefinitionProblem = S.TaggedUnion({
     dataType
   },
   RangeFilterNotFor: { column, dataType },
+  QuickFacetNotFor: { column, dataType },
   ListedNotFor: { column, dataType },
   OrderUnsortable: { column },
   RemovalNotOffered: {
@@ -868,6 +893,8 @@ export declare namespace DefinitionProblem {
       readonly actual: PropertyType.Encoded
       readonly expectedPresence: Presence.Encoded
       readonly actualPresence: Presence.Encoded
+      readonly expectedHeld: HeldRepresentation.Encoded
+      readonly actualHeld: HeldRepresentation.Encoded
     }
   }
   /**
@@ -913,6 +940,17 @@ export declare namespace DefinitionProblem {
      */
     export interface Encoded {
       readonly _tag: "RangeFilterNotFor"
+      readonly column: PropertyApiName.Encoded
+      readonly dataType: PropertyTypeKind.Encoded
+    }
+  }
+  /** The opening requests a quick facet the column does not offer. */
+  export type QuickFacetNotFor = Extract<DefinitionProblem, { readonly _tag: "QuickFacetNotFor" }>
+  /** Encoded forms of {@link QuickFacetNotFor}. */
+  export namespace QuickFacetNotFor {
+    /** Encoded form of {@link QuickFacetNotFor}. */
+    export interface Encoded {
+      readonly _tag: "QuickFacetNotFor"
       readonly column: PropertyApiName.Encoded
       readonly dataType: PropertyTypeKind.Encoded
     }
@@ -1003,6 +1041,7 @@ export declare namespace DefinitionProblem {
     | CellReadIncompatible.Encoded
     | FilterKindNotFor.Encoded
     | RangeFilterNotFor.Encoded
+    | QuickFacetNotFor.Encoded
     | ListedNotFor.Encoded
     | OrderUnsortable.Encoded
     | RemovalNotOffered.Encoded

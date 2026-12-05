@@ -18,6 +18,7 @@ import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { checkFormat, checkFormatSibling } from "../core/ValueFormat/index.ts"
+import type { HeldRepresentation } from "./HeldRepresentation.ts"
 import type { CellEntry, Kit } from "./Kit.ts"
 import { conditionKindOf } from "./QueryEdit.rules.ts"
 import { inheritedOffers } from "./Resolve.ts"
@@ -33,6 +34,7 @@ import { ColumnDrawing, DefinitionNote, DefinitionProblem, TableDefinition } fro
 export interface RowFacts {
   readonly objectType: ObjectType
   readonly derived: ReadonlyArray<DerivedProperty>
+  readonly held: Readonly<Record<PropertyApiName, HeldRepresentation>>
 }
 
 /** A definition checked against a specific row and kit, with the notes that do not refuse it. */
@@ -75,24 +77,34 @@ const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems =
   })
 }
 
+const acceptsHeld = (expected: HeldRepresentation, actual: HeldRepresentation): boolean =>
+  expected !== "Unknown" &&
+  (expected === actual ||
+    (actual === "Plain" && expected !== "Option") ||
+    (expected === "Nullish" && (actual === "Nullable" || actual === "Undefinable")))
+
 const cellProblems = (
   column: PropertyApiName,
   type: PropertyType,
   entry: CellEntry,
-  properties: ObjectType["properties"]
+  row: RowFacts
 ): Problems => [
   ...(samePropertyType(type, entry.type)
     ? []
     : [problem.CellForAnotherType.make({ column, cell: entry.name, registered: entry.type, property: type })]),
-  ...A.flatMap(entry.reads, ({ field, type: expected, presence: expectedPresence }) =>
-    O.match(R.get(properties, field), {
+  ...A.flatMap(entry.reads, ({ field, type: expected, presence: expectedPresence, held: expectedHeld }) =>
+    O.match(R.get(row.objectType.properties, field), {
       onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
-      onSome: ({ dataType: actual, presence: actualPresence }): Problems =>
-        samePropertyType(actual, expected) && (actualPresence === "Required" || actualPresence === expectedPresence)
+      onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
+        const actualHeld = O.getOrElse(R.get(row.held, field), (): HeldRepresentation => "Unknown")
+        return samePropertyType(actual, expected) &&
+          (actualPresence !== "Optional" || expectedPresence === "Optional") &&
+          acceptsHeld(expectedHeld, actualHeld)
           ? []
           : [problem.CellReadIncompatible.make({
-              column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence
+              column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence, expectedHeld, actualHeld
             })]
+      }
     })
   )
 ]
@@ -102,13 +114,25 @@ const columnProblems = (
   definition: PropertyDefinition,
   row: RowFacts,
   kit: Kit,
-  inRangeStrip: boolean
+  tableOpening: TableDefinition["opening"]
 ): Problems => {
   const { property: column, parameters, without, opening, drawing } = specification
   const properties = row.objectType.properties
   const type = definition.dataType
   const dataType = type.type
   const inherited = inheritedOffers(kit, definition)
+  const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
+  const facet = A.contains(offered, "Facet")
+  const kind = O.getOrElse(opening.filterKind, () => conditionKindOf(definition))
+  const range =
+    dataType === "Date"
+      ? kind === "Date" && A.contains(offered, "DateRange")
+      : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
+  const listed = PropertyType.guards.Array(type)
+    ? !PropertyType.guards.Array(type.elementType) &&
+      !PropertyType.guards.Struct(type.elementType) &&
+      A.contains(offered, "Contains")
+    : dataType !== "Struct" && facet
   const parameterSiblings = A.flatMap(
     A.getSomes([parameters.currency, parameters.unit, parameters.standardUnit, parameters.zone,
       O.flatMap(parameters.affix, (affix) => affix.prefix),
@@ -126,7 +150,7 @@ const columnProblems = (
       Cell: ({ name }): Problems =>
         O.match(HashMap.get(kit.cells, name), {
           onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
-          onSome: (entry) => cellProblems(column, type, entry, properties)
+          onSome: (entry) => cellProblems(column, type, entry, row)
         })
     }),
     ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
@@ -134,14 +158,17 @@ const columnProblems = (
     ),
     ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
       kind === conditionKindOf(definition) ||
-      (kind === "Select" && A.contains(inherited.filters, "Facet") && !A.contains(without.filters, "Facet"))
+      (kind === "Select" && facet)
         ? []
         : [problem.FilterKindNotFor.make({ column, kind, dataType })]
     ),
-    ...(inRangeStrip && !A.contains(NumericKind.literals, dataType) && dataType !== "Date"
+    ...(A.contains(tableOpening.rangeFilters, column) && !range
       ? [problem.RangeFilterNotFor.make({ column, dataType })]
       : []),
-    ...(opening.listed && dataType === "Struct" ? [problem.ListedNotFor.make({ column, dataType })] : []),
+    ...(A.contains(tableOpening.quickFacets, column) && !facet
+      ? [problem.QuickFacetNotFor.make({ column, dataType })]
+      : []),
+    ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
     ...A.map(
       [
         ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),
@@ -172,7 +199,7 @@ export const checkDefinition: {
       O.match(R.get(properties, column.property), {
         onNone: (): Problems => [problem.ColumnNotInRow.make({ column: column.property })],
         onSome: (property) =>
-          columnProblems(column, property, row, kit, A.contains(definition.opening.rangeFilters, column.property))
+          columnProblems(column, property, row, kit, definition.opening)
       })
     ),
     ...A.flatMap(definition.opening.order, ({ property: column }) =>

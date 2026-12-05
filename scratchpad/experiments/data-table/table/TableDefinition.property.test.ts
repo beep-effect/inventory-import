@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -67,7 +68,8 @@ describe("a table's definition as a schema", () => {
               order: [PropertyOrdering.make({ property: names[0], direction: O.some("Desc") })],
               quickFacets: A.take(names, 2),
               rangeFilters: A.reverse(A.take(names, 2)),
-              alwaysShown: A.takeRight(names, 1)
+              alwaysShown: A.takeRight(A.map(A.filter(generated.columns, (column) => O.isNone(column.opening.stepsAside)),
+                (column) => column.property), 1)
             })
           })
           return isDefinition(definition) && Result.getOrElse(
@@ -197,6 +199,28 @@ describe("a table's definition as a schema", () => {
         })
       )
     ).toBe(true)
+  })
+
+  it("refuses repeated sort and quick keys and an always-shown column that steps aside", () => {
+    const { order } = itemsJson.opening
+    expect(Result.isFailure(decode({
+      ...itemsJson,
+      opening: { ...itemsJson.opening, order: [...order, { property: "sku", direction: "Desc" }] }
+    }))).toBe(true)
+    expect(Result.isFailure(decode({
+      ...itemsJson,
+      opening: { ...itemsJson.opening, quickFacets: ["uom", "uom"] }
+    }))).toBe(true)
+    expect(Result.isFailure(decode({
+      ...itemsJson,
+      opening: { ...itemsJson.opening, alwaysShown: ["reorderPoint"] }
+    }))).toBe(true)
+  })
+
+  it("describes range-filter elements in the schema AST", () => {
+    const { ast } = TableOpening.fields.rangeFilters
+    const description = SchemaAST.isArrays(ast) ? ast.rest[0]?.context?.annotations?.description : undefined
+    expect(description).toBe("A column with a range control.")
   })
 
   it("says each refusal as one NotADefinition problem, every issue in its words", () => {

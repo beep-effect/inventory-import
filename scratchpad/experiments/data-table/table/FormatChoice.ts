@@ -114,7 +114,7 @@ export class FormatParameters extends S.Opaque<FormatParameters, { readonly bran
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "The two words a yes or no may be printed as besides Yes and No." })
     ),
-    patterns: S.Array(S.NonEmptyString).pipe(
+    patterns: S.Array(S.NonEmptyString.annotateKey({ description: "One date or time pattern." })).pipe(
       S.annotateKey({ description: "The date patterns offered, each written as the port's pattern; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<string>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<string>>([]))

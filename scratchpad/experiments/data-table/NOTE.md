@@ -1805,3 +1805,23 @@ so an opening that names nonexistent columns cannot exhaust the run's discard bu
 `bun run beep scratch test data-table` passed all 935 tests in 69 files with one worker. The full
 `bun run beep scratch check` exited 1 on the two scratchpad configuration differences and diagnostics in
 documentation-site and ts-morph-probe. It reported no data-table diagnostics. Sample cells were rendered in tests.
+
+### Step 4 follow-up, held sibling fields and opening controls
+
+Named cells receive the held sibling field. Metadata from a schema or query now records whether the decoded field
+holds an Effect Option, a plain value, or a value that may be null or undefined. The definition reports incompatible
+representations alongside the declared and actual property type and presence. Dynamic metadata has no declared
+held shape for sibling reads. The renderer's schema guard still checks row values and refinements. Tests materialize
+a checked table and draw Some and None, booleans and null through compatible cells, then refuse Option readers of
+plain and null-backed fields during the definition check.
+
+Quick facets must retain the Facet offer. Range controls must retain the applicable Range or DateRange offer. Listed
+primitive arrays retain their Contains path. Arrays of structs and nested arrays have no scalar elements to list.
+The schema rejects duplicate sort properties and quick facet columns and refuses a steps-aside place on an
+always-shown column. The schema adds descriptions to array elements where their brands survive annotation. A test
+reads the range-control element description from the decoded schema AST. Array elements that hold opaque classes
+keep their nominal types.
+
+`bun run beep scratch test data-table` passed all 940 tests in 69 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics. The full check still exits 1 on scratchpad configuration differences and
+diagnostics in documentation-site and ts-morph-probe.
