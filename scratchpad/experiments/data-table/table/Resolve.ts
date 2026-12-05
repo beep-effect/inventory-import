@@ -28,11 +28,11 @@ import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import type { FormatChoice, FormatParameters } from "./FormatChoice.ts"
 import { drawFormatted, drawTotalFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.ts"
-import type { CellEntry, CellProps, Component, Kit } from "./Kit.ts"
+import type { CellEntry, CellProps, Component, Kit, ValueEntry } from "./Kit.ts"
 import { Drawn } from "./Kit.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
-import type { FilterInput } from "./Offers.ts"
+import type { FilterInput, Offers } from "./Offers.ts"
 import { isBlank } from "./Order.rules.ts"
 
 /**
@@ -250,6 +250,28 @@ const drawnAs = (as: PropertyTypeKind): O.Option<PropertyType> => {
   }
 }
 
+const entryFor = (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry> =>
+  O.flatMap(definition.valueTypeApiName, (identity) => HashMap.get(kit.byValueType, identity))
+
+const matchingType = (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry> =>
+  O.filter(entry, (found) => found.type.dataType === tag)
+
+const offersFrom = (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Offers =>
+  O.getOrElse(O.flatMap(entry, (found) => found.offers), () => kit.offersByDataType(tag))
+
+/**
+ * The offers a property inherits before a column takes any of them away.
+ *
+ * @category rules
+ */
+export const inheritedOffers: {
+  (definition: PropertyDefinition): (kit: Kit) => Offers
+  (kit: Kit, definition: PropertyDefinition): Offers
+} = dual(2, (kit: Kit, definition: PropertyDefinition): Offers => {
+  const tag = definition.dataType.type
+  return offersFrom(kit, tag, matchingType(entryFor(kit, definition), tag))
+})
+
 /**
  * Resolves one column. Total: every path ends in a `Drawn`, and the floor is a record over every data type, so
  * nothing is left unhandled. Lazy: a draw calls only the level that won. Generic in `A`, so an override's cell is
@@ -275,8 +297,8 @@ export const resolveReader: {
   // The column's own cell, written on the screen or named in the kit: the property level, which reads its row.
   const drawsItself = cell !== undefined || O.isSome(named)
   const tag = property.definition.dataType.type
-  const found = O.flatMap(property.definition.valueTypeApiName, (identity) => HashMap.get(kit.byValueType, identity))
-  const byType = O.filter(found, (entry) => entry.type.dataType === tag)
+  const found = entryFor(kit, property.definition)
+  const byType = matchingType(found, tag)
   const problems = A.appendAll(
     O.match(found, {
       onNone: (): ReadonlyArray<ColumnProblem> => [],
@@ -296,7 +318,7 @@ export const resolveReader: {
       : []
   )
   const typeOffers = O.flatMap(byType, (entry) => entry.offers)
-  const lower = O.getOrElse(typeOffers, () => kit.offersByDataType(tag))
+  const lower = offersFrom(kit, tag, byType)
   const required = property.definition.presence === "Required"
   // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
   // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed

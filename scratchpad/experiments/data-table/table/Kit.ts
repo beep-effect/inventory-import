@@ -21,6 +21,7 @@ import type { GroupingOf, MetricOf } from "../core/Aggregation/Aggregation.polic
 import { allowedGroupings, allowedMetrics } from "../core/Aggregation/Aggregation.policy.ts"
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
 import type { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
@@ -243,7 +244,7 @@ export type { ValueEntry }
  * @category models
  */
 export interface CellRead {
-  readonly field: string
+  readonly field: PropertyApiName
   readonly type: PropertyType
   readonly presence: Presence
 }
@@ -394,7 +395,7 @@ const register = (
             name,
             classified.dataType,
             classified.valueType,
-            A.map(reads, ({ apiName, dataType, presence }) => ({ field: apiName, type: dataType, presence })),
+            A.map(reads, ({ apiName, dataType, presence }) => ({ field: PropertyApiName.make(apiName), type: dataType, presence })),
             (drawn, property, row) =>
               isValueOf(property.definition.dataType)(drawn)
                 ? O.match(cell.element(drawn, property, row), {

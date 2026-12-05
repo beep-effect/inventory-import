@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { Affix } from "../core/ValueFormat/index.ts"
 import { FlagWords, FormatParameters } from "./FormatChoice.ts"
 import {
@@ -20,105 +21,11 @@ import {
   DerivationName,
   DerivedProperty,
   OfferRemovals,
-  OpeningPart,
   TableDefinition,
   TableOpening
 } from "./TableDefinition.ts"
 
-// The Items definition of report 10, section 2, as JSON, with every key that differs from its default. The range
-// filters are not in it: where they are said is open.
-const itemsJson = {
-  objectType: "@inventory/catalog-contract/StoredItem",
-  keep: { _tag: "Address", prefix: "" },
-  derived: [
-    { property: "isActive", derivation: "ItemIsActive" },
-    { property: "discontinuedOn", derivation: "ItemDiscontinuedOn" }
-  ],
-  columns: [
-    { property: "name", label: "Name", opening: { width: 200 } },
-    { property: "sku", label: "SKU", drawing: { _tag: "Cell", name: "Code" }, opening: { width: 104 } },
-    { property: "category", label: "Category", opening: { width: 136, listed: true } },
-    { property: "uom", label: "UoM", opening: { width: 84, filterKind: "Select", listed: true } },
-    {
-      property: "unitCost",
-      label: "Unit cost",
-      parameters: { currency: { type: "Constant", value: "USD" } },
-      opening: { width: 104 }
-    },
-    {
-      property: "quantityOnHand",
-      label: "Qty on hand",
-      drawing: {
-        _tag: "Format",
-        rule: {
-          type: "Number",
-          format: {
-            type: "CustomUnit",
-            baseFormatOptions: { maximumFractionDigits: 20 },
-            unit: { type: "PropertyType", propertyApiName: "uom" }
-          }
-        }
-      },
-      parameters: { unit: { type: "PropertyType", propertyApiName: "uom" } },
-      opening: { width: 136 }
-    },
-    {
-      property: "reorderPoint",
-      label: "Reorder point",
-      drawing: {
-        _tag: "Format",
-        rule: {
-          type: "Number",
-          format: {
-            type: "CustomUnit",
-            baseFormatOptions: { maximumFractionDigits: 20 },
-            unit: { type: "PropertyType", propertyApiName: "uom" }
-          }
-        }
-      },
-      parameters: { unit: { type: "PropertyType", propertyApiName: "uom" } },
-      opening: { width: 116, stepsAside: 7 }
-    },
-    {
-      property: "isActive",
-      label: "Active",
-      parameters: { flagWords: { valueIfTrue: "Active", valueIfFalse: "Inactive" } },
-      opening: { width: 98, stepsAside: 8, plainHeading: true, filterKind: "Select", listed: true }
-    },
-    {
-      property: "lotTracked",
-      label: "Lot tracked",
-      parameters: { flagWords: { valueIfTrue: "Lot tracked", valueIfFalse: "Not tracked" } },
-      opening: { width: 122, stepsAside: 5, plainHeading: true, filterKind: "Select", listed: true }
-    },
-    {
-      property: "tags",
-      label: "Tags",
-      drawing: { _tag: "Cell", name: "CommaList" },
-      opening: { width: 150, stepsAside: 3, plainHeading: true, listed: true }
-    },
-    { property: "firstReceivedOn", label: "First received", opening: { width: 124, stepsAside: 6 } },
-    { property: "discontinuedOn", label: "Discontinued", opening: { width: 124, stepsAside: 4, plainHeading: true } },
-    { property: "dimensions", label: "Dimensions", opening: { width: 176, stepsAside: 2, plainHeading: true } },
-    {
-      property: "vendors",
-      label: "Vendors",
-      drawing: { _tag: "Cell", name: "VendorNames" },
-      opening: { width: 232, stepsAside: 9, plainHeading: true }
-    },
-    {
-      property: "createdAt",
-      label: "Added",
-      drawing: { _tag: "Cell", name: "AddedBy" },
-      opening: { width: 180, stepsAside: 1 }
-    }
-  ],
-  opening: {
-    order: [{ property: "sku", direction: "Asc" }],
-    quickFacets: ["category", "uom"],
-    alwaysShown: ["name"]
-  }
-}
+import { itemsDefinitionJson as itemsJson } from "./TableDefinition.fixture.ts"
 
 const decode = S.decodeUnknownResult(TableDefinition, { errors: "all", onExcessProperty: "error" })
 
@@ -135,7 +42,6 @@ describe("a table's definition as a schema", () => {
     ["ColumnDefinition", ColumnDefinition],
     ["DerivedProperty", DerivedProperty],
     ["TableOpening", TableOpening],
-    ["OpeningPart", OpeningPart],
     ["DefinitionProblem", DefinitionProblem],
     ["DefinitionNote", DefinitionNote],
     ["FormatParameters", FormatParameters]
@@ -143,47 +49,34 @@ describe("a table's definition as a schema", () => {
     new TestSchema.Asserts(schema).arbitrary().verifyGeneration({ runs: 50 })
   })
 
-  // Each column once and each derived property once are steered while generating (`uniqueBy`); that the opening
-  // names only columns cannot be, so about one generated definition in twenty passes it (nearly all with an empty
-  // opening), and twenty runs are asked with the discards raised; the next property covers openings that name columns.
-  it("TableDefinition generates only valid values", () => {
-    new TestSchema.Asserts(TableDefinition).arbitrary().verifyGeneration({ runs: 20, maxDiscards: 5000 })
-  })
-
-  it.effect("encodes and decodes a definition back to itself", () =>
-    new TestSchema.Asserts(TableDefinition).verifyRoundTripEffect({ runs: 20, maxDiscards: 5000 })
-  )
-
   it.effect(
-    "accepts any columns with an opening that names them, and encodes and decodes it back to itself",
+    "generates definitions with valid opening names and round-trips them",
     Effect.fnUntraced(function* () {
-      const columnsSchema = TableDefinition.fields.columns
+      const { objectType, keep, derived, columns } = TableDefinition.fields
+      const parts = S.Struct({ objectType, keep, derived, columns })
       const equivalent = S.toEquivalence(TableDefinition)
-      // Any columns, encoded, with an opening that sorts by the first, quick-filters the first two and always shows
-      // the last; decoded, then encoded and decoded again to the same definition.
-      const roundTrips = (columns: typeof columnsSchema.Type) =>
-        Result.flatMap(S.encodeResult(columnsSchema)(columns), (encoded) => {
-          const names = A.map(columns, (column) => column.property)
-          return Result.flatMap(
-            decode({
-              objectType: "@inventory/scratchpad/EveryTypeRow",
-              columns: encoded,
-              opening: {
-                order: [{ property: names[0], direction: "Desc" }],
-                quickFacets: A.take(names, 2),
-                alwaysShown: A.takeRight(names, 1)
-              }
-            }),
-            (definition) =>
-              Result.map(
-                Result.flatMap(S.encodeResult(TableDefinition)(definition), decode),
-                (back) => equivalent(back, definition) && A.isReadonlyArrayNonEmpty(back.opening.quickFacets)
-              )
-          )
-        })
+      const isDefinition = S.is(TableDefinition)
       const result = yield* Arbitrary.checkEffect(
-        Arbitrary.schema(columnsSchema),
-        (columns) => Result.getOrElse(roundTrips(columns), () => false),
+        Arbitrary.schema(parts),
+        (generated) => {
+          const names = A.map(generated.columns, (column) => column.property)
+          // The opening's names depend on the generated columns, so construct it from those columns.
+          const definition = TableDefinition.make({
+            ...generated,
+            opening: TableOpening.make({
+              order: [PropertyOrdering.make({ property: names[0], direction: O.some("Desc") })],
+              quickFacets: A.take(names, 2),
+              rangeFilters: A.reverse(A.take(names, 2)),
+              alwaysShown: A.takeRight(names, 1)
+            })
+          })
+          return isDefinition(definition) && Result.getOrElse(
+            Result.map(Result.flatMap(S.encodeResult(TableDefinition)(definition), decode), (back) =>
+              equivalent(back, definition)
+            ),
+            () => false
+          )
+        },
         { runs: 50 }
       )
       expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
@@ -217,6 +110,7 @@ describe("a table's definition as a schema", () => {
           active?.opening.plainHeading,
           active?.opening.listed,
           definition.opening.quickFacets,
+          definition.opening.rangeFilters,
           definition.opening.alwaysShown
         ]
       })
@@ -240,6 +134,7 @@ describe("a table's definition as a schema", () => {
         true,
         true,
         ["category", "uom"],
+        ["quantityOnHand", "unitCost", "firstReceivedOn"],
         ["name"]
       ])
     )
@@ -280,6 +175,8 @@ describe("a table's definition as a schema", () => {
     const derivedTwice = { ...itemsJson, derived: [...itemsJson.derived, { property: "isActive", derivation: "Other" }] }
     const orderedByNothing = { ...itemsJson, opening: { ...itemsJson.opening, order: [{ property: "colour" }] } }
     const quickOnNothing = { ...itemsJson, opening: { ...itemsJson.opening, quickFacets: ["colour"] } }
+    const rangeOnNothing = { ...itemsJson, opening: { ...itemsJson.opening, rangeFilters: ["colour"] } }
+    const rangeTwice = { ...itemsJson, opening: { ...itemsJson.opening, rangeFilters: ["unitCost", "unitCost"] } }
     const shownNothing = { ...itemsJson, opening: { ...itemsJson.opening, alwaysShown: ["colour"] } }
     const onePlace = withColumns([
       { property: "name", opening: { stepsAside: 2 } },
@@ -287,10 +184,10 @@ describe("a table's definition as a schema", () => {
     ])
     const noColumns = withColumns([])
     expect(
-      A.map([twice, derivedTwice, orderedByNothing, quickOnNothing, shownNothing, onePlace, noColumns], (input) =>
+      A.map([twice, derivedTwice, orderedByNothing, quickOnNothing, rangeOnNothing, rangeTwice, shownNothing, onePlace, noColumns], (input) =>
         Result.isFailure(decode(input))
       )
-    ).toEqual([true, true, true, true, true, true, true])
+    ).toEqual([true, true, true, true, true, true, true, true, true])
     // Not refused: columns with no place, beside one with a place.
     expect(
       Result.isSuccess(

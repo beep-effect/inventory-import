@@ -17,17 +17,20 @@ import * as ReactDOMServer from "react-dom/server"
 
 import * as Filter from "./core/Filter/index.ts"
 import { selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
-import { headingArrowWidth, itemsLayout, itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
+import { headingArrowWidth, itemsLayout, itemsMetadata, itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { fileSamples, ItemSample } from "./source/ScratchItems.query.ts"
 import { formatWhole } from "./primitives/CellFormat.rules.ts"
+import { decodeDefinition } from "./table/Definition.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { withFormat } from "./table/FormatChoice.rules.ts"
+import { Table } from "./table/Table.ts"
+import { itemsDefinitionJson } from "./table/TableDefinition.fixture.ts"
 import { TableQuery } from "./table/TableQuery.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
@@ -400,12 +403,15 @@ layer(scratchItemsLayer)("every sample row", (it) => {
   )
 
   it.effect(
-    "reads Active and Discontinued as today's cells read the stored stocking, and a quantity in its unit, row by row",
+    "draws Active, Discontinued and quantities through a checked definition, as today reads every sample row",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
+      const metadata = Result.getOrThrow(itemsMetadata)
+      const checked = Result.getOrThrow(decodeDefinition(itemsDefinitionJson, metadata, experimentKit))
+      const fromDefinition = Result.getOrThrow(Table.fromDefinition(metadata, experimentKit, checked))
       const text = (name: string, row: ItemRow): string =>
         O.match(
-          A.findFirst(columns, (column) => column.property.name === name),
+          A.findFirst(fromDefinition.columns, (column) => column.property.name === name),
           {
             onNone: () => "no column",
             onSome: (column) =>

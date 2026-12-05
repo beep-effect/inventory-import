@@ -15,13 +15,11 @@ import { pipe } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
 import { GroupByKind, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
+import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { FormatViolation, ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import { ConditionKind } from "./Condition.ts"
@@ -409,6 +407,12 @@ export class TableOpening extends S.Opaque<TableOpening, { readonly brand: uniqu
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
     ),
+    rangeFilters: S.Array(PropertyApiName).pipe(
+      S.check(S.isUnique({ message: "A range filter names a column twice" })),
+      S.annotateKey({ description: "The columns with a range control, in toolbar order; none when not said." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
+      S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
+    ),
     alwaysShown: S.Array(PropertyApiName).pipe(
       S.annotateKey({ description: "The columns that never step aside or hide; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
@@ -431,6 +435,7 @@ export declare namespace TableOpening {
   export interface Encoded {
     readonly order?: ReadonlyArray<PropertyOrdering.Encoded>
     readonly quickFacets?: ReadonlyArray<PropertyApiName.Encoded>
+    readonly rangeFilters?: ReadonlyArray<PropertyApiName.Encoded>
     readonly alwaysShown?: ReadonlyArray<PropertyApiName.Encoded>
   }
 }
@@ -475,6 +480,7 @@ const openingNamesColumns = S.makeFilter(
     readonly opening: {
       readonly order: ReadonlyArray<{ readonly property: PropertyApiName }>
       readonly quickFacets: ReadonlyArray<PropertyApiName>
+      readonly rangeFilters: ReadonlyArray<PropertyApiName>
       readonly alwaysShown: ReadonlyArray<PropertyApiName>
     }
   }) => {
@@ -482,6 +488,7 @@ const openingNamesColumns = S.makeFilter(
     const named = [
       ...A.map(definition.opening.order, (ordering) => ordering.property),
       ...definition.opening.quickFacets,
+      ...definition.opening.rangeFilters,
       ...definition.opening.alwaysShown
     ]
     return A.every(named, (name) => A.contains(shown, name))
@@ -552,36 +559,6 @@ export declare namespace TableDefinition {
 // Every problem, as data
 // -----------------------------------------------------------------------------
 
-/**
- * The part of a table's opening that names a column: its order, a quick filter, or the columns always shown.
- *
- * @category models
- */
-export const OpeningPart = LiteralKit(["Order", "QuickFilter", "AlwaysShown"]).pipe(
-  $I.annotate("OpeningPart", { description: "The part of a table's opening that names a column." })
-)
-
-/**
- * Runtime type of {@link OpeningPart}.
- *
- * @category models
- */
-export type OpeningPart = typeof OpeningPart.Type
-
-/**
- * Companion namespace for {@link OpeningPart}.
- *
- * @category type-level
- */
-export declare namespace OpeningPart {
-  /**
-   * Encoded form of {@link OpeningPart}.
-   *
-   * @category type-level
-   */
-  export type Encoded = "Order" | "QuickFilter" | "AlwaysShown"
-}
-
 const column = PropertyApiName.pipe(S.annotateKey({ description: "The column the problem is on." }))
 const cell = CellName.pipe(S.annotateKey({ description: "The cell the column names." }))
 const dataType = PropertyTypeKind.pipe(S.annotateKey({ description: "The column's data type." }))
@@ -631,6 +608,15 @@ export const DefinitionProblem = S.TaggedUnion({
     column,
     cell,
     field: PropertyApiName.pipe(S.annotateKey({ description: "The field the cell reads that the row does not have." }))
+  },
+  CellReadIncompatible: {
+    column,
+    cell,
+    field: PropertyApiName.pipe(S.annotateKey({ description: "The field that cannot satisfy the cell's read." })),
+    expected: PropertyType.pipe(S.annotateKey({ description: "The type the cell reads." })),
+    actual: PropertyType.pipe(S.annotateKey({ description: "The type the row has." })),
+    expectedPresence: Presence.pipe(S.annotateKey({ description: "Whether the cell requires the field." })),
+    actualPresence: Presence.pipe(S.annotateKey({ description: "Whether the row requires the field." }))
   },
   FilterKindNotFor: {
     column,
@@ -868,6 +854,22 @@ export declare namespace DefinitionProblem {
       readonly field: PropertyApiName.Encoded
     }
   }
+  /** A field of the row cannot satisfy a cell's declared read. */
+  export type CellReadIncompatible = Extract<DefinitionProblem, { readonly _tag: "CellReadIncompatible" }>
+  /** Encoded forms of {@link CellReadIncompatible}. */
+  export namespace CellReadIncompatible {
+    /** Encoded form of {@link CellReadIncompatible}. */
+    export interface Encoded {
+      readonly _tag: "CellReadIncompatible"
+      readonly column: PropertyApiName.Encoded
+      readonly cell: CellName.Encoded
+      readonly field: PropertyApiName.Encoded
+      readonly expected: PropertyType.Encoded
+      readonly actual: PropertyType.Encoded
+      readonly expectedPresence: Presence.Encoded
+      readonly actualPresence: Presence.Encoded
+    }
+  }
   /**
    * A column asks for a filter kind its type does not admit.
    *
@@ -998,6 +1000,7 @@ export declare namespace DefinitionProblem {
     | CellNotRegistered.Encoded
     | CellForAnotherType.Encoded
     | CellReadsMissing.Encoded
+    | CellReadIncompatible.Encoded
     | FilterKindNotFor.Encoded
     | RangeFilterNotFor.Encoded
     | ListedNotFor.Encoded

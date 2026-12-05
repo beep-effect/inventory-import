@@ -6,13 +6,18 @@
  */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import type { FormatViolation } from "../core/ValueFormat/index.ts"
 import { checkFormat, ValueFormat } from "../core/ValueFormat/index.ts"
+import type { Checked } from "./Definition.rules.ts"
+import { checkDefinition } from "./Definition.rules.ts"
 import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
@@ -20,7 +25,8 @@ import { FormatParameters } from "./FormatChoice.ts"
 import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolve, resolveReader } from "./Resolve.ts"
-import { QueryKey, ViewKey } from "./TableAddress.ts"
+import { isAddressKey } from "./TableAddress.ts"
+import { ColumnDrawing, DefinitionProblem } from "./TableDefinition.ts"
 
 type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> = Names extends readonly [
   infer Head extends string,
@@ -175,9 +181,6 @@ const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
         })
 })
 
-// A name the address writes as a key of its own, so a column of that name could not keep its filter there.
-const isAddressKey = (name: string): boolean => S.is(QueryKey)(name) || S.is(ViewKey)(name)
-
 interface Named<Row> {
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
   readonly problems: ReadonlyArray<TableProblem>
@@ -201,12 +204,67 @@ const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArr
         )
   )
 
+type DefinitionTable<Row> = Result.Result<
+  Table<Row, ReadonlyArray<ColumnName<Row>>>,
+  A.NonEmptyReadonlyArray<DefinitionProblem>
+>
+
+const fromDefinition: {
+  (kit: Kit, checked: Checked): <Row>(metadata: Metadata<Row>) => DefinitionTable<Row>
+  <Row>(metadata: Metadata<Row>, kit: Kit, checked: Checked): DefinitionTable<Row>
+} = dual(3, <Row>(metadata: Metadata<Row>, kit: Kit, checked: Checked): DefinitionTable<Row> => {
+  const verified = checked.holdsFor(metadata, kit)
+    ? Result.succeed(checked)
+    : checkDefinition(checked.definition, metadata, kit)
+
+  return Result.flatMap(verified, ({ definition, notes }) => {
+    const columns = A.map(definition.columns, (column) =>
+      O.match(A.findFirst(metadata.ordered, (reader) => reader.name === column.property), {
+        onNone: (): Result.Result<ResolvedColumn<Row>, DefinitionProblem> =>
+          Result.fail(DefinitionProblem.cases.ColumnNotInRow.make({ column: column.property })),
+        onSome: (reader): Result.Result<ResolvedColumn<Row>, DefinitionProblem> => {
+          const drawing = ColumnDrawing.match(column.drawing, {
+            ByType: (): Result.Result<Override<Row, unknown>, DefinitionProblem> => Result.succeed({}),
+            Format: ({ rule }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
+              Result.succeed({ format: rule }),
+            Cell: ({ name }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
+              O.match(HashMap.get(kit.cells, name), {
+                onNone: () => Result.fail(DefinitionProblem.cases.CellNotRegistered.make({ column: column.property, cell: name })),
+                onSome: (named) => Result.succeed({ named })
+              })
+          })
+          return Result.map(drawing, (draw) => {
+            const { filters, metrics, groupings } = column.without
+            const override: Override<Row, unknown> = {
+              ...draw,
+              ...O.match(column.label, { onNone: () => ({}), onSome: (label) => ({ label }) }),
+              ...(A.isReadonlyArrayEmpty(filters) && A.isReadonlyArrayEmpty(metrics) && A.isReadonlyArrayEmpty(groupings)
+                ? {} : { without: column.without })
+            }
+            return catalogued(metadata, resolveReader(kit, reader, override), column.parameters)
+          })
+        }
+      })
+    )
+    return A.match(A.getFailures(columns), {
+      onNonEmpty: (all) => Result.fail(all),
+      onEmpty: () => Result.succeed(makeTable(metadata, kit, {
+        columns: A.getSuccesses(columns),
+        problems: A.map(notes, ({ column: name }) => TableProblem.NameIsAKey({ name }))
+      }))
+    })
+  })
+})
+
 /**
  * Makes tables: `of` for a known row's metadata, `fromMetadata` for an object type known only at run time.
  *
  * @category constructors
  */
 export const Table = {
+  /** Constructs a table from a definition checked against this metadata and kit. */
+  fromDefinition,
+
   /** The one path, for a known row's metadata and a run-time one alike. */
   of: <Row>(metadata: Metadata<Row>, kit: Kit): TableBuilder<Row> => ({
     columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(

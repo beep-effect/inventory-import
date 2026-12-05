@@ -1774,3 +1774,34 @@ move `dimensionsText` to a package the catalog kit can import.
 `bun run beep scratch test data-table` passed 925 tests in 68 files with one worker. `bun run beep scratch check`
 reported zero data-table diagnostics. The full scratch check exited 1 on two scratchpad config differences and
 diagnostics in documentation-site and ts-morph-probe. Browser evidence is pending step 5.
+
+### Step 3, named derivations
+
+The Items registry holds `ItemIsActive` and `ItemDiscontinuedOn`. Each registration names its source schema, the
+field it reads, and the type and presence of the value it computes. One pick supplies the properties, the reads,
+the row computation and the list of derivation names. `Metadata.withDerived` keeps that list. Plain schema, query
+and object-type metadata start with no derivations. The sample test uses both file samples and checks Active and
+Discontinued against the stored stocking, including the empty Discontinued values.
+
+### Step 4, checked definitions
+
+`opening.rangeFilters` names each range control once and in toolbar order. The Items order is Qty on hand, Unit
+cost, First received. The check accepts number and day columns for the range strip. Empty removals inherit the
+type's offers, as decided. A removed Facet cannot justify overriding a filter kind to Select.
+
+`decodeDefinition` collects decoding issues and rejects excess keys. `checkDefinition` gathers row, derivation,
+drawing, format parameter, opening, order and removal problems. A cell reading a sibling reports a missing
+field separately from an incompatible type or presence. The latter names both the column and sibling, with
+the expected and actual types and presence. The unused `OpeningPart` was removed. A column that shares an address
+key is made and gets a note.
+
+`Table.fromDefinition` returns a `Result`. It reuses the check for the original metadata and kit. Passing another
+metadata value or kit runs the check against that context and can refuse it. The test checks both mismatches.
+The checked Items definition resolves 15 columns. The sample drawing test reads all 155 messy and 25 clean rows
+through that definition, including quantities in the row's unit. Generated compatible Every type definitions
+resolve every column in order. The schema's round-trip generator builds opening names from its generated columns,
+so an opening that names nonexistent columns cannot exhaust the run's discard budget.
+
+`bun run beep scratch test data-table` passed all 935 tests in 69 files with one worker. The full
+`bun run beep scratch check` exited 1 on the two scratchpad configuration differences and diagnostics in
+documentation-site and ts-morph-probe. It reported no data-table diagnostics. Sample cells were rendered in tests.
