@@ -398,7 +398,7 @@ The root laws required the helper to support both call forms. After that change,
 
 The [run at `a6576a62`](https://github.com/beep-effect/inventory-import/actions/runs/47492673933) reported failures
 in the documentation laws and the slow tests. The evaluator then pushed [`6be106a7`](https://github.com/beep-effect/inventory-import/commit/6be106a799bdfd1182c9b7ca5f103f00eeb22e0b)
-with changes to the aisle-label documentation and row fixture. The final hosted result and evaluator report remain due.
+with changes to the aisle-label documentation and row fixture. The [final item-field score](2026-12-05-item-field-5.md) records the passing hosted check and the five refusals that still needed better guidance.
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
