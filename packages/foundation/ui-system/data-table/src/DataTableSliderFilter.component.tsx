@@ -38,7 +38,7 @@ import {
   getValidRangeFilterBounds,
   sliderSpan
 } from "./RangeFilter.rules.ts"
-import { saidOf, type Says } from "./Said.rules.ts"
+import { type Says, saidOf } from "./Said.rules.ts"
 import { BoundsDraft, BoxText } from "./values/BoundsDraft.value.ts"
 import { KeptBounds } from "./values/KeptBounds.value.ts"
 
