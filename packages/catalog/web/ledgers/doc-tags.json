@@ -20,6 +20,5 @@
   "packages/catalog/web/src/Review/CellDrafts.rules.ts#@example": 3,
   "packages/catalog/web/src/Review/ImportReview.rules.ts#@example": 1,
   "packages/catalog/web/src/Review/ReplacedItems.rules.ts#@example": 1,
-  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts#@example": 1,
   "packages/catalog/web/src/Review/TakeBack.rules.ts#@example": 1
 }
