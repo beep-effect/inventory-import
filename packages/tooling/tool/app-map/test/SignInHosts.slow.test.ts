@@ -47,8 +47,9 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
-      const { context } = yield* fixtureBrowser()
       const authSeen: Array<string> = []
+      // The servers open before the browser so that the browser, and every connection it holds, closes first: a
+      // server's close waits for its open connections.
       // Each server learns the other's address before the browser sends anything.
       const origins = { app: "", auth: "" }
       const app = yield* originFor(
@@ -85,6 +86,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       )
       origins.app = app
       origins.auth = auth
+      const { context } = yield* fixtureBrowser()
       const appHost = new URL(app).host
       const authHost = new URL(auth).host
       const target = yield* S.decodeEffect(Target)({
