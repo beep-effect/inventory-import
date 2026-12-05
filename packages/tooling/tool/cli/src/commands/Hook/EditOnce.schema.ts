@@ -11,35 +11,11 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { ImportRepair } from "../Fix/Fix.schema.ts"
 import { EditWrite } from "./Hook.schema.ts"
 
 /** A count from one. */
 const FromOne = S.Int.check(S.isGreaterThanOrEqualTo(1))
-
-/**
- * A repair of the imports law that wrote
- *
- * **Details**
- *
- * `Effect`: an Effect import made whole from its module's own path under its one name. `Paths`: a path or a React
- * import written as `docs/standards/imports.md` asks.
- *
- * @category models
- */
-export const ImportRepair = LiteralKit(["Effect", "Paths"]).pipe(
-  $I.annotate("ImportRepair", { description: "A repair of the imports law that wrote" })
-)
-
-export type ImportRepair = typeof ImportRepair.Type
-
-export declare namespace ImportRepair {
-  /**
-   * `ImportRepair` as it is written.
-   *
-   * @category models
-   */
-  export type Encoded = "Effect" | "Paths"
-}
 
 /**
  * How the fixing of the edited file ended

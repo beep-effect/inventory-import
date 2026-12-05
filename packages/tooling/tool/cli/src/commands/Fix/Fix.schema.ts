@@ -532,6 +532,57 @@ export declare namespace LedgerGuard {
 }
 
 /**
+ * A repair of the imports law that wrote
+ *
+ * **Details**
+ *
+ * `Effect`: an Effect import made whole from its module's own path under its one name. `Paths`: a path or a React
+ * import written as `docs/standards/imports.md` asks.
+ *
+ * @category models
+ */
+export const ImportRepair = LiteralKit(["Effect", "Paths"]).pipe(
+  $I.annotate("ImportRepair", { description: "A repair of the imports law that wrote" })
+)
+
+export type ImportRepair = typeof ImportRepair.Type
+
+export declare namespace ImportRepair {
+  /**
+   * `ImportRepair` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Effect" | "Paths"
+}
+
+/**
+ * What the imports law's repairs made of one text: the text, and the repairs that changed it, in the order they ran.
+ *
+ * @category models
+ */
+export class ImportsRepaired extends S.Opaque<ImportsRepaired, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The text after the repairs" })),
+    repaired: S.Array(ImportRepair.pipe(S.annotateKey({ description: "One repair that changed the text" }))).pipe(
+      S.annotateKey({ description: "The repairs that changed the text, in the order they ran" })
+    )
+  }).pipe($I.annotate("ImportsRepaired", { description: "What the imports law's repairs made of one text" }))
+) {}
+
+export declare namespace ImportsRepaired {
+  /**
+   * `ImportsRepaired` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly text: string
+    readonly repaired: ReadonlyArray<ImportRepair.Encoded>
+  }
+}
+
+/**
  * What the safe fixes made of one file
  *
  * **Details**

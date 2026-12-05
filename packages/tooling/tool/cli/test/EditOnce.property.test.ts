@@ -20,7 +20,6 @@ import {
   EditRecordText,
   EditTimes,
   FixStageEnd,
-  ImportRepair,
   LawCount,
   LawFixed,
   LawRefused
@@ -28,7 +27,6 @@ import {
 
 describe("the schemas of hook edit's outcome and record", () => {
   it("generates only valid words, counts, outcomes and record lines", () => {
-    new TestSchema.Asserts(ImportRepair).arbitrary().verifyGeneration()
     new TestSchema.Asserts(FixStageEnd).arbitrary().verifyGeneration()
     new TestSchema.Asserts(EditOutcome).arbitrary().verifyGeneration()
     new TestSchema.Asserts(EditEnding).arbitrary().verifyGeneration()
