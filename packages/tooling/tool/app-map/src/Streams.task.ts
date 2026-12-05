@@ -5,7 +5,7 @@
 
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
@@ -135,7 +135,7 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
                 }).pipe(Effect.ignore({ log: "Debug", message: "The stream listener was already closed" }))
             )
             // A Playwright session is a class instance, which Effect would hash and compare field by field.
-            MutableHashSet.add(open, Equal.byReferenceUnsafe(session))
+            MutableHashSet.add(open, Eq.byReferenceUnsafe(session))
             session.on("close", () => MutableHashSet.remove(open, session))
             observe(session, { source: ++source, filter: filter.value, emit })
             yield* Effect.tryPromise({
