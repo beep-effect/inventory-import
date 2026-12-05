@@ -1,8 +1,12 @@
-/** Exercises the capture overlay with the native bridge's proxy method binding. */
+/** Stands in for the pinned source artifact with the native bridge's proxy method binding. */
 
-import { DurableObject } from "cloudflare:workers"
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers"
 
-import { type RehearsalBindings, withRehearsalCapture } from "../../src/internal/rehearsalEntrypoints.ts"
+import type {
+  RehearsalBindings,
+  RehearsalCaptureReceipt,
+  RehearsalCaptureRequest
+} from "../../src/internal/rehearsalEntrypoints.ts"
 
 class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
   constructor(ctx: DurableObjectState, env: RehearsalBindings) {
@@ -38,8 +42,25 @@ class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
   alarm(): void {}
 }
 
-const CatalogSource = withRehearsalCapture({ base: OriginalCatalogDomain, model: "Catalog" })
+class OriginalUsageDomain extends OriginalCatalogDomain {}
 
-export type RehearsalSourceFixture = InstanceType<typeof CatalogSource>
-export { CatalogSource as "Catalog.Domain" }
-export default {}
+/** An unrelated export on the original artifact. */
+export class OriginalMaintenance extends DurableObject {
+  namedFixture(): string {
+    return "original named export"
+  }
+}
+
+/** The RPC surface after the catalog or usage class is wrapped by the real source entry. */
+export type RehearsalSourceFixture = OriginalCatalogDomain & {
+  captureRehearsal(request: RehearsalCaptureRequest): Promise<RehearsalCaptureReceipt>
+}
+
+export { OriginalCatalogDomain as "Catalog.Domain", OriginalUsageDomain as "Usage.Domain" }
+
+/** The unchanged default entrypoint from the reviewed artifact. */
+export default class OriginalWorker extends WorkerEntrypoint {
+  defaultFixture(): string {
+    return "original default export"
+  }
+}

@@ -12,7 +12,7 @@ import { createTestHarness } from "wrangler"
 
 import type { CatalogRehearsalTarget } from "../src/internal/rehearsalDestination.ts"
 import { type RehearsalScope, signRehearsalRequest } from "../src/internal/rehearsalEnvelope.ts"
-import type { RehearsalSourceFixture } from "./fixtures/RehearsalSourceWorker.ts"
+import type { OriginalMaintenance, RehearsalSourceFixture } from "./fixtures/RehearsalSourceWorker.ts"
 
 it.effect(
   "captures encrypted data through the original named export and verifies restore in a separate inert object",
@@ -47,16 +47,29 @@ it.effect(
             {
               config: {
                 name: sourceName,
-                main: fileURLToPath(new URL("./fixtures/RehearsalSourceWorker.ts", import.meta.url)),
+                main: fileURLToPath(new URL("../src/internal/rehearsalSource.ts", import.meta.url)),
                 compatibility_date: "2026-11-27",
+                alias: {
+                  "rehearsal-original-model-worker": fileURLToPath(
+                    new URL("./fixtures/RehearsalSourceWorker.ts", import.meta.url)
+                  )
+                },
                 vars: {
                   ...settings,
                   REHEARSAL_ROLE: "source",
                   REHEARSAL_WORKER_NAME: sourceName,
                   REHEARSAL_AUTHORIZATION_SECRET: sourceRun.authorizationSecret
                 },
-                durable_objects: { bindings: [{ name: "Catalog", class_name: "Catalog.Domain" }] },
-                migrations: [{ tag: "fixture", new_sqlite_classes: ["Catalog.Domain"] }]
+                durable_objects: {
+                  bindings: [
+                    { name: "Catalog", class_name: "Catalog.Domain" },
+                    { name: "Usage", class_name: "Usage.Domain" },
+                    { name: "Unrelated", class_name: "OriginalMaintenance" }
+                  ]
+                },
+                migrations: [
+                  { tag: "fixture", new_sqlite_classes: ["Catalog.Domain", "Usage.Domain", "OriginalMaintenance"] }
+                ]
               }
             },
             {
@@ -80,9 +93,22 @@ it.effect(
       (harness) => Effect.promise(() => harness.close())
     )
     yield* Effect.promise(() => harness.listen())
-    const source = harness.getWorker<{ readonly Catalog: DurableObjectNamespace<RehearsalSourceFixture> }>(sourceName)
+    const source = harness.getWorker<
+      {
+        readonly Catalog: DurableObjectNamespace<RehearsalSourceFixture>
+        readonly Usage: DurableObjectNamespace<RehearsalSourceFixture>
+        readonly Unrelated: DurableObjectNamespace<OriginalMaintenance>
+      },
+      typeof import("./fixtures/RehearsalSourceWorker.ts")
+    >(sourceName)
     const target = harness.getWorker<{ readonly Catalog: DurableObjectNamespace<CatalogRehearsalTarget> }>(targetName)
-    const catalogSource = (yield* Effect.promise(() => source.getEnv())).Catalog
+    const originalDefault = yield* Effect.promise(() => source.getExport())
+    expect(yield* Effect.promise(() => originalDefault.defaultFixture())).toBe("original default export")
+    const originalBindings = yield* Effect.promise(() => source.getEnv())
+    expect(yield* Effect.promise(() => originalBindings.Unrelated.getByName("untouched").namedFixture())).toBe(
+      "original named export"
+    )
+    const catalogSource = originalBindings.Catalog
     const catalogTarget = (yield* Effect.promise(() => target.getEnv())).Catalog
     const scope: RehearsalScope = { runId, model: "Catalog", logicalName: "CatalogFixture/key" }
     const sourceObject = catalogSource.getByName(scope.logicalName)
@@ -115,6 +141,18 @@ it.effect(
     expect(capture.counts).toEqual({ kvEntries: 1, sqlRows: 1, sqlTables: 1 })
     expect(capture.bookmark).toBe("fixture-bookmark")
     expect(capture.envelope).not.toContain("portable")
+    const usageScope = { ...scope, model: "Usage", logicalName: "UsageFixture/key" } as const
+    const usageObject = originalBindings.Usage.getByName(usageScope.logicalName)
+    const usagePermit = {
+      ...capturePermit,
+      binding: { ...capturePermit.binding, objectId: usageObject.id.toString() }
+    }
+    yield* Effect.promise(() => usageObject.seedFixture(alarmMs))
+    const usageToken = yield* Effect.promise(() => signRehearsalRequest(sourceRun, usageScope, usagePermit))
+    const usageCapture = yield* Effect.promise(() =>
+      usageObject.captureRehearsal({ scope: usageScope, token: usageToken })
+    )
+    expect(usageCapture.counts).toEqual(capture.counts)
     const { envelope, schemaSha256 } = capture
     const restorePermit = {
       operation: "restore",
