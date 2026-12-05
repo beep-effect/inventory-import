@@ -362,7 +362,7 @@ function PhoneFooter(props: {
 type RegionFrameProps = {
   readonly heading: React.ReactNode
   readonly loading: boolean
-  readonly failure: React.ReactElement | null
+  readonly failure: O.Option<React.ReactElement>
   readonly children: React.ReactNode
 }
 
@@ -377,17 +377,17 @@ function PhoneFrame(
     <>
       <div className="flex flex-none items-center gap-1 px-4 pt-2 pb-1">
         <div className="min-w-0 flex-1">{props.heading}</div>
-        {props.loading || props.failure !== null ? null : props.columns}
+        {props.loading || O.isSome(props.failure) ? null : props.columns}
         {props.actions}
       </div>
-      {props.failure ?? (
+      {O.getOrElse(props.failure, () => (
         <>
           <div className="flex-none px-4 pb-2">
             {props.loading ? <Skeleton className="h-11 w-full" /> : props.filters}
           </div>
           {props.children}
         </>
-      )}
+      ))}
     </>
   )
 }
@@ -400,7 +400,7 @@ function TableFrame(props: RegionFrameProps & { readonly summary: React.ReactNod
         {props.loading ? <Skeleton className="mt-1 h-4 w-48" /> : props.summary}
       </div>
       <div className="mx-4 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border sm:mx-6">
-        {props.failure ?? props.children}
+        {O.getOrElse(props.failure, () => props.children)}
       </div>
     </>
   )
@@ -467,8 +467,10 @@ function useReviewPanels(props: {
   const setWhyOpen = (next: boolean) => change(() => ({ whyOpen: next }))
   // "Why flagged?": every reason of every flagged row on screen, in the caller's words, in a side panel.
   const flaggedOnScreen = useAtomValue(regionTable.flagged)
+  const explain = O.fromUndefinedOr(props.explain)
+  const activity = O.fromUndefinedOr(props.activity)
   const whyButton =
-    props.explain === undefined || loading ? null : (
+    O.isNone(explain) || loading ? null : (
       <ToolButton
         label={say(c.Why.make({}))}
         tip={say(c.FlagHint.make({ count: flaggedOnScreen.length }))}
@@ -478,34 +480,31 @@ function useReviewPanels(props: {
         <CircleHelpIcon aria-hidden />
       </ToolButton>
     )
-  const whyPanel =
-    props.explain === undefined ? null : (
-      <ReviewFlagExplanation rows={flaggedOnScreen} explain={props.explain} open={whyOpen} onOpenChange={setWhyOpen} />
-    )
+  const whyPanel = O.isNone(explain) ? null : (
+    <ReviewFlagExplanation rows={flaggedOnScreen} explain={explain.value} open={whyOpen} onOpenChange={setWhyOpen} />
+  )
 
-  const activityButton =
-    props.activity === undefined ? null : (
-      <ToolButton
-        ref={activityReturn}
-        label={say(c.Activity.make({}))}
-        tip={say(c.ActivityHint.make({}))}
-        narrow={narrow}
-        onClick={() => setActivityOpen(true)}
-      >
-        <HistoryIcon aria-hidden />
-      </ToolButton>
-    )
+  const activityButton = O.isNone(activity) ? null : (
+    <ToolButton
+      ref={activityReturn}
+      label={say(c.Activity.make({}))}
+      tip={say(c.ActivityHint.make({}))}
+      narrow={narrow}
+      onClick={() => setActivityOpen(true)}
+    >
+      <HistoryIcon aria-hidden />
+    </ToolButton>
+  )
 
-  const activityPanel =
-    props.activity === undefined ? null : (
-      <ActivityPanel
-        activity={props.activity}
-        returnFocus={activityReturn}
-        open={activityOpen}
-        onOpenChange={setActivityOpen}
-        narrow={narrow}
-      />
-    )
+  const activityPanel = O.isNone(activity) ? null : (
+    <ActivityPanel
+      activity={activity.value}
+      returnFocus={activityReturn}
+      open={activityOpen}
+      onOpenChange={setActivityOpen}
+      narrow={narrow}
+    />
+  )
 
   return {
     buttons: (
@@ -570,8 +569,8 @@ const importWaits = ({
   return !readOnly && (FilterId.is.Needs(filter) ? leadInView : needs > 0)
 }
 
-/** The import button and confirmation share the caller's preflight, the current result and the focus return. */
-function useImportConfirmation({
+/** The import button and confirmation share the caller's preflight and the current result. */
+function importConfirmation({
   mode,
   main,
   needsConfirmation,
@@ -588,7 +587,6 @@ function useImportConfirmation({
   readonly setConfirmOpen: (open: boolean) => void
   readonly onShowMatching: ReviewRegionProps["onShowMatching"]
 }) {
-  const importButton = React.useRef<HTMLButtonElement>(null)
   // Only a region on its own page imports: inside another page the page's own button does.
   const onImport = (done: ImportResult): void =>
     RegionMode.$match(mode, {
@@ -615,11 +613,6 @@ function useImportConfirmation({
         })
       }
     })
-  // The confirm step is opened by the import button without being its trigger, so it hands focus back itself.
-  const backToImport = (event: Event) => {
-    event.preventDefault()
-    importButton.current?.focus()
-  }
   // From the confirm step, straight to the rows an outcome is made of.
   const lookAt = (next: FilterId) => {
     setConfirmOpen(false)
@@ -630,7 +623,7 @@ function useImportConfirmation({
     if (!importBlocked()) onImport(readResult())
   }
 
-  return { importButton, pressMain, backToImport, lookAt, confirm }
+  return { pressMain, lookAt, confirm }
 }
 
 /** The summary and import buttons change the review. A read-only grid also omits its column-matching callback. */
@@ -732,7 +725,13 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   const { step } = regionTable
 
-  const { importButton, pressMain, backToImport, lookAt, confirm } = useImportConfirmation({
+  const importButton = React.useRef<HTMLButtonElement>(null)
+  // The confirm step is opened by the import button without being its trigger, so it hands focus back itself.
+  const backToImport = (event: Event) => {
+    event.preventDefault()
+    importButton.current?.focus()
+  }
+  const { pressMain, lookAt, confirm } = importConfirmation({
     mode: props.mode,
     main,
     needsConfirmation: counts.needs + counts.cannot + counts.out > 0,
@@ -848,10 +847,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
   const heading = <ReviewHeading title={props.title} titleId={titleId} embedded={embedded} />
-  const failureNode = O.match(failure, {
-    onNone: () => null,
-    onSome: (reason) => <ReviewHeadingFailure {...reason} narrow={narrow} />
-  })
+  const failureNode = O.map(failure, (reason) => <ReviewHeadingFailure {...reason} narrow={narrow} />)
 
   const tableNode = (
     <ReviewGrid
