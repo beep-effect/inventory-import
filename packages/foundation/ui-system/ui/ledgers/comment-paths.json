@@ -44,7 +44,5 @@
   "packages/foundation/ui-system/ui/src/components/tour.tsx": 1,
   "packages/foundation/ui-system/ui/src/hooks/use-data-table.ts": 4,
   "packages/foundation/ui-system/ui/src/hooks/use-debounced-callback.ts": 1,
-  "packages/foundation/ui-system/ui/src/hooks/use-mobile.ts": 1,
-  "packages/foundation/ui-system/ui/test/TableAddress.test.ts": 3,
-  "packages/foundation/ui-system/ui/test/TableSearch.test.ts": 1
+  "packages/foundation/ui-system/ui/src/hooks/use-mobile.ts": 1
 }
