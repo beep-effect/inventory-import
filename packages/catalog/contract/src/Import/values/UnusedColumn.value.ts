@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 import { StagedColumn } from "../../values/StagedColumn.value.ts"
 
-/** A file column no field reads, and how many rows hold a value in it: said on screen, never stored. */
+/**
+ * A file column no field reads, and how many rows hold a value in it
+ *
+ * **Details**
+ *
+ * A file column no field reads, and how many rows hold a value in it: said on screen, never stored.
+ *
+ * @category models
+ */
 export class UnusedColumn extends S.Opaque<UnusedColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     ...StagedColumn.fields,
@@ -21,8 +29,12 @@ export class UnusedColumn extends S.Opaque<UnusedColumn, { readonly brand: uniqu
     })
   )
 ) {}
-/** `UnusedColumn` on the wire. */
 export declare namespace UnusedColumn {
+  /**
+   * `UnusedColumn` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly index: number
     readonly letter: string

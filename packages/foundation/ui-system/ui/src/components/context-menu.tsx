@@ -191,19 +191,94 @@ function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span
 }
 
 export {
+  /**
+   * Open actions for the item under the pointer with a context click.
+   *
+   * @category constructors
+   */
   ContextMenu,
+  /**
+   * Open the context menu from its trigger.
+   *
+   * @category constructors
+   */
   ContextMenuTrigger,
+  /**
+   * Choose among the commands displayed in the open context menu.
+   *
+   * @category constructors
+   */
   ContextMenuContent,
+  /**
+   * Invoke a command from the context menu.
+   *
+   * @category constructors
+   */
   ContextMenuItem,
+  /**
+   * Turn an option on or off in the context menu and see its check mark.
+   *
+   * @category constructors
+   */
   ContextMenuCheckboxItem,
+  /**
+   * Choose one of the mutually exclusive options in a context menu group.
+   *
+   * @category constructors
+   */
   ContextMenuRadioItem,
+  /**
+   * Read the heading for a group of commands in the context menu.
+   *
+   * @category constructors
+   */
   ContextMenuLabel,
+  /**
+   * Distinguish adjacent sets of commands in the context menu.
+   *
+   * @category constructors
+   */
   ContextMenuSeparator,
+  /**
+   * Read the keyboard shortcut displayed beside a context menu command.
+   *
+   * @category constructors
+   */
   ContextMenuShortcut,
+  /**
+   * Organize related commands into a group within the context menu.
+   *
+   * @category constructors
+   */
   ContextMenuGroup,
+  /**
+   * Mount the floating context menu outside its trigger’s layout container.
+   *
+   * @category constructors
+   */
   ContextMenuPortal,
+  /**
+   * Group the trigger and nested list for a submenu of the context menu.
+   *
+   * @category constructors
+   */
   ContextMenuSub,
+  /**
+   * Choose among the commands in an open submenu of the context menu.
+   *
+   * @category constructors
+   */
   ContextMenuSubContent,
+  /**
+   * Open a nested list of commands from within the context menu.
+   *
+   * @category constructors
+   */
   ContextMenuSubTrigger,
+  /**
+   * Keep related choices in the context menu under a single selected value.
+   *
+   * @category constructors
+   */
   ContextMenuRadioGroup
 }

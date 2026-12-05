@@ -18,7 +18,11 @@ const eraseName = "AGENT_RECORD_ERASE"
 const adminName = "AGENT_RECORD_ADMIN"
 const loopName = "AGENT_LOOP"
 
-/** The ingest Worker and its private bucket. */
+/**
+ * The ingest Worker and its private bucket.
+ *
+ * @category programs
+ */
 export default Alchemy.Stack(
   "agent-record",
   {

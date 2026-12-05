@@ -24,7 +24,15 @@ import { UntickedRows } from "./UntickedRows.value.ts"
 
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1_000_000))
 
-/** Everything a screen keeps for one person: the step, the file, the decisions, and a count to offer "Continue" by. */
+/**
+ * What one person has done so far on one screen
+ *
+ * **Details**
+ *
+ * Everything a screen keeps for one person: the step, the file, the decisions, and a count to offer "Continue" by.
+ *
+ * @category models
+ */
 export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.Literal(1).pipe(
@@ -66,8 +74,12 @@ export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: uni
   /** Progress at its first save: the upload step, nothing chosen or decided yet. */
   static readonly first = (savedAt: DateTime.Utc): SavedProgress => SavedProgress.make({ savedAt })
 }
-/** `SavedProgress` as it is stored. */
 export declare namespace SavedProgress {
+  /**
+   * `SavedProgress` as it is stored.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: 1
     readonly step: ProgressStep.Encoded

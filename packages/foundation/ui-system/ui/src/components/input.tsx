@@ -16,4 +16,11 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   )
 }
 
-export { Input }
+export {
+  /**
+   * Enter a value into a single-line form control.
+   *
+   * @category constructors
+   */
+  Input
+}

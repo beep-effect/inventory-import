@@ -39,9 +39,18 @@ const kindLabel =
       { onNone: () => id, onSome: (kind) => reviewKindLabel(words)(kind.id) }
     )
 
+/**
+ * The review rows and decisions used to explain why an item was flagged.
+ *
+ * @category models
+ */
 export type WhyFlaggedProps = { readonly rows: ReadonlyArray<ReviewRow>; readonly current: Review }
 
-/** Every reason of each flagged row on screen, the rows named, counted by kind first. */
+/**
+ * Every reason of each flagged row on screen, the rows named, counted by kind first.
+ *
+ * @category constructors
+ */
 export function WhyFlagged(props: WhyFlaggedProps) {
   const words = useAtomValue(readerWording)
   const formatters = useAtomValue(readerFormatters)

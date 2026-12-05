@@ -172,7 +172,11 @@ const AssistantHandlers = HttpApiBuilder.group(
   })
 )
 
-/** Every endpoint of the API contract, implemented. `App.layer.ts` provides the services they need. */
+/**
+ * Every endpoint of the API contract, implemented. `App.layer.ts` provides the services they need.
+ *
+ * @category layers
+ */
 export const Handlers = Layer.mergeAll(
   SystemHandlers,
   IdentityHandlers,

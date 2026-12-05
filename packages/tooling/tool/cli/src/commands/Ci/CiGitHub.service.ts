@@ -3,6 +3,8 @@
  * the writing of one, the open issues with a label and the opening of one. Every call a `ci` step makes to GitHub goes
  * through this one service, so a test stands in for it and no test writes to GitHub.
  *
+ * **Details**
+ *
  * A body goes to `gh api --input -` as a JSON document on standard input, never as `-F`, which reads `true` or a
  * number as something else. The repository is always named (`repos/<owner>/<name>`), as the steps named
  * `$GITHUB_REPOSITORY`, never left to `gh` to guess from a remote.
@@ -28,7 +30,15 @@ import { PullRequestLabels } from "./Hold.schema.ts"
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
 const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to GitHub" }))
 
-/** An issue or a pull request of a repository. */
+/**
+ * An issue or pull request of a repository
+ *
+ * **Details**
+ *
+ * An issue or a pull request of a repository.
+ *
+ * @category models
+ */
 export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -36,15 +46,23 @@ export class IssueRef extends S.Opaque<IssueRef, { readonly brand: unique symbol
   }).pipe($I.annotate("IssueRef", { description: "An issue or pull request of a repository" }))
 ) {}
 
-/** `IssueRef` on the wire. */
 export declare namespace IssueRef {
+  /**
+   * `IssueRef` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly number: number
   }
 }
 
-/** A comment's new body. */
+/**
+ * A comment's new body
+ *
+ * @category models
+ */
 export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -53,8 +71,12 @@ export class CommentEdit extends S.Opaque<CommentEdit, { readonly brand: unique 
   }).pipe($I.annotate("CommentEdit", { description: "A comment's new body" }))
 ) {}
 
-/** `CommentEdit` on the wire. */
 export declare namespace CommentEdit {
+  /**
+   * `CommentEdit` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly id: number
@@ -62,7 +84,15 @@ export declare namespace CommentEdit {
   }
 }
 
-/** A comment to add to an issue or a pull request. */
+/**
+ * A comment to add
+ *
+ * **Details**
+ *
+ * A comment to add to an issue or a pull request.
+ *
+ * @category models
+ */
 export class NewComment extends S.Opaque<NewComment, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -71,8 +101,12 @@ export class NewComment extends S.Opaque<NewComment, { readonly brand: unique sy
   }).pipe($I.annotate("NewComment", { description: "A comment to add" }))
 ) {}
 
-/** `NewComment` on the wire. */
 export declare namespace NewComment {
+  /**
+   * `NewComment` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly number: number
@@ -80,7 +114,15 @@ export declare namespace NewComment {
   }
 }
 
-/** The open issues of a repository with one label. */
+/**
+ * Open issues with a label
+ *
+ * **Details**
+ *
+ * The open issues of a repository with one label.
+ *
+ * @category models
+ */
 export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -88,15 +130,23 @@ export class LabelQuery extends S.Opaque<LabelQuery, { readonly brand: unique sy
   }).pipe($I.annotate("LabelQuery", { description: "Open issues with a label" }))
 ) {}
 
-/** `LabelQuery` on the wire. */
 export declare namespace LabelQuery {
+  /**
+   * `LabelQuery` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly label: string
   }
 }
 
-/** An issue to open. */
+/**
+ * An issue to open
+ *
+ * @category models
+ */
 export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
@@ -106,8 +156,12 @@ export class NewIssue extends S.Opaque<NewIssue, { readonly brand: unique symbol
   }).pipe($I.annotate("NewIssue", { description: "An issue to open" }))
 ) {}
 
-/** `NewIssue` on the wire. */
 export declare namespace NewIssue {
+  /**
+   * `NewIssue` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repository: string
     readonly title: string

@@ -27,6 +27,11 @@ export class Reader extends S.Opaque<Reader, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Reader", { description: "Who reads: a language and a time zone" }))
 ) {}
 export declare namespace Reader {
+  /**
+   * The reader's language tag and time-zone name.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tag: LocaleTag.Encoded
     readonly zone: string

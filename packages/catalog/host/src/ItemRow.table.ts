@@ -14,7 +14,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * An item projection's current record and version, keyed by organization and item instance.
  *
- * @category tables
+ * @category models
  */
 export const itemRow = sqliteTable(
   "itemRow",

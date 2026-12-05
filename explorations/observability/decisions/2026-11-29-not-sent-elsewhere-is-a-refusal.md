@@ -3,6 +3,8 @@ type: Decision
 title: "NotSentElsewhere is a typed refusal, not a defect"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/kernel/src/Invariant.errors.ts#Invariant
 reversal: "Send it with Effect.die again and have sayCause look among defects."
 ---
 

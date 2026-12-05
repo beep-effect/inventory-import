@@ -3,6 +3,8 @@ type: Decision
 title: "`bun run dev` starts Alchemy's stack, and keeps its data across restarts"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/infra/src/InventoryLocal.stack.ts
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-11-30-plain-vite-runs-the-model-worker-beside-the-site"
 ---

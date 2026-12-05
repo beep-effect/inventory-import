@@ -32,44 +32,136 @@ const yesNo = (value: boolean) => (value ? "Yes" : "No")
 // drew (an open row editor stays open when a save changes a category, a unit or a count).
 type ItemCellRow = { readonly row: { readonly original: StoredItem } }
 
-/** A heading that sorts, and hides its column from the View menu. */
+/**
+ * A heading that sorts, and hides its column from the View menu.
+ *
+ * @category models
+ */
 export type ItemCellHeaderProps<TValue> = { readonly column: Column<DataTableFeatures, StoredItem, TValue> }
+/**
+ * Render a sortable inventory column heading.
+ *
+ * @category constructors
+ */
 export function ItemCellHeader<TValue>(props: ItemCellHeaderProps<TValue>) {
   return <DataTableColumnHeader column={props.column} />
 }
-/** The same, at the end of a column of numbers, so the label lines up with its values. */
+/**
+ * The same, at the end of a column of numbers, so the label lines up with its values.
+ *
+ * @category models
+ */
 export type ItemCellHeaderEndProps<TValue> = { readonly column: Column<DataTableFeatures, StoredItem, TValue> }
+/**
+ * Align a sortable inventory column heading with numeric values.
+ *
+ * @category constructors
+ */
 export function ItemCellHeaderEnd<TValue>(props: ItemCellHeaderEndProps<TValue>) {
   return <DataTableColumnHeader column={props.column} className="justify-end" />
 }
+/**
+ * Give the edit column a screen-reader label.
+ *
+ * @category constructors
+ */
 export const ItemCellEditHeader = () => <span className="sr-only">Edit</span>
 
-/** The pencil at the end of an item's row. */
+/**
+ * The pencil at the end of an item's row.
+ *
+ * @category models
+ */
 export type ItemCellEditProps = ItemCellRow
+/**
+ * Open the row’s item editor from its pencil button.
+ *
+ * @category constructors
+ */
 export const ItemCellEdit = (props: ItemCellEditProps) => <ItemEditor item={props.row.original} trigger="Icon" />
 // A long name ends in an ellipsis, with the whole name on hover, instead of being cut by the next column.
+/**
+ * The inventory row supplying the name cell.
+ *
+ * @category models
+ */
 export type ItemCellNameProps = ItemCellRow
+/**
+ * Truncate a long item name and reveal the full name on hover.
+ *
+ * @category constructors
+ */
 export const ItemCellName = ({ row }: ItemCellNameProps) => (
   <span className="block truncate font-semibold" title={row.original.name}>
     {row.original.name}
   </span>
 )
+/**
+ * The inventory row supplying the category cell.
+ *
+ * @category models
+ */
 export type ItemCellCategoryProps = ItemCellRow
+/**
+ * Show the display name of the item’s category.
+ *
+ * @category constructors
+ */
 export const ItemCellCategory = ({ row }: ItemCellCategoryProps) => categoryWords[row.original.category]
+/**
+ * The inventory row supplying the SKU cell.
+ *
+ * @category models
+ */
 export type ItemCellSkuProps = ItemCellRow
+/**
+ * Render the stock-keeping unit as a code.
+ *
+ * @category constructors
+ */
 export const ItemCellSku = ({ row }: ItemCellSkuProps) => <Code>{row.original.sku}</Code>
+/**
+ * The inventory row supplying the unit cost cell.
+ *
+ * @category models
+ */
 export type ItemCellUnitCostProps = ItemCellRow
+/**
+ * Right-align the item’s formatted unit cost.
+ *
+ * @category constructors
+ */
 export const ItemCellUnitCost = ({ row }: ItemCellUnitCostProps) => (
   <div className="text-end tabular-nums">{costOf(row.original.unitCost)}</div>
 )
 // The quantity carries its unit of measure: "3,911 BX".
+/**
+ * The inventory row supplying the on-hand quantity cell.
+ *
+ * @category models
+ */
 export type ItemCellQuantityProps = ItemCellRow
+/**
+ * Display quantity on hand together with its unit of measure.
+ *
+ * @category constructors
+ */
 export const ItemCellQuantity = ({ row }: ItemCellQuantityProps) => (
   <div className="text-end tabular-nums">
     {wholeNumber.format(row.original.quantityOnHand)} {row.original.uom}
   </div>
 )
+/**
+ * The inventory row supplying the reorder point cell.
+ *
+ * @category models
+ */
 export type ItemCellReorderPointProps = ItemCellRow
+/**
+ * Display the reorder quantity with its unit, or mark it as unset.
+ *
+ * @category constructors
+ */
 export const ItemCellReorderPoint = ({ row }: ItemCellReorderPointProps) => (
   <div className="text-end tabular-nums">
     {O.match(row.original.reorderPoint, {
@@ -78,11 +170,41 @@ export const ItemCellReorderPoint = ({ row }: ItemCellReorderPointProps) => (
     })}
   </div>
 )
+/**
+ * The inventory row supplying the stocking status cell.
+ *
+ * @category models
+ */
 export type ItemCellActiveProps = ItemCellRow
+/**
+ * Show whether the item is actively stocked.
+ *
+ * @category constructors
+ */
 export const ItemCellActive = ({ row }: ItemCellActiveProps) => yesNo(isActive(row.original.stocking))
+/**
+ * The inventory row supplying the lot tracking status cell.
+ *
+ * @category models
+ */
 export type ItemCellLotTrackedProps = ItemCellRow
+/**
+ * Show whether lots are tracked for this item.
+ *
+ * @category constructors
+ */
 export const ItemCellLotTracked = ({ row }: ItemCellLotTrackedProps) => yesNo(row.original.lotTracked)
+/**
+ * The inventory row supplying the tags cell.
+ *
+ * @category models
+ */
 export type ItemCellTagsProps = ItemCellRow
+/**
+ * Show the item’s tags and make the full list available on hover.
+ *
+ * @category constructors
+ */
 export const ItemCellTags = ({ row }: ItemCellTagsProps) =>
   A.isReadonlyArrayEmpty(row.original.tags) ? (
     <NotSet />
@@ -91,26 +213,66 @@ export const ItemCellTags = ({ row }: ItemCellTagsProps) =>
       {A.join(row.original.tags, ", ")}
     </span>
   )
+/**
+ * The inventory row supplying the first receipt date cell.
+ *
+ * @category models
+ */
 export type ItemCellFirstReceivedProps = ItemCellRow
+/**
+ * Show the first receipt date or mark it as unset.
+ *
+ * @category constructors
+ */
 export const ItemCellFirstReceived = ({ row }: ItemCellFirstReceivedProps) =>
   O.match(row.original.firstReceivedOn, {
     onNone: () => <NotSet />,
     onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
   })
+/**
+ * The inventory row supplying the discontinuation date cell.
+ *
+ * @category models
+ */
 export type ItemCellDiscontinuedProps = ItemCellRow
+/**
+ * Show the discontinuation date when the item has one.
+ *
+ * @category constructors
+ */
 export const ItemCellDiscontinued = ({ row }: ItemCellDiscontinuedProps) =>
   O.match(discontinuedOn(row.original.stocking), {
     onNone: () => <NotSet />,
     onSome: (day) => <span className="tabular-nums">{DateTime.formatIsoDateUtc(day)}</span>
   })
+/**
+ * The inventory row supplying the dimensions cell.
+ *
+ * @category models
+ */
 export type ItemCellDimensionsProps = ItemCellRow
+/**
+ * Display the recorded dimensions or mark them as unset.
+ *
+ * @category constructors
+ */
 export const ItemCellDimensions = ({ row }: ItemCellDimensionsProps) =>
   O.match(row.original.dimensions, {
     onNone: () => <NotSet />,
     onSome: (size) => <span className="tabular-nums">{dimensionsText(size)}</span>
   })
 // How many, and the preferred one by name; every vendor with its cost and lead time is in the editor.
+/**
+ * The inventory row supplying the vendors cell.
+ *
+ * @category models
+ */
 export type ItemCellVendorsProps = ItemCellRow
+/**
+ * Summarize the item’s vendors and reveal their names on hover.
+ *
+ * @category constructors
+ */
 export const ItemCellVendors = ({ row }: ItemCellVendorsProps) => {
   const vendors = A.map(row.original.vendors, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred }))
   if (A.isReadonlyArrayEmpty(vendors)) return <NotSet />
@@ -126,7 +288,17 @@ export const ItemCellVendors = ({ row }: ItemCellVendorsProps) => {
     </span>
   )
 }
+/**
+ * The inventory row supplying the creation date and author cell.
+ *
+ * @category models
+ */
 export type ItemCellAddedProps = ItemCellRow
+/**
+ * Show who added the item and when, with the exact timestamp on hover.
+ *
+ * @category constructors
+ */
 export const ItemCellAdded = ({ row }: ItemCellAddedProps) => {
   const registry = useAtomValue(registryOf)
   return (

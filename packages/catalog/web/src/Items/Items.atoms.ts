@@ -33,6 +33,8 @@ import { itemsTable, searchedTable } from "./ItemsTable.data.ts"
  * The question the address asks the server: the page, its size, the order, the filters and the search, read the way
  * the table writes them. Away from the Items page it keeps the last one, so a read kept while the person is elsewhere
  * is not asked again at every step of another page.
+ *
+ * @category constants
  */
 export const itemsQuestion = Atom.readable((get) => {
   const { path, params } = get(location)
@@ -77,6 +79,8 @@ const correctAddress: {
  * The page of items the address asks for. One read whose question comes from the address: when the question changes
  * the rows on screen stay, marked waiting, while the next page or the next filter is fetched, so nothing blinks or
  * jumps. Shown through an item's edit (`ItemEditor`).
+ *
+ * @category constants
  */
 export const itemsPage = shown(
   catalogApi.query(

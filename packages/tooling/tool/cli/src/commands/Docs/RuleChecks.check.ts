@@ -4,6 +4,8 @@
  * judges it, and a `Check:` names a script of the root's `package.json` (after `bun run beep`, a command of its help).
  * A standard without numbered rules is not read.
  *
+ * **Details**
+ *
  * decision: every-numbered-rule-ends-with-its-check-or-who-judges-it
  *
  * @packageDocumentation
@@ -22,16 +24,25 @@ import { Repo, readRepoTexts } from "../../Repo.service.ts"
 import { knownCommandsOf, ruleChecksOf } from "./RuleChecks.rules.ts"
 import type { RuleChecksFinding } from "./RuleChecks.schema.ts"
 
-/** The folder of the standards, from the repository's root. */
+/**
+ * The folder of the standards, from the repository's root.
+ *
+ * @category constants
+ */
 export const standardsFolder = "docs/standards"
 
 /**
  * Every numbered rule of the standards against its closing line, and each command a `Check:` names against the
  * root's scripts and `beep`'s help.
  *
- * @param options.tree - `beep`'s help, read from its root command.
- * @returns The findings.
- * @category rules
+ * **Details**
+ *
+ * `options.tree` — `beep`'s help, read from its root command.
+ *
+ * Returns the findings.
+ *
+ *
+ * @category programs
  */
 export const ruleChecks = Effect.fn("RuleChecks.check")(function* (options: {
   readonly tree: HelpTree

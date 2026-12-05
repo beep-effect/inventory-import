@@ -157,7 +157,8 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
-          }
+          },
+          { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
         ]),
     {
       name: "CI catalog web",
@@ -808,6 +809,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI root laws", "3x1", "2x1"],
         ["CI packages (CLI and catalog domain)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
+        ["CI static reference", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
         ["CI slow tests (1/2)", "2x2", "2x2"],
         ["CI slow tests (2/2)", "2x2", "2x2"],

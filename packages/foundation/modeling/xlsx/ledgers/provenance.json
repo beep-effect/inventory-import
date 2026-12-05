@@ -1,6 +1,0 @@
-{
-  "packages/foundation/modeling/xlsx/src/Xlsx.ts": 1,
-  "packages/foundation/modeling/xlsx/src/XlsxDiagnostic.schema.ts": 1,
-  "packages/foundation/modeling/xlsx/src/internal/ooxml.ts": 1,
-  "packages/foundation/modeling/xlsx/test/unreadable.test.ts": 1
-}

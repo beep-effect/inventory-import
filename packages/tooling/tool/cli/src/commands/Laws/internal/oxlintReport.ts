@@ -3,6 +3,8 @@
  * `deprecated-apis`): what it found and how many files it read, with each finding's file as a path from the
  * repository's root.
  *
+ * **Details**
+ *
  * oxlint does not always write that path the same way. Run from the root with paths from the root, it writes each
  * finding's `filename` as it was handed; with `TERMINAL_EMULATOR` set (a JetBrains terminal sets
  * `JetBrains-JediTerm`) it writes a `file://` address of the whole path, so that the terminal can make a link of it
@@ -34,8 +36,16 @@ const pathOf = (name: string): string =>
  * A file oxlint names, as a path from `root`: a `file://` address or an absolute path under the root loses the root,
  * and a path that is already from the root, or lies outside it, is kept.
  *
- * @example fromRoot("/repo")("file:///repo/packages/a%20b/x.ts") // "packages/a b/x.ts"
- * @example fromRoot("/repo")("packages/x.ts") // "packages/x.ts"
+ * **Example** (Decoding a file URL relative to the repository)
+ *
+ * ```ts
+ * import { fromRoot } from "./oxlintReport.ts"
+ *
+ * fromRoot("/repo")("file:///repo/packages/a%20b/x.ts") // => "packages/a b/x.ts"
+ * fromRoot("/repo")("packages/x.ts") // => "packages/x.ts"
+ * ```
+ *
+ * @category getters
  */
 export const fromRoot = (root: string): ((name: string) => string) =>
   flow(pathOf, (path) => (Str.startsWith(`${root}/`)(path) ? Str.slice(Str.length(root) + 1)(path) : path))
@@ -43,7 +53,7 @@ export const fromRoot = (root: string): ((name: string) => string) =>
 /**
  * oxlint's report in its JSON format, as text, for a repository at `root` (absolute).
  *
- * @category schemas
+ * @category converting
  */
 export const oxlintReport = (root: string) =>
   S.fromJsonString(

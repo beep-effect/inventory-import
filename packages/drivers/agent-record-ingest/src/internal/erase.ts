@@ -54,7 +54,11 @@ const hashOf = (object: R2ObjectBody) =>
     Effect.map((digest) => Hex.encode(new Uint8Array(digest)))
   )
 
-/** Only an enrolled erase operator can start, replay or finish this journal. */
+/**
+ * Only an enrolled erase operator can start, replay or finish this journal.
+ *
+ * @category constructors
+ */
 export const eraseHandlers = (env: IngestBindings) => {
   const bucket = env.EVIDENCE
   const read = (key: string) =>

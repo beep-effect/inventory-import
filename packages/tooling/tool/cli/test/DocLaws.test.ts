@@ -10,8 +10,9 @@ import * as Str from "effect/String"
 
 import { Project } from "ts-morph"
 
+import type { DocLink, DocModel } from "@beep/doc-model/DocModel.schema"
+
 import { linkResolver } from "../src/commands/Docs/DocLinks.rules.ts"
-import type { DocLink, DocModel } from "../src/commands/Docs/DocModel.schema.ts"
 import { readSource } from "../src/commands/Docs/DocSource.rules.ts"
 import { docBlocks } from "../src/commands/Laws/DocBlocks.check.ts"
 import { docLayout } from "../src/commands/Laws/DocLayout.check.ts"
@@ -150,6 +151,19 @@ describe("documentation laws", () => {
       }`
     expect(docOverloads(modelOf(member("(1, 2)")))).toEqual([])
     expect(docOverloads(modelOf(member("(1)(2)")))).toHaveLength(2)
+  })
+  it("reads the shared lead immediately above the first method signature's example", () => {
+    const method = (shared: string) => `import { dual } from "effect/Function"
+      export interface Rows {
+        ${shared}
+        ${block("Data-first. Count both rows.", "", "**Example** (Both rows)", "", "\x60\x60\x60ts", "declare const rows: Rows; rows.count(1, 2)", "\x60\x60\x60")}
+        count(a: number, b: number): number
+        ${block("Data-last. Count one more row.", "", "**Example** (One more)", "", "\x60\x60\x60ts", "declare const rows: Rows; rows.count(1)(2)", "\x60\x60\x60")}
+        count(b: number): (a: number) => number
+      }
+      export const rows: Rows = { count: dual(2, (a: number, b: number) => a + b) }`
+    expect(docOverloads(modelOf(method(block("Count rows."))))).toEqual([])
+    expect(docOverloads(modelOf(method("// An ordinary comment.")))).toHaveLength(1)
   })
   it("checks confirmed duals, including callable returns and narrowed bindings", () => {
     const ordinary = `/** A store. */

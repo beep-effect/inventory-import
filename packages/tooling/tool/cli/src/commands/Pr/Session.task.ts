@@ -1,6 +1,8 @@
 /**
  * Which session is running the command, as the footer names it: the owning session, never a sub-agent.
  *
+ * **Details**
+ *
  * A sub-agent's shell inherits its parent's `T3CODE_THREAD_ID`, `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID` (read on
  * this workstation), so those name the owning session; a T3 thread with a parent is walked up to its root, whose id
  * and title are used, and a Codex thread is walked up its spawn chain. A sub-agent's own thread title is its task
@@ -31,7 +33,11 @@ import { Harness, NamedSlug, SessionFacts, SessionKey, Title } from "./Provenanc
 import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
 import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
 
-/** How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls. */
+/**
+ * How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls.
+ *
+ * @category constants
+ */
 export const LOOKUP_BUDGET = Duration.seconds(3)
 
 /** The furthest a T3 thread is walked up to find its root. */
@@ -50,6 +56,11 @@ class Detected extends S.Opaque<Detected, { readonly brand: unique symbol }>()(
   )
 ) {}
 
+/**
+ * The detected session facts, title setting and lookup diagnostics
+ *
+ * @category models
+ */
 export type { Detected }
 
 /** One source's part: what it found and what it says. */
@@ -314,6 +325,11 @@ const entrypointOf = (found: {
 }): O.Option<NamedSlug> =>
   O.isSome(found.threadId) && (O.isNone(found.said) || Harness.is.Codex(found.harness)) ? O.some("t3-code") : found.said
 
+/**
+ * Resolve the active agent session from the available workstation session sources.
+ *
+ * @category programs
+ */
 export const detectSession: Effect.Effect<Detected, never, SessionSources> = Effect.gen(function* () {
   const sources = yield* SessionSources
   const read = yield* variables

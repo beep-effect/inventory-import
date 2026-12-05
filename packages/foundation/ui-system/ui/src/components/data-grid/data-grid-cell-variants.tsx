@@ -1,17 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the files a cell is removing are a
- * `HashSet` in their atom (and a list, in the cell's order, for `deleteFiles`), and the selected options and the files
- * being sent a `MutableHashSet` for each draw.
- * What a cell keeps while it is edited (the typed draft, the files being sent or removed, a drag over it) is an atom of
- * that cell on screen, made for its `useId`; the pause before a long text is saved and the time an error shows are
- * `oneTimer`s (batch 1), cleared when the cell leaves the screen. What upstream did in an effect when the editing
- * started (focus the editor, select its value or put the caret after it, remember the value Escape puts back) is a ref
- * callback, an atom's value for the cell on screen and what the callback was made from (`drawnRefs`), that changes
- * exactly when that effect ran again. The handlers are plain
- * functions: every one goes to an element or a Radix part, none to a memo that compares it.
- * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it, and what was
- * typed is what is stored (`bun run grid:keys` in apps/inventory types on each editor and reads what is stored).
+ * Editors keep a separate draft, pending uploads and pending deletions for each mounted cell.
+ *
+ * **Details**
+ *
+ * Focusing a text editor synchronously lets the browser deliver the opening keystroke to its selection. Escape restores the value from the start of the edit. Unmounting clears the cell’s pending save and error timers.
  *
  * @packageDocumentation
  */
@@ -40,7 +32,6 @@ import type { ExternalToast } from "sonner"
 import { toast } from "sonner"
 
 // Local change: run file-cell actions on the page runtime.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { Badge } from "@inventory/ui/components/badge"
@@ -108,6 +99,11 @@ const CELL_EDITOR_CLASS_NAME =
   "max-w-(--radix-popover-content-available-width) rounded-none p-0 ring-inset data-open:animate-none data-closed:animate-none"
 const CELL_BADGE_CLASS_NAME = "mt-0.5 mb-px h-4.25 px-1.5 py-0"
 
+/**
+ * Edit a short text value within its row.
+ *
+ * @category constructors
+ */
 export function ShortTextCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { onCommit, onCancel, textProps } = useEditableText(props)
 
@@ -118,6 +114,11 @@ export function ShortTextCell<TData extends RowData>(props: DataGridCellProps<TD
   )
 }
 
+/**
+ * Read or edit a cell containing several lines of text.
+ *
+ * @category constructors
+ */
 export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const initialValue = getTextCellValue(useCellValue(cell))
@@ -198,7 +199,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
     textarea.setSelectionRange(length, length)
 
     // Local change: the browser types the key that opened the editor, after the text (see `typesInPlace` in
-    // data-grid-cell.tsx). Upstream typed it here on the next frame, and lost it when a second key came first.
+    // the grid cell keyboard handler). Upstream typed it here on the next frame, and lost it when a second key came first.
     textarea.scrollTop = textarea.scrollHeight
   }
 
@@ -241,6 +242,11 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
   )
 }
 
+/**
+ * Edit a numeric value using the column’s configured number options.
+ *
+ * @category constructors
+ */
 export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, isEditing, readOnly } = props
   const initialValue = getNumberCellValue(useCellValue(cell))
@@ -298,7 +304,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
 
   // Local change: the input is drawn only while the cell is edited, so it comes when the editing starts: it takes the
   // focus, and a new editing is not being cancelled (upstream's effect on `isEditing`). The browser types the key over
-  // the selection (see `typesInPlace` in data-grid-cell.tsx). Upstream's list also held `setDraftValue`, which its
+  // the selection (see `typesInPlace` in the grid cell keyboard handler). Upstream's list also held `setDraftValue`, which its
   // fallback called. The callback is the same function while the table is.
   inputRefCallback.draw((input) => {
     inputRef.current = input
@@ -336,6 +342,11 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
   )
 }
 
+/**
+ * Follow a link from the grid or edit its address.
+ *
+ * @category constructors
+ */
 export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { isEditing, isFocused } = props
   const { value, onCommit, onCancel, textProps } = useEditableText({
@@ -400,6 +411,11 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
   )
 }
 
+/**
+ * Toggle a cell using the checkbox or switch configured for its column.
+ *
+ * @category constructors
+ */
 export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps<TData>, "isEditing">) {
   const { cell, isFocused, readOnly } = props
   const value = getBooleanCellValue(useCellValue(cell))
@@ -474,6 +490,11 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
 
 const NO_OPTIONS: ColumnSelectOption[] = []
 
+/**
+ * Choose a single value from the column’s available options.
+ *
+ * @category constructors
+ */
 export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getOptionCellValue(useCellValue(cell))
@@ -542,6 +563,11 @@ export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData
   )
 }
 
+/**
+ * Choose several values and review the selected options in the cell.
+ *
+ * @category constructors
+ */
 export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, width, rowHeight, isEditing, readOnly } = props
   const rowId = cell.row.id
@@ -752,6 +778,11 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
   )
 }
 
+/**
+ * Read or change the calendar date stored in the row.
+ *
+ * @category constructors
+ */
 export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getDateCellValue(useCellValue(cell))
@@ -798,6 +829,11 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
   )
 }
 
+/**
+ * Review and manage the files attached to a row’s cell.
+ *
+ * @category constructors
+ */
 export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, width, rowHeight, isEditing, readOnly } = props
 
@@ -1309,7 +1345,7 @@ function useEditableText<TData extends RowData>({
   // Local change: one ref callback for the two effects upstream ran on the text. While the cell is not edited, the text
   // shows the value (upstream's layout effect on the value and `isEditing`), so the callback changes with the value.
   // When the editing starts, the text takes the focus with the value in it, selected when a key opened the editor, so
-  // the browser types the key over it (see `typesInPlace` in data-grid-cell.tsx), else with the caret after it; when
+  // the browser types the key over it (see `typesInPlace` in the grid cell keyboard handler), else with the caret after it; when
   // it ends, the text scrolls back to its start (upstream's effect, which acted only when `isEditing` changed). So the
   // callback stays the same while the cell is edited, however the typed value changes.
   const textRefCallback = kept.ref(isEditing ? [true] : [false, initialValue], () =>
