@@ -12,6 +12,10 @@ Each law's command and what it refuses are in [Commands](commands.md), the table
 whose row for a law is written beside the law's command (`docs/standards/commands-only.md`). What another project can
 take of each law and each standard, its reach, is a column of [the map](map.md#laws).
 
+The Fallow pull-request audit fails newly introduced functions above 7 cyclomatic or 10 cognitive complexity.
+The limit applies to each function, including individual tagged-union handlers. Clones and CRAP scores remain
+review findings. The [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
+
 ## What the type-check enforces
 
 One profile for the whole repository: the root `tsconfig.base.json`, beep-effect's compiler flags and Effect
