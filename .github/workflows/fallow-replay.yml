@@ -1,28 +1,19 @@
-name: Replay historical Fallow verdicts
+name: Measure the Fallow burndown
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
 permissions:
   contents: read
+env:
+  FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  replay:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - pr: 1149
-            merge: 38ad30c2cfe4f4357da3ee005e692e1a6ecdc49b
-            base: 9b12f118c44ffa2425971a3b93838334159b5378
-          - pr: 1198
-            merge: 92e657b03cc0e381ab8ca5134d48e51ede812fc1
-            base: c620816634a0915773f77d8d2ca3d95dea181310
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.merge }}
-          fetch-depth: 0
+          ref: 9e8896cb90d695f9eb41690611d880636d536f1d
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -31,21 +22,28 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd
-        with:
-          command: audit
-          config: .fallowrc.jsonc
-          changed-since: ${{ matrix.base }}
-          comment: false
-          annotations: false
-          branded-token: false
-      - name: Compare the checked-out merge with its first parent
-        if: ${{ !cancelled() }}
-        run: bunx fallow audit --root . --config .fallowrc.jsonc --base HEAD^1 --quiet --format json > "$RUNNER_TEMP/first-parent.json"
+      - run: bunx fallow --version
+      - run: bunx fallow doctor --format json --quiet > "$RUNNER_TEMP/doctor.json"
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - working-directory: packages/foundation/modeling/csv
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.ts' --coverage.reportsDirectory="$RUNNER_TEMP/csv"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/csv" --format json --quiet > "$RUNNER_TEMP/csv-health.json" || test "$?" -eq 1
+      - working-directory: packages/review
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Draft/Standing.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/review"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/review" --format json --quiet > "$RUNNER_TEMP/review-health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: attribution-${{ matrix.pr }}
+          name: measurements
           path: |
-            fallow-results.json
-            ${{ runner.temp }}/first-parent.json
+            ${{ runner.temp }}/doctor.json
+            ${{ runner.temp }}/dead.json
+            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/csv-health.json
+            ${{ runner.temp }}/review-health.json
+            ${{ runner.temp }}/csv/coverage-final.json
+            ${{ runner.temp }}/review/coverage-final.json
