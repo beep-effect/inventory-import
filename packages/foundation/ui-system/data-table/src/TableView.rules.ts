@@ -440,17 +440,17 @@ export const reorderColumns: {
     ([column, index]) => (A.contains(order, column.property) ? Result.succeed(index) : Result.failVoid)
   )
   if (slots.length !== order.length || A.dedupe(order).length !== order.length) return O.none()
+  // The listed columns in their new order: a permutation of the slots, so the nth slot takes the nth of them.
+  const ordered = A.filterMap(order, (name) =>
+    Result.fromOption(
+      A.findFirst(view.columns, (found) => found.property === name),
+      () => undefined
+    )
+  )
   const placed = A.map(view.columns, (column, index) =>
     O.match(
       A.findFirstIndex(slots, (slot) => slot === index),
-      {
-        onNone: () => column,
-        onSome: (n) =>
-          O.getOrElse(
-            A.findFirst(view.columns, (found) => found.property === order[n]),
-            () => column
-          )
-      }
+      { onNone: () => column, onSome: (n) => A.getUnsafe(ordered, n) }
     )
   )
   const moved = A.some(placed, (column, index) => column.property !== A.getUnsafe(view.columns, index).property)
@@ -650,21 +650,23 @@ export const unpinColumn: {
   A.findFirst(view.columns, (column) => column.property === property).pipe(
     O.filter((column) => ColumnPin.is.Start(column.pin) && !heldByDefinition(base, property)),
     O.map((column) => {
-      const placeOf = (name: PropertyApiName) => O.getOrElse(indexOf(base, name), () => base.columns.length)
-      const own = placeOf(property)
+      // A place in the definition's order, a column it does not name after every one it does.
+      const after = Order.isGreaterThan(placeLast)
+      const own = indexOf(base, property)
       const others = A.filter(view.columns, (other) => other.property !== property)
-      const before = O.getOrElse(
-        A.findFirstIndex(others, (other) => ColumnPin.is.None(other.pin) && placeOf(other.property) > own),
-        () =>
-          O.getOrElse(
-            A.findFirstIndex(others, (other) => ColumnPin.is.End(other.pin)),
-            () => others.length
-          )
-      )
+      // Before the first column held nowhere that the definition puts after it, else before the first held at the end,
+      // else last.
+      const before = A.findFirstIndex(
+        others,
+        (other) => ColumnPin.is.None(other.pin) && after(indexOf(base, other.property), own)
+      ).pipe(O.orElse(() => A.findFirstIndex(others, (other) => ColumnPin.is.End(other.pin))))
       const unpinned = ColumnView.make({ ...column, pin: "None" })
-      return withColumns(
-        view,
-        O.getOrElse(A.insertAt(others, before, unpinned), () => A.append(others, unpinned))
+      return before.pipe(
+        O.flatMap((at) => A.insertAt(others, at, unpinned)),
+        O.match({
+          onNone: () => withColumns(view, A.append(others, unpinned)),
+          onSome: (columns) => withColumns(view, columns)
+        })
       )
     })
   )

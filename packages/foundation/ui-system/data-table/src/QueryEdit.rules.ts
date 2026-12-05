@@ -58,12 +58,8 @@ const withParts = (
     readonly within?: ReadonlyArray<WithinRange>
   }
 ): TableQuery =>
-  TableQuery.make({
-    where: parts.where ?? query.where,
-    orderBy: parts.orderBy ?? query.orderBy,
-    search: parts.search ?? query.search,
-    within: parts.within ?? query.within
-  })
+  // The parts given laid over the query; a part left out keeps the query's.
+  TableQuery.make({ ...query, ...parts })
 
 // -----------------------------------------------------------------------------
 // A condition and the tree
@@ -756,7 +752,9 @@ export const setInstantDays: {
 // The sort
 // -----------------------------------------------------------------------------
 
-const directionOf = (ordering: PropertyOrdering): SortDirection => O.getOrElse(ordering.direction, () => "Asc")
+// A key sorts the rows descending only where it says so.
+const directionOf = (ordering: PropertyOrdering): SortDirection =>
+  O.exists(ordering.direction, (direction) => direction === "Desc") ? "Desc" : "Asc"
 
 const key = (property: PropertyApiName, direction: SortDirection): PropertyOrdering =>
   PropertyOrdering.make({ property, direction: O.some(direction) })
@@ -766,7 +764,7 @@ const replaceAt = (
   orderBy: ReadonlyArray<PropertyOrdering>,
   index: number,
   change: (ordering: PropertyOrdering) => PropertyOrdering
-): ReadonlyArray<PropertyOrdering> => O.getOrElse(A.modify(orderBy, index, change), () => orderBy)
+): ReadonlyArray<PropertyOrdering> => A.map(orderBy, (ordering, at) => (at === index ? change(ordering) : ordering))
 
 const indexOf = (query: TableQuery, property: PropertyApiName): O.Option<number> =>
   A.findFirstIndex(query.orderBy, (ordering) => ordering.property === property)
@@ -919,14 +917,14 @@ export const updateSortKey: {
     property: PropertyApiName,
     next: { readonly property?: PropertyApiName; readonly direction?: SortDirection }
   ): TableQuery =>
-    next.property !== undefined && next.property !== property && O.isSome(indexOf(query, next.property))
+    O.exists(O.fromUndefinedOr(next.property), (other) => other !== property && O.isSome(indexOf(query, other)))
       ? query
       : withParts(query, {
-          orderBy: A.map(query.orderBy, (ordering) =>
-            ordering.property === property
-              ? key(next.property ?? ordering.property, next.direction ?? directionOf(ordering))
-              : ordering
-          )
+          orderBy: A.map(query.orderBy, (ordering) => {
+            // The property and direction given laid over the key's own.
+            const changed = { property: ordering.property, direction: directionOf(ordering), ...next }
+            return ordering.property === property ? key(changed.property, changed.direction) : ordering
+          })
         })
 )
 
@@ -1201,12 +1199,9 @@ export const conditionOfDraft: {
     const property = PropertyApiName.make(column.property.name)
     // The value typed at a place, read as the column's data type; a missing one is empty text, which no column reads.
     const at = (index: number) =>
-      Result.mapError(
-        operandOf(
-          column,
-          O.getOrElse(A.get(typed, index), () => "")
-        ),
-        (kind) => DraftProblem.Unreadable({ kind, index })
+      A.get(typed, index).pipe(
+        O.match({ onNone: () => operandOf(column, ""), onSome: (text) => operandOf(column, text) }),
+        Result.mapError((kind) => DraftProblem.Unreadable({ kind, index }))
       )
     const isEmptyAt = (index: number) => O.match(A.get(typed, index), { onNone: () => true, onSome: isBlankText })
     if (isNoValue(operator)) {

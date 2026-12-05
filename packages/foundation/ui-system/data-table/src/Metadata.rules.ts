@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity, pipe } from "effect/Function"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -207,7 +207,14 @@ const readingOf =
     definition.valueTypeApiName.pipe(
       O.flatMap((name) => HashMap.get(valueTypes.known, name)),
       O.flatMap((type) => type.read),
-      O.map((read) => (held: unknown) => O.getOrElse(read(held), () => held))
+      // Read, or refused and kept as held: either is the table's value, which its guards then judge.
+      O.map(
+        (read) => (held: unknown) =>
+          read(held).pipe(
+            Result.fromOption(() => held),
+            Result.merge
+          )
+      )
     )
 
 /**
@@ -258,15 +265,17 @@ export class Metadata<Row> {
   private static unsafeOf<Row>(
     objectType: ObjectType,
     valueTypes: ValueTypes,
-    derived: ReadonlyArray<DerivedProperty> = [],
-    held: Readonly<Record<PropertyApiName, HeldField>> = {}
+    derived: ReadonlyArray<DerivedProperty>,
+    held: Readonly<Record<PropertyApiName, HeldField>>
   ): Metadata<Row> {
     const read = readingOf(valueTypes)
     const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
       const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
       const reading = read(definition)
-      const value = O.getOrElse(reading, () => identity<unknown>)
-      return { name, definition, get, value: (row) => O.map(get(row), value), reads: O.isSome(reading) }
+      // A property its value type does not read keeps its values as held.
+      const value = (row: Row) =>
+        O.match(reading, { onNone: () => get(row), onSome: (readValue) => O.map(get(row), readValue) })
+      return { name, definition, get, value, reads: O.isSome(reading) }
     })
     const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
     return new Metadata<Row>(
@@ -307,10 +316,10 @@ export class Metadata<Row> {
     valueTypes: ValueTypes,
     options: DeriveOptions<Sch["Type"], Omitted>
   ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> {
-    const success = query.definition.success
-    return success === undefined
-      ? refuse([], UntypedReason.cases.NotARow.make({}))
-      : Metadata.fromAst<Without<Sch["Type"], Omitted>>(success.ast, valueTypes, options)
+    return O.match(O.fromUndefinedOr(query.definition.success), {
+      onNone: () => refuse([], UntypedReason.cases.NotARow.make({})),
+      onSome: (success) => Metadata.fromAst<Without<Sch["Type"], Omitted>>(success.ast, valueTypes, options)
+    })
   }
 
   /**
@@ -395,8 +404,11 @@ export class Metadata<Row> {
    * The metadata of an object type known only at run time: its row's values are raw, read through the guards, and
    * through the reading of a value type the given ones name (none by default).
    */
-  static fromObjectType(objectType: ObjectType, valueTypes: ValueTypes = ValueTypes.empty): Metadata<DynamicRow> {
-    return Metadata.unsafeOf<DynamicRow>(objectType, valueTypes)
+  static fromObjectType(objectType: ObjectType, valueTypes?: ValueTypes): Metadata<DynamicRow> {
+    return O.match(O.fromUndefinedOr(valueTypes), {
+      onNone: () => Metadata.unsafeOf<DynamicRow>(objectType, ValueTypes.empty, [], {}),
+      onSome: (given) => Metadata.unsafeOf<DynamicRow>(objectType, given, [], {})
+    })
   }
 
   private static fromAst<Row>(
@@ -412,13 +424,13 @@ export class Metadata<Row> {
     if (!SchemaAST.isObjects(ast)) {
       return refuse([], UntypedReason.cases.NotARow.make({}))
     }
-    const omitted = O.getOrElse(O.fromUndefinedOr(options.omit), (): ReadonlyArray<string> => [])
+    const omitted = (name: string): boolean => O.exists(O.fromUndefinedOr(options.omit), A.contains(name))
     const results = A.flatMap(
       ast.propertySignatures,
       (signature): Array<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
         P.isSymbol(signature.name)
           ? [symbolKey(signature.name, [])]
-          : P.isString(signature.name) && !A.contains(omitted, signature.name)
+          : P.isString(signature.name) && !omitted(signature.name)
             ? [field(signature.name, signature, valueTypes)]
             : []
     )
@@ -429,25 +441,25 @@ export class Metadata<Row> {
     const fields = A.getSuccesses(results)
     const properties = R.fromEntries(A.map(fields, ([name, definition]) => [name, definition] as const))
     const held = R.fromEntries(A.map(fields, ([name, , representation]) => [name, representation] as const))
-    const apiName = O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)).pipe(
-      O.flatMap(decodeObjectName),
-      O.getOrElse(() => ObjectTypeApiName.make("Row"))
-    )
+    // The row's name from its schema's identifier; a schema with none names its row "Row".
+    const identified = O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)).pipe(O.flatMap(decodeObjectName))
     return pipe(
       O.all({
         primaryKey: O.filter(decodePropertyName(options.primaryKey), (name) => R.has(properties, name)),
         titleProperty: O.filter(decodePropertyName(options.titleProperty), (name) => R.has(properties, name))
       }),
-      O.flatMap(({ primaryKey, titleProperty }) =>
-        ObjectType.makeOption({
-          apiName,
-          // An identifier is `<package>/<Name>`: its last part names the row.
-          displayName: defaultLabel(pipe(apiName, Str.split("/"), A.lastNonEmpty)),
-          primaryKey,
-          titleProperty,
-          properties
-        })
-      ),
+      O.flatMap(({ primaryKey, titleProperty }) => {
+        const named = (apiName: ObjectTypeApiName) =>
+          ObjectType.makeOption({
+            apiName,
+            // An identifier is `<package>/<Name>`: its last part names the row.
+            displayName: defaultLabel(pipe(apiName, Str.split("/"), A.lastNonEmpty)),
+            primaryKey,
+            titleProperty,
+            properties
+          })
+        return O.match(identified, { onNone: () => named(ObjectTypeApiName.make("Row")), onSome: named })
+      }),
       O.match({
         // The names are typed by the row's type, which can hold a name the schema has no field of (a getter): each
         // name is checked here, the title first, and a key that is a field fails only on its type.
