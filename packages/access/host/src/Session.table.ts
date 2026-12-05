@@ -30,6 +30,7 @@ export const session = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("activeOrganizationId"),
+    activeTeamId: text("activeTeamId"),
     impersonatedBy: text("impersonatedBy"),
     impersonatorName: text("impersonatorName")
   },

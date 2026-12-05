@@ -7,17 +7,19 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import {
   censusLines,
   censusOf,
@@ -97,26 +99,23 @@ const standIn = (given: Partial<CiGitHubShape>) => {
   )
   const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(given.runsIn), () => unexpected("runsIn"))
   const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(given.jobsOf), () => unexpected("jobsOf"))
-  return Layer.succeed(
-    CiGitHub,
-    CiGitHub.of({
-      passingPushHeads,
-      pullRequestLabels,
-      comments,
-      editComment,
-      addComment,
-      openWithLabel,
-      openIssue,
-      repository,
-      runsIn,
-      jobsOf
-    })
-  )
+  return CiGitHub.of({
+    passingPushHeads,
+    pullRequestLabels,
+    comments,
+    editComment,
+    addComment,
+    openWithLabel,
+    openIssue,
+    repository,
+    runsIn,
+    jobsOf
+  })
 }
 
 describe("percentile, by nearest rank", () => {
   it("is none for no times", () => {
-    expect(O.isNone(percentile(A.empty<Duration.Duration>(), 50))).toBe(true)
+    assertNone(percentile(A.empty<Duration.Duration>(), 50))
   })
 
   it("is the middle of three, whatever their order", () => {
@@ -139,7 +138,7 @@ describe("percentile, by nearest rank", () => {
   })
 
   it("pipes", () => {
-    expect(secondsOf(seconds([1, 2, 3]).pipe(percentile(50)))).toEqual(O.some(2))
+    expect(secondsOf(pipe(seconds([1, 2, 3]), percentile(50)))).toEqual(O.some(2))
   })
 })
 
@@ -333,7 +332,7 @@ describe("the census", () => {
 describe("the census program, against a stand-in GitHub", () => {
   it.effect(
     "halves a window whose listing reached the cap and reads each half",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const asked = yield* Ref.make<ReadonlyArray<string>>(A.empty())
       const runsIn: CiGitHubShape["runsIn"] = (query) =>
         Ref.update(asked, A.append(spanQuery(query.span))).pipe(
@@ -358,9 +357,10 @@ describe("the census program, against a stand-in GitHub", () => {
           )
         )
       const found = yield* censusIn(RunsQuery.make({ repository: "owner/name", span })).pipe(
-        Effect.provide(standIn({ runsIn }))
+        Effect.provideService(CiGitHub, standIn({ runsIn }))
       )
-      expect(yield* Ref.get(asked)).toEqual([
+      const listedSpans = yield* Ref.get(asked)
+      expect(listedSpans).toEqual([
         "2026-12-01T00:00:00Z..2026-12-02T00:00:00Z",
         "2026-12-01T00:00:00Z..2026-12-01T12:00:00Z",
         "2026-12-01T12:00:01Z..2026-12-02T00:00:00Z"
@@ -372,7 +372,7 @@ describe("the census program, against a stand-in GitHub", () => {
 
   it.effect(
     "reads each measured run's jobs, never more than four at once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const going = yield* Ref.make(0)
       const most = yield* Ref.make(0)
       const read = yield* Ref.make<ReadonlyArray<number>>(A.empty())
@@ -391,10 +391,12 @@ describe("the census program, against a stand-in GitHub", () => {
         return A.empty<WorkflowJob>()
       })
       const found = yield* censusIn(RunsQuery.make({ repository: "owner/name", span })).pipe(
-        Effect.provide(standIn({ runsIn, jobsOf }))
+        Effect.provideService(CiGitHub, standIn({ runsIn, jobsOf }))
       )
-      expect(A.sort(yield* Ref.get(read), Order.Number)).toEqual(A.makeBy(12, (index) => index + 1))
-      expect(yield* Ref.get(most)).toBeLessThanOrEqual(ghAtOnce)
+      const readIds = yield* Ref.get(read)
+      const mostAtOnce = yield* Ref.get(most)
+      expect(A.sort(readIds, Order.Number)).toEqual(A.makeBy(12, (index) => index + 1))
+      expect(mostAtOnce).toBeLessThanOrEqual(ghAtOnce)
       expect(O.map(A.head(found.events), (tally) => tally.completed)).toEqual(O.some(12))
     })
   )
