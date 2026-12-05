@@ -147,19 +147,24 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
         ["reference", 0],
         ["fact", 0]
       ])
-      expect(A.getSomes(A.map(activities.checks, (check) => check.name))).toEqual([
-        "activity_id_encoded",
-        "activity_organizationId_encoded",
-        "activity_actorId_encoded",
-        "activity_actorName_encoded",
-        "activity_action_encoded",
-        "activity_detail_encoded",
-        "activity_agent_encoded",
-        "activity_createdAt_encoded",
-        "activity_reference_encoded",
-        "activity_fact_encoded",
-        "activity_reference_trace"
-      ])
+      expect(A.sort(A.getSomes(A.map(activities.checks, (check) => check.name)), Str.Order)).toEqual(
+        A.sort(
+          [
+            "activity_id_encoded",
+            "activity_organizationId_encoded",
+            "activity_actorId_encoded",
+            "activity_actorName_encoded",
+            "activity_action_encoded",
+            "activity_detail_encoded",
+            "activity_agent_encoded",
+            "activity_createdAt_encoded",
+            "activity_reference_encoded",
+            "activity_fact_encoded",
+            "activity_reference_trace"
+          ],
+          Str.Order
+        )
+      )
       const members = yield* D1Test.storedShape("member")
       expect(A.map(members.uniques, (unique) => unique.columns)).toEqual([["organizationId", "id"]])
       expect(

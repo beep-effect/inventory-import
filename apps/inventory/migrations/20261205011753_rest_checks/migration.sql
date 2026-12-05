@@ -90,7 +90,7 @@ CREATE TABLE `confirmPlan` (
 INSERT INTO "confirmPlan" (rowid, "organizationId", "commandId", "importId", "stagedAt", "seen", "shown", "planAt", "digest", "generation", "kept")
 SELECT savedRowid, "organizationId", "commandId", "importId", "stagedAt", "seen", "shown", "planAt", "digest", "generation", "kept" FROM "confirmPlan_saved";
 
-CREATE INDEX `confirmPlanExpiry` ON `confirmPlan` (`organizationId`,`stagedAt`,`commandId`) WHERE kept = 0;
+CREATE INDEX `confirmPlanExpiry` ON `confirmPlan` (`organizationId`,`stagedAt`,`commandId`) WHERE "confirmPlan"."kept" = 0;
 
 CREATE TRIGGER confirmPlanGeneration
 AFTER INSERT ON confirmPlan
