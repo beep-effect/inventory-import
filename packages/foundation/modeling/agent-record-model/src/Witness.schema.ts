@@ -32,7 +32,7 @@ export const ParserVersion = S.String.check(
 export type ParserVersion = typeof ParserVersion.Type
 export declare namespace ParserVersion {
   /**
-   * The encoded form accepted by the `ParserVersion` schema, with `brand`.
+   * The encoded form accepted by the `ParserVersion` schema.
    *
    * @category models
    */
@@ -137,7 +137,7 @@ export const WitnessTable = LiteralKit([
 export type WitnessTable = typeof WitnessTable.Type
 export declare namespace WitnessTable {
   /**
-   * The encoded form accepted by the `WitnessTable` schema, with `brand`.
+   * The encoded form accepted by the `WitnessTable` schema.
    *
    * @category models
    */

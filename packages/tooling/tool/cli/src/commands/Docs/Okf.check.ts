@@ -75,7 +75,7 @@ export type ReservedName = typeof ReservedName.Type
 
 export declare namespace ReservedName {
   /**
-   * The encoded form accepted by the `ReservedName` schema.
+   * `ReservedName` encodes as `"index.md"` or `"log.md"`.
    *
    * @category models
    */
@@ -155,7 +155,7 @@ export type BundleTextKey = typeof BundleTextKey.Type
 
 export declare namespace BundleTextKey {
   /**
-   * The encoded form accepted by the `BundleTextKey` schema.
+   * `BundleTextKey` encodes as `"title"`, `"description"`, or `"license"`.
    *
    * @category models
    */
@@ -560,7 +560,7 @@ export declare namespace OkfFinding {
     }
   }
   /**
-   * The encoded form accepted by the `OkfFinding` schema, with `keys`, `key`.
+   * The encoded form accepted by the `OkfFinding` schema.
    *
    * @category models
    */

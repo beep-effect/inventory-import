@@ -158,7 +158,7 @@ export declare namespace BoundName {
     }
   }
   /**
-   * The encoded form accepted by the `BoundName` schema, with `offset`, `fault`, `inComment`.
+   * The encoded form accepted by the `BoundName` schema.
    *
    * @category models
    */

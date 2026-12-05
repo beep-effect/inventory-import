@@ -35,7 +35,7 @@ export type Reach = typeof Reach.Type
 
 export declare namespace Reach {
   /**
-   * The encoded form accepted by the `Reach` schema, with `reach`.
+   * `Reach` encodes as `"kit"`, `"offered to the kit"`, `"offered to beep-effect"`, or `"own"`.
    *
    * @category models
    */

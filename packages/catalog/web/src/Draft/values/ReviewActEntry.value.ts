@@ -31,7 +31,7 @@ export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]
 export type ReviewActState = typeof ReviewActState.Type
 export declare namespace ReviewActState {
   /**
-   * The encoded form accepted by the `ReviewActState` schema, with `brand`.
+   * `ReviewActState` encodes as `"Waiting"`, `"Sent"`, `"Held"`, or `"NotSaved"`.
    *
    * @category models
    */

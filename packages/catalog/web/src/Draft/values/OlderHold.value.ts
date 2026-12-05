@@ -51,7 +51,7 @@ export const OlderHold = S.Union([
 export type OlderHold = typeof OlderHold.Type
 export declare namespace OlderHold {
   /**
-   * The encoded form accepted by the `OlderHold` schema, with `reason`, `theirs`, `thisTab`.
+   * The encoded form accepted by the `OlderHold` schema.
    *
    * @category models
    */

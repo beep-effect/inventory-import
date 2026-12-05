@@ -266,7 +266,7 @@ export declare namespace PropsType {
     }
   }
   /**
-   * The encoded form accepted by the `PropsType` schema, with `brand`.
+   * The encoded form accepted by the `PropsType` schema.
    *
    * @category models
    */

@@ -68,7 +68,7 @@ export const OutcomeReason = S.Union([
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
   /**
-   * The encoded form accepted by the `OutcomeReason` schema, with `reasons`.
+   * The encoded form accepted by the `OutcomeReason` schema.
    *
    * @category models
    */

@@ -109,7 +109,7 @@ export declare namespace LawsPageFinding {
     }
   }
   /**
-   * The encoded form accepted by the `LawsPageFinding` schema, with `line`, `name`.
+   * The encoded form accepted by the `LawsPageFinding` schema.
    *
    * @category models
    */

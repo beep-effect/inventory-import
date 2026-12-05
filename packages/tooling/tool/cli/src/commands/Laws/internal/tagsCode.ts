@@ -946,7 +946,7 @@ export declare namespace TagsRead {
     }
   }
   /**
-   * The encoded form accepted by the `TagsRead` schema, with `file`, `source`, `budget`.
+   * The encoded form accepted by the `TagsRead` schema.
    *
    * @category models
    */

@@ -119,7 +119,7 @@ export const IdiomHookInput = HookToolName.mapMembers(() =>
 export type IdiomHookInput = typeof IdiomHookInput.Type
 export declare namespace IdiomHookInput {
   /**
-   * The encoded form accepted by the `IdiomHookInput` schema, with `brand`.
+   * The encoded form accepted by the `IdiomHookInput` schema.
    *
    * @category models
    */

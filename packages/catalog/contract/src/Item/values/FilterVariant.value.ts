@@ -23,7 +23,7 @@ export const FilterVariant = LiteralKit(["text", "number", "date", "boolean", "s
 export type FilterVariant = typeof FilterVariant.Type
 export declare namespace FilterVariant {
   /**
-   * The encoded form accepted by the `FilterVariant` schema.
+   * `FilterVariant` encodes as `"text"`, `"number"`, `"date"`, `"boolean"`, or `"select"`.
    *
    * @category models
    */

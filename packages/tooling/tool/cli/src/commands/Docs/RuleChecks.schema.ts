@@ -151,7 +151,7 @@ export declare namespace RuleClosing {
     }
   }
   /**
-   * The encoded form accepted by the `RuleClosing` schema, with `brand`.
+   * The encoded form accepted by the `RuleClosing` schema.
    *
    * @category models
    */

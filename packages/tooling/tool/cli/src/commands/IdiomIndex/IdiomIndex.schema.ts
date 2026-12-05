@@ -99,7 +99,7 @@ export const IdiomIndexDriftChange = LiteralKit(["Missing", "Changed", "Extra"])
 export type IdiomIndexDriftChange = typeof IdiomIndexDriftChange.Type
 export declare namespace IdiomIndexDriftChange {
   /**
-   * The encoded form accepted by the `IdiomIndexDriftChange` schema, with `brand`.
+   * `IdiomIndexDriftChange` encodes as `"Missing"`, `"Changed"`, or `"Extra"`.
    *
    * @category models
    */

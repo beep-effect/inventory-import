@@ -138,7 +138,7 @@ export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
 export type Status = typeof Status.Type
 export declare namespace Status {
   /**
-   * The encoded form accepted by the `Status` schema, with `brand`.
+   * `Status` encodes as `"open"`, `"graduated"`, or `"dropped"`.
    *
    * @category models
    */
@@ -268,7 +268,7 @@ export declare namespace Ending {
     }
   }
   /**
-   * The encoded form accepted by the `Ending` schema, with `brand`.
+   * The encoded form accepted by the `Ending` schema.
    *
    * @category models
    */

@@ -281,7 +281,7 @@ export declare namespace FastRefreshFinding {
     }
   }
   /**
-   * The encoded form accepted by the `FastRefreshFinding` schema, with `file`, `line`.
+   * The encoded form accepted by the `FastRefreshFinding` schema.
    *
    * @category models
    */

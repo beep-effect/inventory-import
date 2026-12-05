@@ -121,7 +121,7 @@ export declare namespace RegistryOrderFinding {
     }
   }
   /**
-   * The encoded form accepted by the `RegistryOrderFinding` schema, with `file`, `names`.
+   * The encoded form accepted by the `RegistryOrderFinding` schema.
    *
    * @category models
    */

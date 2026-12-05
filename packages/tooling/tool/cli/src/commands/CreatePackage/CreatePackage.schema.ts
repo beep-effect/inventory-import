@@ -90,7 +90,7 @@ export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "t
 export type FoundationKind = typeof FoundationKind.Type
 export declare namespace FoundationKind {
   /**
-   * The encoded form accepted by the `FoundationKind` schema.
+   * `FoundationKind` encodes as `"browser"`, `"modeling"`, `"primitive"`, `"testing"`, or `"typing"`.
    *
    * @category models
    */

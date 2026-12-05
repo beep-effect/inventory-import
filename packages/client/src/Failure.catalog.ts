@@ -58,7 +58,7 @@ export const FailureText = S.TaggedUnion({
 export type FailureText = typeof FailureText.Type
 export declare namespace FailureText {
   /**
-   * The encoded form accepted by the `FailureText` schema, with `label`, `count`, `id`.
+   * The encoded form accepted by the `FailureText` schema.
    *
    * @category models
    */

@@ -51,7 +51,7 @@ export const Conclusion = LiteralKit(["Success", "Failure", "Cancelled", "Skippe
 export type Conclusion = typeof Conclusion.Type
 export declare namespace Conclusion {
   /**
-   * The encoded form accepted by the `Conclusion` schema, with `brand`.
+   * The encoded form accepted by the `Conclusion` schema.
    *
    * @category models
    */

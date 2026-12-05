@@ -26,7 +26,7 @@ export const Asked = LiteralKit(["Since", "Saved", "Tabs", "Refused"]).pipe(
 export type Asked = typeof Asked.Type
 export declare namespace Asked {
   /**
-   * The encoded form accepted by the `Asked` schema.
+   * `Asked` encodes as `"Since"`, `"Saved"`, `"Tabs"`, or `"Refused"`.
    *
    * @category models
    */

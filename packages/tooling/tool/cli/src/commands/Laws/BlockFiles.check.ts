@@ -490,7 +490,7 @@ export declare namespace BlockFilesFinding {
     }
   }
   /**
-   * The encoded form accepted by the `BlockFilesFinding` schema, with `block`, `beside`.
+   * The encoded form accepted by the `BlockFilesFinding` schema.
    *
    * @category models
    */

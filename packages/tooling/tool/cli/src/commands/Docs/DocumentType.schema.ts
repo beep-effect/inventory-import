@@ -297,7 +297,7 @@ export const LinkField = LiteralKit(A.map(linkFields, (field) => field.name)).pi
 export type LinkField = typeof LinkField.Type
 export declare namespace LinkField {
   /**
-   * The encoded form accepted by the `LinkField` schema, with `brand`.
+   * The encoded form accepted by the `LinkField` schema.
    *
    * @category models
    */

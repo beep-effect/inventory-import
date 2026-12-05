@@ -329,7 +329,7 @@ export declare namespace ModelInputsFinding {
     }
   }
   /**
-   * The encoded form accepted by the `ModelInputsFinding` schema, with `brand`.
+   * The encoded form accepted by the `ModelInputsFinding` schema.
    *
    * @category models
    */

@@ -118,7 +118,7 @@ export const EvidenceKind = LiteralKit(["GitFact", "Footer", "Crosswalk"]).pipe(
 export type EvidenceKind = typeof EvidenceKind.Type
 export declare namespace EvidenceKind {
   /**
-   * The encoded form accepted by the `EvidenceKind` schema, with `brand`.
+   * The encoded form accepted by the `EvidenceKind` schema.
    *
    * @category models
    */
@@ -164,7 +164,7 @@ export const Confidence = S.Finite.check(
 export type Confidence = typeof Confidence.Type
 export declare namespace Confidence {
   /**
-   * The encoded form accepted by the `Confidence` schema, with `brand`.
+   * The encoded form accepted by the `Confidence` schema.
    *
    * @category models
    */

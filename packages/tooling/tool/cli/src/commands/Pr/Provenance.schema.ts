@@ -344,7 +344,7 @@ export type Harness = typeof Harness.Type
 
 export declare namespace Harness {
   /**
-   * The encoded form accepted by the `Harness` schema.
+   * `Harness` encodes as `"ClaudeCode"`, `"Codex"`, or `"Unknown"`.
    *
    * @category models
    */
@@ -418,7 +418,7 @@ export type Role = typeof Role.Type
 
 export declare namespace Role {
   /**
-   * The encoded form accepted by the `Role` schema.
+   * `Role` encodes as `"Opened"` or `"Pushed"`.
    *
    * @category models
    */
@@ -471,7 +471,7 @@ export type PacketRoot = typeof PacketRoot.Type
 
 export declare namespace PacketRoot {
   /**
-   * The encoded form accepted by the `PacketRoot` schema, with `brand`.
+   * `PacketRoot` encodes as `"goals"` or `"explorations"`.
    *
    * @category models
    */

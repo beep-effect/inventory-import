@@ -197,7 +197,7 @@ export const LedgerLine = LedgerLineKind.mapMembers(() =>
 export type LedgerLine = typeof LedgerLine.Type
 export declare namespace LedgerLine {
   /**
-   * The encoded form accepted by the `LedgerLine` schema, with `brand`.
+   * The encoded form accepted by the `LedgerLine` schema.
    *
    * @category models
    */
@@ -647,7 +647,7 @@ export declare namespace Standing {
     }
   }
   /**
-   * The encoded form accepted by the `Standing` schema, with `file`, `now`.
+   * The encoded form accepted by the `Standing` schema.
    *
    * @category models
    */

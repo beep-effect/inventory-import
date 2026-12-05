@@ -96,7 +96,7 @@ export type ReadmeKey = typeof ReadmeKey.Type
 
 export declare namespace ReadmeKey {
   /**
-   * The encoded form accepted by the `ReadmeKey` schema, with `brand`.
+   * `ReadmeKey` encodes as `"status"` or `"stage"`.
    *
    * @category models
    */
@@ -391,7 +391,7 @@ export declare namespace TypeFinding {
     }
   }
   /**
-   * The encoded form accepted by the `TypeFinding` schema, with `required`, `expected`.
+   * The encoded form accepted by the `TypeFinding` schema.
    *
    * @category models
    */

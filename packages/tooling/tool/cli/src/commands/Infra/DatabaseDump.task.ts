@@ -116,7 +116,7 @@ export type DatabaseRecord = typeof DatabaseRecord.Type
  */
 export declare namespace DatabaseRecord {
   /**
-   * The encoded form accepted by the `DatabaseRecord` schema, with `brand`.
+   * The encoded form accepted by the `DatabaseRecord` schema.
    *
    * @category models
    */
@@ -178,7 +178,7 @@ export type TableListing = typeof TableListing.Type
  */
 export declare namespace TableListing {
   /**
-   * The encoded form accepted by the `TableListing` schema, with `table`, `rows`, `brand`.
+   * The encoded form accepted by the `TableListing` schema.
    *
    * @category models
    */

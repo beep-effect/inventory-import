@@ -34,7 +34,7 @@ export type RowPlaceKind = typeof RowPlaceKind.Type
  */
 export declare namespace RowPlaceKind {
   /**
-   * The encoded form accepted by the `RowPlaceKind` schema, with `brand`.
+   * `RowPlaceKind` encodes as `"Open"`, `"Kept"`, or `"LeftOut"`.
    *
    * @category models
    */

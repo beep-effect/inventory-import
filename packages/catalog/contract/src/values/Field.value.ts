@@ -46,7 +46,7 @@ export const fields = Field.literals
 export type Field = typeof Field.Type
 export declare namespace Field {
   /**
-   * The encoded form accepted by the `Field` schema, with `brand`.
+   * The encoded form accepted by the `Field` schema.
    *
    * @category models
    */

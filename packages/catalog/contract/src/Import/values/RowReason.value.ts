@@ -62,7 +62,7 @@ export const MeasurementKey = S.Literals(["length", "width", "height"]).pipe(
 export type MeasurementKey = typeof MeasurementKey.Type
 export declare namespace MeasurementKey {
   /**
-   * The encoded form accepted by the `MeasurementKey` schema.
+   * `MeasurementKey` encodes as `"length"`, `"width"`, or `"height"`.
    *
    * @category models
    */

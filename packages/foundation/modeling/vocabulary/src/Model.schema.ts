@@ -412,7 +412,7 @@ export type XsdDatatype = typeof XsdDatatype.Type
 
 export declare namespace XsdDatatype {
   /**
-   * The encoded form accepted by the `XsdDatatype` schema, with `brand`.
+   * The encoded form accepted by the `XsdDatatype` schema.
    *
    * @category models
    */

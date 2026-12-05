@@ -466,7 +466,7 @@ export declare namespace ChangeKind {
     }
   }
   /**
-   * The encoded form accepted by the `ChangeKind` schema, with `brand`.
+   * The encoded form accepted by the `ChangeKind` schema.
    *
    * @category models
    */
@@ -721,7 +721,7 @@ export declare namespace JobRule {
     }
   }
   /**
-   * The encoded form accepted by the `JobRule` schema, with `brand`.
+   * The encoded form accepted by the `JobRule` schema.
    *
    * @category models
    */

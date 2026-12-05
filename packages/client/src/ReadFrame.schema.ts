@@ -73,7 +73,7 @@ export declare namespace ReadFrame {
     }
   }
   /**
-   * The encoded form accepted by the `ReadFrame` schema, with `envelope`, `commandId`, `seq`.
+   * The encoded form accepted by the `ReadFrame` schema.
    *
    * @category models
    */

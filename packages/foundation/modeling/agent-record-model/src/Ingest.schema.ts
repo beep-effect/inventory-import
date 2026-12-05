@@ -72,7 +72,7 @@ export const EvidenceFile = S.String.check(
 export type EvidenceFile = typeof EvidenceFile.Type
 export declare namespace EvidenceFile {
   /**
-   * The encoded form accepted by the `EvidenceFile` schema, with `brand`.
+   * The encoded form accepted by the `EvidenceFile` schema.
    *
    * @category models
    */

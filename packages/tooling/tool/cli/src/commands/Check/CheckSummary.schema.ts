@@ -305,7 +305,7 @@ export declare namespace CheckFinding {
     }
   }
   /**
-   * The encoded form accepted by the `CheckFinding` schema, with `brand`.
+   * The encoded form accepted by the `CheckFinding` schema.
    *
    * @category models
    */

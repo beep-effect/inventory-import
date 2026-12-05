@@ -39,7 +39,7 @@ export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pip
 export type SetupSize = typeof SetupSize.Type
 export declare namespace SetupSize {
   /**
-   * The encoded form accepted by the `SetupSize` schema.
+   * `SetupSize` encodes as `"test-stage"`, `"staging"`, or `"production"`.
    *
    * @category models
    */
@@ -63,7 +63,7 @@ export const Role = LiteralKit(["Preview", "Production"]).pipe(
 export type Role = typeof Role.Type
 export declare namespace Role {
   /**
-   * The encoded form accepted by the `Role` schema.
+   * `Role` encodes as `"Preview"` or `"Production"`.
    *
    * @category models
    */
@@ -93,7 +93,7 @@ export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe
 export type Target = typeof Target.Type
 export declare namespace Target {
   /**
-   * The encoded form accepted by the `Target` schema.
+   * `Target` encodes as `"TestStage"`, `"Repository"`, or `"Production"`.
    *
    * @category models
    */
@@ -164,7 +164,7 @@ export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
 export type Provider = typeof Provider.Type
 export declare namespace Provider {
   /**
-   * The encoded form accepted by the `Provider` schema, with `brand`.
+   * `Provider` encodes as `"Cloudflare"`, `"GitHub"`, or `"1Password"`.
    *
    * @category models
    */
@@ -240,7 +240,7 @@ export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference
 export type ReferenceState = typeof ReferenceState.Type
 export declare namespace ReferenceState {
   /**
-   * The encoded form accepted by the `ReferenceState` schema.
+   * `ReferenceState` encodes as `"Missing"`, `"Reference"`, or `"NotAReference"`.
    *
    * @category models
    */
@@ -334,7 +334,7 @@ export declare namespace TakenLine {
     }
   }
   /**
-   * The encoded form accepted by the `TakenLine` schema, with `brand`.
+   * The encoded form accepted by the `TakenLine` schema.
    *
    * @category models
    */
@@ -392,7 +392,7 @@ export type TestMode = typeof TestMode.Type
 
 export declare namespace TestMode {
   /**
-   * The encoded form accepted by the `TestMode` schema.
+   * `TestMode` encodes as `"test"`.
    *
    * @category models
    */
@@ -663,7 +663,7 @@ export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
 export type OnePasswordId = typeof OnePasswordId.Type
 export declare namespace OnePasswordId {
   /**
-   * The encoded form accepted by the `OnePasswordId` schema, with `brand`.
+   * The encoded form accepted by the `OnePasswordId` schema.
    *
    * @category models
    */
@@ -717,7 +717,7 @@ export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", 
 export type OnePasswordFailure = typeof OnePasswordFailure.Type
 export declare namespace OnePasswordFailure {
   /**
-   * The encoded form accepted by the `OnePasswordFailure` schema, with `brand`.
+   * `OnePasswordFailure` encodes as `"Unreachable"`, `"Held"`, `"Refused"`, or `"Unclear"`.
    *
    * @category models
    */
@@ -827,7 +827,7 @@ export declare namespace PreviewAccount {
     }
   }
   /**
-   * The encoded form accepted by the `PreviewAccount` schema, with `brand`.
+   * The encoded form accepted by the `PreviewAccount` schema.
    *
    * @category models
    */

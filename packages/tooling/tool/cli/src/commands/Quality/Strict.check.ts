@@ -339,7 +339,7 @@ export declare namespace StrictFinding {
     }
   }
   /**
-   * The encoded form accepted by the `StrictFinding` schema, with `brand`.
+   * The encoded form accepted by the `StrictFinding` schema.
    *
    * @category models
    */

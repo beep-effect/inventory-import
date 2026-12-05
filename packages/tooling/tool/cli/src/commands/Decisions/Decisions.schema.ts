@@ -52,7 +52,7 @@ export type LogName = typeof LogName.Type
 
 export declare namespace LogName {
   /**
-   * The encoded form accepted by the `LogName` schema.
+   * `LogName` encodes as `"DECISIONS.md"` or `"VERDICTS.md"`.
    *
    * @category models
    */
@@ -106,7 +106,7 @@ export type DecisionState = typeof DecisionState.Type
 
 export declare namespace DecisionState {
   /**
-   * The encoded form accepted by the `DecisionState` schema.
+   * `DecisionState` encodes as `"open"`, `"answered"`, or `"superseded"`.
    *
    * @category models
    */
@@ -367,7 +367,7 @@ export type LinkKey = typeof LinkKey.Type
 
 export declare namespace LinkKey {
   /**
-   * The encoded form accepted by the `LinkKey` schema.
+   * `LinkKey` encodes as `"supersedes"` or `"superseded_by"`.
    *
    * @category models
    */
@@ -394,7 +394,7 @@ export type UnfrozenKey = typeof UnfrozenKey.Type
 
 export declare namespace UnfrozenKey {
   /**
-   * The encoded form accepted by the `UnfrozenKey` schema.
+   * `UnfrozenKey` encodes as `"governs"`.
    *
    * @category models
    */
@@ -431,7 +431,7 @@ export type WhoChose = typeof WhoChose.Type
 
 export declare namespace WhoChose {
   /**
-   * The encoded form accepted by the `WhoChose` schema.
+   * `WhoChose` encodes as `"benjamin"` or `"orchestrator"`.
    *
    * @category models
    */
@@ -469,7 +469,7 @@ export type HowAsked = typeof HowAsked.Type
 
 export declare namespace HowAsked {
   /**
-   * The encoded form accepted by the `HowAsked` schema.
+   * `HowAsked` encodes as `"dialog"`, `"chat"`, or `"delegated"`.
    *
    * @category models
    */
@@ -497,7 +497,7 @@ export type ChoiceKey = typeof ChoiceKey.Type
 
 export declare namespace ChoiceKey {
   /**
-   * The encoded form accepted by the `ChoiceKey` schema.
+   * `ChoiceKey` encodes as `"chose"`, `"asked"`, `"options"`, `"recommended"`, or `"answer"`.
    *
    * @category models
    */
@@ -992,7 +992,7 @@ export type LegacyKey = typeof LegacyKey.Type
 
 export declare namespace LegacyKey {
   /**
-   * The encoded form accepted by the `LegacyKey` schema, with `brand`.
+   * `LegacyKey` encodes as `"supersedes"`.
    *
    * @category models
    */
@@ -1665,7 +1665,7 @@ export declare namespace ChoiceFinding {
     }
   }
   /**
-   * The encoded form accepted by the `ChoiceFinding` schema, with `brand`.
+   * The encoded form accepted by the `ChoiceFinding` schema.
    *
    * @category models
    */

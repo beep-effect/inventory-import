@@ -153,7 +153,7 @@ export declare namespace ModuleRead {
     }
   }
   /**
-   * The encoded form accepted by the `ModuleRead` schema, with `brand`.
+   * The encoded form accepted by the `ModuleRead` schema.
    *
    * @category models
    */

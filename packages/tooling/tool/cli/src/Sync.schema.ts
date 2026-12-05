@@ -541,7 +541,7 @@ export declare namespace SyncFinding {
     }
   }
   /**
-   * The encoded form accepted by the `SyncFinding` schema, with `file`, `line`, `what`.
+   * The encoded form accepted by the `SyncFinding` schema.
    *
    * @category models
    */

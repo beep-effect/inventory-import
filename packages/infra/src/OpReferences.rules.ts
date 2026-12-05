@@ -132,7 +132,7 @@ export type ReferenceValue = typeof ReferenceValue.Type
 
 export declare namespace ReferenceValue {
   /**
-   * The encoded form accepted by the `ReferenceValue` schema, with `text`, `names`.
+   * The encoded form accepted by the `ReferenceValue` schema.
    *
    * @category models
    */

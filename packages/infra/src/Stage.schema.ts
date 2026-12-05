@@ -306,7 +306,7 @@ export type TestPassword = typeof TestPassword.Type
 
 export declare namespace TestPassword {
   /**
-   * The encoded form accepted by the `TestPassword` schema, with `brand`.
+   * `TestPassword` encodes as `"None"`, `"Minted"`, or `"Given"`.
    *
    * @category models
    */
@@ -404,7 +404,7 @@ export type StageAddress = typeof StageAddress.Type
 
 export declare namespace StageAddress {
   /**
-   * The encoded form accepted by the `StageAddress` schema, with `brand`.
+   * The encoded form accepted by the `StageAddress` schema.
    *
    * @category models
    */
@@ -639,7 +639,7 @@ export type CollectorAddress = typeof CollectorAddress.Type
 
 export declare namespace CollectorAddress {
   /**
-   * The encoded form accepted by the `CollectorAddress` schema, with `traces`, `logs`.
+   * The encoded form accepted by the `CollectorAddress` schema.
    *
    * @category models
    */
@@ -745,7 +745,7 @@ export type AccessEmails = typeof AccessEmails.Type
 
 export declare namespace AccessEmails {
   /**
-   * The encoded form accepted by the `AccessEmails` schema, with `brand`.
+   * The encoded form accepted by the `AccessEmails` schema.
    *
    * @category models
    */

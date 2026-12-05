@@ -48,7 +48,7 @@ export type KeptScript = typeof KeptScript.Type
 
 export declare namespace KeptScript {
   /**
-   * The encoded form accepted by the `KeptScript` schema, with `brand`.
+   * The encoded form accepted by the `KeptScript` schema.
    *
    * @category models
    */

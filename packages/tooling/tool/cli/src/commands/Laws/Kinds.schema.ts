@@ -130,7 +130,7 @@ export type Importer = typeof Importer.Type
 
 export declare namespace Importer {
   /**
-   * The encoded form accepted by the `Importer` schema.
+   * `Importer` encodes as `"contract"`, `"domain"`, `"host"`, `"web"`, or `"app"`.
    *
    * @category models
    */
@@ -158,7 +158,7 @@ export type Extension = typeof Extension.Type
 
 export declare namespace Extension {
   /**
-   * The encoded form accepted by the `Extension` schema.
+   * `Extension` encodes as `"ts"` or `"tsx"`.
    *
    * @category models
    */
@@ -1137,7 +1137,7 @@ export declare namespace Placement {
     }
   }
   /**
-   * The encoded form accepted by the `Placement` schema, with `file`, `layer`, `ui`.
+   * The encoded form accepted by the `Placement` schema.
    *
    * @category models
    */

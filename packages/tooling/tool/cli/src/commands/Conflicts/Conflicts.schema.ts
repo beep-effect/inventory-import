@@ -33,7 +33,7 @@ export type ConflictKind = typeof ConflictKind.Type
 
 export declare namespace ConflictKind {
   /**
-   * The encoded form accepted by the `ConflictKind` schema, with `brand`.
+   * `ConflictKind` encodes as `"Log"`, `"Status"`, `"Generated"`, `"Registry"`, or `"Source"`.
    *
    * @category models
    */
@@ -107,7 +107,7 @@ export type DriverKind = typeof DriverKind.Type
 
 export declare namespace DriverKind {
   /**
-   * The encoded form accepted by the `DriverKind` schema, with `brand`.
+   * `DriverKind` encodes as `"Plan"` or `"Generated"`.
    *
    * @category models
    */

@@ -178,7 +178,7 @@ export const MachineName = S.String.check(
 export type MachineName = typeof MachineName.Type
 export declare namespace MachineName {
   /**
-   * The encoded form accepted by the `MachineName` schema, with `brand`.
+   * The encoded form accepted by the `MachineName` schema.
    *
    * @category models
    */
@@ -259,7 +259,7 @@ export const TextSetting = SettingKind.mapMembers(() => Tuple.make(KnownText, Un
 export type TextSetting = typeof TextSetting.Type
 export declare namespace TextSetting {
   /**
-   * The encoded form accepted by the `TextSetting` schema, with `brand`.
+   * The encoded form accepted by the `TextSetting` schema.
    *
    * @category models
    */
@@ -310,7 +310,7 @@ export const FlagSetting = SettingKind.mapMembers(() => Tuple.make(KnownFlag, Un
 export type FlagSetting = typeof FlagSetting.Type
 export declare namespace FlagSetting {
   /**
-   * The encoded form accepted by the `FlagSetting` schema, with `brand`.
+   * The encoded form accepted by the `FlagSetting` schema.
    *
    * @category models
    */

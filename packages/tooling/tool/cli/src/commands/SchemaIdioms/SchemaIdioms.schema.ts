@@ -37,7 +37,7 @@ export type SchemaWireType = typeof SchemaWireType.Type
 
 export declare namespace SchemaWireType {
   /**
-   * The encoded form accepted by the `SchemaWireType` schema, with `brand`.
+   * `SchemaWireType` encodes as `"string"`, `"number"`, `"bigint"`, `"date"`, or `"other"`.
    *
    * @category models
    */

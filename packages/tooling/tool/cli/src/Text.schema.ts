@@ -231,7 +231,7 @@ export type CodeExtension = typeof CodeExtension.Type
 
 export declare namespace CodeExtension {
   /**
-   * The encoded form accepted by the `CodeExtension` schema, with `brand`.
+   * The encoded form accepted by the `CodeExtension` schema.
    *
    * @category models
    */

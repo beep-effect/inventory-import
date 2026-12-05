@@ -693,7 +693,7 @@ export declare namespace DepsFinding {
     }
   }
   /**
-   * The encoded form accepted by the `DepsFinding` schema, with `brand`.
+   * The encoded form accepted by the `DepsFinding` schema.
    *
    * @category models
    */

@@ -69,7 +69,7 @@ export type BuiltinScheme = typeof BuiltinScheme.Type
 
 export declare namespace BuiltinScheme {
   /**
-   * The encoded form accepted by the `BuiltinScheme` schema, with `brand`.
+   * `BuiltinScheme` encodes as `"node"`, `"bun"`, `"virtual"`, or `"cloudflare"`.
    *
    * @category models
    */
@@ -424,7 +424,7 @@ export type VersionLead = typeof VersionLead.Type
 
 export declare namespace VersionLead {
   /**
-   * The encoded form accepted by the `VersionLead` schema, with `brand`.
+   * `VersionLead` encodes as `"^"` or `"~"`.
    *
    * @category models
    */

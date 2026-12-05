@@ -42,7 +42,7 @@ export const Family = LiteralKit(["context", "drivers", "foundation", "tooling",
 export type Family = typeof Family.Type
 export declare namespace Family {
   /**
-   * The encoded form accepted by the `Family` schema.
+   * `Family` encodes as `"context"`, `"drivers"`, `"foundation"`, `"tooling"`, or `"ui-system"`.
    *
    * @category models
    */
@@ -66,7 +66,7 @@ export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).
 export type Singleton = typeof Singleton.Type
 export declare namespace Singleton {
   /**
-   * The encoded form accepted by the `Singleton` schema.
+   * `Singleton` encodes as `"kernel"`, `"infra"`, `"ontology"`, or `"web-kit"`.
    *
    * @category models
    */
@@ -122,7 +122,7 @@ export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pi
 export type ContextLayer = typeof ContextLayer.Type
 export declare namespace ContextLayer {
   /**
-   * The encoded form accepted by the `ContextLayer` schema.
+   * `ContextLayer` encodes as `"contract"`, `"domain"`, `"host"`, or `"web"`.
    *
    * @category models
    */
@@ -146,7 +146,7 @@ export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
 export type UiSystemLayer = typeof UiSystemLayer.Type
 export declare namespace UiSystemLayer {
   /**
-   * The encoded form accepted by the `UiSystemLayer` schema, with `brand`.
+   * `UiSystemLayer` encodes as `"review"` or `"library"`.
    *
    * @category models
    */

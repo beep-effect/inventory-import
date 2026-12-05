@@ -62,7 +62,7 @@ export type PropsFault = typeof PropsFault.Type
 
 export declare namespace PropsFault {
   /**
-   * The encoded form accepted by the `PropsFault` schema.
+   * `PropsFault` encodes as `"Inline"`, `"Written"`, `"Misnamed"`, `"Elsewhere"`, or `"Anonymous"`.
    *
    * @category models
    */

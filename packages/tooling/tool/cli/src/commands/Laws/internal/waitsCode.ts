@@ -65,7 +65,7 @@ export type WaitKind = typeof WaitKind.Type
 
 export declare namespace WaitKind {
   /**
-   * The encoded form accepted by the `WaitKind` schema.
+   * `WaitKind` encodes as `"Sleep"`, `"Timer"`, or `"WallClock"`.
    *
    * @category models
    */

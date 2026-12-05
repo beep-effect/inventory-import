@@ -363,7 +363,7 @@ export declare namespace LedgerBase {
     }
   }
   /**
-   * The encoded form accepted by the `LedgerBase` schema, with `brand`.
+   * The encoded form accepted by the `LedgerBase` schema.
    *
    * @category models
    */
@@ -613,7 +613,7 @@ export declare namespace ReleaseHead {
     }
   }
   /**
-   * The encoded form accepted by the `ReleaseHead` schema, with `brand`.
+   * The encoded form accepted by the `ReleaseHead` schema.
    *
    * @category models
    */

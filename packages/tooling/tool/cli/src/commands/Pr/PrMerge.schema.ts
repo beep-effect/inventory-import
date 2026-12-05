@@ -158,7 +158,7 @@ export declare namespace PrRun {
     }
   }
   /**
-   * The encoded form accepted by the `PrRun` schema, with `brand`.
+   * The encoded form accepted by the `PrRun` schema.
    *
    * @category models
    */
@@ -540,7 +540,7 @@ export declare namespace MergeVerdict {
     }
   }
   /**
-   * The encoded form accepted by the `MergeVerdict` schema, with `brand`.
+   * The encoded form accepted by the `MergeVerdict` schema.
    *
    * @category models
    */
@@ -652,7 +652,7 @@ export declare namespace RecheckOutcome {
     }
   }
   /**
-   * The encoded form accepted by the `RecheckOutcome` schema, with `brand`.
+   * The encoded form accepted by the `RecheckOutcome` schema.
    *
    * @category models
    */

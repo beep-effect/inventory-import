@@ -29,7 +29,7 @@ export const RetryKind = LiteralKit(["Hold", "Drop", "Send"]).pipe(
 export type RetryKind = typeof RetryKind.Type
 export declare namespace RetryKind {
   /**
-   * The encoded form accepted by the `RetryKind` schema, with `brand`.
+   * `RetryKind` encodes as `"Hold"`, `"Drop"`, or `"Send"`.
    *
    * @category models
    */

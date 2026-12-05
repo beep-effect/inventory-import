@@ -121,7 +121,7 @@ export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
 export type ReleaseKind = typeof ReleaseKind.Type
 export declare namespace ReleaseKind {
   /**
-   * The encoded form accepted by the `ReleaseKind` schema, with `from`.
+   * `ReleaseKind` encodes as `"major"`, `"minor"`, or `"patch"`.
    *
    * @category models
    */
@@ -516,7 +516,7 @@ export declare namespace ReleaseFinding {
     }
   }
   /**
-   * The encoded form accepted by the `ReleaseFinding` schema, with `run`.
+   * The encoded form accepted by the `ReleaseFinding` schema.
    *
    * @category models
    */

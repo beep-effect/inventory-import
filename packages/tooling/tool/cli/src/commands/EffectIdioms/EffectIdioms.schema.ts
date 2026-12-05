@@ -57,7 +57,7 @@ export const EffectNeed = LiteralKit([
 export type EffectNeed = typeof EffectNeed.Type
 export declare namespace EffectNeed {
   /**
-   * The encoded form accepted by the `EffectNeed` schema, with `brand`.
+   * The encoded form accepted by the `EffectNeed` schema.
    *
    * @category models
    */

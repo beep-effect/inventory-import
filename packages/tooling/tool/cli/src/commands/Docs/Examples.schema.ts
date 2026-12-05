@@ -39,7 +39,7 @@ export type FenceMode = typeof FenceMode.Type
 
 export declare namespace FenceMode {
   /**
-   * The encoded form accepted by the `FenceMode` schema, with `brand`.
+   * `FenceMode` encodes as `"Run"`, `"Check"`, or `"Broken"`.
    *
    * @category models
    */

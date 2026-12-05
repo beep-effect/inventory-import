@@ -82,7 +82,7 @@ export type NamedFileKind = typeof NamedFileKind.Type
 
 export declare namespace NamedFileKind {
   /**
-   * The encoded form accepted by the `NamedFileKind` schema.
+   * `NamedFileKind` encodes as `"screen"` or `"component"`.
    *
    * @category models
    */

@@ -183,7 +183,7 @@ export type PreviewSettingStage = typeof PreviewSettingStage.Type
 
 export declare namespace PreviewSettingStage {
   /**
-   * The encoded form accepted by the `PreviewSettingStage` schema, with `brand`.
+   * The encoded form accepted by the `PreviewSettingStage` schema.
    *
    * @category models
    */
@@ -398,7 +398,7 @@ export type AccessRefusal = typeof AccessRefusal.Type
 
 export declare namespace AccessRefusal {
   /**
-   * The encoded form accepted by the `AccessRefusal` schema, with `brand`.
+   * `AccessRefusal` encodes as `"Unset"` or `"Unreadable"`.
    *
    * @category models
    */

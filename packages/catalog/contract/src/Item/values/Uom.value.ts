@@ -31,7 +31,7 @@ export const uoms = Uom.literals
 export type Uom = typeof Uom.Type
 export declare namespace Uom {
   /**
-   * The encoded form accepted by the `Uom` schema.
+   * `Uom` encodes as `"EA"`, `"BX"`, `"KG"`, `"M"`, or `"L"`.
    *
    * @category models
    */

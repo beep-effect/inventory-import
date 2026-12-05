@@ -31,7 +31,7 @@ export const Forwarded = LiteralKit(["agents", "app", "ontology"]).pipe(
 export type Forwarded = typeof Forwarded.Type
 export declare namespace Forwarded {
   /**
-   * The encoded form accepted by the `Forwarded` schema, with `brand`.
+   * `Forwarded` encodes as `"agents"`, `"app"`, or `"ontology"`.
    *
    * @category models
    */

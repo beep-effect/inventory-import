@@ -178,7 +178,7 @@ export type MachineMode = typeof MachineMode.Type
 /** `MachineMode` on the wire. */
 export declare namespace MachineMode {
   /**
-   * The encoded form accepted by the `MachineMode` schema, with `brand`.
+   * The encoded form accepted by the `MachineMode` schema.
    *
    * @category models
    */

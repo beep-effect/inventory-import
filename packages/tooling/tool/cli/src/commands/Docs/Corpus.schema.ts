@@ -89,7 +89,7 @@ export type CorpusFolder = typeof CorpusFolder.Type
 
 export declare namespace CorpusFolder {
   /**
-   * The encoded form accepted by the `CorpusFolder` schema.
+   * `CorpusFolder` encodes as `"docs"`, `"goals"`, `"explorations"`, or `"decisions"`.
    *
    * @category models
    */
@@ -251,7 +251,7 @@ export declare namespace Frontmatter {
     }
   }
   /**
-   * The encoded form accepted by the `Frontmatter` schema, with `brand`.
+   * The encoded form accepted by the `Frontmatter` schema.
    *
    * @category models
    */
@@ -540,7 +540,7 @@ export declare namespace LinkTarget {
     }
   }
   /**
-   * The encoded form accepted by the `LinkTarget` schema, with `brand`.
+   * The encoded form accepted by the `LinkTarget` schema.
    *
    * @category models
    */
@@ -851,7 +851,7 @@ export declare namespace Edge {
     }
   }
   /**
-   * The encoded form accepted by the `Edge` schema, with `brand`.
+   * The encoded form accepted by the `Edge` schema.
    *
    * @category models
    */

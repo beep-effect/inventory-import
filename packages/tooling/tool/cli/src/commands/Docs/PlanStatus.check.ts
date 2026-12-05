@@ -47,7 +47,7 @@ export type PlanStatus = typeof PlanStatus.Type
 
 export declare namespace PlanStatus {
   /**
-   * The encoded form accepted by the `PlanStatus` schema.
+   * `PlanStatus` encodes as `"todo"`, `"doing"`, `"done"`, or `"dropped"`.
    *
    * @category models
    */

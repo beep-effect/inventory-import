@@ -67,7 +67,7 @@ export const RefusalReason = LiteralKit(["Exists", "Forbidden"]).pipe(
 export type RefusalReason = typeof RefusalReason.Type
 export declare namespace RefusalReason {
   /**
-   * The encoded form accepted by the `RefusalReason` schema, with `brand`.
+   * The encoded form accepted by the `RefusalReason` schema.
    *
    * @category models
    */

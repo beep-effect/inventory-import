@@ -60,7 +60,7 @@ export const Trust = LiteralKit(["Recorded", "Derived", "Inferred"]).pipe(
 export type Trust = typeof Trust.Type
 export declare namespace Trust {
   /**
-   * The encoded form accepted by the `Trust` schema, with `brand`.
+   * The encoded form accepted by the `Trust` schema.
    *
    * @category models
    */

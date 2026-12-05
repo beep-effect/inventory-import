@@ -118,7 +118,7 @@ export const CaptureMethod = CaptureKind.mapMembers(() => Tuple.make(AppendOnly,
 export type CaptureMethod = typeof CaptureMethod.Type
 export declare namespace CaptureMethod {
   /**
-   * The encoded form accepted by the `CaptureMethod` schema, with `brand`.
+   * The encoded form accepted by the `CaptureMethod` schema.
    *
    * @category models
    */
@@ -255,7 +255,7 @@ export const Cursor = CursorKind.mapMembers(() => Tuple.make(ByteRange, WholeFil
 export type Cursor = typeof Cursor.Type
 export declare namespace Cursor {
   /**
-   * The encoded form accepted by the `Cursor` schema, with `brand`.
+   * The encoded form accepted by the `Cursor` schema.
    *
    * @category models
    */
@@ -325,7 +325,7 @@ export const SecretKind = LiteralKit([
 export type SecretKind = typeof SecretKind.Type
 export declare namespace SecretKind {
   /**
-   * The encoded form accepted by the `SecretKind` schema, with `brand`.
+   * The encoded form accepted by the `SecretKind` schema.
    *
    * @category models
    */
@@ -544,7 +544,7 @@ export const Coverage = CoverageKind.mapMembers(() => Tuple.make(Covered, Idle, 
 export type Coverage = typeof Coverage.Type
 export declare namespace Coverage {
   /**
-   * The encoded form accepted by the `Coverage` schema, with `brand`.
+   * The encoded form accepted by the `Coverage` schema.
    *
    * @category models
    */
@@ -690,7 +690,7 @@ export const Erased = ErasedKind.mapMembers(() => Tuple.make(ErasedSession, Eras
 export type Erased = typeof Erased.Type
 export declare namespace Erased {
   /**
-   * The encoded form accepted by the `Erased` schema, with `brand`.
+   * The encoded form accepted by the `Erased` schema.
    *
    * @category models
    */
@@ -752,7 +752,7 @@ export const ObjectKey = S.String.check(
 export type ObjectKey = typeof ObjectKey.Type
 export declare namespace ObjectKey {
   /**
-   * The encoded form accepted by the `ObjectKey` schema, with `brand`.
+   * The encoded form accepted by the `ObjectKey` schema.
    *
    * @category models
    */

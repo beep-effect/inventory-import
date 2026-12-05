@@ -351,7 +351,7 @@ export declare namespace DeprecatedApisFinding {
     }
   }
   /**
-   * The encoded form accepted by the `DeprecatedApisFinding` schema, with `brand`.
+   * The encoded form accepted by the `DeprecatedApisFinding` schema.
    *
    * @category models
    */

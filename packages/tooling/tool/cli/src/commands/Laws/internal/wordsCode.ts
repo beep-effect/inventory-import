@@ -64,7 +64,7 @@ export type WordsKind = typeof WordsKind.Type
 
 export declare namespace WordsKind {
   /**
-   * The encoded form accepted by the `WordsKind` schema.
+   * `WordsKind` encodes as `"FunctionWords"`, `"ValueWords"`, `"TableOutsideData"`, or `"SentenceOutsideRules"`.
    *
    * @category models
    */

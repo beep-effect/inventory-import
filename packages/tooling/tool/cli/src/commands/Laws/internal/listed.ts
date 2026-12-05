@@ -358,7 +358,7 @@ export declare namespace ListedFinding {
     }
   }
   /**
-   * The encoded form accepted by the `ListedFinding` schema, with `file`, `source`.
+   * The encoded form accepted by the `ListedFinding` schema.
    *
    * @category models
    */
