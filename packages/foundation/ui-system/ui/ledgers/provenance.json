@@ -1,17 +1,3 @@
 {
-  "packages/foundation/ui-system/ui/src/ProposalSource.rules.ts": 1,
-  "packages/foundation/ui-system/ui/src/components/action-bar.tsx": 1,
-  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-cell-variants.tsx": 3,
-  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-cell.tsx": 1,
-  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid.tsx": 3,
-  "packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts": 3,
-  "packages/foundation/ui-system/ui/src/components/faceted.tsx": 3,
-  "packages/foundation/ui-system/ui/src/components/file-upload.tsx": 3,
-  "packages/foundation/ui-system/ui/src/components/sidebar.tsx": 1,
-  "packages/foundation/ui-system/ui/src/components/sonner.tsx": 1,
-  "packages/foundation/ui-system/ui/src/components/sortable.tsx": 2,
-  "packages/foundation/ui-system/ui/src/components/stepper.tsx": 3,
-  "packages/foundation/ui-system/ui/src/components/tour.tsx": 1,
-  "packages/foundation/ui-system/ui/src/hooks/use-debounced-callback.ts": 1,
-  "packages/foundation/ui-system/ui/src/hooks/use-mobile.ts": 1
+  "packages/foundation/ui-system/ui/src/ProposalSource.rules.ts": 1
 }

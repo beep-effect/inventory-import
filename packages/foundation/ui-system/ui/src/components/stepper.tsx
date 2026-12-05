@@ -1,24 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4), and its native Map of
- * steps to an ordered list (collections:check, 2026-11-29); no longer as its registry has it.
- * How its state is held. One stepper on screen is one instance, made for its `useId` (`stepperOf`), and so is one
- * list (`listOf`); each is an atom's value, let go a second after nothing reads it, so the time between a draw and its
- * commit never makes a second one. What upstream's store kept (the steps in order, the current value) is one atom of
- * the stepper, read with `useAtomValue`; the list's tab stop, its "tabbing back out" flag and how many triggers can take
- * the focus are atoms of the list. What upstream's layout effects did is done from the elements' refs, each one function
- * for as long as its part is on screen: the stepper's element's ref is a member of its instance, and each step and each
- * trigger is a part made for its own `useId` (`stepOf`, `triggerOf`), whose ref is a member of what `useAtomValue` gave.
- * What a ref needs from the latest draw (the caller's ref, the step's value, whether it is completed or disabled, the
- * trigger's id) is in a box on the part that the draw writes; a draw that changes one asks for the settle below, which
- * re-reads the boxes (a step's draw always asks, since React moves keyed elements without calling their refs). A step's element files itself with its stepper, a trigger's with its list, keyed by the part's id,
- * and the stepper follows the value it was drawn with (and the callbacks, as upstream's `useValueAsRef` did). The steps
- * are read from what is filed in a microtask after the commit, in the order their elements stand on the page, and
- * written only when they differ; so is the count of triggers; a caller's ref handed anew is moved to it there. A ref
- * React calls again with the same element (an `asChild` slot composes its refs anew in each draw) therefore changes
- * nothing.
- * What each part was drawn within (the stepper, its list, its item) reaches it through one React context, read with
- * `useContext` past the lint: a part finds its stepper by nothing else, since the list may be drawn in a portal far
- * from the stepper's element (the import's steps are), and an atom could hold it only if written during that draw.
+ * A stepper follows its mounted steps in document order and manages keyboard focus among their triggers.
+ *
+ * **Details**
+ *
+ * Registration follows element attachment. After the commit, the stepper reads the order again so moving a keyed step updates navigation even when its ref stays attached. Context associates triggers with the correct stepper across portals.
  *
  * @packageDocumentation
  */
@@ -46,7 +31,6 @@ import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui
 import * as React from "react"
 
 // Local change: run validation on the page runtime from the stepper events.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
 const ROOT_NAME = "Stepper"
