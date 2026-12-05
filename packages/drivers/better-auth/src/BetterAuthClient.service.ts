@@ -175,7 +175,10 @@ export const makeBetterAuthClient = <NotLoaded>(
     yield* asked(() =>
       client.$fetch("/username/claim", {
         method: "POST",
-        body: { username: Redacted.value(username), previous: O.getOrNull(O.map(previous, Redacted.value)) }
+        body: {
+          username: Redacted.value(username),
+          previous: O.match(previous, { onNone: () => null, onSome: Redacted.value })
+        }
       })
     )
   }),

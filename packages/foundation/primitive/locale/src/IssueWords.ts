@@ -174,8 +174,18 @@ export const formIssues = {
   }
 } satisfies Book<typeof FormIssue>
 
-/** Build once per reader. An explicit annotation keeps the field author's original instructions. */
-export const formIssueFormatter = (words: WordsShape) => {
+/**
+ * Format validation failures in the reader's language, with field-specific wording for recognized checks.
+ *
+ * @category constructors
+ */
+export const formIssueFormatterWith = ({
+  words,
+  fieldCheck
+}: {
+  readonly words: WordsShape
+  readonly fieldCheck: SchemaIssue.CheckHook
+}) => {
   const say = words.say(formIssues)
   const leafHook: SchemaIssue.LeafHook = (issue) => {
     const original = SchemaIssue.defaultLeafHook(issue)
@@ -194,6 +204,8 @@ export const formIssueFormatter = (words: WordsShape) => {
     })
   }
   const checkHook: SchemaIssue.CheckHook = (issue) => {
+    const field = fieldCheck(issue)
+    if (P.isString(field)) return field
     const annotated = SchemaIssue.defaultCheckHook(issue)
     if (P.isString(annotated)) return annotated
     if (!(issue.issue instanceof SchemaIssue.InvalidValue) || P.isString(issue.issue.annotations?.expected))
@@ -259,3 +271,6 @@ export const formIssueFormatter = (words: WordsShape) => {
   }
   return SchemaIssue.makeFormatterStandardSchemaV1({ leafHook, checkHook })
 }
+
+/** Build the standard field formatter once per reader. */
+export const formIssueFormatter = (words: WordsShape) => formIssueFormatterWith({ words, fieldCheck: () => undefined })

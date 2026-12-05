@@ -9,7 +9,10 @@ import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+
+import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 import { Button } from "@inventory/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
@@ -22,10 +25,7 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
   const submit = useAtomSet(saveUsername)
   const result = useAtomValue(saveUsername)
   const failure = AsyncResult.isFailure(result) ? Cause.findErrorOption(result.cause) : O.none()
-  const unavailable = O.exists(
-    failure,
-    (error) => P.isTagged(error, "BetterAuthRefused") && O.contains(error.status, 409)
-  )
+  const unavailable = O.exists(failure, (error) => S.is(BetterAuthRefused)(error) && O.contains(error.status, 409))
   return (
     <form
       className="grid gap-4"
@@ -43,7 +43,7 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          defaultValue={O.getOrElse(O.map(previous, Redacted.value), () => "")}
+          defaultValue={O.match(previous, { onNone: () => "", onSome: Redacted.value })}
           required
           minLength={3}
           maxLength={30}
@@ -80,7 +80,12 @@ function UsernameSetting() {
       </div>
     )
   if (!AsyncResult.isSuccess(current)) return <p role="status">Loading username…</p>
-  return <ClaimUsername key={O.getOrElse(O.map(current.value, Redacted.value), () => "")} previous={current.value} />
+  return (
+    <ClaimUsername
+      key={O.match(current.value, { onNone: () => "", onSome: Redacted.value })}
+      previous={current.value}
+    />
+  )
 }
 
 /**

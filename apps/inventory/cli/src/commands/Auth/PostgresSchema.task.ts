@@ -102,6 +102,7 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
     }),
     store: AuthStore.Enum.Postgres,
     declared: authPlugins({
+      usernames: O.none(),
       signInCodes: O.some({ deliver: () => Effect.void }),
       directory: secret.pipe(directoryPlugins, O.some)
     })

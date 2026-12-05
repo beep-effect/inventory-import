@@ -17,7 +17,13 @@
     "./*.ports": "./src/*.ports.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.value": "./src/*.value.ts",
-    "./internal/*": null
+    "./internal/*": null,
+    "./*.event": "./src/*.event.ts",
+    "./*.command": "./src/*.command.ts",
+    "./*.decision": "./src/*.decision.ts",
+    "./*.aggregate": "./src/*.aggregate.ts",
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.query": "./src/*.query.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

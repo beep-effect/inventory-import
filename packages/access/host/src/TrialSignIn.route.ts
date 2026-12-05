@@ -102,10 +102,7 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
-              ...O.match(registry, {
-                onNone: () => ({}),
-                onSome: ({ client }) => (directory ? {} : { usernames: client })
-              }),
+              usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none()
             })

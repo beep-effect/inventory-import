@@ -104,7 +104,11 @@ const planned = Effect.fn("auth.planned")(function* (
     composeAuth({
       rules: options,
       store: AuthStore.Enum.D1,
-      declared: authPlugins({ signInCodes: O.some({ deliver: () => Effect.void }), directory: O.none() })
+      declared: authPlugins({
+        usernames: O.none(),
+        signInCodes: O.some({ deliver: () => Effect.void }),
+        directory: O.none()
+      })
     })
   )
 })

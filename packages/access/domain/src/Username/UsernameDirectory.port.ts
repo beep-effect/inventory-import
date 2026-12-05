@@ -21,10 +21,19 @@ import type { UsernameServerApi } from "./UsernameServer.api.ts"
 export type UsernameClient = Effect.Effect<ClientOf<typeof UsernameServerApi>, never, Scope.Scope>
 
 /**
+ * The private client available to a browser authentication request.
+ *
+ * @category models
+ */
+export interface UsernameDirectoryShape {
+  readonly client: UsernameClient
+}
+
+/**
  * How Better Auth reaches the authoritative sign-in name registry.
  *
  * @category services
  */
-export class UsernameDirectory extends Context.Service<UsernameDirectory, { readonly client: UsernameClient }>()(
+export class UsernameDirectory extends Context.Service<UsernameDirectory, UsernameDirectoryShape>()(
   $I.id("UsernameDirectory")
 ) {}

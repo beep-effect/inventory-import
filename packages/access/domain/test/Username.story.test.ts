@@ -13,21 +13,18 @@ import * as Str from "effect/String"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { TypedUsername, Username } from "@inventory/access-contract/Session/values/Username.value"
-import {
-  AccountUsername,
-  AccountUsernameSet,
-  ClaimUsername,
-  CurrentUsername,
-  ReplaceUsername,
-  UsernameChanged,
-  UsernameClaim,
-  UsernameClaimed,
-  UsernameOwner,
-  UsernameReads,
-  UsernameReleased,
-  Usernames,
-  UsernameTaken
-} from "@inventory/access-domain/Username/Username.model"
+import { AccountUsername } from "@inventory/access-domain/Username/AccountUsername.aggregate"
+import { CurrentUsername } from "@inventory/access-domain/Username/CurrentUsername.query"
+import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
+import { UsernameChanged } from "@inventory/access-domain/Username/UsernameChanged.rejection"
+import { UsernameClaim } from "@inventory/access-domain/Username/UsernameClaim.aggregate"
+import { UsernameOwner } from "@inventory/access-domain/Username/UsernameOwner.query"
+import { UsernameTaken } from "@inventory/access-domain/Username/UsernameTaken.rejection"
+import { ClaimUsername } from "@inventory/access-domain/Username/commands/ClaimUsername.command"
+import { ReplaceUsername } from "@inventory/access-domain/Username/commands/ReplaceUsername.command"
+import { AccountUsernameSet } from "@inventory/access-domain/Username/events/AccountUsernameSet.event"
+import { UsernameClaimed } from "@inventory/access-domain/Username/events/UsernameClaimed.event"
+import { UsernameReleased } from "@inventory/access-domain/Username/events/UsernameReleased.event"
 import { UserId } from "@inventory/kernel/Ids"
 
 const story = Story.make(Usernames, { layer: UsernameReads })

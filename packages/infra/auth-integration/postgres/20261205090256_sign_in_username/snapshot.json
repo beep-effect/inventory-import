@@ -2,9 +2,7 @@
   "version": "10",
   "dialect": "postgres",
   "id": "ec29b660-d58c-40bd-88b1-d6a46daa699c",
-  "prevIds": [
-    "e9cee484-c0eb-4509-acc4-313b2d649e63"
-  ],
+  "prevIds": ["e9cee484-c0eb-4509-acc4-313b2d649e63"],
   "ddl": [
     {
       "schema": "public",
@@ -2684,14 +2682,10 @@
       "table": "account",
       "name": "account_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2701,14 +2695,10 @@
       "table": "invitation",
       "name": "invitation_organizationId_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "organizationId"
-      ],
+      "columns": ["organizationId"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2718,14 +2708,10 @@
       "table": "invitation",
       "name": "invitation_inviterId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "inviterId"
-      ],
+      "columns": ["inviterId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2735,14 +2721,10 @@
       "table": "member",
       "name": "member_organizationId_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "organizationId"
-      ],
+      "columns": ["organizationId"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2752,14 +2734,10 @@
       "table": "member",
       "name": "member_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2769,14 +2747,10 @@
       "table": "scimGroupMember",
       "name": "scimGroupMember_groupId_scimGroup_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "groupId"
-      ],
+      "columns": ["groupId"],
       "schemaTo": "public",
       "tableTo": "scimGroup",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2786,14 +2760,10 @@
       "table": "scimGroupMember",
       "name": "scimGroupMember_scimUserId_scimUser_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "scimUserId"
-      ],
+      "columns": ["scimUserId"],
       "schemaTo": "public",
       "tableTo": "scimUser",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2803,14 +2773,10 @@
       "table": "scimIdentityTombstone",
       "name": "scimIdentityTombstone_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2820,14 +2786,10 @@
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_scimUserId_scimUser_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "scimUserId"
-      ],
+      "columns": ["scimUserId"],
       "schemaTo": "public",
       "tableTo": "scimUser",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2837,14 +2799,10 @@
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2854,14 +2812,10 @@
       "table": "scimSubject",
       "name": "scimSubject_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2871,14 +2825,10 @@
       "table": "scimUser",
       "name": "scimUser_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2888,14 +2838,10 @@
       "table": "session",
       "name": "session_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -2904,9 +2850,7 @@
       "schema": "public",
       "table": "account",
       "name": "account_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2914,9 +2858,7 @@
       "schema": "public",
       "table": "invitation",
       "name": "invitation_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2924,9 +2866,7 @@
       "schema": "public",
       "table": "member",
       "name": "member_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2934,9 +2874,7 @@
       "schema": "public",
       "table": "organization",
       "name": "organization_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2944,9 +2882,7 @@
       "schema": "public",
       "table": "rateLimit",
       "name": "rateLimit_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2954,9 +2890,7 @@
       "schema": "public",
       "table": "scimConnectionBinding",
       "name": "scimConnectionBinding_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2964,9 +2898,7 @@
       "schema": "public",
       "table": "scimGroup",
       "name": "scimGroup_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2974,9 +2906,7 @@
       "schema": "public",
       "table": "scimGroupMember",
       "name": "scimGroupMember_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2984,9 +2914,7 @@
       "schema": "public",
       "table": "scimIdentityTombstone",
       "name": "scimIdentityTombstone_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -2994,9 +2922,7 @@
       "schema": "public",
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3004,9 +2930,7 @@
       "schema": "public",
       "table": "scimSubject",
       "name": "scimSubject_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3014,9 +2938,7 @@
       "schema": "public",
       "table": "scimUser",
       "name": "scimUser_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3024,9 +2946,7 @@
       "schema": "public",
       "table": "session",
       "name": "session_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3034,9 +2954,7 @@
       "schema": "public",
       "table": "user",
       "name": "user_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3044,9 +2962,7 @@
       "schema": "public",
       "table": "verification",
       "name": "verification_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3054,9 +2970,7 @@
       "schema": "public",
       "table": "directoryLink",
       "name": "directoryLink_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3065,9 +2979,7 @@
       "table": "organization",
       "name": "organization_slug_key",
       "nameExplicit": false,
-      "columns": [
-        "slug"
-      ],
+      "columns": ["slug"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3076,9 +2988,7 @@
       "table": "rateLimit",
       "name": "rateLimit_key_key",
       "nameExplicit": false,
-      "columns": [
-        "key"
-      ],
+      "columns": ["key"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3087,9 +2997,7 @@
       "table": "scimConnectionBinding",
       "name": "scimConnectionBinding_connectionKey_key",
       "nameExplicit": false,
-      "columns": [
-        "connectionKey"
-      ],
+      "columns": ["connectionKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3098,9 +3006,7 @@
       "table": "scimGroup",
       "name": "scimGroup_displayNameKey_key",
       "nameExplicit": false,
-      "columns": [
-        "displayNameKey"
-      ],
+      "columns": ["displayNameKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3109,9 +3015,7 @@
       "table": "scimGroup",
       "name": "scimGroup_externalIdKey_key",
       "nameExplicit": false,
-      "columns": [
-        "externalIdKey"
-      ],
+      "columns": ["externalIdKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3120,9 +3024,7 @@
       "table": "scimGroup",
       "name": "scimGroup_orderKey_key",
       "nameExplicit": false,
-      "columns": [
-        "orderKey"
-      ],
+      "columns": ["orderKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3131,9 +3033,7 @@
       "table": "scimGroupMember",
       "name": "scimGroupMember_membershipKey_key",
       "nameExplicit": false,
-      "columns": [
-        "membershipKey"
-      ],
+      "columns": ["membershipKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3142,9 +3042,7 @@
       "table": "scimIdentityTombstone",
       "name": "scimIdentityTombstone_externalIdKey_key",
       "nameExplicit": false,
-      "columns": [
-        "externalIdKey"
-      ],
+      "columns": ["externalIdKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3153,9 +3051,7 @@
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_grantKey_key",
       "nameExplicit": false,
-      "columns": [
-        "grantKey"
-      ],
+      "columns": ["grantKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3164,9 +3060,7 @@
       "table": "scimSubject",
       "name": "scimSubject_userId_key",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3175,9 +3069,7 @@
       "table": "scimUser",
       "name": "scimUser_connectionUserKey_key",
       "nameExplicit": false,
-      "columns": [
-        "connectionUserKey"
-      ],
+      "columns": ["connectionUserKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3186,9 +3078,7 @@
       "table": "scimUser",
       "name": "scimUser_userNameKey_key",
       "nameExplicit": false,
-      "columns": [
-        "userNameKey"
-      ],
+      "columns": ["userNameKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3197,9 +3087,7 @@
       "table": "scimUser",
       "name": "scimUser_externalIdKey_key",
       "nameExplicit": false,
-      "columns": [
-        "externalIdKey"
-      ],
+      "columns": ["externalIdKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3208,9 +3096,7 @@
       "table": "scimUser",
       "name": "scimUser_orderKey_key",
       "nameExplicit": false,
-      "columns": [
-        "orderKey"
-      ],
+      "columns": ["orderKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3219,9 +3105,7 @@
       "table": "session",
       "name": "session_token_key",
       "nameExplicit": false,
-      "columns": [
-        "token"
-      ],
+      "columns": ["token"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3230,9 +3114,7 @@
       "table": "user",
       "name": "user_username_key",
       "nameExplicit": false,
-      "columns": [
-        "username"
-      ],
+      "columns": ["username"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -3241,9 +3123,7 @@
       "table": "user",
       "name": "user_email_key",
       "nameExplicit": false,
-      "columns": [
-        "email"
-      ],
+      "columns": ["email"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     }

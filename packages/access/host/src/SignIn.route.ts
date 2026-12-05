@@ -106,7 +106,7 @@ export const signIn = (options: {
             rules: built,
             store: AuthStore.Enum.D1,
             declared: authPlugins({
-              ...O.match(registry, { onNone: () => ({}), onSome: ({ client }) => ({ usernames: client }) }),
+              usernames: O.map(registry, ({ client }) => client),
               signInCodes: options.signInCodes,
               directory: O.none()
             })

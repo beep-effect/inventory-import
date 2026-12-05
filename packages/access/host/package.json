@@ -40,7 +40,8 @@
     "./TrialSchema": "./src/TrialSchema.config.ts",
     "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
     "./TrialPostgres": "./src/TrialPostgres.config.ts",
-    "./TrialSignIn": "./src/TrialSignIn.route.ts"
+    "./TrialSignIn": "./src/TrialSignIn.route.ts",
+    "./Username": "./src/Username.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

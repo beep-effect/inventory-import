@@ -29,13 +29,13 @@ import { memberUsernames } from "./Username.config.ts"
  */
 export const authPlugins = (input: {
   /** The private registry for this browser authentication handler. */
-  readonly usernames?: UsernameClient
+  readonly usernames: O.Option<UsernameClient>
   /** Where sign-in codes go; none offers no sign-in by code. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
-  ...O.toArray(O.map(O.fromUndefinedOr(input.usernames), memberUsernames)),
+  ...O.toArray(O.map(input.usernames, memberUsernames)),
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)
 ]

@@ -13,6 +13,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import { InMemory } from "@alchemy.run/domain/InMemory"
 
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
+import type { UsernameDirectoryShape } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 
@@ -32,11 +33,10 @@ export const usernameDirectoryOver = (binding: ModelBinding) =>
       const bound = HttpClient.transform(http, (execute) =>
         Effect.provideService(execute, FetchHttpClient.Fetch, fetch)
       )
-      return UsernameDirectory.of({
-        client: UsernameServerApi.clientHttp("http://model" + usernameServerPath).pipe(
-          Effect.provideService(HttpClient.HttpClient, bound)
-        )
-      })
+      const client: UsernameDirectoryShape["client"] = UsernameServerApi.clientHttp(
+        "http://model" + usernameServerPath
+      ).pipe(Effect.provideService(HttpClient.HttpClient, bound))
+      return UsernameDirectory.of({ client })
     })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 
@@ -50,6 +50,9 @@ export const UsernameDirectoryMemory = Layer.effect(
   Effect.gen(function* () {
     const context =
       yield* Effect.context<Exclude<Effect.Services<typeof UsernameServerApi.clientInProcess>, Scope.Scope>>()
-    return UsernameDirectory.of({ client: UsernameServerApi.clientInProcess.pipe(Effect.provideContext(context)) })
+    const client: UsernameDirectoryShape["client"] = UsernameServerApi.clientInProcess.pipe(
+      Effect.provideContext(context)
+    )
+    return UsernameDirectory.of({ client })
   })
 ).pipe(Layer.provide(Usernames.layer(UsernameReads, { legacyData: false })), Layer.provide(InMemory))

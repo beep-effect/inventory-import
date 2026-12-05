@@ -6,8 +6,10 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 
 import type { BetterAuthPlugin, DBAdapter } from "better-auth"
 import { APIError, createAuthEndpoint, createAuthMiddleware, sessionMiddleware } from "better-auth/api"
@@ -16,23 +18,24 @@ import { username } from "better-auth/plugins/username"
 import { hook } from "@beep/better-auth/Hooks"
 
 import { TypedUsername } from "@inventory/access-contract/Session/values/Username.value"
+import { UsernameChanged } from "@inventory/access-domain/Username/UsernameChanged.rejection"
 import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
+import { UsernameTaken } from "@inventory/access-domain/Username/UsernameTaken.rejection"
 import { UserId } from "@inventory/kernel/Ids"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 
-const save = S.Struct({ username: TypedUsername, previous: S.NullOr(TypedUsername) })
-const owned = S.Struct({ userId: UserId })
+const decodeSubject = S.decodeEffect(UserId)
 const failed = () =>
   APIError.from("SERVICE_UNAVAILABLE", {
     code: "USERNAME_SERVICE_UNAVAILABLE",
     message: "Could not reach the username service."
   })
 const refused = (error: unknown) => {
-  if (P.isTagged(error, "UsernameTaken"))
+  if (S.is(UsernameTaken)(error))
     return APIError.from("CONFLICT", { code: "USERNAME_UNAVAILABLE", message: "That username is unavailable." })
-  if (P.isTagged(error, "UsernameChanged"))
+  if (S.is(UsernameChanged)(error))
     return APIError.from("PRECONDITION_FAILED", {
       code: "USERNAME_CHANGED",
       message: "Your username has changed. Open the setting again."
@@ -42,20 +45,22 @@ const refused = (error: unknown) => {
 
 const usernameLookup =
   ({ adapter, client }: { readonly adapter: DBAdapter; readonly client: UsernameClient }): DBAdapter["findOne"] =>
-  <T>(query: Parameters<DBAdapter["findOne"]>[0]) =>
-    Effect.gen(function* () {
+  <T>(query: Parameters<DBAdapter["findOne"]>[0]) => {
+    const lookup = Effect.fnUntraced(function* (): Effect.fn.Return<T | null, APIError, Scope.Scope> {
       const [condition] = query.where
       if (query.model !== "user" || query.where.length !== 1 || condition?.field !== "username")
         return yield* Effect.fail(failed())
       const canonical = yield* S.decodeUnknownEffect(TypedUsername)(condition.value).pipe(Effect.mapError(failed))
       const registry = yield* client
-      const id = yield* registry.UsernameOwner({ username: canonical }).pipe(Effect.mapError(failed))
-      if (id === null) return null
+      const id = O.fromNullOr(yield* registry.UsernameOwner({ username: canonical }).pipe(Effect.mapError(failed)))
+      if (O.isNone(id)) return null
       return yield* Effect.tryPromise({
-        try: () => adapter.findOne<T>({ ...query, where: [{ field: "id", value: id }] }),
+        try: () => adapter.findOne<T>({ ...query, where: [{ field: "id", value: id.value }] }),
         catch: failed
       })
-    }).pipe(Effect.scoped, hook)
+    })
+    return lookup().pipe(Effect.scoped, hook)
+  }
 
 /**
  * Compose Better Auth's password endpoint with private, session-authorized account settings.
@@ -64,35 +69,46 @@ const usernameLookup =
  */
 export const memberUsernames = (client: UsernameClient): AuthPluginDeclaration => {
   const native = username({ displayUsername: false })
+  const current = Effect.fn("Username.current")(function* (
+    subject: string
+  ): Effect.fn.Return<{ username: TypedUsername | null }, APIError, Scope.Scope> {
+    const userId = yield* decodeSubject(subject).pipe(Effect.mapError(failed))
+    const registry = yield* client
+    const username = yield* registry.CurrentUsername({ userId }).pipe(Effect.mapError(failed))
+    return { username }
+  })
+  const save = Effect.fn("Username.save")(function* (input: {
+    readonly subject: string
+    readonly username: TypedUsername
+    readonly previous: O.Option<TypedUsername>
+  }): Effect.fn.Return<{ status: true }, APIError, Scope.Scope> {
+    const userId = yield* decodeSubject(input.subject).pipe(Effect.mapError(failed))
+    const registry = yield* client
+    const replacement = input.username
+    yield* O.match(input.previous, {
+      onNone: () => registry.ClaimUsername({ userId, username: replacement }),
+      onSome: (previous) => registry.ReplaceUsername({ userId, previous, replacement })
+    }).pipe(Effect.mapError(refused))
+    return { status: true }
+  })
   const plugin = {
     id: "member-username",
     endpoints: {
       signInUsername: native.endpoints.signInUsername,
-      currentUsername: createAuthEndpoint("/username/current", { method: "GET", use: [sessionMiddleware] }, (ctx) =>
-        Effect.gen(function* () {
-          const input = yield* S.decodeEffect(owned)({ userId: ctx.context.session.user.id })
-          const registry = yield* client
-          const current = yield* registry.CurrentUsername(input)
-          ctx.setHeader("Cache-Control", "private, no-store")
-          return { username: current }
-        }).pipe(Effect.mapError(failed), Effect.scoped, hook)
-      ),
+      currentUsername: createAuthEndpoint("/username/current", { method: "GET", use: [sessionMiddleware] }, (ctx) => {
+        ctx.setHeader("Cache-Control", "private, no-store")
+        return current(ctx.context.session.user.id).pipe(Effect.scoped, hook)
+      }),
       saveUsername: createAuthEndpoint(
         "/username/claim",
         {
           method: "POST",
-          body: S.toStandardSchemaV1(save),
+          body: S.toStandardSchemaV1(
+            S.Struct({ username: TypedUsername, previous: S.OptionFromNullOr(TypedUsername) })
+          ),
           use: [sessionMiddleware]
         },
-        (ctx) =>
-          Effect.gen(function* () {
-            const { userId } = yield* S.decodeEffect(owned)({ userId: ctx.context.session.user.id })
-            const registry = yield* client
-            const { previous, username: replacement } = ctx.body
-            if (previous === null) yield* registry.ClaimUsername({ userId, username: replacement })
-            else yield* registry.ReplaceUsername({ userId, previous, replacement })
-            return { status: true }
-          }).pipe(Effect.mapError(refused), Effect.scoped, hook)
+        (ctx) => save({ subject: ctx.context.session.user.id, ...ctx.body }).pipe(Effect.scoped, hook)
       )
     },
     hooks: {

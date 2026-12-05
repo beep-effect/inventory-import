@@ -19,6 +19,7 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import * as English from "@beep/locale/English"
+import { formIssueFormatterWith } from "@beep/locale/IssueWords"
 import type { WordsShape } from "@beep/locale/Words"
 import { Email } from "@beep/schema/Email"
 
@@ -26,7 +27,7 @@ import { TypedUsername } from "@inventory/access-contract/Session/values/Usernam
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
-import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
+import { accessFormsWith } from "../Access/AccessForms.runtime.ts"
 import { auth } from "../Access/Auth.browser.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
@@ -126,15 +127,16 @@ export const identifierMissing = "Give your email or username."
  */
 export const identifierRefused = "Enter an email address or a username of 3–30 letters, digits, periods or underscores."
 
+const identifierPresent = S.isNonEmpty().abort()
+const identifierAllowed = S.makeFilter(
+  (entry: string) => O.isSome(S.decodeOption(TypedUsername)(entry)) || O.isSome(S.decodeOption(Email)(entry))
+)
+
 const SignInIdentifier = BlankText.pipe(
   S.decodeTo(
-    S.String.check(
-      S.isNonEmpty({ message: identifierMissing }).abort(),
-      S.makeFilter(
-        (entry) => O.isSome(S.decodeOption(TypedUsername)(entry)) || O.isSome(S.decodeOption(Email)(entry)),
-        { message: identifierRefused }
-      )
-    ).pipe(S.decodeTo(S.Union([Email, S.RedactedFromValue(TypedUsername)]))),
+    S.String.check(identifierPresent, identifierAllowed).pipe(
+      S.decodeTo(S.Union([Email, S.RedactedFromValue(TypedUsername)]))
+    ),
     SchemaTransformation.transform({ decode: sanitized, encode: identity })
   )
 )
@@ -305,7 +307,16 @@ export const makeSignInForms = (options: {
   readonly words: WordsShape
   readonly signedIn: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
 }) => {
-  const accessForms = accessFormsFor(options.words)
+  const accessForms = accessFormsWith(
+    formIssueFormatterWith({
+      words: options.words,
+      fieldCheck: ({ filter }) => {
+        if (filter === identifierPresent) return identifierMissing
+        if (filter === identifierAllowed) return identifierRefused
+        return undefined
+      }
+    })
+  )
   const signIn = Effect.fn("SignIn.signIn")(function* (
     fields: SignInForm
   ): Effect.fn.Return<void, SignInRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
