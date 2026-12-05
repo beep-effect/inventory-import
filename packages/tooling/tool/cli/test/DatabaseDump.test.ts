@@ -68,6 +68,7 @@ const listedAsWrangler = json([
   {
     results: [
       made("d1_migrations", 'CREATE TABLE "d1_migrations"(id INTEGER)'),
+      made("importChunk", 'CREATE TABLE "importChunk" (id TEXT, rows TEXT)'),
       made("item", 'CREATE TABLE "item" (id TEXT)'),
       made("itemSearch", "CREATE VIRTUAL TABLE itemSearch USING fts5(name)"),
       made("itemSearch_config", "CREATE TABLE 'itemSearch_config'(k PRIMARY KEY, v)"),
@@ -97,6 +98,7 @@ interface World {
   readonly yes: boolean
   readonly state: Answer
   readonly tables: Answer
+  readonly checkEmpty: Effect.Effect<Answer>
   readonly configReads: ReadonlyArray<{ readonly file: string; readonly body: string }>
   /** What the export does: its exit code, or never ending. */
   readonly ends: O.Option<number>
@@ -112,6 +114,9 @@ const world = (over: Partial<World> = {}) =>
     yes: true,
     state: workstationAnswer({ stdout: record, stderr: "", code: 0 }),
     tables: workstationAnswer({ stdout: listedAsWrangler, stderr: "", code: 0 }),
+    checkEmpty: Effect.succeed(
+      workstationAnswer({ stdout: json([{ results: [{ has_rows: 0 }] }]), stderr: "", code: 0 })
+    ),
     configReads: [],
     ends: O.some(0),
     contents: O.some(dumpText),
@@ -165,7 +170,7 @@ const standIn: {
       })
       if (A.contains(args, "alchemy")) return w.current.state
       yield* readConfig(args)
-      return w.current.tables
+      return A.contains(args, tablesQuery) ? w.current.tables : yield* w.current.checkEmpty
     })
   )
   const quiet: WorkstationShape["quiet"] = dual(
@@ -248,6 +253,7 @@ const fixtures = (input: {
 type RunOptions = Partial<typeof options> & {
   readonly shell?: Readonly<Record<string, string>>
   readonly dotenv?: Readonly<Record<string, string>>
+  readonly beforeDump?: (home: string) => Effect.Effect<void, PlatformError>
 }
 
 /** What a dump left: what stopped it, its home folder, the dumps' folder, the files in it and whether it is there. */
@@ -276,12 +282,13 @@ const run: {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-    const { shell, dotenv = {}, ...request } = over
+    const { shell, dotenv = {}, beforeDump, ...request } = over
     yield* Effect.forEach(
       R.toEntries(dotenv),
       ([name, content]) => fs.writeFileString(path.join(home, name), content),
       { concurrency: 1, discard: true }
     )
+    if (beforeDump !== undefined) yield* beforeDump(home)
     const context = yield* Layer.build(fixtures({ root: home, path, shell }))
     const stopped = yield* databaseDump({ ...options, ...request, home: O.some(home) }).pipe(
       Effect.provideService(Workstation, standIn(w, fs)),
@@ -359,9 +366,11 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       )
       expect(result.there).toBe(false)
       const text = A.join(w.current.log, "\n")
-      assertTrue(Str.includes("bunx alchemy state read inventory/staging/Database --profile inventory-staging")(text))
+      assertTrue(
+        Str.includes("bunx alchemy state read inventory/staging/Database --read-only --profile inventory-staging")(text)
+      )
       assertTrue(Str.includes(`stops after ${Duration.toMinutes(exportLimit)} minutes`)(text))
-      assertTrue(Str.includes("Nothing is uploaded")(text))
+      assertTrue(Str.includes("verify that a row-free export is from empty tables")(text))
     })
   )
 
@@ -421,6 +430,22 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
   )
 
   it.effect(
+    "refuses the deprecated Wrangler global credentials that would win over the selected staging token",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const w = world()
+      const result = yield* run(w, {
+        shell: { CF_API_KEY: "synthetic-key" },
+        dotenv: { ".env": "CF_EMAIL=unselected@example.test\n" }
+      })
+      assertSome(
+        result.stopped,
+        "Unset CF_API_KEY, CF_EMAIL in the shell and root environment files for the staging export. Nothing was exported."
+      )
+      expect(w.current.log).toEqual([])
+    })
+  )
+
+  it.effect(
     "changing the preview profile cannot select the legacy source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
@@ -428,7 +453,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       assertNone(result.stopped)
       expect(A.head(started(w))).toEqual(
         O.some(
-          `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --profile inventory-staging`
+          `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --read-only --profile inventory-staging`
         )
       )
     })
@@ -466,7 +491,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       assertNone(result.stopped)
       expect(A.head(started(w))).toEqual(
         O.some(
-          `ask: ${legacyShell} env CI=true bunx alchemy state read inventory/staging/Database --profile inventory-preview`
+          `ask: ${legacyShell} env CI=true bunx alchemy state read inventory/staging/Database --read-only --profile inventory-preview`
         )
       )
       expect(A.head(w.current.log)).toEqual(O.some(expect.stringContaining("legacy staging in the preview account")))
@@ -484,7 +509,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const w = world()
       yield* run(w, { stage: "prod" })
       expect(A.head(started(w))).toEqual(
-        O.some("ask: env CI=true bunx alchemy state read inventory/prod/Database --profile inventory-production")
+        O.some("ask: bunx alchemy state read inventory/prod/Database --read-only --profile inventory-production")
       )
     })
   )
@@ -525,18 +550,18 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const config = yield* Effect.fromOption(A.head(w.current.configReads)).pipe(Effect.orDie)
       const configStillExists = yield* fs.exists(config.file)
       expect(configStillExists).toBe(false)
-      const flags = `WRANGLER_WRITE_LOGS=false WRANGLER_OUTPUT_FILE_PATH= WRANGLER_OUTPUT_FILE_DIRECTORY= WRANGLER_SEND_METRICS=false bunx wrangler --cwd ${path.dirname(config.file)} --config ${config.file} d1`
+      const flags = `CLOUDFLARE_API_BASE_URL=https://api.cloudflare.com/client/v4 CLOUDFLARE_API_HEADERS={} WRANGLER_API_ENVIRONMENT=production WRANGLER_WRITE_LOGS=false WRANGLER_OUTPUT_FILE_PATH= WRANGLER_OUTPUT_FILE_DIRECTORY= WRANGLER_SEND_METRICS=false bunx wrangler --cwd ${path.dirname(config.file)} --config ${config.file} d1`
       expect(started(w)).toEqual([
-        `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --profile inventory-staging`,
+        `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --read-only --profile inventory-staging`,
         `ask: ${stagingShell} env WRANGLER_LOG=log ${flags} execute DUMP_DATABASE --remote --json --command ${tablesQuery}`,
-        `quiet: ${stagingShell} env WRANGLER_LOG=none ${flags} export DUMP_DATABASE --remote --skip-confirmation --no-schema --table item --table user --output ${result.file}`
+        `quiet: ${stagingShell} env WRANGLER_LOG=none ${flags} export DUMP_DATABASE --remote --skip-confirmation --no-schema --table importChunk --table item --table user --output ${result.file}`
       ])
       expect(result.files).toEqual(["staging-isolated-1970-01-01T000000Z.sql"])
       expect(result.folderMode).toBe(0o700)
       expect(result.fileMode).toBe(0o600)
       expect(result.text).toBe(dumpText)
       expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([
-        `say: A dump of isolated staging is in ~/inventory-dumps/staging-isolated-1970-01-01T000000Z.sql: 3 rows of 2 tables, readable by you alone. Nothing was uploaded.`,
+        `say: A dump of isolated staging is in ~/inventory-dumps/staging-isolated-1970-01-01T000000Z.sql: 3 rows of 3 tables, readable by you alone. Nothing was uploaded.`,
         `say: 1 rows of importChunk are longer than D1 loads back (${longestStatement} bytes a statement): use a transfer that preserves these rows before cutover.`,
         "say: It holds no schema, no search index and no migrations' ledger: a new stage has those from its own deploy.",
         "say: It holds every person's email and password hash. Keep it private and retain it until transfer and recovery have been verified."
@@ -669,21 +694,148 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
   )
 
   it.effect(
-    "zero exit without replacing the output is refused, and a written empty export succeeds",
+    "a child that writes no SQL cannot declare a successful export",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
-      const skipped = world({ contents: O.none() })
-      const refused = yield* run(skipped, { stage: "pr-42" })
-      assertSome(
-        refused.stopped,
-        "Wrangler returned without writing an export. The unfinished file was removed. No dump was taken."
-      )
-      expect(refused.files).toEqual([])
-      const empty = world({ contents: O.some("") })
+      for (const contents of [O.none<string>(), O.some("")]) {
+        const skipped = world({ contents })
+        const refused = yield* run(skipped, { stage: "pr-42" })
+        assertSome(
+          refused.stopped,
+          "Wrangler returned without writing an export. The unfinished file was removed. No dump was taken."
+        )
+        expect(refused.files).toEqual([])
+      }
+    })
+  )
+
+  it.effect(
+    "accepts a D1 preamble alone only when the pinned database answers that its tables are empty",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const contents = O.some("PRAGMA defer_foreign_keys=TRUE;")
+      const empty = world({ contents })
       const exported = yield* run(empty, { stage: "pr-42" })
       assertNone(exported.stopped)
       expect(exported.files).toEqual([expect.stringMatching(/^pr-42-.*Z\.sql$/)])
-      expect(A.some(empty.current.log, Str.includes("0 rows of 2 tables"))).toBe(true)
+      expect(A.some(empty.current.log, Str.includes("0 rows of 3 tables"))).toBe(true)
+      expect(A.some(empty.current.log, Str.includes('exists(select 1 from "item")'))).toBe(true)
       expect(A.some(empty.current.log, Str.includes(privateLink))).toBe(false)
+
+      const checkEmpty = Effect.succeed(
+        workstationAnswer({ stdout: json([{ results: [{ has_rows: 1 }] }]), stderr: "", code: 0 })
+      )
+      const refused = yield* run(world({ contents, checkEmpty }), { stage: "pr-42" })
+      assertSome(
+        refused.stopped,
+        "The export contained no rows, and the database could not be confirmed empty. The unfinished file was removed."
+      )
+      expect(refused.files).toEqual([])
+    })
+  )
+
+  it.effect(
+    "refuses non-SQL, torn statements, and INSERTs into tables outside the export",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      for (const contents of [
+        "<html>bad download</html>",
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "item" ("id") VALUES('torn`,
+        `PRAGMA defer_foreign_keys=TRUE;\nINSERT INTO "unlisted" ("id") VALUES('another table');`
+      ]) {
+        const refused = yield* run(world({ contents: O.some(contents) }), { stage: "pr-42" })
+        assertSome(
+          refused.stopped,
+          "The SQL does not match D1 data export format for the selected tables. The unfinished file was removed."
+        )
+        expect(refused.files).toEqual([])
+      }
+    })
+  )
+
+  it.effect(
+    "counts multiline D1 statements with escaped quotes, nested values and blobs as one row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const contents = O.some(
+        `PRAGMA defer_foreign_keys=TRUE;\r\nINSERT INTO "item" ("i"")d","data") VALUES (replace('a''b;\r\nsecond','\\r',char(13)),X'00af');`
+      )
+      const w = world({ contents })
+      const exported = yield* run(w, {})
+      assertNone(exported.stopped)
+      expect(A.some(w.current.log, Str.includes("1 rows of 3 tables"))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "preserves a quoted escape and multibyte text across the file stream chunks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const prefix = `PRAGMA defer_foreign_keys=TRUE;
+INSERT INTO "item" ("id") VALUES ('`
+      const chunkSize = 64 * 1024
+      const toFirstBoundary = Str.repeat(chunkSize - Str.length(prefix) - 1)("x")
+      const toSecondBoundary = Str.repeat(chunkSize - 2)("y")
+      const contents = O.some(`${prefix}${toFirstBoundary}''${toSecondBoundary}é;tail');`)
+      const w = world({ contents })
+      const result = yield* run(w, {})
+      assertNone(result.stopped)
+      expect(A.some(w.current.log, Str.includes("1 rows of 3 tables"))).toBe(true)
+      expect(A.some(w.current.log, Str.includes("1 rows of item are longer"))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "removes an export with invalid UTF-8 instead of reading it with replacement characters",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      const w = world({ onExport: (file) => fs.writeFile(file, Uint8Array.of(0xff)).pipe(Effect.orDie) })
+      const refused = yield* run(w, {})
+      assertSome(refused.stopped, "The export could not be read as UTF-8. The unfinished file was removed.")
+      expect(refused.files).toEqual([])
+      expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([])
+    })
+  )
+
+  it.effect(
+    "leaves an existing private export in place when the exclusive reservation collides",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* TestClock.setTime(0)
+      const filename = "staging-isolated-1970-01-01T000000Z.sql"
+      const w = world()
+      const beforeDump = Effect.fnUntraced(function* (home: string): Effect.fn.Return<void, PlatformError> {
+        const folder = path.join(home, dumpFolder)
+        yield* fs.makeDirectory(folder)
+        yield* fs.writeFileString(path.join(folder, filename), "existing private data", { mode: 0o600 })
+      })
+      const result = yield* run(w, { beforeDump })
+      assertTrue(O.exists(result.stopped, Str.includes("could not be made")))
+      expect(result.files).toEqual([filename])
+      expect(A.some(w.current.log, Str.startsWith("quiet: "))).toBe(false)
+    })
+  )
+
+  it.effect(
+    "drops the private artifact if interrupted after Wrangler exits while emptiness is being checked",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const probing = yield* Deferred.make<void>()
+      const w = world({
+        contents: O.some("PRAGMA defer_foreign_keys=TRUE;"),
+        checkEmpty: Deferred.succeed(probing, undefined).pipe(Effect.andThen(Effect.never))
+      })
+      const files = yield* Effect.gen(function* () {
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
+        const context = yield* Layer.build(fixtures({ root: home, path }))
+        const fiber = yield* Effect.forkChild(
+          databaseDump({ ...options, home: O.some(home) }).pipe(
+            Effect.provideService(Workstation, standIn(w, fs)),
+            Effect.provideContext(context)
+          )
+        )
+        yield* Deferred.await(probing)
+        yield* Fiber.interrupt(fiber)
+        return yield* fs.readDirectory(path.join(home, dumpFolder))
+      }).pipe(Effect.scoped)
+      expect(files).toEqual([])
     })
   )
 

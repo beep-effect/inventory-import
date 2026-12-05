@@ -8,7 +8,7 @@ description: Commits reviewed, findings from the reviewer roles, repairs and ver
 
 ## Round 1
 
-Reviewed `f23a2c9db` against `c72e1e9aa`, after the green goal and dependency baseline `ad2027064`. The panel covered quality gates, architecture, schema and domain rules, Effect, error boundaries, tests, observability, documentation and API, reuse, and migration. The first integrated check found two comment-ledger issues and four missing JSDoc categories. Focused checks confirmed the comment fixes. The next check must verify the categories and all remaining repairs.
+Reviewed `f23a2c9db` against `c72e1e9aa`, after the green goal and dependency baseline `ad2027064`. The panel covered quality gates, architecture, schema and domain rules, Effect, error boundaries, tests, observability, documentation and API, reuse, and migration. The first integrated check found two comment-ledger issues and four missing JSDoc categories. Focused checks confirmed the comment fixes. The subsequent integrated check passed on the Round 1 repair commit.
 
 | Finding | Evidence and required repair |
 | --- | --- |
@@ -39,3 +39,19 @@ Round 1 repairs were committed as `e36c0f966`. Both `bun run check:changed` and 
 | The new Domain patch needs an upstream disposition. | Record ownership of the local patch and the trigger for upstream handoff and removal. This packet covers one inventory-import PR. |
 
 The transport now checks external trace IDs before joining a trace and omits the caller's key from the span. The 11 patch proofs passed, including three telemetry regression cases. A local Workerd socket delivered a result to the matching member and returned the typed refusal to a mismatched member. The export now pins the database UUID and account, confines Wrangler output, prevents state provisioning and checks that the file was written. Its staging filenames and confirmation distinguish legacy and isolated storage. Both application and workflow documentation describe the actual activation and inspection paths.
+
+## Round 3
+
+The panel reviewed `4ba2f356d` after all 684 tasks passed in both the changed and full checks. The runtime, export and release reviewers examined the ten roles again.
+
+| Finding | Evidence and required repair |
+| --- | --- |
+| The live-read address mismatch lost its refusal span and structured log. | The session lookup had already succeeded when the mismatch occurred. Record the typed refusal before the Domain transport turns it into a WebSocket response. |
+| The exporter inherited Wrangler control-plane and custom-header overrides. | Pin Wrangler's Cloudflare endpoint and clear header overrides on every remote export step. |
+| A successful child exit and a changed placeholder could pass with invalid or partial SQL. | Validate the expected D1 export format and table names. Require evidence for a preamble-only export and describe the check's limits. |
+| An interruption between download and validation could leave an unverified artifact. | Cover the entire lifetime of the exclusively reserved file and retain it only after successful validation. |
+| Forcing CI mode made the documented saved profile unavailable to the Alchemy state reader. | Preserve Alchemy profile selection and make state reads refuse bootstrap, repair and upgrade in the export path. |
+| The release and operations guides misstated when staging deploys and omitted an activation prerequisite. | Document the protected environment gate, three account identifiers, dedicated token and staging test password. |
+| The dependency patch had a removal trigger but no owner or trigger for upstream handoff. | Assign the dependency maintainer the fork and upstream report after this PR lands. |
+
+The repaired model passed 113 fast tests and four slow Worker tests. The refusal regression first failed on the missing span attributes, then verified the typed failure and one structured log. The export suites passed 141 tests. Structural verification handles quoted strings, blobs, multi-line values and UTF-8 characters split between chunks. The cleanup tests cover both interruption during verification and an existing file with the same name. A local Wrangler run supplied populated and empty D1 examples. The synthetic Alchemy provider verified saved-profile reads, refusal of maintenance during inspection, and the existing explicit upgrade path for deployment plans. Live staging data was outside these tests.

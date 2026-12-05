@@ -145,6 +145,7 @@
   },
   "patchedDependencies": {
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
+    "alchemy@vendor/alchemy/alchemy-480c28e.tgz": "packages/patches/alchemy.patch",
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch"
   },

@@ -10,6 +10,8 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -19,7 +21,10 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as References from "effect/References"
+import * as S from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 import * as Headers from "effect/http/Headers"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import type { Expiry } from "@alchemy.run/domain/RequestContext"
 import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
@@ -37,6 +42,7 @@ import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
 import { addressedMemberHeader } from "../src/HostedModel.schema.ts"
 import { asCatalogMember, asCatalogServerCall, asSessionMember, verdictOn } from "../src/Session.layer.ts"
+import { ModelLogging } from "../src/Telemetry.layer.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),
@@ -76,6 +82,12 @@ const judging = (member: Member) =>
   })
 
 const anaUntilAMinuteOn = judging(ana)
+
+const sessionLogging = ModelLogging.pipe(
+  Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
+  Layer.provideMerge(TestConsole.layer),
+  Layer.merge(anaUntilAMinuteOn)
+)
 
 /** What a call run as the session's member sees: the actor, and what its spans and log lines are annotated with. */
 const seenInside = Effect.gen(function* () {
@@ -148,6 +160,41 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const verdict = yield* verdictOn(Headers.empty)
       expect(verdict.until).toEqual(aMinuteOn)
+    })
+  )
+})
+
+layer(sessionLogging)("model session refusal telemetry", (it) => {
+  it.effect(
+    "records a typed live-read refusal on the verdict span and logs it once without a stack",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, SessionLookup | TestConsole.TestConsole> {
+      const spans: Array<Tracer.NativeSpan> = []
+      const tracer = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+          spans.push(span)
+          return span
+        }
+      })
+      const refused = yield* verdictOn(Headers.fromInput({ [addressedMemberHeader]: vic.id })).pipe(
+        Effect.provideService(Tracer.Tracer, tracer),
+        Effect.exit
+      )
+      expect(Exit.findErrorOption(refused)).toEqual(
+        NotSignedIn.makeOption({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+      )
+      const verdict = A.findFirst(spans, (span) => span.name === "Usage.verdictOn")
+      expect(O.map(verdict, (span) => R.fromEntries(span.attributes))).toMatchObject(
+        O.some({ "app.outcome": "Refused", "error.type": "NotSignedIn" })
+      )
+      const lines = yield* TestConsole.logLines
+      expect(lines).toHaveLength(1)
+      const line = yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(lines[0])
+      expect(line).toMatchObject({
+        level: "INFO",
+        message: "Refused: NotSignedIn",
+        annotations: { "app.not_signed_in.cause": "another member", "error.kind": "failure" }
+      })
     })
   )
 })

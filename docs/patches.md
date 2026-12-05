@@ -29,6 +29,10 @@ source of the pull request to the library, with the patch's test written the way
 patch: the fork's builds are not installed. When a fix is in the pinned build, `bun run beep patches prove` names the
 patch as no longer needed, and the patch and its branch go.
 
+The `alchemy state` patch adds `--read-only` to `read` and `list`. It keeps saved-profile authentication available
+to workstation exports and prevents state store provisioning, convergence and upgrades. The [security audit plan](../goals/security-audit/PLAN.md)
+tracks the upstream handoff. Drop the patch when the pinned commands support both guarantees and the patch proof passes without it.
+
 One patch is of another kind, by Benjamin's decision (2026-11-22: "Teach the prover"): `03-a-schemas-own-guards`
 began as a patch that fixed no wrong answer. On the first pin the prover of `@alchemy.run/domain` read a case told with
 `effect/Match` and nothing a schema gives for the same question, so the review's model told every case twice; and it

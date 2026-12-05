@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Releasing and deploying
-description: "How a change reaches people: work lands on main, which deploys staging; a release is a branch cut from main and a tag on its head, pushed together, which deploys production once CI passed on the branch and Benjamin approves; a fix to a released version is cherry-picked from main and tagged with the next patch."
+description: "How passing changes reach staging after cutover, how an approved release branch and tag reach production, and how to publish a patch release."
 tags: [tooling, deploy, release]
 ---
 
@@ -14,7 +14,7 @@ production.
 | What happens | What it deploys |
 | --- | --- |
 | A pull request is opened or pushed to | Its preview, `pr-<number>`, destroyed when it closes |
-| A push to `main` passes CI, and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
+| After [staging cutover](#staging), a push to `main` passes CI and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
 | A push to `release/<major>.<minor>` passes CI, and the branch's head carries its tag `v<major>.<minor>.<patch>` | Production, at that commit, once the `production` environment's reviewer approves |
 
 Agents can deploy staging, previews and the GitHub stack. Use Alchemy or the API first, and record the change in
@@ -186,8 +186,7 @@ and nothing needs undoing.
 What GitHub has shown so far (read with `gh` on 2026-11-22, nothing changed there): after CI passed on the pushes
 of `main` at 3bc2522, 0c4c5e5 and c1322d6, a "Deploy" run started each time with the event `workflow_run`. In each,
 "Preview", "Remove the preview", "Check the release" and "Production" were skipped, and "Staging" ran: its step
-"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword`, as the
-Staging section below expects. So the trigger and staging's condition work as written for `main`. Nothing has run
+"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword` under the old configuration. Those runs verified the trigger and staging's condition for `main`. Nothing has run
 for a release branch: no release has been cut.
 
 ## Staging

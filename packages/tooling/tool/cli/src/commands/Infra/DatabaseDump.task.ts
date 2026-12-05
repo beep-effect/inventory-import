@@ -24,8 +24,10 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
@@ -73,8 +75,8 @@ export const dumpFolder = "inventory-dumps"
 /** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
 export const exportLimit = Duration.minutes(15)
 
-/** Wrangler truncates the output when it downloads the export, even if the database has no rows. */
-const pendingDump = "-- Export pending\n"
+/** D1 emits the preamble in a data-only export even for a database with no rows. */
+const dumpPreamble = "PRAGMA defer_foreign_keys=TRUE;"
 
 /**
  * D1 loads no statement longer than this many bytes back (its limit on one SQL statement), so a longer row is not
@@ -84,7 +86,7 @@ export const longestStatement = 100_000
 
 const utf8 = new TextEncoder()
 
-/** A line's length as D1 counts it: its UTF-8 bytes, not its characters. */
+/** A SQL statement's length as D1 counts it, in UTF-8 bytes. */
 const bytesOf = (line: string): number => utf8.encode(line).length
 
 /** A name SQLite and wrangler take without quoting: a database's or a table's. */
@@ -225,27 +227,103 @@ export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<st
   )
 }
 
-const insertInto = /^INSERT INTO "([^"]+)"/
+const quotedIdentifier = '"(?:[^"]|"")+"'
+const insertInto = new RegExp(
+  String.raw`^INSERT\s+INTO\s+("(?:""|[^"])+")\s*(?:\(\s*${quotedIdentifier}(?:\s*,\s*${quotedIdentifier})*\s*\)\s*)?VALUES\s*\(`,
+  "i"
+)
+const insertEnd = /\)\s*;$/
+const emptyDumpProbe = S.fromJsonString(
+  S.Tuple([
+    S.Struct({
+      results: S.Tuple([
+        S.Struct({
+          has_rows: S.Literal(0).pipe(S.annotateKey({ description: "SQLite found no rows in the selected tables" }))
+        })
+      ]).pipe(S.annotateKey({ description: "The result of the database emptiness query" }))
+    })
+  ])
+).pipe($I.annotate("EmptyDumpProbe", { description: "Wrangler's answer when all selected tables are empty" }))
+
+/**
+ * Check the statement boundaries, preamble and targets without evaluating SQL values. Keep only the current statement
+ * and counts for the operator. Quotes toggle on matching delimiters, so a doubled quote keeps its contents quoted
+ * even when the two delimiters fall in separate chunks.
+ */
+const inspectDump = (allowsTable: (table: string) => boolean) => {
+  let parts: Array<string> = []
+  let preamble = false
+  let rowCount = 0
+  let overLimit = R.empty<string, number>()
+  let quote = ""
+  let depth = 0
+  let hasText = false
+
+  const feed = (chunk: string): boolean => {
+    if (Str.isNonEmpty(chunk)) hasText = true
+    let start = 0
+    for (let at = 0; at < chunk.length; at++) {
+      const character = chunk[at]
+      if (Str.isNonEmpty(quote)) {
+        if (character === quote) quote = ""
+        continue
+      }
+      if (character === "'" || character === '"') {
+        quote = character
+        continue
+      }
+      if (character === "(") depth++
+      if (character === ")") depth--
+      if (depth < 0 || (character === "," && depth === 0)) return false
+      if (character !== ";") continue
+      if (depth !== 0) return false
+
+      const statement = Str.trimStart(A.join([...parts, Str.slice(start, at + 1)(chunk)], ""))
+      parts = []
+      start = at + 1
+      if (!preamble && rowCount === 0 && statement === dumpPreamble) {
+        preamble = true
+        continue
+      }
+      const table = Str.match(insertInto)(statement).pipe(
+        O.flatMap((match) => O.fromUndefinedOr(match[1])),
+        O.map(Str.slice(1, -1)),
+        O.filter(allowsTable)
+      )
+      if (O.isNone(table) || !O.isSome(Str.match(insertEnd)(statement))) return false
+      rowCount++
+      if (bytesOf(statement) > longestStatement) {
+        const count = O.getOrElse(R.get(overLimit, table.value), () => 0)
+        overLimit = { ...overLimit, [table.value]: count + 1 }
+      }
+    }
+    const tail = Str.slice(start)(chunk)
+    if (Str.isNonEmpty(tail) && (A.isReadonlyArrayNonEmpty(parts) || Str.isNonEmpty(Str.trim(tail)))) parts.push(tail)
+    return true
+  }
+  return {
+    feed,
+    finish: () => ({
+      hasText,
+      preamble,
+      rowCount,
+      overLimit: A.map(R.toEntries(overLimit), ([table, rows]) => ({ table, rows })),
+      complete: Str.isEmpty(quote) && depth === 0 && !A.some(parts, (part) => Str.isNonEmpty(Str.trim(part)))
+    })
+  }
+}
 
 /**
  * The tables with a row too long for D1 to load back, each with how many: its import requires another way to transfer those rows.
  *
  * @category rules
  */
-export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: string; readonly rows: number }> =>
-  pipe(
-    Str.split("\n")(dump),
-    A.filter((line) => bytesOf(line) > longestStatement),
-    A.map((line) =>
-      pipe(
-        Str.match(insertInto)(line),
-        O.flatMap((found) => O.fromUndefinedOr(found[1])),
-        O.match({ onNone: () => "a statement that is no insert", onSome: (table) => table })
-      )
-    ),
-    A.groupBy((table) => table),
-    (byTable) => A.map(R.toEntries(byTable), ([table, lines]) => ({ table, rows: A.length(lines) }))
-  )
+export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: string; readonly rows: number }> => {
+  const inspection = inspectDump(() => true)
+  if (!inspection.feed(dump)) return []
+  const result = inspection.finish()
+  return result.complete ? result.overLimit : []
+}
 
 /**
  * A request for a dump, its stage's name checked.
@@ -317,6 +395,7 @@ const stateRead = (options: StageProfiles) => [
   "state",
   "read",
   `inventory/${options.stage}/Database`,
+  "--read-only",
   "--profile",
   profileFor(options)
 ]
@@ -332,6 +411,9 @@ const wrangler = ({
 }) => [
   // Wrangler emits even the JSON query answer through its logger. Only the export suppresses that stream.
   command === "execute" ? "WRANGLER_LOG=log" : "WRANGLER_LOG=none",
+  "CLOUDFLARE_API_BASE_URL=https://api.cloudflare.com/client/v4",
+  "CLOUDFLARE_API_HEADERS={}",
+  "WRANGLER_API_ENVIRONMENT=production",
   "WRANGLER_WRITE_LOGS=false",
   "WRANGLER_OUTPUT_FILE_PATH=",
   "WRANGLER_OUTPUT_FILE_DIRECTORY=",
@@ -386,14 +468,14 @@ export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
       ]
     : []),
   `1. Ask whether to export ${dumpSource(options).label}. The database may be unavailable during export. The file will hold private account and inventory data.`,
-  `2. Read the database ID and account from the state store without provisioning or upgrading the store: CI=true bunx ${A.join(stateRead(options), " ")}`,
+  `2. Read the database ID and account without changing the state store: ${options.stage === "staging" ? "CI=true " : ""}bunx ${A.join(stateRead(options), " ")}`,
   `3. List its tables through a private temporary Wrangler config pinned to the recorded account and database ID.`,
   ...(options.stage === "staging"
     ? ["   The staging state record must name the account configured for this export before Wrangler runs."]
     : ["   Wrangler uses its own login (bunx wrangler whoami). This command starts no login and reads no token."]),
   `4. Reserve ~/${dumpFolder}/${dumpSource(options).filename}-<time>.sql with owner-only permissions.`,
   `5. Export the rows through the same config. Wrangler output and disk logs are suppressed. The export stops after ${Duration.toMinutes(exportLimit)} minutes.`,
-  "6. Say where the file is and which rows need another way to transfer. Nothing is uploaded.",
+  "6. Check the SQL, verify that a row-free export is from empty tables, and say where the file is and which rows need another way to transfer.",
   'How to load it into a new stage: docs/operations.md, "A dump of a stage\'s database".'
 ]
 
@@ -417,7 +499,7 @@ const stagingAccountFor = Effect.fn("Infra.stagingExportAccount")(function* (inp
     { concurrency: 1 }
   )
   const overrides = yield* Effect.filter(
-    outranking([]),
+    [...outranking([]), "CF_ACCOUNT_ID", "CF_API_TOKEN", "CF_API_KEY", "CF_EMAIL"],
     (name) =>
       Config.option(Config.Redacted(name)).pipe(
         Effect.mapBoth({
@@ -510,7 +592,9 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     return yield* stop("No dump was taken: the question was answered no, or there was no terminal to ask at.")
   }
 
-  const record = yield* workstation.ask(...invocation(["env", ["CI=true", "bunx", ...stateRead(options)]]))
+  const record = yield* staging
+    ? workstation.ask(...invocation(["env", ["CI=true", "bunx", ...stateRead(options)]]))
+    : workstation.ask("bunx", stateRead(options))
   if (record.code !== 0) {
     return yield* stop(
       "Could not read the selected Alchemy state store. Check the profile, credentials and state-store version. Nothing was exported."
@@ -554,21 +638,37 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   const file = path.join(folder, `${source.filename}-${time}Z.sql`)
   const display = (text: string) => diagnosticPath({ text, file, home })
   const saidFile = display(file)
-  yield* fs.makeDirectory(folder, { recursive: true }).pipe(
-    Effect.andThen(fs.chmod(folder, 0o700)),
-    Effect.andThen(fs.writeFileString(file, pendingDump, { flag: "wx", mode: 0o600 })),
-    Effect.catchTag("PlatformError", (error) =>
-      stop(`${saidFile} could not be made: ${display(error.message)}. Nothing was exported.`)
-    )
+  const pending = yield* Ref.make(true)
+  // Only a successful exclusive creation gives this run ownership of the path.
+  yield* Effect.acquireRelease(
+    fs.makeDirectory(folder, { recursive: true }).pipe(
+      Effect.andThen(fs.chmod(folder, 0o700)),
+      Effect.andThen(fs.open(file, { flag: "wx", mode: 0o600 }).pipe(Effect.scoped)),
+      Effect.catchTag("PlatformError", (error) =>
+        stop(`${saidFile} could not be made: ${display(error.message)}. Nothing was exported.`)
+      )
+    ),
+    () =>
+      Ref.get(pending).pipe(
+        Effect.flatMap((remove) =>
+          remove
+            ? fs
+                .remove(file, { force: true })
+                .pipe(Effect.ignore({ log: "Warn", message: `The unfinished dump ${saidFile} could not be removed` }))
+            : Effect.void
+        )
+      )
   )
 
-  // The file is kept only once Wrangler replaces the marker in the private file. Otherwise it is
+  // The file is kept only once it passes the checks below. Otherwise it is
   // removed, and the sentence says it was removed only when the removal succeeded: a file that could not be removed
   // may hold some of the rows, so it is named for him to delete.
   const unfinished: (said: { readonly removed: string; readonly why: string }) => Effect.Effect<never, DumpStopped> = (
     said
   ) =>
     fs.remove(file, { force: true }).pipe(
+      Effect.onExit(() => Ref.set(pending, false)),
+      Effect.uninterruptible,
       Effect.matchEffect({
         onSuccess: () => stop(said.removed),
         onFailure: (error) =>
@@ -598,12 +698,6 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     )
     .pipe(
       Effect.timeoutOption(exportLimit),
-      // Stopped from outside (Ctrl-C): no sentence can follow, so the file goes without one.
-      Effect.onInterrupt(() =>
-        fs
-          .remove(file, { force: true })
-          .pipe(Effect.ignore({ log: "Warn", message: "The dump file of an interrupted export could not be removed" }))
-      ),
       Effect.catchTag("RepoError", () =>
         unfinished({
           removed: "Wrangler could not be run and the unfinished file was removed. No dump was taken.",
@@ -633,26 +727,67 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       })
     )
   )
-  const dump = yield* fs.readFileString(file).pipe(
-    Effect.catchTag("PlatformError", (error) =>
-      unfinished({
-        removed: `The dump could not be read back (${display(error.message)}), so its file was removed. No dump was taken.`,
-        why: `The dump could not be read back (${display(error.message)})`
-      })
-    )
+  const inspection = inspectDump((table) => A.contains(tables, table))
+  const invalidSql = "The SQL does not match D1 data export format for the selected tables"
+  const decoder = new TextDecoder("utf-8", { fatal: true })
+  const inspectChunk = (bytes: Uint8Array | undefined) =>
+    Effect.try({
+      try: () => (bytes === undefined ? decoder.decode() : decoder.decode(bytes, { stream: true })),
+      catch: () => DumpStopped.make({ message: "The export could not be read as UTF-8" })
+    }).pipe(Effect.flatMap((chunk) => (inspection.feed(chunk) ? Effect.void : stop(invalidSql))))
+  yield* fs.stream(file).pipe(
+    Stream.runForEach(inspectChunk),
+    Effect.andThen(inspectChunk(undefined)),
+    Effect.catchTags({
+      DumpStopped: ({ message }) =>
+        unfinished({ removed: `${message}. The unfinished file was removed.`, why: message }),
+      PlatformError: (error) =>
+        unfinished({
+          removed: `The dump could not be read back (${display(error.message)}), so its file was removed. No dump was taken.`,
+          why: `The dump could not be read back (${display(error.message)})`
+        })
+    })
   )
-  if (dump === pendingDump) {
+  const result = inspection.finish()
+  if (!result.hasText) {
     return yield* unfinished({
       removed: "Wrangler returned without writing an export. The unfinished file was removed. No dump was taken.",
       why: "Wrangler returned without writing an export"
     })
   }
-  const rows = A.length(A.filter(Str.split("\n")(dump), Str.startsWith("INSERT INTO ")))
+  if (!result.preamble || !result.complete) {
+    return yield* unfinished({ removed: `${invalidSql}. The unfinished file was removed.`, why: invalidSql })
+  }
+  if (result.rowCount === 0) {
+    const query = `select ${A.join(
+      A.map(tables, (table) => `exists(select 1 from "${table}")`),
+      " or "
+    )} as has_rows`
+    const count = yield* workstation
+      .ask(
+        ...invocation([
+          "env",
+          wrangler({ config, command: "execute", args: [dumpBinding, "--remote", "--json", "--command", query] })
+        ])
+      )
+      .pipe(
+        Effect.timeoutOption(Duration.seconds(30)),
+        Effect.catchTag("RepoError", () => Effect.succeedNone)
+      )
+    if (!O.exists(count, (answer) => answer.code === 0 && O.isSome(S.decodeOption(emptyDumpProbe)(answer.stdout)))) {
+      return yield* unfinished({
+        removed:
+          "The export contained no rows, and the database could not be confirmed empty. The unfinished file was removed.",
+        why: "The export contained no rows, and the database could not be confirmed empty"
+      })
+    }
+  }
+  yield* Ref.set(pending, false)
   return yield* Effect.forEach(
     [
-      `A dump of ${source.label} is in ${saidFile}: ${rows} rows of ${A.length(tables)} tables, readable by you alone. Nothing was uploaded.`,
+      `A dump of ${source.label} is in ${saidFile}: ${result.rowCount} rows of ${A.length(tables)} tables, readable by you alone. Nothing was uploaded.`,
       ...A.map(
-        tooLongToRestore(dump),
+        result.overLimit,
         ({ table, rows: long }) =>
           `${long} rows of ${table} are longer than D1 loads back (${longestStatement} bytes a statement): use a transfer that preserves these rows before cutover.`
       ),

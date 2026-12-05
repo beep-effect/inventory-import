@@ -59,11 +59,13 @@ export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
   const verdict = yield* sessions.verdictOf(headers)
   const addressed = Headers.get(headers, addressedMemberHeader)
   if (O.isSome(addressed) && !O.contains(MemberId.makeOption(addressed.value), verdict.member.id)) {
-    return yield* NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+    return yield* NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" }).pipe(
+      Effect.withErrorReporting({})
+    )
   }
   yield* Domain.setExpiry(verdict.until.pipe(DateTime.toEpochMillis))
   return verdict
-})
+}, Span.outcome())
 
 /**
  * `self` run as the member the session on `headers` acts as: the verdict, its end as the call's expiry, then the

@@ -24,7 +24,7 @@ Verify the account before any live operation.
 | Whether the account still matches what was deployed | `bunx alchemy drift --stage <name> --profile <profile>` | Only on a yes to its question |
 | The Worker's last 100 log lines | `bunx alchemy logs --stage <name> --profile <profile>` | No |
 | The Worker's log as it happens | `bunx alchemy logs --stage <name> --profile <profile> --tail` | No |
-| Which resources a stage's state holds | `CI=true bunx alchemy state list inventory/<name>` with the account credentials loaded | No |
+| Which resources a stage's state holds | `bunx alchemy state list inventory/<name> --read-only --profile <profile>` or the isolated command below | No |
 
 Not verified: none of these was run against an account when this page was written (2026-11-26). The flags, the
 exit codes and what each prints are read from the CLI's source at the commit `vendor/alchemy` holds, and the plan's
@@ -40,10 +40,11 @@ Production holds the zone `beep-effect.com`. Previews and test stages share a se
 | Cloudflare's CLI (`cf …`) | `CLOUDFLARE_API_TOKEN` in the environment or in a `.env` file it reads, else `--profile <name>`, else the profile bound to the folder (`cf auth activate`), else `default` | `cf --profile preview …`, once the profile exists | `cf …` (the `default` login) |
 | The dashboard | The browser's login | A login of that account's owner, in a browser profile of its own | Benjamin's login |
 
-Staging plan, drift and logs commands need `STAGING_CLOUDFLARE_API_TOKEN` and `STAGING_CLOUDFLARE_ACCOUNT_ID`,
-the distinct `PREVIEW_CLOUDFLARE_ACCOUNT_ID` and `PRODUCTION_CLOUDFLARE_ACCOUNT_ID`, and
-`STAGING_DEPLOY_ENABLED=true`. Supply credentials through 1Password and keep activation off until cutover is approved.
-[State inspection](#state) can use the isolated account before activation.
+For staging plan, drift and logs commands, load `STAGING_CLOUDFLARE_API_TOKEN`, `STAGING_CLOUDFLARE_ACCOUNT_ID`
+and the distinct `PREVIEW_CLOUDFLARE_ACCOUNT_ID` and `PRODUCTION_CLOUDFLARE_ACCOUNT_ID`. A staging plan also
+requires `STAGING_TEST_ACCOUNT_PASSWORD`. Put the 1Password references for those values in the ignored
+`packages/infra/env/op.env.local`. Run these commands with `STAGING_DEPLOY_ENABLED=true` only after the cutover
+is approved. [State inspection](#state) can use the isolated account before activation.
 
 One `cf` is enough; a second account is a second profile, made once and signed in as the previews' account's owner:
 
@@ -103,10 +104,9 @@ workflow's log is public.
 Each of the three deploys in `.github/workflows/deploy.yml` (a preview, staging, production) runs two steps before
 its `alchemy deploy --yes`:
 
-1. **Show the plan**: `bunx alchemy deploy --stage <name> --dry-run --yes`, printed to the log and kept in a file.
-   `alchemy plan` and `deploy --dry-run` are the same code; `--yes` lets the step bring the state store up to date
-   after a re-pin, as the deploy itself always has, where `plan` would stop the job and ask for
-   `alchemy state bootstrap`.
+1. **Show the plan** with `bunx alchemy deploy --stage <name> --dry-run --yes`, printed to the log and kept in a file.
+   In CI, `--yes` lets this step upgrade an existing state store after a re-pin. A missing store needs a separate
+   `alchemy state bootstrap` before planning can proceed.
 2. **Check that the plan retains data** with `bun run beep infra plan-check <file>`. It refuses a plan in which
    `[Database]` is `replace`, `delete` or `orphaned`, one in which `[ModelWorker]` is (the model's Worker: its
    Durable Objects hold every hosted model's records and go with it; a model's backfill run, `<Model>.DomainBackfillRun`,
@@ -115,9 +115,13 @@ its `alchemy deploy --yes`:
 
 On staging the workflow also passes `--require-existing-data`. The plan must list the existing database and model Worker as `noop` or `update`. A refused plan deploys nothing. A staging D1 export covers database rows only. Moving the models requires a separate verified transfer.
 
-To check a saved staging plan, use the command below. Before cutover, use an existing plan fixture.
-After activation, capture a new plan with `CI=true bunx alchemy plan --stage staging > plan.txt 2>&1`
-in a process with the named staging settings above.
+Before cutover, use an existing staging plan fixture. After activation, capture a new plan with all the staging
+settings above. The child receives the named settings directly from 1Password.
+
+```bash
+op run --env-file packages/infra/env/op.env.local -- env \
+  CI=true STAGING_DEPLOY_ENABLED=true bunx alchemy plan --stage staging > plan.txt 2>&1
+```
 
 ```bash
 bun run beep infra plan-check plan.txt --require-existing-data
@@ -224,11 +228,11 @@ prevent profile fallback and interactive state-store setup.
 op run --env-file packages/infra/env/op.env.local -- sh -eu -c '
   export CI=true
   export CLOUDFLARE_ACCOUNT_ID="${STAGING_CLOUDFLARE_ACCOUNT_ID:?}" CLOUDFLARE_API_TOKEN="${STAGING_CLOUDFLARE_API_TOKEN:?}"
-  exec bunx alchemy state list inventory/staging
+  exec bunx alchemy state list inventory/staging --read-only
 '
 ```
 
-Use `state read inventory/staging/Database` in the same credentialed process for a single JSON record.
+Use `state read inventory/staging/Database --read-only` in the same credentialed process for a single JSON record.
 Limit reads to the resource needed. Avoid `--recursive` and `--reveal` because state can contain credentials.
 
 `state delete`, `state nuke`, `state migrate` and everything under `state unsafe` change the record without
@@ -251,11 +255,27 @@ For an authorized D1 export, load the account ID and token references for the se
 op run --env-file packages/infra/env/op.env.local -- bun run beep infra export --stage staging --legacy-staging
 ```
 
-This reads the legacy source using the preview pair. Omit `--legacy-staging` to select the isolated destination. `--preview-profile` and `--staging-profile` select Alchemy profile names independently of that choice. Unset generic Cloudflare credentials in the shell and active root dotenv files. The export maps the selected pair into both tools' environments and compares the state record with the expected account before reading tables. The isolated Alchemy profile can be empty. The token stays in 1Password. This command covers D1 only.
+This reads the legacy source using the preview pair. Omit `--legacy-staging` to select the isolated destination.
+`--preview-profile` and `--staging-profile` select Alchemy profile names independently of that choice. Unset generic
+Cloudflare credentials, including the deprecated `CF_*` aliases, in the shell and active root dotenv files.
+The export maps the selected pair into both tools' environments and compares the state record with the expected
+account before reading tables. The isolated Alchemy profile can be empty. The token stays in 1Password. This command
+covers D1 only.
 
-The confirmation names the source and explains that D1 may be unavailable during the export. The state lookup sets `CI=true` without `--yes`. Missing or outdated state stops the command. The exporter uses the verified account and database UUID in a private temporary Wrangler configuration. It suppresses Wrangler's output and disk logs because the tool can print a temporary download credential.
+The confirmation names the source and explains that D1 may be unavailable during export. The state lookup opens
+the store with `--read-only`. A staging export also sets `CI=true` so Alchemy uses the supplied credentials.
+Exports from other stages still support saved Alchemy profiles. Missing or outdated state stops the command.
+Wrangler uses the public Cloudflare API endpoint,
+a private configuration with the verified account and database UUID, and no custom API headers. The command suppresses
+Wrangler's export output and disk logs because they can contain a temporary download credential.
 
-The SQL file is private to the workstation account. Staging exports are named `~/inventory-dumps/staging-legacy-<time>.sql` and `~/inventory-dumps/staging-isolated-<time>.sql`. A child that exits without writing the export produces a failure and the command removes the placeholder. A completed export can legitimately contain zero rows. Keep staging exports through verification of transfer and recovery. `--dry-run` prints the steps without contacting the provider.
+Staging exports are named `~/inventory-dumps/staging-legacy-<time>.sql` and
+`~/inventory-dumps/staging-isolated-<time>.sql`. The command reads the file in chunks and checks the D1 preamble,
+statement boundaries, balanced quotes and parentheses, and INSERT targets against the listed tables. It keeps the
+private file after those checks pass. Before accepting an export without rows, it queries the same database to
+check that the selected tables are empty. Compare actual row counts and contents against the source checkpoint
+during cutover. Keep staging exports through verification of transfer and recovery.
+`--dry-run` prints the steps without contacting the provider.
 
 **What is in it.** One `INSERT` for each row of every table that holds the app's rows, and no schema. Left out are
 the search index (`itemSearch` and the tables SQLite keeps for it), SQLite's own tables and the migrations'
@@ -271,7 +291,7 @@ The recipe below is for a disposable stage with an empty destination. For isolat
 2. Read the new database's name and account (`attr.databaseName`, `attr.accountId`):
 
    ```bash
-   bunx alchemy state read inventory/<new stage>/Database --profile <profile>
+   bunx alchemy state read inventory/<new stage>/Database --read-only --profile <profile>
    ```
 
 3. Load the file:
