@@ -49,7 +49,6 @@ import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { catalogRuntime } from "../Catalog.runtime.ts"
-import * as DraftState from "../Draft/Draft.state.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
@@ -74,16 +73,9 @@ import { NotImportedYet } from "./NotImportedYet.component.tsx"
 import { NotSavedYet } from "./NotSavedYet.component.tsx"
 import { ReaderWarnings } from "./ReaderWarnings.component.tsx"
 import { replacingSentence } from "./ReplacedItems.rules.ts"
+import { confirmHeldBackOf, confirmOnScreenOf, confirmingOf, pressConfirmOf } from "./ReviewConfirm.atoms.ts"
 import { saveReviewCsv } from "./ReviewDownload.atoms.ts"
-import {
-  confirmHeldBackOf,
-  confirmingImportOf,
-  draftEventsOf,
-  followModelDraftOf,
-  reviewLocalOf,
-  reviewReader,
-  reviewUntickedOf
-} from "./ReviewDraft.atoms.ts"
+import { reviewLocalOf, reviewReader, reviewUntickedOf } from "./ReviewDraft.atoms.ts"
 import { ReviewLines } from "./ReviewLines.component.tsx"
 import { ReviewRefusals } from "./ReviewRefusals.component.tsx"
 import { ReviewScreen, reviewFieldLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
@@ -169,13 +161,13 @@ export function ReviewBody(props: ReviewBodyProps) {
   const notImportedColumn = (column: { readonly label: string; readonly filled: number }) =>
     say(c.UnusedColumn.make({ label: column.label, count: column.filled }))
   const [local, setLocal] = useAtom(reviewLocalOf(view.id))
-  const happened = useAtomSet(draftEventsOf(view.id))
+  const pressConfirm = useAtomSet(pressConfirmOf(view.id))
   const saveHeld = useAtomSet(saveReviewCsv, { mode: "promise" })
   const worked = useAtomValue(currentLiveReviewOf(view.id))
   const recheckRead = useAtomValue(recheckOf(view.id))
 
-  // Follows the import's draft while this screen is open, for the confirm: where it starts, and a newer draft.
-  useAtomMount(followModelDraftOf(view.id))
+  // While this screen is open, a confirm made takes the person to its result.
+  useAtomMount(confirmOnScreenOf(view.id))
   useAtomMount(followLiveReviewOf(view.id))
   useAtomMount(followMatchReviewOf(view.id))
   const modelWaiting = useAtomValue(liveReviewWaitingOf(view.id))
@@ -214,10 +206,10 @@ export function ReviewBody(props: ReviewBodyProps) {
     })
   const suggested = local.suggested
 
-  // The confirm is the draft's to send (`draftEventsOf`): it names the picture this screen holds and carries
-  // the person's rows not saved yet. Made on a picture somebody has changed since, it is refused and nothing is
-  // written; the screen then takes the newer picture and says so above the review, until the person confirms again.
-  const committing = useAtomValue(confirmingImportOf(view.id))
+  // The confirm names the picture this screen holds (`pressConfirmOf`). Made on a picture somebody has changed since,
+  // it is refused and nothing is written; the screen then takes the newer picture and says so above the review, until
+  // the person confirms again.
+  const committing = useAtomValue(confirmingOf(view.id))
   const heldBack = useAtomValue(confirmHeldBackOf(view.id))
   const notSaved = useAtomValue(liveReviewNotSavedOf(view.id))
   const notices = useAtomValue(modelMatchNoticesOf(view.id))
@@ -239,7 +231,7 @@ export function ReviewBody(props: ReviewBodyProps) {
       importViewOf(view.id).askAgain(registry, O.none())
       return
     }
-    happened(DraftState.Message.cases.ConfirmPressed.make({}))
+    pressConfirm()
   }
 
   if (O.isNone(worked) || O.isNone(recheckRead))
