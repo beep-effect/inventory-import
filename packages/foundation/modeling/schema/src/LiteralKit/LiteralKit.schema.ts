@@ -1,4 +1,4 @@
-// Vendored from beep-effect 3f1d4f9d589e:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ca239781a910:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Schema-backed literal toolkit helpers for mixed literal types.
  *
@@ -453,7 +453,7 @@ export function LiteralKit<const L extends Literals>(literals: L): LiteralKit<L>
       : defect(LiteralKitEmptySubsetError.make({ operation: "omit", literals, argument: dropped }));
   };
 
-  const helpers = {
+  const helpers: LiteralKitHelpers<L> = {
     Enum: literalKitBuilders.enum(literals, keys) as EnumType<L>,
     is: literalKitBuilders.guards(literals, keys) as IsGuards<L>,
     anyOf: <const Members extends ReadonlyArray<L[number]>>(members: Members) => {
@@ -465,7 +465,7 @@ export function LiteralKit<const L extends Literals>(literals: L): LiteralKit<L>
     pick: pick as unknown as LiteralKit<L>["pick"],
     omit: omit as unknown as OmitFn<L>,
     toTaggedUnion: toTaggedUnion as unknown as LiteralKit<L>["toTaggedUnion"],
-  } satisfies LiteralKitHelpers<L>;
+  };
 
   return literalKitBuilders.attachStatics(base, () => helpers) as LiteralKit<L>;
 }

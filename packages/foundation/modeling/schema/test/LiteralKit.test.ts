@@ -1,4 +1,4 @@
-// Vendored from beep-effect 3f1d4f9d589e:packages/foundation/modeling/schema/test/LiteralKit.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ca239781a910:packages/foundation/modeling/schema/test/LiteralKit.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { fcRuns } from "./support/fcRuns.ts";
 import {
   LiteralKit,

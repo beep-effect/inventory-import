@@ -1,7 +1,7 @@
 # @beep/types (vendored subset)
 
 The part of beep-effect's `@beep/types` that inventory-import's format packages use, copied from beep-effect commit
-`3f1d4f9d589e` (`packages/foundation/primitive/types`). beep-effect publishes none of its kit packages, so the subset lives
+`ca239781a910` (`packages/foundation/primitive/types`). beep-effect publishes none of its kit packages, so the subset lives
 here under the same name and the same export subpaths, and is replaced by the published package when one exists.
 
 - **Do not edit** `src/` or the copied tests. Change the code in beep-effect and run
