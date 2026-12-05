@@ -198,6 +198,32 @@ export const oauthClientAssertion = sqliteTable("oauthClientAssertion", {
   expiresAt: date("expiresAt").notNull()
 })
 
+/**
+ * Better Auth model `deviceCode`. The OAuth device grant adds `oauthClientId` and `resources` beside the code, the
+ * user code and the poll clock.
+ */
+export const deviceCode = sqliteTable(
+  "deviceCode",
+  {
+    id: text("id").primaryKey(),
+    deviceCode: text("deviceCode").notNull(),
+    userCode: text("userCode").notNull(),
+    userId: text("userId"),
+    expiresAt: date("expiresAt").notNull(),
+    status: text("status").notNull(),
+    lastPolledAt: date("lastPolledAt"),
+    pollingInterval: integer("pollingInterval"),
+    clientId: text("clientId"),
+    scope: text("scope"),
+    oauthClientId: text("oauthClientId"),
+    resources: text("resources")
+  },
+  (t) => [
+    uniqueIndex("deviceCode_deviceCode_uidx").on(t.deviceCode),
+    uniqueIndex("deviceCode_userCode_uidx").on(t.userCode)
+  ]
+)
+
 /** The plugin tables, keyed by the model name Better Auth addresses. */
 export const oauthTables = {
   jwks,
@@ -207,5 +233,6 @@ export const oauthTables = {
   oauthRefreshToken,
   oauthAccessToken,
   oauthConsent,
-  oauthClientAssertion
+  oauthClientAssertion,
+  deviceCode
 }

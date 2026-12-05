@@ -598,7 +598,7 @@ export const oauthClientResource = pgTable(
   (table) => [
     index("oauthClientResource_clientId_idx").on(table.clientId),
     index("oauthClientResource_resourceId_idx").on(table.resourceId),
-    uniqueIndex("oauthClientResource_clientId_resourceId_uidx").on(table.clientId, t.resourceId)
+    uniqueIndex("oauthClientResource_clientId_resourceId_uidx").on(table.clientId, table.resourceId)
   ]
 )
 
@@ -694,6 +694,32 @@ export const oauthClientAssertion = pgTable("oauthClientAssertion", {
 })
 
 /**
+ * Better Auth model `deviceCode`. The OAuth device grant adds `oauthClientId` and `resources` beside the code, the
+ * user code and the poll clock.
+ */
+export const deviceCode = pgTable(
+  "deviceCode",
+  {
+    id: text("id").primaryKey(),
+    deviceCode: text("deviceCode").notNull(),
+    userCode: text("userCode").notNull(),
+    userId: text("userId"),
+    expiresAt: timestamp("expiresAt").notNull(),
+    status: text("status").notNull(),
+    lastPolledAt: timestamp("lastPolledAt"),
+    pollingInterval: integer("pollingInterval"),
+    clientId: text("clientId"),
+    scope: text("scope"),
+    oauthClientId: text("oauthClientId"),
+    resources: jsonb("resources")
+  },
+  (table) => [
+    uniqueIndex("deviceCode_deviceCode_uidx").on(table.deviceCode),
+    uniqueIndex("deviceCode_userCode_uidx").on(table.userCode)
+  ]
+)
+
+/**
  * Relations used by the pinned adapter for PostgreSQL authentication and directory records.
  *
  * @category constants
@@ -727,7 +753,8 @@ export const authRelations = defineRelationsPart(
     oauthRefreshToken,
     oauthAccessToken,
     oauthConsent,
-    oauthClientAssertion
+    oauthClientAssertion,
+    deviceCode
   },
   (r) => ({
     user: {

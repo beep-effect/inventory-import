@@ -27,6 +27,7 @@
     "./AuthPlugins": "./src/AuthPlugins.config.ts",
     "./McpIssuer": "./src/McpIssuer.config.ts",
     "./McpRegistration": "./src/McpRegistration.config.ts",
+    "./DeviceGrant": "./src/DeviceGrant.config.ts",
     "./McpItems": "./src/McpItems.http.ts",
     "./Oauth.tables": "./src/Oauth.tables.ts",
     "./AuthReference": "./src/AuthReference.config.ts",

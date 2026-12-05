@@ -102,7 +102,8 @@ const store = Effect.fnUntraced(function* () {
     oauthClient: [],
     oauthConsent: [],
     oauthAccessToken: [],
-    oauthRefreshToken: []
+    oauthRefreshToken: [],
+    deviceCode: []
   }
 })
 
