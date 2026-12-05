@@ -22,6 +22,7 @@ import type { Line } from "../../../Report.schema.ts"
 import { err, out } from "../../../Report.schema.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
+import type { Rewrite } from "../../Fix/Fix.schema.ts"
 import type { Stopped } from "./budget.ts"
 import { LawRead, Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
@@ -132,6 +133,87 @@ export interface ListedSpec {
      * ```
      */
     (program: Node, read: ListedSource): ReadonlyArray<number>
+  }
+  /**
+   * The rewrites that repair the places in a file's tree without changing what the code does, from the same tree and
+   * text `offsets` reads, each edit at offsets of that text. A law with none repairs nothing; the one-parse runner gives
+   * the tree to every law that has one.
+   */
+  readonly fix?: {
+    /**
+     * Data-last. Rewriting each `var` of a parsed file.
+     *
+     * **Example** (Rewriting each `var` of a parsed file)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { dual } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as Str from "effect/String"
+     * import { Rewrite, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import type { ListedSource, ListedSpec } from "./listed.ts"
+     * import type { Node } from "./tryCode.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const lets: Exclude<ListedSpec["fix"], undefined> = dual(
+     *   2,
+     *   (_program: Node, read: ListedSource): ReadonlyArray<Rewrite> =>
+     *     Str.startsWith("var ")(read.source)
+     *       ? A.of(
+     *           Rewrite.make({
+     *             law: "lets:check",
+     *             at: 0,
+     *             what: "let for var",
+     *             edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })]
+     *           })
+     *         )
+     *       : A.empty()
+     * )
+     * const file = "counts.ts"
+     * const source = "var count = 1"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * A.length(lets({ file, source, comments: parsed.comments })(program)) // => 1
+     * ```
+     */
+    (read: ListedSource): (program: Node) => ReadonlyArray<Rewrite>
+    /**
+     * Data-first. Leaving a file with no place to repair.
+     *
+     * **Example** (Leaving a file with no place to repair)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { dual } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as Str from "effect/String"
+     * import { Rewrite, SpanEdit } from "../../Fix/Fix.schema.ts"
+     * import type { ListedSource, ListedSpec } from "./listed.ts"
+     * import type { Node } from "./tryCode.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const lets: Exclude<ListedSpec["fix"], undefined> = dual(
+     *   2,
+     *   (_program: Node, read: ListedSource): ReadonlyArray<Rewrite> =>
+     *     Str.startsWith("var ")(read.source)
+     *       ? A.of(
+     *           Rewrite.make({
+     *             law: "lets:check",
+     *             at: 0,
+     *             what: "let for var",
+     *             edits: [SpanEdit.make({ start: 0, end: 3, text: "let" })]
+     *           })
+     *         )
+     *       : A.empty()
+     * )
+     * const file = "counts.ts"
+     * const source = "let count = 1"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * A.length(lets(program, { file, source, comments: parsed.comments })) // => 0
+     * ```
+     */
+    (program: Node, read: ListedSource): ReadonlyArray<Rewrite>
   }
   /** The files that may hold places for good, each with its number and reason. */
   readonly exceptions: ReadonlyArray<ListedException>
