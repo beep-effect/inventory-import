@@ -6,6 +6,8 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Base64Url from "effect/encoding/Base64Url"
 
 import { APIError, createAuthEndpoint, isAPIError } from "better-auth/api"
@@ -16,6 +18,7 @@ import { hook } from "@beep/better-auth/Hooks"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { newHandoffToken, withHandoffExpiry } from "./internal/handoffSession.ts"
 
 const sameSite = (request: Request | undefined) => {
   if (request === undefined || request.headers.get("origin") !== new URL(request.url).origin)
@@ -62,6 +65,7 @@ export const browserHandoff: AuthPluginDeclaration = {
   plugins: [
     {
       id: "one-time-token",
+      init: (ctx) => ({ context: { adapter: withHandoffExpiry(ctx.adapter) } }),
       endpoints: {
         startBrowserHandoff: createAuthEndpoint(
           "/browser-handoff/start",
@@ -86,7 +90,24 @@ export const browserHandoff: AuthPluginDeclaration = {
                 try: () => native.verifyOneTimeToken({ context: ctx.context, body: ctx.body }),
                 catch: handoffRefused
               })
-              yield* Effect.promise(() => setSessionCookie(ctx, session, true))
+              const source = session.session
+              const scope = S.decodeUnknownOption(S.Struct({ activeOrganizationId: S.String }))(source)
+              const independent = yield* Effect.tryPromise({
+                try: () =>
+                  ctx.context.internalAdapter.createSession(
+                    source.userId,
+                    true,
+                    {
+                      token: newHandoffToken(source.expiresAt),
+                      expiresAt: source.expiresAt,
+                      createdAt: source.createdAt,
+                      activeOrganizationId: O.getOrNull(O.map(scope, (value) => value.activeOrganizationId))
+                    },
+                    true
+                  ),
+                catch: handoffRefused
+              })
+              yield* Effect.promise(() => setSessionCookie(ctx, { session: independent, user: session.user }, true))
               return { status: true }
             }).pipe(hook)
           }

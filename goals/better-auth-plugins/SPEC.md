@@ -72,7 +72,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | CIMD | access-host, infra | A client is admitted from its metadata document | Hosted: a valid document; a private address and a redirect are refused | Open, waits on the transport design |
 | API Key | access-host, access-web | An organization or a member issues a key bound to named actions | Hosted: a read, a rotated key refused, another organization refused | Open |
 | Agent Auth | access-host, access-web | An approved agent acts within named capabilities | Hosted: grant, execute, expire, revoke | Open |
-| One-Time Token | access-host, access-web | A signed-in member starts a handoff to another browser on the same Inventory site | Hosted browsers: redeem once as the same account; refuse reuse, expiry and a revoked session. Two racing redemptions yield one session handoff | [Destination decision](../../decisions/2026-12-05-a-member-can-hand-off-a-session-to-another-inventory-browser.md) |
+| One-Time Token | access-host, access-web | A signed-in member starts a handoff to another browser on the same Inventory site | Hosted browsers: redeem once as the same account; refuse reuse, expiry and a revoked session. Two racing redemptions yield one session handoff | [Destination decision](../../decisions/2026-12-05-a-member-can-hand-off-a-session-to-another-inventory-browser.md) and [independent session decision](../../decisions/2026-12-05-a-handoff-starts-an-independent-browser-session.md) |
 
 ### Developer and commercial integrations
 

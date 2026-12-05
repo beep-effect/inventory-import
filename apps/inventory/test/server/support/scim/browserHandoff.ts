@@ -4,8 +4,7 @@
  * @packageDocumentation
  */
 
-import { expect } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assert, expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
@@ -44,11 +43,23 @@ export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
   const replies = yield* Effect.all([send(), send()], { concurrency: 2 })
   const statuses = A.map(replies, (reply) => reply.status)
   expect(A.sort(statuses, Order.Number)).toEqual([200, 400])
-  const admitted = A.findFirst(replies, (reply) => reply.status === 200)
-  assertSome(admitted)
-  const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(admitted.value.headers.getSetCookie()))
+  const [admitted] = A.filter(replies, (reply) => reply.status === 200)
+  assert.isDefined(admitted)
+  const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(admitted.headers.getSetCookie()))
   const identity = yield* input.site.serve(new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie } }))
   expect(identity.status).toBe(200)
   const member = yield* Effect.promise(() => identity.json())
   expect(member).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+  const ended = yield* input.site.serve(
+    new Request(testOrigin + "/api/auth/sign-out", {
+      method: "POST",
+      headers: { cookie: input.cookie, origin: testOrigin, "content-type": "application/json" },
+      body: "{}"
+    })
+  )
+  expect(ended.status).toBe(200)
+  const surviving = yield* input.site.serve(new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie } }))
+  expect(surviving.status).toBe(200)
+  const stillNorthline = yield* Effect.promise(() => surviving.json())
+  expect(stillNorthline).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
 })

@@ -65,6 +65,35 @@ layer(Layer.merge(signInApp(signInStart), TestDatabase), { timeout: "60 seconds"
       })
     )
     it.effect(
+      "keeps the receiver signed in after sender sign-out and caps a rolling renewal at the original expiry",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError, TestFetch | SqlClient.SqlClient> {
+        const sender = browser("10.0.1.11")
+        const receiver = browser("10.0.1.12")
+        const token = yield* begin(sender)
+        const details = S.Struct({
+          session: S.Struct({ id: S.NonEmptyString, expiresAt: S.NonEmptyString, createdAt: S.NonEmptyString })
+        })
+        const who = "/api/auth/get-session"
+        const original = yield* sender.send(who, read).pipe(Effect.flatMap(answerAs(details)))
+        const sql = yield* SqlClient.SqlClient
+        const expiry = yield* sql`UPDATE session SET "expiresAt"=strftime('%Y-%m-%dT%H:%M:%fZ','now','+2 hours')
+          WHERE id=${original.session.id} RETURNING "expiresAt"`
+        const admitted = yield* receiver.send(redeem, post({ token }))
+        expect(admitted.status).toBe(200)
+        // This fixture retains only the main session cookie, so this read exercises renewal even without the remember preference.
+        const received = yield* receiver.send(who, read).pipe(Effect.flatMap(answerAs(details)))
+        expect(received.session.id).not.toBe(original.session.id)
+        expect(received.session.createdAt).toBe(original.session.createdAt)
+        expect(expiry).toEqual([{ expiresAt: received.session.expiresAt }])
+        const persisted = yield* sql`SELECT "expiresAt" FROM session WHERE id=${received.session.id}`
+        expect(persisted).toEqual(expiry)
+        const ended = yield* sender.send("/api/auth/sign-out", post({}))
+        expect(ended.status).toBe(200)
+        const survives = yield* receiver.send("/api/v1/identity/me", read)
+        expect(survives.status).toBe(200)
+      })
+    )
+    it.effect(
       "refuses a cross-site request and a code whose original session ended",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
         const sender = browser("10.0.1.5")
@@ -94,7 +123,7 @@ layer(Layer.merge(signInApp(signInStart), TestDatabase), { timeout: "60 seconds"
         )
         const identifier = "one-time-token:" + Base64Url.encode(new Uint8Array(digest))
         const sql = yield* SqlClient.SqlClient
-        const aged = yield* sql<{ readonly id: string }>`UPDATE verification
+        const aged = yield* sql`UPDATE verification
         SET "createdAt"='2020-01-01T00:00:00.000Z', "updatedAt"='2020-01-01T00:00:00.000Z',
             "expiresAt"='2020-01-01T00:03:00.000Z' WHERE identifier=${identifier} RETURNING id`
         expect(aged).toHaveLength(1)

@@ -29,7 +29,7 @@ const post = ({ path, body }: { readonly path: string; readonly body: string }) 
     credentials: "same-origin",
     cache: "no-store",
     redirect: "error",
-    referrerPolicy: "no-referrer"
+    referrerPolicy: "same-origin"
   }).pipe(
     Effect.mapError(rejected),
     Effect.flatMap((response) =>

@@ -29,7 +29,7 @@ const signOut = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void,
     page.getByRole("button", { name: accountMenu }).click()
   )
   yield* press("Could not sign the receiving browser out.")(() =>
-    page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+    page.getByRole("menuitem", { name: /^Sign out\b/ }).click()
   )
   yield* press("The signed-out browser did not offer a handoff.")(() =>
     page.getByText("Use a handoff code", { exact: true }).click()
@@ -87,6 +87,12 @@ const play = Effect.gen(function* () {
   const token = yield* issue(sender)
   yield* submit({ page: receiver, token })
   yield* press("The redeemed code did not open Marcus's account.")(() =>
+    receiver.getByRole("button", { name: marcus }).waitFor()
+  )
+  yield* press("Could not leave the sender's handoff dialog.")(() => sender.getByRole("dialog").press("Escape"))
+  yield* signOut(sender)
+  yield* press("Could not reload the receiving browser after the sender signed out.")(() => receiver.reload())
+  yield* press("The sender's sign-out ended the receiving browser's session.")(() =>
     receiver.getByRole("button", { name: marcus }).waitFor()
   )
   yield* submit({ page: other, token })
