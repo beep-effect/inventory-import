@@ -95,6 +95,11 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
             db.exec(migration)
           }
           db.exec("ALTER TABLE user ADD COLUMN username TEXT")
+          // The sign-in migrations after the username only add columns and tables, so they leave the rows unchecked.
+          for (const folder of A.filter(folders, (name) => name > "20261205090436_sign_in_username")) {
+            const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
+            db.exec(migration)
+          }
           db.exec(`INSERT INTO rateLimit (rowid, id, key, count, lastRequest) VALUES
             (9007199254740994, 'bad-two', 'private-two', -1, 0),
             (9007199254740993, 'bad-one', 'private-one', -2, 0),

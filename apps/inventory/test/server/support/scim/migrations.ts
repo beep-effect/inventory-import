@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url"
 
 import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -38,6 +38,8 @@ const entityKey = (entry: S.JsonObject) =>
     "|"
   )
 const statements = (parts: ReadonlyArray<string>) => A.sort(parts, Order.String)
+// The first migration names no parent: drizzle-kit writes the zero id there.
+const origin = "00000000-0000-0000-0000-000000000000"
 
 /**
  * Verify every migration, including the directory session view, before exercising the upgraded accounts.
@@ -46,7 +48,11 @@ const statements = (parts: ReadonlyArray<string>) => A.sort(parts, Order.String)
  */
 export const applyTrialMigrations = Effect.fnUntraced(function* (
   pool: Pool
-): Effect.fn.Return<void, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
+): Effect.fn.Return<
+  void,
+  Cause.NoSuchElementError | PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem
+> {
   const fs = yield* FileSystem.FileSystem
   const entries = yield* fs.readDirectory(root)
   const folders = A.sort(
@@ -54,7 +60,7 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     Order.String
   )
   const empty: Record<string, unknown> = yield* Effect.promise(() => generateDrizzleJson({}))
-  const snapshots = MutableHashMap.empty<string, Record<string, unknown>>()
+  const snapshots = MutableHashMap.make<[string, Record<string, unknown>]>([origin, empty])
   const leaves = MutableHashMap.empty<string, ReadonlyArray<S.JsonObject>>()
   let latest = empty
   for (const folder of folders) {
@@ -63,14 +69,14 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     const links = yield* decodeLinks(text)
     expect(links.prevIds, `${folder} merges branches, which this check does not replay`).toHaveLength(1)
     const parentId = A.headNonEmpty(links.prevIds)
-    const previous = O.getOrElse(MutableHashMap.get(snapshots, parentId), () => empty)
+    const previous = yield* Effect.fromOption(MutableHashMap.get(snapshots, parentId))
     const migration = yield* fs
       .readFileString(root + folder + "/migration.sql")
       .pipe(Effect.flatMap(S.decodeEffect(S.Trim)))
     const ddl = yield* Effect.promise(() => generateMigration(previous, current))
     const recreatesTheView = Str.includes(directorySessionView)(migration)
     const expected = recreatesTheView ? [...ddl, directorySessionView + ";"] : ddl
-    const applied = pipe(migration, Str.split("\n--> statement-breakpoint\n"), statements)
+    const applied = pipe(migration, Str.split(/\s*--> statement-breakpoint\s*/), statements)
     expect(applied).toEqual(statements(expected))
     yield* Effect.promise(() => pool.query(migration))
     MutableHashMap.set(snapshots, links.id, current)

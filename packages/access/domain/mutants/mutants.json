@@ -145,8 +145,8 @@
       "file": "src/internal/activityLine.ts",
       "anchors": ["export const activityLine", "Activity.make({"],
       "until": "})",
-      "old": "organizationId: actor.organizationId,",
-      "new": "organizationId: actor.id,",
+      "old": "organizationId: input.actor.organizationId,",
+      "new": "organizationId: input.actor.id,",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
@@ -166,8 +166,8 @@
       "file": "src/internal/activityLine.ts",
       "anchors": ["export const activityLine", "Activity.make({"],
       "until": "})",
-      "old": "actorId: actor.id,",
-      "new": "actorId: MemberId.make(id),",
+      "old": "actorId: input.actor.id,",
+      "new": "actorId: ActivityId.make(id),",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"]
@@ -179,8 +179,8 @@
       "file": "src/internal/activityLine.ts",
       "anchors": ["export const activityLine", "Activity.make({"],
       "until": "})",
-      "old": "actorName: actor.name,",
-      "new": "actorName: actor.organizationName,",
+      "old": "actorName: input.actor.name,",
+      "new": "actorName: input.actor.organizationName,",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"]
@@ -192,8 +192,8 @@
       "file": "src/internal/activityLine.ts",
       "anchors": ["export const activityLine", "Activity.make({"],
       "until": "})",
-      "old": "detail: said.detail,",
-      "new": "detail: said.action,",
+      "old": "detail: input.detail,",
+      "new": "detail: input.action,",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
