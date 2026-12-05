@@ -1,4 +1,4 @@
-name: Compare syntax field readers and ontology literal arguments
+name: Compare source discovery for generated tests
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,12 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [321a622556a8e7c545e920b6318a574dd0c6d821, 1684ae64dee6306c38796a837731ef3c80a2cf1f]
+        source: [c87a15a57e1cd411b21b8c22cd781a93acbc0d3c, 8dc2e3b1adc3d2126800964be092d94d83850af7]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
           persist-credentials: false
+          fetch-depth: 0
+      - name: Use the same declaration-file fixture on both revisions
+        run: git show 8dc2e3b1adc3d2126800964be092d94d83850af7:packages/tooling/tool/cli/test/Examples.test.ts > packages/tooling/tool/cli/test/Examples.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -29,13 +32,13 @@ jobs:
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/OntologyTerms.test.ts test/IdiomRules.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/ontologyTermsCode.ts --coverage.include=src/commands/Laws/internal/idiomsCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+        run: bun run test test/Encoded.test.ts test/Examples.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/Examples.task.ts --coverage.include=src/commands/Laws/Encoded.check.ts --coverage.include=src/commands/Laws/internal/generatedTestSources.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: syntax-field-readers-${{ matrix.source }}
+          name: generated-test-sources-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
