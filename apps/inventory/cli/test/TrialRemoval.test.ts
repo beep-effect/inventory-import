@@ -5,9 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
+import { pipe } from "effect/Function"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { confirmTrialRemoval, hasDeletedProject, matchesRemovalRecord } from "../src/commands/Auth/TrialRemoval.task.ts"
@@ -19,13 +20,13 @@ it.effect(
     const missing = yield* Effect.result(
       confirmTrialRemoval({ ...input, read: Effect.fail({ _tag: "WorkerNotFound" }) })
     )
-    expect(missing).toEqual(Result.succeed(undefined))
+    assertSuccess(missing, undefined)
     for (const tag of ["NotFound", "Forbidden", "Unauthorized", "DatabaseNotFound", "ServiceUnavailable"]) {
       const result = yield* Effect.result(confirmTrialRemoval({ ...input, read: Effect.fail({ _tag: tag }) }))
-      expect(result).toEqual(Result.fail(CommandFailed.make({ message: "Could not verify removal of site." })))
+      assertFailure(result, CommandFailed.make({ message: "Could not verify removal of site." }))
     }
     const present = yield* Effect.result(confirmTrialRemoval({ ...input, read: Effect.succeed({}) }))
-    expect(present).toEqual(Result.fail(CommandFailed.make({ message: "Still present: site." })))
+    assertFailure(present, CommandFailed.make({ message: "Still present: site." }))
   })
 )
 
@@ -61,7 +62,9 @@ it("binds the retained identifiers to the deployment and both branch identities"
     child: "trial",
     databaseId: "db"
   }
-  expect(matchesRemovalRecord(live, { ...live })).toBe(true)
+  expect(pipe(live, matchesRemovalRecord({ ...live }))).toBe(true)
+  expect(matchesRemovalRecord(live, { ...live, unrecorded: "value" })).toBe(false)
+  expect(matchesRemovalRecord(live, { stage: live.stage })).toBe(false)
   for (const changed of [
     { run: "19" },
     { attempt: "2" },

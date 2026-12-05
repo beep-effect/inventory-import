@@ -10,6 +10,7 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Equivalence from "effect/Equivalence"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -70,7 +71,10 @@ export const removalRecord = S.fromJsonString(
  *
  * @category rules
  */
-export const matchesRemovalRecord = R.makeEquivalence<string, string>(Equivalence.String)
+export const matchesRemovalRecord: {
+  (expected: R.ReadonlyRecord<string, string>): (observed: R.ReadonlyRecord<string, string>) => boolean
+  (observed: R.ReadonlyRecord<string, string>, expected: R.ReadonlyRecord<string, string>): boolean
+} = dual(2, R.makeEquivalence<string, string>(Equivalence.String))
 
 /**
  * Require Neon's positive deleted-project record in the recorded organization. A hidden active project
