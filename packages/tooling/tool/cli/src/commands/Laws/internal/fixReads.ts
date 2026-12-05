@@ -34,7 +34,8 @@ export interface Edge {
  * **Details**
  *
  * `kind` is the specifier's type: `ImportNamespaceSpecifier` for `import * as O`, `ImportSpecifier` for
- * `import { identity }`, never renamed.
+ * `import { identity }`, never renamed. `typesToo` lets an `import type` declaration count, for a name read only in
+ * types; without it only an import of a value does.
  *
  * @category models
  */
@@ -45,6 +46,8 @@ export interface WantedImport {
   readonly source: string
   /** The type of the specifier that must import it. */
   readonly kind: string
+  /** Whether an `import type` declaration counts too: the name is read only in types. */
+  readonly typesToo?: boolean
 }
 
 /**
@@ -162,14 +165,20 @@ export const edgesIn = (program: Node): ReadonlyArray<Edge> =>
 export const declaredIn = (program: Node): ReadonlyArray<Node> =>
   A.flatMap(edgesIn(program), (edge) => A.flatMap(fieldNodes(declaringFields)(edge.node), declaredBy))
 
-/** The imports of values at the top of the file from one module. */
-const valueImportsFrom =
+/** Whether a declaration's kind is one `wanted` takes: a value import, or with `typesToo` an `import type` as well. */
+const kindTaken =
+  (wanted: WantedImport) =>
+  (declaration: Node): boolean =>
+    wanted.typesToo === true || declaration["importKind"] !== "type"
+
+/** The imports at the top of the file from the module `wanted` names, of a kind it takes. */
+const importsFrom =
   (program: Node) =>
-  (source: string): ReadonlyArray<Node> =>
+  (wanted: WantedImport): ReadonlyArray<Node> =>
     A.filter(
       nodes(program["body"]),
       (statement) =>
-        statement.type === "ImportDeclaration" && statement["importKind"] !== "type" && sourceOf(statement) === source
+        statement.type === "ImportDeclaration" && kindTaken(wanted)(statement) && sourceOf(statement) === wanted.source
     )
 
 /** Whether a specifier imports a value as `wanted` asks: of its kind, under its name, never renamed. */
@@ -187,7 +196,8 @@ const importsAsWanted =
  *
  * **Details**
  *
- * `file.declared` is `declaredIn(file.program)`, read once by a caller that asks about several names.
+ * `file.declared` is `declaredIn(file.program)`, read once by a caller that asks about several names. With
+ * `wanted.typesToo`, an `import type` declaration counts as well as an import of a value.
  *
  * **Example** (Leaving a name a parameter shadows)
  *
@@ -212,7 +222,7 @@ export const importOf =
   (wanted: WantedImport): O.Option<ImportUse> =>
     A.length(A.filter(file.declared, (declared) => nameOf(declared) === wanted.name)) === 1
       ? pipe(
-          valueImportsFrom(file.program)(wanted.source),
+          importsFrom(file.program)(wanted),
           A.flatMap((declaration) =>
             A.map(A.filter(nodes(declaration["specifiers"]), importsAsWanted(wanted)), (specifier) => ({
               name: wanted.name,

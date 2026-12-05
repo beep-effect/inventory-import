@@ -345,7 +345,11 @@ copied tests included, with no override.
   dropped on purpose names its log level, `Effect.ignore({ log: "Warn", message })`, never a bare `Effect.ignore`,
   `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`); and every error class with a 4xx
   `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
-  is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
+  is one line at that level with no stack (`reporting:check`; its safe fix, in `safeFixSpecs`, gives a refusal on
+  `S.TaggedError`, its fields written out under plain keys, whose status asks Info and that declares no severity the
+  getter returning `"Info"`, the level a reporter writes it at undeclared, and imports `ErrorReporter` and `LogLevel`
+  where the file binds neither name (`reportingRewrites`); a 409, a 429, a wrong level, a `Domain.Rejection` and any
+  other base stay refused, for a person to write); and `Effect.die` takes an `Invariant`
   (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
   code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review`, the UI package and a
   foundation package of the kind `browser`, `@beep/browser` among them) runs
