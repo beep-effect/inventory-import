@@ -1,8 +1,7 @@
 /**
- * `build report` run through the app's command line (`Command.runWith`, read through `TestConsole`) on a small
- * visualizer file, for the cases step 2's proof compared (no filter, `index`, `zzzz`, `client.json` missing): chunks over 2 kB, largest first, each with its largest owners (a package,
- * a scoped package, a folder of the app), a filter on the chunk's name, and a file that is not there or not the
- * visualizer's data, each stopping with a sentence.
+ * Exercises the browser bundle report against a small visualizer fixture. The report orders chunks larger than
+ * 2 kB by size, groups their contributors by package or app folder, and accepts a chunk-name filter. Missing or
+ * malformed input produces a diagnostic.
  *
  * @packageDocumentation
  */

@@ -8,9 +8,8 @@
  * lockfile again, `bun install --lockfile-only --offline`, and compares the result with bun.lock byte for byte.
  *
  * - **On a copy.** The root's package.json, bun.lock, bunfig.toml, every workspace's package.json, and every file the
- *   manifests point at (a `file:` dependency or override, a patch in `patchedDependencies`) are copied to
- *   `node_modules/.cache/beep/lockfile`, and bun runs there. The working tree is never written; the copy is removed
- *   afterwards, whatever happened.
+ *   manifests point at (a `file:` dependency or override, a patch in `patchedDependencies`) are copied into a temporary
+ *   installation directory. Bun resolves the lockfile there and the command removes the copy even if resolution fails.
  * - **Offline.** Every package is resolved from bun.lock and bun's cache, never the network: a package.json that asks
  *   for a version the cache does not hold fails here, as `bun install --frozen-lockfile` would in CI.
  * - **It only says.** When the lockfile is behind it fails with the lines a `bun install` would change, and the fix

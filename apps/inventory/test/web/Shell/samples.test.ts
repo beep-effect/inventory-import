@@ -1,6 +1,6 @@
 /**
- * The sample files are in two places: `public/samples`, which the app serves and the Upload step offers, and the
- * catalog screens' test fixtures, which their tests read (a package may not reach into the app). They must be the
+ * Compares the sample files the app offers at upload with the
+ * catalog screens' own test fixtures. A package cannot import its fixtures from the app. They must be the
  * same files, name for name and character for character, or those tests prove something about a file nobody is
  * offered. Both folders are read by the build's own import of text (`?raw`), so no test reads the disk itself.
  *

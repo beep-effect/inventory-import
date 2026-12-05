@@ -1,10 +1,7 @@
 /**
- * `parity record csv` and `parity record xlsx` run through the app's command line (`Command.runWith`, read through
- * `TestConsole`) on catalog-web's real corpus, for the case step 2's proof compared: every snapshot written, 12 and 23
- * files. The proof compared the command's bytes with the old script's; with the script gone, each snapshot is compared
- * with what is committed as data, read back as JSON: the committed files went through the formatter, and the
- * workbook's number cells were committed with `formula` before `shown` while the reader now writes `shown` first. The
- * snapshots are kept by a stand-in file system that reads as the real one does, so the fixtures are never written.
+ * Runs CSV and workbook snapshot recording against the catalog corpus. A stand-in file system captures all writes
+ * so the fixtures stay intact. Each recorded snapshot is compared as JSON with its committed counterpart. This
+ * preserves the check on cell values while allowing differences in formatting and object key order.
  *
  * @packageDocumentation
  */

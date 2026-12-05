@@ -15,8 +15,15 @@ import { $I } from "../../internal/identity.ts"
  *
  * @category models
  */
-export class UsernameReleased extends Domain.Event(
+export class Event extends Domain.Event(
   "UsernameReleased",
   { userId: UserId },
   $I.named("UsernameReleased", { description: "The account that released this username" })
 ) {}
+
+/**
+ * Leave the released name without an owner.
+ *
+ * @category getters
+ */
+export const evolve = () => null

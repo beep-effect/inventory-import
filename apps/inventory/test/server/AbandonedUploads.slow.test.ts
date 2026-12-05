@@ -31,7 +31,7 @@ import { dana } from "./support/members.ts"
 
 const Store = ImportStoreD1.pipe(Layer.provide(TestDatabase))
 
-// A seeded member of a seeded organization (seeds/organizations.sql): the upload's foreign keys need both.
+// The upload references both a member and an organization, so the fixture uses the seeded pair.
 const counts = { rowCount: 1, chunkCount: 1 }
 const hour = Duration.toMillis(abandonedAfter)
 

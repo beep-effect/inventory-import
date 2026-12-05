@@ -1,8 +1,6 @@
 /**
- * The page `docs/commands.md`, written from the three CLIs' help and the `package.json` files it tables: a section
- * for each CLI (its root's commands, then a table for each group), a table for each `package.json` (each line with
- * what the command it runs does), and the table of the laws of `bun run check`. Every cell is generated; the page's
- * own words sit before and after the tables (`CommandsPage.data.ts`).
+ * Generates a reference section for each CLI, a table for each command group, and a table of scripts for each
+ * selected package manifest. The laws table identifies the commands that run during the workspace check.
  *
  * @packageDocumentation
  */

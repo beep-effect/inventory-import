@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -21,7 +22,10 @@ it("gives every declared table a row schema", () => {
   expect(A.sort(R.keys(catalogRows), Str.Order)).toEqual(A.sort(R.keys(catalogTables), Str.Order))
 })
 
-const assertRowParity = (name: keyof typeof catalogRows, fixture: unknown) => {
+const assertRowParity: {
+  (name: keyof typeof catalogRows): (fixture: unknown) => void
+  (fixture: unknown, name: keyof typeof catalogRows): void
+} = dual(2, (fixture: unknown, name: keyof typeof catalogRows): void => {
   const schema: S.Top = catalogRows[name]
   const ast = S.toEncoded(schema).ast
   const tableColumns = getTableConfig(catalogTables[name]).columns
@@ -46,15 +50,16 @@ const assertRowParity = (name: keyof typeof catalogRows, fixture: unknown) => {
     expect(fixture, edit).toHaveProperty([column.name])
   }
   assertTrue(S.is(S.toEncoded(schema))(fixture), `Use the encoded ${name} row values in ${location}.`)
-}
+})
 
 it.each(R.keys(catalogRows))("%s has the encoded fields of its row in every case", (name) => {
-  assertRowParity(name, catalogFixtures[name])
+  assertRowParity(catalogFixtures[name], name)
 })
 
 it("names the missing nullable column and the fixture to edit", () => {
+  const assertItemParity = assertRowParity("item")
   const withoutDescription = R.remove(catalogFixtures.item, "description")
-  expect(() => assertRowParity("item", withoutDescription)).toThrow(
+  expect(() => assertItemParity(withoutDescription)).toThrow(
     "Add description: null to catalogFixtures.item in packages/catalog/host/test/support/catalogTables.ts for an absent value"
   )
 })

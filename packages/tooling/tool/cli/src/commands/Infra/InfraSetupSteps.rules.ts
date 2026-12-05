@@ -243,8 +243,7 @@ export const stageOf: {
 
 /**
  * The call that plans or deploys one target. A deploy carries `--yes` because the owner has just read this plan
- * and said yes to this command's question about it. The stacks ask 1Password for their secrets themselves
- * (`packages/infra/src/OpReferences.stack.ts`), so no call is wrapped in `op run`.
+ * and said yes to this command's question about it. The stacks resolve their own 1Password references during deployment.
  *
  * @category constructors
  */
@@ -555,7 +554,7 @@ const missingListsStop = ({
 }
 
 /**
- * The stop a run makes before step 1 on what op.env and op.env.local hold, if it makes one: a line of op.env that is
+ * Checks the committed and local references before setup begins: a line of op.env that is
  * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
  * and staging without them. The run stops with it and the dry run says it, so the two never differ.
  *
@@ -626,7 +625,7 @@ export const dryRun = (input: {
   readonly options: SetupOptions
   /** Whether his own file names the previews' token: a run then asks cf nothing about that account. */
   readonly previewByToken: boolean
-  /** The stop a run would make before step 1 on the two files as they are (`filesStop`). */
+  /** Reason the current references would prevent setup from starting. */
   readonly stopsBefore?: O.Option<string>
 }): ReadonlyArray<string> => {
   const { options, previewByToken } = input

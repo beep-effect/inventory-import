@@ -4,13 +4,13 @@
  * back that kit's reads and writes over it plus what a model adds (`makeModelAtoms`). The rules this file protects: one
  * press is one command, with one command id made at the press and sent again unchanged on every resend of it, so a
  * resend after a lost answer is given the first receipt and decides nothing twice
- * (node_modules/@alchemy.run/domain/src/Api.ts, `CommandOptions.commandId`); a press shows the model's own prediction
+ * (`CommandOptions.commandId`); a press shows the model's own prediction
  * of it at once (the aggregate's `predict`, folded by the view's `evolve`), never interrupts another, is taken back the
  * moment it is refused, and leaves the screen only when the view delivers the entry its command id made, so the screen
  * never steps back to what it held before; a read after a write waits for that write by its receipt (`atLeast`), the
  * receipts kept for the member who pressed and sent only to the reads under the keys the command names, each read
- * dropping one once it has answered with it. One watched key per member is `watchOne` (`Model.atoms.ts`); what a press
- * sends and what a prediction is given are `Model.schema.ts`.
+ * dropping one once it has answered with it. One watched key per member is tracked by `watchOne`.
+ * `Sent` describes what a press sends, and `PredictAt` describes the input to its prediction.
  *
  * @packageDocumentation
  */
@@ -70,7 +70,7 @@ import { Commit, Committed } from "./Receipt.schema.ts"
 export type { Frame } from "./ReadFrame.schema.ts"
 
 /**
- * A watched key's state as the screen reads it (`Model.atoms.ts`).
+ * A watched key's state as the screen reads it.
  *
  * @category models
  */
@@ -79,8 +79,8 @@ export type { Watched } from "./Model.atoms.ts"
 /**
  * How a model's live reads reach it: `liveClient` is the client one member's live read is opened on (none: nobody is
  * signed in), made for that read alone when it opens and closed with it, never the page's client its commands go
- * through. The app builds it on its model's Api with the member's id in the socket's address (Benjamin, 2026-11-26:
- * "Member id in the socket's address"), for example `(member) => UsageApi.layerClientWebSocket(addressOf(member))`,
+ * through. The app builds it on its model's Api with the member's id in the socket's address, for example
+ * `(member) => UsageApi.layerClientWebSocket(addressOf(member))`,
  * and what it needs besides (the HTTP client, the WebSocket constructor) comes from the app's layer (`provideApi`).
  * The library puts the read in the address's query (`?read=`), so the member's id goes in its path. The member never
  * changes for an open read: when the page's member changes the read is closed and another is opened.
@@ -466,7 +466,7 @@ const hashOfKey = (key: unknown): string | number =>
   P.isString(key) || P.isNumber(key) || P.isBigInt(key) || P.isBoolean(key) ? String(key) : Hash.hash(key)
 
 /**
- * Every name `Reactivity` files a list of keys under (effect/reactivity/Reactivity.ts, `keysToHashes`): each key of a
+ * Every name `Reactivity` files a list of keys under with `keysToHashes`: each key of a
  * list; a record's every name, and each of its ids under its name.
  */
 const hashesOf = (keys: Reactivity.KeysInput): HashSet.HashSet<string | number> =>

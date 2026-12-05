@@ -197,13 +197,13 @@ export const reasonOf = (input: {
     if (O.isSome(fix) && Str.isNonEmpty(fix.value.why.basis)) return fix.value.why.basis
     return O.match(HashMap.get(input.kinds, problem.kind), {
       onNone: () => problem.kind,
-      // A blank help is absent: the kind's label says it instead, so no Reason cell is empty (Benjamin, 2026-12-01).
+      // A blank help is absent: the kind's label says it instead, so no Reason cell is empty.
       onSome: (kind) => O.match(O.filter(kind.help, isSaid), { onNone: () => kind.label, onSome: (help) => help })
     })
   }
   return RowView.match(input.view, {
     // A blank sentence from the caller's rule is absent: the status word says it, so no Reason cell is empty
-    // (Benjamin, 2026-12-01). The row stays left out either way.
+    //. The row stays left out either way.
     Out: (view) => O.match(O.filter(view.leftOut, isSaid), { onNone: () => words.out, onSome: (why) => why }),
     Stored: () => words.stored,
     Ready: () => "",
@@ -240,7 +240,7 @@ export const readerReasonOf =
 
 /**
  * The lines of the file of rows that will not be imported: a header, then each such row with its reason and the
- * file's values. `heldCsv` (`./heldCsv.ts`) writes them out.
+ * file's values. `heldCsv` writes them out.
  *
  * @category formatting
  */
@@ -285,9 +285,9 @@ export const weakGuess = Fix.weakGuess
 
 /**
  * A `low` fix, and one whose source gave no confidence, is a question for the person, not something to accept: asked,
- * never applied in one press or for a group (Benjamin, 2026-11-26, as for a stored proposal with none). Its choices
+ * never applied in one press or for a group. Its choices
  * are `to` and the alternatives. An alternative longer than a spreadsheet cell holds is never offered: picking it
- * would write a value no decision can hold (Benjamin, 2026-12-01).
+ * would write a value no decision can hold.
  *
  * @category getters
  */
@@ -522,7 +522,7 @@ const wordsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split(text
 
 /**
  * A "Why?" answer as the screen shows it: whole within 25 words, else cut there with an ellipsis. The cap is for the
- * eye only: a model's longer evidence never holds a row back (Benjamin, 2026-12-01).
+ * eye only: a model's longer evidence never holds a row back.
  *
  * **Example** (Showing short evidence without adding detail)
  *
@@ -646,7 +646,7 @@ const labelValueMax = 120
 
 /**
  * A value as a step's label names it: whole when short, else its first 119 characters and an ellipsis, so a group
- * choice of a long value never makes a label saved progress cannot keep (Benjamin, 2026-12-01).
+ * choice of a long value never makes a label saved progress cannot keep.
  *
  * **Example** (Keeping a measurement and its unit together)
  *

@@ -1,6 +1,5 @@
 /**
- * What the Items table writes into the address when the person sorts, filters or changes page: the same text as when
- * the table's state was React state (goals/atoms, "The kit on atoms"). A sort, a search or a filter goes back to page
+ * What the Items table writes into the address when the person sorts, filters or changes page. A sort, a search or a filter goes back to page
  * one; a typed filter waits for a pause of 300 ms before it is written, and a change of page writes a waiting filter
  * first. The table here is the kit's own store, driven as the table drives it, on the Items page's config.
  *
@@ -131,8 +130,7 @@ describe("the Items table's address", () => {
   it.effect(
     "a typed filter waits for a pause of 300 ms, showing what was typed meanwhile",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
-      // (@inventory/ui's components/data-table/data-table-state.ts).
+      // The table schedules the address write with setTimeout on the wall clock.
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("was")])
@@ -151,8 +149,7 @@ describe("the Items table's address", () => {
   it.effect(
     "a change of page writes a waiting filter first, then the page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
-      // (@inventory/ui's components/data-table/data-table-state.ts).
+      // The table schedules the address write with setTimeout on the wall clock.
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("wash")])
@@ -167,8 +164,7 @@ describe("the Items table's address", () => {
   it.effect(
     "a filter waiting when the table leaves the screen is never written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      // The vendored data table's one-timer schedules the address write with setTimeout, a library's wall clock
-      // (@inventory/ui's components/data-table/data-table-state.ts).
+      // The table schedules the address write with setTimeout on the wall clock.
       yield* libraryClockFaked
       const { store, leave } = table(true)
       store.onColumnFiltersChange([typed("wash")])

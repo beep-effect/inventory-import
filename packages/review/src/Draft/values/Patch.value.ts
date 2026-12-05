@@ -1,5 +1,5 @@
 /**
- * `Patch`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Describes the decision one press applies to one row.
  *
  * @packageDocumentation
  */

@@ -2,10 +2,8 @@
  * The app's slow tests as `test:slow` runs them: the "slow" project of vitest.config.ts, with its longest files
  * started first. The other projects keep Vitest's own order.
  *
- * On CI Vitest has no record of a file's time, so it starts the largest files first, and `WriteLimits.slow.test.ts`
- * started sixth and ran on alone at the end: the task took 606 s for 869 s of files on two workers (run
- * 47096877887). Started first, it and `Stack.slow.test.ts` each hold a worker while the other files share the rest
- * (goals/ci-speed, step 19). What runs is unchanged: the same files, the same limits.
+ * In a fresh CI runner Vitest has no timing history. Starting WriteLimits sixth left it running alone at the
+ * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
  * `SLOW_SHARD` (`1/2` or `2/2`) runs one half of the files: CI gives each half a runner of its own. The halves are
  * dealt from the same order, one file to each in turn, so the longest files land on different runners and the two

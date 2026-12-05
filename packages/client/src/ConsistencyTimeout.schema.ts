@@ -14,11 +14,9 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * The library's `ConsistencyTimeout` (node_modules/@alchemy.run/domain/src/View.ts), by its shape, field for field:
- * this package holds no model, so it reads the failures of other packages by their shape, as `sayError` does. A read
- * that waited for a write its view had not caught up with, or a command that waited for its views: from a command its
- * events are stored, at `version` of `stream`, and only the view is behind. `test/Connection.atoms.test.ts` and
- * `test/SayError.test.ts` hold it to the library's own class.
+ * Matches the model library's `ConsistencyTimeout` field for field so `sayError` can recognize it across
+ * package boundaries. On a command timeout, the events are already stored in `stream` at `version`.
+ * The view still needs to catch up.
  *
  * @category models
  */

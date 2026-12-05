@@ -1,5 +1,5 @@
 /**
- * `ReviewWords`, as `internal/schema/words.ts` first wrote it.
+ * Supplies the text the review region uses to explain row states and decisions.
  *
  * @packageDocumentation
  */

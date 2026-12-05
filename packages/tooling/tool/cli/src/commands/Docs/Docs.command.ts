@@ -1,11 +1,7 @@
 /**
- * `docs`: the repository's documents, their decisions each a file, a plan's status cells each one word, the three
- * CLIs' help whole, `docs/commands.md` what that help and the `package.json` lines make of it (`docs commands
- * --write` writes it), the map page what the module kinds, the laws and the standards make of it (`docs map --write`
- * writes it), and every document of the four folders of documents has frontmatter that is a YAML mapping, or none,
- * no link to a path where nothing is, holds to Open Knowledge Format 0.3 with a `type` (our own check, no Bash), and
- * decodes with the schema of its type, one of sixteen; `docs graph` reads those folders as one corpus and reports on
- * it, failing nothing; `docs retype` rewrites the `type:` line of the documents of some types to another.
+ * Provides commands for inspecting and checking the repository’s documentation. The commands reference and
+ * map can be regenerated from their sources. Graph inspection reports link and frontmatter findings, and
+ * the documentation check enforces the corpus rules.
  *
  * **Details**
  *
@@ -159,8 +155,8 @@ const pageAndHelp = (root: Command.Command.Any) =>
  * `docs check`: the frozen logs are unchanged and each decision file is whole, its `supersedes:` and the old file's
  * `superseded_by:` agree, a decision main holds as answered is unchanged but for a link's target, a new key,
  * `governs:` and the marks of `decisions supersede`, a new decision says who chose it, a plan's status cells are one word and a plan main holds changes
- * only in them and new rows, `docs/commands.md` is current, every command, flag and
- * argument of the three CLIs has a description and every command an example, `docs/laws.md`'s lists are in name
+ * only in them and new rows, the commands reference is current, every command, flag and
+ * argument of the three CLIs has a description and every command an example, the law lists are in name
  * order, every numbered rule of a standard ends with its one `Check:` or `Judged:` line, the map page is current,
  * every document of the corpus has frontmatter that is a YAML mapping, or none, and no body link to a path where
  * nothing is (`corpusCheck`), then every document holds to OKF 0.3 with a `type`, the reserved `index.md` and
@@ -261,8 +257,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
   )
 
 /**
- * `docs commands [--write]`: `docs/commands.md` against what the commands' own words make of it, written with
- * `--write`.
+ * Compares the commands reference against CLI help and script descriptions. Pass `--write` to update the page.
  *
  * **Details**
  *
@@ -314,9 +309,8 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
   )
 
 /**
- * `docs graph`: the documents of `docs/`, `goals/`, `explorations/` and the root `decisions/` read as one corpus,
- * counted, with each frontmatter block that is no YAML mapping and each link whose target is not there. It fails
- * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
+ * Reports document counts, invalid frontmatter and unresolved links across the corpus. The graph command
+ * prints findings for inspection. The documentation check uses those findings to determine its exit status.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
   withCorpus(

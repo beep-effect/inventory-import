@@ -34,8 +34,8 @@ const drawn: {
 })
 
 /**
- * The markup, as its length and hash, captured from the kit's `ReviewSkeleton` before it left the kit (ui-grammar
- * step 8), with these same inputs: the title row, the 'Rows of the file' grid of 10 columns and 20 rows on a desk, the
+ * The markup, as its length and hash, captured from the kit's `ReviewSkeleton` before it left the kit, with these
+ * same inputs: the title row, the 'Rows of the file' grid of 10 columns and 20 rows on a desk, the
  * queue on a phone.
  */
 it("draws the review step's skeleton as the kit drew it, on a desk and on a phone, with and without a title", () => {

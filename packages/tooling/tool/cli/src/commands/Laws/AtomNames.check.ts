@@ -1,25 +1,12 @@
 /**
- * An atom is named for what it is, never for being an atom. The law reads the exported names of every `.atoms.ts`
- * file of the UI packages (`internal/uiPackages.ts`), their tests and the kit's vendored folders left out, and refuses:
+ * Checks exported names in UI atom modules. Keyed atoms created with `perKey` or `Atom.family` must end in
+ * `Of`, and scopes created with `ScopedAtom.make` must end in `Scope`. An exported name cannot end in `Atom`.
  *
  * **Details**
  *
- * 1. an exported name made by `perKey(…)` or `Atom.family(…)` that does not end in `Of` (`rowsOf(id)`);
- * 2. an exported name made by `ScopedAtom.make(…)` that does not end in `Scope` (`RegionScope`);
- * 3. an exported name that ends in `Atom`, which the file's ending already says (`region`, not `regionAtom`).
- *
- * It reads each file's syntax tree alone: it opens no other file and asks no type (`internal/atomNamesCode.ts` says
- * how a maker is told). So it cannot read, and review holds (docs/ui.md, "State is atoms"):
- *
- * - noun against verb: whether a read is a noun (`notices`) and a write an imperative verb (`dismissNotice`);
- * - the converse of `Of` and `Scope`: a name ending in `Of` made otherwise (`lockOf`, a plain function) passes;
- * - an atom keyed or scoped through a helper of another file, and a name the file does not export;
- * - a name in any other file: a screen's or a component's atoms are `atom-builds`' (they move to a `.atoms.ts` and are
- *   named right there), and a `.runtime.ts` holds free names.
- *
- * `ledgers/atom-names.json`, in each package, names the files that broke the rule when the law came, each with how many
- * names, which only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not
- * listed is refused for its first name. A file's line comes off in the commit that renames its last name.
+ * The check recognizes constructors in the file it reads and skips tests and vendored code. Review determines
+ * whether a read has a noun for its name or a write has an imperative verb. A suffix on its own does not prove
+ * which constructor produced a value.
  *
  * @packageDocumentation
  */

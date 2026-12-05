@@ -1,6 +1,5 @@
 /**
- * One person on a live screen, on the messy sample: the seeded property of ReviewModelFold.fold.test.ts's part 3, in a
- * file of its own so that Vitest runs it beside the other two long properties (goals/ci-speed, step 16).
+ * Checks that one person’s seeded sequence of review decisions and undos yields the same row values in the model and on the screen.
  *
  * @packageDocumentation
  */

@@ -1,6 +1,6 @@
 /**
- * A setting's schema read on both sides: by the server's settings (src/server/Settings.config.ts) and by the page's
- * public flags (src/web/Runtime/Settings.config.ts).
+ * Shares the address decoder used by server settings and public browser flags. Both treat an empty value as
+ * an absent address and require any nonempty value to be a URL.
  *
  * @packageDocumentation
  */

@@ -1,13 +1,12 @@
 /**
- * Reads belong to one member and organization (Benjamin: "Keyed reads, and drop them on sign-out"). A sign-out lets go
- * of every read held, at once: none is left in the held map nor in the registry, and the next person to sign in on the
- * tab starts from the skeleton and never sees the first one's rows. A switch of organization keeps the person's reads
- * for the organization they left, so switching back shows its rows at once.
+ * Checks that signing out clears held reads from the map and registry. The next member sees a loading
+ * state before receiving their own rows. Switching organization retains the previous organization's reads
+ * for the same member, so switching back displays those rows immediately.
  *
- * On the test's clock (`./TestWorld.fixture`): the server's answer and the hold of a read nobody looks at move only with
- * `TestClock.adjust`. Each test also crosses a time a library reads from the wall clock: the registry's idle sweep
- * (`setTimeout` and `Date.now()` in `effect/reactivity/AtomRegistry.ts`), which is what lets a read go once nothing
- * holds it. That clock is faked with vi for the test's own run (`libraryClockFaked`) and moved by hand where it says so.
+ * **Details**
+ *
+ * The server's response and read retention use `TestClock.adjust`. After the last observer releases a read,
+ * the registry's idle sweep uses wall time. The tests advance that clock separately with `libraryClockFaked`.
  *
  * @packageDocumentation
  */

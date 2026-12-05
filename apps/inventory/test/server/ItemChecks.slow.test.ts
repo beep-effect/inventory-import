@@ -43,7 +43,7 @@ const KeyChoice = S.Union([
   S.Struct({ of: S.tag("Other"), other: S.String.annotateKey({ description: "Any text, as the key" }) })
 ]).pipe(S.annotate({ description: "Which key the test checks against the stored item." }), S.toTaggedUnion("of"))
 
-// The rows an item points at: a seeded member of a seeded organization (seeds/organizations.sql), and one import and
+// The rows an item points at: a member and organization from the seed data, and one import and
 // its confirm, made once and kept.
 const parents = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient

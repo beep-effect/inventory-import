@@ -1,6 +1,5 @@
 /**
- * `create-package`: an empty package of a family, its files like its siblings' and registered at the root
- * (goals/create-package, step 5).
+ * Creates an empty package using its family’s layout and registers it in the workspace.
  *
  * @packageDocumentation
  */

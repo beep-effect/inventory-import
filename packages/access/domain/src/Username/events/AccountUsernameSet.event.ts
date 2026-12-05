@@ -15,8 +15,15 @@ import { $I } from "../../internal/identity.ts"
  *
  * @category models
  */
-export class AccountUsernameSet extends Domain.Event(
+export class Event extends Domain.Event(
   "AccountUsernameSet",
   { username: Username },
   $I.named("AccountUsernameSet", { description: "The account now signs in with this name" })
 ) {}
+
+/**
+ * Read the new sign-in name from the account event.
+ *
+ * @category getters
+ */
+export const evolve = (event: Event) => event.username

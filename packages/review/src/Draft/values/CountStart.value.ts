@@ -1,6 +1,5 @@
 /**
- * The starting value of one of the review's counts: construction and decoding both start at zero. Its identity is
- * the one it had in `internal/CountStart.schema.ts`.
+ * A new review count starts at zero on construction and on decoding.
  *
  * @packageDocumentation
  */

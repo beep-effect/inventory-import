@@ -1,8 +1,6 @@
 /**
- * The three tiers of the check (goals/merge-conflicts, step 5; Benjamin, 2026-11-29: "No registry"): which package
- * tasks each runs. Every tier runs every law as well, each a task of the tooling package's `turbo.json`
- * (goals/root-scripts), read from there, so a new law is one task there and one script beside it, each on its own
- * line, and no list names it.
+ * Defines the package tasks selected by each check tier. Every tier also runs the repository laws discovered
+ * from the Turbo task definitions; adding a law there makes it available to every tier.
  *
  * @packageDocumentation
  */

@@ -19,7 +19,7 @@ import type { RowView } from "./values/RowView.value.ts"
 
 /**
  * How the file is spelled: commas, CRLF after every line, a cell quoted only when it must be, and a byte-order mark
- * so a spreadsheet reads it as UTF-8. No formula guard: every cell is the text the file had (Benjamin, 2026-11-29).
+ * so a spreadsheet reads it as UTF-8. No formula guard: every cell is the text the file had.
  */
 const heldCsvOptions: CsvWriteOptions = CsvWriteOptions.make({ bom: true, formulaGuard: "None" })
 

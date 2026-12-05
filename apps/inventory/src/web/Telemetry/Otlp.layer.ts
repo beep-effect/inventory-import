@@ -1,5 +1,5 @@
 /**
- * The browser's OTLP exporters, a chunk fetched only when the server says telemetry is on (./Telemetry.layer.ts). They post
+ * The browser's OTLP exporters, a chunk fetched only when the server enables telemetry. They post
  * to /api/otlp on this origin, which the Worker forwards to the collector. A browser keeps a page alive, so unlike the
  * Worker's these live as long as the page and send on a timer; what is waiting is sent when the page is hidden.
  *

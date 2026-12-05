@@ -1,9 +1,6 @@
 /**
- * What follows from a request with nothing read (goals/create-package, steps 1 and 4): whether it names a package
- * the command makes, and if so which one, its name, its folder, its `beep` block, its first module when it has module
- * folders, and its identity composer; the edits to the root's
- * files that register it, each made on the file's text so its comments and layout stay; and the line each finding
- * prints.
+ * Derives a package’s name, location, metadata and first module from its requested family. Registration edits
+ * operate on the original text to preserve surrounding comments and layout.
  *
  * @packageDocumentation
  */
@@ -162,11 +159,8 @@ export const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
 })
 
 /**
- * Whether a package has module folders, asked as `laws module-folders` asks it: of the UI package its folder and its
- * `beep` block make (`uiPackageOf`), by `hasModuleFolders`. A context's web layer and a ui-system review package do.
- * A folder with an `apps/` in its path reads as an app's (`layerOf`), and `uiPackages` keeps an app only where it has a
- * `src/web/`, which no shell writes: so the law reads such a package as no UI package, and so does the command
- * (`create-package apps --family drivers` takes no `--module`).
+ * Uses the module-folder law to decide whether the requested package needs a first module. Context web layers
+ * and UI review packages do. An app needs a web source directory to qualify, which the generator does not create.
  *
  * @category predicates
  */
@@ -192,7 +186,7 @@ export const moduleOf: (target: PackageTarget) => O.Option<string> = PackageTarg
 })
 
 /**
- * The path of a module's data file inside its package's folder: `src/Prices/Prices.data.ts`.
+ * Returns the package-relative path to the data file named after the module in its source folder.
  *
  * @category converting
  */
@@ -325,15 +319,15 @@ export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.matc
 export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "Screens"
 
 /**
- * How many folders down from the root a package sits: `packages/pricing/domain` is 3.
+ * Counts the folder segments in a package path relative to the workspace root.
  *
  * @category getters
  */
 export const depthOf = (folder: string): number => Str.split("/")(folder).length
 
 /**
- * The path from a folder to a file of the repository, both from the root: from `packages/pricing/web` to
- * `packages/foundation/ui-system/ui/src/theme.css` is `../../foundation/ui-system/ui/src/theme.css`.
+ * Converts two root-relative paths into a path from the given folder to the target file. Shared leading
+ * segments drop out, and each remaining source segment contributes one parent traversal.
  *
  * @category converting
  */

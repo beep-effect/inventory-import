@@ -132,7 +132,7 @@ export const requestLogging = Effect.fnUntraced(function* <E, R>(
  *
  * Spans and log annotations come for free: every `Effect.fn("Name")` and every HTTP request is a span, and the
  * identity middleware stamps every span and log line inside a request with the actor and organization ids (never a
- * name). This layer decides the rest from two settings (src/server/Settings.config.ts):
+ * name). This layer decides the rest from two server settings:
  *
  * - `LOG_LEVEL`: All, Trace, Debug, Info, Warn, Error, Fatal or None. Default Info.
  * - `LOG_FORMAT`: pretty, json, logfmt or structured. Default pretty in development, json in production, which is
@@ -151,13 +151,10 @@ export const requestLogging = Effect.fnUntraced(function* <E, R>(
  * And it keeps what a person typed out of the request's span: Effect's HTTP span records the query string, so the
  * search, filters and row selectors are redacted there (`RedactedParams`), including malformed query values.
  *
- * Not here: anything that sends spans out of the Worker. A client or exporter built once for the isolate keeps a
- * connection and a batching fiber that belong to the first request, and the Workers runtime will not let a later
- * request wake them (measured on 2026-11-17: Effect DevTools built here connected, then delivered nothing after the
- * first request). They are built per request instead and finished under `waitUntil` (RequestTelemetry.service.ts), for both
- * OTLP and Effect DevTools. DevTools in development, with EFFECT_DEVTOOLS_URL, delivered every span of 8 requests
- * out of 8. The browser has its own client (src/web/Telemetry/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
- * tests take one when EFFECT_DEVTOOLS_URL is set in the shell (test/server/support/app.ts).
+ * The Worker builds outbound OTLP and DevTools connections per request and flushes them under `waitUntil`.
+ * An isolate-wide DevTools client connected during the first request and delivered nothing afterward.
+ * With a per-request client all eight measured requests delivered their spans. The browser uses its own
+ * client when `VITE_EFFECT_DEVTOOLS` is enabled. Node tests can connect by setting `EFFECT_DEVTOOLS_URL`.
  *
  * @category layers
  */
