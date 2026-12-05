@@ -247,4 +247,12 @@ describe("a drag on a heading's edge", () => {
   it("sets the least where the least is the nearest whole width, though the pointer is past its edge", () => {
     dragSets({ before: [], after: [169], display: [73, 130], frame: 2482, pointer: 285 })
   })
+
+  // A case the property once failed on: the solved width, 48.50, rounds to the least, whose edge (1255.5) misses the
+  // pointer (1262) by 6.5 px, while 49 draws at 1268.44 and misses by 6.44: the edge does not move in step with the
+  // width, so the nearer of the two whole widths either side is chosen by its drawn edge, not by rounding.
+  it("sets the width either side of the solved one whose drawn edge is the nearer, not the rounded one", () => {
+    dragSets({ before: [], after: [48], display: [], frame: 2511, pointer: 1262 })
+    expect(widthForEdge(1262, { before: 0, after: 48, frame: 2511 }, [widthLeast, widthMost])).toBe(49)
+  })
 })

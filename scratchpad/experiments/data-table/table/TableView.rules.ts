@@ -805,7 +805,8 @@ export const drawnEdge = (frame: DragFrame): number => {
 /**
  * The width a column must be set to so that its trailing edge is drawn at `edge` pixels from the table's start: the
  * pointer's place during a drag. Where the table is spread to fill its frame, every column before it widens or
- * narrows with it, so the set width is worked back through {@link drawnEdge}; held to `range`.
+ * narrows with it, so the set width is worked back through {@link drawnEdge}; held to `range`, and of the whole widths
+ * either side of it, the one whose drawn edge is nearer the pointer.
  *
  * @category rules
  */
@@ -821,7 +822,13 @@ export const widthForEdge: {
     others + plain >= frame.frame || edge >= frame.frame
       ? plain
       : (edge * frame.after - frame.before * (frame.frame - edge)) / (frame.frame - edge)
-  return clampWidth(own, range)
+  // The drawn edge does not move in step with the width where the table is spread, so rounding the solved width can
+  // pick the farther of the two whole widths either side of it: each is drawn, and the nearer edge wins (the wider on
+  // a tie). The drawn edge grows with the width, so no other whole width in range is nearer.
+  const missBy = (width: number) => Math.abs(drawnEdge({ ...frame, own: width }) - edge)
+  const narrower = clampWidth(Math.floor(own), range)
+  const wider = clampWidth(Math.ceil(own), range)
+  return missBy(narrower) < missBy(wider) ? narrower : wider
 })
 
 /**
