@@ -8,6 +8,8 @@ import { foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizz
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * An event already applied by a projection, retained so redelivery can find its organization.
  *
@@ -23,6 +25,7 @@ export const projectionMarker = sqliteTable(
     importId: text("importId").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "projectionMarker", columns: t }),
     primaryKey({ columns: [t.organizationId, t.projection, t.stream, t.seq] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("projectionMarker_import").on(t.organizationId, t.projection, t.importId)
