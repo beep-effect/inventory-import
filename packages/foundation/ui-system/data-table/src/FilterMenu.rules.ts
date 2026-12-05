@@ -47,7 +47,34 @@ const isTwo = S.is(TwoValueOperator)
  * @category combinators
  */
 export const menuRows: {
+  /**
+   * Data-last: the query first, for a pipe from the rows the menu held.
+   *
+   * **Example** (A query with no conditions shows no rows)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { menuRows } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * pipe([], menuRows(TableQuery.empty)).length // => 0
+   * ```
+   */
   (query: TableQuery): (held: ReadonlyArray<FilterMenuRow>) => ReadonlyArray<FilterMenuRow>
+  /**
+   * Data-first: the rows the menu held and the query.
+   *
+   * **Example** (One condition, one row)
+   *
+   * ```ts
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { menuRows } from "@inventory/data-table/FilterMenu.rules"
+   * import { addCondition } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * menuRows([], addCondition(TableQuery.empty, FilterBehavior.eq("name", "Bolt"))).length // => 1
+   * ```
+   */
   (held: ReadonlyArray<FilterMenuRow>, query: TableQuery): ReadonlyArray<FilterMenuRow>
 } = dual(2, (held: ReadonlyArray<FilterMenuRow>, query: TableQuery): ReadonlyArray<FilterMenuRow> => {
   const conditions = conditionsOf(query)
@@ -106,7 +133,30 @@ export const draftOf: (row: FilterMenuRow) => O.Option<RowDraft> = FilterMenuRow
  * @category combinators
  */
 export const textsFor: {
+  /**
+   * Data-last: the new comparison first, for a pipe from the texts kept.
+   *
+   * **Example** (A range keeps two ends)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { textsFor } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * pipe(["4"], textsFor("Between")) // => ["4", ""]
+   * ```
+   */
   (operator: ConditionOperator): (texts: ReadonlyArray<string>) => ReadonlyArray<string>
+  /**
+   * Data-first: the texts kept and the new comparison.
+   *
+   * **Example** (Is not set keeps nothing)
+   *
+   * ```ts
+   * import { textsFor } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * textsFor(["4", "9"], "IsNotSet") // => []
+   * ```
+   */
   (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string>
 } = dual(2, (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string> => {
   if (isNoValue(operator)) return A.empty()
@@ -145,7 +195,37 @@ export const rowFrom: {
  * @category combinators
  */
 export const queryOfRows: {
+  /**
+   * Data-last: the rows and the join first, for a pipe from the query.
+   *
+   * **Example** (A row still being written writes nothing)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { queryOfRows } from "@inventory/data-table/FilterMenu.rules"
+   * import { conditionsOf } from "@inventory/data-table/QueryEdit.rules"
+   * import { FilterMenuRow } from "@inventory/data-table/values/FilterMenuState.value"
+   *
+   * const pending = FilterMenuRow.cases.Pending.make({ key: "a", property: PropertyApiName.make("quantity"), operator: "Is", texts: [] })
+   * pipe(TableQuery.empty, queryOfRows([pending], "And"), conditionsOf).length // => 0
+   * ```
+   */
   (rows: ReadonlyArray<FilterMenuRow>, join: Join): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the rows and the join.
+   *
+   * **Example** (No rows, no conditions)
+   *
+   * ```ts
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { queryOfRows } from "@inventory/data-table/FilterMenu.rules"
+   * import { conditionsOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * conditionsOf(queryOfRows(TableQuery.empty, [], "Or")).length // => 0
+   * ```
+   */
   (query: TableQuery, rows: ReadonlyArray<FilterMenuRow>, join: Join): TableQuery
 } = dual(3, (query: TableQuery, rows: ReadonlyArray<FilterMenuRow>, join: Join): TableQuery =>
   withConditions(
@@ -163,7 +243,38 @@ export const queryOfRows: {
  * @category combinators
  */
 export const replaceRow: {
+  /**
+   * Data-last: the new row first, for a pipe from the rows.
+   *
+   * **Example** (Replace the row under its key)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { replaceRow } from "@inventory/data-table/FilterMenu.rules"
+   * import { FilterMenuRow } from "@inventory/data-table/values/FilterMenuState.value"
+   *
+   * const row = (texts: ReadonlyArray<string>) =>
+   *   FilterMenuRow.cases.Pending.make({ key: "a", property: PropertyApiName.make("quantity"), operator: "Is", texts })
+   * pipe([row([])], replaceRow(row(["4"])), A.map((held) => held.key)) // => ["a"]
+   * ```
+   */
   (row: FilterMenuRow): (rows: ReadonlyArray<FilterMenuRow>) => ReadonlyArray<FilterMenuRow>
+  /**
+   * Data-first: the rows and the new row.
+   *
+   * **Example** (A key the list does not hold changes nothing)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { replaceRow } from "@inventory/data-table/FilterMenu.rules"
+   * import { FilterMenuRow } from "@inventory/data-table/values/FilterMenuState.value"
+   *
+   * const row = FilterMenuRow.cases.Pending.make({ key: "b", property: PropertyApiName.make("quantity"), operator: "Is", texts: [] })
+   * replaceRow([], row).length // => 0
+   * ```
+   */
   (rows: ReadonlyArray<FilterMenuRow>, row: FilterMenuRow): ReadonlyArray<FilterMenuRow>
 } = dual(2, (rows: ReadonlyArray<FilterMenuRow>, row: FilterMenuRow): ReadonlyArray<FilterMenuRow> =>
   A.map(rows, (held) => (held.key === row.key ? row : held))
@@ -176,7 +287,35 @@ export const replaceRow: {
  * @category getters
  */
 export const menuJoin: {
+  /**
+   * Data-last: the join the menu kept first, for a pipe from the query.
+   *
+   * **Example** (The query's own join wins)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { menuJoin } from "@inventory/data-table/FilterMenu.rules"
+   * import { withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.gt("quantity", 10)])
+   * pipe(query, menuJoin("Or")) // => "And"
+   * ```
+   */
   (kept: Join): (query: TableQuery) => Join
+  /**
+   * Data-first: the query and the join the menu kept.
+   *
+   * **Example** (No condition keeps the menu's join)
+   *
+   * ```ts
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { menuJoin } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * menuJoin(TableQuery.empty, "Or") // => "Or"
+   * ```
+   */
   (query: TableQuery, kept: Join): Join
 } = dual(2, (query: TableQuery, kept: Join): Join =>
   A.isReadonlyArrayNonEmpty(conditionsOf(query)) ? joinOf(query) : kept

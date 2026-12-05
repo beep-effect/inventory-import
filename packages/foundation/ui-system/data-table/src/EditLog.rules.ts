@@ -72,7 +72,35 @@ const withEdits: {
  * @category combinators
  */
 export const forgetRow: {
+  /**
+   * Data-last: the row first, for a pipe from the log.
+   *
+   * **Example** (A save on its way is not forgotten)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as HashSet from "effect/HashSet"
+   * import { EditLog, RecordKey } from "@beep/table-schema/Edit"
+   * import { forgetRow, sending } from "@inventory/data-table/EditLog.rules"
+   *
+   * const bolt = RecordKey.make("SKU-1")
+   * const log = pipe(EditLog.make({}), sending(bolt), forgetRow(bolt))
+   * HashSet.has(log.out, bolt) // => true
+   * ```
+   */
   (row: RecordKey): (log: EditLog) => EditLog
+  /**
+   * Data-first: the log and the row.
+   *
+   * **Example** (Forget a row of an empty log)
+   *
+   * ```ts
+   * import { EditLog, RecordKey } from "@beep/table-schema/Edit"
+   * import { forgetRow } from "@inventory/data-table/EditLog.rules"
+   *
+   * forgetRow(EditLog.make({}), RecordKey.make("SKU-1")).edits.length // => 0
+   * ```
+   */
   (log: EditLog, row: RecordKey): EditLog
 } = dual(2, (log: EditLog, row: RecordKey): EditLog =>
   withEdits(log, { edits: A.filter(log.edits, (edit) => edit.row !== row) })
@@ -84,7 +112,35 @@ export const forgetRow: {
  * @category combinators
  */
 export const sending: {
+  /**
+   * Data-last: the row first, for a pipe from the log.
+   *
+   * **Example** (A save goes out)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as HashSet from "effect/HashSet"
+   * import { EditLog, RecordKey } from "@beep/table-schema/Edit"
+   * import { sending } from "@inventory/data-table/EditLog.rules"
+   *
+   * const bolt = RecordKey.make("SKU-1")
+   * pipe(EditLog.make({}), sending(bolt), (log) => HashSet.has(log.out, bolt)) // => true
+   * ```
+   */
   (row: RecordKey): (log: EditLog) => EditLog
+  /**
+   * Data-first: the log and the row.
+   *
+   * **Example** (One row on its way)
+   *
+   * ```ts
+   * import * as HashSet from "effect/HashSet"
+   * import { EditLog, RecordKey } from "@beep/table-schema/Edit"
+   * import { sending } from "@inventory/data-table/EditLog.rules"
+   *
+   * HashSet.size(sending(EditLog.make({}), RecordKey.make("SKU-1")).out) // => 1
+   * ```
+   */
   (log: EditLog, row: RecordKey): EditLog
 } = dual(2, (log: EditLog, row: RecordKey): EditLog => withEdits(log, { out: HashSet.add(log.out, row) }))
 
@@ -188,7 +244,36 @@ export const afterSent: {
  * @category getters
  */
 export const undoOf: {
+  /**
+   * Data-last: each row's revision first, for a pipe from the log.
+   *
+   * **Example** (Nothing to undo yet)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as HashMap from "effect/HashMap"
+   * import * as Result from "effect/Result"
+   * import { EditLog } from "@beep/table-schema/Edit"
+   * import { undoOf } from "@inventory/data-table/EditLog.rules"
+   *
+   * pipe(EditLog.make({}), undoOf(HashMap.empty()), Result.isFailure) // => true
+   * ```
+   */
   (rows: HashMap.HashMap<RecordKey, Revision>): (log: EditLog) => Result.Result<CellEdit, UndoRefused>
+  /**
+   * Data-first: the log and each row's revision.
+   *
+   * **Example** (An empty log sends no undo)
+   *
+   * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import * as Result from "effect/Result"
+   * import { EditLog } from "@beep/table-schema/Edit"
+   * import { undoOf } from "@inventory/data-table/EditLog.rules"
+   *
+   * Result.isSuccess(undoOf(EditLog.make({}), HashMap.empty())) // => false
+   * ```
+   */
   (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused>
 } = dual(2, (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused> =>
   O.match(A.head(log.edits), {
@@ -256,7 +341,33 @@ export const cannotUndoSentence = (input: {
  * @category formatting
  */
 export const undoRefusedSentence: {
+  /**
+   * Data-last: how a record is named first, for a pipe from the refusal.
+   *
+   * **Example** (A row still saving)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { RecordKey, UndoRefused } from "@beep/table-schema/Edit"
+   * import { undoRefusedSentence } from "@inventory/data-table/EditLog.rules"
+   *
+   * const refused = UndoRefused.cases.StillSaving.make({ row: RecordKey.make("SKU-1") })
+   * pipe(refused, undoRefusedSentence(() => "Bolt")) // => "Wait: Bolt is still saving."
+   * ```
+   */
   (titleOf: (row: RecordKey) => string): (refused: UndoRefused) => string
+  /**
+   * Data-first: the refusal and how a record is named.
+   *
+   * **Example** (Nothing to undo)
+   *
+   * ```ts
+   * import { UndoRefused } from "@beep/table-schema/Edit"
+   * import { undoRefusedSentence } from "@inventory/data-table/EditLog.rules"
+   *
+   * undoRefusedSentence(UndoRefused.cases.Nothing.make({}), () => "Bolt") // => "Nothing to undo."
+   * ```
+   */
   (refused: UndoRefused, titleOf: (row: RecordKey) => string): string
 } = dual(2, (refused: UndoRefused, titleOf: (row: RecordKey) => string): string =>
   UndoRefused.match(refused, {
