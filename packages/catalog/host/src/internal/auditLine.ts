@@ -122,12 +122,20 @@ export declare namespace ActivityLine {
   export type Encoded = Line.Encoded
 }
 
-/** The operator's name while this session is signed in as the person, or null when the person signed in. */
+/**
+ * The operator's name while this session is signed in as the person, or null when the person signed in.
+ *
+ * @category programs
+ */
 export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOption(ActingOperator).pipe(
   Effect.map(O.match({ onNone: () => null, onSome: (acting) => acting.name }))
 )
 
-/** The activity columns every catalog insert shares: who, the operator beside them, and what happened. */
+/**
+ * The activity columns every catalog insert shares: who, the operator beside them, and what happened.
+ *
+ * @category constructors
+ */
 export const activityColumns = (
   line: {
     readonly activity: string
