@@ -32,7 +32,7 @@ import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource, ListedSpec } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { isNode, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 /** Failure laws read production files and keep the listed law's two calling forms. */
 const sourceOffsets = (scan: (program: Node, file: string) => ReadonlyArray<number>): ListedSpec["offsets"] =>
@@ -162,19 +162,18 @@ const containsTracer = (list: unknown): boolean => {
   return isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
 }
 
-/** True for an options object that says `mergeWithExisting: true`, so the loggers already there are kept. */
-const mergesWithExisting = (value: unknown): boolean => {
+const objectProperties = (value: unknown): ReadonlyArray<Node> => {
   const node = bare(value)
-  return (
-    isNode(node) &&
-    node.type === "ObjectExpression" &&
-    A.some(listIn(node, "properties"), (property) => {
-      if (!isNode(property) || !isNamed(property["key"], ["mergeWithExisting"])) return false
-      const written = bare(property["value"])
-      return isNode(written) && written.type === syntaxNodeTypes.Literal && written["value"] === true
-    })
-  )
+  return isNode(node) && node.type === "ObjectExpression" ? nodes(node["properties"]) : []
 }
+
+/** True for an options object that says `mergeWithExisting: true`, so the loggers already there are kept. */
+const mergesWithExisting = (value: unknown): boolean =>
+  A.some(objectProperties(value), (property) => {
+    if (!isNamed(property["key"], ["mergeWithExisting"])) return false
+    const written = bare(property["value"])
+    return isNode(written) && written.type === syntaxNodeTypes.Literal && written["value"] === true
+  })
 
 /**
  * The offset of each `Logger.layer([...])` outside the browser and outside a test that replaces the loggers and
@@ -217,14 +216,8 @@ const spanOpeners: ReadonlyArray<string> = [
 /** True for an object literal with a key `key`: the options of a call that name it. */
 const namesKey =
   (key: string) =>
-  (value: unknown): boolean => {
-    const node = bare(value)
-    return (
-      isNode(node) &&
-      node.type === "ObjectExpression" &&
-      A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], [key]))
-    )
-  }
+  (value: unknown): boolean =>
+    A.some(objectProperties(value), (property) => isNamed(property["key"], [key]))
 
 /** A span's options that write `attributes` by hand. */
 const namesAttributes = namesKey("attributes")
