@@ -19,7 +19,7 @@ import { Input } from "@inventory/ui/components/input"
 import { boundsDraftOf } from "./DataTableSliderFilter.atoms.ts"
 import { boxText, getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
-import { BoundsDraft, BoxText } from "./values/BoundsDraft.value.ts"
+import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
 
 const INVALID_RING_DELAY_MS = 500
 
@@ -60,18 +60,21 @@ export const DataTableRangeFilter = ({
   const [draft, setDraft] = useAtom(boundsDraftOf(instance))
   const invalidTimer = useAtomValue(oneTimer(instance))
   const setBoxes: {
-    (end: BoxText): (start: BoxText) => void
-    (start: BoxText, end: BoxText): void
-  } = dual(2, (start: BoxText, end: BoxText): void =>
+    (end: RangeBoxText): (start: RangeBoxText) => void
+    (start: RangeBoxText, end: RangeBoxText): void
+  } = dual(2, (start: RangeBoxText, end: RangeBoxText): void =>
     setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
   )
   const setShowInvalid = (next: boolean) =>
     setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
-  const settled = BoxText.cases.Settled.make({})
+  const settled = RangeBoxText.cases.Settled.make({})
   const getInputValues: {
-    (end: BoxText): (start: BoxText) => [string, string]
-    (start: BoxText, end: BoxText): [string, string]
-  } = dual(2, (start: BoxText, end: BoxText): [string, string] => [boxText(start, startValue), boxText(end, endValue)])
+    (end: RangeBoxText): (start: RangeBoxText) => [string, string]
+    (start: RangeBoxText, end: RangeBoxText): [string, string]
+  } = dual(2, (start: RangeBoxText, end: RangeBoxText): [string, string] => [
+    boxText(start, startValue),
+    boxText(end, endValue)
+  ])
   const [startInput, endInput] = getInputValues(draft.start, draft.end)
 
   function onInvalidChange(isInvalid: boolean) {
@@ -93,7 +96,7 @@ export const DataTableRangeFilter = ({
     (text: string): (index: 0 | 1) => void
     (index: 0 | 1, text: string): void
   } = dual(2, (index: 0 | 1, text: string): void => {
-    const typed = BoxText.cases.Typed.make({ text })
+    const typed = RangeBoxText.cases.Typed.make({ text })
     const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
     setBoxes(start, end)
 
@@ -103,7 +106,7 @@ export const DataTableRangeFilter = ({
   })
 
   function onDraftCommit() {
-    if (BoxText.guards.Settled(draft.start) && BoxText.guards.Settled(draft.end)) return
+    if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
 
     onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
     setBoxes(settled, settled)
@@ -131,7 +134,7 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-min`}
         type="number"
         aria-label={`${label} minimum value`}
-        aria-invalid={(draft.showInvalid && BoxText.guards.Typed(draft.start)) || undefined}
+        aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.start)) || undefined}
         data-slot="data-table-range-filter-min"
         inputMode="numeric"
         placeholder={O.match(bounds, { onNone: () => "Min", onSome: ([min]) => min.toString() })}
@@ -147,7 +150,7 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-max`}
         type="number"
         aria-label={`${label} maximum value`}
-        aria-invalid={(draft.showInvalid && BoxText.guards.Typed(draft.end)) || undefined}
+        aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.end)) || undefined}
         data-slot="data-table-range-filter-max"
         inputMode="numeric"
         placeholder={O.match(bounds, { onNone: () => "Max", onSome: ([, max]) => max.toString() })}

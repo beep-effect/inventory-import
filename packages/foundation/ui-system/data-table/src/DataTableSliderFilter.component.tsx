@@ -39,7 +39,7 @@ import {
   sliderSpan
 } from "./RangeFilter.rules.ts"
 import { type Says, saidOf } from "./Said.rules.ts"
-import { BoundsDraft, BoxText } from "./values/BoundsDraft.value.ts"
+import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
 import { KeptBounds } from "./values/KeptBounds.value.ts"
 
 const INVALID_RING_DELAY_MS = 500
@@ -118,14 +118,14 @@ export const DataTableSliderFilter = ({
   const [draft, setDraft] = useAtom(boundsDraftOf(id))
   const invalidTimer = useAtomValue(oneTimer(id))
   const setBoxes: {
-    (end: BoxText): (start: BoxText) => void
-    (start: BoxText, end: BoxText): void
-  } = dual(2, (start: BoxText, end: BoxText): void =>
+    (end: RangeBoxText): (start: RangeBoxText) => void
+    (start: RangeBoxText, end: RangeBoxText): void
+  } = dual(2, (start: RangeBoxText, end: RangeBoxText): void =>
     setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
   )
   const setShowInvalid = (next: boolean) =>
     setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
-  const settled = BoxText.cases.Settled.make({})
+  const settled = RangeBoxText.cases.Settled.make({})
 
   function onInvalidChange(isInvalid: boolean) {
     invalidTimer.cancel()
@@ -146,9 +146,9 @@ export const DataTableSliderFilter = ({
   }
 
   const getInputValues: {
-    (end: BoxText): (start: BoxText) => [string, string]
-    (start: BoxText, end: BoxText): [string, string]
-  } = dual(2, (start: BoxText, end: BoxText): [string, string] => [
+    (end: RangeBoxText): (start: RangeBoxText) => [string, string]
+    (start: RangeBoxText, end: RangeBoxText): [string, string]
+  } = dual(2, (start: RangeBoxText, end: RangeBoxText): [string, string] => [
     boxText(start, heldText(0)),
     boxText(end, heldText(1))
   ])
@@ -157,7 +157,7 @@ export const DataTableSliderFilter = ({
     (text: string): (index: 0 | 1) => void
     (index: 0 | 1, text: string): void
   } = dual(2, (index: 0 | 1, text: string): void => {
-    const typed = BoxText.cases.Typed.make({ text })
+    const typed = RangeBoxText.cases.Typed.make({ text })
     const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
     setBoxes(start, end)
 
@@ -171,7 +171,7 @@ export const DataTableSliderFilter = ({
   })
 
   function onDraftCommit() {
-    if (BoxText.guards.Settled(draft.start) && BoxText.guards.Settled(draft.end)) return
+    if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
 
     setRangeFilter(getRangeFilterBounds(getInputValues(draft.start, draft.end), { bounds: [min, max] }))
     setBoxes(settled, settled)
@@ -251,7 +251,7 @@ export const DataTableSliderFilter = ({
                 type="number"
                 aria-valuemin={min}
                 aria-valuemax={max}
-                aria-invalid={(draft.showInvalid && BoxText.guards.Typed(draft.start)) || undefined}
+                aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.start)) || undefined}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder={min.toString()}
@@ -271,7 +271,7 @@ export const DataTableSliderFilter = ({
                 type="number"
                 aria-valuemin={min}
                 aria-valuemax={max}
-                aria-invalid={(draft.showInvalid && BoxText.guards.Typed(draft.end)) || undefined}
+                aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.end)) || undefined}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 placeholder={max.toString()}

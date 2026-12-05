@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { isBlankText } from "./Text.rules.ts"
-import { BoxText } from "./values/BoundsDraft.value.ts"
+import { RangeBoxText } from "./values/BoundsDraft.value.ts"
 
 const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -129,10 +129,10 @@ export const getValidRangeFilterBounds: {
  * @category rules
  */
 export const boxText: {
-  (held: string): (box: BoxText) => string
-  (box: BoxText, held: string): string
-} = dual(2, (box: BoxText, held: string): string =>
-  BoxText.match(box, { Typed: ({ text }) => text, Settled: () => held })
+  (held: string): (box: RangeBoxText) => string
+  (box: RangeBoxText, held: string): string
+} = dual(2, (box: RangeBoxText, held: string): string =>
+  RangeBoxText.match(box, { Typed: ({ text }) => text, Settled: () => held })
 )
 
 /**

@@ -49,10 +49,10 @@ import {
 
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
+import { attributeOf } from "./Dom.browser.ts"
 import { stepInList } from "./TableView.rules.ts"
 import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
 import { rankedBySearch } from "./ViewList.rules.ts"
-import { attributeOf } from "./internal/dom.ts"
 
 /**
  * One column the View list offers.

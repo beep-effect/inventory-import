@@ -20,11 +20,11 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type * as React from "react"
 
+import { attributeOf, drawnHeight, focusIsLost, isWithin } from "./Dom.browser.ts"
 import { doubleClickIntent, editIntent, editKeyOf } from "./EditKeys.rules.ts"
 import { pageLines, revealDelta, settle } from "./GridMove.rules.ts"
 import { gridMarks } from "./GridRegion.data.ts"
 import { getIsEditableTarget } from "./MenuKeys.rules.ts"
-import { attributeOf, drawnHeight, focusIsLost, isWithin } from "./internal/dom.ts"
 import { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
 import type { GridLine } from "./values/GridState.value.ts"
 import {

@@ -16,28 +16,28 @@ import { $I } from "../internal/identity.ts"
  *
  * @category models
  */
-export const BoxText = S.TaggedUnion({
+export const RangeBoxText = S.TaggedUnion({
   Typed: { text: S.String.pipe(S.annotateKey({ description: "The text typed in the box, not yet committed." })) },
   Settled: {}
 }).pipe(
-  $I.annotate("BoxText", { description: "What one box of a range filter shows: a typed text, or the range held." })
+  $I.annotate("RangeBoxText", { description: "What one box of a range filter shows: a typed text, or the range held." })
 )
 
 /**
- * Runtime type of {@link BoxText}.
+ * Runtime type of {@link RangeBoxText}.
  *
  * @category models
  */
-export type BoxText = typeof BoxText.Type
+export type RangeBoxText = typeof RangeBoxText.Type
 
 /**
- * Companion namespace for {@link BoxText}.
+ * Companion namespace for {@link RangeBoxText}.
  *
  * @category type-level
  */
-export declare namespace BoxText {
+export declare namespace RangeBoxText {
   /**
-   * Encoded form of {@link BoxText}.
+   * Encoded form of {@link RangeBoxText}.
    *
    * @category type-level
    */
@@ -45,7 +45,10 @@ export declare namespace BoxText {
 }
 
 const settled = (description: string) =>
-  BoxText.pipe(S.annotateKey({ description }), S.withConstructorDefault(Effect.succeed(BoxText.cases.Settled.make({}))))
+  RangeBoxText.pipe(
+    S.annotateKey({ description }),
+    S.withConstructorDefault(Effect.succeed(RangeBoxText.cases.Settled.make({})))
+  )
 
 /**
  * The two boxes of one range filter on screen: what each shows, and whether they are marked as unreadable (after half a
@@ -77,8 +80,8 @@ export declare namespace BoundsDraft {
    * @category type-level
    */
   export interface Encoded {
-    readonly start: BoxText.Encoded
-    readonly end: BoxText.Encoded
+    readonly start: RangeBoxText.Encoded
+    readonly end: RangeBoxText.Encoded
     readonly showInvalid: boolean
   }
 }

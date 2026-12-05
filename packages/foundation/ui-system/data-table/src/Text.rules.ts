@@ -1,5 +1,5 @@
 /**
- * Reading a text in one spelling, through its schema (`Text.value.ts`).
+ * Reading a text in one spelling, through its schema.
  *
  * @packageDocumentation
  */
@@ -9,7 +9,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { BlankText, LowerCased, Trimmed, UpperCased } from "./values/Text.value.ts"
+import { BlankText } from "./values/BlankText.value.ts"
+import { LowerCased } from "./values/LowerCased.value.ts"
+import { Trimmed } from "./values/Trimmed.value.ts"
+import { UpperCased } from "./values/UpperCased.value.ts"
 
 /**
  * A text in lower case: `readLowerCased("Stored Item")` is `O.some("stored item")`.
