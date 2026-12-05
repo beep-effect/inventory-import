@@ -41,6 +41,7 @@ import {
   CacheEnrollmentJson,
   enrollmentTextFaultOf
 } from "../src/commands/Cache/CacheEnrollment.schema.ts"
+import type { WorkerAnswer } from "../src/commands/Cache/CacheWorker.schema.ts"
 import { WorkerCall } from "../src/commands/Cache/CacheWorker.schema.ts"
 import type { CacheWorkerShape } from "../src/commands/Cache/CacheWorker.service.ts"
 import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
@@ -586,8 +587,9 @@ describe("words beside a token never repeat it", () => {
     })
   )
 
-  it.effect("keeps the request and its token out of a Worker that cannot be reached", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps the request and its token out of a Worker that cannot be reached",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WorkerAnswer, Scope.Scope> {
       const client = HttpClient.make((request) =>
         Effect.fail(
           new HttpClientError.HttpClientError({
