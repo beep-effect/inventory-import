@@ -51,9 +51,30 @@ import { $I } from "./internal/identity.ts"
 
 /** An HTTP error response is a defect on the server or a refusal by status. */
 const responseOutcome = ({ status }: { readonly status: number }): SpanAttributes => {
-  if (status >= 500) return { "app.outcome": "Defect", "error.type": "BetterAuthError" }
-  return { "app.outcome": status >= 400 ? "Refused" : "Ok" }
+  const outcome = { "http.response.status_code": status }
+  if (status >= 500) return { ...outcome, "app.outcome": "Defect", "error.type": "BetterAuthError" }
+  return { ...outcome, "app.outcome": status >= 400 ? "Refused" : "Ok" }
 }
+
+/** A sign-in write is logged once, by its endpoint's template and response status. */
+const answeredWrite = ({
+  method,
+  endpoint,
+  status
+}: {
+  readonly method: string
+  readonly endpoint: AuthEndpoint
+  readonly status: number
+}) =>
+  Span.line("Auth request answered", {
+    "auth.endpoint": endpoint,
+    "http.request.method": method,
+    ...responseOutcome({ status })
+  })
+
+const handlerFailure = Effect.logError("Better Auth could not answer an /api/auth request").pipe(
+  Effect.annotateLogs("error.type", "BetterAuthError")
+)
 
 const handleOutcome = <E, R>(self: Effect.Effect<Response, E, R>): Effect.Effect<Response, E, R> =>
   self.pipe(
@@ -147,6 +168,8 @@ const endpointTemplate: {
 export interface BetterAuthShape {
   /** Answers one /api/auth request with Better Auth's handler. */
   readonly handle: (request: Request) => Effect.Effect<Response, BetterAuthError>
+  /** The SDK's registered template for this request, or "unknown" when none matches. */
+  readonly endpoint: (request: Request) => AuthEndpoint
   /** The session these headers carry, or none for nobody. */
   readonly session: (headers: Headers) => Effect.Effect<O.Option<AuthSession>, BetterAuthError>
   /**
@@ -236,34 +259,28 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             })
           )
 
+          const endpoint: BetterAuthShape["endpoint"] = endpointTemplate(routes, tracePrefix, skipTrailingSlashes)
           const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
             request: Request
           ): Effect.fn.Return<Response, BetterAuthError> {
-            const asked = {
-              "auth.endpoint": endpointTemplate(request, routes, tracePrefix, skipTrailingSlashes),
+            const template = endpoint(request)
+            yield* Span.note({
+              "auth.endpoint": template,
               "http.request.method": request.method
-            } as const
-            yield* Span.note(asked)
+            })
             const response = yield* Effect.tryPromise({
               try: () => auth.handler(request),
               catch: failedAt("Handle")
             }).pipe(
               Effect.catchTag("BetterAuthError", (failure) =>
                 auth.options.onAPIError?.throw === true
-                  ? Effect.as(
-                      Effect.logError("Better Auth could not answer an /api/auth request").pipe(
-                        Effect.annotateLogs("error.type", "BetterAuthError")
-                      ),
-                      new Response(null, { status: 500, statusText: "Internal Server Error" })
-                    )
+                  ? Effect.as(handlerFailure, new Response(null, { status: 500, statusText: "Internal Server Error" }))
                   : Effect.fail(failure)
               )
             )
-            const answered = { "http.response.status_code": response.status, ...responseOutcome(response) } as const
-            yield* Span.note({ "http.response.status_code": response.status })
-            // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
-            // email. A read (the session a page asks for) writes no line.
-            if (request.method !== "GET") yield* Span.line("Auth request answered", { ...asked, ...answered })
+            if (request.method !== "GET") {
+              yield* answeredWrite({ method: request.method, endpoint: template, status: response.status })
+            }
             return response
           }, handleOutcome)
           const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
@@ -277,7 +294,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             yield* Span.note({ "auth.signed_in": O.isSome(found) })
             return found
           }, Span.outcome())
-          return BetterAuth.of({ publicOrigin, handle, session })
+          return BetterAuth.of({ publicOrigin, handle, endpoint, session })
         }).pipe(Effect.withSpan("BetterAuth.layer"))
       ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
   )
@@ -322,14 +339,17 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               // a 503 with no body, which the form explains. Log the driver tag, since its cause can carry request data.
               return yield* auth.handle(web).pipe(
                 Effect.map(HttpServerResponse.fromWeb),
-                Effect.catchTag("BetterAuthError", () =>
-                  Effect.as(
-                    Effect.logError("Better Auth could not answer an /api/auth request").pipe(
-                      Effect.annotateLogs("error.type", "BetterAuthError")
+                Effect.catchTag("BetterAuthError", () => {
+                  const response = HttpServerResponse.empty({ status: 503 })
+                  return handlerFailure.pipe(
+                    Effect.andThen(
+                      web.method === "GET"
+                        ? Effect.void
+                        : answeredWrite({ method: web.method, endpoint: auth.endpoint(web), status: response.status })
                     ),
-                    HttpServerResponse.empty({ status: 503 })
+                    Effect.as(response)
                   )
-                )
+                })
               )
             },
             Span.outcome(),

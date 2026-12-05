@@ -23,6 +23,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as References from "effect/References"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpBody from "effect/http/HttpBody"
@@ -34,8 +35,10 @@ import { RuntimeContext } from "alchemy/RuntimeContext"
 import * as TelemetryRuntime from "alchemy/TelemetryRuntime"
 
 import * as Logging from "@beep/observability/Logging"
+import * as Span from "@beep/observability/Span"
 
 import { ModelObservability } from "../src/Telemetry.layer.ts"
+import { $I } from "../src/internal/identity.ts"
 
 /** The exporter Alchemy builds into each event, typed as the Worker types it (`Telemetry.layer.ts`). */
 const boundExporter: Layer.Layer<never, Config.ConfigError, ConfigProvider.ConfigProvider | HttpClient.HttpClient> =
@@ -135,12 +138,26 @@ it.effect(
   }, Effect.scoped)
 )
 
+class SyntheticModelError extends S.TaggedError<SyntheticModelError, { readonly brand: unique symbol }>()(
+  "SyntheticModelError",
+  {
+    message: S.String.pipe(S.annotateKey({ description: "The synthetic diagnostic message" })),
+    cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The synthetic nested cause" }))
+  },
+  $I.named("SyntheticModelError", { description: "A named defect for checking trace redaction" })
+) {}
+
 layer(TestConsole.layer)("the model collector", (it) => {
   it.effect(
     "exports model defect logs and trace events with a failure kind, while the console retains the original diagnostic",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, TestConsole.TestConsole> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError | S.SchemaError,
+      TestConsole.TestConsole
+    > {
       const sent: Array<{ readonly url: string; readonly body: string }> = []
       const marker = "synthetic model failure detail"
+      const nestedMarker = "synthetic nested model cause"
       const http = HttpClient.make((request) => {
         if (request.body instanceof HttpBody.Uint8Array) {
           sent.push({ url: request.url, body: new TextDecoder().decode(request.body.body) })
@@ -149,9 +166,10 @@ layer(TestConsole.layer)("the model collector", (it) => {
       })
       yield* Effect.gen(function* () {
         const event = yield* eventOn({ settings: collected, http })
-        const defect = Cause.die(new Error(marker))
+        const defect = Cause.die(SyntheticModelError.make({ message: marker, cause: new Error(nestedMarker) }))
         yield* ErrorReporter.report(defect).pipe(
           Effect.andThen(Effect.failCause(defect)),
+          Span.outcome(),
           Effect.withSpan("Model.syntheticFailure"),
           Effect.exit,
           Effect.provideContext(event.context)
@@ -167,15 +185,47 @@ layer(TestConsole.layer)("the model collector", (it) => {
         )
       const logged = payload("/v1/logs")
       const traced = payload("/v1/traces")
-      const console = yield* TestConsole.logLines
-      expect(A.join(A.filter(console, P.isString), "")).toContain(marker)
+      const lines = yield* TestConsole.logLines
+      const console = A.join(A.filter(lines, P.isString), "")
+      expect(console).toContain(marker)
+      expect(console).toContain(nestedMarker)
       expect(logged).toContain("A defect stopped the request")
       expect(logged).toContain("error.type")
       expect(logged).not.toContain(marker)
-      expect(traced).toContain("Model.syntheticFailure")
-      expect(traced).toContain("A defect stopped the request")
-      expect(traced).toContain('"code":2')
+      const trace = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(traced)
+      expect(trace).toMatchObject({
+        resourceSpans: [
+          {
+            scopeSpans: [
+              {
+                spans: expect.arrayContaining([
+                  expect.objectContaining({
+                    name: "Model.syntheticFailure",
+                    status: { code: 2, message: "" },
+                    attributes: expect.arrayContaining([
+                      { key: "error.type", value: { stringValue: "SyntheticModelError" } }
+                    ]),
+                    events: expect.arrayContaining([
+                      expect.objectContaining({ name: "A defect stopped the request" }),
+                      expect.objectContaining({
+                        name: "exception",
+                        attributes: [
+                          { key: "exception.type", value: { stringValue: "SyntheticModelError" } },
+                          { key: "exception.message", value: { stringValue: "" } },
+                          { key: "exception.stacktrace", value: { stringValue: "SyntheticModelError: " } }
+                        ]
+                      })
+                    ])
+                  })
+                ])
+              }
+            ]
+          }
+        ]
+      })
+      expect(logged).not.toContain(nestedMarker)
       expect(traced).not.toContain(marker)
+      expect(traced).not.toContain(nestedMarker)
     })
   )
 })

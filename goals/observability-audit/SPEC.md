@@ -29,7 +29,7 @@ Unrelated application refactors and changes to inventory business rules.
 
 - [x] Exercise each project registration with a real Grafana query. Record native discovery and native calls separately from direct launch tests in the [local proof](history/2026-12-04-local-proof.md).
 - [x] Exercise the app with a browser and synthetic imports. Record what appeared on screen and the corresponding Tempo trace, Loki log and Prometheus metric queries, including the expected signal for failures.
-- [ ] Review the codebase's producers, propagation, exporters, operational queries and tests. Record findings with source or runtime evidence and the check that demonstrates each fix.
+- [x] Review the codebase's producers, propagation, exporters, operational queries and tests. Record findings with source or runtime evidence and the check that demonstrates each fix in the [review record](history/2026-12-04-review.md).
 - [ ] Run targeted regression tests and the repository checks. Repeat independent review and fixes until reviewers report zero findings under the agreed scope. Record the revision reviewed.
 - [ ] Submit the packet, implementation, proof and review together on the goal branch for a single pull request.
 - [x] Open the provisioned dashboard in local Grafana and verify its [diagnostic queries](../../docs/observability-queries.md) against the exercised journeys.

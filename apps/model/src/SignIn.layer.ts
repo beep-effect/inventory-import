@@ -136,7 +136,8 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
         yield* Span.note({ "auth.signed_in": O.isSome(session) })
         return session
       })
-      return BetterAuth.of({ publicOrigin, handle, session })
+      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session })
     })
   ).pipe(Layer.provide(RuntimeContext.phantom))
 

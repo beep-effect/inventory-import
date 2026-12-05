@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Scheduler from "effect/Scheduler"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
@@ -88,12 +89,14 @@ const bodyOf = (body: HttpBody.HttpBody): string =>
 const collectorSeen = {
   sent: A.empty<string>(),
   bodies: A.empty<string>(),
+  tenantHeaders: A.empty<O.Option<string>>(),
   authorizations: A.empty<O.Option<string>>(),
   answer: accepted,
   reset() {
     this.sent = []
     this.bodies = []
     this.authorizations = []
+    this.tenantHeaders = []
     this.answer = accepted
   }
 }
@@ -104,6 +107,7 @@ const network = standInHttp((request) =>
     if (!Str.startsWith(endpoint)(request.url)) return unreachable(request)
     collectorSeen.sent.push(Str.slice(endpoint.length)(request.url))
     collectorSeen.bodies.push(bodyOf(request.body))
+    collectorSeen.tenantHeaders.push(Headers.get(request.headers, "x-tenant"))
     collectorSeen.authorizations.push(Headers.get(request.headers, "authorization"))
     return collectorSeen.answer(request)
   })
@@ -135,7 +139,9 @@ const serving = (settings: Record<string, string>) =>
             HttpRouter.add(
               "GET",
               "/api/test/storage-failure",
-              Effect.fail(D1Error.atExecution(new Error(statementValue))).pipe(
+              Effect.fail(
+                D1Error.atExecution(new Error(statementValue, { cause: new Error("synthetic nested storage cause") }))
+              ).pipe(
                 Effect.withSpan("Synthetic.storage"),
                 Effect.exit,
                 Effect.as(HttpServerResponse.empty({ status: 503 }))
@@ -146,7 +152,7 @@ const serving = (settings: Record<string, string>) =>
             Layer.provide(collector({ production: false })),
             Layer.provide(network),
             Layer.provide(settingsLayer(settings)),
-            Layer.merge(time)
+            Layer.provideMerge(time)
           ),
           afterAnswer: afterAnswerInto(pending)
         })
@@ -221,9 +227,72 @@ it.live(
   }, Effect.scoped)
 )
 
-it.live(
-  "exports an error span with the driver tag and without the underlying statement value",
+it.effect(
+  "each instance exports its own cumulative counts from when its registry started",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const settings = { ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint }
+    yield* TestClock.setTime(1000)
+    const first = yield* serving(settings)
+    yield* first.ready.pipe(Effect.orDie)
+    yield* TestClock.setTime(2000)
+    const second = yield* serving(settings)
+    yield* second.ready.pipe(Effect.orDie)
+    for (const served of [first, first, second, first]) {
+      yield* TestClock.adjust("1 second")
+      const answer = yield* served.serve(page("/api/v1/identity/me", {}))
+      expect(answer.status).toBe(200)
+      yield* settled(served.pending)
+    }
+    const batches = pipe(
+      A.zip(collectorSeen.sent, collectorSeen.bodies),
+      A.filter(([path]) => path === "/v1/metrics"),
+      A.map(([, body]) => body)
+    )
+    const instances = A.map(
+      batches,
+      (body) => /"key":"service\.instance\.id","value":\{"stringValue":"([^"]+)"/.exec(body)?.[1]
+    )
+    expect(instances).toEqual([expect.any(String), instances[0], expect.any(String), instances[0]])
+    expect(instances[2]).not.toBe(instances[0])
+    const fromJson = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
+    const expected = [
+      { count: 1, startTimeUnixNano: "1000000000", timeUnixNano: "3000000000" },
+      { count: 2, startTimeUnixNano: "1000000000", timeUnixNano: "4000000000" },
+      { count: 1, startTimeUnixNano: "2000000000", timeUnixNano: "5000000000" },
+      { count: 3, startTimeUnixNano: "1000000000", timeUnixNano: "6000000000" }
+    ]
+    for (const [body, { count, ...times }] of A.zip(batches, expected)) {
+      const batch = yield* fromJson(body).pipe(Effect.orDie)
+      expect(batch).toMatchObject({
+        resourceMetrics: [
+          {
+            scopeMetrics: [
+              {
+                metrics: expect.arrayContaining([
+                  expect.objectContaining({
+                    name: "http_requests",
+                    sum: expect.objectContaining({
+                      dataPoints: [expect.objectContaining({ ...times, asDouble: count })]
+                    })
+                  }),
+                  expect.objectContaining({
+                    name: "http_duration_ms",
+                    histogram: expect.objectContaining({ dataPoints: [expect.objectContaining({ ...times, count })] })
+                  })
+                ])
+              }
+            ]
+          }
+        ]
+      })
+    }
+  }, Effect.scoped)
+)
+
+it.live(
+  "exports a storage failure with its name and error status while omitting the original diagnostic",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     collectorSeen.reset()
     const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
     expect((yield* served.serve(page("/api/test/storage-failure", {}))).status).toBe(503)
@@ -234,14 +303,41 @@ it.live(
       A.map(([, body]) => body),
       A.join("")
     )
-    expect(traces).toContain("Synthetic.storage")
-    expect(traces).toContain("D1Error")
+    const trace = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(traces)
+    expect(trace).toMatchObject({
+      resourceSpans: [
+        {
+          scopeSpans: [
+            {
+              spans: expect.arrayContaining([
+                expect.objectContaining({
+                  name: "Synthetic.storage",
+                  status: { code: 2, message: "" },
+                  attributes: expect.arrayContaining([{ key: "error.type", value: { stringValue: "D1Error" } }]),
+                  events: expect.arrayContaining([
+                    expect.objectContaining({
+                      name: "exception",
+                      attributes: [
+                        { key: "exception.type", value: { stringValue: "D1Error" } },
+                        { key: "exception.message", value: { stringValue: "" } },
+                        { key: "exception.stacktrace", value: { stringValue: "D1Error: " } }
+                      ]
+                    })
+                  ])
+                })
+              ])
+            }
+          ]
+        }
+      ]
+    })
     expect(traces).not.toContain(statementValue)
+    expect(traces).not.toContain("synthetic nested storage cause")
   }, Effect.scoped)
 )
 
 /** The collector's header, as the site's settings hold it: the standard OTLP variable, its value URL-encoded. */
-const collectorHeader = { OTEL_EXPORTER_OTLP_HEADERS: "authorization=Bearer%20ingest-test" }
+const collectorHeader = { OTEL_EXPORTER_OTLP_HEADERS: "authorization=Bearer%20ingest-test,x-tenant=local%2Fproject" }
 
 it.effect(
   "the Worker exports all three signals with the collector authorization header",
@@ -251,6 +347,7 @@ it.effect(
     expect((yield* served.serve(page("/api/test/telemetry", {}))).status).toBe(200)
     yield* settled(served.pending)
     expect(A.sort(collectorSeen.sent, Order.String)).toEqual(["/v1/logs", "/v1/metrics", "/v1/traces"])
+    expect(collectorSeen.tenantHeaders).toEqual(A.replicate(O.some("local/project"), 3))
     expect(collectorSeen.authorizations).toEqual(A.replicate(O.some("Bearer ingest-test"), 3))
   }, Effect.scoped)
 )

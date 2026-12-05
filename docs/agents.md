@@ -49,7 +49,9 @@ one you can run yourself, to put open decisions to him as questions.
 
 ## Query local telemetry from an agent
 
-Start the local Grafana stack with `bun run beep app telemetry up`, then open a fresh session in this checkout.
+Start the local Grafana stack with `bun run beep app telemetry up`. Before the first session, run
+`docker pull grafana/mcp-grafana:2.5.0` so fetching the image finishes before MCP initialization begins. Open a
+fresh session in this checkout. Reconnect the harness after recreating the telemetry container.
 Trust the checkout or approve its `grafana` server when the harness asks. The project registrations start
 `grafana/mcp-grafana:2.5.0` in the `inventory-telemetry` container's network namespace. The MCP connection uses
 stdio, and Grafana is reached at loopback inside that namespace. The server exposes read-only tools for dashboards,

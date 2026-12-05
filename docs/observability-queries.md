@@ -38,8 +38,8 @@ span, Tempo returns that trace even when the root span has no import ID.
 {resource.service.name =~ "inventory|inventory-model" && span.import.id = "REPLACE_WITH_IMPORT_ID"}
 ```
 
-Look for `import.rows` and the five `import.rows.*` outcome counts on Confirm. Compare them with the result on
-screen. Check `import.result` alongside `app.outcome` when a command answered without writing. Expand child spans
+Look for `import.rows` and the five `import.rows.*` outcome counts on Confirm. Compare them with the five review groups at the time
+Confirm was pressed. Compare the write counts on the commit span or its success log with the Result screen. Check `import.result` alongside `app.outcome` when a command answered without writing. Expand child spans
 to see where time went, including storage batch spans and any AI calls that ran.
 
 Search for refused or defective operations and for HTTP error responses. A business operation can refuse while
@@ -108,14 +108,17 @@ histogram_quantile(0.95,
 
 The Worker flushes cumulative samples after requests. `last_over_time` takes the last available sample in the
 range for each series, including idle instances whose latest sample is older than Prometheus's instant lookback.
-The sum reflects each included instance's time since startup. It can include work from before the time picker
+Each current site Worker owns one set of counters for its service instance ID. Older builds could export the same totals
+under several IDs after a restart. When diagnosing an upgrade, set the time picker after the last export from the old
+build. The sum reflects each included instance's time since startup. It can include work from before the time picker
 start. Histogram quantiles use the same cumulative samples and estimate the percentile from bucket boundaries.
 The HTTP query keeps series that have the current 60-second bucket so it can sum compatible histograms across
 Worker restarts. An estimate at the highest finite boundary can represent a slower operation. That boundary is
 60 seconds for HTTP and 5 seconds for upload pieces. Open the relevant trace for its measured duration.
 
 To check how many rows one Confirm added, record the counter before and after the press under the same
-`service_instance_id`. Compare the difference by outcome with the five stored counts on the result screen. A new
+`service_instance_id`. Compare the difference by outcome with the five review groups at Confirm. For example, 24 rows needing a decision and
+21 rows that cannot import contribute 45 to Not imported on Result. A new
 series starts at zero before its first event. An absent result means Prometheus has no sample in the query range.
 Use a longer range to find an older sample. In sparse local runs, `increase()` can miss the first increment and
 extrapolate later ones, so it can give zero or a fractional value for events that happened.

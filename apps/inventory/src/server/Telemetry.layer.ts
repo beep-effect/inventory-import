@@ -6,7 +6,7 @@
  * The Worker's exporters are built per request (RequestTelemetry.service.ts says why), and closing their scope after the
  * answer, under `waitUntil`, is the flush. Measured: an OTLP exporter built once for the isolate made requests fail
  * with a 500 against a local collector; built per request, every request's traces, logs and metrics arrived. Metrics
- * are the isolate's (Effect's registry is shared), so each request sends the running totals.
+ * share a registry for the lifetime of the collector's instance id, so each request sends that instance's running totals.
  *
  * The browser sends its own telemetry to /api/otlp on this origin, and `OtlpProxyRoute` forwards it with Alchemy's
  * relay to the same collector, so the page needs no CORS, no second origin in its policy and no collector address.
@@ -27,6 +27,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as Random from "effect/Random"
 import * as R from "effect/Record"
@@ -120,6 +121,28 @@ const collectorClient = (client: HttpClient.HttpClient): HttpClient.HttpClient =
       : Effect.void
   )
 
+/** Use the registry's start time on cumulative points from each request's exporter. */
+const cumulativeMetricJson = (startTimeUnixNano: string) =>
+  Layer.effect(
+    OtlpSerialization.OtlpSerialization,
+    OtlpSerialization.OtlpSerialization.useSync((json) => {
+      const metrics = (batch: OtlpMetrics.MetricsData) => {
+        // Effect assigns the exporter's start time to these points. The exporter builds this batch for one snapshot.
+        const allMetrics = A.flatMap(batch.resourceMetrics, ({ scopeMetrics }) =>
+          A.flatMap(scopeMetrics, ({ metrics }) => metrics)
+        )
+        for (const { sum, histogram, exponentialHistogram, summary } of allMetrics) {
+          const aggregates = A.getSomes(A.map([sum, histogram, exponentialHistogram, summary], O.fromUndefinedOr))
+          for (const aggregate of aggregates) {
+            for (const point of aggregate.dataPoints) point.startTimeUnixNano = startTimeUnixNano
+          }
+        }
+        return json.metrics(batch)
+      }
+      return { ...json, metrics }
+    })
+  ).pipe(Layer.provide(OtlpSerialization.layerJson))
+
 /**
  * The collector's exporters for one request, from the settings: traces, metrics and the log lines (the console keeps
  * getting them too). None while OTEL_EXPORTER_OTLP_ENDPOINT is unset. Exported only when the request is done, never on
@@ -131,12 +154,14 @@ export const collector = (build: { readonly production: boolean }) =>
     Effect.gen(function* () {
       const settings = yield* telemetrySettings
       const log = yield* logSettings({ format: build.production ? "json" : "pretty" })
-      // This layer is built once per isolate, so the id names the isolate. Cloudflare runs many; without an id each
-      // isolate's counters carry the same labels, and a collector sees one series that keeps starting over.
+      // Each build owns one instance id and its cumulative metric state.
       const random = yield* SecureRandom.SecureRandom
       const instance = yield* random.uuidV4()
+      const started = yield* Clock.currentTimeNanos
+      const startTimeUnixNano = String(started)
       const client = yield* Effect.map(HttpClient.HttpClient, collectorClient)
       return O.map(settings.endpoint, (endpoint) => {
+        const metrics = Context.make(Metric.MetricRegistry, Metric.MetricRegistry.defaultValue())
         const base = Str.endsWith("/")(endpoint.href) ? endpoint.href : `${endpoint.href}/`
         const url = (signal: OtlpSignal) => new URL(`v1/${signal}`, base).href
         const resource = {
@@ -148,13 +173,15 @@ export const collector = (build: { readonly production: boolean }) =>
         }
         const options = {
           resource,
-          headers: R.getSomes({ authorization: O.map(settings.authorization, Redacted.value) }),
+          headers: Redacted.value(settings.headers),
           exportInterval: Duration.infinity,
           shutdownTimeout: Duration.seconds(3)
         }
         const exporters = Layer.mergeAll(
           Layer.effect(Tracer.Tracer, OtlpTracer.make({ ...options, url: url("traces") })),
-          Layer.effectDiscard(OtlpMetrics.make({ ...options, url: url("metrics") })),
+          Layer.effectDiscard(OtlpMetrics.make({ ...options, url: url("metrics"), temporality: "cumulative" })).pipe(
+            Layer.provide(cumulativeMetricJson(startTimeUnixNano))
+          ),
           // `Logger.layer` replaces the loggers, so the tracer's is listed: a line stays an event on its span.
           Logger.layer([
             loggers[log.format],
@@ -163,6 +190,7 @@ export const collector = (build: { readonly production: boolean }) =>
           ])
         ).pipe(
           Layer.provideMerge(OtlpExporter.layerFlusher),
+          Layer.provideMerge(Layer.succeedContext(metrics)),
           Layer.provide(OtlpSerialization.layerJson),
           Layer.provide(Layer.succeed(HttpClient.HttpClient, client))
         )
@@ -173,7 +201,7 @@ export const collector = (build: { readonly production: boolean }) =>
           if (
             O.exists(collectorMissedAt, (at) => Duration.isLessThanOrEqualTo(DateTime.distance(at, now), missBackOff))
           ) {
-            return { tracer: Tracer.nativeTracer, context: Context.empty() }
+            return { tracer: Tracer.nativeTracer, context: metrics }
           }
           const context = yield* Layer.buildWithScope(exporters, scope)
           const tracer = Span.withoutExceptionDetails(Context.get(context, Tracer.Tracer))

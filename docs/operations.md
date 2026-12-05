@@ -192,7 +192,7 @@ The site and model Workers send their own app telemetry to the same configured c
 For `bun run dev`, set `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` to give both local Workers the same
 collector. If it asks for credentials, supply `OTEL_EXPORTER_OTLP_HEADERS` as a secret in that file. The browser sends
 its telemetry through the site. Run `bun run beep app telemetry up` for a local collector and find model traffic in
-Grafana under `inventory-model`.
+Grafana under `inventory-model`. See [Diagnose an import in local Grafana](observability-queries.md) for the dashboard and queries.
 
 ## Drift
 

@@ -184,9 +184,9 @@ export const errorType = (error: unknown): string =>
   O.match(S.decodeUnknownOption(ErrorName)(error), { onNone: () => "unknown", onSome: identity })
 
 /**
- * Keeps the trace identity, status and error type at an export boundary. Exception messages, nested causes and
- * stacks can contain request data. The exporter receives a fresh cause with only the error type. Log events keep
- * their names and annotations with the rendered cause removed.
+ * Keeps the trace identity, status and error type at an export boundary. The exporter receives a fresh cause
+ * carrying the name alone. Effect's OTLP tracer uses that name for the exception type and renders an empty
+ * message and a type-only stack header. Log events keep their names and annotations with the rendered cause removed.
  *
  * @category combinators
  */
@@ -207,15 +207,13 @@ export const withoutExceptionDetails = (tracer: Tracer.Tracer): Tracer.Tracer =>
       span.end = function (endTime, exit) {
         if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) return end.call(this, endTime, exit)
         const defect = exit.cause.pipe(Cause.findDefect, Result.getSuccess)
-        const exportedExit = O.match(defect, {
-          onSome: (error) => Exit.die(errorType(error)),
-          onNone: () =>
-            O.match(Cause.findErrorOption(exit.cause), {
-              onSome: (error) => Exit.fail(errorType(error)),
-              onNone: () => Exit.fail("unknown")
-            })
-        })
-        end.call(this, endTime, exportedExit)
+        const type = O.orElse(defect, () => Cause.findErrorOption(exit.cause)).pipe(
+          O.match({ onNone: () => "unknown", onSome: errorType })
+        )
+        this.attribute("error.type", type)
+        // Effect renders its own stack header from these fields. There are no frames, annotations or nested causes.
+        const exception = { name: type, message: "" }
+        end.call(this, endTime, O.isSome(defect) ? Exit.die(exception) : Exit.fail(exception))
       }
       return span
     },

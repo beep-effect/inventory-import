@@ -67,7 +67,7 @@ reach: kit
 
 ## Failures
 
-- **Failures are reported through `effect/ErrorReporter`**. The Worker console retains the formatted cause. OTLP exports the error type and correlation fields with exception messages, nested causes and stacks removed. Check: a request that dies shows one report with its cause in the log (a test in
+- **Failures are reported through `effect/ErrorReporter`**. The Worker console retains the formatted cause. The site's, browser's and model event exporters retain the error type and correlation fields. Effect writes an empty exception message and a stack header containing only the type. Original messages, nested causes and stack frames stay out of those OTLP records. Check: a request that dies shows one report with its cause in the log (a test in
   `apps/inventory/test/server/Observability.test.ts`), and a sentence on screen.
 - **Errors accumulate where they can** (`Effect.partition`, `Effect.validate`): a loop over rows or fields collects
   every failure before it answers ([errors](errors.md)). Check: a test with two bad inputs gets both back.

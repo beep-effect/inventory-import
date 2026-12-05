@@ -163,8 +163,9 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly models: Layer.Layer<Models, ME, MR>
   /** The one session lookup (`SessionLookupLive` in the Worker). */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
-}) =>
-  makeRoutes({
+}) => {
+  const observability = Observability.layer({ production: options.production })
+  return makeRoutes({
     development: !options.production,
     docs: options.docs,
     identity: options.identity,
@@ -177,16 +178,18 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
         production: options.production,
         models: options.models,
         sessions: options.sessions
-      })
+      }).pipe(Layer.provide(observability))
     ),
-    Layer.provide(options.auth),
-    Layer.provide(options.database),
+    // Auth captures the configured logger for SDK callbacks and logs during its own build.
+    Layer.provide(options.auth.pipe(Layer.provide(observability))),
+    Layer.provide(options.database.pipe(Layer.provide(observability))),
     Layer.provide(HttpServer.layerServices),
     // Endpoint handlers capture their build context. Install logging on the serving runtime so the
     // request can supply its own OTLP logger when the handler runs.
-    Layer.merge(Observability.layer({ production: options.production })),
+    Layer.merge(observability),
     Layer.provideMerge(HttpTracing)
   )
+}
 
 /**
  * The app as the Worker's entry runs it: `serve` answers one request, `dispose` closes the app's layer. Both are
