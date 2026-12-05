@@ -122,8 +122,14 @@ describe("check summary", () => {
             "root:defaults:check: packages/catalog/domain/src/Words.rules.ts  holds 1 fallback, and may hold 0: Put the starting value on the schema",
           ".turbo///#assertions:check.log":
             "\u001b[31mpackages/catalog/domain/src/Words.rules.ts:20:67: error: Forbidden non-null assertion. Use Option instead\u001b[0m",
-          "packages/model/.turbo/turbo-check.log":
-            "src/Words.rules.ts(17,14): error TS2322: Type string is not assignable to number"
+          "packages/model/.turbo/turbo-check.log": A.join(
+            [
+              "src/Words.rules.ts(17,14): error TS2322: Type string is not assignable to number",
+              "src/Reads.test.ts(5,9): error TS2304: Cannot find name 'O'.",
+              "src/Other.ts(2,1): error TS2304: Cannot find name 'total'."
+            ],
+            "\n"
+          )
         },
         Effect.gen(function* () {
           const findings = yield* checkSummary()
@@ -140,6 +146,13 @@ describe("check summary", () => {
           assertDefined(line)
           assertSome(line.file, "packages/model/src/Words.rules.ts")
           assertSome(line.line, 17)
+          const summary = Str.split("\n")(checkSentence(typed).text)
+          expect(summary).toContain(
+            `  packages/model/src/Reads.test.ts:5  src/Reads.test.ts(5,9): error TS2304: Cannot find name 'O'. If O is Effect Option, add import * as O from "effect/Option".`
+          )
+          expect(summary).toContain(
+            "  packages/model/src/Other.ts:2  src/Other.ts(2,1): error TS2304: Cannot find name 'total'."
+          )
           expect(
             A.join(
               A.map(findings, (finding) => checkSentence(finding).text),
