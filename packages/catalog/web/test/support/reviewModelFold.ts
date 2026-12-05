@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -1737,7 +1738,6 @@ export const screenReads = Effect.fnUntraced(function* (input: {
   const colleague = yield* world.memberAs(other)
   const { pressed, readings } = input.side
   const checkpoint = input.pick % (pressed.length + 1)
-  const apart: Array<string> = []
   const entriesAfter = Effect.fnUntraced(function* (after: number): Effect.fn.Return<StreamEntries> {
     const page = yield* screen.ImportActs.list(importId, { after, take: 10_000 }).pipe(Effect.orDie)
     expect(page.cursor).toBeNull()
@@ -1763,22 +1763,29 @@ export const screenReads = Effect.fnUntraced(function* (input: {
     yield* world.drain
     return yield* screen.ImportReview({ importId }, { atLeast: A.flatten(commits) }).pipe(Effect.orDie)
   })
-  let snapshot = yield* read([])
-  let cursor = 0
-  for (const [index, press] of A.zip(A.range(0, pressed.length), pressed)) {
-    const current = yield* read(press)
-    const expected = readings[index]
-    assertDefined(expected)
-    expect(current.place.change).toBe(expected.change)
-    const texts = yield* textsOf(R.fromEntries(A.map(current.decisions, (row) => [row.row, row.decision] as const)))
-    const differs = yield* apartFrom(expected, texts)
-    apart.push(...A.map(differs, (row) => `press ${index}, ImportReview at change ${current.place.change}: ${row}`))
-    if (index + 1 === checkpoint) {
-      snapshot = current
+  const initialSnapshot = yield* read([])
+  const replay = yield* Effect.forEach(
+    pressed,
+    Effect.fnUntraced(function* (press, index) {
+      const current = yield* read(press)
+      const expected = readings[index]
+      assertDefined(expected)
+      expect(current.place.change).toBe(expected.change)
+      const texts = yield* textsOf(R.fromEntries(A.map(current.decisions, (row) => [row.row, row.decision] as const)))
+      const differs = yield* apartFrom(expected, texts)
+      const apart = A.map(differs, (row) => `press ${index}, ImportReview at change ${current.place.change}: ${row}`)
+      if (index + 1 !== checkpoint) return { apart, saved: O.none() }
       const before = yield* entriesAfter(0)
-      cursor = O.match(A.last(before), { onNone: () => 0, onSome: ({ envelope }) => envelope.seq })
-    }
-  }
+      const cursor = O.match(A.last(before), { onNone: () => 0, onSome: ({ envelope }) => envelope.seq })
+      return { apart, saved: O.some({ snapshot: current, cursor }) }
+    }),
+    { concurrency: 1 }
+  )
+  const { snapshot, cursor } = A.get(replay, checkpoint - 1).pipe(
+    O.flatMap(({ saved }) => saved),
+    O.getOrElse(() => ({ snapshot: initialSnapshot, cursor: 0 }))
+  )
+  const apart = A.flatMap(replay, ({ apart }) => apart)
 
   const tail = yield* entriesAfter(cursor)
   const all = yield* entriesAfter(0)
@@ -2105,76 +2112,86 @@ export const walk: {
     expect(screen.first).toEqual({})
     const side = modelSide({ rows: table.rows.length, rowIds: A.map(screen.rows({}), (row) => row.id), first: dana })
     const live = liveReview({ side, rows: screen.rows, recheck: screen.recheck, touching })
-    let groupActs = 0
-    let groupUndos = 0
-    let rowActs = 0
-    let rowUndos = 0
-    let mostInForce = 0
-    let deepest = 0
-    let redos = 0
-    let groupRedos = 0
-    let rowRedos = 0
-    let splitGroups = 0
-    let stackedRows: ReadonlyArray<string> = []
-    let noAnswer = 0
-    let groupedAfter = 0
-    let notYourStep = 0
-    const refused: Array<string> = []
-    const countAnswer = ({ kind, answer, undid }: Pick<Pressed, "kind" | "answer" | "undid">): void => {
-      // One person's history is walked back in order: every undo and redo has an answer, and none is refused.
-      if (people === "One" && (!answer || undid !== "Taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
-      if (!answer && Undid.is.Taken(undid)) noAnswer += 1
-      if (Undid.is.GroupedAfter(undid)) groupedAfter += 1
-      if (Undid.is.NotYourStep(undid)) notYourStep += 1
-    }
-    // The rows the other person's last press wrote or took back: with two people, two numbers in five press on one of
-    // them when they press on one row, so presses meet on the same rows (a row act under a group just made, a group
-    // taken back behind it, a press from a screen behind an act on its row).
-    let last: { readonly by: string; readonly rows: ReadonlyArray<string> } = { by: "", rows: [] }
-    for (const pick of picks) {
-      const actor = people === "Two" && pick >= 500_000 ? ana : dana
-      const following = people === "Two" && last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
-      const shown = live.look()
-      const press = pressFor(pick, live.history(actor), shown.views, following ? last.rows : [])
-      yield* O.match(press, {
-        onNone: () => Effect.void,
-        onSome: Effect.fnUntraced(function* (selected): Effect.fn.Return<void, never> {
-          const { kind, sent, answer, undid, rows } = yield* live.press(actor, {
-            shown,
-            action: selected,
-            how: howFor(pick, people)
-          })
-          if (A.isReadonlyArrayNonEmpty(rows)) last = { by: actor.memberId, rows }
-          countAnswer({ kind, answer, undid })
-          if (undid !== "Taken") return
-          if (kind === "Redo") redos += 1
-          Sent.match(sent, {
-            Nothing: () => undefined,
-            RowAct: () => {
-              if (kind === "Undo") {
-                rowUndos += 1
-                return
-              }
-              rowActs += 1
-              if (kind === "Redo") rowRedos += 1
-            },
-            GroupAct: ({ step }) => {
-              if (kind === "Undo") {
-                groupUndos += 1
-                return
-              }
-              groupActs += 1
-              if (kind === "Redo") groupRedos += 1
-              if (side.partsIn(step) > 1) splitGroups += 1
-            }
-          })
-          const now = side.depth()
-          mostInForce = Math.max(mostInForce, now.inForce)
-          deepest = Math.max(deepest, now.deepest)
-          stackedRows = A.union(stackedRows, now.stacked)
+    // With two people, some presses target a row the other person's last press named.
+    const first: { readonly by: string; readonly rows: ReadonlyArray<string> } = { by: "", rows: [] }
+    type Refusal = { readonly text: string; readonly previous: O.Option<Refusal> }
+    const {
+      last: _last,
+      refusals,
+      stacked,
+      noAnswer,
+      groupedAfter,
+      notYourStep,
+      ...tally
+    } = yield* Effect.reduce(
+      picks,
+      () => ({
+        last: first,
+        refusals: O.none<Refusal>(),
+        groupActs: 0,
+        groupUndos: 0,
+        rowActs: 0,
+        rowUndos: 0,
+        mostInForce: 0,
+        deepest: 0,
+        redos: 0,
+        groupRedos: 0,
+        rowRedos: 0,
+        splitGroups: 0,
+        stacked: A.empty<string>(),
+        noAnswer: 0,
+        groupedAfter: 0,
+        notYourStep: 0
+      }),
+      Effect.fnUntraced(function* (tally, pick) {
+        const actor = people === "Two" && pick >= 500_000 ? ana : dana
+        const following = people === "Two" && tally.last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
+        const shown = live.look()
+        const press = pressFor(pick, live.history(actor), shown.views, following ? tally.last.rows : [])
+        if (O.isNone(press)) return tally
+        const { kind, sent, answer, undid, rows } = yield* live.press(actor, {
+          shown,
+          action: press.value,
+          how: howFor(pick, people)
         })
+        const counted = {
+          ...tally,
+          last: A.isReadonlyArrayNonEmpty(rows) ? { by: actor.memberId, rows } : tally.last,
+          refusals:
+            people === "One" && (!answer || undid !== "Taken")
+              ? O.some({ text: `${kind}: answer ${answer}, ${undid}`, previous: tally.refusals })
+              : tally.refusals,
+          groupedAfter: tally.groupedAfter + Number(Undid.is.GroupedAfter(undid)),
+          notYourStep: tally.notYourStep + Number(Undid.is.NotYourStep(undid))
+        }
+        if (undid !== "Taken") return counted
+        const group = Sent.guards.GroupAct(sent)
+        const row = Sent.guards.RowAct(sent)
+        const split = group && kind !== "Undo" && side.partsIn(sent.step) > 1
+        const depth = side.depth()
+        return {
+          ...counted,
+          noAnswer: tally.noAnswer + Number(!answer),
+          groupActs: tally.groupActs + Number(group && kind !== "Undo"),
+          groupUndos: tally.groupUndos + Number(group && kind === "Undo"),
+          rowActs: tally.rowActs + Number(row && kind !== "Undo"),
+          rowUndos: tally.rowUndos + Number(row && kind === "Undo"),
+          redos: tally.redos + Number(kind === "Redo"),
+          groupRedos: tally.groupRedos + Number(group && kind === "Redo"),
+          rowRedos: tally.rowRedos + Number(row && kind === "Redo"),
+          splitGroups: tally.splitGroups + Number(split),
+          mostInForce: Math.max(tally.mostInForce, depth.inForce),
+          deepest: Math.max(tally.deepest, depth.deepest),
+          stacked: A.union(tally.stacked, depth.stacked)
+        }
       })
-    }
+    )
+    const refused = A.reverse(
+      Iterable.unfold(
+        refusals,
+        O.map(({ text, previous }) => [text, previous])
+      )
+    )
     const folded = yield* verdict(side, live.expected)
     const screened = yield* O.match(O.fromUndefinedOr(checkpoint), {
       onNone: () => Effect.succeed(A.empty<string>()),
@@ -2184,17 +2201,8 @@ export const walk: {
     const compared = A.filter(live.expected, O.isSome).length
     const walked: Walked = {
       apart,
-      groupActs,
-      groupUndos,
-      rowActs,
-      rowUndos,
-      mostInForce,
-      deepest,
-      redos,
-      groupRedos,
-      rowRedos,
-      splitGroups,
-      stackedRows: stackedRows.length,
+      ...tally,
+      stackedRows: stacked.length,
       ...side.reached(),
       compared,
       noAnswer,

@@ -58,18 +58,9 @@ const browser = vi.hoisted(() => {
         removeItem: (key: string) => {
           delete kept[key]
         },
-        key: (index: number) => {
-          let at = 0
-          for (const key in kept) {
-            if (at === index) return key
-            at += 1
-          }
-          return null
-        },
+        key: (index: number) => R.keys(kept)[index] ?? null,
         get length() {
-          let count = 0
-          for (const _key in kept) count += 1
-          return count
+          return R.size(kept)
         }
       },
       sessionStorage: {

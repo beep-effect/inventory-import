@@ -6,13 +6,15 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import { isVariableRef, visit } from "messageformat"
+import { isSelectMessage, isVariableRef } from "messageformat"
 import { cstKey, messageFromCST, parseCST } from "messageformat/cst"
 
 import type { ListedSource, ListedSpec } from "./listed.ts"
@@ -64,20 +66,13 @@ const constants = (program: Node) =>
 
 /** Only follow unambiguous local constant initializers. */
 const localValues = (declarations: ReadonlyArray<Node>) => {
-  const values = MutableHashMap.empty<string, Node>()
-  const repeated = MutableHashSet.empty<string>()
-  for (const decl of declarations) {
+  const values = A.reduce(declarations, HashMap.empty<string, O.Option<Node>>(), (values, decl) => {
     const name = specifierName(child(decl, "id"))
     const value = decl["init"]
-    if (Str.isEmpty(name) || !isNode(value)) continue
-    if (MutableHashMap.has(values, name)) MutableHashSet.add(repeated, name)
-    MutableHashMap.set(values, name, value)
-  }
-  return (node: Node) =>
-    O.getOrElse(
-      MutableHashMap.get(values, nameOf(node)).pipe(O.filter(() => !MutableHashSet.has(repeated, nameOf(node)))),
-      () => node
-    )
+    if (Str.isEmpty(name) || !isNode(value)) return values
+    return HashMap.set(values, name, HashMap.has(values, name) ? O.none() : O.some(value))
+  })
+  return (node: Node) => O.getOrElse(O.flatten(HashMap.get(values, nameOf(node))), () => node)
 }
 
 const intlConstructor =
@@ -86,31 +81,36 @@ const intlObject = (node: Node) =>
   nameOf(node) === "Intl" || (member(node) === "Intl" && specifierName(child(node, "object")) === "globalThis")
 
 const intlCalls = (declarations: ReadonlyArray<Node>) => {
-  const owners = MutableHashSet.empty<string>()
-  const constructors = MutableHashSet.empty<string>()
-  for (const decl of declarations) {
+  const bindings = A.flatMap(declarations, (decl) => {
     const value = decl["init"]
     const id = decl["id"]
-    if (!isNode(value) || !isNode(id)) continue
-    if (
-      id.type === syntaxNodeTypes.Identifier &&
-      intlConstructor.test(member(unwrapped(value))) &&
-      O.exists(child(unwrapped(value), "object"), intlObject)
+    return isNode(value) && isNode(id) ? [{ value: unwrapped(value), id }] : []
+  })
+  const owners = HashSet.fromIterable(
+    A.flatMap(bindings, ({ value, id }) =>
+      id.type === syntaxNodeTypes.Identifier && intlObject(value) ? [nameOf(id)] : []
     )
-      MutableHashSet.add(constructors, nameOf(id))
-    if (intlObject(unwrapped(value))) {
-      if (id.type === syntaxNodeTypes.Identifier) MutableHashSet.add(owners, nameOf(id))
-      for (const field of nodes(id["properties"]))
-        if (intlConstructor.test(property(field)))
-          MutableHashSet.add(constructors, specifierName(child(field, "value")))
-    }
-  }
+  )
+  const constructors = HashSet.fromIterable(
+    A.flatMap(bindings, ({ value, id }) => [
+      ...(id.type === syntaxNodeTypes.Identifier &&
+      intlConstructor.test(member(value)) &&
+      O.exists(child(value, "object"), intlObject)
+        ? [nameOf(id)]
+        : []),
+      ...(intlObject(value)
+        ? A.flatMap(nodes(id["properties"]), (field) =>
+            intlConstructor.test(property(field)) ? [specifierName(child(field, "value"))] : []
+          )
+        : [])
+    ])
+  )
   return (callee: Node) => {
     const called = unwrapped(callee)
     return (
-      MutableHashSet.has(constructors, nameOf(called)) ||
+      HashSet.has(constructors, nameOf(called)) ||
       (intlConstructor.test(member(called)) &&
-        O.exists(child(called, "object"), (obj) => intlObject(obj) || MutableHashSet.has(owners, nameOf(obj))))
+        O.exists(child(called, "object"), (obj) => intlObject(obj) || HashSet.has(owners, nameOf(obj))))
     )
   }
 }
@@ -146,34 +146,46 @@ const objectOf = (node: Node): O.Option<Node> =>
 
 /** Read MF2 expressions, including declarations and match alternatives. A quoted placeholder is just text. */
 const moneyOffsets =
-  (names: MutableHashSet.MutableHashSet<string>) =>
+  (names: HashSet.HashSet<string>) =>
   (text: string): ReadonlyArray<number> => {
     if (!/:(?:number|currency)\b/.test(text)) return []
     const message = O.liftThrowable((input: string) => messageFromCST(parseCST(input)))(text)
     if (O.isNone(message)) return []
-    const aliases = MutableHashSet.empty<string>()
-    const monetary = (name: string) =>
-      MutableHashSet.has(names, name) ||
-      MutableHashSet.has(aliases, name) ||
+    const model = message.value
+    const monetary = (aliases: HashSet.HashSet<string>, name: string) =>
+      HashSet.has(names, name) ||
+      HashSet.has(aliases, name) ||
       /(?:^|[^a-z])(?:money|amount|price|cost|balance|cents)(?:$|[^a-z])/i.test(
         Str.replace(name, /([a-z])([A-Z])/g, "$1 $2")
       )
-    const places: Array<number> = []
-    visit(message.value, {
-      declaration: (declaration) => {
-        const arg = declaration.value.arg
-        if (isVariableRef(arg) && monetary(arg.name)) MutableHashSet.add(aliases, declaration.name)
-      },
-      functionRef: (fn, _context, arg) => {
-        const source = fn[cstKey]
-        if (
-          source !== undefined &&
-          (fn.name === "currency" || (fn.name === "number" && isVariableRef(arg) && monetary(arg.name)))
-        )
-          places.push(source.start)
-      }
-    })
-    return places
+    const offset = (aliases: HashSet.HashSet<string>, expression: (typeof model.declarations)[number]["value"]) => {
+      const { arg, functionRef: fn } = expression
+      const source = fn?.[cstKey]
+      return fn !== undefined &&
+        source !== undefined &&
+        (fn.name === "currency" || (fn.name === "number" && isVariableRef(arg) && monetary(aliases, arg.name)))
+        ? [source.start]
+        : []
+    }
+    const patterns = isSelectMessage(model) ? A.map(model.variants, (variant) => variant.value) : [model.pattern]
+    return A.fromIterable(
+      Iterable.flatten(
+        Iterable.unfold({ index: 0, aliases: HashSet.empty<string>() }, ({ index, aliases }) => {
+          const declaration = model.declarations[index]
+          if (declaration !== undefined) {
+            const arg = declaration.value.arg
+            const next =
+              isVariableRef(arg) && monetary(aliases, arg.name) ? HashSet.add(aliases, declaration.name) : aliases
+            return O.some([offset(next, declaration.value), { index: index + 1, aliases: next }] as const)
+          }
+          if (index > model.declarations.length) return O.none()
+          const places = A.flatMap(patterns, (pattern) =>
+            A.flatMap(pattern, (part) => (!P.isString(part) && part.type === "expression" ? offset(aliases, part) : []))
+          )
+          return O.some([places, { index: index + 1, aliases }] as const)
+        })
+      )
+    )
   }
 
 /** Read the formatter binding supplied by the book, including a renamed destructured money function. */
@@ -214,103 +226,121 @@ const usesMoney = (fn: Node) => {
 const catalogPlaces = (program: Node) => (read: ListedSource) => {
   const source = (node: Node) => Str.slice(node.start, node.end)(read.source)
   const resolve = localValues(constants(program))
-  const languageKeys = MutableHashSet.empty<number>()
-  const places: Array<number> = []
-  const checked = MutableHashMap.empty<number, string>()
-  const roots: Array<Node> = []
   const literal = (node: Node) => objectOf(resolve(unwrapped(node)))
-  for (const { form: node } of nodesIn({
-    program,
-    pick: (n) =>
-      O.liftPredicate(
-        n,
-        (v) => v.type === "TSSatisfiesExpression" || v.type === "VariableDeclarator" || v.type === "ObjectExpression"
-      )
-  })) {
-    if (node.type === "ObjectExpression") {
-      const fields = nodes(node["properties"])
-      if (A.some(fields, (f) => property(f) === "cases") && A.some(fields, (f) => property(f) === "en"))
-        roots.push(node)
-      continue
+  const roots = A.flatMap(
+    nodesIn({
+      program,
+      pick: (n) =>
+        O.liftPredicate(
+          n,
+          (v) => v.type === "TSSatisfiesExpression" || v.type === "VariableDeclarator" || v.type === "ObjectExpression"
+        )
+    }),
+    ({ form: node }) => {
+      if (node.type === "ObjectExpression") {
+        const fields = nodes(node["properties"])
+        return A.some(fields, (f) => property(f) === "cases") && A.some(fields, (f) => property(f) === "en")
+          ? [{ node, check: O.none<string>() }]
+          : []
+      }
+      const satisfies = node.type === "TSSatisfiesExpression"
+      const annotation = satisfies
+        ? child(node, "typeAnnotation")
+        : O.flatMap(child(node, "id"), child("typeAnnotation"))
+      const type = O.match(annotation, { onNone: () => "", onSome: (n) => Str.replace(source(n), /^:\s*/, "") })
+      const obj = O.flatMap(child(node, satisfies ? "expression" : "init"), objectOf)
+      return O.isSome(obj) && catalogType.test(type)
+        ? [{ node: obj.value, check: satisfies ? O.some(type) : O.none() }]
+        : []
     }
-    const satisfies = node.type === "TSSatisfiesExpression"
-    const annotation = satisfies ? child(node, "typeAnnotation") : O.flatMap(child(node, "id"), child("typeAnnotation"))
-    const type = O.match(annotation, { onNone: () => "", onSome: (n) => Str.replace(source(n), /^:\s*/, "") })
-    const obj = O.flatMap(child(node, satisfies ? "expression" : "init"), objectOf)
-    if (O.isNone(obj) || !catalogType.test(type)) continue
-    if (satisfies) MutableHashMap.set(checked, obj.value.start, type)
-    roots.push(obj.value)
-  }
+  )
+  const checked = HashMap.fromIterable(
+    A.flatMap(roots, ({ node, check }) => (O.isSome(check) ? [[node.start, check.value] as const] : []))
+  )
   const inspect = ({
     table,
     names,
     type
   }: {
     readonly table: Node
-    readonly names: MutableHashSet.MutableHashSet<string>
+    readonly names: HashSet.HashSet<string>
     readonly type: string
-  }) => {
-    const pending = [table]
-    const seen = MutableHashSet.empty<number>()
-    for (let obj = pending.pop(); obj !== undefined; obj = pending.pop()) {
-      if (MutableHashSet.has(seen, obj.start)) continue
-      MutableHashSet.add(seen, obj.start)
-      for (const field of nodes(obj["properties"])) {
-        if (field.type === "SpreadElement") {
-          const part = O.flatMap(child(field, "argument"), literal)
-          if (O.isNone(part)) places.push(field.start)
-          else {
-            if (!O.contains(MutableHashMap.get(checked, part.value.start), type)) places.push(part.value.start)
-            pending.push(part.value)
+  }) =>
+    A.fromIterable(
+      (function* () {
+        const pending = [table]
+        const seen = MutableHashSet.empty<number>()
+        for (let obj = pending.pop(); obj !== undefined; obj = pending.pop()) {
+          if (MutableHashSet.has(seen, obj.start)) continue
+          MutableHashSet.add(seen, obj.start)
+          for (const field of nodes(obj["properties"])) {
+            if (field.type === "SpreadElement") {
+              const part = O.flatMap(child(field, "argument"), literal)
+              if (O.isNone(part)) yield field.start
+              else {
+                if (!O.contains(HashMap.get(checked, part.value.start), type)) yield part.value.start
+                pending.push(part.value)
+              }
+              continue
+            }
+            const value = field["value"]
+            if (isNode(value))
+              yield* offsetsIn(value)((n) =>
+                n.type === syntaxNodeTypes.Literal || n.type === "TemplateElement"
+                  ? A.map(moneyOffsets(names)(literalText(n)), (off) => n.start + off + 1)
+                  : []
+              )
           }
-          continue
         }
-        const value = field["value"]
-        if (isNode(value))
-          places.push(
-            ...offsetsIn(value)((n) =>
-              n.type === syntaxNodeTypes.Literal || n.type === "TemplateElement"
-                ? A.map(moneyOffsets(names)(literalText(n)), (off) => n.start + off + 1)
-                : []
-            )
-          )
-      }
-    }
-  }
-  for (const root of roots) {
-    const type = O.getOrElse(MutableHashMap.get(checked, root.start), () => "")
-    if (Str.isEmpty(type)) places.push(root.start)
-    const fields = nodes(root["properties"])
-    const names = MutableHashSet.empty<string>()
+      })()
+    )
+  const cases = A.map(roots, ({ node }) => {
+    const type = O.getOrElse(HashMap.get(checked, node.start), () => "")
+    const mark = Str.isEmpty(type) ? [node.start] : []
+    const fields = nodes(node["properties"])
     if (!A.some(fields, (field) => property(field) === "cases")) {
-      inspect({ table: root, names, type })
-      continue
+      return {
+        places: [...mark, ...inspect({ table: node, names: HashSet.empty<string>(), type })],
+        languageFields: []
+      }
     }
     const params = O.flatMap(
       A.findFirst(fields, (f) => property(f) === "parameters"),
       child("value")
     )
-    for (const table of O.toArray(O.flatMap(params, literal)))
-      for (const field of nodes(table["properties"]))
-        if (O.exists(child(field, "value"), usesMoney)) MutableHashSet.add(names, property(field))
-    for (const field of fields) {
-      if (!localeTag.test(property(field))) continue
-      const key = field["key"]
-      if (isNode(key)) MutableHashSet.add(languageKeys, key.start)
+    const names = HashSet.fromIterable(
+      A.flatMap(O.toArray(O.flatMap(params, literal)), (table) =>
+        A.flatMap(nodes(table["properties"]), (field) =>
+          O.exists(child(field, "value"), usesMoney) ? [property(field)] : []
+        )
+      )
+    )
+    const languageFields = A.filter(fields, (field) => localeTag.test(property(field)))
+    const places = A.flatMap(languageFields, (field) => {
       const value = field["value"]
-      if (!isNode(value)) continue
+      if (!isNode(value)) return []
       const table = literal(value)
-      if (O.isNone(table)) continue
-      if (unwrapped(value).type === syntaxNodeTypes.Identifier && !MutableHashMap.has(checked, table.value.start))
-        places.push(table.value.start)
-      inspect({
-        table: table.value,
-        names,
-        type: Str.replace(type, /Book(?=\s*<)/, property(field) === "en" ? "Catalog" : "Translation")
-      })
-    }
+      if (O.isNone(table)) return []
+      const unchecked = unwrapped(value).type === syntaxNodeTypes.Identifier && !HashMap.has(checked, table.value.start)
+      return [
+        ...(unchecked ? [table.value.start] : []),
+        ...inspect({
+          table: table.value,
+          names,
+          type: Str.replace(type, /Book(?=\s*<)/, property(field) === "en" ? "Catalog" : "Translation")
+        })
+      ]
+    })
+    return { places: [...mark, ...places], languageFields }
+  })
+  return {
+    places: A.dedupe(A.flatMap(cases, ({ places }) => places)),
+    languageKeys: HashSet.fromIterable(
+      A.flatMap(cases, ({ languageFields }) =>
+        A.flatMap(languageFields, (field) => (isNode(field["key"]) ? [field["key"].start] : []))
+      )
+    )
   }
-  return { places: A.dedupe(places), languageKeys }
 }
 
 /** Read direct Intl calls, visible local aliases and static tags. Bare short strings need a locale-bearing binding.
@@ -319,9 +349,10 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
  */
 export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
   const catalog = catalogFile.test(read.file) || /(?:Book|Catalog|Translation)\s*<|\bcases\s*:/.test(read.source)
-  const books = catalog ? catalogPlaces(program)(read) : { places: [], languageKeys: MutableHashSet.empty<number>() }
+  const books = catalog ? catalogPlaces(program)(read) : { places: [], languageKeys: HashSet.empty<number>() }
   if (inLocale(read.file)) return books.places
   const callsIntl = intlCalls(/\bIntl\b/.test(read.source) ? constants(program) : [])
+  const viteFormats = MutableHashSet.empty<number>()
   const places = offsetsIn(program)((node) => {
     if (
       (node.type === "CallExpression" || node.type === "NewExpression") &&
@@ -329,7 +360,8 @@ export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read
     )
       return [node.start]
     if (
-      !MutableHashSet.has(books.languageKeys, node.start) &&
+      !HashSet.has(books.languageKeys, node.start) &&
+      !MutableHashSet.has(viteFormats, node.start) &&
       (node.type === syntaxNodeTypes.Literal || node.type === "TemplateElement") &&
       knownTag(literalText(node))
     )
@@ -341,7 +373,7 @@ export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read
       O.exists(child(node, "value"), (v) => /^es$/.test(textOf(v)))
     ) {
       const value = node["value"]
-      if (isNode(value)) MutableHashSet.add(books.languageKeys, value.start)
+      if (isNode(value)) MutableHashSet.add(viteFormats, value.start)
     }
     const binding = node.type === "VariableDeclarator" ? specifierName(child(node, "id")) : property(node)
     if (!/(?:locale|language|lang|languageTag)s?$|^tags?$/i.test(binding)) return []
@@ -484,16 +516,18 @@ export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _rea
  */
 export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
   if (!/message/.test(read.source)) return []
-  const schemas = MutableHashSet.empty<string>()
-  const identities = MutableHashSet.empty<string>()
-  for (const stmt of nodes(program["body"])) {
+  const imports = A.flatMap(nodes(program["body"]), (stmt) => {
     const path = O.match(child(stmt, "source"), { onNone: () => "", onSome: textOf })
-    for (const spec of nodes(stmt["specifiers"])) {
-      const name = specifierName(child(spec, "local"))
-      if (path === "effect/Schema" || /\.(?:value|schema)(?:\.ts)?$/.test(path)) MutableHashSet.add(schemas, name)
-      if (/\/identity(?:\.ts)?$/.test(path)) MutableHashSet.add(identities, name)
-    }
-  }
+    return A.map(nodes(stmt["specifiers"]), (spec) => ({ path, name: specifierName(child(spec, "local")) }))
+  })
+  const schemas = HashSet.fromIterable(
+    A.flatMap(imports, ({ path, name }) =>
+      path === "effect/Schema" || /\.(?:value|schema)(?:\.ts)?$/.test(path) ? [name] : []
+    )
+  )
+  const identities = HashSet.fromIterable(
+    A.flatMap(imports, ({ path, name }) => (/\/identity(?:\.ts)?$/.test(path) ? [name] : []))
+  )
   const resolve = localValues(constants(program))
   const rootOf = (expr: Node): string => {
     let owner = unwrapped(expr)
@@ -517,22 +551,24 @@ export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, rea
         )
       )
         return []
-      const rootedIn = (names: MutableHashSet.MutableHashSet<string>): boolean =>
-        MutableHashSet.has(names, rootOf(owner)) || MutableHashSet.has(names, rootOf(resolve(owner)))
+      const rootedIn = (names: HashSet.HashSet<string>): boolean =>
+        HashSet.has(names, rootOf(owner)) || HashSet.has(names, rootOf(resolve(owner)))
       if (!rootedIn(schemas) && !(method === "annotate" && rootedIn(identities))) return []
-      const pending = [...nodes(node["arguments"])]
-      const seen = MutableHashSet.empty<number>()
-      const places: Array<number> = []
-      for (let arg = pending.pop(); arg !== undefined; arg = pending.pop()) {
-        const obj = unwrapped(resolve(unwrapped(arg)))
-        if (MutableHashSet.has(seen, obj.start)) continue
-        MutableHashSet.add(seen, obj.start)
-        for (const field of nodes(obj["properties"])) {
-          if (property(field) === "message") places.push(field.start)
-          if (field.type === "SpreadElement" && isNode(field["argument"])) pending.push(field["argument"])
-        }
-      }
-      return places
+      return A.fromIterable(
+        (function* () {
+          const pending = [...nodes(node["arguments"])]
+          const seen = MutableHashSet.empty<number>()
+          for (let arg = pending.pop(); arg !== undefined; arg = pending.pop()) {
+            const obj = unwrapped(resolve(unwrapped(arg)))
+            if (MutableHashSet.has(seen, obj.start)) continue
+            MutableHashSet.add(seen, obj.start)
+            for (const field of nodes(obj["properties"])) {
+              if (property(field) === "message") yield field.start
+              if (field.type === "SpreadElement" && isNode(field["argument"])) pending.push(field["argument"])
+            }
+          }
+        })()
+      )
     })
   )
 })

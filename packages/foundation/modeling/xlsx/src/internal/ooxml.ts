@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -136,13 +137,12 @@ const resolve: {
   (target: string, from: string): string
 } = dual(2, (target: string, from: string): string => {
   if (Str.startsWith("/")(target)) return Str.slice(1)(target)
-  const parts: Array<string> = []
-  for (const piece of Str.split("/")(`${folderOf(from)}${target}`)) {
-    if (Str.isEmpty(piece) || piece === ".") continue
-    if (piece === "..") parts.pop()
-    else parts.push(piece)
-  }
-  return A.join(parts, "/")
+  const [, parts] = A.mapAccum(A.reverse(Str.split("/")(`${folderOf(from)}${target}`)), 0, (parents, piece) => {
+    if (piece === "..") return [parents + 1, O.none<string>()]
+    if (Str.isEmpty(piece) || piece === ".") return [parents, O.none<string>()]
+    return parents > 0 ? [parents - 1, O.none<string>()] : [parents, O.some(piece)]
+  })
+  return A.join(A.reverse(A.getSomes(parts)), "/")
 })
 
 /** Where a part keeps its relationships: `xl/workbook.xml` keeps them in `xl/_rels/workbook.xml.rels`. */
@@ -174,12 +174,12 @@ export const writtenCellChars = (maxCellChars: number): number => maxCellChars *
 /** Cell text as it is meant: Excel writes a character XML cannot hold as `_xHHHH_`. */
 export const unescaped = (text: string): string => {
   if (!Str.includes("_x")(text)) return text
-  let out = ""
-  let at = 0
-  for (const found of Str.matchAll(escape)(text)) {
+  const { out, at } = Iterable.reduce(Str.matchAll(escape)(text), { out: "", at: 0 }, ({ out, at }, found) => {
     const index = found.index ?? 0
-    out += Str.slice(at, index)(text) + String.fromCharCode(Number.parseInt(found[1] ?? "0", 16))
-    at = index + found[0].length
-  }
+    return {
+      out: out + Str.slice(at, index)(text) + String.fromCharCode(Number.parseInt(found[1] ?? "0", 16)),
+      at: index + found[0].length
+    }
+  })
   return out + Str.slice(at)(text)
 }

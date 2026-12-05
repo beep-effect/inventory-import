@@ -8,7 +8,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -48,24 +49,31 @@ export const toHeaderRows = (table: {
   O.match(A.head(table.records), {
     onNone: () => Result.succeed([]),
     onSome: (header) => {
-      const problems: Array<CsvFatal> = []
-      const headings: Array<string> = []
-      const firstFields = MutableHashMap.empty<string, number>()
-      A.forEach(header, (raw, field) => {
-        const heading = decodeHeading(raw)
-        if (O.isNone(heading)) {
-          problems.push(CsvFatal.make({ finding: EmptyHeader.make({ field }) }))
-          return
+      const fields = Iterable.filterMap(
+        A.map(header, (raw, field) => ({ raw, field })),
+        (entry) => Result.fromNullishOr(entry, () => undefined)
+      )
+      const [, validated] = A.mapAccum(
+        fields,
+        HashMap.empty<string, number>(),
+        (firstFields, { raw, field }): readonly [HashMap.HashMap<string, number>, Result.Result<string, CsvFatal>] => {
+          const heading = decodeHeading(raw)
+          if (O.isNone(heading))
+            return [firstFields, Result.fail(CsvFatal.make({ finding: EmptyHeader.make({ field }) }))]
+          const name = heading.value
+          const firstField = HashMap.get(firstFields, name)
+          if (O.isSome(firstField)) {
+            return [
+              firstFields,
+              Result.fail(
+                CsvFatal.make({ finding: DuplicateHeader.make({ field, firstField: firstField.value, name }) })
+              )
+            ]
+          }
+          return [HashMap.set(firstFields, name, field), Result.succeed(name)]
         }
-        const name = heading.value
-        headings.push(name)
-        const firstField = MutableHashMap.get(firstFields, name)
-        if (O.isSome(firstField)) {
-          problems.push(CsvFatal.make({ finding: DuplicateHeader.make({ field, firstField: firstField.value, name }) }))
-        } else {
-          MutableHashMap.set(firstFields, name, field)
-        }
-      })
+      )
+      const [headings, problems] = A.separate(validated)
       if (A.isReadonlyArrayNonEmpty(problems)) return Result.fail(problems)
       return Result.succeed(
         A.map(A.drop(table.records, 1), (record) =>

@@ -15,6 +15,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -51,23 +53,28 @@ const isMarkdown = (file: string): boolean => Str.endsWith(".md")(file) || Str.e
  * @example markdownMarkers(["# A", "=======", "```", "<<<<<<< ours", "```"]) // []
  */
 export const markdownMarkers = (lines: ReadonlyArray<string>): ReadonlyArray<number> => {
-  const found: Array<number> = []
-  let fenced = false
-  let open = false
-  A.forEach(lines, (line, at) => {
-    if (isFence(line)) {
-      fenced = !fenced
-      return
+  const steps = Iterable.scan(
+    lines.entries(),
+    { found: O.none<number>(), fenced: false, open: false },
+    (state, [at, line]) => {
+      const found = O.none<number>()
+      if (isFence(line)) return { ...state, found, fenced: !state.fenced }
+      if (state.fenced) return { ...state, found }
+      return O.match(markerOf(line), {
+        onNone: () => ({ ...state, found }),
+        onSome: (marker) =>
+          marker === "Between" && !state.open
+            ? { ...state, found }
+            : { ...state, found: O.some(at + 1), open: marker !== "Close" && (marker === "Open" || state.open) }
+      })
     }
-    if (fenced) return
-    O.map(markerOf(line), (marker) => {
-      if (marker === "Open") open = true
-      if (marker === "Between" && !open) return
-      found.push(at + 1)
-      if (marker === "Close") open = false
-    })
-  })
-  return found
+  )
+  return A.fromIterable(
+    Iterable.filterMap(
+      steps,
+      Filter.fromPredicateOption(({ found }) => found)
+    )
+  )
 }
 
 /**

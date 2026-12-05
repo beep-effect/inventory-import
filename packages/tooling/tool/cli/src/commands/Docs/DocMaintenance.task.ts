@@ -54,39 +54,52 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
   const repo = yield* Repo
   const extractor = yield* DocExtractor
   const { all, selected } = yield* packagesFor(asked)
-  const lines: Array<Line> = []
-  const edits: Array<{ readonly path: string; readonly source: string; readonly next: string }> = []
   const workspaceHash = yield* extractor.workspaceHash(all)
-  for (const pkg of selected) {
-    const packages = [pkg]
-    const inputHash = yield* extractor.inputHash({ packages, workspaceHash })
-    const model = yield* extractor.model({ packages, generatedAt: O.none(), inputHash })
-    const byFile = A.groupBy(model.apis, (api) => api.source.file)
-    let places = 0
-    let removed = 0
-    let left = 0
-    for (const module of model.modules) {
-      const records = byFile[module.file] ?? []
-      if (kind !== "tags" && A.isReadonlyArrayEmpty(records)) continue
-      const path = repo.join(repo.root, module.file)
-      const source = yield* repo.text(path)
-      const hash = yield* repo.sha256(new TextEncoder().encode(source))
-      if (hash !== module.hash)
-        return yield* RepoError.make({ path, root: repo.root, message: "Source changed since extraction" })
-      const edit = fixSource({ kind, file: module.file, source, records })
-      if (O.isSome(edit.problem)) return yield* RepoError.make({ path, root: repo.root, message: edit.problem.value })
-      if (write && source !== edit.text) edits.push({ path, source, next: edit.text })
-      places += edit.places
-      removed += edit.removedTwins
-      left += edit.leftTwins.length
-    }
-    lines.push(
-      out(
-        `${pkg.name}  ${places} places ${write ? "changed" : "would change"}${kind === "categories" ? `; ${removed} twin blocks removed; ${left} twin blocks left` : ""}`
+  const plans = yield* Effect.forEach(
+    selected,
+    Effect.fnUntraced(function* (pkg) {
+      const packages = [pkg]
+      const inputHash = yield* extractor.inputHash({ packages, workspaceHash })
+      const model = yield* extractor.model({ packages, generatedAt: O.none(), inputHash })
+      const byFile = A.groupBy(model.apis, (api) => api.source.file)
+      const modules = yield* Effect.forEach(
+        model.modules,
+        Effect.fnUntraced(function* (module) {
+          const records = byFile[module.file] ?? []
+          if (kind !== "tags" && A.isReadonlyArrayEmpty(records)) return O.none()
+          const path = repo.join(repo.root, module.file)
+          const source = yield* repo.text(path)
+          const hash = yield* repo.sha256(new TextEncoder().encode(source))
+          if (hash !== module.hash)
+            return yield* RepoError.make({ path, root: repo.root, message: "Source changed since extraction" })
+          const edit = fixSource({ kind, file: module.file, source, records })
+          if (O.isSome(edit.problem))
+            return yield* RepoError.make({ path, root: repo.root, message: edit.problem.value })
+          return O.some({
+            places: edit.places,
+            removed: edit.removedTwins,
+            left: edit.leftTwins.length,
+            change: write && source !== edit.text ? O.some({ path, source, next: edit.text }) : O.none()
+          })
+        }),
+        { concurrency: 1 }
       )
-    )
-  }
-  for (const { path, source, next } of edits) {
+      const planned = A.getSomes(modules)
+      const { places, removed, left } = A.reduce(planned, { places: 0, removed: 0, left: 0 }, (sum, edit) => ({
+        places: sum.places + edit.places,
+        removed: sum.removed + edit.removed,
+        left: sum.left + edit.left
+      }))
+      return {
+        line: out(
+          `${pkg.name}  ${places} places ${write ? "changed" : "would change"}${kind === "categories" ? `; ${removed} twin blocks removed; ${left} twin blocks left` : ""}`
+        ),
+        edits: A.getSomes(A.map(planned, (plan) => plan.change))
+      }
+    }),
+    { concurrency: 1 }
+  )
+  for (const { path, source, next } of A.flatMap(plans, (plan) => plan.edits)) {
     if ((yield* repo.text(path)) !== source)
       return yield* RepoError.make({
         path,
@@ -95,5 +108,5 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
       })
     yield* repo.write(path, next)
   }
-  return lines
+  return A.map(plans, (plan) => plan.line)
 })

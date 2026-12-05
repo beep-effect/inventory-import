@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 /** The most bytes of UTF-8 D1 holds in one value (its limit on a string), as `utf8Bytes` counts them. */
@@ -67,21 +68,27 @@ export const jsonPieces: {
     cut: PieceCut<Value, Wire>
   ): Effect.Effect<Pieces<Value>, S.SchemaError> =>
     Effect.map(S.encodeEffect(cut.of.pipe(S.fromJsonString, S.Array))(values), (texts) => {
-      // Built in place, value by value: a list of 50,000 is cut in one pass, never copied.
-      const pieces: Array<A.NonEmptyArray<Value>> = []
-      let current: Array<Value> = []
-      let weight = emptyWeight
-      A.forEach(A.zip(values, texts), ([value, text]) => {
-        const bytes = utf8Bytes(text)
-        if (A.isArrayNonEmpty(current) && (current.length >= cut.most || weight + 1 + bytes > pieceBytes)) {
-          pieces.push(current)
-          current = []
-          weight = emptyWeight
+      const length = Math.min(values.length, texts.length)
+      // Carry the first value of the next piece so its encoded bytes are measured only once.
+      return A.unfold({ start: 0, firstBytes: O.none<number>() }, ({ start, firstBytes }) => {
+        if (start >= length) return O.none()
+        let weight = emptyWeight + O.getOrElse(firstBytes, () => utf8Bytes(A.getUnsafe(texts, start)))
+        let end = start + 1
+        for (; end < length; end += 1) {
+          if (end - start >= cut.most) break
+          const bytes = utf8Bytes(A.getUnsafe(texts, end))
+          if (weight + 1 + bytes > pieceBytes) {
+            return O.some([
+              A.makeBy(end - start, (index) => A.getUnsafe(values, start + index)),
+              { start: end, firstBytes: O.some(bytes) }
+            ])
+          }
+          weight += 1 + bytes
         }
-        weight += A.isArrayNonEmpty(current) ? 1 + bytes : bytes
-        current.push(value)
+        return O.some([
+          A.makeBy(end - start, (index) => A.getUnsafe(values, start + index)),
+          { start: end, firstBytes: O.none() }
+        ])
       })
-      if (A.isArrayNonEmpty(current)) pieces.push(current)
-      return pieces
     })
 )

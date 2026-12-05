@@ -56,12 +56,11 @@ interface Marked {
 
 /** The lines of a text, numbered from 1, each marked in or out of a code block. */
 const markedLines = (text: string): ReadonlyArray<Marked> =>
-  A.reduce(Str.split("\n")(text), { lines: A.empty<Marked>(), open: false }, ({ lines, open }, text, index) => {
+  A.mapAccum(Str.split("\n")(text), false, (open, text, index): readonly [boolean, Marked] => {
     const at = StandardLine.make({ line: index + 1, text })
-    return fence.test(text)
-      ? { lines: A.append(lines, { at, code: true }), open: !open }
-      : { lines: A.append(lines, { at, code: open }), open }
-  }).lines
+    const toggles = fence.test(text)
+    return [toggles ? !open : open, { at, code: toggles || open }]
+  })[1]
 
 /** The level of a heading outside a code block: its number of hashes; none for any other line. */
 const levelOf = (marked: Marked): O.Option<number> =>

@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -68,24 +69,24 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   const encoding =
     read.source.input === "Bytes" && read.source.encoding.encoding === "windows-1252" ? "windows-1252" : "utf-8"
 
-  const notes: Array<Note> = [...input.notes]
-  if (delimiter !== ",") {
-    notes.push(
+  const delimiterNote = O.map(
+    O.liftPredicate(delimiter, (delimiter) => delimiter !== ","),
+    (delimiter) =>
       Note.make({
         kind: "Delimiter",
         level: "Info",
         message: `Columns are separated by ${delimiterName(delimiter)}.`,
         rows: []
       })
-    )
-  }
-  if (encoding === "windows-1252") {
-    const rows = A.map(
-      A.filter(grid, (row) => A.some(row.cells, (cell) => /[^\x00-\x7f]/.test(cell.text))),
-      (row) => row.rowNumber
-    )
-    notes.push(
-      Note.make({
+  )
+  const encodingNote = O.map(
+    O.liftPredicate(encoding, (encoding) => encoding === "windows-1252"),
+    () => {
+      const rows = A.map(
+        A.filter(grid, (row) => A.some(row.cells, (cell) => /[^\x00-\x7f]/.test(cell.text))),
+        (row) => row.rowNumber
+      )
+      return Note.make({
         kind: "NotUtf8",
         level: "Warning",
         message:
@@ -95,8 +96,8 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
             : `Check accented letters and symbols in ${describeRows(rows)}. Saving as "CSV UTF-8" avoids this.`),
         rows
       })
-    )
-  }
+    }
+  )
   // papaparse reported a closing quote followed by text ("InvalidQuotes"); a quote inside an unquoted field it never
   // reported, so that finding gets no Note yet.
   const stray = A.filterMap(CsvRead.warnings(read), (warning) =>
@@ -104,21 +105,19 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
       ? Result.succeed(warning.finding.record + 1)
       : Result.failVoid
   )
-  if (A.isReadonlyArrayNonEmpty(stray)) {
-    notes.push(
-      Note.make({
-        kind: "StrayQuote",
-        level: "Warning",
-        message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
-        rows: stray
-      })
-    )
-  }
+  const strayNote = O.map(O.liftPredicate(stray, A.isReadonlyArrayNonEmpty), (stray) =>
+    Note.make({
+      kind: "StrayQuote",
+      level: "Warning",
+      message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
+      rows: stray
+    })
+  )
   return yield* describeCsv({
     fileName: input.fileName,
     delimiter,
     encoding,
     grid: { rows: grid, merges: [], hiddenColumns: [] },
-    notes
+    notes: A.appendAll(input.notes, A.getSomes([delimiterNote, encodingNote, strayNote]))
   })
 })

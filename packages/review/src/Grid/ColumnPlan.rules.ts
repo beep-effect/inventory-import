@@ -10,7 +10,8 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as Ordering from "effect/Ordering"
@@ -73,9 +74,8 @@ export function planColumns(input: {
 }): ColumnPlan {
   const { fixed, room } = input
   const columns = A.map(input.columns, (column) => SizedColumn.make(column))
-  const folded = MutableHashSet.empty<string>()
-  const isShown = (column: SizedColumn): boolean => !MutableHashSet.has(folded, column.id)
-  const total = (): number => A.reduce(columns, fixed, (sum, column) => (isShown(column) ? sum + column.need : sum))
+  const total = (folded: HashSet.HashSet<string>): number =>
+    A.reduce(columns, fixed, (sum, column) => (HashSet.has(folded, column.id) ? sum : sum + column.need))
 
   // The lowest priority first; between equals, the one furthest right. `Fit` columns go before any `Fill` one.
   const candidates = A.sort(
@@ -91,13 +91,16 @@ export function planColumns(input: {
         ? ColumnSize.match(a.column.size, { Fit: (): Ordering.Ordering => -1, Fill: (): Ordering.Ordering => 1 })
         : Num.sign(a.column.priority - b.column.priority || b.index - a.index)
   )
-  for (const { column } of candidates) {
-    if (total() <= room) break
-    MutableHashSet.add(folded, column.id)
-  }
-
-  const shown = A.filter(columns, isShown)
-  const used = total()
+  const empty = HashSet.empty<string>()
+  const folds = Iterable.unfold({ index: 0, folded: empty }, ({ index, folded }) => {
+    const candidate = candidates[index]
+    if (candidate === undefined || total(folded) <= room) return O.none()
+    const next = HashSet.add(folded, candidate.column.id)
+    return O.some([next, { index: index + 1, folded: next }])
+  })
+  const folded = Iterable.reduce(folds, empty, (_, next) => next)
+  const shown = A.filter(columns, (column) => !HashSet.has(folded, column.id))
+  const used = total(folded)
   const scrolls = used > room
   const fills = A.filter(shown, (column) => ColumnSize.is.Fill(column.size))
   // What is left over goes to the `Fill` columns in equal parts; with none, the first column takes it.
@@ -117,7 +120,7 @@ export function planColumns(input: {
     })),
     flex,
     folded: A.map(
-      A.filter(columns, (column) => MutableHashSet.has(folded, column.id)),
+      A.filter(columns, (column) => HashSet.has(folded, column.id)),
       (column) => column.id
     ),
     minWidth: used,

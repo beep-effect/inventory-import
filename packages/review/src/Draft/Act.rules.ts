@@ -12,11 +12,14 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import * as English from "@beep/locale/English"
@@ -212,15 +215,8 @@ interface Deciding {
   readonly views: ReadonlyArray<RowView>
   readonly viewOf: (rowId: string) => O.Option<RowView>
   readonly decisionOf: (rowId: string) => O.Option<ReviewDecision>
-  readonly has: (rowId: string) => boolean
-  /** Writes one row: its decision after the press, and what the press did to it. */
-  readonly set: {
-    (decision: ReviewDecision, patch: Patch): (rowId: string) => void
-    (rowId: string, decision: ReviewDecision, patch: Patch): void
-  }
-  readonly written: () => number
   /** Accepting a fix: an undone rule fix goes back into force, a proposal is marked accepted. */
-  readonly accept: (view: RowView) => void
+  readonly accept: (view: RowView) => O.Option<Written>
 }
 
 type ActInput = {
@@ -233,16 +229,21 @@ type ActInput = {
   readonly rejects: boolean
 }
 
+/** The candidate writes and the notice for the number of distinct rows they change. */
+interface DecisionWrites {
+  readonly writes: Iterable<Written>
+  readonly notice: (count: number) => ReviewActionNotice
+}
+
 /**
- * One decision taken: `write` sets the rows it changes and returns the notice; the rows' old decisions become the undo
- * step, focused on `focus` or else the first row changed.
+ * One decision taken: the rows' old decisions become the undo step, focused on `focus` or the first row changed.
  */
 const decide: {
-  (focus: O.Option<string>, write: (deciding: Deciding) => O.Option<ReviewActionNotice>): (input: ActInput) => Outcome
-  (input: ActInput, focus: O.Option<string>, write: (deciding: Deciding) => O.Option<ReviewActionNotice>): Outcome
+  (focus: O.Option<string>, write: (deciding: Deciding) => O.Option<DecisionWrites>): (input: ActInput) => Outcome
+  (input: ActInput, focus: O.Option<string>, write: (deciding: Deciding) => O.Option<DecisionWrites>): Outcome
 } = dual(
   3,
-  (input: ActInput, focus: O.Option<string>, write: (deciding: Deciding) => O.Option<ReviewActionNotice>): Outcome => {
+  (input: ActInput, focus: O.Option<string>, write: (deciding: Deciding) => O.Option<DecisionWrites>): Outcome => {
     const { state } = input
     const views = viewRows({
       columns: input.columns,
@@ -254,46 +255,40 @@ const decide: {
     })
     const byId = MutableHashMap.fromIterable(A.map(views, (view) => [view.row.id, view] as const))
     const decisionOf = (rowId: string): O.Option<ReviewDecision> => HashMap.get(state.decisions, rowId)
-    // What the press did to each row it wrote, and the rows in the order it first wrote them.
-    const next = MutableHashMap.empty<string, Written>()
-    const set: Deciding["set"] = dual(3, (rowId: string, decision: ReviewDecision, patch: Patch): void => {
-      MutableHashMap.set(next, rowId, { row: rowId, decision, patch })
-    })
-    const accept = (view: RowView): void => {
-      if (!RowView.guards.Needs(view)) return
-      const proposed = Problem.fixOf(view.problem)
-      if (O.isNone(proposed)) return
-      const fix = proposed.value
-      const decision = decisionOf(view.row.id)
-      const wasApplied = A.some(view.row.applied, (applied) => applied.column === fix.column)
-      set(
-        view.row.id,
-        O.match(decision, {
-          onNone: () => ReviewDecision.make({ accepted: [fix.column] }),
-          onSome: (decision) =>
-            wasApplied
-              ? ReviewDecision.make({
-                  ...decision,
-                  reverted: without(decision.reverted, fix.column),
-                  accepted: [...without(decision.accepted, fix.column), fix.column]
-                })
-              : ReviewDecision.make({ ...decision, accepted: [...without(decision.accepted, fix.column), fix.column] })
-        }),
-        Patch.cases.Accept.make({ kind: "Accept", column: fix.column, lift: wasApplied })
-      )
+    const accept = (view: RowView): O.Option<Written> => {
+      if (!RowView.guards.Needs(view)) return O.none()
+      return O.map(Problem.fixOf(view.problem), (fix) => {
+        const decision = decisionOf(view.row.id)
+        const wasApplied = A.some(view.row.applied, (applied) => applied.column === fix.column)
+        return {
+          row: view.row.id,
+          decision: O.match(decision, {
+            onNone: () => ReviewDecision.make({ accepted: [fix.column] }),
+            onSome: (decision) =>
+              wasApplied
+                ? ReviewDecision.make({
+                    ...decision,
+                    reverted: without(decision.reverted, fix.column),
+                    accepted: [...without(decision.accepted, fix.column), fix.column]
+                  })
+                : ReviewDecision.make({
+                    ...decision,
+                    accepted: [...without(decision.accepted, fix.column), fix.column]
+                  })
+          }),
+          patch: Patch.cases.Accept.make({ kind: "Accept", column: fix.column, lift: wasApplied })
+        }
+      })
     }
-    const notice = write({
-      views,
-      viewOf: (rowId) => MutableHashMap.get(byId, rowId),
-      decisionOf,
-      has: (rowId) => MutableHashMap.has(byId, rowId),
-      set,
-      written: () => MutableHashMap.size(next),
-      accept
-    })
-    if (MutableHashMap.isEmpty(next) || O.isNone(notice)) return unchanged(state)
-    const label = english(notice.value)
-    const changes = next.pipe(MutableHashMap.values, A.fromIterable)
+    const result = write({ views, viewOf: (rowId) => MutableHashMap.get(byId, rowId), decisionOf, accept })
+    if (O.isNone(result)) return unchanged(state)
+    // Repeated writes keep the last value at the row's first position.
+    const changes = A.fromIterable(
+      new Map(Iterable.map(result.value.writes, (change) => [change.row, change] as const)).values()
+    )
+    if (A.isReadonlyArrayEmpty(changes)) return unchanged(state)
+    const notice = result.value.notice(changes.length)
+    const label = english(notice)
     const decisions = HashMap.setMany(
       state.decisions,
       A.map(changes, (change) => [change.row, change.decision] as const)
@@ -301,7 +296,7 @@ const decide: {
     const before = HashMap.fromIterable(A.map(changes, ({ row }) => [row, decisionOf(row)] as const))
     const step: UndoStep = {
       label,
-      notice,
+      notice: O.some(notice),
       before,
       focus: O.orElse(focus, () => O.map(A.head(changes), (change) => change.row))
     }
@@ -309,7 +304,7 @@ const decide: {
     // steps, as saved progress does, so saving never stops (Benjamin, 2026-12-01).
     return Outcome.Acted({
       state: { decisions, undo: A.takeRight([...state.undo, step], undoStepsKept), redo: [] },
-      notice: notice.value,
+      notice,
       label,
       changed: A.map(changes, (change) => change.row),
       written: changes
@@ -345,22 +340,27 @@ export function act(input: ActInput): Outcome {
     Undo: () => travel(state, TravelWay.Enum.Undo),
     Redo: () => travel(state, TravelWay.Enum.Redo),
     Accept: ({ rowIds }) =>
-      decide(input, O.none(), (d) => {
-        for (const rowId of rowIds) {
-          O.map(d.viewOf(rowId), d.accept)
-        }
-        return O.some(c.ActionAccepted.make({ count: d.written() }))
-      }),
+      decide(input, O.none(), (d) =>
+        O.some({
+          writes: Iterable.filterMap(
+            rowIds,
+            Filter.fromPredicateOption((rowId) => O.flatMap(d.viewOf(rowId), d.accept))
+          ),
+          notice: (count) => c.ActionAccepted.make({ count })
+        })
+      ),
     AcceptGroup: ({ groupId, except }) =>
-      decide(input, O.none(), (d) => {
-        const group = groupById(groupId)(waitingGroups({ kind: O.none(), views: d.views }))
-        if (O.isNone(group)) return O.none()
-        for (const rowId of group.value.rowIds) {
-          if (A.contains(except, rowId)) continue
-          O.map(d.viewOf(rowId), d.accept)
-        }
-        return O.some(c.ActionAccepted.make({ count: d.written() }))
-      }),
+      decide(input, O.none(), (d) =>
+        O.map(groupById(groupId)(waitingGroups({ kind: O.none(), views: d.views })), (group) => ({
+          writes: Iterable.filterMap(
+            group.rowIds,
+            Filter.fromPredicateOption((rowId) =>
+              A.contains(except, rowId) ? O.none() : O.flatMap(d.viewOf(rowId), d.accept)
+            )
+          ),
+          notice: (count) => c.ActionAccepted.make({ count })
+        }))
+      ),
     Keep: ({ rowId }) =>
       decide(input, O.some(rowId), (d) => {
         const foundView = O.filter(d.viewOf(rowId), RowView.guards.Needs)
@@ -368,85 +368,94 @@ export function act(input: ActInput): Outcome {
         const view = foundView.value
         const rivals = view.problem.rivals
         if (O.isNone(rivals)) return O.none()
-        d.set(
-          rowId,
-          O.match(d.decisionOf(rowId), {
-            onNone: () => ReviewDecision.make({ place: kept }),
-            onSome: (decision) => ReviewDecision.make({ ...decision, place: kept })
-          }),
-          keeping()
-        )
-        // Nothing is written on a rival: the rule leaves out each one nobody decided, and the count says how many.
-        const left = rivalsLeftOut(rivals.value, d)
-        return O.some(c.ActionKept.make({ count: left }))
+        return O.some({
+          writes: [
+            {
+              row: rowId,
+              decision: O.match(d.decisionOf(rowId), {
+                onNone: () => ReviewDecision.make({ place: kept }),
+                onSome: (decision) => ReviewDecision.make({ ...decision, place: kept })
+              }),
+              patch: keeping()
+            }
+          ],
+          // The rule leaves out each rival nobody decided. Only the kept row is written.
+          notice: () => c.ActionKept.make({ count: rivalsLeftOut(rivals.value, d) })
+        })
       }),
     ChooseGroup: ({ groupId, value, except }) =>
-      decide(input, O.none(), (d) => {
-        const foundGroup = groupById(groupId)(waitingGroups({ kind: O.none(), views: d.views }))
-        if (O.isNone(foundGroup)) return O.none()
-        const group = foundGroup.value
-        for (const rowId of group.rowIds) {
-          if (A.contains(except, rowId)) continue
-          const foundView = d.viewOf(rowId)
-          if (O.isNone(foundView)) continue
-          const view = foundView.value
-          // Each row's own proposal: under a `label` the rows of one group end in different values.
-          const proposed = O.flatMap(openProblem(view), Problem.fixOf)
-          if (O.exists(proposed, (fix) => value === fix.to)) d.accept(view)
-          else {
-            const decision = d.decisionOf(rowId)
-            const column = O.match(proposed, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-            d.set(
-              rowId,
-              O.match(decision, {
-                onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
-                onSome: (decision) =>
-                  ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
-              }),
-              Patch.cases.Edit.make({ kind: "Edit", column, value })
-            )
-          }
-        }
-        return O.some(c.ActionSet.make({ count: d.written(), value: labelValue(value) }))
-      }),
+      decide(input, O.none(), (d) =>
+        O.map(groupById(groupId)(waitingGroups({ kind: O.none(), views: d.views })), (group) => ({
+          writes: Iterable.filterMap(
+            group.rowIds,
+            Filter.fromPredicateOption((rowId) => {
+              if (A.contains(except, rowId)) return O.none()
+              return O.flatMap(d.viewOf(rowId), (view) => {
+                // Each row's own proposal: under a label the rows of one group can end in different values.
+                const proposed = O.flatMap(openProblem(view), Problem.fixOf)
+                if (O.exists(proposed, (fix) => value === fix.to)) return d.accept(view)
+                const column = O.match(proposed, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
+                return O.some({
+                  row: rowId,
+                  decision: O.match(d.decisionOf(rowId), {
+                    onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
+                    onSome: (decision) =>
+                      ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
+                  }),
+                  patch: Patch.cases.Edit.make({ kind: "Edit", column, value })
+                })
+              })
+            })
+          ),
+          notice: (count) => c.ActionSet.make({ count, value: labelValue(value) })
+        }))
+      ),
     LeaveOut: ({ rowIds }) =>
-      decide(input, O.none(), (d) => {
-        for (const rowId of rowIds) {
-          const foundView = d.viewOf(rowId)
-          if (O.isNone(foundView)) continue
-          const view = foundView.value
-          // A row already in the system, or one nothing here can fix, is not imported whatever the person does:
-          // there is nothing to leave out.
-          if (RowView.isAnyOf(["Out", "Stored", "Cannot"])(view)) continue
-          d.set(rowId, leaveOut(d.decisionOf(rowId)), leaving())
-        }
-        return O.some(c.ActionLeftOut.make({ count: d.written() }))
-      }),
+      decide(input, O.none(), (d) =>
+        O.some({
+          writes: Iterable.filterMap(rowIds, (rowId) => {
+            const view = d.viewOf(rowId)
+            // Already stored rows and rows with no way to import them cannot be left out.
+            return O.isNone(view) || RowView.isAnyOf(["Out", "Stored", "Cannot"])(view.value)
+              ? Result.failVoid
+              : Result.succeed({ row: rowId, decision: leaveOut(d.decisionOf(rowId)), patch: leaving() })
+          }),
+          notice: (count) => c.ActionLeftOut.make({ count })
+        })
+      ),
     PutBack: ({ rowId }) =>
       decide(input, O.some(rowId), (d) => {
         const decision = d.decisionOf(rowId)
         if (O.isNone(decision) || !isLeftOut(decision.value.place)) return O.none()
-        d.set(
-          rowId,
-          ReviewDecision.make({ ...decision.value, place: putBack(decision.value.place) }),
-          Patch.cases.PutBack.make({ kind: "PutBack" })
-        )
-        return O.some(c.ActionPutBack.make({}))
+        return O.some({
+          writes: [
+            {
+              row: rowId,
+              decision: ReviewDecision.make({ ...decision.value, place: putBack(decision.value.place) }),
+              patch: Patch.cases.PutBack.make({ kind: "PutBack" })
+            }
+          ],
+          notice: () => c.ActionPutBack.make({})
+        })
       }),
     Edit: ({ rowId, column, value }) =>
       decide(input, O.some(rowId), (d) => {
         const foundView = d.viewOf(rowId)
         if (O.isNone(foundView) || RowView.isAnyOf(["Stored", "Cannot"])(foundView.value)) return O.none()
-        const decision = d.decisionOf(rowId)
-        d.set(
-          rowId,
-          O.match(decision, {
-            onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
-            onSome: (decision) => ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
-          }),
-          Patch.cases.Edit.make({ kind: "Edit", column, value })
-        )
-        return O.some(c.ActionChanged.make({}))
+        return O.some({
+          writes: [
+            {
+              row: rowId,
+              decision: O.match(d.decisionOf(rowId), {
+                onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
+                onSome: (decision) =>
+                  ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
+              }),
+              patch: Patch.cases.Edit.make({ kind: "Edit", column, value })
+            }
+          ],
+          notice: () => c.ActionChanged.make({})
+        })
       }),
     Revert: ({ rowId, column, how }) =>
       decide(input, O.some(rowId), (d) => {
@@ -455,28 +464,32 @@ export function act(input: ActInput): Outcome {
         // Only a fix that is in force or waiting, and not a value the person typed themselves.
         if (O.isNone(view) || O.isNone(mark) || isTypedMark(mark.value) || RowView.guards.Stored(view.value))
           return O.none()
-        d.set(rowId, reverting(d.decisionOf(rowId), column), Patch.cases.Revert.make({ kind: "Revert", column }))
-        return O.some(
-          RevertHow.match(how, {
-            Undo: () => c.ActionFixUndone.make({}),
-            Reject: () => c.ActionProposalRejected.make({})
-          })
-        )
+        return O.some({
+          writes: [
+            {
+              row: rowId,
+              decision: reverting(d.decisionOf(rowId), column),
+              patch: Patch.cases.Revert.make({ kind: "Revert", column })
+            }
+          ],
+          notice: () =>
+            RevertHow.match(how, {
+              Undo: () => c.ActionFixUndone.make({}),
+              Reject: () => c.ActionProposalRejected.make({})
+            })
+        })
       }),
     RevertGroup: ({ groupId }) =>
-      decide(input, O.none(), (d) => {
-        const foundGroup = groupById(groupId)(appliedGroups(d.views))
-        if (O.isNone(foundGroup)) return O.none()
-        const group = foundGroup.value
-        for (const rowId of group.rowIds) {
-          d.set(
-            rowId,
-            reverting(d.decisionOf(rowId), group.column),
-            Patch.cases.Revert.make({ kind: "Revert", column: group.column })
-          )
-        }
-        return O.some(c.ActionFixesUndone.make({ count: d.written() }))
-      })
+      decide(input, O.none(), (d) =>
+        O.map(groupById(groupId)(appliedGroups(d.views)), (group) => ({
+          writes: Iterable.map(group.rowIds, (rowId) => ({
+            row: rowId,
+            decision: reverting(d.decisionOf(rowId), group.column),
+            patch: Patch.cases.Revert.make({ kind: "Revert", column: group.column })
+          })),
+          notice: (count) => c.ActionFixesUndone.make({ count })
+        }))
+      )
   })
 }
 

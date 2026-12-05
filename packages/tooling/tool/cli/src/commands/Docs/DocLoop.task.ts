@@ -8,11 +8,13 @@ import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Filter from "effect/Filter"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -86,38 +88,40 @@ const proseTargets = Effect.fn("Docs.loopProseTargets")(function* (
 ): Effect.fn.Return<ReadonlyArray<DocReviewTarget>, never, Repo> {
   const repo = yield* Repo
   const { file, comments } = module
-  const occurrences = MutableHashMap.empty<string, number>()
   const prose = A.filter(comments, (comment) => comment.kind === "ProseComment")
-  return yield* Effect.forEach(
-    prose,
-    Effect.fnUntraced(function* (comment): Effect.fn.Return<DocReviewTarget> {
+  return yield* Stream.fromIterable(prose).pipe(
+    Stream.mapAccumEffect(HashMap.empty<string, number>, (occurrences, comment) => {
       const key = `${comment.text}\u0000${comment.fingerprint}`
-      const ordinal = O.getOrElse(MutableHashMap.get(occurrences, key), () => 0)
-      MutableHashMap.set(occurrences, key, ordinal + 1)
-      const id = yield* repo.sha256(encoder.encode(`${file}\u0000${key}\u0000${ordinal}`))
-      return { id, file, kind: comment.kind, text: comment.text, line: comment.line, code: comment.code }
+      const ordinal = O.getOrElse(HashMap.get(occurrences, key), () => 0)
+      return Effect.map(
+        repo.sha256(encoder.encode(`${file}\u0000${key}\u0000${ordinal}`)),
+        (id) =>
+          [
+            HashMap.set(occurrences, key, ordinal + 1),
+            [{ id, file, kind: comment.kind, text: comment.text, line: comment.line, code: "" }]
+          ] as const
+      )
     }),
-    { concurrency: 1 }
+    Stream.runCollect
   )
 })
 
-const reviewBatches = (targets: ReadonlyArray<DocReviewTarget>): ReadonlyArray<ReadonlyArray<DocReviewTarget>> => {
-  const batches: Array<Array<DocReviewTarget>> = []
-  let batch: Array<DocReviewTarget> = []
-  let characters = 0
-  for (const target of targets) {
-    const size = target.code.length + target.text.length
-    if (A.isArrayNonEmpty(batch) && (batch.length >= batchSize || characters + size > batchCharacters)) {
-      batches.push(batch)
-      batch = []
-      characters = 0
+const reviewBatches = (targets: ReadonlyArray<DocReviewTarget>): ReadonlyArray<ReadonlyArray<DocReviewTarget>> =>
+  A.unfold(0, (start) => {
+    const first = A.get(targets, start)
+    if (O.isNone(first)) return O.none()
+    let end = start + 1
+    let characters = first.value.code.length + first.value.text.length
+    while (end - start < batchSize) {
+      const next = A.get(targets, end)
+      if (O.isNone(next)) break
+      const size = next.value.code.length + next.value.text.length
+      if (characters + size > batchCharacters) break
+      characters += size
+      end += 1
     }
-    batch.push(target)
-    characters += size
-  }
-  if (A.isArrayNonEmpty(batch)) batches.push(batch)
-  return batches
-}
+    return O.some([targets.slice(start, end), end] as const)
+  })
 
 const verdictsFor = Effect.fn("Docs.loopVerdictsFor")(function* (
   targets: ReadonlyArray<DocReviewTarget>
@@ -273,50 +277,62 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
   const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
   const prose = A.flatten(proseByFile)
-  const docsById = MutableHashMap.empty<string, DocReviewTarget>()
-  const chunksById = MutableHashMap.empty<string, ReadonlyArray<string>>()
-  const reviewed: Array<string> = []
-  for (const candidate of stale.candidates) {
-    const module = R.get(sources, candidate.file)
-    if (O.isNone(module) || O.isNone(candidate.block))
-      return yield* refused({ path: candidate.file, message: "The stale export has no reviewable source block" })
-    const [start, end] = candidate.block.value.range
-    const comment = A.findFirst(
-      module.value.comments,
-      (comment) => comment.kind === "DocBlock" && comment.start === start && comment.end === end
-    )
-    if (O.isNone(comment))
-      return yield* refused({ path: candidate.file, message: "The stale export's doc block changed before review" })
-    const id = `${candidate.file}:${comment.value.start}`
-    if (!MutableHashMap.has(docsById, id))
-      MutableHashMap.set(docsById, id, {
-        id,
-        file: candidate.file,
-        line: comment.value.line,
-        kind: comment.value.kind,
-        text: comment.value.text,
-        code: ""
-      })
-    reviewed.push(candidate.id)
-  }
-  if (A.isReadonlyArrayNonEmpty(reviewed)) {
-    const fingerprints = yield* extractor.fingerprintSources(pkg)
-    for (const record of fingerprints) {
-      if (O.isNone(record.block)) continue
+  const staleTargets = yield* Effect.forEach(
+    stale.candidates,
+    Effect.fnUntraced(function* (candidate): Effect.fn.Return<
+      { readonly reviewed: string; readonly target: DocReviewTarget },
+      RepoError
+    > {
+      const module = R.get(sources, candidate.file)
+      if (O.isNone(module) || O.isNone(candidate.block))
+        return yield* refused({ path: candidate.file, message: "The stale export has no reviewable source block" })
+      const [start, end] = candidate.block.value.range
+      const comment = A.findFirst(
+        module.value.comments,
+        (comment) => comment.kind === "DocBlock" && comment.start === start && comment.end === end
+      )
+      if (O.isNone(comment))
+        return yield* refused({ path: candidate.file, message: "The stale export's doc block changed before review" })
+      return {
+        reviewed: candidate.id,
+        target: {
+          id: `${candidate.file}:${comment.value.start}`,
+          file: candidate.file,
+          line: comment.value.line,
+          kind: comment.value.kind,
+          text: comment.value.text,
+          code: ""
+        }
+      }
+    }),
+    { concurrency: 1 }
+  )
+  const reviewed = A.map(staleTargets, ({ reviewed }) => reviewed)
+  const docsById = R.map(
+    A.groupBy(staleTargets, ({ target }) => target.id),
+    (group) => A.headNonEmpty(group).target
+  )
+  const fingerprints = A.isReadonlyArrayNonEmpty(reviewed) ? yield* extractor.fingerprintSources(pkg) : []
+  const chunks = A.filterMap(
+    fingerprints,
+    Filter.fromPredicateOption((record) => {
+      if (O.isNone(record.block)) return O.none()
       const [start] = record.block.value.range
       const id = `${record.file}:${start}`
-      const target = MutableHashMap.get(docsById, id)
       const module = R.get(sources, record.file)
-      if (O.isNone(target) || O.isNone(module)) continue
-      const chunks = O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>)
+      if (!R.has(docsById, id) || O.isNone(module)) return O.none()
       const written = Str.slice(record.range[0], record.range[1])(module.value.source)
       const covered = A.map(record.segments, ({ file, text }) => `${file}\n${text}`)
-      MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${record.file}\n${written}`, ...covered]))
-    }
-  }
-  const docTargets = A.map(A.fromIterable(docsById), ([id, target]) => ({
+      return O.some({ id, code: [`${record.file}\n${written}`, ...covered] })
+    })
+  )
+  const chunksById = R.map(
+    A.groupBy(chunks, ({ id }) => id),
+    (group) => A.join(A.dedupe(A.flatMap(group, ({ code }) => code)), "\n\n")
+  )
+  const docTargets = A.map(R.toEntries(docsById), ([id, target]) => ({
     ...target,
-    code: A.join(O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>), "\n\n")
+    code: O.getOrElse(R.get(chunksById, id), () => "")
   }))
   const targets = [...docTargets, ...A.filter(prose, (target) => !A.contains(already, target.id))]
   if (A.isReadonlyArrayEmpty(targets)) return [`${pkg.name}: no documentation findings to review.`]

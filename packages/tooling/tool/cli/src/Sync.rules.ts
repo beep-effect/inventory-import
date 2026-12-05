@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -20,39 +21,43 @@ import { $I } from "./internal/identity.ts"
 /** The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`). */
 export const printWidth = 120
 
+const quotedEnd = (text: string, start: number, limit: number): number => {
+  let i = start + 1
+  while (i < limit && text[i] !== '"') i += text[i] === "\\" ? 2 : 1
+  return i + 1
+}
+
 /**
  * JSON-with-comments text with every comment turned into spaces, so an offset into the result is the same offset
  * into the file, and a key in a comment is never mistaken for the file's own.
  *
  * @category rules
  */
-export const blankComments = (text: string): string => {
-  let blanked = ""
-  let i = 0
-  while (i < text.length) {
-    const c = text[i] ?? ""
-    if (c === '"') {
-      let j = i + 1
-      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
-      blanked += Str.slice(i, j + 1)(text)
-      i = j + 1
-    } else if (c === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") {
-        blanked += " "
-        i += 1
+export const blankComments = (text: string): string =>
+  Iterable.reduce(
+    Iterable.unfold(0, (start) => {
+      const c = text[start]
+      if (c === undefined) return O.none()
+      if (c === '"') {
+        const end = quotedEnd(text, start, text.length)
+        return O.some([Str.slice(start, end)(text), end] as const)
       }
-    } else if (c === "/" && text[i + 1] === "*") {
-      const close = O.getOrElse(Str.indexOf("*/")(Str.slice(i + 2)(text)), () => text.length)
-      const end = Math.min(text.length, i + 2 + close + 2)
-      blanked += Str.replace(/[^\n]/g, " ")(Str.slice(i, end)(text))
-      i = end
-    } else {
-      blanked += c
-      i += 1
-    }
-  }
-  return blanked
-}
+      if (c === "/" && text[start + 1] === "/") {
+        let end = start + 2
+        while (end < text.length && text[end] !== "\n") end += 1
+        return O.some([Str.repeat(end - start)(" "), end] as const)
+      }
+      if (c === "/" && text[start + 1] === "*") {
+        let close = start + 2
+        while (close + 1 < text.length && !(text[close] === "*" && text[close + 1] === "/")) close += 1
+        const end = Math.min(text.length, close + 2)
+        return O.some([Str.replace(/[^\n]/g, " ")(Str.slice(start, end)(text)), end] as const)
+      }
+      return O.some([c, start + 1] as const)
+    }),
+    "",
+    Str.concat
+  )
 
 /** White space between JSON tokens. */
 const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\n" || c === "\r"
@@ -64,28 +69,25 @@ const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" 
  *
  * @category rules
  */
-export const dropTrailingCommas = (text: string): string => {
-  let kept = ""
-  let i = 0
-  while (i < text.length) {
-    const c = text[i]
-    if (c === '"') {
-      let j = i + 1
-      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
-      kept += Str.slice(i, j + 1)(text)
-      i = j + 1
-    } else if (c === ",") {
-      let next = i + 1
-      while (next < text.length && isJsonSpace(text[next])) next += 1
-      if (text[next] !== "}" && text[next] !== "]") kept += c
-      i += 1
-    } else {
-      kept += c
-      i += 1
-    }
-  }
-  return kept
-}
+export const dropTrailingCommas = (text: string): string =>
+  Iterable.reduce(
+    Iterable.unfold(0, (start) => {
+      const c = text[start]
+      if (c === undefined) return O.none()
+      if (c === '"') {
+        const end = quotedEnd(text, start, text.length)
+        return O.some([Str.slice(start, end)(text), end] as const)
+      }
+      if (c === ",") {
+        let next = start + 1
+        while (next < text.length && isJsonSpace(text[next])) next += 1
+        if (text[next] === "}" || text[next] === "]") return O.some(["", start + 1] as const)
+      }
+      return O.some([c, start + 1] as const)
+    }),
+    "",
+    Str.concat
+  )
 
 /** A string found in a file: what it says and where its characters are, the quotes left out. */
 class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
@@ -174,24 +176,26 @@ export const membersOf =
   (text: string): ReadonlyArray<{ readonly start: number; readonly end: number }> => {
     const blanked = blankComments(text)
     const last = block.end - 1
-    const cuts: Array<number> = [block.start]
-    let depth = 0
-    let i = block.start + 1
-    while (i < last) {
-      const c = blanked[i]
-      if (c === '"') {
+    const cuts = A.unfold(block.start + 1, (start) => {
+      let depth = 0
+      let i = start
+      while (i < last) {
+        const c = blanked[i]
+        if (c === '"') {
+          i = quotedEnd(blanked, i, last)
+          continue
+        } else if (c === "[" || c === "{") {
+          depth += 1
+        } else if (c === "]" || c === "}") {
+          depth -= 1
+        } else if (c === "," && depth === 0) {
+          return O.some([i, i + 1] as const)
+        }
         i += 1
-        while (i < last && blanked[i] !== '"') i += blanked[i] === "\\" ? 2 : 1
-      } else if (c === "[" || c === "{") {
-        depth += 1
-      } else if (c === "]" || c === "}") {
-        depth -= 1
-      } else if (c === "," && depth === 0) {
-        cuts.push(i)
       }
-      i += 1
-    }
-    const ends = A.append(cuts, last)
+      return O.none()
+    })
+    const ends = [block.start, ...cuts, last]
     return A.flatMap(ends, (cut, index) => {
       const from = ends[index - 1]
       if (from === undefined) return []

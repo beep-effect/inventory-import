@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -221,12 +222,14 @@ export function makeJobs(): ReadonlyArray<Job> {
     })
   ])
   // The questions, then the suggestion for a unit: what the other lines with that SKU say.
-  let comma = 0
-  let stranger = 0
-  for (const [jobAt, lineAt, kind] of questions) {
-    const foundJob = A.get(jobs, jobAt)
-    const foundTarget = O.flatMap(foundJob, (job) => A.get(job.lines, lineAt))
-    O.map(O.all({ job: foundJob, target: foundTarget }), ({ job, target }) => {
+  const edited = A.reduce(
+    questions,
+    { jobs: HashMap.empty<number, Job>(), comma: 0, stranger: 0 },
+    (state, [jobAt, lineAt, kind]) => {
+      const foundJob = O.orElse(HashMap.get(state.jobs, jobAt), () => A.get(jobs, jobAt))
+      const found = O.flatMap(foundJob, (job) => O.map(A.get(job.lines, lineAt), (target) => ({ job, target })))
+      if (O.isNone(found)) return state
+      const { job, target } = found.value
       const lines = [...job.lines]
       if (kind === "unit") {
         const bar = cycle(materials, (jobAt + lineAt) % 4)
@@ -243,8 +246,7 @@ export function makeJobs(): ReadonlyArray<Job> {
         })
       }
       if (kind === "comma") {
-        const [qty, material] = cycle(commas, comma)
-        comma += 1
+        const [qty, material] = cycle(commas, state.comma)
         const to = Str.replace(",", ".")(qty)
         lines[lineAt] = Line.make({
           ...target,
@@ -275,8 +277,7 @@ export function makeJobs(): ReadonlyArray<Job> {
         })
       }
       if (kind === "stock") {
-        const material = cycle(strangers, stranger)
-        stranger += 1
+        const material = cycle(strangers, state.stranger)
         lines[lineAt] = Line.make({
           ...target,
           material: material.name,
@@ -289,11 +290,16 @@ export function makeJobs(): ReadonlyArray<Job> {
           })
         })
       }
-      jobs[jobAt] = Job.make({ ...job, lines })
-    })
-  }
-  const all = A.flatMap(jobs, (job) => job.lines)
-  return A.map(jobs, (job) =>
+      return {
+        jobs: HashMap.set(state.jobs, jobAt, Job.make({ ...job, lines })),
+        comma: state.comma + (kind === "comma" ? 1 : 0),
+        stranger: state.stranger + (kind === "stock" ? 1 : 0)
+      }
+    }
+  )
+  const updated = A.map(jobs, (job, index) => O.getOrElse(HashMap.get(edited.jobs, index), () => job))
+  const all = A.flatMap(updated, (job) => job.lines)
+  return A.map(updated, (job) =>
     Job.make({
       ...job,
       lines: A.map(job.lines, (entry) =>

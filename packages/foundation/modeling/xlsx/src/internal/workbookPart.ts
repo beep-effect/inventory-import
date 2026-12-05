@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
@@ -15,6 +16,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Stream from "effect/Stream"
@@ -143,17 +145,19 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   readonly limits: XlsxReadOptions["limits"]
 }): Effect.fn.Return<{ readonly styles: ReadonlyArray<StyleFormat>; readonly more: boolean }, XlsxFatal> {
   const root = yield* rootOf({ path: input.path, bytes: input.bytes, cellChars: input.limits.maxCellChars })
-  let codes = HashMap.empty<number, string>()
   const numFmts = child({ of: root, name: "numFmts" })
-  if (O.isSome(numFmts)) {
-    for (const numFmt of children({ of: numFmts.value, name: "numFmt" })) {
-      const id = Number(numFmt.attributes["numFmtId"])
-      const code = numFmt.attributes["formatCode"] ?? ""
-      if (Number.isInteger(id) && id >= 0 && id <= 65_535 && code.length <= MAX_FORMAT_CHARS && isXmlSafe(code)) {
-        codes = HashMap.set(codes, id, code)
+  const codes = HashMap.fromIterable(
+    A.filterMap(
+      O.getOrElse(O.map(numFmts, (of) => children({ of, name: "numFmt" })), A.empty),
+      (numFmt) => {
+        const id = Number(numFmt.attributes["numFmtId"])
+        const code = numFmt.attributes["formatCode"] ?? ""
+        return Number.isInteger(id) && id >= 0 && id <= 65_535 && code.length <= MAX_FORMAT_CHARS && isXmlSafe(code)
+          ? Result.succeed([id, code] as const)
+          : Result.failVoid
       }
-    }
-  }
+    )
+  )
   const formats = MutableHashMap.empty<number, StyleFormat>()
   const formatOf = (id: number): StyleFormat => {
     const known = MutableHashMap.get(formats, id)
@@ -193,7 +197,7 @@ const stringsOf = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly limits: XlsxReadOptions["limits"]
 }): Effect.fn.Return<ReadonlyArray<string>, XlsxFatal> {
-  const strings: Array<string> = []
+  let count = 0
   let depth = 0
   let entryAt = -1
   let phoneticAt = -1
@@ -202,7 +206,7 @@ const stringsOf = Effect.fnUntraced(function* (input: {
   let failed: O.Option<"SharedStrings" | "CellChars"> = O.none()
   // Each kind of event, told by its case (built once for the table: one is sent per tag and per text).
   const step = Match.typeTags<XmlEvent>()({
-    StartElement: (event): void => {
+    StartElement: (event): O.Option<string> => {
       depth += 1
       const name = localName(event.name)
       if (entryAt === -1) {
@@ -214,37 +218,41 @@ const stringsOf = Effect.fnUntraced(function* (input: {
         if (name === "rPh") phoneticAt = depth
         else if (name === "t") textAt = depth
       }
+      return O.none()
     },
-    EndElement: (): void => {
+    EndElement: (): O.Option<string> => {
+      let value = O.none<string>()
       if (depth === textAt) textAt = -1
       else if (depth === phoneticAt) phoneticAt = -1
       else if (depth === entryAt) {
         entryAt = -1
         const read = unescaped(text)
-        if (strings.length >= input.limits.maxSharedStrings) failed = O.some("SharedStrings")
+        if (count >= input.limits.maxSharedStrings) failed = O.some("SharedStrings")
         else if (read.length > input.limits.maxCellChars) failed = O.some("CellChars")
-        else strings.push(detached(read))
+        else {
+          count += 1
+          value = O.some(detached(read))
+        }
       }
       depth -= 1
+      return value
     },
-    Text: (event): void => {
-      if (textAt === -1) return
+    Text: (event): O.Option<string> => {
+      if (textAt === -1) return O.none()
       text += event.text
       // The limit is on the text as read; what is held while it is written out is bounded by its longest spelling.
       if (text.length > writtenCellChars(input.limits.maxCellChars)) failed = O.some("CellChars")
+      return O.none()
     },
-    Declaration: (): void => undefined,
-    Doctype: (): void => undefined,
-    Comment: (): void => undefined,
-    ProcessingInstruction: (): void => undefined
+    Declaration: () => O.none<string>(),
+    Doctype: () => O.none<string>(),
+    Comment: () => O.none<string>(),
+    ProcessingInstruction: () => O.none<string>()
   })
-  yield* eventsOf({ path: input.path, body: Stream.make(input.bytes), cellChars: input.limits.maxCellChars }).pipe(
+  const strings = yield* eventsOf({ path: input.path, body: Stream.make(input.bytes), cellChars: input.limits.maxCellChars }).pipe(
     Stream.takeWhile(() => O.isNone(failed)),
-    Stream.runForEachArray((events) =>
-      Effect.sync(() => {
-        for (const event of events) if (O.isNone(failed)) step(event)
-      })
-    )
+    Stream.filterMap(Filter.fromPredicateOption((event) => O.isNone(failed) ? step(event) : O.none())),
+    Stream.runCollect
   )
   if (O.isSome(failed)) {
     return yield* Effect.fail(stop(LimitExceeded.make({ limit: failed.value, path: Str.slice(0, 1024)(input.path) })))
@@ -400,44 +408,49 @@ export const open = Effect.fnUntraced(function* (input: {
     Effect.mapError((error) => malformed(workbookPath, error.message))
   )
   const listed = child({ of: root, name: "sheets" })
-  const sheets: Array<SheetEntry> = []
   const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
-  const read = MutableHashSet.make(workbookPath, ...O.toArray(stylesPath), ...O.toArray(stringsPath))
-  for (const sheet of O.getOrElse(
-    O.map(listed, (of) => children({ of, name: "sheet" })),
-    A.empty
-  )) {
-    const id = attribute({ attributes: sheet.attributes, name: "id" })
-    const link = O.flatMap(id, (value) => A.findFirst(links, (r) => r.id === value))
-    if (O.isNone(link))
-      return yield* Effect.fail(malformed(workbookPath, "a sheet names a relationship the workbook lacks"))
-    if (!endsWith(link.value.type, "worksheet")) continue
-    if (!MutableHashSet.has(present, link.value.path)) {
-      return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(link.value.path) })))
-    }
-    const written = sheet.attributes["name"] ?? ""
-    const name = Str.isEmpty(written) ? `Sheet${sheets.length + 1}` : written
-    if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
-    const key = sheetNameKey(name)
-    if (MutableHashSet.has(names, key)) {
-      return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
-    }
-    MutableHashSet.add(names, key)
-    const state = sheetState(sheet.attributes["state"])
-    const path = link.value.path
-    sheets.push(
-      SheetEntry.make(
+  let count = 0
+  const sheets = yield* Effect.filterMapEffect(
+    O.getOrElse(O.map(listed, (of) => children({ of, name: "sheet" })), A.empty),
+    (sheet) => Effect.gen(function* () {
+      const id = attribute({ attributes: sheet.attributes, name: "id" })
+      const link = O.flatMap(id, (value) => A.findFirst(links, (r) => r.id === value))
+      if (O.isNone(link))
+        return yield* Effect.fail(malformed(workbookPath, "a sheet names a relationship the workbook lacks"))
+      if (!endsWith(link.value.type, "worksheet")) return Result.failVoid
+      const path = link.value.path
+      if (!MutableHashSet.has(present, path)) {
+        return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(path) })))
+      }
+      const written = sheet.attributes["name"] ?? ""
+      const name = Str.isEmpty(written) ? `Sheet${count + 1}` : written
+      if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
+      const key = sheetNameKey(name)
+      if (MutableHashSet.has(names, key)) {
+        return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
+      }
+      MutableHashSet.add(names, key)
+      const state = sheetState(sheet.attributes["state"])
+      const entry = SheetEntry.make(
         O.match(state, {
           onNone: () => ({ name, path }),
           onSome: (state) => ({ name, state, path })
         })
       )
-    )
-    MutableHashSet.add(read, link.value.path)
-    if (sheets.length > limits.maxSheets)
-      return yield* Effect.fail(stop(LimitExceeded.make({ limit: "Sheets", path: "" })))
-  }
+      count += 1
+      if (count > limits.maxSheets)
+        return yield* Effect.fail(stop(LimitExceeded.make({ limit: "Sheets", path: "" })))
+      return Result.succeed(entry)
+    }),
+    { concurrency: 1 }
+  )
   if (!A.isArrayNonEmpty(sheets)) return yield* Effect.fail(stop(NoSheets.make({})))
+  const read = MutableHashSet.fromIterable([
+    workbookPath,
+    ...O.toArray(stylesPath),
+    ...O.toArray(stringsPath),
+    ...A.map(sheets, (sheet) => sheet.path)
+  ])
   const styled = O.isSome(stylesPath)
     ? yield* stylesOf({
         path: stylesPath.value,
@@ -452,14 +465,12 @@ export const open = Effect.fnUntraced(function* (input: {
         limits
       })
     : []
-  const dropped: Array<XlsxDroppedPart> = []
-  for (const path of first.paths) {
-    if (path.length > 1024 || Str.endsWith(".rels")(path) || path === "[Content_Types].xml") continue
-    if (MutableHashSet.has(read, path)) {
-      if (styled.more && O.contains(stylesPath, path)) dropped.push(XlsxDroppedPart.make({ path, kind: "Styles" }))
-      continue
-    }
-    dropped.push(XlsxDroppedPart.make({ path, kind: droppedKindOf(path) }))
-  }
+  const dropped = A.filterMap(first.paths, (path) => {
+    if (path.length > 1024 || Str.endsWith(".rels")(path) || path === "[Content_Types].xml") return Result.failVoid
+    if (!MutableHashSet.has(read, path)) return Result.succeed(XlsxDroppedPart.make({ path, kind: droppedKindOf(path) }))
+    return styled.more && O.contains(stylesPath, path)
+      ? Result.succeed(XlsxDroppedPart.make({ path, kind: "Styles" }))
+      : Result.failVoid
+  })
   return Opened.make({ bytes, limits, dateSystem, sheets, styles: styled.styles, strings, dropped })
 })

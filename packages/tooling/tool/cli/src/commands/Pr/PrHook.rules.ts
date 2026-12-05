@@ -188,14 +188,12 @@ const mergeRefusal = (args: Words): string => {
 }
 
 /** The words without `-R <repo>` or `--repo <repo>`, whose value would otherwise read as the subcommand. */
-const withoutRepo = (args: Words): Words =>
-  A.reduce(args, { kept: A.empty<string>(), skip: false }, (state, word) =>
-    state.skip
-      ? { kept: state.kept, skip: false }
-      : word === "-R" || word === "--repo"
-        ? { kept: state.kept, skip: true }
-        : { kept: A.append(state.kept, word), skip: false }
-  ).kept
+const withoutRepo = (args: Words): Words => {
+  const [, kept] = A.mapAccum(args, false, (skip, word): [boolean, O.Option<string>] =>
+    skip ? [false, O.none()] : word === "-R" || word === "--repo" ? [true, O.none()] : [false, O.some(word)]
+  )
+  return A.getSomes(kept)
+}
 
 /** The refusal for one simple command, if it is one the hook refuses. */
 const refusalOf = (words: Words): O.Option<string> => {

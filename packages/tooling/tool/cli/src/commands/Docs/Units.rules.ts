@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -86,24 +87,30 @@ export const unitIndex = (input: {
     ),
     unread: []
   })
-  const units: Record<string, Entry> = {}
-  for (const [path, doc] of graph.documents) {
-    for (const address of addresses({ graph, doc, source: sources[path] ?? "" })) {
-      const resolved = resolveIdentifier({ value: address.id, targets: [address.kind], byPath: graph.documents })
-      if (!FieldTarget.guards.Resolved(resolved) || resolved.path !== path) continue
-      units[address.id] = {
-        unit: UnitOfWork.make({
-          repository,
-          unitKind: kinds[address.kind],
-          id: address.id,
-          parent: address.parent,
-          state: address.state
-        }),
-        row: address.row
-      }
-    }
-  }
-  return units
+  return R.fromEntries(
+    Iterable.flatMap(graph.documents, ([path, doc]) =>
+      A.filterMap(
+        addresses({ graph, doc, source: sources[path] ?? "" }),
+        Filter.fromPredicateOption((address): O.Option<readonly [string, Entry]> => {
+          const resolved = resolveIdentifier({ value: address.id, targets: [address.kind], byPath: graph.documents })
+          if (!FieldTarget.guards.Resolved(resolved) || resolved.path !== path) return O.none()
+          return O.some([
+            address.id,
+            {
+              unit: UnitOfWork.make({
+                repository,
+                unitKind: kinds[address.kind],
+                id: address.id,
+                parent: address.parent,
+                state: address.state
+              }),
+              row: address.row
+            }
+          ])
+        })
+      )
+    )
+  )
 }
 
 /** Attribute packet paths and changed numbered rows on either side of a first-parent diff. */
@@ -112,15 +119,19 @@ export const touchedUnits = (input: {
   readonly after: Readonly<Record<string, Entry>>
   readonly paths: ReadonlyArray<string>
 }) => {
-  const touched: Array<string> = []
-  for (const path of input.paths) {
-    const packet = /^(?:explorations|goals)\/[^/]+(?=\/)/.exec(path)?.[0]
-    if (packet !== undefined && (R.has(input.before, packet) || R.has(input.after, packet))) touched.push(packet)
-  }
-  for (const id of A.dedupe([...R.keys(input.before), ...R.keys(input.after)])) {
-    const previous = input.before[id]?.row ?? O.none()
-    const next = input.after[id]?.row ?? O.none()
-    if (!O.makeEquivalence<string>((left, right) => left === right)(previous, next)) touched.push(id)
-  }
-  return A.sort(A.dedupe(touched), Order.String)
+  const packets = A.filterMap(
+    input.paths,
+    Filter.fromPredicateOption((path) =>
+      O.filter(
+        O.fromNullishOr(/^(?:explorations|goals)\/[^/]+(?=\/)/.exec(path)?.[0]),
+        (packet) => R.has(input.before, packet) || R.has(input.after, packet)
+      )
+    )
+  )
+  const sameRow = O.makeEquivalence<string>((left, right) => left === right)
+  const changed = A.filter(
+    A.dedupe([...R.keys(input.before), ...R.keys(input.after)]),
+    (id) => !sameRow(input.before[id]?.row ?? O.none(), input.after[id]?.row ?? O.none())
+  )
+  return A.sort(A.dedupe(A.appendAll(packets, changed)), Order.String)
 }

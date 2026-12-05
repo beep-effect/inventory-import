@@ -17,7 +17,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -557,27 +559,27 @@ export const readDefaults = (input: { readonly file: string; readonly source: st
   const test = S.is(DefaultsTest)(input.file)
   const src = S.is(SourceFile)(input.file)
   const business = S.is(BusinessFile)(input.file)
-  const found: Array<DefaultsPlace> = []
-  // The walk keeps its own list, so no file nests it past the stack.
-  const pending: Array<{ readonly node: Node; readonly ancestors: ReadonlyArray<Node> }> = [
-    { node: parsed.program, ancestors: [] }
-  ]
-  while (A.isArrayNonEmpty(pending)) {
-    const entry = pending.pop()
-    if (entry === undefined) continue
-    const { node, ancestors } = entry
-    const kind = kindOf(node, screen, test, business, src, ancestors)
-    if (O.isSome(kind)) {
-      found.push(
-        DefaultsPlace.make({
-          kind: kind.value,
-          line: lineOf(node.start),
-          code: Str.slice(node.start, node.end)(input.source)
-        })
-      )
+  const walk = function* (root: Node) {
+    // An explicit stack keeps deeply nested files off the call stack.
+    const pending: Array<{ readonly node: Node; readonly ancestors: ReadonlyArray<Node> }> = [
+      { node: root, ancestors: [] }
+    ]
+    while (A.isArrayNonEmpty(pending)) {
+      const entry = pending.pop()
+      if (entry === undefined) continue
+      yield entry
+      const { node, ancestors } = entry
+      for (const next of A.reverse(children(node))) pending.push({ node: next, ancestors: [...ancestors, node] })
     }
-    for (const next of A.reverse(children(node))) pending.push({ node: next, ancestors: [...ancestors, node] })
   }
+  const found = Iterable.filterMap(
+    walk(parsed.program),
+    Filter.fromPredicateOption(({ node, ancestors }) =>
+      O.map(kindOf(node, screen, test, business, src, ancestors), (kind) =>
+        DefaultsPlace.make({ kind, line: lineOf(node.start), code: Str.slice(node.start, node.end)(input.source) })
+      )
+    )
+  )
   return DefaultsRead.cases.Read.make({
     found: A.sortWith(
       found,

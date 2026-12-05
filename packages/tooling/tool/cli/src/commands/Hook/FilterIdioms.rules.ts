@@ -6,13 +6,14 @@
  */
 
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { Argument, CallExpression, Expression, Statement } from "oxc-parser"
-import { Visitor } from "oxc-parser"
+import type { Argument, CallExpression, Expression, Node, Statement } from "oxc-parser"
+import { visitorKeys } from "oxc-parser"
 
 import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import { isVendored } from "../Laws/Kinds.schema.ts"
@@ -120,6 +121,26 @@ const mayUseIndex = (reader: Argument | undefined): boolean =>
   reader?.type === "FunctionExpression" ||
   (reader?.type === "ArrowFunctionExpression" && (reader.params.length > 1 || reader.params[0]?.type === "RestElement"))
 
+// The parser's visitor keys give the same child order as Visitor, including type arguments.
+const syntaxNodes = function* (program: Node): IterableIterator<Node> {
+  const isSyntaxNode = (value: unknown): value is Node => isNode(value)
+  const children = (node: Node) =>
+    Iterable.flatMap(visitorKeys[node.type] ?? [], (key) => {
+      const value: unknown = node[key as keyof Node]
+      return A.isArray(value) ? Iterable.filter(value, isSyntaxNode) : isSyntaxNode(value) ? [value] : []
+    })
+  const frames: Array<Iterator<Node>> = [[program][Symbol.iterator]()]
+  while (A.isReadonlyArrayNonEmpty(frames)) {
+    const next = A.lastNonEmpty(frames).next()
+    if (next.done === true) {
+      frames.pop()
+    } else {
+      yield next.value
+      frames.push(children(next.value)[Symbol.iterator]())
+    }
+  }
+}
+
 /**
  * Suggestions for one edited TypeScript file. An import determines which module a namespace names.
  *
@@ -151,25 +172,31 @@ export const filterIdiomHints = (input: { readonly file: string; readonly source
   const strings = namespaces("effect/String")
   const reads = returnsReading(options)
   const rootOf = excludedRoot(strings)
-  const hints: Array<string> = []
-  new Visitor({
-    CallExpression(call) {
-      const module = namespaceOf("getSomes")(call)
-      const inner = call.arguments[0]
-      if (inner?.type !== "CallExpression") return
-      if (mayUseIndex(inner.arguments[1])) return
-      if (module !== undefined && A.contains(arrays, module) && namespaceOf("map")(inner) === module)
-        hints.push(collectionHint)
-    },
-    BlockStatement({ body }) {
-      if (A.some(body, (_, index) => reads(body, index) && reads(body, index + 2))) hints.push(matchHint)
-    },
-    LogicalExpression(node) {
-      if (node.operator !== "&&") return
-      const right = rootOf(node.right)
-      const left = node.left.type === "LogicalExpression" && node.left.operator === "&&" ? node.left.right : node.left
-      if (right !== undefined && right === rootOf(left)) hints.push(pathHint)
-    }
-  }).visit(parsed.program)
-  return A.dedupe(hints)
+  return A.dedupe(
+    Iterable.filterMap(syntaxNodes(parsed.program), (node) => {
+      if (node.type === "CallExpression") {
+        const module = namespaceOf("getSomes")(node)
+        const inner = node.arguments[0]
+        return inner?.type === "CallExpression" &&
+          !mayUseIndex(inner.arguments[1]) &&
+          module !== undefined &&
+          A.contains(arrays, module) &&
+          namespaceOf("map")(inner) === module
+          ? Result.succeed(collectionHint)
+          : Result.failVoid
+      }
+      if (node.type === "BlockStatement") {
+        const { body } = node
+        return A.some(body, (_, index) => reads(body, index) && reads(body, index + 2))
+          ? Result.succeed(matchHint)
+          : Result.failVoid
+      }
+      if (node.type === "LogicalExpression" && node.operator === "&&") {
+        const right = rootOf(node.right)
+        const left = node.left.type === "LogicalExpression" && node.left.operator === "&&" ? node.left.right : node.left
+        if (right !== undefined && right === rootOf(left)) return Result.succeed(pathHint)
+      }
+      return Result.failVoid
+    })
+  )
 }

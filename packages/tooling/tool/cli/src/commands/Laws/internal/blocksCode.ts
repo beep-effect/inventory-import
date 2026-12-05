@@ -22,6 +22,8 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -457,54 +459,45 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
   const declarations = A.filter(body, (statement) => statement.type === "ImportDeclaration")
   const bound = A.appendAll(A.map(declarations, bindingsOf), A.map(A.flatMap(body, importEqualsOf), requiredOf))
   const bindings: Bindings = {
-    namespaces: A.reduce(bound, R.empty<string, Readonly<Record<string, BlockKind>>>(), (all, one) => ({
-      ...all,
-      ...one.namespaces
-    })),
-    names: A.reduce(bound, R.empty<string, BlockKind>(), (all, one) => ({ ...all, ...one.names }))
+    namespaces: R.fromEntries(Iterable.flatMap(bound, (one) => R.toEntries(one.namespaces))),
+    names: R.fromEntries(Iterable.flatMap(bound, (one) => R.toEntries(one.names)))
   }
   const line = linesOf(input.source)
-  const found: Array<BlockAt> = []
-  // Where each block's call starts, to tell a statement that declares a block from one that holds other code.
-  const starts: Array<number> = []
-  // Which class or constant has given its name to a block: the first block under it takes its name, and a block
-  // written inside another (a view inside a model's `views`) takes the name it gives itself.
-  const named: Array<number> = []
-  let declared = 0
-  // Each node with the name of the nearest class or constant around it, visited once, from a list of its own, in
-  // the order written: a node's children go on the list last first, and the list is taken from its end.
-  const left: Array<{ readonly node: Node; readonly name: O.Option<string>; readonly scope: number }> = [
-    { node: program, name: O.none(), scope: 0 }
-  ]
-  while (A.isArrayNonEmpty(left)) {
-    const { node, name, scope: around } = A.lastNonEmpty(left)
-    left.pop()
-    const own = declaredName(node)
-    if (O.isSome(own)) declared += 1
-    const here = O.orElse(own, () => name)
-    const scope = O.isSome(own) ? declared : around
-    if (node.type === "CallExpression") {
-      const kind = kindOfCall(node, bindings)
-      if (O.isSome(kind)) {
-        starts.push(node.start)
-        const first = O.isSome(here) && !A.contains(named, scope)
-        if (first) named.push(scope)
-        found.push(
-          BlockAt.make({
-            kind: kind.value,
-            name: first ? here : O.orElse(firstText(node), () => here),
-            tag: firstText(node),
-            line: line(node.start)
-          })
-        )
+  // Visit each node once in source order, carrying its nearest class or constant.
+  function* calls(root: Node) {
+    let declared = 0
+    const left: Array<{ readonly node: Node; readonly name: O.Option<string>; readonly scope: number }> = [
+      { node: root, name: O.none(), scope: 0 }
+    ]
+    while (A.isArrayNonEmpty(left)) {
+      const { node, name, scope: around } = A.lastNonEmpty(left)
+      left.pop()
+      const own = declaredName(node)
+      if (O.isSome(own)) declared += 1
+      const here = O.orElse(own, () => name)
+      const scope = O.isSome(own) ? declared : around
+      if (node.type === "CallExpression") {
+        const kind = kindOfCall(node, bindings)
+        if (O.isSome(kind)) yield { node, kind: kind.value, here, scope }
       }
+      for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
     }
-    for (const next of A.reverse(children(node))) left.push({ node: next, name: here, scope })
   }
+  const [, blocks] = A.mapAccum(calls(program), HashSet.empty<number>(), (named, { node, kind, here, scope }) => {
+    const first = O.isSome(here) && !HashSet.has(named, scope)
+    const tag = firstText(node)
+    return [
+      first ? HashSet.add(named, scope) : named,
+      {
+        start: node.start,
+        block: BlockAt.make({ kind, name: first ? here : O.orElse(tag, () => here), tag, line: line(node.start) })
+      }
+    ]
+  })
   const alone = A.every(
     body,
     (statement) =>
-      holdsNoCode(statement) || A.some(starts, (start) => start >= statement.start && start < statement.end)
+      holdsNoCode(statement) || A.some(blocks, ({ start }) => start >= statement.start && start < statement.end)
   )
   const picked = A.flatMap(declarations, (declaration) =>
     O.match(stringOf(declaration, "source"), {
@@ -525,5 +518,10 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
         )
     })
   )
-  return BlocksRead.cases.Read.make({ found, alone, exported: A.flatMap(body, exportedBy), picked })
+  return BlocksRead.cases.Read.make({
+    found: A.map(blocks, ({ block }) => block),
+    alone,
+    exported: A.flatMap(body, exportedBy),
+    picked
+  })
 }

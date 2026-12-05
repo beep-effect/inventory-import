@@ -48,26 +48,36 @@ export const tradeEntries = (source: string): Result.Result<ReadonlyArray<Glossa
   if (!Str.startsWith(glossaryHeader + "\n\n")(normalized))
     return Result.fail("unrecognized glossary heading or introduction")
   const body = Str.slice(glossaryHeader.length + 2)(normalized)
-  const entries: Array<GlossaryEntry> = []
-  let section = ""
-  for (const line of pipe(body, Str.replace(/\n {2}(?=\S)/g, " "), Str.split("\n"))) {
-    if (Str.isEmpty(line)) continue
-    if (Str.startsWith("## ")(line)) {
-      section = Str.slice(3)(line)
-      continue
+  const entries = function* (): Generator<Result.Result<GlossaryEntry, string>> {
+    let section = ""
+    const slugs = new Set<string>()
+    for (const line of pipe(body, Str.replace(/\n {2}(?=\S)/g, " "), Str.split("\n"))) {
+      if (Str.isEmpty(line)) continue
+      if (Str.startsWith("## ")(line)) {
+        section = Str.slice(3)(line)
+        continue
+      }
+      const parsed = /^- \*\*(.+?)\*\*(?:: (.+?)| (\(.+?\)\.)) Mistake: (.+)$/.exec(line)
+      if (parsed === null || Str.isEmpty(section)) {
+        yield Result.fail(`unrecognized glossary entry: ${line}`)
+        return
+      }
+      const [, title, definition, parenthetical, mistake] = parsed
+      const description = definition ?? parenthetical
+      if (title === undefined || description === undefined || mistake === undefined) {
+        yield Result.fail("incomplete entry: " + line)
+        return
+      }
+      const slug = slugOf(title)
+      if (Str.isEmpty(slug) || slugs.has(slug)) {
+        yield Result.fail(`duplicate or empty term identifier: ${title}`)
+        return
+      }
+      slugs.add(slug)
+      yield Result.succeed({ slug, description, term: { type: "Term", title, description, section, mistake } })
     }
-    const parsed = /^- \*\*(.+?)\*\*(?:: (.+?)| (\(.+?\)\.)) Mistake: (.+)$/.exec(line)
-    if (parsed === null || Str.isEmpty(section)) return Result.fail(`unrecognized glossary entry: ${line}`)
-    const [, title, definition, parenthetical, mistake] = parsed
-    const description = definition ?? parenthetical
-    if (title === undefined || description === undefined || mistake === undefined)
-      return Result.fail("incomplete entry: " + line)
-    const slug = slugOf(title)
-    if (Str.isEmpty(slug) || A.some(entries, (entry) => entry.slug === slug))
-      return Result.fail(`duplicate or empty term identifier: ${title}`)
-    entries.push({ slug, description, term: { type: "Term", title, description, section, mistake } })
   }
-  return Result.succeed(entries)
+  return Result.all(entries())
 }
 
 /** Write only the frontmatter of a migrated trade term. */
@@ -103,24 +113,33 @@ export const glossaryPage = (entries: ReadonlyArray<GlossaryEntry>): string => {
       Order.String
     )
   ])
-  const lines = [glossaryHeader, "", generatedGlossary]
-  for (const section of sections) {
-    const members = A.filter(sorted, (entry) => entry.term.section === section)
-    if (A.isReadonlyArrayEmpty(members)) continue
-    lines.push("", "## " + section, "")
-    for (const entry of members) {
-      const { term } = entry
-      const punctuation = Str.startsWith("(")(entry.description) ? " " : ": "
-      const details = [`- **${link(entry)}**${punctuation}${entry.description}`]
-      if (term.mistake !== undefined) details.push("Mistake: " + term.mistake)
-      if (term.aliases !== undefined && A.isReadonlyArrayNonEmpty(term.aliases))
-        details.push("Also written: " + A.join(term.aliases, ", ") + ".")
-      const broader = A.findFirst(sorted, (other) => "terms/" + other.slug === term.broader)
-      if (O.isSome(broader)) details.push("Broader: " + link(broader.value) + ".")
-      const narrower = A.filter(sorted, (other) => other.term.broader === "terms/" + entry.slug)
-      if (A.isReadonlyArrayNonEmpty(narrower)) details.push("Narrower: " + A.join(A.map(narrower, link), ", ") + ".")
-      lines.push(A.join(details, " "))
+  const lines = function* () {
+    yield glossaryHeader
+    yield ""
+    yield generatedGlossary
+    for (const section of sections) {
+      const members = A.filter(sorted, (entry) => entry.term.section === section)
+      if (A.isReadonlyArrayEmpty(members)) continue
+      yield ""
+      yield "## " + section
+      yield ""
+      for (const entry of members) {
+        const { term } = entry
+        const punctuation = Str.startsWith("(")(entry.description) ? " " : ": "
+        const details = function* () {
+          yield `- **${link(entry)}**${punctuation}${entry.description}`
+          if (term.mistake !== undefined) yield "Mistake: " + term.mistake
+          if (term.aliases !== undefined && A.isReadonlyArrayNonEmpty(term.aliases))
+            yield "Also written: " + A.join(term.aliases, ", ") + "."
+          const broader = A.findFirst(sorted, (other) => "terms/" + other.slug === term.broader)
+          if (O.isSome(broader)) yield "Broader: " + link(broader.value) + "."
+          const narrower = A.filter(sorted, (other) => other.term.broader === "terms/" + entry.slug)
+          if (A.isReadonlyArrayNonEmpty(narrower)) yield "Narrower: " + A.join(A.map(narrower, link), ", ") + "."
+        }
+        yield A.join(details(), " ")
+      }
     }
+    yield ""
   }
-  return A.join([...lines, ""], "\n")
+  return A.join(lines(), "\n")
 }

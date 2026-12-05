@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -131,23 +132,22 @@ export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(f
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
   const registered = R.toEntries(manifest.patchedDependencies)
   const { cases } = PatchesInstalledFinding
-  const perPackage = yield* Effect.forEach(
+  const problems = yield* Effect.filterMapEffect(
     registered,
     Effect.fnUntraced(function* ([key, file]): Effect.fn.Return<
-      ReadonlyArray<PatchesInstalledFinding>,
+      Result.Result<PatchesInstalledFinding, void>,
       RepoError,
       Repo
     > {
       if (!(yield* repo.exists(repo.join(repo.root, file)))) {
-        return A.of<PatchesInstalledFinding>(cases.NoFile.make({ key, built: file }))
+        return Result.succeed(cases.NoFile.make({ key, built: file }))
       }
       const name = packageOf(key)
       const holds = yield* holdsPatches(name, file)
-      return holds ? A.empty<PatchesInstalledFinding>() : A.of(cases.NotInPlace.make({ name, built: file }))
+      return holds ? Result.failVoid : Result.succeed(cases.NotInPlace.make({ name, built: file }))
     }),
     { concurrency: 1 }
   )
-  const problems = A.flatten(perPackage)
   return A.append<PatchesInstalledFinding, PatchesInstalledFinding>(
     problems,
     A.isReadonlyArrayNonEmpty(problems)

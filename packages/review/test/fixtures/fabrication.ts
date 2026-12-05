@@ -1,4 +1,5 @@
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import { dual, identity, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
@@ -539,12 +540,12 @@ export function makeRows(input: {
   readonly clean?: boolean
   readonly withoutUnit?: boolean
 }): ReadonlyArray<ReviewRow> {
-  const rows: Array<ReviewRow & { readonly cells: StockCells }> = []
   const cycling = A.map(families, (family) => {
     const turn = MutableRef.make(0)
     return { ...family, next: () => MutableRef.getAndIncrement(turn) }
   })
-  for (let position = 0; position < input.size; position += 1) {
+  const positions = Iterable.takeWhile(Iterable.makeBy((position) => position), (position) => position < input.size)
+  const rows = A.fromIterable(Iterable.map(positions, (position) => {
     const rank = rankOf(position % block)
     const lot = Math.floor(position / block)
     const role: Role = input.clean === true ? "Clean" : roleOf(rank)
@@ -663,8 +664,8 @@ export function makeRows(input: {
       applied = []
       problem = O.filter(problem, (value) => value.kind !== "unit")
     }
-    rows.push({ ...ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), cells })
-  }
+    return { ...ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), cells }
+  }))
   // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
   // categories use decides what is suggested, and the count is the basis shown to the person.
   const guessesLength = (row: ReviewRow): boolean =>
@@ -673,20 +674,17 @@ export function makeRows(input: {
   let withEvidence = rows
   if (A.isReadonlyArrayNonEmpty(guessed)) {
     const categories = A.dedupe(A.map(guessed, (row) => row.cells.category))
-    const tally = { m: 0, pcs: 0 }
-    for (const row of rows) {
-      O.match(ReviewRow.problemOf(row), {
-        onNone: () => {
-          const unit = row.cells.unit
-          if (A.isReadonlyArrayNonEmpty(row.applied)) return
-          if (!A.contains(categories, row.cells.category) || (unit !== "m" && unit !== "pcs")) return
-          tally[unit] += 1
-        },
-        onSome: () => undefined
-      })
-    }
-    const m = tally.m
-    const pcs = tally.pcs
+    const { m, pcs } = A.reduce(rows, { m: 0, pcs: 0 }, (tally, row) => {
+      const unit = row.cells.unit
+      if (
+        O.isSome(ReviewRow.problemOf(row)) ||
+        A.isReadonlyArrayNonEmpty(row.applied) ||
+        !A.contains(categories, row.cells.category)
+      ) return tally
+      if (unit === "m") return { ...tally, m: tally.m + 1 }
+      if (unit === "pcs") return { ...tally, pcs: tally.pcs + 1 }
+      return tally
+    })
     const [to, other] = m >= pcs ? (["m", "pcs"] as const) : (["pcs", "m"] as const)
     const fix: Fix = Fix.make({
       ...lengthFix,

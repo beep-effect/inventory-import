@@ -45,8 +45,7 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
   const received = yield* pipe(input.supplied, Redacted.value, hash)
   const a = new Uint8Array(expected)
   const b = new DataView(received)
-  let difference = 0
-  for (const [index, byte] of a.entries()) difference |= byte ^ b.getUint8(index)
+  const difference = a.reduce((difference, byte, index) => difference | (byte ^ b.getUint8(index)), 0)
   if (difference !== 0 || pipe(input.expected, Redacted.value, Str.isEmpty)) return yield* refused()
 })
 

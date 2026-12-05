@@ -6,9 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
@@ -58,15 +56,15 @@ const eachRowOnce = (parts: ReadonlyArray<ActPart>): boolean => {
 
 /** The parts with each row kept in the first part that names it, and a part left with no row dropped. */
 const firstPartEach = (parts: ReadonlyArray<ActPart>): ReadonlyArray<ActPart> => {
-  const seen = MutableHashSet.empty<RowKey>()
-  return A.filterMap(parts, (part) => {
-    const rows = A.filter(part.rows, (row) => {
-      if (MutableHashSet.has(seen, row)) return false
-      MutableHashSet.add(seen, row)
-      return true
+  const [, unique] = A.mapAccum(parts, HashSet.empty<RowKey>(), (prior, part) => {
+    const [seen, kept] = A.mapAccum(part.rows, prior, (seen, row) => {
+      if (HashSet.has(seen, row)) return [seen, O.none<RowKey>()]
+      return [HashSet.add(seen, row), O.some(row)]
     })
-    return A.isReadonlyArrayNonEmpty(rows) ? Result.succeed(ActPart.make({ patch: part.patch, rows })) : Result.failVoid
+    const rows = A.getSomes(kept)
+    return [seen, A.isReadonlyArrayNonEmpty(rows) ? O.some(ActPart.make({ patch: part.patch, rows })) : O.none()]
   })
+  return A.getSomes(unique)
 }
 
 const ActShape = ActType.toTaggedUnion("type")({

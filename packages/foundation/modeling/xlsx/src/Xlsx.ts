@@ -8,11 +8,11 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { constUndefined, dual } from "effect/Function"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
-import * as MutableList from "effect/MutableList"
-import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -117,8 +117,10 @@ const checkedOptions = (options: AnyReadOptions): Effect.Effect<ReadOptions, Xls
 
 interface SheetRead {
   readonly reader: SheetReader
-  readonly rows: MutableList.MutableList<ReadRow>
-  readonly layout: MutableRef.MutableRef<O.Option<ReturnType<SheetReader["finish"]>>>
+  readonly finished: O.Option<{
+    readonly rows: ReadonlyArray<ReadRow>
+    readonly layout: ReturnType<SheetReader["finish"]>
+  }>
 }
 
 /** Reads the XML of the wanted sheets in one pass over the archive, keeping their rows when asked to. */
@@ -126,54 +128,57 @@ const readSheets = Effect.fnUntraced(function* (input: {
   readonly opened: Opened
   readonly wanted: ReadonlyArray<SheetEntry>
   readonly keep: boolean
-}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, SheetRead>, Stopped> {
+}): Effect.fn.Return<HashMap.HashMap<string, SheetRead>, Stopped> {
   const { opened, keep } = input
-  const reads = MutableHashMap.empty<string, SheetRead>()
-  const order: Array<SheetRead> = []
-  for (const entry of input.wanted) {
-    // Two sheets read that name one part would be shown one sheet's rows under two names (Benjamin, 2026-12-01:
-    // a selected alias sheet is refused as malformed).
-    if (MutableHashMap.has(reads, entry.path)) {
-      return yield* Effect.fail(
-        alone(stop(MalformedPart.make({ path: Str.slice(0, 1024)(entry.path), problem: "SharedBySheets" })))
-      )
-    }
-    const read: SheetRead = {
-      reader: readerOf(entry, opened),
-      rows: MutableList.make<ReadRow>(),
-      layout: MutableRef.make(O.none())
-    }
-    MutableHashMap.set(reads, entry.path, read)
-    order.push(read)
-  }
-  yield* bodiesOf({ bytes: opened.bytes, wanted: (path) => MutableHashMap.has(reads, path) }).pipe(
-    Stream.mapEffect((part) => {
-      const found = MutableHashMap.get(reads, part.path)
-      if (O.isNone(found)) return Effect.void
-      const read = found.value
+  const readers = yield* Effect.reduce(
+    input.wanted,
+    () => HashMap.empty<string, SheetReader>(),
+    (reads, entry) =>
+      Effect.suspend(() => {
+        // Two sheets read that name one part would be shown one sheet's rows under two names.
+        if (HashMap.has(reads, entry.path)) {
+          return Effect.fail(
+            alone(stop(MalformedPart.make({ path: Str.slice(0, 1024)(entry.path), problem: "SharedBySheets" })))
+          )
+        }
+        return Effect.succeed(HashMap.set(reads, entry.path, readerOf(entry, opened)))
+      })
+  )
+  const parts = yield* bodiesOf({ bytes: opened.bytes, wanted: (path) => HashMap.has(readers, path) }).pipe(
+    Stream.filterMap(
+      Filter.fromPredicateOption((part) => O.map(HashMap.get(readers, part.path), (reader) => ({ part, reader })))
+    ),
+    Stream.mapEffect(({ part, reader }) => {
       return eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars }).pipe(
-        Stream.runForEachArray((events) =>
+        Stream.chunks,
+        Stream.mapEffect((events) =>
           Effect.suspend(() => {
-            for (const event of events) {
-              const rows = read.reader.push(event)
-              if (keep) for (const row of rows) MutableList.append(read.rows, row)
-            }
-            return O.isSome(read.reader.failed) ? Effect.fail(read.reader.failed.value) : Effect.void
+            const rows = A.flatMap(events, (event) => {
+              const rows = reader.push(event)
+              return keep ? rows : []
+            })
+            return O.isSome(reader.failed) ? Effect.fail(reader.failed.value) : Effect.succeed(rows)
           })
         ),
-        Effect.map(() => {
-          read.layout.current = O.some(read.reader.finish())
-        })
+        Stream.flattenIterable,
+        Stream.runCollect,
+        Effect.map((rows) => [part.path, { rows, layout: reader.finish() }] as const)
       )
     }),
-    Stream.runDrain,
+    Stream.runCollect,
     // What each sheet's reader read past before the stop goes with it, in the order of the sheets.
     Effect.mapError((fatal): Stopped => ({
       fatal,
-      warnings: A.flatMap(order, (read) => A.fromIterable(read.reader.warnings))
+      warnings: A.flatMap(input.wanted, (entry) =>
+        O.match(HashMap.get(readers, entry.path), {
+          onNone: A.empty<XlsxWarning>,
+          onSome: (reader) => A.fromIterable(reader.warnings)
+        })
+      )
     }))
   )
-  return reads
+  const finished = HashMap.fromIterable(parts)
+  return HashMap.map(readers, (reader, path) => ({ reader, finished: HashMap.get(finished, path) }))
 })
 
 const chosen: {
@@ -219,26 +224,29 @@ const readWorkbook: {
     const opened = yield* Effect.mapError(open({ bytes, limits: options.limits }), alone)
     const wanted = chosen(opened, options)
     const reads = yield* readSheets({ opened, wanted, keep: true })
-    const warnings: Array<XlsxWarning> = []
-    const sheets = A.map(opened.sheets, (entry) => {
+    const readSheetsInOrder = A.map(opened.sheets, (entry) => {
       // A sheet not chosen has no read of its own, even when a chosen one reads the same part.
-      const read = A.contains(wanted, entry) ? MutableHashMap.get(reads, entry.path) : O.none()
-      const layout = O.flatMap(read, (found) => found.layout.current)
-      if (O.isSome(read)) for (const warning of read.value.reader.warnings) warnings.push(warning)
+      const read = A.contains(wanted, entry) ? HashMap.get(reads, entry.path) : O.none()
+      const finished = O.flatMap(read, (found) => found.finished)
+      const layout = O.map(finished, (found) => found.layout)
       return {
-        info: infoOf(entry, layout),
-        rows: O.match(read, {
-          onNone: A.empty<ReadRow>,
-          onSome: (found) =>
-            settled(
-              MutableList.toArray(found.rows),
-              O.exists(found.layout.current, (l) => l.unordered)
-            )
-        }),
-        merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
-        hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
+        sheet: {
+          info: infoOf(entry, layout),
+          rows: O.match(finished, {
+            onNone: A.empty<ReadRow>,
+            onSome: ({ rows, layout }) => settled(rows, layout.unordered)
+          }),
+          merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
+          hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
+        },
+        warnings: O.match(read, {
+          onNone: A.empty<XlsxWarning>,
+          onSome: (found) => A.fromIterable(found.reader.warnings)
+        })
       }
     })
+    const sheets = A.map(readSheetsInOrder, ({ sheet }) => sheet)
+    const warnings = A.flatMap(readSheetsInOrder, ({ warnings }) => warnings)
     // Put together as plain data and checked once, whole: a checked `make` for each row, each sheet, the workbook and
     // the read walked every cell again at each level, a third more time on a large file.
     return yield* readOf({ workbook: { dateSystem: opened.dateSystem, sheets, dropped: opened.dropped }, warnings })
@@ -329,27 +337,42 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
   O.match(A.head(sheet.rows), {
     onNone: () => Result.succeed([]),
     onSome: (header) => {
-      const headings = MutableHashMap.empty<number, string>()
-      const used = MutableHashSet.empty<string>()
-      for (const cell of header.cells) {
-        const heading = recordHeading(cell.value)
-        if (O.isNone(heading))
-          return Result.fail(`the heading in column ${cell.column + 1} of "${sheet.info.name}" is not text`)
-        if (MutableHashSet.has(used, heading.value)) return Result.fail(`the heading ${heading.value} is used twice`)
-        MutableHashSet.add(used, heading.value)
-        MutableHashMap.set(headings, cell.column, heading.value)
-      }
-      const blank = XlsxBlank.make({})
-      return Result.succeed(
-        A.map(A.drop(sheet.rows, 1), (row) => {
-          const entries: Array<readonly [string, XlsxValue]> = []
-          for (const [, heading] of headings) entries.push([heading, blank])
-          for (const cell of row.cells) {
-            const heading = MutableHashMap.get(headings, cell.column)
-            if (O.isSome(heading)) entries.push([heading.value, cell.value])
+      function* entries(): Generator<Result.Result<readonly [number, string], string>> {
+        let used = HashSet.empty<string>()
+        for (const cell of header.cells) {
+          const heading = recordHeading(cell.value)
+          if (O.isNone(heading)) {
+            yield Result.fail(`the heading in column ${cell.column + 1} of "${sheet.info.name}" is not text`)
+            return
           }
-          return R.fromEntries(entries)
-        })
+          if (HashSet.has(used, heading.value)) {
+            yield Result.fail(`the heading ${heading.value} is used twice`)
+            return
+          }
+          used = HashSet.add(used, heading.value)
+          yield Result.succeed([cell.column, heading.value] as const)
+        }
+      }
+      const validated = Result.all(entries())
+      if (Result.isFailure(validated)) return Result.fail(validated.failure)
+      const headings = HashMap.fromIterable(validated.success)
+      const blank = XlsxBlank.make({})
+      const defaults = A.getSomes(
+        A.map(A.dedupe(A.map(header.cells, (cell) => cell.column)), (column) =>
+          O.map(HashMap.get(headings, column), (heading) => [heading, blank] as const)
+        )
+      )
+      return Result.succeed(
+        A.map(A.drop(sheet.rows, 1), (row) =>
+          R.fromEntries([
+            ...defaults,
+            ...A.getSomes(
+              A.map(row.cells, (cell) =>
+                O.map(HashMap.get(headings, cell.column), (heading) => [heading, cell.value] as const)
+              )
+            )
+          ])
+        )
       )
     }
   })
@@ -366,15 +389,17 @@ const fromRecords: {
   (name: XlsxSheetName): (records: ReadonlyArray<XlsxRecord>) => Result.Result<XlsxWorkbook, string>
   (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): Result.Result<XlsxWorkbook, string>
 } = dual(2, (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): Result.Result<XlsxWorkbook, string> => {
-  const headings: Array<string> = []
-  const seen = MutableHashSet.empty<string>()
-  for (const record of records) {
-    for (const heading of R.keys(record)) {
-      if (MutableHashSet.has(seen, heading)) continue
-      MutableHashSet.add(seen, heading)
-      headings.push(heading)
+  function* names(): Generator<string> {
+    let seen = HashSet.empty<string>()
+    for (const record of records) {
+      for (const heading of R.keys(record)) {
+        if (HashSet.has(seen, heading)) continue
+        seen = HashSet.add(seen, heading)
+        yield heading
+      }
     }
   }
+  const headings = A.fromIterable(names())
   if (A.isReadonlyArrayNonEmpty(records) && A.isReadonlyArrayEmpty(headings)) {
     return Result.fail("the records have no heading, so no row of them could be written")
   }
@@ -438,6 +463,7 @@ type SheetInput = { readonly sheet: XlsxSheetName; readonly header: "First" }
  * import * as Xlsx from "@beep/xlsx/Xlsx"
  * import { XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
  * import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
  *
  * const program = Effect.gen(function* () {
  *   const bytes = new Uint8Array(0) // the bytes of an .xlsx file
@@ -498,7 +524,9 @@ export const outline: {
     return XlsxOutline.make({
       dateSystem: opened.dateSystem,
       sheets: A.map(opened.sheets, (entry) => {
-        const layout = O.flatMap(MutableHashMap.get(reads, entry.path), (found) => found.layout.current)
+        const layout = O.flatMap(HashMap.get(reads, entry.path), (found) =>
+          O.map(found.finished, ({ layout }) => layout)
+        )
         const { rows, rowsWithValues, cellsWithValues, lastRow, merges, hiddenColumns } = O.getOrElse(
           layout,
           () => emptyLayout
@@ -598,7 +626,9 @@ export const sheetLayout: {
       return yield* Effect.fail(alone(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) }))))
     }
     const reads = yield* readSheets({ opened, wanted: [entry.value], keep: false })
-    const layout = O.flatMap(MutableHashMap.get(reads, entry.value.path), (found) => found.layout.current)
+    const layout = O.flatMap(HashMap.get(reads, entry.value.path), (found) =>
+      O.map(found.finished, ({ layout }) => layout)
+    )
     return XlsxWorksheet.make({
       info: infoOf(entry.value, layout),
       merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),

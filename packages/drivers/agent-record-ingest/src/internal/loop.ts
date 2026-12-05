@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -65,17 +66,17 @@ export const loopHandlers = (env: IngestBindings) => {
   const listAll = Effect.fn("loop.listAll")(function* (
     prefix: string
   ): Effect.fn.Return<ReadonlyArray<string>, HttpApiError.InternalServerError> {
-    const keys: Array<string> = []
-    let cursor = O.none<string>()
-    do {
-      const page = yield* Effect.tryPromise({
+    return yield* Stream.paginate(O.none<string>(), (cursor) =>
+      Effect.tryPromise({
         try: () => bucket.list({ prefix, ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
         catch: failed
-      })
-      keys.push(...A.map(page.objects, (object) => object.key))
-      cursor = page.truncated ? O.some(page.cursor) : O.none()
-    } while (O.isSome(cursor))
-    return keys
+      }).pipe(
+        Effect.map((page) => [
+          A.map(page.objects, (object) => object.key),
+          page.truncated ? O.some(O.some(page.cursor)) : O.none()
+        ])
+      )
+    ).pipe(Stream.runCollect)
   })
   return HttpApiBuilder.group(IngestApi, "loop", (handlers) =>
     handlers

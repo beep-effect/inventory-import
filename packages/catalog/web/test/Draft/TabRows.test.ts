@@ -15,6 +15,7 @@ import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -74,6 +75,9 @@ const browser = vi.hoisted(() => {
   const listeners: Record<string, Array<(event: unknown) => void>> = {}
 
   const closed = false
+  const storageKeys = function* (kept: Record<string, string>): IterableIterator<string> {
+    for (const key in kept) yield key
+  }
   // An erase reaches the storage every tab reads a moment later, as another tab's copy lags behind it in a browser.
   // The browser's Storage sets the order of its members.
   const storage = (of: () => Record<string, string>) =>
@@ -93,18 +97,9 @@ const browser = vi.hoisted(() => {
           })
         )
       },
-      key: (index: number) => {
-        let at = 0
-        for (const key in of()) {
-          if (at === index) return key
-          at += 1
-        }
-        return null
-      },
+      key: (index: number) => O.getOrNull(Iterable.findFirst(storageKeys(of()), (_, at) => at === index)),
       get length() {
-        let count = 0
-        for (const key in of()) if (Str.isNonEmpty(key)) count += 1
-        return count
+        return Iterable.countBy(storageKeys(of()), Str.isNonEmpty)
       }
     }) satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
   Object.assign(globalThis, {

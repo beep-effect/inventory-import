@@ -9,6 +9,7 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -205,36 +206,45 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
   Atom.readable((get): Readonly<Record<string, LineShown>> => {
     const read = AsyncResult.value(get(importReviewOf(id)))
     if (O.isNone(read)) return {}
-    return A.reduce(get(keptQueue(id)), R.empty<string, LineShown>(), (lines, entry) => {
-      const { command } = entry.act
-      if (!isRefused(entry) || !isRow(command)) return lines
-      const decision = S.decodeOption(FlagsText)(command.flags)
-      const saved = O.map(
-        A.findFirst(read.value.decisions, (row) => row.row === command.row),
-        (row) => row.decision
-      )
-      const refused = ReviewActEntry.guards.NotSaved(entry)
-        ? O.map(entry.refusal, ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence)
-        : O.none()
-      const held = ReviewActEntry.guards.Held(entry)
-      const side = Side.make({
-        decision,
-        madeOn: command.madeOn,
-        here: true,
-        overtaken: held,
-        refused
+    const shown = A.filterMap(
+      get(keptQueue(id)),
+      Filter.fromPredicateOption((entry) => {
+        const { command } = entry.act
+        if (!isRefused(entry) || !isRow(command)) return O.none()
+        const decision = S.decodeOption(FlagsText)(command.flags)
+        const saved = O.map(
+          A.findFirst(read.value.decisions, (row) => row.row === command.row),
+          (row) => row.decision
+        )
+        const refused = ReviewActEntry.guards.NotSaved(entry)
+          ? O.map(
+              entry.refusal,
+              ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence
+            )
+          : O.none()
+        const held = ReviewActEntry.guards.Held(entry)
+        const side = Side.make({
+          decision,
+          madeOn: command.madeOn,
+          here: true,
+          overtaken: held,
+          refused
+        })
+        return O.some({ row: command.row, side, saved, held })
       })
-      const earlier = O.match(R.get(lines, command.row), { onNone: () => [], onSome: (line) => line.sides })
-      return {
-        ...lines,
-        [command.row]: {
-          sides: A.append(earlier, side),
-          theirs: O.some(saved),
+    )
+    return R.map(
+      A.groupBy(shown, ({ row }) => row),
+      (entries) => {
+        const latest = A.lastNonEmpty(entries)
+        return {
+          sides: A.map(entries, ({ side }) => side),
+          theirs: O.some(latest.saved),
           going: O.none(),
-          since: held
+          since: latest.held
         }
       }
-    })
+    )
   })
 )
 

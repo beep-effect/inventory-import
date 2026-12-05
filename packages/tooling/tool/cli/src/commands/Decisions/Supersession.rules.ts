@@ -235,16 +235,11 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
     })
   ])
   const wholly = A.filter(claims, (claim) => claim.whole)
-  const next = A.reduce(wholly, HashMap.empty<string, ReadonlyArray<string>>(), (map, claim) =>
-    HashMap.set(
-      map,
-      claim.by,
-      A.append(
-        pipe(
-          HashMap.get(map, claim.by),
-          O.getOrElse(() => A.empty<string>())
-        ),
-        claim.old
+  const next = HashMap.fromIterable(
+    R.toEntries(
+      R.map(
+        A.groupBy(wholly, (claim) => claim.by),
+        (claims) => A.map(claims, (claim) => claim.old)
       )
     )
   )

@@ -14,7 +14,9 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -46,12 +48,15 @@ const bounding: {
 } = dual(2, (storage: Storage, bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): void => {
   const { now, of } = bound
   const prefix = progressKey({ organizationId: of.organizationId, memberId: of.id, screen: "notices:" })
-  const records: Array<{ readonly key: string; readonly at: DateTime.Utc }> = []
-  for (let index = 0; index < storage.length; index += 1) {
-    const key = storageKey(index)(storage)
-    if (O.isNone(key) || !Str.startsWith(prefix)(key.value)) continue
-    records.push({ key: key.value, at: storageText(key.value)(storage).pipe(noticesFromText, newest) })
-  }
+  const records = Iterable.filterMap(
+    Iterable.takeWhile(Iterable.range(0), (index) => index < storage.length),
+    Filter.fromPredicateOption((index) =>
+      O.map(O.filter(storageKey(index)(storage), Str.startsWith(prefix)), (key) => ({
+        key,
+        at: storageText(key)(storage).pipe(noticesFromText, newest)
+      }))
+    )
+  )
   const newestFirst = A.sort(
     records,
     Order.mapInput(Order.flip(DateTime.Order), (record: { readonly at: DateTime.Utc }) => record.at)

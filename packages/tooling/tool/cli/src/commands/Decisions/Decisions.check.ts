@@ -24,6 +24,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -182,29 +183,39 @@ export const inventory = Effect.fn("Decisions.inventory")(function* (options?: {
 > {
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
-  const files = A.empty<string>()
-  const irregular = A.empty<string>()
   const wanted = options?.wanted
   const inScope = (file: string) =>
     wanted === undefined ||
     A.some(wanted, (folder) => folder === file || Str.startsWith(`${file}/`)(folder) || folder === repo.dirname(file))
-  for (const file of options?.members ?? (yield* corpusFiles())) {
-    if (!inScope(file)) continue
-    const root = A.head(Str.split("/")(file))
-    const log = isLog(file) && (!Str.includes("/")(file) || O.exists(root, (name) => A.contains(folders, name)))
-    const folder = /^(?:(?:explorations|goals)\/[^/]+\/)?decisions$/.test(file)
-    const packet = /^(?:explorations|goals)\/[^/]+$/.test(file)
-    const top = /^(?:explorations|goals)$/.test(file)
-    if (!log && !folder && !packet && !top && !isDecisionFile(file)) continue
-    const path = repo.join(repo.root, file)
-    const info = yield* fs
-      .lstat(path)
-      .pipe(Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message })))
-    if (log || (isDecisionFile(file) && info.type === "File")) files.push(file)
-    else if (isDecisionFile(file) || folder || (top && info.type === "SymbolicLink")) irregular.push(file)
-    else if (packet && info.type === "SymbolicLink" && (yield* repo.exists(repo.join(path, "decisions"))))
-      irregular.push(`${file}/decisions`)
-  }
+  const members = options?.members ?? (yield* corpusFiles())
+  const candidates = yield* Effect.filterMapEffect(
+    members,
+    Effect.fnUntraced(function* (
+      file: string
+    ): Effect.fn.Return<Result.Result<{ readonly file: string; readonly regular: boolean }, void>, RepoError> {
+      if (!inScope(file)) return Result.failVoid
+      const root = A.head(Str.split("/")(file))
+      const log = isLog(file) && (!Str.includes("/")(file) || O.exists(root, (name) => A.contains(folders, name)))
+      const folder = /^(?:(?:explorations|goals)\/[^/]+\/)?decisions$/.test(file)
+      const packet = /^(?:explorations|goals)\/[^/]+$/.test(file)
+      const top = /^(?:explorations|goals)$/.test(file)
+      if (!log && !folder && !packet && !top && !isDecisionFile(file)) return Result.failVoid
+      const path = repo.join(repo.root, file)
+      const info = yield* fs
+        .lstat(path)
+        .pipe(Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message })))
+      if (log || (isDecisionFile(file) && info.type === "File")) return Result.succeed({ file, regular: true })
+      if (isDecisionFile(file) || folder || (top && info.type === "SymbolicLink"))
+        return Result.succeed({ file, regular: false })
+      if (packet && info.type === "SymbolicLink" && (yield* repo.exists(repo.join(path, "decisions"))))
+        return Result.succeed({ file: `${file}/decisions`, regular: false })
+      return Result.failVoid
+    }),
+    { concurrency: 1 }
+  )
+  const [files, irregular] = A.partition(candidates, ({ file, regular }) =>
+    regular ? Result.succeed(file) : Result.fail(file)
+  )
   return { files: A.sort(files, Order.String), irregular: A.sort(irregular, Order.String) }
 })
 

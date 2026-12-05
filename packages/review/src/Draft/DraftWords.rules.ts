@@ -87,17 +87,11 @@ export const importSummaryFor =
   (views: ReadonlyArray<RowView>): ReadonlyArray<{ readonly label: string; readonly count: number }> => {
     const say = reader.say(regionControls)
     const c = RegionControl.cases
-    const tally = { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }
-    for (const view of views)
-      if (RowView.guards.Ready(view))
-        O.match(view.decided, {
-          onNone: () => {
-            tally.Plain += 1
-          },
-          onSome: (decided) => {
-            tally[decided] += 1
-          }
-        })
+    const tally = A.reduce(views, { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }, (counts, view) => {
+      if (!RowView.guards.Ready(view)) return counts
+      const kind = O.getOrElse(view.decided, (): "Plain" => "Plain")
+      return { ...counts, [kind]: counts[kind] + 1 }
+    })
     return A.filter(
       [
         { label: say(c.AcceptedSummary.make({})), count: tally.Accepted },

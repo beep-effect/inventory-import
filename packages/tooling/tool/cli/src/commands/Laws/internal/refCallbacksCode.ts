@@ -13,11 +13,11 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -128,13 +128,14 @@ const ownNodes: {
   (keep: (node: Node) => boolean): (body: Node) => ReadonlyArray<Node>
   (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node>
 } = dual(2, (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node> => {
-  const found: Array<Node> = []
-  const pending = A.reverse(children(body))
-  for (let node = pending.pop(); node !== undefined && tick({ count: 1, at: node.start }); node = pending.pop()) {
-    if (keep(node)) found.push(node)
-    if (!isFunction(node)) for (const next of A.reverse(children(node))) pending.push(next)
+  const walk = function* () {
+    const pending = A.reverse(children(body))
+    for (let node = pending.pop(); node !== undefined && tick({ count: 1, at: node.start }); node = pending.pop()) {
+      yield node
+      if (!isFunction(node)) for (const next of A.reverse(children(node))) pending.push(next)
+    }
   }
-  return found
+  return A.filter(walk(), keep)
 })
 
 /** Every declaration a function's body holds, not looking inside the functions written in it. */
@@ -237,17 +238,16 @@ const unwrapped = (node: Node): Node => {
 /** A member read (`a.b.c`): the name it starts from and each property after it, a step each. */
 const memberOf = (node: Node): O.Option<{ readonly root: Node; readonly path: ReadonlyArray<string> }> => {
   if (node.type !== "MemberExpression") return O.none()
-  const properties: Array<string> = []
-  let member = node
-  while (tick({})) {
-    properties.push(O.getOrElse(O.map(child(member, "property"), nameOf), () => ""))
-    const object = child(member, "object")
-    if (O.isNone(object)) return O.none()
-    const inner = unwrapped(object.value)
-    if (inner.type !== "MemberExpression") return O.some({ root: inner, path: A.reverse(properties) })
-    member = inner
-  }
-  return O.none()
+  const properties = A.unfold(O.some(node), (member) => {
+    if (O.isNone(member) || !tick({})) return O.none()
+    const property = O.getOrElse(O.map(child(member.value, "property"), nameOf), () => "")
+    const object = O.map(child(member.value, "object"), unwrapped)
+    const next = O.filter(object, (inner) => inner.type === "MemberExpression")
+    return O.some([{ property, root: O.isNone(next) ? object : O.none() }, next])
+  })
+  return O.flatMap(A.last(properties), ({ root }) =>
+    O.map(root, (node) => ({ root: node, path: A.reverse(A.map(properties, (part) => part.property)) }))
+  )
 }
 
 /** What a scope chain says of a name, with the depth of the scope that binds it (0 is the file's top level). */
@@ -686,32 +686,33 @@ const writtenKey = (member: Node): O.Option<string> =>
  * side of `??`, `||` and `&&` (`refs ?? {}`), and either branch of a choice. Anything else is a value made there.
  */
 const placesOf = (value: Node): ReadonlyArray<Place> => {
-  const found: Array<Place> = []
-  // What is left to read, each with the keys read after it, the nearest first: walked by a list, a step each.
-  const pending: Array<{ readonly node: Node; readonly after: KeysAfter }> = [{ node: value, after: undefined }]
-  for (let at = pending.pop(); at !== undefined && tick({}); at = pending.pop()) {
-    let bare = at.node
-    for (;;) {
-      const node = bare.type === "ChainExpression" ? O.getOrElse(child(bare, "expression"), () => bare) : bare
-      const inner = unwrapped(node)
-      if (inner === bare) break
-      bare = inner
-    }
-    const after = at.after
-    const push = (...keys: ReadonlyArray<string>): void => {
-      for (const key of A.reverse(keys))
-        for (const next of O.toArray(child(bare, key))) pending.push({ node: next, after })
-    }
-    if (bare.type === syntaxNodeTypes.Identifier) found.push(keyed(nameOf(bare), after))
-    else if (bare.type === "LogicalExpression") push("left", "right")
-    else if (bare.type === "ConditionalExpression") push("consequent", "alternate")
-    else if (bare.type === "MemberExpression") {
-      for (const object of O.toArray(child(bare, "object"))) {
-        pending.push({ node: object, after: { key: writtenKey(bare), next: after } })
+  const walk = function* () {
+    // What is left to read, each with the keys read after it, the nearest first: walked by a list, a step each.
+    const pending: Array<{ readonly node: Node; readonly after: KeysAfter }> = [{ node: value, after: undefined }]
+    for (let at = pending.pop(); at !== undefined && tick({}); at = pending.pop()) {
+      let bare = at.node
+      for (;;) {
+        const node = bare.type === "ChainExpression" ? O.getOrElse(child(bare, "expression"), () => bare) : bare
+        const inner = unwrapped(node)
+        if (inner === bare) break
+        bare = inner
+      }
+      const after = at.after
+      const push = (...keys: ReadonlyArray<string>): void => {
+        for (const key of A.reverse(keys))
+          for (const next of O.toArray(child(bare, key))) pending.push({ node: next, after })
+      }
+      if (bare.type === syntaxNodeTypes.Identifier) yield keyed(nameOf(bare), after)
+      else if (bare.type === "LogicalExpression") push("left", "right")
+      else if (bare.type === "ConditionalExpression") push("consequent", "alternate")
+      else if (bare.type === "MemberExpression") {
+        for (const object of O.toArray(child(bare, "object"))) {
+          pending.push({ node: object, after: { key: writtenKey(bare), next: after } })
+        }
       }
     }
   }
-  return found
+  return A.fromIterable(walk())
 }
 
 /** The keys read after a value, the nearest first: none in `x[id]`. */
@@ -722,12 +723,10 @@ const keyed: {
   (after: KeysAfter): (root: string) => Place
   (root: string, after: KeysAfter): Place
 } = dual(2, (root: string, after: KeysAfter): Place => {
-  const path: Array<string> = []
-  for (let keys = after; keys !== undefined && tick({}); keys = keys.next) {
-    if (O.isNone(keys.key)) return { root, path, open: true }
-    path.push(keys.key.value)
-  }
-  return { root, path, open: false }
+  const keys = A.unfold(after, (next) =>
+    next === undefined || !tick({}) ? O.none() : O.some([next.key, O.isNone(next.key) ? undefined : next.next])
+  )
+  return { root, path: A.getSomes(keys), open: O.exists(A.last(keys), O.isNone) }
 })
 
 /** A place followed by more keys: `base` then `prop` (a key a pattern took it out by) then `rest`'s keys. */
@@ -768,20 +767,23 @@ const overlaps: {
  * the square of the writes into one record.
  */
 const samePathsOnce = (paths: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<ReadonlyArray<string>> => {
-  const seen = MutableHashSet.empty<string>()
-  const kept: Array<ReadonlyArray<string>> = []
-  for (const path of paths) {
-    if (!tick({ count: path.length + 1 })) return []
-    const spelled = A.join(
-      A.map(path, (key) => `${key.length}:${key}`),
-      ""
-    )
-    if (!MutableHashSet.has(seen, spelled)) {
-      MutableHashSet.add(seen, spelled)
-      kept.push(path)
+  const unique = function* (): Generator<Result.Result<ReadonlyArray<string>, void>> {
+    const seen = new Set<string>()
+    for (const path of paths) {
+      if (!tick({ count: path.length + 1 })) {
+        yield Result.fail(undefined)
+        return
+      }
+      const spelled = A.join(
+        A.map(path, (key) => `${key.length}:${key}`),
+        ""
+      )
+      if (seen.has(spelled)) continue
+      seen.add(spelled)
+      yield Result.succeed(path)
     }
   }
-  return kept
+  return Result.getOrElse(Result.all(unique()), A.empty)
 }
 
 /** A value assigned to a top-level name somewhere in the file (`r = refs`), with the scopes it is written in. */
@@ -879,38 +881,52 @@ const writtenInFunctions: {
   (top: Scope): (program: Node) => Written
   (program: Node, top: Scope): Written
 } = dual(2, (program: Node, top: Scope): Written => {
-  const reassigned: Array<string> = []
-  const writes: Array<{ readonly target: Node; readonly scopes: ReadonlyArray<Scope> }> = []
-  const calls: Array<{ readonly call: Node; readonly scopes: ReadonlyArray<Scope> }> = []
-  const topAssigned: Array<TopAssigned> = []
-  // Every node, a step each, walked by a list of the nodes left with the scopes they are written in.
-  const pending: Array<{ readonly node: Node; readonly scopes: ReadonlyArray<Scope> }> = [
-    { node: program, scopes: [top] }
-  ]
-  for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
-    const { node, scopes } = at
-    const here = isFunction(node) ? A.append(scopes, scopeOf(node, {})) : scopes
-    const atTop = (name: string): boolean => O.exists(lookUpAt(here, name), (bound) => bound.at === 0)
-    const deleted = node.type === "UnaryExpression" && node["operator"] === "delete"
-    if (deleted || typeIs(node, ["AssignmentExpression", "UpdateExpression"])) {
-      const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
-      const member = O.exists(target, (left) => unwrapped(left).type === "MemberExpression")
-      if (member) {
-        if (here.length > 1) for (const left of O.toArray(target)) writes.push({ target: left, scopes: here })
-      } else {
-        for (const { name } of O.match(target, { onNone: () => [], onSome: (left) => namesIn(unwrapped(left)) })) {
-          if (!atTop(name)) continue
-          if (here.length > 1) reassigned.push(name)
-          // `r = refs`, wherever it is written, makes `r` another name for `refs`.
-          const simple = O.exists(O.map(target, unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
-          if (simple)
-            for (const value of O.toArray(child(node, "right"))) topAssigned.push({ name, value, scopes: here })
+  type Finding =
+    | { readonly kind: "reassigned"; readonly name: string }
+    | ({ readonly kind: "assigned" } & TopAssigned)
+    | { readonly kind: "write"; readonly target: Node; readonly scopes: ReadonlyArray<Scope> }
+    | { readonly kind: "call"; readonly call: Node; readonly scopes: ReadonlyArray<Scope> }
+  const walk = function* (): Generator<Finding> {
+    // Every node, a step each, walked by a list of the nodes left with the scopes they are written in.
+    const pending: Array<{ readonly node: Node; readonly scopes: ReadonlyArray<Scope> }> = [
+      { node: program, scopes: [top] }
+    ]
+    for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
+      const { node, scopes } = at
+      const here = isFunction(node) ? A.append(scopes, scopeOf(node, {})) : scopes
+      const atTop = (name: string): boolean => O.exists(lookUpAt(here, name), (bound) => bound.at === 0)
+      const deleted = node.type === "UnaryExpression" && node["operator"] === "delete"
+      if (deleted || typeIs(node, ["AssignmentExpression", "UpdateExpression"])) {
+        const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
+        const member = O.exists(target, (left) => unwrapped(left).type === "MemberExpression")
+        if (member) {
+          if (here.length > 1) for (const left of O.toArray(target)) yield { kind: "write", target: left, scopes: here }
+        } else {
+          for (const { name } of O.match(target, { onNone: () => [], onSome: (left) => namesIn(unwrapped(left)) })) {
+            if (!atTop(name)) continue
+            if (here.length > 1) yield { kind: "reassigned", name }
+            // `r = refs`, wherever it is written, makes `r` another name for `refs`.
+            const simple = O.exists(O.map(target, unwrapped), (left) => left.type === syntaxNodeTypes.Identifier)
+            if (simple)
+              for (const value of O.toArray(child(node, "right"))) yield { kind: "assigned", name, value, scopes: here }
+          }
         }
       }
+      if (here.length > 1 && node.type === "CallExpression") yield { kind: "call", call: node, scopes: here }
+      for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
     }
-    if (here.length > 1 && node.type === "CallExpression") calls.push({ call: node, scopes: here })
-    for (const next of A.reverse(children(node))) pending.push({ node: next, scopes: here })
   }
+  const findings = A.fromIterable(walk())
+  const reassigned = A.map(
+    A.filter(findings, (finding) => finding.kind === "reassigned"),
+    ({ name }) => name
+  )
+  const topAssigned = A.filter(findings, (finding) => finding.kind === "assigned")
+  const writes: ReadonlyArray<{ readonly target: Node; readonly scopes: ReadonlyArray<Scope> }> = A.filter(
+    findings,
+    (finding) => finding.kind === "write"
+  )
+  const calls = A.filter(findings, (finding) => finding.kind === "call")
   const placesIn: {
     (scopes: ReadonlyArray<Scope>): (value: Node) => ReadonlyArray<Place>
     (value: Node, scopes: ReadonlyArray<Scope>): ReadonlyArray<Place>
@@ -1066,47 +1082,49 @@ export const readScreen = (input: {
     writtenInFunctions(program, topLevel(program, { reassigned: [], filledAt: () => [] }, hookModules)),
     hookModules
   )
-  const refs: Array<Handed> = []
-  const attributes: Array<Handed> = []
-  // Every node, a step each, walked by a list of the nodes left with their scopes and the list each is an element of.
-  const pending: Array<{
-    readonly node: Node
-    readonly scopes: ReadonlyArray<Scope>
-    readonly element: O.Option<ElementOf>
-  }> = [{ node: program, scopes: [top], element: O.none() }]
-  for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
-    const { element, node, scopes } = at
-    const here = isFunction(node) ? A.append(scopes, scopeOf(node, { element: element })) : scopes
-    if (node.type === "JSXAttribute") {
-      const as = O.getOrElse(O.map(child(node, "name"), nameOf), () => "")
-      const held = O.flatMap(child(node, "value"), (value) =>
-        value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
-      )
-      if (O.isSome(held) && held.value.type !== "JSXEmptyExpression") {
-        const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(held.value, here, {}) })
-        if (as === "ref") refs.push(handed)
-        else attributes.push(handed)
+  const walk = function* (): Generator<Result.Result<Handed, Handed>> {
+    // Every node, a step each, walked by a list of the nodes left with their scopes and the list each is an element of.
+    const pending: Array<{
+      readonly node: Node
+      readonly scopes: ReadonlyArray<Scope>
+      readonly element: O.Option<ElementOf>
+    }> = [{ node: program, scopes: [top], element: O.none() }]
+    for (let at = pending.pop(); at !== undefined && tick({ count: 1, at: at.node.start }); at = pending.pop()) {
+      const { element, node, scopes } = at
+      const here = isFunction(node) ? A.append(scopes, scopeOf(node, { element: element })) : scopes
+      if (node.type === "JSXAttribute") {
+        const as = O.getOrElse(O.map(child(node, "name"), nameOf), () => "")
+        const held = O.flatMap(child(node, "value"), (value) =>
+          value.type === "JSXExpressionContainer" ? child(value, "expression") : O.none()
+        )
+        if (O.isSome(held) && held.value.type !== "JSXEmptyExpression") {
+          const handed = Handed.make({ line: lineAt(node.start), as, verdict: judge(held.value, here, {}) })
+          yield as === "ref" ? Result.succeed(handed) : Result.fail(handed)
+        }
       }
-    }
-    // `useAtomSubscribe(atom, fn)` and `AtomReact.useAtomSubscribe(atom, fn)` alike.
-    if (
-      node.type === "CallExpression" &&
-      O.exists(child(node, "callee"), (callee) => calleeName(unwrapped(callee)) === "useAtomSubscribe")
-    ) {
-      const heard = nodes(node["arguments"])[1]
-      if (heard !== undefined) {
-        refs.push(Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here, {}) }))
+      // `useAtomSubscribe(atom, fn)` and `AtomReact.useAtomSubscribe(atom, fn)` alike.
+      if (
+        node.type === "CallExpression" &&
+        O.exists(child(node, "callee"), (callee) => calleeName(unwrapped(callee)) === "useAtomSubscribe")
+      ) {
+        const heard = nodes(node["arguments"])[1]
+        if (heard !== undefined) {
+          yield Result.succeed(
+            Handed.make({ line: lineAt(heard.start), as: "useAtomSubscribe", verdict: judge(heard, here, {}) })
+          )
+        }
       }
-    }
-    const callback = elementCallback(node)
-    for (const next of A.reverse(children(node))) {
-      pending.push({
-        node: next,
-        scopes: here,
-        element: O.flatMap(callback, ({ fn, list }) => (fn === next ? O.some({ list, listScopes: here }) : O.none()))
-      })
+      const callback = elementCallback(node)
+      for (const next of A.reverse(children(node))) {
+        pending.push({
+          node: next,
+          scopes: here,
+          element: O.flatMap(callback, ({ fn, list }) => (fn === next ? O.some({ list, listScopes: here }) : O.none()))
+        })
+      }
     }
   }
+  const [refs, attributes] = A.separate(walk())
   const stopped = budget.stopped()
   const steps = budget.steps()
   const deepest = budget.deepest()

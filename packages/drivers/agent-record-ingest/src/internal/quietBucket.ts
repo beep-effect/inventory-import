@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
@@ -15,6 +16,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
@@ -50,10 +52,8 @@ const list = Effect.fnUntraced(function* (input: {
   readonly prefix: string
   readonly keep: (object: R2Object) => boolean
 }): Effect.fn.Return<Array<R2Object>, Failed> {
-  const kept: Array<R2Object> = []
-  let cursor = O.none<string>()
-  do {
-    const page = yield* Effect.tryPromise({
+  return yield* Stream.paginate(O.none<string>(), (cursor) =>
+    Effect.tryPromise({
       try: () =>
         input.bucket.list({
           prefix: input.prefix,
@@ -61,11 +61,13 @@ const list = Effect.fnUntraced(function* (input: {
           ...(O.isNone(cursor) ? {} : { cursor: cursor.value })
         }),
       catch: failed
-    })
-    for (const object of page.objects) if (input.keep(object)) kept.push(object)
-    cursor = page.truncated ? O.some(page.cursor) : O.none()
-  } while (O.isSome(cursor))
-  return kept
+    }).pipe(
+      Effect.map((page) => [
+        A.filter(page.objects, input.keep),
+        page.truncated ? O.some(O.some(page.cursor)) : O.none()
+      ])
+    )
+  ).pipe(Stream.runCollect)
 })
 
 const read = Effect.fnUntraced(function* ({
@@ -97,12 +99,11 @@ const arrivals = Effect.fnUntraced(function* ({
   readonly bucket: R2Bucket
   readonly grants: ReadonlyArray<WriterGrant>
 }): Effect.fn.Return<Array<Arrival>, Failed> {
-  let missing = HashSet.fromIterable(
+  const missing = HashSet.fromIterable(
     A.flatMap(grants, ({ enrollment, harnesses }) =>
       A.map(harnesses, (harness) => `${enrollment.person}/${enrollment.machine}/${harness}`)
     )
   )
-  const found: Array<Arrival> = []
   const objects = yield* list({
     bucket,
     prefix: "evidence/",
@@ -110,27 +111,40 @@ const arrivals = Effect.fnUntraced(function* ({
   })
   const stamp = (object: R2Object) => object.customMetadata?.receivedAt
   const newest = Order.flip(Order.mapInput(Order.String, (object: R2Object) => String(stamp(object))))
-  for (const object of A.sort(objects, newest)) {
-    if (HashSet.size(missing) === 0) break
-    const person = object.customMetadata?.person
-    const machine = object.customMetadata?.machine
-    if (!HashSet.some(missing, (key) => Str.startsWith(`${person}/${machine}/`)(key))) continue
-    const receipts = yield* receivedHarnesses({ bucket, key: object.key })
-    for (const receipt of receipts) {
-      const harness = receipt.source.harness
-      const key = `${person}/${machine}/${harness}`
-      if (!HashSet.has(missing, key)) continue
-      const arrival = yield* S.decodeUnknownEffect(Arrival)({
-        person,
-        machine,
-        harness,
-        receivedAt: stamp(object)
-      }).pipe(Effect.mapError(failed))
-      found.push(arrival)
-      missing = HashSet.remove(missing, key)
-    }
-  }
-  return found
+  const { found } = yield* Stream.fromIterable(A.sort(objects, newest)).pipe(
+    Stream.scanEffect(
+      () => ({ missing, found: Chunk.empty<Arrival>() }),
+      (state, object) =>
+        Effect.gen(function* () {
+          if (HashSet.size(state.missing) === 0) return state
+          const person = object.customMetadata?.person
+          const machine = object.customMetadata?.machine
+          if (!HashSet.some(state.missing, (key) => Str.startsWith(`${person}/${machine}/`)(key))) return state
+          const receipts = yield* receivedHarnesses({ bucket, key: object.key })
+          return yield* Effect.reduce(
+            receipts,
+            () => state,
+            (state, receipt) =>
+              Effect.gen(function* () {
+                const harness = receipt.source.harness
+                const key = `${person}/${machine}/${harness}`
+                if (!HashSet.has(state.missing, key)) return state
+                const arrival = yield* S.decodeUnknownEffect(Arrival)({
+                  person,
+                  machine,
+                  harness,
+                  receivedAt: stamp(object)
+                }).pipe(Effect.mapError(failed))
+                return { found: Chunk.append(state.found, arrival), missing: HashSet.remove(state.missing, key) }
+              })
+          )
+        })
+    ),
+    Stream.takeUntil((state) => HashSet.size(state.missing) === 0),
+    Stream.runLast,
+    Effect.map(O.getOrElse(() => ({ missing, found: Chunk.empty<Arrival>() })))
+  )
+  return A.fromIterable(found)
 })
 
 // A conditional claim per `QuietNotice` suppresses repeats until a different receipt starts another quiet period.
@@ -202,14 +216,17 @@ export const quietBucketLayer = (env: QuietBindings) =>
       const bucket = env.EVIDENCE
       const check: QuietWatchShape["check"] = Effect.fnUntraced(function* (now): Effect.fn.Return<void, Failed> {
         const tokens = yield* list({ bucket, prefix: "tokens/", keep: () => true })
-        const grants: Array<WriterGrant> = []
-        for (const token of tokens) {
-          const text = yield* read({ bucket, key: token.key })
-          if (O.isSome(text)) {
-            const grant = yield* S.decodeEffect(grantsJson)(text.value).pipe(Effect.mapError(failed))
-            grants.push(grant)
-          }
-        }
+        const grants = yield* Effect.forEach(
+          tokens,
+          (token) =>
+            Effect.gen(function* () {
+              const text = yield* read({ bucket, key: token.key })
+              return O.isSome(text)
+                ? yield* S.decodeEffect(grantsJson)(text.value).pipe(Effect.mapError(failed), Effect.asSome)
+                : O.none()
+            }),
+          { concurrency: 1 }
+        ).pipe(Effect.map(A.getSomes))
         const receipts = yield* arrivals({ bucket, grants })
         yield* Effect.validate(
           quietOnes(QuietInput.make({ grants, receipts, now })),

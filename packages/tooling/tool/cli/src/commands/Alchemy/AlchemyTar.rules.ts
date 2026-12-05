@@ -14,6 +14,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -118,30 +119,29 @@ const blocksOf = (size: number): number => Math.ceil(size / blockSize) * blockSi
  * @example tarMembers(new Uint8Array(1024)) // Result.succeed([])
  */
 export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMember>, string> => {
-  const found: Array<TarMember> = []
-  let offset = 0
-  while (offset + blockSize <= tar.length) {
+  const members = Iterable.unfold(0, (offset): O.Option<readonly [Result.Result<TarMember, string>, number]> => {
+    if (offset + blockSize > tar.length) return O.none()
     const header = tar.subarray(offset, offset + blockSize)
-    if (zeroBlock(header)) break
+    if (zeroBlock(header)) return O.none()
     const read = headerRead({ header, offset })
-    if (Result.isFailure(read)) return Result.fail(read.failure)
+    if (Result.isFailure(read)) return O.some([Result.fail(read.failure), tar.length])
     const { numbers, full, type } = read.success
     const start = offset + blockSize
-    if (start + numbers.size > tar.length) return Result.fail(`${full}: the archive ends inside it`)
-    found.push(
-      TarMember.make({
-        ...numbers,
-        name: full,
-        type,
-        linkname: textAt(header, names.linkname),
-        uname: textAt(header, names.uname),
-        gname: textAt(header, names.gname),
-        content: O.some(new Uint8Array(tar.subarray(start, start + numbers.size)))
-      })
-    )
-    offset = start + blocksOf(numbers.size)
-  }
-  return Result.succeed(found)
+    if (start + numbers.size > tar.length) {
+      return O.some([Result.fail(`${full}: the archive ends inside it`), tar.length])
+    }
+    const member = TarMember.make({
+      ...numbers,
+      name: full,
+      type,
+      linkname: textAt(header, names.linkname),
+      uname: textAt(header, names.uname),
+      gname: textAt(header, names.gname),
+      content: O.some(new Uint8Array(tar.subarray(start, start + numbers.size)))
+    })
+    return O.some([Result.succeed(member), start + blocksOf(numbers.size)])
+  })
+  return Result.all(members)
 }
 
 /** The numbers of one header (its checksum checked), its full name and its type; or why it is not a member taken. */

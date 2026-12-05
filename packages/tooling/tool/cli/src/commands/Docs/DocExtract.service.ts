@@ -26,12 +26,14 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -176,45 +178,44 @@ const unreadModule = (file: string): ModuleParts => ({
 
 // A config and every config it references, depth first, each once: the programs a package's file may be in.
 const configsOf = (first: string): ReadonlyArray<string> => {
-  let seen = A.empty<string>()
-  const visit = (config: string): void => {
-    if (A.contains(seen, config) || !ts.sys.fileExists(config)) return
-    seen = A.append(seen, config)
+  let seen = HashSet.empty<string>()
+  const visit = function* (config: string): Iterable<string> {
+    if (HashSet.has(seen, config) || !ts.sys.fileExists(config)) return
+    seen = HashSet.add(seen, config)
+    yield config
     const read = ts.readConfigFile(config, ts.sys.readFile)
     const references: unknown = read.config?.references
-    A.forEach(A.isArray(references) ? references : [], (reference: unknown) => {
+    for (const reference of A.isArray(references) ? references : []) {
       const written = S.decodeUnknownOption(S.Struct({ path: S.String }))(reference)
-      O.map(written, ({ path }) => {
-        const target = ts.sys.resolvePath(`${Str.replace(/\/[^/]*$/, "")(config)}/${path}`)
-        visit(Str.endsWith(".json")(target) ? target : `${target}/tsconfig.json`)
-      })
-    })
+      if (O.isNone(written)) continue
+      const target = ts.sys.resolvePath(`${Str.replace(/\/[^/]*$/, "")(config)}/${written.value.path}`)
+      yield* visit(Str.endsWith(".json")(target) ? target : `${target}/tsconfig.json`)
+    }
   }
-  visit(first)
-  return seen
+  return A.fromIterable(visit(first))
 }
 
 // The configs a config extends, nearest first, each once: those written as a path (a package's config is in the
 // lockfile's keeping).
 const extendedOf = (first: string): ReadonlyArray<string> => {
-  let seen = A.empty<string>()
-  const visit = (config: string): void => {
+  let seen = HashSet.empty<string>()
+  const visit = function* (config: string): Iterable<string> {
     const read = ts.readConfigFile(config, ts.sys.readFile)
     const written: unknown = read.config?.extends
     const named = A.filter(A.isArray(written) ? written : [written], P.isString)
-    A.forEach(named, (path) => {
-      if (!(Str.startsWith(".")(path) || Str.startsWith("/")(path))) return
+    for (const path of named) {
+      if (!(Str.startsWith(".")(path) || Str.startsWith("/")(path))) continue
       const resolved = ts.sys.resolvePath(
         Str.startsWith("/")(path) ? path : `${Str.replace(/\/[^/]*$/, "")(config)}/${path}`
       )
       const target = Str.endsWith(".json")(resolved) ? resolved : `${resolved}.json`
-      if (A.contains(seen, target) || !ts.sys.fileExists(target)) return
-      seen = A.append(seen, target)
-      visit(target)
-    })
+      if (HashSet.has(seen, target) || !ts.sys.fileExists(target)) continue
+      seen = HashSet.add(seen, target)
+      yield target
+      yield* visit(target)
+    }
   }
-  visit(first)
-  return seen
+  return A.fromIterable(visit(first))
 }
 
 // Every file of a package read in the program that holds it; a file no program holds is named, not read.
@@ -292,13 +293,10 @@ const modelOf = (input: {
     A.flatMap(input.modules, (module): ReadonlyArray<DocApi.Encoded> => module.apis),
     (self: DocApi.Encoded, that: DocApi.Encoded) => self.id === that.id
   )
-  const counts = MutableHashMap.empty<string, number>()
-  A.forEach(unique, (api) =>
-    MutableHashMap.set(counts, api.apiFqn, O.getOrElse(MutableHashMap.get(counts, api.apiFqn), () => 0) + 1)
-  )
+  const byFqn = A.groupBy(unique, (api) => api.apiFqn)
   const counted = A.map(unique, (api) => ({
     ...api,
-    hasFqnCollision: O.exists(MutableHashMap.get(counts, api.apiFqn), (count) => count > 1)
+    hasFqnCollision: (byFqn[api.apiFqn]?.length ?? 0) > 1
   }))
   const resolve = linkResolver(counted)
   const apis = A.map(counted, (api): DocApi.Encoded => {
@@ -330,34 +328,32 @@ const modelOf = (input: {
     })),
     ...A.map(apis, (api) => ({ file: api.source.file, see: api.see }))
   ]
-  const unresolvedSee = MutableHashMap.empty<string, ReadonlyArray<DocDiagnostic.Encoded>>()
-  A.forEach(seeHolders, (api) =>
-    A.forEach(api.see, (see) =>
-      A.forEach(see.links, (link) => {
-        const range = link.range
-        if (range === null) return
-        const said = DocLinkResolution.match(link.resolution, {
-          Resolved: () => O.none<string>(),
-          Unresolved: ({ reason, candidates }) =>
-            O.some(
-              reason === "Ambiguous"
-                ? `@see link ${link.raw} is ambiguous; it must resolve to exactly one record. Candidates: ${A.join(candidates, ", ")}`
-                : `@see link ${link.raw} does not resolve to a record of the model`
-            )
+  const unresolvedSee = A.groupBy(
+    A.flatMap(seeHolders, ({ file, see }) =>
+      A.flatMap(see, (tag) =>
+        A.flatMap(tag.links, (link) => {
+          const range = link.range
+          if (range === null) return []
+          return DocLinkResolution.match(link.resolution, {
+            Resolved: () => [],
+            Unresolved: ({ reason, candidates }) => [
+              {
+                file,
+                diagnostic: {
+                  code: "public-see-target",
+                  message:
+                    reason === "Ambiguous"
+                      ? `@see link ${link.raw} is ambiguous; it must resolve to exactly one record. Candidates: ${A.join(candidates, ", ")}`
+                      : `@see link ${link.raw} does not resolve to a record of the model`,
+                  range
+                } satisfies DocDiagnostic.Encoded
+              }
+            ]
+          })
         })
-        if (O.isNone(said)) return
-        const message = said.value
-        const found: DocDiagnostic.Encoded = { code: "public-see-target", message, range }
-        MutableHashMap.set(
-          unresolvedSee,
-          api.file,
-          A.append(
-            O.getOrElse(MutableHashMap.get(unresolvedSee, api.file), () => []),
-            found
-          )
-        )
-      })
-    )
+      )
+    ),
+    ({ file }) => file
   )
   return {
     version: 1,
@@ -373,7 +369,10 @@ const modelOf = (input: {
       ...O.getOrElse(A.get(parts, index), () => module.parts),
       diagnostics: A.appendAll(
         module.diagnostics,
-        O.getOrElse(MutableHashMap.get(unresolvedSee, module.file), () => [])
+        A.map(
+          O.getOrElse(R.get(unresolvedSee, module.file), () => []),
+          ({ diagnostic }) => diagnostic
+        )
       )
     })),
     apis
@@ -481,38 +480,44 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       workspaceHash
     }): Effect.fn.Return<string, RepoError> {
       // A signature can come from any file the compiler follows, including an ignored or installed declaration.
-      const computed = MutableHashMap.empty<string, string>()
       const configs = HashSet.fromIterable(
         A.flatMap(chosen, (pkg) => configsOf(repo.join(repo.root, pkg.dir, "tsconfig.json")))
       )
-      for (const config of configs) {
-        const inputs = yield* Effect.try({
-          try: () => {
-            const texts = MutableHashMap.empty<string, string>()
-            const fileSystem = new Project().getFileSystem()
-            const readFile = fileSystem.readFileSync.bind(fileSystem)
-            fileSystem.readFileSync = (path, encoding) => {
-              const content = readFile(path, encoding)
-              MutableHashMap.set(texts, path, content)
-              return content
-            }
-            const project = new Project({ tsConfigFilePath: config, fileSystem })
-            // The compiler can also supply library sources from memory.
-            for (const source of project.getProgram().compilerObject.getSourceFiles()) {
-              MutableHashMap.set(texts, source.fileName, source.text)
-            }
-            return texts
-          },
-          catch: (cause) => RepoError.make({ path: config, message: Formatter.format(cause) })
+      const computed = yield* Effect.reduce(
+        configs,
+        HashMap.empty<string, string>,
+        Effect.fnUntraced(function* (computed, config) {
+          const inputs = yield* Effect.try({
+            try: () => {
+              const texts = MutableHashMap.empty<string, string>()
+              const fileSystem = new Project().getFileSystem()
+              const readFile = fileSystem.readFileSync.bind(fileSystem)
+              fileSystem.readFileSync = (path, encoding) => {
+                const content = readFile(path, encoding)
+                MutableHashMap.set(texts, path, content)
+                return content
+              }
+              const project = new Project({ tsConfigFilePath: config, fileSystem })
+              // The compiler can also supply library sources from memory.
+              for (const source of project.getProgram().compilerObject.getSourceFiles()) {
+                MutableHashMap.set(texts, source.fileName, source.text)
+              }
+              return texts
+            },
+            catch: (cause) => RepoError.make({ path: config, message: Formatter.format(cause) })
+          })
+          return yield* Effect.reduce(
+            inputs,
+            () => computed,
+            Effect.fnUntraced(function* (hashes, [filename, content]) {
+              const path = repo.relative(filename, repo.root)
+              if (HashMap.has(hashes, path)) return hashes
+              const hash = yield* repo.sha256(encoder.encode(content))
+              return HashMap.set(hashes, path, hash)
+            })
+          )
         })
-        for (const [filename, content] of inputs) {
-          const path = repo.relative(filename, repo.root)
-          if (!MutableHashMap.has(computed, path)) {
-            const hash = yield* repo.sha256(encoder.encode(content))
-            MutableHashMap.set(computed, path, hash)
-          }
-        }
-      }
+      )
       const program = A.sort(
         A.map(A.fromIterable(computed), ([path, hash]) => `${path}\u0000${hash}`),
         Order.String

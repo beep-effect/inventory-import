@@ -47,6 +47,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -57,7 +58,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import { children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 /** The names a helper's parameter takes when it is the value the helper acts on. */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]
@@ -135,18 +136,20 @@ const unwrapped = (node: unknown): unknown =>
     ? unwrapped(node["expression"])
     : node
 
-/** Every node of a tree once, from a list of its own rather than the stack. */
-export const nodesOf = (program: Node): ReadonlyArray<Node> => {
-  const all: Array<Node> = []
-  const left: Array<Node> = [program]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    all.push(node)
-    for (const next of children(node)) left.push(next)
+/** Walk a syntax tree in last-child-first order with an explicit stack. */
+const walkDepthFirst = <T>(roots: ReadonlyArray<T>) =>
+  function* (childrenOf: (value: T) => Iterable<T>): IterableIterator<T> {
+    const pending = A.copy(roots)
+    while (A.isArrayNonEmpty(pending)) {
+      const value = A.lastNonEmpty(pending)
+      pending.pop()
+      yield value
+      for (const next of childrenOf(value)) pending.push(next)
+    }
   }
-  return all
-}
+
+/** Every node of a tree once, with the last child visited first. */
+export const nodesOf = (program: Node): ReadonlyArray<Node> => A.fromIterable(walkDepthFirst([program])(children))
 
 /** A named module member; unrelated libraries' similarly named helpers do not qualify. */
 const moduleMember: {
@@ -328,18 +331,13 @@ const effectDual: {
 })
 
 /** A function body's own `return` statements: a function's inside it returns for that function, and is not walked. */
-const returnStatements = (body: Node): ReadonlyArray<Node> => {
-  const found: Array<Node> = []
-  const left: Array<Node> = [body]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (typeIs(node, ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"])) continue
-    if (node.type === "ReturnStatement") found.push(node)
-    else for (const child of children(node)) left.push(child)
-  }
-  return found
-}
+const returnStatements = (body: Node): ReadonlyArray<Node> =>
+  A.fromIterable(
+    Iterable.filter(
+      walkDepthFirst([body])((node) => (node.type === "ReturnStatement" || isFunction(node) ? [] : children(node))),
+      (node) => node.type === "ReturnStatement"
+    )
+  )
 
 /** Only the layer factory's own returns construct its service; callback return values belong to the callback. */
 const layerReturns = (effect: Node): ReadonlyArray<Node> => {
@@ -353,118 +351,120 @@ const layerReturns = (effect: Node): ReadonlyArray<Node> => {
   return returnStatements(body.value["body"])
 }
 
-/** Service contracts and the exact objects supplied to service layers. */
-const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
-  const found: Array<number> = []
-  for (const node of all) {
-    if (node.type === "ClassDeclaration" && isNode(node["superClass"])) {
-      const outer = node["superClass"]
-      const call = outer["callee"]
-      if (isNode(call) && call.type === "CallExpression" && moduleMember(call, "Context", "Service")) {
-        const args = call["typeArguments"]
-        const shape = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
-        for (const type of A.fromOption(O.flatMap(shape, (value) => localType(value, all, [])))) {
-          for (const member of typeMembers(type)) {
+/** Contract members that need a data-last signature. */
+const contractDualBreaks =
+  (all: ReadonlyArray<Node>) =>
+  (node: Node): ReadonlyArray<number> => {
+    if (node.type !== "ClassDeclaration" || !isNode(node["superClass"])) return []
+    const call = node["superClass"]["callee"]
+    if (!isNode(call) || call.type !== "CallExpression" || !moduleMember(call, "Context", "Service")) return []
+    const args = call["typeArguments"]
+    const shape = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
+    return O.match(
+      O.flatMap(shape, (value) => localType(value, all, [])),
+      {
+        onNone: () => [],
+        onSome: (type) =>
+          A.flatMap(typeMembers(type), (member) => {
             const signatures = signaturesOf(member, all)
-            if (
-              A.some(signatures, (signature) => {
-                const returned = localType(signature["returnType"], all, [])
-                if (O.exists(returned, (result) => result.type === "TSFunctionType")) {
-                  return (
-                    valuesOf(signature).length >= 2 &&
-                    !A.some(
-                      signatures,
-                      (direct) => valuesOf(direct).length >= 2 && hasDataLast(direct, [signature], all)
-                    )
-                  )
-                }
-                return valuesOf(signature).length >= 2 && !hasDataLast(signature, signatures, all)
-              })
-            ) {
-              found.push(member.start)
-            }
-          }
-        }
+            const missingDual = A.some(signatures, (signature) => {
+              const returned = localType(signature["returnType"], all, [])
+              if (O.exists(returned, (result) => result.type === "TSFunctionType")) {
+                return (
+                  valuesOf(signature).length >= 2 &&
+                  !A.some(signatures, (direct) => valuesOf(direct).length >= 2 && hasDataLast(direct, [signature], all))
+                )
+              }
+              return valuesOf(signature).length >= 2 && !hasDataLast(signature, signatures, all)
+            })
+            return missingDual ? [member.start] : []
+          })
       }
-    }
+    )
+  }
+
+/** The objects supplied to a service layer, with or without its own constructor. */
+const dualLayerObjects =
+  (all: ReadonlyArray<Node>) =>
+  (node: Node): ReadonlyArray<Node> => {
     if (
       node.type !== "CallExpression" ||
       !(moduleMember(node, "Layer", "effect") || moduleMember(node, "Layer", "succeed"))
     )
-      continue
+      return []
     const args = nodesIn(node["arguments"])
     const service = A.head(args)
     const supplied = A.get(args, 1)
-    if (O.isNone(service) || O.isNone(supplied)) continue
-    const objects: Array<Node> = []
-    if (moduleMember(node, "Layer", "succeed")) {
-      const direct = localValue(supplied.value, all, [])
-      if (
-        O.isSome(direct) &&
-        (direct.value.type === "ObjectExpression" ||
-          (direct.value.type === "CallExpression" &&
+    if (O.isNone(service) || O.isNone(supplied)) return []
+    const values = moduleMember(node, "Layer", "succeed")
+      ? [supplied.value]
+      : A.flatMap(layerReturns(supplied.value), (returned) =>
+          returned.type === "ReturnStatement" ? [returned["argument"]] : []
+        )
+    return A.flatMap(values, (value) => {
+      const candidate = localValue(value, all, [])
+      return O.exists(
+        candidate,
+        (object) =>
+          object.type === "ObjectExpression" ||
+          (object.type === "CallExpression" &&
             P.isString(service.value["name"]) &&
-            moduleMember(direct.value, service.value["name"], "of")))
+            moduleMember(object, service.value["name"], "of"))
       )
-        objects.push(direct.value)
-    } else {
-      for (const returned of layerReturns(supplied.value)) {
-        if (returned.type !== "ReturnStatement") continue
-        const value = localValue(returned["argument"], all, [])
-        if (
-          O.isSome(value) &&
-          (value.value.type === "ObjectExpression" ||
-            (value.value.type === "CallExpression" &&
-              P.isString(service.value["name"]) &&
-              moduleMember(value.value, service.value["name"], "of")))
-        ) {
-          objects.push(value.value)
-        }
-      }
-    }
-    for (const object of objects) {
-      const made = object.type === "CallExpression" ? A.head(nodesIn(object["arguments"])) : O.some(object)
-      if (O.isNone(made)) continue
-      const resolved = localValue(made.value, all, [])
-      if (O.isNone(resolved) || resolved.value.type !== "ObjectExpression") continue
-      for (const property of nodesIn(resolved.value["properties"])) {
-        const value = localValue(property["value"], all, [])
-        if (O.isNone(value)) continue
-        const implementation = value.value
-        if (implementation.type === "CallExpression" && effectDual(implementation, all)) {
-          const bodies = A.flatMap(nodesIn(implementation["arguments"]), (argument) =>
-            isFunction(argument) ? [argument] : A.fromOption(effectFnBody(argument))
-          )
-          if (
-            A.some(
-              bodies,
-              (body) =>
-                valuesOf(body).length >= 2 &&
-                // `_self` is the subject a twin does not read, as the compiler's unused-parameter rule asks it be named.
-                !O.exists(A.head(valuesOf(body)), (parameter) =>
-                  O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
-                )
-            )
-          )
-            found.push(property.start)
-          continue
-        }
-        const body =
-          implementation.type === "CallExpression"
-            ? effectFnBody(implementation)
-            : isFunction(implementation)
-              ? O.some(implementation)
-              : O.none()
-        if (
-          O.exists(body, (fn) => valuesOf(fn).length >= 2) ||
-          (implementation.type === "CallExpression" && O.exists(calleeName(implementation), (name) => name === "dual"))
-        ) {
-          found.push(property.start)
-        }
-      }
-    }
+        ? O.toArray(candidate)
+        : []
+    })
   }
-  return A.dedupe(found)
+
+/** Service implementations that need a data-last form or a correctly named subject. */
+const implementationDualBreaks =
+  (all: ReadonlyArray<Node>) =>
+  (object: Node): ReadonlyArray<number> => {
+    const made = object.type === "CallExpression" ? A.head(nodesIn(object["arguments"])) : O.some(object)
+    if (O.isNone(made)) return []
+    const resolved = localValue(made.value, all, [])
+    if (O.isNone(resolved) || resolved.value.type !== "ObjectExpression") return []
+    return A.flatMap(nodesIn(resolved.value["properties"]), (property) => {
+      const value = localValue(property["value"], all, [])
+      if (O.isNone(value)) return []
+      const implementation = value.value
+      if (implementation.type === "CallExpression" && effectDual(implementation, all)) {
+        const bodies = A.flatMap(nodesIn(implementation["arguments"]), (argument) =>
+          isFunction(argument) ? [argument] : A.fromOption(effectFnBody(argument))
+        )
+        const missingSubject = A.some(
+          bodies,
+          (body) =>
+            valuesOf(body).length >= 2 &&
+            !O.exists(A.head(valuesOf(body)), (parameter) =>
+              O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
+            )
+        )
+        return missingSubject ? [property.start] : []
+      }
+      const body =
+        implementation.type === "CallExpression"
+          ? effectFnBody(implementation)
+          : isFunction(implementation)
+            ? O.some(implementation)
+            : O.none()
+      return O.exists(body, (fn) => valuesOf(fn).length >= 2) ||
+        (implementation.type === "CallExpression" && O.exists(calleeName(implementation), (name) => name === "dual"))
+        ? [property.start]
+        : []
+    })
+  }
+
+/** Service contracts and the exact objects supplied to service layers. */
+const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
+  const contracts = contractDualBreaks(all)
+  const objects = dualLayerObjects(all)
+  const implementations = implementationDualBreaks(all)
+  return A.dedupe(
+    Iterable.flatMap(all, (node) =>
+      node.type === "ClassDeclaration" ? contracts(node) : Iterable.flatMap(objects(node), implementations)
+    )
+  )
 }
 
 /**
@@ -567,22 +567,31 @@ const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
  * @example mutableProperties(program of "type A = { a: number }") // [its offset]
  */
 export const mutableProperties = (program: Node): ReadonlyArray<number> => {
-  const found: Array<number> = []
-  const left: Array<Step> = [{ node: program, parent: O.none(), inProperty: false, inTest: false }]
-  while (A.isArrayNonEmpty(left)) {
-    const { inProperty, inTest, node, parent } = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (augments(node)) continue
-    if (isProperty(node) && node["readonly"] !== true) found.push(node.start)
-    if (node.type === "TSMappedType" && !readonlyMapped(node)) found.push(node.start)
-    if (inProperty && !inTest && mutableArray(node, parent)) found.push(node.start)
+  const steps = walkDepthFirst<Step>([{ node: program, parent: O.none(), inProperty: false, inTest: false }])(({
+    node,
+    inProperty,
+    inTest
+  }) => {
+    if (augments(node)) return []
     const within = inProperty || isProperty(node) || node.type === "TSTypeAliasDeclaration"
-    for (const [key, next] of keyedChildren(node)) {
-      const test = inTest || (node.type === "TSConditionalType" && (key === "checkType" || key === "extendsType"))
-      left.push({ node: next, parent: O.some(node), inProperty: within, inTest: test })
-    }
-  }
-  return found
+    return Iterable.map(keyedChildren(node), ([key, next]) => ({
+      node: next,
+      parent: O.some(node),
+      inProperty: within,
+      inTest: inTest || (node.type === "TSConditionalType" && (key === "checkType" || key === "extendsType"))
+    }))
+  })
+  return A.fromIterable(
+    Iterable.flatMap(steps, ({ node, parent, inProperty, inTest }) => {
+      if (augments(node)) return []
+      // Independent checks can report the same offset.
+      return [
+        ...(isProperty(node) && node["readonly"] !== true ? [node.start] : []),
+        ...(node.type === "TSMappedType" && !readonlyMapped(node) ? [node.start] : []),
+        ...(inProperty && !inTest && mutableArray(node, parent) ? [node.start] : [])
+      ]
+    })
+  )
 }
 
 /** The names a file gives Effect's Schema module, imported whole from "effect/Schema". */
@@ -799,37 +808,39 @@ export const schemaTypesBroken = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
   const modules = schemaModules(all)
   const declared = declaredAtTop(program)
-  const found: Array<number> = []
-  for (const { exported, node } of declared) {
-    if (!exported) continue
+  const declarations = A.flatMap(declared, ({ exported, node }) => {
+    if (!exported) return []
     if (isSchemaClass(node, modules)) {
-      for (const name of A.fromOption(nameOf(node["id"]))) {
-        if (!encodedWrittenOut(namespaceMembers(declared, name), true)) found.push(node.start)
-      }
-      continue
+      return O.exists(nameOf(node["id"]), (name) => !encodedWrittenOut(namespaceMembers(declared, name), true))
+        ? [node.start]
+        : []
     }
-    if (node.type !== "VariableDeclaration") continue
-    for (const declarator of nodesIn(node["declarations"])) {
-      if (!isSchemaValue(declarator["init"], modules)) continue
-      for (const name of A.fromOption(nameOf(declarator["id"]))) {
+    if (node.type !== "VariableDeclaration") return []
+    return A.flatMap(nodesIn(node["declarations"]), (declarator) => {
+      if (!isSchemaValue(declarator["init"], modules)) return []
+      return O.exists(nameOf(declarator["id"]), (name) => {
         const typed = A.some(
           declared,
           (other) => isOwnTypeLine(other.node) && O.contains(nameOf(other.node["id"]), name)
         )
-        if (!typed || !encodedWrittenOut(namespaceMembers(declared, name), false)) found.push(declarator.start)
-      }
-    }
-  }
+        return !typed || !encodedWrittenOut(namespaceMembers(declared, name), false)
+      })
+        ? [declarator.start]
+        : []
+    })
+  })
   const ownLines = A.filter(all, isOwnTypeLine)
   const compared = A.flatMap(all, driftComparison)
-  for (const node of all) {
-    if (node.type !== "TSTypeQuery") continue
+  const queries = Iterable.flatMap(all, (node) => {
+    if (node.type !== "TSTypeQuery") return []
     const last = A.last(queryPath(node["exprName"]))
-    if (!O.exists(last, (name) => name === "Type" || name === "Encoded")) continue
-    if (A.some(ownLines, (line) => line["typeAnnotation"] === node) || A.contains(compared, node)) continue
-    found.push(node.start)
-  }
-  return A.dedupe(found)
+    return O.exists(last, (name) => name === "Type" || name === "Encoded") &&
+      !A.some(ownLines, (line) => line["typeAnnotation"] === node) &&
+      !A.contains(compared, node)
+      ? [node.start]
+      : []
+  })
+  return A.dedupe(Iterable.appendAll(declarations, queries))
 }
 
 /**
@@ -916,22 +927,9 @@ const ownReturns = (fn: Node): ReadonlyArray<Node> => {
   const body = fn["body"]
   if (!isNode(body)) return []
   if (body.type !== "BlockStatement") return [body]
-  const found: Array<Node> = []
-  const left: Array<Node> = [body]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (
-      node.type === "FunctionExpression" ||
-      node.type === "ArrowFunctionExpression" ||
-      node.type === "FunctionDeclaration"
-    )
-      continue
-    if (node.type === "ReturnStatement") {
-      if (isNode(node["argument"])) found.push(node["argument"])
-    } else for (const child of children(node)) left.push(child)
-  }
-  return found
+  return A.flatMap(returnStatements(body), (statement) =>
+    isNode(statement["argument"]) ? [statement["argument"]] : []
+  )
 }
 
 /** The values a layer's service is made of: what `X.of(…)` is given, or the object written in its place. */
@@ -1079,59 +1077,53 @@ const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
  */
 export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
-  const found: Array<number> = []
-  for (const node of all) {
+  const found = A.flatMap(all, (node) => {
     if (node.type === "ClassDeclaration" && isNode(node["superClass"])) {
       const call = node["superClass"]["callee"]
-      if (isNode(call) && call.type === "CallExpression" && moduleMember(call, "Context", "Service")) {
-        const shape = O.map(nameOf(node["id"]), (name) => `${name}Shape`)
-        const args = call["typeArguments"]
-        const given = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
-        const named = O.exists(
-          given,
-          (type) =>
-            type.type === "TSTypeReference" &&
-            O.exists(shape, (name) => O.contains(nameOf(type["typeName"]), name)) &&
-            A.some(
-              all,
-              (other) =>
-                other.type === "TSInterfaceDeclaration" &&
-                O.exists(shape, (name) => O.contains(nameOf(other["id"]), name))
-            )
-        )
-        if (!named) found.push(node.start)
-      }
-    }
-    if (node.type !== "CallExpression") continue
-    for (const parts of A.fromOption(layerParts(node))) {
-      const shape = `${parts.service}Shape`
-      for (const value of suppliedValues(parts)) {
-        const made = localValue(value, all, [])
-        if (O.isNone(made)) continue
-        const service = made.value
-        const isOf = service.type === "CallExpression" && moduleMember(service, parts.service, "of")
-        if (!isOf) {
-          found.push(service.start)
-          continue
-        }
-        const object = A.head(nodesIn(service["arguments"]))
-        if (O.isNone(object) || object.value.type !== "ObjectExpression") {
-          found.push(service.start)
-          continue
-        }
-        for (const property of nodesIn(object.value["properties"])) {
-          const key = nameOf(property["key"])
-          const shorthand = property.type === syntaxNodeTypes.Property && property["shorthand"] === true
-          const typed = O.exists(key, (member) =>
-            O.exists(declaratorBefore(all, member, property.start), (declarator) =>
-              typedAsMember(declarator, shape, member)
-            )
+      if (!isNode(call) || call.type !== "CallExpression" || !moduleMember(call, "Context", "Service")) return []
+      const shape = O.map(nameOf(node["id"]), (name) => `${name}Shape`)
+      const args = call["typeArguments"]
+      const given = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
+      const named = O.exists(
+        given,
+        (type) =>
+          type.type === "TSTypeReference" &&
+          O.exists(shape, (name) => O.contains(nameOf(type["typeName"]), name)) &&
+          A.some(
+            all,
+            (other) =>
+              other.type === "TSInterfaceDeclaration" &&
+              O.exists(shape, (name) => O.contains(nameOf(other["id"]), name))
           )
-          if (!shorthand || !typed) found.push(property.start)
-        }
-      }
+      )
+      return named ? [] : [node.start]
     }
-  }
+    if (node.type !== "CallExpression") return []
+    return O.match(layerParts(node), {
+      onNone: () => [],
+      onSome: (parts) => {
+        const shape = `${parts.service}Shape`
+        return A.flatMap(suppliedValues(parts), (value) => {
+          const made = localValue(value, all, [])
+          if (O.isNone(made)) return []
+          const service = made.value
+          if (service.type !== "CallExpression" || !moduleMember(service, parts.service, "of")) return [service.start]
+          const object = A.head(nodesIn(service["arguments"]))
+          if (O.isNone(object) || object.value.type !== "ObjectExpression") return [service.start]
+          return A.flatMap(nodesIn(object.value["properties"]), (property) => {
+            const key = nameOf(property["key"])
+            const shorthand = property.type === syntaxNodeTypes.Property && property["shorthand"] === true
+            const typed = O.exists(key, (member) =>
+              O.exists(declaratorBefore(all, member, property.start), (declarator) =>
+                typedAsMember(declarator, shape, member)
+              )
+            )
+            return shorthand && typed ? [] : [property.start]
+          })
+        })
+      }
+    })
+  })
   return A.dedupe([...found, ...helpersUnnamed(all), ...endpointsInline(all)])
 }
 
@@ -1243,17 +1235,12 @@ interface Standing {
 
 /** Every node of a tree with where it stands, another library's augmented types left out. */
 const standingsOf = (program: Node): ReadonlyArray<Standing> => {
-  const all: Array<Standing> = []
-  const left: Array<Standing> = [{ node: program, parent: O.none(), depth: 0 }]
-  while (A.isArrayNonEmpty(left)) {
-    const standing = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (augments(standing.node)) continue
-    all.push(standing)
+  const standings = walkDepthFirst<Standing>([{ node: program, parent: O.none(), depth: 0 }])((standing) => {
+    if (augments(standing.node)) return []
     const depth = isFunction(standing.node) ? standing.depth + 1 : standing.depth
-    for (const next of children(standing.node)) left.push({ node: next, parent: O.some(standing.node), depth })
-  }
-  return all
+    return Iterable.map(children(standing.node), (node) => ({ node, parent: O.some(standing.node), depth }))
+  })
+  return A.fromIterable(Iterable.filter(standings, ({ node }) => !augments(node)))
 }
 
 /** A member's name: an identifier's, or a string key's. */
@@ -1350,19 +1337,21 @@ const ownObjects = (all: ReadonlyArray<Standing>): ReadonlyArray<Node> => {
     const init = unwrapped(node["init"])
     return isFunction(init) ? [init] : []
   })
-  const roots: Array<unknown> = [
-    ...A.flatMap(all, ({ node }) => (untypedConst(node) ? [node["init"]] : [])),
-    ...A.flatMap(named, (fn) => (isNode(fn["returnType"]) ? [] : returnsOf(fn)))
-  ]
-  const found: Array<Node> = []
-  while (A.isArrayNonEmpty(roots)) {
-    const value = bare(A.lastNonEmpty(roots))
-    roots.splice(-1, 1)
-    if (!isNode(value) || value.type !== "ObjectExpression") continue
-    found.push(value)
-    for (const property of nodesIn(value["properties"])) roots.push(property["value"])
+  const objectOf = (root: unknown): O.Option<Node> => {
+    const value = bare(root)
+    return O.liftPredicate(value, isNode).pipe(O.filter((node) => node.type === "ObjectExpression"))
   }
-  return found
+  const roots = [
+    ...A.flatMap(all, ({ node }) => (untypedConst(node) ? O.toArray(objectOf(node["init"])) : [])),
+    ...A.flatMap(named, (fn) =>
+      isNode(fn["returnType"]) ? [] : A.flatMap(returnsOf(fn), (value) => O.toArray(objectOf(value)))
+    )
+  ]
+  return A.fromIterable(
+    walkDepthFirst(roots)((node) =>
+      Iterable.flatMap(nodesIn(node["properties"]), (property) => O.toArray(objectOf(property["value"])))
+    )
+  )
 }
 
 /**

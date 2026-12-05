@@ -19,35 +19,27 @@ const identity = (one: Pick<Arrival, "person" | "machine" | "harness">) => `${on
 
 /** Every receipt resets the clock regardless of its coverage. */
 export const quietOnes = ({ grants, receipts, now }: QuietInput): Array<QuietNotice> => {
-  let clocks = HashMap.empty<string, QuietNotice>()
-  for (const {
-    enrollment: { person, machine },
-    issuedAt,
-    harnesses
-  } of grants) {
-    for (const harness of harnesses) {
+  const enrolled = A.reduce(grants, HashMap.empty<string, QuietNotice>(), (clocks, grant) => {
+    const {
+      enrollment: { person, machine },
+      issuedAt,
+      harnesses
+    } = grant
+    return A.reduce(harnesses, clocks, (clocks, harness) => {
       const key = identity({ person, machine, harness })
       const previous = HashMap.get(clocks, key)
-      if (O.isNone(previous) || DateTime.isLessThan(issuedAt, previous.value.since)) {
-        clocks = HashMap.set(
-          clocks,
-          key,
-          QuietNotice.make({ person, machine, harness, since: issuedAt, hasReceipt: false })
-        )
-      }
-    }
-  }
-  for (const receipt of receipts) {
+      return O.isNone(previous) || DateTime.isLessThan(issuedAt, previous.value.since)
+        ? HashMap.set(clocks, key, QuietNotice.make({ person, machine, harness, since: issuedAt, hasReceipt: false }))
+        : clocks
+    })
+  })
+  const clocks = A.reduce(receipts, enrolled, (clocks, receipt) => {
     const key = identity(receipt)
     const previous = HashMap.get(clocks, key)
-    if (O.isSome(previous) && DateTime.isGreaterThanOrEqualTo(receipt.receivedAt, previous.value.since)) {
-      clocks = HashMap.set(
-        clocks,
-        key,
-        QuietNotice.make({ ...previous.value, since: receipt.receivedAt, hasReceipt: true })
-      )
-    }
-  }
+    return O.isSome(previous) && DateTime.isGreaterThanOrEqualTo(receipt.receivedAt, previous.value.since)
+      ? HashMap.set(clocks, key, QuietNotice.make({ ...previous.value, since: receipt.receivedAt, hasReceipt: true }))
+      : clocks
+  })
   const cutoff = DateTime.subtractDuration(now, silence)
   return A.filter(HashMap.values(clocks), (clock) => DateTime.isLessThanOrEqualTo(clock.since, cutoff))
 }

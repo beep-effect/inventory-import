@@ -43,6 +43,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -255,13 +256,10 @@ interface Held {
  * Every node of a tree once, each with the start of its nearest statement, property, class field or array element,
  * when no function and no call the law reads (`reads`) stands between them.
  */
-const heldNodes = (input: { readonly program: Node; readonly reads: (node: Node) => boolean }): ReadonlyArray<Held> => {
-  const all: Array<Held> = []
+function* heldNodes(input: { readonly program: Node; readonly reads: (node: Node) => boolean }): Generator<Held> {
   const left: Array<Held> = [{ node: input.program, holder: O.none() }]
-  while (A.isArrayNonEmpty(left)) {
-    const held = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    all.push(held)
+  for (let held = left.pop(); held !== undefined; held = left.pop()) {
+    yield held
     const elements = held.node.type === "ArrayExpression" ? nodes(held.node["elements"]) : []
     const inherited = input.reads(held.node) ? O.none<number>() : held.holder
     for (const next of children(held.node)) {
@@ -274,7 +272,6 @@ const heldNodes = (input: { readonly program: Node; readonly reads: (node: Node)
       left.push({ node: next, holder })
     }
   }
-  return all
 }
 
 /** A line comment's text and where it starts; none for a block comment. */
@@ -377,24 +374,21 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
     Order.mapInput(Order.Number, ({ held }: { readonly held: Held }) => held.node.start)
   )
   // A mark keeps one call: the first below it, directly or through what holds the call.
-  const { found } = A.reduce(
-    read,
-    { used: A.empty<number>(), found: A.empty<LiteralCasePlace>() },
-    ({ used, found }, { held, refusable }) => {
-      const above = A.map(A.append(A.fromOption(held.holder), held.node.start), (at) => lineAt(at) - 1)
-      const kept = A.findFirst(above, (line) => A.contains(markedLines, line) && !A.contains(used, line))
-      return O.match(kept, {
-        onSome: (line) => ({ used: A.append(used, line), found }),
-        onNone: () => ({
+  const [, findings] = A.mapAccum(read, HashSet.empty<number>(), (used, { held, refusable }) => {
+    const above = A.map(A.append(A.fromOption(held.holder), held.node.start), (at) => lineAt(at) - 1)
+    const kept = A.findFirst(above, (line) => A.contains(markedLines, line) && !HashSet.has(used, line))
+    return O.isSome(kept)
+      ? [HashSet.add(used, kept.value), []]
+      : [
           used,
-          found: A.appendAll(
-            found,
-            A.map(refusable, ({ member, at }) => ({ line: lineAt(at), member, word: pascalWord(member) }))
-          )
-        })
-      })
-    }
-  )
+          A.map(refusable, ({ member, at }): LiteralCasePlace => ({
+            line: lineAt(at),
+            member,
+            word: pascalWord(member)
+          }))
+        ]
+  })
+  const found = A.flatten(findings)
   const emptyMarks = A.sort(
     A.map(
       A.filter(marks, ({ why }) => !why),

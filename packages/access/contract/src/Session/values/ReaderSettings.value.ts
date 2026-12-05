@@ -4,8 +4,10 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -130,31 +132,26 @@ const negotiated = (header: string | undefined): O.Option<Shipped> => {
   if (!withinLanguageBudget(header)) return O.none()
   const parts = Str.split(header, ",")
   if (parts.length > 32) return O.none()
-  const ranges: Array<LanguageRange> = []
-  for (const part of parts) {
-    const match = Str.match(part, rangePattern)
-    if (O.isNone(match)) return O.none()
-    const range = S.decodeUnknownOption(LanguageRange)({
-      tag: match.value[1],
-      ...R.getSomes({ weight: O.fromUndefinedOr(match.value[2]) })
-    })
-    if (O.isNone(range)) return O.none()
-    ranges.push(range.value)
-  }
-  let best = O.none<Shipped>()
-  let highest = 0
-  let earliest = Infinity
-  for (const shipped of Shipped.literals) {
-    let specificity = -1
-    let weight = 0
-    let index = 0
-    for (const [position, range] of ranges.entries()) {
+  const decodeRange = S.decodeUnknownOption(LanguageRange)
+  const ranges = O.all(
+    Iterable.map(parts, (part) =>
+      O.flatMap(Str.match(part, rangePattern), (match) =>
+        decodeRange({
+          tag: match[1],
+          ...R.getSomes({ weight: O.fromUndefinedOr(match[2]) })
+        })
+      )
+    )
+  )
+  if (O.isNone(ranges)) return O.none()
+  return A.reduce(Shipped.literals, { language: O.none<Shipped>(), weight: 0, index: Infinity }, (best, shipped) => {
+    const preference = A.reduce(ranges.value, { specificity: -1, weight: 0, index: 0 }, (current, range, index) => {
       const tag = range.tag
       const base = Str.split(tag, "-")[0]
       const target = O.exists(mexicanRange, (range) => tag === range || Str.startsWith(tag, `${range}-`))
         ? readerTags.mexicanSpanish
         : base
-      const match =
+      const specificity =
         target === shipped
           ? 2
           : shipped === readerTags.mexicanSpanish && tag === readerTags.spanish
@@ -162,17 +159,14 @@ const negotiated = (header: string | undefined): O.Option<Shipped> => {
             : tag === "*"
               ? 0
               : -1
-      if (match > specificity || (match >= 0 && match === specificity && range.weight > weight)) {
-        specificity = match
-        weight = range.weight
-        index = position
-      }
-    }
-    if (weight > 0 && (weight > highest || (weight === highest && index < earliest))) {
-      best = O.some(shipped)
-      highest = weight
-      earliest = index
-    }
-  }
-  return best
+      return specificity > current.specificity ||
+        (specificity >= 0 && specificity === current.specificity && range.weight > current.weight)
+        ? { specificity, weight: range.weight, index }
+        : current
+    })
+    return preference.weight > 0 &&
+      (preference.weight > best.weight || (preference.weight === best.weight && preference.index < best.index))
+      ? { language: O.some(shipped), weight: preference.weight, index: preference.index }
+      : best
+  }).language
 }

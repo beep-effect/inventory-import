@@ -61,19 +61,22 @@ const readTerms = Effect.fn("Glossary.readTerms")(function* (): Effect.fn.Return
   const graph = yield* (yield* Corpus).graph
   const unread = A.findFirst(graph.unread, (doc) => Str.startsWith("docs/terms/")(doc.path))
   if (O.isSome(unread)) return yield* problem(unread.value.path, unread.value.reason)
-  const terms: Array<Omit<GlossaryEntry, "description">> = []
-  for (const doc of HashMap.values(graph.documents)) {
-    if (!isTermFile(doc.path)) continue
-    if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
-    const parsed = S.decodeUnknownOption(TermFrontmatter)(doc.frontmatter.fields)
-    if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")
-    terms.push({
-      slug: Str.slice("docs/terms/".length, -3)(doc.path),
-      term: yield* S.encodeEffect(TermFrontmatter)(parsed.value).pipe(
-        Effect.mapError((cause) => problem(doc.path, cause.message))
-      )
-    })
-  }
+  const terms = yield* Effect.forEach(
+    A.filter(HashMap.values(graph.documents), (doc) => isTermFile(doc.path)),
+    (doc) =>
+      Effect.gen(function* () {
+        if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
+        const parsed = S.decodeUnknownOption(TermFrontmatter)(doc.frontmatter.fields)
+        if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")
+        return {
+          slug: Str.slice("docs/terms/".length, -3)(doc.path),
+          term: yield* S.encodeEffect(TermFrontmatter)(parsed.value).pipe(
+            Effect.mapError((cause) => problem(doc.path, cause.message))
+          )
+        }
+      }),
+    { concurrency: 1 }
+  )
   for (const { slug, term } of terms) {
     if (term.broader !== undefined && !A.some(terms, (other) => "terms/" + other.slug === term.broader))
       return yield* problem("docs/terms/" + slug + ".md", "missing broader term " + term.broader)
@@ -195,20 +198,27 @@ export const migrateGlossary = Effect.fn("Docs.migrateGlossary")(function* (
   const directory = repo.join(root, "docs/terms")
   if ((yield* fs.realPath(directory)) !== directory)
     return yield* problem(directory, "expected a regular term directory")
-  const additions: Array<GlossaryEntry> = []
-  for (const entry of parsed.success) {
-    const file = repo.join(directory, entry.slug + ".md")
-    if (!(yield* repo.exists(file))) additions.push(entry)
-    else if (
-      (yield* fs.realPath(file)) !== file ||
-      (yield* repo.text(file)) !== tradeTermFile(entry) ||
-      !A.some(existing, (one) => one.slug === entry.slug)
-    )
-      return yield* problem(file, "an existing term differs from the migration or is outside the corpus")
-    else continue
-    const ignored = yield* repo.run("git", ["check-ignore", "-q", "--", file])
-    if (ignored.code !== 1) return yield* problem(file, "cannot add this term to the Git corpus")
-  }
+  const checked = yield* Effect.forEach(
+    parsed.success,
+    (entry) =>
+      Effect.gen(function* () {
+        const file = repo.join(directory, entry.slug + ".md")
+        if (yield* repo.exists(file)) {
+          if (
+            (yield* fs.realPath(file)) !== file ||
+            (yield* repo.text(file)) !== tradeTermFile(entry) ||
+            !A.some(existing, (one) => one.slug === entry.slug)
+          )
+            return yield* problem(file, "an existing term differs from the migration or is outside the corpus")
+          return O.none()
+        }
+        const ignored = yield* repo.run("git", ["check-ignore", "-q", "--", file])
+        if (ignored.code !== 1) return yield* problem(file, "cannot add this term to the Git corpus")
+        return O.some(entry)
+      }),
+    { concurrency: 1 }
+  )
+  const additions = A.getSomes(checked)
   const history = repo.join(root, receipt)
   const recorded = yield* repo.exists(history)
   if (recorded && ((yield* fs.realPath(history)) !== history || (yield* repo.text(history)) !== completion))

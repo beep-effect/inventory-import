@@ -163,13 +163,17 @@ describe("MySteps on the memory host", () => {
 
         const forged = yield* Effect.flip(a.UndoRowStep(undo({ undo: 3 })))
         expect(S.is(NotWhatWasUnder)(forged)).toBe(true)
-        let sawUndone = 0
-        for (const change of [3, 2, 1]) {
-          const under = yield* a.MyStepUnder({ importId, change })
-          assertTrue(O.isSome(under))
-          yield* synced(a.UndoRowStep(undo({ undo: change, ...under.value, sawUndone })))
-          sawUndone = change
-        }
+        const sawUndone = yield* Effect.reduce(
+          [3, 2, 1],
+          () => 0,
+          (sawUndone, change) =>
+            Effect.gen(function* () {
+              const under = yield* a.MyStepUnder({ importId, change })
+              assertTrue(O.isSome(under))
+              yield* synced(a.UndoRowStep(undo({ undo: change, ...under.value, sawUndone })))
+              return change
+            })
+        )
         const undone = yield* a.MySteps({ importId })
         expect(readyToRedo(undone.entries)).toEqual([1, 2, 3])
         const first = A.findFirst(undone.entries, (step) => step.change === 1)

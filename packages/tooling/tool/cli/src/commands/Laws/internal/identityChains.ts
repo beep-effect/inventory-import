@@ -145,13 +145,18 @@ export const isIdentityModule = (module: string): boolean => module === "@beep/i
 export const isIdentityFileImport = (module: string): boolean => /(^|\/)internal\/identity(\.ts)?$/.test(module)
 
 /** A path joined and normalised: `a/b/../c` is `a/c`. */
-export const normalised = (path: string): string =>
-  A.join(
-    A.reduce(Str.split(path, "/"), A.empty<string>(), (parts, part) =>
-      part === "." || Str.isEmpty(part) ? parts : part === ".." ? A.dropRight(parts, 1) : A.append(parts, part)
-    ),
-    "/"
-  )
+export const normalised = (path: string): string => {
+  function* retained() {
+    let parents = 0
+    for (const part of A.reverse(Str.split(path, "/"))) {
+      if (part === "." || Str.isEmpty(part)) continue
+      if (part === "..") parents += 1
+      else if (parents > 0) parents -= 1
+      else yield part
+    }
+  }
+  return A.join(A.reverse(A.fromIterable(retained())), "/")
+}
 
 /** The folder of a path from the root. */
 export const folderOf = (file: string): string => A.join(A.dropRight(Str.split(file, "/"), 1), "/")

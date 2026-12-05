@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -218,7 +219,6 @@ const memberBindings = ({
   readonly checker: ts.TypeChecker
   readonly sources: ReadonlyArray<ts.SourceFile>
 }) => {
-  const bindings = new WeakMap<ts.Declaration, ts.CallExpression>()
   const readers = new WeakMap<ts.SourceFile, ReturnType<typeof dualCall>>()
   const readerFor = (file: ts.SourceFile) => {
     const found = readers.get(file)
@@ -227,7 +227,7 @@ const memberBindings = ({
     readers.set(file, read)
     return read
   }
-  const remember = ({
+  const declared = ({
     type,
     name,
     call
@@ -235,10 +235,9 @@ const memberBindings = ({
     readonly type: ts.Type | undefined
     readonly name: string
     readonly call: ts.CallExpression
-  }): void => {
-    A.forEach(type?.getProperty(name)?.declarations ?? [], (member) => bindings.set(member, call))
-  }
-  const findBindings = (node: ts.Node): void => {
+  }): Iterable<readonly [ts.Declaration, ts.CallExpression]> =>
+    Iterable.map(type?.getProperty(name)?.declarations ?? [], (member) => [member, call] as const)
+  const declarationsOf = (node: ts.Node): Iterable<readonly [ts.Declaration, ts.CallExpression]> => {
     if (
       (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
       ts.isObjectLiteralExpression(node.parent)
@@ -247,7 +246,7 @@ const memberBindings = ({
       if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
         const call = readerFor(node.getSourceFile())(ts.isPropertyAssignment(node) ? node.initializer : node.name)
         if (O.isSome(call))
-          remember({ type: checker.getContextualType(node.parent), name: name.text, call: call.value })
+          return declared({ type: checker.getContextualType(node.parent), name: name.text, call: call.value })
       }
     }
     if (
@@ -267,17 +266,45 @@ const memberBindings = ({
       if (O.isSome(call)) {
         const name = node.name.text
         const { clause, call: initializer } = call.value
-        A.forEach(clause.types, (type) => {
-          remember({ type: checker.getTypeAtLocation(type), name, call: initializer })
-        })
+        return Iterable.flatMap(clause.types, (type) =>
+          declared({ type: checker.getTypeAtLocation(type), name, call: initializer })
+        )
       }
     }
-    ts.forEachChild(node, findBindings)
+    return Iterable.empty()
   }
-  A.forEach(sources, (source) => {
-    if (!source.isDeclarationFile && !Str.includes("/node_modules/")(source.fileName)) findBindings(source)
-  })
-  return bindings
+  const childrenOf = (node: ts.Node): Iterable<ts.Node> => {
+    // TypeScript exposes child fields through callbacks. Keep its child arrays intact and in visit order.
+    const fields: Array<ReadonlyArray<ts.Node>> = []
+    ts.forEachChild(
+      node,
+      (child) => {
+        fields.push([child])
+      },
+      (children) => {
+        fields.push(children)
+      }
+    )
+    return Iterable.flatten(fields)
+  }
+  const walk = function* (root: ts.Node): Generator<ts.Node> {
+    yield root
+    const pending = [childrenOf(root)[Symbol.iterator]()]
+    while (A.isArrayNonEmpty(pending)) {
+      const current = pending[pending.length - 1]?.next()
+      if (current === undefined || current.done === true) pending.pop()
+      else {
+        yield current.value
+        pending.push(childrenOf(current.value)[Symbol.iterator]())
+      }
+    }
+  }
+  const owned = Iterable.filter(
+    sources,
+    (source) => !source.isDeclarationFile && !Str.includes("/node_modules/")(source.fileName)
+  )
+  const nodes: Iterable<ts.Node> = Iterable.flatMap(owned, walk)
+  return new WeakMap(Iterable.flatMap(nodes, declarationsOf))
 }
 
 /** The shared and signature blocks of member duals, while their declaring program is open. */

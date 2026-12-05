@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -157,30 +158,28 @@ const literalFrom: {
   (at: number): (code: string) => readonly [text: string, next: number]
   (code: string, at: number): readonly [text: string, next: number]
 } = dual(2, (code: string, at: number): readonly [text: string, next: number] => {
-  let text = ""
-  let i = at
-  while (i < code.length) {
-    const c = code[i] ?? ""
-    if (c === '"') {
-      let j = i + 1
-      while (j < code.length && code[j] !== '"') j += 1
-      if (j >= code.length) return [text, i]
-      text += Str.slice(i + 1, j)(code)
-      i = j + 1
-    } else if (c === "\\" && i + 1 < code.length) {
-      text += code[i + 1] ?? ""
-      i += 2
-    } else if (c === "[" && code[i + 1] === "$") {
-      const end = blockEnd(code, i)
-      const inside = Str.slice(i + 2, end - 1)(code)
-      text += O.match(Str.indexOf("-")(inside), { onNone: () => inside, onSome: (dash) => Str.slice(0, dash)(inside) })
-      i = end
-    } else if (Str.includes(c)(bareLiteral)) {
-      text += c
-      i += 1
-    } else return [text, i]
-  }
-  return [text, i]
+  const [next, text] = Iterable.reduce(
+    Iterable.unfold(at, (i): O.Option<readonly [readonly [string, number], number]> => {
+      if (i >= code.length) return O.none()
+      const c = code[i] ?? ""
+      if (c === '"') {
+        let j = i + 1
+        while (j < code.length && code[j] !== '"') j += 1
+        return j < code.length ? O.some([[Str.slice(i + 1, j)(code), j + 1], j + 1]) : O.none()
+      }
+      if (c === "\\" && i + 1 < code.length) return O.some([[code[i + 1] ?? "", i + 2], i + 2])
+      if (c === "[" && code[i + 1] === "$") {
+        const end = blockEnd(code, i)
+        const inside = Str.slice(i + 2, end - 1)(code)
+        const piece = O.match(Str.indexOf("-")(inside), { onNone: () => inside, onSome: (dash) => Str.slice(0, dash)(inside) })
+        return O.some([[piece, end], end])
+      }
+      return Str.includes(c)(bareLiteral) ? O.some([[c, i + 1], i + 1]) : O.none()
+    }),
+    [at, ""] satisfies readonly [number, string],
+    ([, text], [piece, next]): readonly [number, string] => [next, text + piece]
+  )
+  return [text, next]
 })
 
 /** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`. */
@@ -236,9 +235,8 @@ export const renderGeneral = (value: number): string => {
 
 const grouped = (digits: string): string => {
   const first = digits.length % 3
-  const groups: Array<string> = first === 0 ? [] : [Str.slice(0, first)(digits)]
-  for (let i = first; i < digits.length; i += 3) groups.push(Str.slice(i, i + 3)(digits))
-  return A.join(groups, ",")
+  const groups = A.unfold(first, (i) => i < digits.length ? O.some([Str.slice(i, i + 3)(digits), i + 3]) : O.none())
+  return A.join(first === 0 ? groups : A.prepend(groups, Str.slice(0, first)(digits)), ",")
 }
 
 /** A number under a `ZeroPadded` or `Fixed` format, or None when it is too large to write out in digits. */
@@ -384,49 +382,44 @@ const dateLetterFrom: {
 )
 
 /** A month letter just before seconds is minutes, as in "mm:ss". */
-const resolveMinutes = (tokens: Array<DateToken>): void => {
-  let after = ""
-  for (let k = tokens.length - 1; k >= 0; k -= 1) {
-    const token = tokens[k]
-    if (token === undefined || DateToken.isAnyOf(["Text", "AmPm"])(token)) continue
-    if (DateToken.guards.Month(token) && after === "Second") tokens[k] = DateToken.cases.Minute.make({ n: token.n })
-    else after = token.t
-  }
+const resolveMinutes = (tokens: ReadonlyArray<DateToken>): ReadonlyArray<DateToken> => {
+  const [, resolved] = A.mapAccum(A.reverse(tokens), "", (after, token) => {
+    if (DateToken.isAnyOf(["Text", "AmPm"])(token)) return [after, token]
+    if (DateToken.guards.Month(token) && after === "Second")
+      return [after, DateToken.cases.Minute.make({ n: token.n })]
+    return [token.t, token]
+  })
+  return A.reverse(resolved)
 }
 
 /** The tokens of a date format, or None when it holds something this package does not render. */
 const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
-  const tokens: Array<DateToken> = []
-  let last = ""
-  let i = 0
-  while (i < section.length) {
-    const c = Str.slice(i, i + 1)(section)
-    if (c === "*") {
-      i += 2
-      continue
+  const tokens = Iterable.unfold({ i: 0, last: "" }, ({ i, last }): O.Option<readonly [O.Option<DateToken>, { i: number; last: string }]> => {
+    while (i < section.length) {
+      const c = Str.slice(i, i + 1)(section)
+      if (c === "*") {
+        i += 2
+        continue
+      }
+      if (c === "[") {
+        const end = blockEnd(section, i)
+        if (elapsed.test(Str.slice(i, end)(section))) return O.some([O.none(), { i: end, last }])
+        i = end
+        continue
+      }
+      const lower = Str.toLowerCase(c)
+      if (isDateTokenLetter(lower)) {
+        const [token, next] = dateLetterFrom(section, i, lower, last)
+        return O.some([O.some(token), { i: next, last: lower }])
+      }
+      const literal = dateTextFrom(section, i, c)
+      if (O.isNone(literal)) return O.some([O.none(), { i: section.length, last }])
+      const [v, next] = literal.value
+      return O.some([O.some(DateToken.cases.Text.make({ v })), { i: next, last }])
     }
-    if (c === "[") {
-      const end = blockEnd(section, i)
-      if (elapsed.test(Str.slice(i, end)(section))) return O.none()
-      i = end
-      continue
-    }
-    const lower = Str.toLowerCase(c)
-    if (isDateTokenLetter(lower)) {
-      const [token, next] = dateLetterFrom(section, i, lower, last)
-      tokens.push(token)
-      last = lower
-      i = next
-      continue
-    }
-    const literal = dateTextFrom(section, i, c)
-    if (O.isNone(literal)) return O.none()
-    const [v, next] = literal.value
-    tokens.push(DateToken.cases.Text.make({ v }))
-    i = next
-  }
-  resolveMinutes(tokens)
-  return O.some(tokens)
+    return O.none()
+  })
+  return O.map(O.all(tokens), resolveMinutes)
 }
 
 const padded: {
@@ -472,11 +465,5 @@ export const renderDate = (input: {
     Minute: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.minute, n))),
     Second: ({ n }) => (n > 2 ? O.none() : O.some(padded(parts.second, n)))
   })
-  let text = ""
-  for (const token of tokens) {
-    const piece = shown(token)
-    if (O.isNone(piece)) return piece
-    text += piece.value
-  }
-  return O.some(text)
+  return O.map(O.all(Iterable.map(tokens, shown)), (pieces) => A.join(pieces, ""))
 }

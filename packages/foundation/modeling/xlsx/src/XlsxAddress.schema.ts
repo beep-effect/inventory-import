@@ -8,7 +8,10 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as Reducer from "effect/Reducer"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -87,16 +90,16 @@ export declare namespace XlsxRowNumber {
  *
  * @category utilities
  */
-export const columnLetters = (column: XlsxColumn): string => {
-  let n = column + 1
-  let letters = ""
-  while (n > 0) {
-    const rest = (n - 1) % 26
-    letters = String.fromCharCode(65 + rest) + letters
-    n = Math.floor((n - 1) / 26)
-  }
-  return letters
-}
+export const columnLetters = (column: XlsxColumn): string =>
+  prependLetters.combineAll(
+    Iterable.unfold(column + 1, (remaining) => {
+      if (!(remaining > 0)) return O.none()
+      const place = (remaining - 1) % 26
+      return O.some([String.fromCharCode(65 + place), Math.floor((remaining - 1) / 26)])
+    })
+  )
+
+const prependLetters = Reducer.flip(Str.ReducerConcat)
 
 const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
   S.decode(SchemaTransformation.toUpperCase()),
@@ -124,16 +127,13 @@ const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 /** The 0-based column of uppercase letters, counted in base 26; `XlsxColumn` then bounds it. */
 const columnOfLetters = SchemaGetter.transformEffect<number, string>((uppercase) => {
-  let n = 0
-  for (const letter of uppercase) {
-    const place = Str.indexOf(letter)(ALPHABET)
-    if (O.isNone(place))
-      return Effect.fail(
-        new SchemaIssue.InvalidValue({ message: `"${uppercase}" is not a column's letters` }, uppercase)
-      )
-    n = n * 26 + place.value + 1
-  }
-  return Effect.succeed(n - 1)
+  const places = A.takeWhileFilter(uppercase, (letter) =>
+    Result.fromOption(Str.indexOf(letter)(ALPHABET), () => letter)
+  )
+  // Each accepted letter is one UTF-16 unit. A shorter prefix found an invalid letter.
+  return places.length === uppercase.length
+    ? Effect.succeed(A.reduce(places, 0, (column, place) => column * 26 + place + 1) - 1)
+    : Effect.fail(new SchemaIssue.InvalidValue({ message: `"${uppercase}" is not a column's letters` }, uppercase))
 })
 
 /**

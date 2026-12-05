@@ -14,6 +14,7 @@ import * as Formatter from "effect/Formatter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -209,71 +210,78 @@ export const takes: {
   (world: World, save: Pick<Save, "delta" | "madeOn" | "over" | "live">): Save["answer"]
 } = dual(2, (world: World, save: Pick<Save, "delta" | "madeOn" | "over" | "live">): Save["answer"] => {
   const decisions: Record<string, SavedDecisions[string]> = { ...world.current.server.decisions }
-  const notApplied: Array<StaleAccept> = []
-  const decidedSince: Array<DecidedSince> = []
-  for (const [row, value] of R.toEntries(rowsOf(save.delta))) {
-    const stored = R.get(world.current.server.decisions, row)
-    const names = R.get(save.over, row)
-    const matchedSince = O.match(R.get(save.madeOn, row), {
-      onNone: () => world.current.server.matchedAt > 0,
-      onSome: (revision) => revision < world.current.server.matchedAt
-    })
-    const stale = hasAccept(value) && matchedSince
-    const written = stale ? withoutAccept(value) : value
-    // What a match took from a decision a tab of hers decided and last saved, as the server credits both: `before` holds
-    // what each match since the last write took from. `byElse` and `decidedByHer` may both be set, when somebody else turns
-    // an empty decision into none or back (`stores` reads them as the same decision), but `before` is then empty: a
-    // store empties it and a match adds only a row with an accept, which an empty decision or none is not, so `byElse`
-    // decides nothing here.
-    const takenFromHers = (one: Value): boolean =>
-      world.current.decidedByHer[row] === true &&
-      world.current.byElse[row] !== true &&
-      isIn(world.current.before[row], one)
-    const leftOf = (one: Value): boolean =>
-      sameDecision(stored, one) || ((matchedSince || takenFromHers(one)) && sameDecision(stored, withoutAccept(one)))
-    if (O.exists(names, (values) => !sameDecision(stored, written) && !A.some(values, leftOf))) {
-      decidedSince.push(
-        DecidedSince.make({ rowId: row, theirs: O.filter(stored, (one) => !sameDecision(O.some(one), O.none())) })
-      )
-      continue
-    }
-    // A row key of the test's own: not checked.
-    if (stale)
-      notApplied.push(StaleAccept.make({ rowId: row, field: "unitCost", kind: "Accept" }, { disableChecks: true }))
-    replaces(world, { row, value: written, named: names, isLive: A.contains(save.live, row) })
-    keeps(world, row, written)
-    updateWorld(world, {
-      sentByHer: R.set(world.current.sentByHer, row, [
-        ...O.match(R.get(world.current.sentByHer, row), { onNone: A.empty, onSome: identity }),
-        written
-      ])
-    })
-    // A closed tab's decision this tab took up and sent is that tab's: the line may say another tab decided it.
-    const by: Writer = A.some(
-      world.current.facts,
-      (fact) => fact.row === row && !fact.here && isPartOf(fact.value, written)
-    )
-      ? "AnotherTab"
-      : "ThisTab"
-    // Saved as it already was: what is stored stays, and so does whom the server credits with deciding it
-    // (`decidedByHer`); this save's writer is who saved it last.
-    if (Eq.equals(stored, written)) {
-      stores(world, row, written, by)
-      continue
-    }
-    stores(world, row, written, by)
-    O.match(written, {
-      onNone: () => {
-        delete decisions[row]
-      },
-      onSome: (written) => {
-        decisions[row] = written
+  const [applied, decidedSince] = A.partition(
+    R.toEntries(rowsOf(save.delta)),
+    ([row, value]): Result.Result<O.Option<StaleAccept>, DecidedSince> => {
+      const stored = R.get(world.current.server.decisions, row)
+      const names = R.get(save.over, row)
+      const matchedSince = O.match(R.get(save.madeOn, row), {
+        onNone: () => world.current.server.matchedAt > 0,
+        onSome: (revision) => revision < world.current.server.matchedAt
+      })
+      const stale = hasAccept(value) && matchedSince
+      const written = stale ? withoutAccept(value) : value
+      // What a match took from a decision a tab of hers decided and last saved, as the server credits both: `before` holds
+      // what each match since the last write took from. `byElse` and `decidedByHer` may both be set, when somebody else turns
+      // an empty decision into none or back (`stores` reads them as the same decision), but `before` is then empty: a
+      // store empties it and a match adds only a row with an accept, which an empty decision or none is not, so `byElse`
+      // decides nothing here.
+      const takenFromHers = (one: Value): boolean =>
+        world.current.decidedByHer[row] === true &&
+        world.current.byElse[row] !== true &&
+        isIn(world.current.before[row], one)
+      const leftOf = (one: Value): boolean =>
+        sameDecision(stored, one) || ((matchedSince || takenFromHers(one)) && sameDecision(stored, withoutAccept(one)))
+      if (O.exists(names, (values) => !sameDecision(stored, written) && !A.some(values, leftOf))) {
+        return Result.fail(
+          DecidedSince.make({ rowId: row, theirs: O.filter(stored, (one) => !sameDecision(O.some(one), O.none())) })
+        )
       }
-    })
-  }
+      // A row key of the test's own: not checked.
+      const applied = Result.succeed(
+        stale
+          ? O.some(StaleAccept.make({ rowId: row, field: "unitCost", kind: "Accept" }, { disableChecks: true }))
+          : O.none()
+      )
+      replaces(world, { row, value: written, named: names, isLive: A.contains(save.live, row) })
+      keeps(world, row, written)
+      updateWorld(world, {
+        sentByHer: R.set(world.current.sentByHer, row, [
+          ...O.match(R.get(world.current.sentByHer, row), { onNone: A.empty, onSome: identity }),
+          written
+        ])
+      })
+      // A closed tab's decision this tab took up and sent is that tab's: the line may say another tab decided it.
+      const by: Writer = A.some(
+        world.current.facts,
+        (fact) => fact.row === row && !fact.here && isPartOf(fact.value, written)
+      )
+        ? "AnotherTab"
+        : "ThisTab"
+      // Saved as it already was: what is stored stays, and so does whom the server credits with deciding it
+      // (`decidedByHer`); this save's writer is who saved it last.
+      const unchanged = Eq.equals(stored, written)
+      stores(world, row, written, by)
+      if (unchanged) return applied
+      O.match(written, {
+        onNone: () => {
+          delete decisions[row]
+        },
+        onSome: (written) => {
+          decisions[row] = written
+        }
+      })
+      return applied
+    }
+  )
   const changed = !Eq.equals(decisions, world.current.server.decisions)
   if (changed) moves(world, { decisions })
-  return O.some({ revision: world.current.server.revision, changed, notApplied, decidedSince })
+  return O.some({
+    revision: world.current.server.revision,
+    changed,
+    notApplied: A.getSomes(applied),
+    decidedSince
+  })
 })
 
 /** A view reaches the step that is drawn. `waiting`: it is given while a read of it is out. */

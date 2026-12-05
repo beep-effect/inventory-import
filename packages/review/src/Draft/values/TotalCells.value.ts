@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -78,7 +80,13 @@ const completeSource: {
 } = dual(2, (source: Readonly<Record<string, string>>, columns: ReadonlyArray<{ readonly id: string }>): Completed => {
   const cells = Completed.make(source)
   Object.setPrototypeOf(cells, null)
-  for (const column of columns) if (!R.has<string, string>(cells, column.id)) Object.assign(cells, { [column.id]: "" })
+  const missing = Iterable.filterMap(
+    columns,
+    Filter.fromPredicateOption(({ id }: { readonly id: string }) =>
+      R.has<string, string>(cells, id) ? O.none() : O.some([id, ""] as const)
+    )
+  )
+  Object.assign(cells, R.fromEntries(missing))
   completed.add(cells)
   completedSources.set(source, { columns, cells })
   return cells

@@ -8,6 +8,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -16,7 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Node, Statement, StatementsRead } from "./tryCode.ts"
-import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
+import { isNode, nodesIn, readStatements, wordsOf } from "./tryCode.ts"
 
 /** The package whose one function holds the one `throw` a test double may need. */
 export const throwHelper = "@beep/test-throw"
@@ -58,16 +60,12 @@ const inTree = (program: Node): ReadonlyArray<Statement<ThrowForm>> =>
   })
 
 /** In example code that does not parse: the word `throw`, not a member's name (`generator.throw`). */
-const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> => {
-  const found: Array<Statement<ThrowForm>> = []
-  scanWords({
-    code,
-    visit: ({ at, before, word }) => {
-      if (word === "throw" && before !== ".") found.push({ at, form: ThrowForm.Enum.Throw })
-    }
-  })
-  return found
-}
+const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> =>
+  A.fromIterable(
+    Iterable.flatMap(wordsOf(code), ({ at, before, word }) =>
+      word === "throw" && before !== "." ? [{ at, form: ThrowForm.Enum.Throw }] : []
+    )
+  )
 
 /**
  * Every `throw` statement of `source` and every place it names the helper, in its code and in its doc comments'

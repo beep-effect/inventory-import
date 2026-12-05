@@ -348,21 +348,17 @@ const playIn: {
   (choices: Choices, may: Play): void
 } = dual(2, (choices: Choices, may: Play): void => {
   const world = opened({})
-  const commands: Array<Command> = []
-  for (const [kind, which] of choices) {
-    const kinds = enabledIn(world, may)
-    const of = kinds[kind % Math.max(1, kinds.length)]
-    const command = of?.[which % of.length]
-    const proceed = O.match(O.fromUndefinedOr(command), {
-      onNone: () => false,
-      onSome: (command) => {
-        commands.push(command)
-        // The world moves on so the next draw is enabled by it; `broken` checks what must hold afterwards.
-        return O.match(O.liftThrowable(runIn)(world, command), { onNone: () => false, onSome: () => true })
-      }
+  const commands = A.unfold(0, (index) =>
+    O.flatMap(A.get(choices, index), ([kind, which]) => {
+      const kinds = enabledIn(world, may)
+      const of = kinds[kind % Math.max(1, kinds.length)]
+      return O.map(O.fromUndefinedOr(of?.[which % of.length]), (command) => {
+        // Keep a failing command in the ordering so `broken` can report it.
+        const next = O.isSome(O.liftThrowable(runIn)(world, command)) ? index + 1 : choices.length
+        return [command, next]
+      })
     })
-    if (!proceed) break
-  }
+  )
   const failure = broken(commands)
   O.map(failure, () => {
     const ordering = shortest(commands)

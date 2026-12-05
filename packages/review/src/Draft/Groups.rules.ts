@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
-import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
@@ -94,7 +93,7 @@ export const gathered = (input: { readonly fix: Fix; readonly rowId: string; rea
  * How a group's heading names its change: by the caller's label when it gave one; with none, by no value when its
  * rows end in different values (one value named for rows that get different ones would be false), or by its value.
  */
-export const headingOf = (group: Gathered): GroupHeading =>
+export const headingOf = (group: Pick<Gathered, "fix" | "mixed">): GroupHeading =>
   O.match(group.fix.label, {
     onSome: (label): GroupHeading => ({ kind: "Labelled", label }),
     onNone: (): GroupHeading => (group.mixed ? { kind: "Mixed" } : { kind: "Value" })
@@ -103,21 +102,17 @@ export const headingOf = (group: Gathered): GroupHeading =>
 export const variantsOf = (
   froms: ReadonlyArray<string>
 ): ReadonlyArray<{ readonly from: string; readonly count: number }> => {
-  const tally = MutableHashMap.empty<string, number>()
-  for (const from of froms) {
-    const seen = MutableHashMap.get(tally, from)
-    if (O.isSome(seen)) MutableHashMap.set(tally, from, seen.value + 1)
-    else MutableHashMap.set(tally, from, 1)
-  }
+  const tally = A.reduce(froms, HashMap.empty<string, number>(), (counts, from) =>
+    HashMap.modifyAt(counts, from, (count) => O.some(O.getOrElse(count, () => 0) + 1))
+  )
   return pipe(
-    A.fromIterable(tally),
-    A.map(([from, n]) => ({ from, count: n })),
+    Array.from(new Set(froms), (from) => ({ from, count: HashMap.getUnsafe(tally, from) })),
     A.sort(Order.mapInput(Order.flip(Order.Number), (variant: { readonly count: number }) => variant.count))
   )
 }
 
 /** The display fields shared by a waiting or already applied group. */
-export const fixGroupOf = ([id, group]: readonly [string, Gathered]): FixGroup =>
+export const fixGroupOf = ([id, group]: readonly [string, Omit<Gathered, "add">]): FixGroup =>
   FixGroup.fromFix(group.fix, {
     id,
     heading: headingOf(group),
@@ -133,23 +128,38 @@ export function waitingGroups(input: {
   readonly views: ReadonlyArray<RowView>
   readonly kind: O.Option<string>
 }): ReadonlyArray<FixGroup> {
-  const found = MutableHashMap.empty<string, Gathered>()
-  for (const view of input.views) {
-    // A row that cannot be imported as written is never part of a one-press group.
-    if (!RowView.guards.Needs(view) || view.blocked) continue
-    const proposed = Problem.fixOf(view.problem)
-    if (O.isNone(proposed) || O.isNone(proposed.value.group)) continue
-    if (O.isSome(input.kind) && !O.contains(input.kind, view.problem.kind)) continue
-    const fix = proposed.value
-    const groupId = proposed.value.group.value
-    const from = originText(view.original, fix.column)
-    const seen = MutableHashMap.get(found, groupId)
-    if (O.isSome(seen)) seen.value.add(view.row.id, from, fix)
-    else MutableHashMap.set(found, groupId, gathered({ fix, rowId: view.row.id, from }))
+  const rows = function* () {
+    for (const view of input.views) {
+      // A row that cannot be imported as written is never part of a one-press group.
+      if (!RowView.guards.Needs(view) || view.blocked) continue
+      const proposed = Problem.fixOf(view.problem)
+      if (O.isNone(proposed) || O.isNone(proposed.value.group)) continue
+      if (O.isSome(input.kind) && !O.contains(input.kind, view.problem.kind)) continue
+      const fix = proposed.value
+      yield {
+        groupId: proposed.value.group.value,
+        fix,
+        rowId: view.row.id,
+        from: originText(view.original, fix.column)
+      }
+    }
   }
   return pipe(
-    A.fromIterable(found),
-    A.map(fixGroupOf),
+    A.flatMap(A.fromIterable(Map.groupBy(rows(), (row) => row.groupId)), ([id, group]) => {
+      if (!A.isReadonlyArrayNonEmpty(group)) return []
+      const { fix } = group[0]
+      return [
+        fixGroupOf([
+          id,
+          {
+            fix,
+            rowIds: A.map(group, (row) => row.rowId),
+            froms: A.map(group, (row) => row.from),
+            mixed: A.some(group, (row) => row.fix.to !== fix.to)
+          }
+        ])
+      ]
+    }),
     A.sort(Order.mapInput(Order.flip(Order.Number), (group: FixGroup) => group.rowIds.length))
   )
 }

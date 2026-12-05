@@ -152,13 +152,15 @@ const otherTabs: {
   const legacy = progressKey(scopeOf(actor, id))
   const prefix = progressKey({ ...scopeOf(actor, id), screen: `import:${id}:waiting:` })
   const own = keyOf(actor, id, tab)
-  const found: Array<Entry> = []
-  for (const key of keys.value) {
-    if (key === own) continue
-    if (key === legacy) found.push({ key, tab: O.none() })
-    else if (Str.startsWith(prefix)(key)) found.push({ key, tab: O.some(Str.slice(Str.length(prefix))(key)) })
-  }
-  return found
+  return A.filterMap(
+    keys.value,
+    Filter.fromPredicateOption((key: string): O.Option<Entry> => {
+      if (key === own) return O.none()
+      if (key === legacy) return O.some({ key, tab: O.none() })
+      if (!Str.startsWith(prefix)(key)) return O.none()
+      return O.some({ key, tab: O.some(Str.slice(Str.length(prefix))(key)) })
+    })
+  )
 })
 
 /** One entry kept by another of the member's tabs: an older page's names no tab. */

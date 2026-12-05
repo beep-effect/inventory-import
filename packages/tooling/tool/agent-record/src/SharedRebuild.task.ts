@@ -15,6 +15,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -89,32 +90,37 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const data = yield* fs.makeTempDirectoryScoped()
-  let senders = HashMap.empty<string, { readonly person: GitHubLogin; readonly machine: MachineName }>()
-  let cursor: string | undefined
-  do {
-    const page = yield* client
-      .list({ query: cursor === undefined ? {} : { cursor } })
-      .pipe(Effect.mapError(stopped("Could not list shared evidence.")))
-    for (const key of page.keys) {
-      const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-      const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
-        prefix,
-        personPart,
-        machinePart,
-        runPart,
-        A.join(rest, "/")
-      ])
-      const bytes = yield* client
-        .read({ query: { person, machine, run, file } })
-        .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
-      const folder = `${person}.${machine}.${run}`
-      senders = HashMap.set(senders, folder, { person, machine })
-      const target = path.join(data, "sent", folder, file)
-      yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-      yield* fs.writeFile(target, bytes)
-    }
-    cursor = page.cursor
-  } while (cursor !== undefined)
+  const senders = yield* Stream.paginate(O.none<string>(), (cursor) =>
+    client.list({ query: O.isNone(cursor) ? {} : { cursor: cursor.value } }).pipe(
+      Effect.mapBoth({
+        onFailure: stopped("Could not list shared evidence."),
+        onSuccess: (page) => [page.keys, O.map(O.fromUndefinedOr(page.cursor), O.some)]
+      })
+    )
+  ).pipe(
+    Stream.runFoldEffect(
+      HashMap.empty<string, { readonly person: GitHubLogin; readonly machine: MachineName }>,
+      (senders, key) =>
+        Effect.gen(function* () {
+          const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
+          const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+            prefix,
+            personPart,
+            machinePart,
+            runPart,
+            A.join(rest, "/")
+          ])
+          const bytes = yield* client
+            .read({ query: { person, machine, run, file } })
+            .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
+          const folder = `${person}.${machine}.${run}`
+          const target = path.join(data, "sent", folder, file)
+          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+          yield* fs.writeFile(target, bytes)
+          return HashMap.set(senders, folder, { person, machine })
+        })
+    )
+  )
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
   let unreadByRepository = HashMap.empty<RepositoryName, HashSet.HashSet<string>>()
   const summary = yield* rebuild({

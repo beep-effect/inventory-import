@@ -86,32 +86,27 @@ const indexScope = (scope: ReadonlyArray<ObservedFile>) => {
   return { byPath, byChild }
 }
 
-// Returns the number of unresolved companion files contributed by this file.
-const appendCompanionClaims = (input: {
-  readonly child: ObservedFile
-  readonly index: ReturnType<typeof indexScope>
-  readonly append: (entry: DatedClaim) => void
-}) => {
-  const { child, index, append } = input
+const companionClaims = (input: { readonly child: ObservedFile; readonly index: ReturnType<typeof indexScope> }) => {
+  const { child, index } = input
   const match = /^([^/]+)\/(?:subagents|workflows)\//.exec(child.segment.file)
-  if (match === null) return 0
+  if (match === null) return { unmatched: 0, claims: [] }
   const root = match[1]
   const parent = HashMap.get(index.byPath, `${root}.jsonl`).pipe(
     O.flatMap(observedSession),
     O.filter((parent) => parent.endpoint.session.sessionId === root)
   )
-  if (O.isNone(parent)) return 1
+  if (O.isNone(parent)) return { unmatched: 1, claims: [] }
   if (O.isNone(child.observation)) {
-    return Str.endsWith(child.segment.file, ".jsonl") ? 1 : 0
+    return { unmatched: Number(Str.endsWith(child.segment.file, ".jsonl")), claims: [] }
   }
   const left = child.observation.value
   const right = parent.value.endpoint
   const recorded = index.byChild[left.session.sessionId] ?? []
   const calls = A.map(recorded, (call) => call.spawn)
   if (A.some(recorded, (call) => call.parent !== parent.value.file.key)) {
-    return 1
+    return { unmatched: 1, claims: [] }
   }
-  append({
+  const companion: DatedClaim = {
     day: child.day,
     claim: PartOf.make({
       left,
@@ -120,52 +115,50 @@ const appendCompanionClaims = (input: {
       trust: "Derived",
       evidence: A.dedupe([...child.evidence, ...parent.value.file.evidence])
     })
-  })
-  if (A.isReadonlyArrayNonEmpty(calls))
-    append({
-      day: child.day,
-      claim: SpawnedBy.make({
-        left,
-        right,
-        rule: spawned,
-        trust: "Recorded",
-        evidence: A.dedupe([...child.evidence, ...A.flatMap(calls, (call) => call.evidence)])
-      })
+  }
+  if (A.isReadonlyArrayEmpty(calls)) return { unmatched: 0, claims: [companion] }
+  const call: DatedClaim = {
+    day: child.day,
+    claim: SpawnedBy.make({
+      left,
+      right,
+      rule: spawned,
+      trust: "Recorded",
+      evidence: A.dedupe([...child.evidence, ...A.flatMap(calls, (call) => call.evidence)])
     })
-  return 0
+  }
+  return { unmatched: 0, claims: [companion, call] }
 }
 
-const appendSameRunClaims = (input: {
-  readonly group: ReadonlyArray<ObservedSession>
-  readonly append: (entry: DatedClaim) => void
-}) => {
-  const { group, append } = input
-  for (const a of group)
-    for (const b of group) {
-      if (a.file.key >= b.file.key || a.endpoint.repository !== b.endpoint.repository) continue
+const sameRunClaims = (group: ReadonlyArray<ObservedSession>): Array<DatedClaim> =>
+  A.flatMap(group, (a) =>
+    A.flatMap(group, (b) => {
+      if (a.file.key >= b.file.key || a.endpoint.repository !== b.endpoint.repository) return []
       const evidence = A.intersection(a.file.identityEvidence, b.file.identityEvidence)
-      if (A.isReadonlyArrayNonEmpty(evidence))
-        append({
-          day: a.file.day,
-          claim: SameRun.make({ left: a.endpoint, right: b.endpoint, rule: same, trust: "Derived", evidence })
-        })
-    }
-}
+      return A.isReadonlyArrayNonEmpty(evidence)
+        ? [
+            {
+              day: a.file.day,
+              claim: SameRun.make({ left: a.endpoint, right: b.endpoint, rule: same, trust: "Derived", evidence })
+            }
+          ]
+        : []
+    })
+  )
 
 /** Each input is one file after collecting its capture segments. */
 export const relateFiles = (files: ReadonlyArray<ObservedFile>) => {
-  const claims: Array<DatedClaim> = []
-  const append = (entry: DatedClaim) => {
-    claims.push(entry)
-  }
-  let unmatched = 0
-  for (const scope of R.values(A.groupBy(files, (file) => file.scope))) {
+  const companions = A.flatMap(R.values(A.groupBy(files, (file) => file.scope)), (scope) => {
     const index = indexScope(scope)
-    for (const child of scope) unmatched += appendCompanionClaims({ child, index, append })
-  }
+    return A.map(scope, (child) => companionClaims({ child, index }))
+  })
   const observed = A.filterMap(files, Filter.fromPredicateOption(observedSession))
-  for (const group of R.values(A.groupBy(observed, (item) => item.endpoint.session.sessionId))) {
-    appendSameRunClaims({ group, append })
+  const sameRuns = A.flatMap(R.values(A.groupBy(observed, (item) => item.endpoint.session.sessionId)), sameRunClaims)
+  return {
+    claims: A.appendAll(
+      A.flatMap(companions, (one) => one.claims),
+      sameRuns
+    ),
+    unmatched: A.reduce(companions, 0, (total, one) => total + one.unmatched)
   }
-  return { claims, unmatched }
 }

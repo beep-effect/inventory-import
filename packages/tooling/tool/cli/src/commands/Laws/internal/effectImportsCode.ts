@@ -8,10 +8,13 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
@@ -40,13 +43,15 @@ const text: {
   (node: Node, key: string): O.Option<string>
 } = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 /** Every node under one, each with its parent, the node first. */
-const walk: {
-  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
-  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
-} = dual(3, (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
-  visit(node, parent)
-  for (const next of children(node)) walk(next, O.some(node), visit)
-})
+function* walk(root: Node): IterableIterator<{ readonly node: Node; readonly parent: O.Option<Node> }> {
+  type Entry = { readonly node: Node; readonly parent: O.Option<Node> }
+  const pending: Array<Entry> = [{ node: root, parent: O.none() }]
+  for (let entry = pending.pop(); entry !== undefined; entry = pending.pop()) {
+    yield entry
+    const parent = O.some(entry.node)
+    for (const node of A.reverse(children(entry.node))) pending.push({ node, parent })
+  }
+}
 
 /** The specifier an import, a re-export or a dynamic import names, when it is a string. */
 export const sourceOf = (node: Node): O.Option<string> =>
@@ -149,24 +154,25 @@ export const judgeCode =
         ? [{ offset: node.start, fault: ImportFault.cases.ReExport.make({ source: from.value }), inComment: false }]
         : []
     })
-    let dynamic: ReadonlyArray<Hit> = []
-    walk(program, O.none(), (node) => {
-      if (node.type !== "ImportExpression") return
-      const literal = O.filter(child(node, "source"), (inner) => inner.type === syntaxNodeTypes.Literal)
-      const from = O.flatMap(literal, (inner) => text(inner, "value"))
-      if (
-        O.isSome(from) &&
-        isEffect(from.value) &&
-        !ModuleShape.is.Leaf(shape(from.value)) &&
-        !A.contains(namedRoots, from.value)
-      ) {
-        dynamic = A.append(dynamic, {
-          offset: node.start,
-          fault: ImportFault.cases.DynamicImport.make({ source: from.value }),
-          inComment: false
-        })
-      }
-    })
+    const dynamic = A.fromIterable(
+      Iterable.flatMap(walk(program), ({ node }): ReadonlyArray<Hit> => {
+        if (node.type !== "ImportExpression") return []
+        const literal = O.filter(child(node, "source"), (inner) => inner.type === syntaxNodeTypes.Literal)
+        const from = O.flatMap(literal, (inner) => text(inner, "value"))
+        return O.isSome(from) &&
+          isEffect(from.value) &&
+          !ModuleShape.is.Leaf(shape(from.value)) &&
+          !A.contains(namedRoots, from.value)
+          ? [
+              {
+                offset: node.start,
+                fault: ImportFault.cases.DynamicImport.make({ source: from.value }),
+                inComment: false
+              }
+            ]
+          : []
+      })
+    )
     const inComments = A.flatMap(parsed.comments, (comment) =>
       A.map(judgeText(installed)(comment.value), (hit) => ({
         offset: comment.start + hit.offset,
@@ -309,20 +315,20 @@ export const repairCode =
         Missing: (): ReadonlyArray<Plan> => []
       })
     })
-    // Every namespace this file ends up with, in the order first met.
-    const modules = A.reduce(
-      A.flatMap(plans, (plan) => A.map(plan.uses, (use) => ({ use, declaration: plan.declaration }))),
-      A.empty<Module>(),
-      (so, { use, declaration }) => {
-        if (!Use.$is("Module")(use)) return so
-        return A.some(so, (entry) => entry.path === use.path)
-          ? A.map(so, (entry) =>
-              entry.path === use.path
-                ? { ...entry, locals: A.append(entry.locals, use.local), type: entry.type && use.type }
-                : entry
-            )
-          : A.append(so, { path: use.path, locals: [use.local], type: use.type, first: declaration })
-      }
+    // Module paths are non-index keys, so the groups retain their first occurrence.
+    const moduleUses = A.flatMap(plans, ({ uses, declaration }) =>
+      A.map(A.filter(uses, Use.$is("Module")), (use) => ({ use, declaration }))
+    )
+    const modules = R.values(
+      R.map(
+        A.groupBy(moduleUses, ({ use }) => use.path),
+        (entries, path): Module => ({
+          path,
+          locals: A.map(entries, ({ use }) => use.local),
+          type: A.every(entries, ({ use }) => use.type),
+          first: entries[0].declaration
+        })
+      )
     )
     const named = A.map(modules, (entry) => {
       const names = canonicalOf(entry.path)
@@ -345,28 +351,19 @@ export const repairCode =
     if (A.dedupe(finals).length !== finals.length) {
       return { text: source, left: [RepairLeft.cases.SharedName.make({})] }
     }
-    const moduleOf = (modulePath: string) => A.findFirst(named, (entry) => entry.path === modulePath)
+    const modulesByPath = R.fromIterableBy(named, (entry) => entry.path)
 
-    let written: ReadonlyArray<string> = []
     const importEdits = A.flatMap(plans, ({ declaration, uses }): ReadonlyArray<Edit> => {
       const original = Str.slice(declaration.start, declaration.end)(source)
       const semicolon = Str.endsWith(";")(Str.trimEnd(original)) ? ";" : ""
-      const namespaces = A.flatMap(
-        uses,
-        Use.$match({
-          Module: (use): ReadonlyArray<string> => {
-            const entry = moduleOf(use.path)
-            if (O.isNone(entry) || entry.value.first !== declaration || A.contains(written, use.path)) return []
-            written = A.append(written, use.path)
-            return [importLine({ local: entry.value.final, source: use.path, type: entry.value.type }) + semicolon]
-          },
-          Function: (): ReadonlyArray<string> => []
-        })
-      )
-      const flat = A.flatMap(
-        uses,
-        Use.$match({ Module: () => A.empty<Data.TaggedEnum.Value<Use, "Function">>(), Function: (use) => [use] })
-      )
+      const paths = A.dedupe(A.map(A.filter(uses, Use.$is("Module")), (use) => use.path))
+      const namespaces = A.flatMap(paths, (path) => {
+        const entry = R.get(modulesByPath, path)
+        return O.isSome(entry) && entry.value.first === declaration
+          ? [importLine({ local: entry.value.final, source: path, type: entry.value.type }) + semicolon]
+          : []
+      })
+      const flat = A.filter(uses, Use.$is("Function"))
       const functions = A.isReadonlyArrayNonEmpty(flat)
         ? [
             `import { ${A.join(
@@ -386,23 +383,31 @@ export const repairCode =
     })
 
     const renamed = R.keys(renames)
-    let shadowed: ReadonlyArray<string> = []
-    let references: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node> }> = []
-    if (A.isReadonlyArrayNonEmpty(renamed)) {
-      walk(program, O.none(), (node, parent) => {
-        const above = O.getOrUndefined(parent)
-        if (above !== undefined && typeIs(above, ["ImportDeclaration", "ImportSpecifier"])) return
-        if (!typeIs(node, ["Identifier", "JSXIdentifier"]) || !A.contains(renamed, nameOf(node))) return
-        if (above !== undefined && typeIs(above, ["ImportNamespaceSpecifier", "ImportDefaultSpecifier"])) return
-        if (above !== undefined && isName(node, above)) return
-        if (above !== undefined && (declares(node, above) || above.type === "ExportSpecifier")) {
-          shadowed = A.append(shadowed, nameOf(node))
-        } else references = A.append(references, { node, parent })
-      })
-    }
+    const uses = A.isReadonlyArrayEmpty(renamed)
+      ? []
+      : Iterable.filter(walk(program), ({ node, parent }) => {
+          if (!typeIs(node, ["Identifier", "JSXIdentifier"]) || !A.contains(renamed, nameOf(node))) return false
+          return !O.exists(
+            parent,
+            (above) =>
+              typeIs(above, [
+                "ImportDeclaration",
+                "ImportSpecifier",
+                "ImportNamespaceSpecifier",
+                "ImportDefaultSpecifier"
+              ]) || isName(node, above)
+          )
+        })
+    const [shadowing, references] = A.partition(uses, (entry) =>
+      O.exists(entry.parent, (above) => declares(entry.node, above) || above.type === "ExportSpecifier")
+        ? Result.succeed(nameOf(entry.node))
+        : Result.fail(entry)
+    )
+    const shadowed = A.dedupe(shadowing)
+    const shadowedNames = HashSet.fromIterable(shadowed)
     const referenceEdits = A.flatMap(references, ({ node, parent }): ReadonlyArray<Edit> => {
       const name = nameOf(node)
-      if (A.contains(shadowed, name)) return []
+      if (HashSet.has(shadowedNames, name)) return []
       const next = renames[name] ?? name
       const shorthand = O.exists(
         parent,
@@ -410,7 +415,7 @@ export const repairCode =
       )
       return [{ start: node.start, end: node.end, replacement: shorthand ? `${name}: ${next}` : next }]
     })
-    const left = A.map(A.dedupe(shadowed), (name): RepairLeft =>
+    const left = A.map(shadowed, (name): RepairLeft =>
       RepairLeft.cases.DeclaredAgain.make({ name, to: renames[name] ?? name })
     )
     // Examples in comments follow the names of the file they sit in.

@@ -21,8 +21,9 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -252,15 +253,15 @@ const reached: {
   (next: (key: string) => ReadonlyArray<string>): (from: string) => HashSet.HashSet<string>
   (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string>
 } = dual(2, (from: string, next: (key: string) => ReadonlyArray<string>): HashSet.HashSet<string> => {
-  // A loop, not a recursion: a chain of 16,000 parents ran out of stack one frame a level.
-  const seen = MutableHashSet.empty<string>()
-  let frontier: ReadonlyArray<string> = [from]
-  while (A.isReadonlyArrayNonEmpty(frontier)) {
-    const fresh = A.dedupe(A.filter(A.flatMap(frontier, next), (key) => !MutableHashSet.has(seen, key)))
-    A.forEach(fresh, (key) => MutableHashSet.add(seen, key))
-    frontier = fresh
-  }
-  return HashSet.fromIterable(seen)
+  const empty = HashSet.empty<string>()
+  const frontier: ReadonlyArray<string> = [from]
+  const levels = Iterable.unfold({ seen: empty, frontier }, ({ seen, frontier }) => {
+    const fresh = A.dedupe(A.filter(A.flatMap(frontier, next), (key) => !HashSet.has(seen, key)))
+    if (A.isReadonlyArrayEmpty(fresh)) return O.none()
+    const reached = A.reduce(fresh, seen, (keys, key) => HashSet.add(keys, key))
+    return O.some([reached, { seen: reached, frontier: fresh }])
+  })
+  return Iterable.reduce(levels, empty, (_, reached) => reached)
 })
 
 /** A class's parents in the vocabulary: its local identity-bearing parent, then its category parents (decision 12). */
@@ -296,16 +297,13 @@ const tables = (vocabulary: Vocabulary): ReadonlyArray<readonly [TermKind, Reado
 
 /** C1: a key names one term across classes, properties and schemes. Reported at each table after the first. */
 const c1 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
-  const earlierKeys = MutableHashSet.empty<string>()
-  return A.flatMap(tables(vocabulary), ([kind, keys]) => {
-    const collisions = A.flatMap(keys, (key) =>
-      MutableHashSet.has(earlierKeys, key)
-        ? [finding("C1", kind, key, `The key ${key} is used by more than one term.`)]
-        : []
+  const [, collisions] = A.mapAccum(tables(vocabulary), HashSet.empty<string>(), (earlier, [kind, keys]) => [
+    A.reduce(keys, earlier, (seen, key) => HashSet.add(seen, key)),
+    A.flatMap(keys, (key) =>
+      HashSet.has(earlier, key) ? [finding("C1", kind, key, `The key ${key} is used by more than one term.`)] : []
     )
-    A.forEach(keys, (key) => MutableHashSet.add(earlierKeys, key))
-    return collisions
-  })
+  ])
+  return A.flatten(collisions)
 }
 
 /** True when following local and category parents from `start` comes back to it. */
@@ -352,30 +350,35 @@ const c4: {
   (exceptions: ExceptionList): (vocabulary: Vocabulary) => ReadonlyArray<Finding>
   (vocabulary: Vocabulary, exceptions: ExceptionList): ReadonlyArray<Finding>
 } = dual(2, (vocabulary: Vocabulary, exceptions: ExceptionList): ReadonlyArray<Finding> => {
-  const firstExceptions = MutableHashMap.empty<string, ParentException>()
-  const fromEntries = A.flatMap(exceptions, (entry) => {
-    const repeated = MutableHashMap.has(firstExceptions, entry.class)
-    if (!repeated) MutableHashMap.set(firstExceptions, entry.class, entry)
-    const parentless = O.isSome(O.flatMap(R.get(vocabulary.classes, entry.class), noParentReason))
-    return [
-      ...(repeated ? [finding("C4", "Exception", entry.class, "The exception list names this class twice.")] : []),
-      ...(parentless
-        ? []
-        : [
-            finding(
-              "C4",
-              "Exception",
-              entry.class,
-              "The exception list names a class that has a parent or does not exist."
-            )
-          ])
-    ]
-  })
+  const [firstExceptions, byEntry] = A.mapAccum(
+    exceptions,
+    HashMap.empty<string, ParentException>(),
+    (first, entry) => {
+      const repeated = HashMap.has(first, entry.class)
+      const parentless = O.isSome(O.flatMap(R.get(vocabulary.classes, entry.class), noParentReason))
+      return [
+        repeated ? first : HashMap.set(first, entry.class, entry),
+        [
+          ...(repeated ? [finding("C4", "Exception", entry.class, "The exception list names this class twice.")] : []),
+          ...(parentless
+            ? []
+            : [
+                finding(
+                  "C4",
+                  "Exception",
+                  entry.class,
+                  "The exception list names a class that has a parent or does not exist."
+                )
+              ])
+        ]
+      ]
+    }
+  )
   const fromClasses = A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) =>
     O.match(noParentReason(term), {
       onNone: () => [],
       onSome: (reason) =>
-        O.match(MutableHashMap.get(firstExceptions, key), {
+        O.match(HashMap.get(firstExceptions, key), {
           onNone: () => [finding("C4", "Class", key, "It has no parent and no entry on the exception list.")],
           onSome: (entry) =>
             equivalentDefinition(entry.reason, reason)
@@ -384,7 +387,7 @@ const c4: {
         })
     })
   )
-  return A.appendAll(fromClasses, fromEntries)
+  return A.appendAll(fromClasses, A.flatten(byEntry))
 })
 
 /**
@@ -393,34 +396,32 @@ const c4: {
  * chain of 20,000 gist parents ran out of stack one frame a level.
  */
 const gistCycleMembers = (vocabulary: Vocabulary): HashSet.HashSet<string> => {
-  const classified = MutableHashSet.empty<string>()
-  const onCycle = MutableHashSet.empty<string>()
   const parentOf = (name: string): O.Option<string> =>
     O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent)
-  A.forEach(R.keys(vocabulary.gist.classes), (start) => {
-    const path: Array<string> = []
-    const onPath = MutableHashMap.empty<string, number>()
-    let current: O.Option<string> = O.some(start)
-    while (
-      O.isSome(current) &&
-      R.has(vocabulary.gist.classes, current.value) &&
-      !MutableHashSet.has(classified, current.value) &&
-      !MutableHashMap.has(onPath, current.value)
-    ) {
-      MutableHashMap.set(onPath, current.value, path.length)
-      path.push(current.value)
-      current = parentOf(current.value)
-    }
-    // The walk came back to a class of its own path: that class and every class after it on the path form the cycle.
-    if (O.isSome(current)) {
-      O.match(MutableHashMap.get(onPath, current.value), {
-        onNone: () => undefined,
-        onSome: (from) => A.forEach(A.drop(path, from), (name) => MutableHashSet.add(onCycle, name))
+  const cycleMembers = (function* (): Generator<string> {
+    // These keys have already had their entire parent chain classified.
+    const classified = MutableHashSet.empty<string>()
+    for (const start of R.keys(vocabulary.gist.classes)) {
+      const onPath = MutableHashSet.empty<string>()
+      const path = A.unfold(O.fromUndefinedOr(start), (current) => {
+        if (
+          O.isNone(current) ||
+          !R.has(vocabulary.gist.classes, current.value) ||
+          MutableHashSet.has(classified, current.value) ||
+          MutableHashSet.has(onPath, current.value)
+        )
+          return O.none()
+        MutableHashSet.add(onPath, current.value)
+        return O.some([current.value, parentOf(current.value)])
       })
+      const end = O.flatMap(A.last(path), parentOf)
+      if (O.isSome(end) && MutableHashSet.has(onPath, end.value)) {
+        yield* A.dropWhile(path, (name) => name !== end.value)
+      }
+      A.forEach(path, (name) => MutableHashSet.add(classified, name))
     }
-    A.forEach(path, (name) => MutableHashSet.add(classified, name))
-  })
-  return HashSet.fromIterable(onCycle)
+  })()
+  return HashSet.fromIterable(cycleMembers)
 }
 
 /**
@@ -449,23 +450,25 @@ const c5 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
  * would fail the reasoner for a reason other than its own.
  */
 const c6 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
-  const seenPairs = MutableHashSet.empty<string>()
-  return A.flatMap(vocabulary.gist.disjointPairs, (pair) => {
+  const [, findings] = A.mapAccum(vocabulary.gist.disjointPairs, HashSet.empty<string>(), (seen, pair) => {
     const key = A.join(A.sort(pair, Str.Order), ":")
-    const repeated = MutableHashSet.has(seenPairs, key)
-    MutableHashSet.add(seenPairs, key)
+    const repeated = HashSet.has(seen, key)
     return [
-      ...A.flatMap(pair, (name) =>
-        R.has(vocabulary.gist.classes, name)
-          ? []
-          : [finding("C6", "Gist", name, `A disjoint pair names ${name}, which is not on the gist list.`)]
-      ),
-      ...(pair[0] === pair[1] ? [finding("C6", "Gist", pair[0], `A disjoint pair names ${pair[0]} twice.`)] : []),
-      ...(repeated
-        ? [finding("C6", "Gist", pair[0], `The disjoint pair of ${pair[0]} and ${pair[1]} is stated twice.`)]
-        : [])
+      HashSet.add(seen, key),
+      [
+        ...A.flatMap(pair, (name) =>
+          R.has(vocabulary.gist.classes, name)
+            ? []
+            : [finding("C6", "Gist", name, `A disjoint pair names ${name}, which is not on the gist list.`)]
+        ),
+        ...(pair[0] === pair[1] ? [finding("C6", "Gist", pair[0], `A disjoint pair names ${pair[0]} twice.`)] : []),
+        ...(repeated
+          ? [finding("C6", "Gist", pair[0], `The disjoint pair of ${pair[0]} and ${pair[1]} is stated twice.`)]
+          : [])
+      ]
     ]
   })
+  return A.flatten(findings)
 }
 
 // The word a finding reads for each identity criterion, and the absence of one.
@@ -806,18 +809,20 @@ const isCategory: {
  */
 const c14 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => {
-    const seenParents = MutableHashSet.empty<string>()
-    return [
-      ...A.flatMap(term.categoryParents, (category) => {
-        const repeated = MutableHashSet.has(seenParents, category)
-        MutableHashSet.add(seenParents, category)
-        return [
+    const [, categoryFindings] = A.mapAccum(term.categoryParents, HashSet.empty<string>(), (seen, category) => {
+      const repeated = HashSet.has(seen, category)
+      return [
+        HashSet.add(seen, category),
+        [
           ...(O.exists(R.get(vocabulary.classes, category), (term) => term.tag !== "Category")
             ? [finding("C14", "Class", key, `Its category parent ${category} is not tagged category.`)]
             : []),
           ...(repeated ? [finding("C14", "Class", key, `It names the category parent ${category} twice.`)] : [])
         ]
-      }),
+      ]
+    })
+    return [
+      ...A.flatten(categoryFindings),
       ...O.match(localParentKey(term), {
         onNone: () => [],
         onSome: (parent) =>

@@ -19,7 +19,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import { pipe } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -222,7 +224,6 @@ const tagsOf = ({
   readonly doc: ts.JSDoc
   readonly preserveMarkdown?: boolean
 }): ReadonlyArray<BlockTag> => {
-  let tags = A.empty<BlockTag>()
   const nodes = A.empty<ts.JSDocTag>()
   const visit = (node: ts.Node): void => {
     if (isDocTag(node)) nodes.push(node)
@@ -236,7 +237,7 @@ const tagsOf = ({
           Order.mapInput(Order.Number, (node: ts.JSDocTag) => node.pos)
         )
       : nodes
-  for (const [index, node] of ordered.entries()) {
+  return A.flatMap(ordered, (node, index): ReadonlyArray<BlockTag> => {
     const start = node.pos - doc.pos
     const end = node.tagName.end - doc.pos
     if (!A.some(code, ([from, to]) => from <= start && start < to)) {
@@ -274,25 +275,27 @@ const tagsOf = ({
           ),
           first ?? { text: "", end }
         )
-        tags = A.append(tags, {
-          name: node.tagName.text,
-          value: Str.trim(
-            A.join(
-              A.map(parts, (part) => part.text),
-              "\n"
+        return [
+          {
+            name: node.tagName.text,
+            value: Str.trim(
+              A.join(
+                A.map(parts, (part) => part.text),
+                "\n"
+              )
+            ),
+            line: line.value,
+            range: [start, end],
+            valueEnd: O.getOrElse(
+              O.map(A.last(parts), (part) => part.end),
+              () => end
             )
-          ),
-          line: line.value,
-          range: [start, end],
-          valueEnd: O.getOrElse(
-            O.map(A.last(parts), (part) => part.end),
-            () => end
-          )
-        })
+          }
+        ]
       }
     }
-  }
-  return tags
+    return []
+  })
 }
 
 interface Step<A> {
@@ -307,33 +310,32 @@ const sectionAt =
   (headingIndex: number): Step<string> => {
     const line = lineAt(lines)
     const heading = O.getOrElse(O.map(line(headingIndex), Str.trim), () => "")
-    let problems = A.empty<LineProblem>()
-    if (!blankAt(lines)(headingIndex + 1)) {
-      problems = A.append(
-        problems,
-        problem(headingIndex)("invalid-spacing")(`${heading} must be followed by exactly one blank line`)
-      )
-    }
-    const start = blankAt(lines)(headingIndex + 1) ? headingIndex + 2 : headingIndex + 1
-    let index = start
-    let inFence = false
-    while (index < lines.length) {
-      const trimmed = O.getOrElse(O.map(line(index), Str.trim), () => "")
-      if (inFence ? isFenceClose(trimmed) : isFenceLine(trimmed)) inFence = !inFence
-      if (!inFence && (isHeadingLine(line(index)) || (Str.isEmpty(trimmed) && isHeadingLine(line(index + 1))))) break
-      if (!inFence && !Str.isEmpty(trimmed) && isMarkdownHeading(trimmed)) {
-        problems = A.append(
-          problems,
-          problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
-        )
-      }
-      index += 1
-    }
-    const body = between(lines)([start, index])
-    if (Str.isEmpty(Str.trim(joinBody(body)))) {
-      problems = A.append(problems, problem(headingIndex)("empty-section")(`${heading} must have a non-empty body`))
-    }
-    return { value: O.liftPredicate(joinBody(body), Str.isNonEmpty), next: index, problems }
+    const followsBlank = blankAt(lines)(headingIndex + 1)
+    const start = followsBlank ? headingIndex + 2 : headingIndex + 1
+    const steps = Iterable.unfold({ next: start, inFence: false }, ({ next, inFence: wasInFence }) => {
+      const text = line(next)
+      if (O.isNone(text)) return O.none()
+      const trimmed = Str.trim(text.value)
+      const inFence = wasInFence !== (wasInFence ? isFenceClose(trimmed) : isFenceLine(trimmed))
+      if (!inFence && (isHeadingLine(text) || (Str.isEmpty(trimmed) && isHeadingLine(line(next + 1))))) return O.none()
+      const problemAt =
+        !inFence && !Str.isEmpty(trimmed) && isMarkdownHeading(trimmed)
+          ? O.some(problem(next)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions"))
+          : O.none()
+      return O.some([problemAt, { next: next + 1, inFence }])
+    })
+    const scanned = A.fromIterable(steps)
+    const body = joinBody(between(lines)([start, start + scanned.length]))
+    const problems = [
+      ...(followsBlank
+        ? []
+        : [problem(headingIndex)("invalid-spacing")(`${heading} must be followed by exactly one blank line`)]),
+      ...A.getSomes(scanned),
+      ...(Str.isEmpty(Str.trim(body))
+        ? [problem(headingIndex)("empty-section")(`${heading} must have a non-empty body`)]
+        : [])
+    ]
+    return { value: O.liftPredicate(body, Str.isNonEmpty), next: start + scanned.length, problems }
   }
 
 // The fence's info string, split into its language (the first word) and the whole, both absent on a bare fence.
@@ -352,24 +354,24 @@ const exampleAt =
     const title = O.flatMap(O.fromNullishOr(exampleHeading.exec(heading)), (match) =>
       O.liftPredicate(Str.trim(match[1] ?? ""), Str.isNonEmpty)
     )
-    let problems = A.empty<LineProblem>()
-    if (O.isNone(title)) {
-      problems = A.append(
-        problems,
-        insideHeading.test(heading)
-          ? problem(headingIndex)("example-heading-spelling")(
-              "Example headings are written **Example** (Title), not **Example (Title)**"
-            )
-          : problem(headingIndex)("malformed-example")("Examples must be titled **Example** (Title)")
-      )
-    }
-    if (!blankAt(lines)(headingIndex + 1)) {
-      problems = A.append(
-        problems,
-        problem(headingIndex)("invalid-spacing")("Example headings must be followed by exactly one blank line")
-      )
-    }
-    const bodyStart = blankAt(lines)(headingIndex + 1) ? headingIndex + 2 : headingIndex + 1
+    const followsBlank = blankAt(lines)(headingIndex + 1)
+    const headingProblems = A.getSomes([
+      O.isNone(title)
+        ? O.some(
+            insideHeading.test(heading)
+              ? problem(headingIndex)("example-heading-spelling")(
+                  "Example headings are written **Example** (Title), not **Example (Title)**"
+                )
+              : problem(headingIndex)("malformed-example")("Examples must be titled **Example** (Title)")
+          )
+        : O.none(),
+      followsBlank
+        ? O.none()
+        : O.some(
+            problem(headingIndex)("invalid-spacing")("Example headings must be followed by exactly one blank line")
+          )
+    ])
+    const bodyStart = followsBlank ? headingIndex + 2 : headingIndex + 1
     let index = bodyStart
     let fence = O.none<number>()
     while (index < lines.length) {
@@ -388,7 +390,7 @@ const exampleAt =
         next: index,
         fence,
         problems: A.append(
-          problems,
+          headingProblems,
           problem(headingIndex)("malformed-example")("Examples must include a non-empty code fence")
         )
       }
@@ -396,38 +398,40 @@ const exampleAt =
     const fenceIndex = fence.value
     const bodyLines = between(lines)([bodyStart, fenceIndex])
     const prose = joinBody(bodyLines)
-    if (Str.isNonEmpty(prose) && !O.exists(A.last(bodyLines), isBlank)) {
-      problems = A.append(
-        problems,
-        problem(headingIndex)("invalid-spacing")("Example prose must be separated from code by exactly one blank line")
-      )
-    }
     const opened = fenceInfo(O.getOrElse(line(fenceIndex), () => "```"))
-    if (opened.info !== "ts" && opened.info !== "ts check") {
-      problems = A.append(problems, problem(fenceIndex)("example-language")("Examples must use a ts or ts check fence"))
-    }
     const codeStart = fenceIndex + 1
     index = codeStart
     while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
     const code = joinBody(between(lines)([codeStart, index]))
-    if (index >= lines.length) {
-      problems = A.append(problems, problem(fenceIndex)("malformed-example")("Examples must close the code fence"))
-    }
-    if (Str.isEmpty(Str.trim(code))) {
-      problems = A.append(problems, problem(fenceIndex)("malformed-example")("Examples must include non-empty code"))
-    }
+    const closed = index < lines.length
     index += 1
-    if (
-      index < lines.length &&
-      !O.exists(line(index), (written) => Str.isEmpty(Str.trim(written)) || Str.startsWith("@")(Str.trim(written)))
-    ) {
-      problems = A.append(
-        problems,
-        problem(headingIndex)("invalid-spacing")(
-          "Examples must be separated from following content by exactly one blank line"
-        )
-      )
-    }
+    const problems = A.appendAll(
+      headingProblems,
+      A.getSomes([
+        Str.isNonEmpty(prose) && !O.exists(A.last(bodyLines), isBlank)
+          ? O.some(
+              problem(headingIndex)("invalid-spacing")(
+                "Example prose must be separated from code by exactly one blank line"
+              )
+            )
+          : O.none(),
+        opened.info !== "ts" && opened.info !== "ts check"
+          ? O.some(problem(fenceIndex)("example-language")("Examples must use a ts or ts check fence"))
+          : O.none(),
+        closed ? O.none() : O.some(problem(fenceIndex)("malformed-example")("Examples must close the code fence")),
+        Str.isEmpty(Str.trim(code))
+          ? O.some(problem(fenceIndex)("malformed-example")("Examples must include non-empty code"))
+          : O.none(),
+        index < lines.length &&
+        !O.exists(line(index), (written) => Str.isEmpty(Str.trim(written)) || Str.startsWith("@")(Str.trim(written)))
+          ? O.some(
+              problem(headingIndex)("invalid-spacing")(
+                "Examples must be separated from following content by exactly one blank line"
+              )
+            )
+          : O.none()
+      ])
+    )
     const value = O.flatMap(title, (written) =>
       Str.isEmpty(Str.trim(code))
         ? O.none<DocExample.Encoded>()
@@ -455,58 +459,62 @@ const descriptionOf = (
   readonly problems: ReadonlyArray<LineProblem>
 } => {
   const line = lineAt(lines)
-  let problems = A.empty<LineProblem>()
-  let index = 0
+  let leadEnd = 0
   while (
-    index < lines.length &&
-    !blankAt(lines)(index) &&
-    !isHeadingLine(line(index)) &&
-    !O.exists(line(index), isFenceLine)
+    leadEnd < lines.length &&
+    !blankAt(lines)(leadEnd) &&
+    !isHeadingLine(line(leadEnd)) &&
+    !O.exists(line(leadEnd), isFenceLine)
   )
-    index += 1
-  const lead = joinBody(A.take(lines, index))
-  if (Str.isEmpty(Str.trim(lead))) {
-    problems = A.append(problems, problem(0)("missing-description")("JSDoc must include a short description"))
-  }
-  if (
-    blankAt(lines)(index) &&
-    index + 1 < lines.length &&
-    !isHeadingLine(line(index + 1)) &&
-    !O.exists(line(index + 1), isFenceLine)
-  ) {
-    problems = A.append(
-      problems,
-      problem(index)("multiple-description-paragraphs")("JSDoc short description must be one paragraph")
+    leadEnd += 1
+  const lead = joinBody(A.take(lines, leadEnd))
+  const sectionsAtStart: Sections = { whenToUse: null, details: null, gotchas: null }
+  const initial = {
+    index: leadEnd,
+    sections: sectionsAtStart,
+    examples: Chunk.empty<DocExample.Encoded>(),
+    exampleFences: Chunk.empty<number>(),
+    whenToUseIndex: 0,
+    order: -1,
+    examplesStarted: false,
+    problems: Chunk.fromIterable(
+      A.getSomes([
+        Str.isEmpty(Str.trim(lead))
+          ? O.some(problem(0)("missing-description")("JSDoc must include a short description"))
+          : O.none(),
+        blankAt(lines)(leadEnd) &&
+        leadEnd + 1 < lines.length &&
+        !isHeadingLine(line(leadEnd + 1)) &&
+        !O.exists(line(leadEnd + 1), isFenceLine)
+          ? O.some(problem(leadEnd)("multiple-description-paragraphs")("JSDoc short description must be one paragraph"))
+          : O.none()
+      ])
     )
   }
-  let sections: Sections = { whenToUse: null, details: null, gotchas: null }
-  let examples = A.empty<DocExample.Encoded>()
-  let exampleFences = A.empty<number>()
-  let whenToUseIndex = 0
-  let order = -1
-  let examplesStarted = false
-  while (index < lines.length) {
+  const parsed = A.reduce(lines, initial, (state, _, at) => {
+    if (at !== state.index) return state
+    let { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems } = state
     if (blankAt(lines)(index)) {
       if (blankAt(lines)(index + 1)) {
-        problems = A.append(
+        problems = Chunk.append(
           problems,
           problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
         )
         while (blankAt(lines)(index + 1)) index += 1
       }
       index += 1
-      if (index >= lines.length) break
+      if (index >= lines.length) return { ...state, index, problems }
     } else if (!isHeadingLine(line(index)) && !O.exists(line(index), isFenceLine)) {
       // A paragraph under no heading: named, then passed over to the next blank line.
-      problems = A.append(
+      problems = Chunk.append(
         problems,
         problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
       )
       while (index < lines.length && !blankAt(lines)(index)) index += 1
-      continue
+      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
     } else if (index > 0 && isHeadingLine(line(index))) {
       // A heading straight after the lead, with no blank line between them: named, and its section still read.
-      problems = A.append(
+      problems = Chunk.append(
         problems,
         problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
       )
@@ -515,29 +523,32 @@ const descriptionOf = (
     if (isExampleLine(trimmed)) {
       examplesStarted = true
       const step = exampleAt(lines)(index)
-      problems = A.appendAll(problems, step.problems)
-      if (O.isSome(step.fence)) exampleFences = A.append(exampleFences, step.fence.value)
+      problems = Chunk.appendAll(problems, Chunk.fromIterable(step.problems))
+      if (O.isSome(step.fence)) exampleFences = Chunk.append(exampleFences, step.fence.value)
       if (O.isSome(step.value)) {
         const key = Str.toLowerCase(step.value.value.title)
-        if (A.some(examples, (example) => Str.toLowerCase(example.title) === key)) {
-          problems = A.append(
+        if (Chunk.some(examples, (example) => Str.toLowerCase(example.title) === key)) {
+          problems = Chunk.append(
             problems,
             problem(index)("duplicate-example")(`Duplicate example title: ${step.value.value.title}`)
           )
         }
-        examples = A.append(examples, step.value.value)
+        examples = Chunk.append(examples, step.value.value)
       }
       index = Math.max(step.next, index + 1)
-      continue
+      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
     }
     if (isStandardHeading(trimmed)) {
       if (examplesStarted) {
-        problems = A.append(problems, problem(index)("section-after-example")(`${trimmed} must appear before examples`))
+        problems = Chunk.append(
+          problems,
+          problem(index)("section-after-example")(`${trimmed} must appear before examples`)
+        )
       }
       const at = A.findFirstIndex(standardHeadings, (heading) => heading === trimmed)
       const headingOrder = O.getOrElse(at, () => order)
       if (headingOrder <= order) {
-        problems = A.append(
+        problems = Chunk.append(
           problems,
           problem(index)("section-out-of-order")(`${trimmed} is out of order or duplicated`)
         )
@@ -545,22 +556,22 @@ const descriptionOf = (
       order = Math.max(order, headingOrder)
       const key = sectionKey(trimmed)
       const step = sectionAt(lines)(index)
-      problems = A.appendAll(problems, step.problems)
+      problems = Chunk.appendAll(problems, Chunk.fromIterable(step.problems))
       if (sections[key] !== null) {
-        problems = A.append(problems, problem(index)("duplicate-section")(`${trimmed} may appear at most once`))
+        problems = Chunk.append(problems, problem(index)("duplicate-section")(`${trimmed} may appear at most once`))
       } else {
         sections = { ...sections, [key]: O.getOrNull(step.value) }
         if (key === "whenToUse") whenToUseIndex = index
       }
       index = Math.max(step.next, index + 1)
-      continue
+      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
     }
     if (isNearMissHeading(trimmed)) {
-      problems = A.append(problems, problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${trimmed}`))
+      problems = Chunk.append(problems, problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${trimmed}`))
     } else if (isBoldOnlyLine(trimmed)) {
-      problems = A.append(problems, problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${trimmed}`))
+      problems = Chunk.append(problems, problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${trimmed}`))
     } else if (isMarkdownHeading(trimmed)) {
-      problems = A.append(
+      problems = Chunk.append(
         problems,
         problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
       )
@@ -568,38 +579,40 @@ const descriptionOf = (
       index += 1
       while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
       index += 1
-      continue
+      return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
     } else {
-      problems = A.append(
+      problems = Chunk.append(
         problems,
         problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
       )
     }
     while (index < lines.length && !blankAt(lines)(index)) index += 1
-  }
+    return { sections, examples, exampleFences, whenToUseIndex, order, examplesStarted, index, problems }
+  })
+  const { sections, examples, exampleFences, whenToUseIndex, problems } = parsed
   const whenToUse = sections.whenToUse
-  if (
+  const wrongPrefix =
     whenToUse !== null &&
     !A.some(whenToUsePrefixes, (prefix) => {
       const written = Str.trimStart(whenToUse)
       return written === prefix || Str.startsWith(`${prefix} `)(written)
     })
-  ) {
-    problems = A.append(
-      problems,
-      problem(whenToUseIndex)("when-to-use-format")(
-        `**When to use** must start with one of: ${A.join(
-          A.map(whenToUsePrefixes, (prefix) => `\`${prefix}\``),
-          ", "
-        )}`
+  const finalProblems = wrongPrefix
+    ? Chunk.append(
+        problems,
+        problem(whenToUseIndex)("when-to-use-format")(
+          `**When to use** must start with one of: ${A.join(
+            A.map(whenToUsePrefixes, (prefix) => `\`${prefix}\``),
+            ", "
+          )}`
+        )
       )
-    )
-  }
+    : problems
   return {
     description: { lead: nonEmpty(lead), ...sections },
-    examples,
-    exampleFences,
-    problems
+    examples: A.fromIterable(examples),
+    exampleFences: A.fromIterable(exampleFences),
+    problems: A.fromIterable(finalProblems)
   }
 }
 
@@ -625,18 +638,27 @@ const fencesOf = ({
   readonly lines: ReadonlyArray<BlockLine>
   readonly end: number
 }): ReadonlyArray<Fence> => {
-  let open = O.none<Fence>()
-  let fences = A.empty<Fence>()
-  A.forEach(lines, (line, index) => {
-    if (O.isSome(open)) {
-      if (!closesMarkdownFence(open.value.marker)(line.text)) return
-      fences = A.append(fences, { ...open.value, range: [open.value.range[0], line.range[1]] })
-      open = O.none()
-    } else {
-      open = O.map(fenceMarker(line.text), (marker) => ({ line: index, range: [line.range[0], end], marker }))
+  const { open, fences } = A.reduce(
+    lines,
+    { open: O.none<Fence>(), fences: Chunk.empty<Fence>() },
+    (state, line, index) => {
+      if (O.isNone(state.open)) {
+        const open = O.map(fenceMarker(line.text), (marker): Fence => ({
+          line: index,
+          range: [line.range[0], end],
+          marker
+        }))
+        return { ...state, open }
+      }
+      if (!closesMarkdownFence(state.open.value.marker)(line.text)) return state
+      const fence = state.open.value
+      return {
+        open: O.none(),
+        fences: Chunk.append(state.fences, { ...fence, range: [fence.range[0], line.range[1]] as const })
+      }
     }
-  })
-  return O.isSome(open) ? A.append(fences, open.value) : fences
+  )
+  return A.appendAll(fences, O.toArray(open))
 }
 
 const blockTags = ({
@@ -695,19 +717,20 @@ export const rewriteCategories =
     const tags = A.filter(blockTags({ raw, lines, code }), (tag) => tag.name === "category")
     if (A.isReadonlyArrayEmpty(tags)) return O.none()
     const first = tags[0]
-    let text = raw
-    for (const tag of A.reverse(tags)) {
-      const replaced = role !== null && tag === first
-      if (replaced && tag.value === role) continue
-      const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeTagRange(text)(tag)
-      let replacement = replaced ? `@category ${role}` : ""
-      // A continuation on the closing line leaves that line's close on its own line.
-      if (replaced && /^[ \t]*\*\/$/.test(Str.slice(end)(text))) {
-        replacement += /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(text))?.[1] ?? ""
-      }
-      text = Str.slice(0, start)(text) + replacement + Str.slice(end)(text)
-    }
-    return O.some(text)
+    return O.some(
+      A.reduceRight(tags, raw, (text, tag) => {
+        const replaced = role !== null && tag === first
+        if (replaced && tag.value === role) return text
+        const [start, end] = replaced ? [tag.range[0], tag.valueEnd] : removeTagRange(text)(tag)
+        const replacement = replaced ? `@category ${role}` : ""
+        // A continuation on the closing line leaves that line's close on its own line.
+        const newline =
+          replaced && /^[ \t]*\*\/$/.test(Str.slice(end)(text))
+            ? (/(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(text))?.[1] ?? "")
+            : ""
+        return Str.slice(0, start)(text) + replacement + newline + Str.slice(end)(text)
+      })
+    )
   }
 
 const allowedTag = ({ name, moduleHeader }: { readonly name: string; readonly moduleHeader: boolean }): boolean =>
@@ -720,16 +743,15 @@ const markdownCodeRanges = (lines: ReadonlyArray<BlockLine>): ReadonlyArray<Bloc
     "\n"
   )
   const walk = new Parser().parse(markdown + "\n").walker()
-  const ranges = A.empty<BlockProblem["range"]>()
-  for (let step = walk.next(); step !== null; step = walk.next()) {
+  const steps = Iterable.unfold(undefined, () => O.map(O.fromNullOr(walk.next()), (step) => [step, undefined]))
+  return A.filterMap(steps, (step): Result.Result<BlockProblem["range"], void> => {
     const { entering, node } = step
-    if (!entering || node.type !== "code_block") continue
+    if (!entering || node.type !== "code_block") return Result.failVoid
     const [[first], [last]] = node.sourcepos
     const start = lines[first - 1]?.range[0]
     const end = lines[last - 1]?.range[1]
-    if (start !== undefined && end !== undefined) ranges.push([start, end])
-  }
-  return ranges
+    return start !== undefined && end !== undefined ? Result.succeed([start, end]) : Result.failVoid
+  })
 }
 
 const trimTrailingTagGap = (raw: string): string => {
@@ -763,19 +785,32 @@ export const removeRefusedTags = ({
     ),
     removeTagRange(raw)
   )
-  let text = ""
-  let cursor = 0
-  for (const [start, end] of ranges) {
-    if (start < 3 || end < start || end > raw.length - 2 || A.some(code, ([from, to]) => start < to && from < end))
-      return Result.fail("A refused tag removal would touch a JSDoc delimiter or fence")
-    if (start < cursor && !isBlank(Str.slice(start, cursor)(raw))) return Result.fail("Refused tag removals overlap")
-    text += Str.slice(cursor, Math.max(start, cursor))(raw)
-    // Keep the closing delimiter on its own line when the final tag spanned into that line.
-    if (!/[\r\n]/.test(raw[end - 1] ?? "") && /^[ \t]*\*\/$/.test(Str.slice(end)(raw)))
-      text += /(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? ""
-    cursor = Math.max(end, cursor)
-  }
-  text += Str.slice(cursor)(raw)
+  const initial: Result.Result<{ readonly parts: Chunk.Chunk<string>; readonly cursor: number }, string> =
+    Result.succeed({ parts: Chunk.empty<string>(), cursor: 0 })
+  const edits = Iterable.unfold({ result: initial, index: 0 }, ({ result, index }) => {
+    if (Result.isFailure(result)) return O.none()
+    const range = A.get(ranges, index)
+    if (O.isNone(range)) return O.none()
+    const [start, end] = range.value
+    const { parts, cursor } = result.success
+    const next = (() => {
+      if (start < 3 || end < start || end > raw.length - 2 || A.some(code, ([from, to]) => start < to && from < end))
+        return Result.fail("A refused tag removal would touch a JSDoc delimiter or fence")
+      if (start < cursor && !isBlank(Str.slice(start, cursor)(raw))) return Result.fail("Refused tag removals overlap")
+      const before = Str.slice(cursor, Math.max(start, cursor))(raw)
+      // Keep the closing delimiter on its own line when the final tag spanned into that line.
+      const newline =
+        !/[\r\n]/.test(raw[end - 1] ?? "") && /^[ \t]*\*\/$/.test(Str.slice(end)(raw))
+          ? (/(\r\n|\r|\n)[^\r\n]*$/.exec(Str.slice(start, end)(raw))?.[1] ?? "")
+          : ""
+      return Result.succeed({ parts: Chunk.append(parts, before + newline), cursor: Math.max(end, cursor) })
+    })()
+    return O.some([next, { result: next, index: index + 1 }])
+  })
+  const complete = Iterable.reduce(edits, initial, (_, step) => step)
+  if (Result.isFailure(complete)) return Result.fail(complete.failure)
+  const { parts, cursor } = complete.success
+  const text = A.join(A.append(A.fromIterable(parts), Str.slice(cursor)(raw)), "")
   const next = A.isReadonlyArrayEmpty(ranges) ? text : trimTrailingTagGap(text)
   return O.getOrElse(Str.indexOf("*/", 2)(next), () => -1) === next.length - 2
     ? Result.succeed(next)
@@ -830,34 +865,31 @@ export const readScopedBlock = ({
       })
     }
   })
-  let problems = A.empty<LineProblem>()
   const firstTag = O.getOrElse(
     O.map(A.head(tags), (tag) => tag.line),
     () => lines.length
   )
-  if (A.isReadonlyArrayNonEmpty(tags) && A.isReadonlyArrayNonEmpty(content)) {
-    const endsBlank = O.exists(A.last(content), isBlank)
-    const twoBlank = endsBlank && (content.length < 2 || O.exists(A.get(content, content.length - 2), isBlank))
-    if (!endsBlank || twoBlank) {
-      problems = A.append(
-        problems,
-        problem(firstTag)("invalid-spacing")(
-          "JSDoc tags must be separated from description content by exactly one blank line"
+  const endsBlank = O.exists(A.last(content), isBlank)
+  const twoBlank = endsBlank && (content.length < 2 || O.exists(A.get(content, content.length - 2), isBlank))
+  const hasTags = A.isReadonlyArrayNonEmpty(tags)
+  const withoutTagBlank = hasTags && endsBlank ? A.dropRight(content, 1) : content
+  const problems = A.getSomes([
+    hasTags && A.isReadonlyArrayNonEmpty(content) && (!endsBlank || twoBlank)
+      ? O.some(
+          problem(firstTag)("invalid-spacing")(
+            "JSDoc tags must be separated from description content by exactly one blank line"
+          )
         )
-      )
-    }
-  }
-  if (O.exists(A.head(content), isBlank)) {
-    problems = A.append(problems, problem(0)("leading-blank")("JSDoc must not start with a blank line"))
-  }
-  const withoutTagBlank =
-    A.isReadonlyArrayNonEmpty(tags) && O.exists(A.last(content), isBlank) ? A.dropRight(content, 1) : content
-  if (O.exists(A.last(withoutTagBlank), isBlank)) {
-    problems = A.append(
-      problems,
-      problem(withoutTagBlank.length - 1)("trailing-blank")("JSDoc description must not end with a blank line")
-    )
-  }
+      : O.none(),
+    O.exists(A.head(content), isBlank)
+      ? O.some(problem(0)("leading-blank")("JSDoc must not start with a blank line"))
+      : O.none(),
+    O.exists(A.last(withoutTagBlank), isBlank)
+      ? O.some(
+          problem(withoutTagBlank.length - 1)("trailing-blank")("JSDoc description must not end with a blank line")
+        )
+      : O.none()
+  ])
   const read = descriptionOf(withoutTagBlank)
   const sectionAfterTag = A.filterMap(A.drop(written, firstTag + 1), (line, index) =>
     isHeadingLine(O.some(line.text)) && !A.some(code, ([start, end]) => start <= line.range[0] && line.range[0] < end)

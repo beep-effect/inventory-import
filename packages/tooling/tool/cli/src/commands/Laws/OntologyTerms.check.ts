@@ -290,11 +290,10 @@ const at: {
 )
 
 /** Every string a conditional `exports` or `imports` target leads to: a string, or the leaves of an object of conditions. */
-const leaves = (target: unknown): ReadonlyArray<string> => {
-  const found: Array<string> = []
+const leafStrings = function* (target: unknown): Iterable<string> {
   const left: Array<unknown> = [target]
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
-    if (P.isString(next)) found.push(next)
+    if (P.isString(next)) yield next
     else if (A.isArray(next)) left.push(...next)
     // The `types` condition names what the type-check reads, never the file that is loaded.
     else if (P.isObject(next)) {
@@ -306,8 +305,9 @@ const leaves = (target: unknown): ReadonlyArray<string> => {
       )
     }
   }
-  return found
 }
+
+const leaves = (target: unknown): ReadonlyArray<string> => A.fromIterable(leafStrings(target))
 
 /** The targets a map of patterns gives a name: an exact key, or a key with one `*` that the name fills. */
 const targetsOf: {

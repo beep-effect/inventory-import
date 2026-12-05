@@ -12,6 +12,7 @@
 import * as BunSocket from "@effect/platform-bun/BunSocket"
 import * as BunSocketServer from "@effect/platform-bun/BunSocketServer"
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -51,15 +52,8 @@ const latin1 = new TextDecoder("latin1")
 const idle = Duration.seconds(300)
 
 /** Chunks of a socket as bytes, one array. */
-const joined = (chunks: ReadonlyArray<Uint8Array | string>): Uint8Array => {
-  const bytes = A.map(chunks, (chunk) => (typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk))
-  const whole = new Uint8Array(A.reduce(bytes, 0, (size, chunk) => size + chunk.length))
-  A.reduce(bytes, 0, (at, chunk) => {
-    whole.set(chunk, at)
-    return at + chunk.length
-  })
-  return whole
-}
+const joined = (chunks: ReadonlyArray<Uint8Array | string>): Uint8Array =>
+  Bytes.concat(A.map(chunks, (chunk) => (typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk)))
 
 /** A request's head read whole (up to its blank line), with what came after it; nothing when the client went away. */
 const headOf = Effect.fnUntraced(function* ({

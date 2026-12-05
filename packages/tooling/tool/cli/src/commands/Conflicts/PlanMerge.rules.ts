@@ -86,41 +86,45 @@ export const commonHeadings = ({ base, ours, theirs }: Sides<string>): ReadonlyA
  */
 export const cutPlan = ({ text, headings }: { readonly text: string; readonly headings: ReadonlyArray<string> }) => {
   const lines = Str.split("\n")(text)
-  const step = (input: {
-    readonly at: number
-    readonly kept: ReadonlyArray<string>
-    readonly found: ReadonlyArray<readonly [number, ReadonlyArray<string>]>
-  }): CutPlan => {
-    if (input.at >= A.length(lines))
-      return CutPlan.make({
-        skeleton: A.join(input.kept, "\n"),
-        tables: A.map(headings, (_, index) =>
-          pipe(
-            A.findFirst(input.found, ([at]) => at === index),
-            O.map(([, rows]) => rows),
-            O.getOrElse(A.empty<string>)
-          )
+  const sections = A.unfold<
+    number,
+    {
+      readonly kept: ReadonlyArray<string>
+      readonly table: O.Option<readonly [number, ReadonlyArray<string>]>
+    }
+  >(0, (at) =>
+    O.map(A.get(lines, at), (here) => {
+      const index = A.findFirstIndex(headings, (heading) => heading === here)
+      if (O.isNone(index) || !opensTable({ lines, at })) return [{ kept: [here], table: O.none() }, at + 1] as const
+      const rule = O.getOrElse(A.get(lines, at + 1), () => "")
+      const rows = A.unfold(at + 2, (row) =>
+        A.get(lines, row).pipe(
+          O.filter((line) => O.isSome(cellsOf(line))),
+          O.map((line) => [line, row + 1] as const)
         )
-      })
-    const here = pipe(
-      A.get(lines, input.at),
-      O.getOrElse(() => "")
-    )
-    const index = A.findFirstIndex(headings, (heading) => heading === here)
-    if (O.isNone(index) || !opensTable({ lines, at: input.at }))
-      return step({ ...input, at: input.at + 1, kept: A.append(input.kept, here) })
-    const rule = pipe(
-      A.get(lines, input.at + 1),
-      O.getOrElse(() => "")
-    )
-    const rows = A.takeWhile(A.drop(lines, input.at + 2), (row) => O.isSome(cellsOf(row)))
-    return step({
-      at: input.at + 2 + A.length(rows),
-      kept: A.appendAll(input.kept, [here, rule, tableMarker(index.value)]),
-      found: A.append(input.found, [index.value, rows] as const)
+      )
+      return [
+        { kept: [here, rule, tableMarker(index.value)], table: O.some([index.value, rows] as const) },
+        at + 2 + A.length(rows)
+      ] as const
     })
-  }
-  return step({ at: 0, kept: A.empty(), found: A.empty() })
+  )
+  const tables = A.getSomes(A.map(sections, ({ table }) => table))
+  return CutPlan.make({
+    skeleton: A.join(
+      A.flatMap(sections, ({ kept }) => kept),
+      "\n"
+    ),
+    tables: A.map(headings, (_, index) =>
+      O.getOrElse(
+        O.map(
+          A.findFirst(tables, ([at]) => at === index),
+          ([, rows]) => rows
+        ),
+        A.empty<string>
+      )
+    )
+  })
 }
 
 /** Whether no two rows of a table share a first cell, so each row is known by it. */

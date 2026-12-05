@@ -14,7 +14,7 @@ import * as P from "effect/Predicate"
 import { parseSync } from "oxc-parser"
 
 import type { Node } from "./tryCode.ts"
-import { children, isNode, nodes, syntaxNodeTypes } from "./tryCode.ts"
+import { isNode, nodes, nodesIn, syntaxNodeTypes } from "./tryCode.ts"
 
 const importing = [
   "ImportDeclaration",
@@ -52,6 +52,32 @@ const reexporting = ["ExportNamedDeclaration", "ExportAllDeclaration"]
 const isTypeOnly = (node: Node): boolean =>
   node.type === "TSImportType" || node["importKind"] === "type" || node["exportKind"] === "type"
 
+const writtenImportOf = (node: Node): O.Option<WrittenImport> => {
+  if (A.contains(importing, node.type)) {
+    return O.liftPredicate(node["source"], isNode).pipe(
+      O.flatMap(writtenOf),
+      O.map((specifier) => ({ specifier, typeOnly: isTypeOnly(node), reexport: A.contains(reexporting, node.type) }))
+    )
+  }
+  if (node.type === "TSImportEqualsDeclaration") {
+    return O.liftPredicate(node["moduleReference"], isNode).pipe(
+      O.filter((reference) => reference.type === "TSExternalModuleReference"),
+      O.flatMap((reference) => O.liftPredicate(reference["expression"], isNode)),
+      O.flatMap((literal) => O.liftPredicate(literal["value"], P.isString)),
+      O.map((specifier) => ({ specifier, typeOnly: isTypeOnly(node), reexport: false }))
+    )
+  }
+  if (node.type === "CallExpression") {
+    return O.liftPredicate(node["callee"], isNode).pipe(
+      O.filter((callee) => callee.type === syntaxNodeTypes.Identifier && callee["name"] === "require"),
+      O.flatMap(() => A.head(nodes(node["arguments"]))),
+      O.flatMap(writtenOf),
+      O.map((specifier) => ({ specifier, typeOnly: false, reexport: false }))
+    )
+  }
+  return O.none()
+}
+
 /**
  * Every import or re-export of `source`, in the order written, each with whether it is type-only and whether it is a
  * re-export. An import that
@@ -65,36 +91,7 @@ export const readWrittenImports = (input: {
 }): ReadonlyArray<WrittenImport> => {
   const { program } = parseSync(input.file, input.source)
   if (!isNode(program)) return []
-  const found: Array<WrittenImport> = []
-  const walk = (node: Node): void => {
-    if (A.contains(importing, node.type)) {
-      const named = O.liftPredicate(node["source"], isNode).pipe(O.flatMap(writtenOf))
-      if (O.isSome(named)) {
-        found.push({ specifier: named.value, typeOnly: isTypeOnly(node), reexport: A.contains(reexporting, node.type) })
-      }
-    }
-    // `import x = require("x")`: TypeScript's own form, the module named inside its external reference.
-    if (node.type === "TSImportEqualsDeclaration") {
-      const required = O.liftPredicate(node["moduleReference"], isNode).pipe(
-        O.filter((reference) => reference.type === "TSExternalModuleReference"),
-        O.flatMap((reference) => O.liftPredicate(reference["expression"], isNode)),
-        O.flatMap((literal) => O.liftPredicate(literal["value"], P.isString))
-      )
-      if (O.isSome(required)) found.push({ specifier: required.value, typeOnly: isTypeOnly(node), reexport: false })
-    }
-    // `require("x")`, CommonJS's own call, with one written-out name.
-    if (node.type === "CallExpression") {
-      const required = O.liftPredicate(node["callee"], isNode).pipe(
-        O.filter((callee) => callee.type === syntaxNodeTypes.Identifier && callee["name"] === "require"),
-        O.flatMap(() => A.head(nodes(node["arguments"]))),
-        O.flatMap(writtenOf)
-      )
-      if (O.isSome(required)) found.push({ specifier: required.value, typeOnly: false, reexport: false })
-    }
-    for (const next of children(node)) walk(next)
-  }
-  walk(program)
-  return found
+  return A.map(nodesIn({ program, pick: writtenImportOf }), ({ form }) => form)
 }
 
 /**

@@ -16,9 +16,9 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -216,29 +216,25 @@ export const writeTurtle = Effect.fnUntraced(function* (
     R.toEntries(projection.prefixes),
     Order.mapInput(Order.flip(Order.Number), ([, namespace]: readonly [string, Iri]) => namespace.length)
   )
-  const used = MutableHashSet.empty<string>()
-  const iri = (value: Iri): string => {
-    const rendered = renderIri(value, prefixes)
-    if (O.isSome(rendered.prefix)) {
-      MutableHashSet.add(used, rendered.prefix.value)
-    }
-    return rendered.text
-  }
-  const object = (node: ObjectNode): string =>
+  const iri = (value: Iri) => renderIri(value, prefixes)
+  const object = (node: ObjectNode) =>
     ObjectNode.match(node, {
       Iri: (thing) => iri(thing.iri),
       Literal: (value) => {
         if (value.datatype === plain) {
-          return `"${quoted(value.value)}"`
+          return { text: `"${quoted(value.value)}"`, prefix: O.none<string>() }
         }
         // Checked below to be `true` or `false`, so the bare word is Turtle's boolean and nothing else.
         if (value.datatype === term("xsd", "boolean")) {
-          return value.value
+          return { text: value.value, prefix: O.none<string>() }
         }
-        return `"${quoted(value.value)}"^^${iri(value.datatype)}`
+        const datatype = iri(value.datatype)
+        return { text: `"${quoted(value.value)}"^^${datatype.text}`, prefix: datatype.prefix }
       },
-      Text: (words) => `"${quoted(words.value)}"@${words.language}`
+      Text: (words) => ({ text: `"${quoted(words.value)}"@${words.language}`, prefix: O.none<string>() })
     })
+  const markPrefix = (used: HashSet.HashSet<string>, prefix: O.Option<string>) =>
+    O.isSome(prefix) ? HashSet.add(used, prefix.value) : used
   if (O.isSome(A.findFirst(projection.header, (line) => !S.is(HeaderLine)(line)))) {
     return yield* WriteRefused.make({ reason: "a header line holds a line break" })
   }
@@ -251,7 +247,10 @@ export const writeTurtle = Effect.fnUntraced(function* (
   }
   const sections = yield* Effect.forEach(
     projection.sections,
-    Effect.fnUntraced(function* (section): Effect.fn.Return<ReadonlyArray<string>, WriteRefused> {
+    Effect.fnUntraced(function* (section): Effect.fn.Return<
+      { readonly blocks: ReadonlyArray<string>; readonly used: HashSet.HashSet<string> },
+      WriteRefused
+    > {
       const refusal = A.findFirst(section, (triple): O.Option<string> => {
         if (!A.contains(projection.predicates, triple.predicate)) {
           return O.some(`${triple.predicate} is not a predicate this file writes`)
@@ -270,32 +269,38 @@ export const writeTurtle = Effect.fnUntraced(function* (
         return yield* WriteRefused.make({ reason: refusal.value })
       }
       const subjects = A.sort(A.dedupe(A.map(section, (triple) => triple.subject)), byCodePoint)
-      return A.map(subjects, (subject) => {
+      const [used, blocks] = A.mapAccum(subjects, HashSet.empty<string>(), (used, subject) => {
         const own = A.filter(section, (triple) => triple.subject === subject)
-        const lines = A.filterMap(
-          projection.predicates,
-          Filter.fromPredicateOption((predicate) => {
-            const objects = pipe(
-              A.filter(own, (triple) => triple.predicate === predicate),
-              A.map((triple) => triple.object),
-              A.dedupeWith((self, that) => ObjectNode.objectLine(self) === ObjectNode.objectLine(that)),
-              A.sort(Order.mapInput(byCodePoint, ObjectNode.objectLine)),
-              A.map(object)
-            )
-            return A.isReadonlyArrayNonEmpty(objects)
-              ? O.some(`${predicate === type ? "a" : iri(predicate)} ${A.join(objects, " ,\n        ")}`)
-              : O.none()
+        const [withPredicates, lines] = A.mapAccum(projection.predicates, used, (used, predicate) => {
+          const objects = pipe(
+            A.filter(own, (triple) => triple.predicate === predicate),
+            A.map((triple) => triple.object),
+            A.dedupeWith((self, that) => ObjectNode.objectLine(self) === ObjectNode.objectLine(that)),
+            A.sort(Order.mapInput(byCodePoint, ObjectNode.objectLine))
+          )
+          if (A.isReadonlyArrayEmpty(objects)) return [used, O.none<string>()]
+          const [withObjects, texts] = A.mapAccum(objects, used, (used, node) => {
+            const rendered = object(node)
+            return [markPrefix(used, rendered.prefix), rendered.text]
           })
-        )
-        return `${iri(subject)} ${A.join(lines, " ;\n    ")} .`
+          const rendered = predicate === type ? { text: "a", prefix: O.none<string>() } : iri(predicate)
+          return [markPrefix(withObjects, rendered.prefix), O.some(`${rendered.text} ${A.join(texts, " ,\n        ")}`)]
+        })
+        const rendered = iri(subject)
+        return [
+          markPrefix(withPredicates, rendered.prefix),
+          `${rendered.text} ${A.join(A.getSomes(lines), " ;\n    ")} .`
+        ]
       })
+      return { blocks, used }
     }),
     { concurrency: 1 }
   )
-  const blocks = A.flatten(sections)
+  const blocks = A.flatMap(sections, ({ blocks }) => blocks)
+  const used = HashSet.fromIterable(Iterable.flatMap(sections, ({ used }) => used))
   const declared = A.map(
     A.sort(
-      A.filter(R.toEntries(projection.prefixes), ([prefix]) => MutableHashSet.has(used, prefix)),
+      A.filter(R.toEntries(projection.prefixes), ([prefix]) => HashSet.has(used, prefix)),
       Order.mapInput(byCodePoint, ([prefix]: readonly [string, Iri]) => prefix)
     ),
     ([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .`

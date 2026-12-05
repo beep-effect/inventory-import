@@ -18,6 +18,7 @@ import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -66,7 +67,6 @@ import {
 import { CsvHeaderRow, CsvTable } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
 import { emptyHeaderCell, headerSchemas, toHeaderRows } from "./internal/header.ts"
-import type { Step } from "./internal/machine.ts"
 import { MachineConfig, MachineState, RawRecord, end, push } from "./internal/machine.ts"
 import type { Decoded, Prepared, Ran } from "./internal/read.ts"
 import { readSchemas, readSepLine } from "./internal/read.ts"
@@ -134,23 +134,28 @@ const run: {
     pieceChars: number,
     onPiece: (records: number, charsRead: number, charsTotal: number) => void
   ): Ran => {
-    const records: Array<RawRecord> = []
-    const diagnostics: Array<CsvDiagnostic> = []
-    const collect = (step: Step): MachineState => {
-      A.forEach(step.records, (record) => records.push(record))
-      A.forEach(step.diagnostics, (diagnostic) => diagnostics.push(diagnostic))
-      return step.state
+    const read = function* (): Generator<Result.Result<RawRecord, CsvDiagnostic>> {
+      let state = MachineState.initial
+      let count = 0
+      for (let at = 0; at < text.length && !state.stopped;) {
+        const next = Math.min(text.length, at + pieceChars)
+        const step = push(state, Str.slice(at, next)(text), config)
+        yield* Iterable.map(step.records, Result.succeed)
+        yield* Iterable.map(step.diagnostics, Result.fail)
+        state = step.state
+        count += step.records.length
+        at = next
+        if (at < text.length) onPiece(count, at, text.length)
+      }
+      if (!state.stopped) {
+        const last = end(state, config)
+        yield* Iterable.map(last.records, Result.succeed)
+        yield* Iterable.map(last.diagnostics, Result.fail)
+        count += last.records.length
+      }
+      onPiece(count, text.length, text.length)
     }
-    let state = MachineState.initial
-    let at = 0
-    while (at < text.length && !state.stopped) {
-      const next = Math.min(text.length, at + pieceChars)
-      state = collect(push(state, Str.slice(at, next)(text), config))
-      at = next
-      if (at < text.length) onPiece(records.length, at, text.length)
-    }
-    if (!state.stopped) collect(end(state, config))
-    onPiece(records.length, text.length, text.length)
+    const [records, diagnostics] = A.separate(read())
     return readSchemas.Ran.make({ records, diagnostics })
   }
 )

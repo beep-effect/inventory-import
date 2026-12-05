@@ -159,30 +159,48 @@ const shortComponentName = (name: string): string => {
 /** One pass of naming: true when a component was renamed or folded, so another pass may find more. */
 const nameOnce = (spec: Json): boolean => {
   const schemas = objectAt(objectAt(spec, "components"), "schemas")
-  const renamed: Record<string, string> = {}
-  const occupied = { ...schemas }
-  for (const name of R.keys(schemas)) {
-    const sameAs = (candidate: string): boolean =>
-      R.has(schemas, candidate) && sameShape(schemas[name], schemas[candidate])
-    const original = O.flatMap(nameGroup(name, /^(.+)_\d+$/), (base) =>
-      O.liftPredicate(R.has(schemas, base) ? base : shortComponentName(base), sameAs)
-    )
-    if (O.isSome(original)) {
-      renamed[name] = original.value
-      continue
-    }
-    const plain = shortComponentName(name)
-    // Its own name when that is free, or when what holds it is the very same shape.
-    if (plain !== name && (!R.has(occupied, plain) || sameShape(schemas[name], occupied[plain]))) {
-      occupied[plain] = schemas[name]
-      renamed[name] = plain
+  const renames = function* () {
+    const occupied = { ...schemas }
+    for (const name of R.keys(schemas)) {
+      const sameAs = (candidate: string): boolean =>
+        R.has(schemas, candidate) && sameShape(schemas[name], schemas[candidate])
+      const original = O.flatMap(nameGroup(name, /^(.+)_\d+$/), (base) =>
+        O.liftPredicate(R.has(schemas, base) ? base : shortComponentName(base), sameAs)
+      )
+      if (O.isSome(original)) {
+        yield [name, original.value] as const
+        continue
+      }
+      const plain = shortComponentName(name)
+      // Its own name when that is free, or when what holds it is the very same shape.
+      if (plain !== name && (!R.has(occupied, plain) || sameShape(schemas[name], occupied[plain]))) {
+        occupied[plain] = schemas[name]
+        yield [name, plain] as const
+      }
     }
   }
-  const next: Json = {}
-  for (const [name, schema] of R.toEntries(schemas)) {
-    const to = O.match(O.fromNullishOr(renamed[name]), { onNone: () => name, onSome: identity })
-    if (!R.has(next, to)) next[to] = schema
+  const renamed = R.fromEntries(renames())
+  const entries = A.map(
+    R.toEntries(schemas),
+    ([name, schema]) =>
+      [O.match(O.fromNullishOr(renamed[name]), { onNone: () => name, onSome: identity }), schema] as const
+  )
+  const distinct = function* () {
+    const seen = new Set<string>()
+    for (const [name, schema] of entries) {
+      const key = `${name}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      yield [key, schema] as const
+    }
   }
+  const next: Json = A.some(entries, ([name]) => name === "__proto__")
+    ? A.reduce(entries, R.empty<string, unknown>(), (out, [name, schema]) => {
+        // Assignment to this alias can change the record's prototype and how later assignments behave.
+        if (!R.has(out, name)) out[name] = schema
+        return out
+      })
+    : R.fromEntries(distinct())
   objectAt(spec, "components")["schemas"] = next
   renameRefs(spec, renamed)
   return !R.isEmptyRecord(renamed)

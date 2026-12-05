@@ -9,10 +9,12 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Hex from "effect/encoding/Hex"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -84,22 +86,26 @@ export const eraseHandlers = (env: IngestBindings) => {
     Sha256,
     HttpApiError.InternalServerError
   > {
-    let cursor = O.none<string>()
-    let stamp = ""
-    do {
-      const page = yield* Effect.tryPromise({
+    const pages = Stream.paginate(O.none<string>(), (cursor) =>
+      Effect.tryPromise({
         try: () => bucket.list({ prefix: "evidence/", ...(O.isNone(cursor) ? {} : { cursor: cursor.value }) }),
         catch: failed
-      })
-      const entries = A.join(
-        A.map(page.objects, (entry) => `${entry.key.length}:${entry.key}:${entry.etag}`),
-        "\n"
-      )
-      const bytes = new TextEncoder().encode(stamp + entries)
-      const hashed = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: failed })
-      stamp = Hex.encode(new Uint8Array(hashed))
-      cursor = page.truncated ? O.some(page.cursor) : O.none()
-    } while (O.isSome(cursor))
+      }).pipe(Effect.map((page) => [[page.objects], page.truncated ? O.some(O.some(page.cursor)) : O.none()]))
+    )
+    const stamp = yield* Stream.runFoldEffect(
+      pages,
+      () => "",
+      (stamp, objects) =>
+        Effect.gen(function* () {
+          const entries = A.join(
+            A.map(objects, (entry) => `${entry.key.length}:${entry.key}:${entry.etag}`),
+            "\n"
+          )
+          const bytes = new TextEncoder().encode(stamp + entries)
+          const hashed = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: failed })
+          return Hex.encode(new Uint8Array(hashed))
+        })
+    )
     return Sha256.make(stamp)
   })
   const active = Effect.fn("erase.active")(function* (): Effect.fn.Return<
@@ -115,17 +121,17 @@ export const eraseHandlers = (env: IngestBindings) => {
   const listAll = Effect.fn("erase.listAll")(function* (
     prefix: string
   ): Effect.fn.Return<ReadonlyArray<string>, HttpApiError.InternalServerError> {
-    const keys: Array<string> = []
-    let cursor = O.none<string>()
-    do {
-      const page = yield* Effect.tryPromise({
+    return yield* Stream.paginate(O.none<string>(), (cursor) =>
+      Effect.tryPromise({
         try: () => bucket.list({ prefix, ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
         catch: failed
-      })
-      keys.push(...A.map(page.objects, (object) => object.key))
-      cursor = page.truncated ? O.some(page.cursor) : O.none()
-    } while (O.isSome(cursor))
-    return keys
+      }).pipe(
+        Effect.map((page) => [
+          A.map(page.objects, (object) => object.key),
+          page.truncated ? O.some(O.some(page.cursor)) : O.none()
+        ])
+      )
+    ).pipe(Stream.runCollect)
   })
   /** Delete the loop's candidates of an erased session, or cut from a deleted segment; the list is kept to resume. */
   const eraseCandidates = Effect.fn("erase.candidates")(function* (
@@ -138,31 +144,38 @@ export const eraseHandlers = (env: IngestBindings) => {
       found = yield* textOf(recorded.value).pipe(Effect.flatMap(S.decodeEffect(keyListJson)), Effect.mapError(failed))
     else {
       const target = Erased.guards.Session(batch.erased) ? O.some(batch.erased) : O.none<ErasedSession>()
-      const deleted: Array<string> = []
-      for (const edit of batch.edits) {
-        if (O.isSome(O.fromUndefinedOr(edit.retained))) continue
-        const sha256 = Str.match(deletedSegment)(edit.key).pipe(O.flatMap((hit) => O.fromUndefinedOr(hit[1])))
-        if (O.isSome(sha256)) deleted.push(sha256.value)
-      }
+      const deleted = A.filterMap(
+        batch.edits,
+        Filter.fromPredicateOption((edit) =>
+          edit.retained === undefined
+            ? Str.match(deletedSegment)(edit.key).pipe(O.flatMap((hit) => O.fromUndefinedOr(hit[1])))
+            : O.none()
+        )
+      )
       const removed = HashSet.fromIterable(deleted)
       if (O.isSome(target)) yield* put({ key: erasedSessionMark(target.value), text: batch.operation })
       else
         for (const sha256 of deleted) yield* put({ key: erasedSegmentMark(Sha256.make(sha256)), text: batch.operation })
-      const matches: Array<string> = []
+      let matches: ReadonlyArray<string> = []
       if (O.isSome(target) || A.isReadonlyArrayNonEmpty(deleted)) {
-        const suffix = O.map(target, (session) => `/${sessionName(session)}.json`)
-        for (const key of yield* listAll(`${loopPrefix}candidates/`)) {
-          if (O.isSome(suffix)) {
-            if (Str.endsWith(suffix.value)(key)) matches.push(key)
-            continue
-          }
-          const object = yield* read(key)
-          if (O.isNone(object)) continue
-          const candidate = yield* textOf(object.value).pipe(
-            Effect.flatMap(S.decodeEffect(candidateJson)),
-            Effect.mapError(failed)
+        const keys = yield* listAll(`${loopPrefix}candidates/`)
+        if (O.isSome(target)) matches = A.filter(keys, Str.endsWith(`/${sessionName(target.value)}.json`))
+        else {
+          const selected = yield* Effect.forEach(
+            keys,
+            (key) =>
+              Effect.gen(function* () {
+                const object = yield* read(key)
+                if (O.isNone(object)) return O.none()
+                const candidate = yield* textOf(object.value).pipe(
+                  Effect.flatMap(S.decodeEffect(candidateJson)),
+                  Effect.mapError(failed)
+                )
+                return A.some(candidate.segments, (sha256) => HashSet.has(removed, sha256)) ? O.some(key) : O.none()
+              }),
+            { concurrency: 1 }
           )
-          if (A.some(candidate.segments, (sha256) => HashSet.has(removed, sha256))) matches.push(key)
+          matches = A.getSomes(selected)
         }
       }
       const encoded = yield* S.encodeEffect(keyListJson)(matches).pipe(Effect.mapError(failed))
@@ -237,11 +250,10 @@ export const eraseHandlers = (env: IngestBindings) => {
               )
               const kept = retained.value.segments
               const sameSegment = S.toEquivalence(Segment)
-              let index = 0
-              for (const entry of manifest.segments) {
+              const index = A.reduce(manifest.segments, 0, (index, entry) => {
                 const next = O.fromUndefinedOr(kept[index])
-                if (O.isSome(next) && sameSegment(entry, next.value)) index++
-              }
+                return O.isSome(next) && sameSegment(entry, next.value) ? index + 1 : index
+              })
               if (
                 index !== kept.length ||
                 kept.length >= manifest.segments.length ||

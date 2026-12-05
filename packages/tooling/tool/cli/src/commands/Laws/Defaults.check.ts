@@ -52,8 +52,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -692,14 +694,22 @@ const added: {
   (before: ReadonlyArray<DefaultsPlace>): (now: ReadonlyArray<DefaultsPlace>) => ReadonlyArray<DefaultsPlace>
   (now: ReadonlyArray<DefaultsPlace>, before: ReadonlyArray<DefaultsPlace>): ReadonlyArray<DefaultsPlace>
 } = dual(2, (now: ReadonlyArray<DefaultsPlace>, before: ReadonlyArray<DefaultsPlace>): ReadonlyArray<DefaultsPlace> => {
-  const left = A.map(before, (place) => place.code)
-  const fresh: Array<DefaultsPlace> = []
-  for (const place of now) {
-    const known = A.findFirstIndex(left, (code) => code === place.code)
-    if (O.isSome(known)) left.splice(known.value, 1)
-    else fresh.push(place)
-  }
-  return fresh
+  const remaining = A.reduce(before, HashMap.empty<string, number>(), (counts, place) =>
+    HashMap.modifyAt(counts, place.code, (count) => O.some(O.getOrElse(count, () => 0) + 1))
+  )
+  const { fresh } = A.reduce(now, { remaining, fresh: Chunk.empty<DefaultsPlace>() }, (state, place) =>
+    O.match(HashMap.get(state.remaining, place.code), {
+      onNone: () => ({ ...state, fresh: Chunk.append(state.fresh, place) }),
+      onSome: (count) => ({
+        ...state,
+        remaining:
+          count === 1
+            ? HashMap.remove(state.remaining, place.code)
+            : HashMap.set(state.remaining, place.code, count - 1)
+      })
+    })
+  )
+  return Chunk.toReadonlyArray(fresh)
 })
 
 const encodeKey = S.encodeEffect(S.fromJsonString(S.String))

@@ -7,7 +7,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -552,13 +554,19 @@ const samplesOf: {
   (index: number): (table: StagedTable) => ReadonlyArray<string>
   (table: StagedTable, index: number): ReadonlyArray<string>
 } = dual(2, (table: StagedTable, index: number): ReadonlyArray<string> => {
-  const seen: Array<string> = []
-  for (const row of table.rows) {
-    const text = filledAt(row, index)
-    if (O.isSome(text) && !A.contains(seen, text.value)) seen.push(text.value)
-    if (seen.length === 3) break
-  }
-  return seen
+  const steps = Iterable.scan(table.rows, { seen: A.empty<string>(), sample: O.none<string>() }, ({ seen }, row) => {
+    const sample = O.filter(filledAt(row, index), (text) => !A.contains(seen, text))
+    return { seen: O.match(sample, { onNone: () => seen, onSome: (text) => A.append(seen, text) }), sample }
+  })
+  return A.fromIterable(
+    Iterable.take(
+      Iterable.filterMap(
+        steps,
+        Filter.fromPredicateOption(({ sample }) => sample)
+      ),
+      3
+    )
+  )
 })
 
 /**

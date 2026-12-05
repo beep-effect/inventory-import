@@ -45,18 +45,18 @@ const termList = Effect.fn("I18n.termList")(function* (): Effect.fn.Return<
   App | FileSystem.FileSystem
 > {
   const app = yield* App
-  const graph = new Store()
-  for (const path of [
-    "packages/ontology/generated/inventory.owl.ttl",
-    "packages/ontology/generated/inventory.skos.ttl"
-  ]) {
-    const turtle = yield* readCatalogFile(app.file("..", "..", path))
-    const quads = yield* Effect.try({
-      try: () => new Parser().parse(turtle),
-      catch: () => catalogFailure({ path, message: "The ontology could not be read as Turtle" })
-    })
-    graph.addQuads(quads)
-  }
+  const documents = yield* Effect.forEach(
+    ["packages/ontology/generated/inventory.owl.ttl", "packages/ontology/generated/inventory.skos.ttl"],
+    (path) =>
+      Effect.gen(function* () {
+        const turtle = yield* readCatalogFile(app.file("..", "..", path))
+        return yield* Effect.try({
+          try: () => new Parser().parse(turtle),
+          catch: () => catalogFailure({ path, message: "The ontology could not be read as Turtle" })
+        })
+      })
+  )
+  const graph = new Store(A.flatten(documents))
   return A.flatMap(graph.getQuads(null, labels, null, null), (quad) => {
     if (quad.object.termType !== "Literal" || quad.object.language !== "en") return []
     return A.flatMap(graph.getObjects(quad.subject, labels, null), (term) =>

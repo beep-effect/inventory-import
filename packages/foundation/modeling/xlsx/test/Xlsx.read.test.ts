@@ -947,16 +947,12 @@ describe("one sheet at a time", () => {
         sheets: [{ name: "S", xml: sheet('<row r="1"><c><v>1</v></c></row><row r="2"><c><v>2</v></c></row>') }]
       })
       const options = XlsxReadOptions.make({ limits: XlsxLimits.make({ maxRows: 1 }) })
-      const seen: Array<number> = []
-      const failure = yield* Xlsx.rows(bytes, "S", options).pipe(
-        Stream.runForEach((row) =>
-          Effect.sync(() => {
-            seen.push(row.number)
-          })
-        ),
-        Effect.flip
-      )
-      expect(seen).toEqual([1])
+      const results = yield* Xlsx.rows(bytes, "S", options).pipe(Stream.result, Stream.runCollect)
+      const [seen, failures] = A.separate(results)
+      const [failure] = failures
+      assertDefined(failure)
+      expect(A.map(seen, (row) => row.number)).toEqual([1])
+      expect(A.map(results, Result.isSuccess)).toEqual([true, false])
       expect(failure.fatal.finding).toMatchObject({
         kind: "LimitExceeded",
         limit: "Rows",

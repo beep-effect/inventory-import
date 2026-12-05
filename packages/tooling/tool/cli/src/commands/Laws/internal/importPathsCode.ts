@@ -15,8 +15,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -32,7 +35,7 @@ import {
   parseFile as parse,
   sourceOf,
   specifiersOf,
-  walkTree as walk
+  walkTree
 } from "./effectImportsCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
 import { BoundName } from "./effectImportsJudge.ts"
@@ -85,8 +88,10 @@ const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
 /** `a/b/../c/./d` as `a/c/d`. */
 export const normalize = (path: string): string =>
   A.join(
-    A.reduce(Str.split("/")(path), A.empty<string>(), (so, part) =>
-      part === "." || Str.isEmpty(part) ? so : part === ".." ? A.dropRight(so, 1) : A.append(so, part)
+    Chunk.reverse(
+      A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
+        part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
+      )
     ),
     "/"
   )
@@ -313,19 +318,20 @@ const pathFault: {
 )
 
 /** The string node each import, re-export or `import(…)` of the file names its module by. */
-const specifierNodes = (program: Node): ReadonlyArray<Node> => {
-  let found: ReadonlyArray<Node> = []
-  walk(program, O.none(), (node) => {
-    if (!typeIs(node, ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"]))
-      return
-    const literal = O.filter(
-      child(node, "source"),
-      (source) => source.type === syntaxNodeTypes.Literal && P.isString(source["value"])
+const specifierNodes = (program: Node): ReadonlyArray<Node> =>
+  A.fromIterable(
+    Iterable.filterMap(
+      walkTree(program),
+      Filter.fromPredicateOption(({ node }) =>
+        typeIs(node, ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"])
+          ? O.filter(
+              child(node, "source"),
+              (source) => source.type === syntaxNodeTypes.Literal && P.isString(source["value"])
+            )
+          : O.none()
+      )
     )
-    if (O.isSome(literal)) found = A.append(found, literal.value)
-  })
-  return found
-}
+  )
 
 const valueOf = (literal: Node): string => (P.isString(literal["value"]) ? literal["value"] : "")
 
@@ -527,15 +533,16 @@ const reactEdits: {
     )
     // A module's name must be free: bound by nothing but its own imports.
     const used = A.dedupe(A.map(wrong, (declaration) => reactNames[O.getOrElse(sourceOf(declaration), () => "")] ?? ""))
-    let seen: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node>; readonly as: Seen }> = []
-    walk(program, O.none(), (node, parent) => {
-      if (!typeIs(node, ["Identifier", "JSXIdentifier"])) return
-      seen = A.append(seen, {
-        node,
-        parent,
-        as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent))
-      })
-    })
+    const seen = A.fromIterable(
+      Iterable.filterMap(
+        walkTree(program),
+        Filter.fromPredicateOption(({ node, parent }) =>
+          typeIs(node, ["Identifier", "JSXIdentifier"])
+            ? O.some({ node, parent, as: seenAs(node, { declarations, used, renames }, O.getOrUndefined(parent)) })
+            : O.none()
+        )
+      )
+    )
     const clash = A.some(seen, (one) => one.as === "Clash")
     const shadowed = A.map(
       A.filter(seen, (one) => one.as === "Shadowed"),

@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -26,13 +27,6 @@ interface Read {
   readonly place: Place
 }
 
-/** A walk through SQL text: where it is, whether the next character was already read, and what it has read. */
-interface Walk {
-  readonly place: Place
-  readonly skip: boolean
-  readonly read: ReadonlyArray<Read>
-}
-
 /** The quote that opens and closes each quoted place. */
 const quoteOf = (place: Place): string => (place === "Literal" ? "'" : '"')
 
@@ -46,35 +40,37 @@ const readOf = (sql: string): ReadonlyArray<Read> => {
     (index: number) =>
     (char: string): boolean =>
       O.exists(A.get(chars, index + 1), (next) => next === char)
-  const start: Walk = { place: "Code", skip: false, read: [] }
-  return A.reduce(chars, start, (walk, char, index): Walk => {
-    if (walk.skip) return { ...walk, skip: false }
-    if (walk.place === "Code") {
-      const opens: Place =
-        char === "-" && nextIs(index)("-")
-          ? "LineComment"
-          : char === "/" && nextIs(index)("*")
-            ? "BlockComment"
-            : char === "'"
-              ? "Literal"
-              : char === '"'
-                ? "Identifier"
-                : "Code"
-      return { place: opens, skip: false, read: A.append(walk.read, { char, place: opens }) }
+  const walk = function* (): Iterable<Read> {
+    let place: Place = "Code"
+    for (let index = 0; index < chars.length; index += 1) {
+      const char = chars[index]
+      if (char === undefined) continue
+      if (place === "Code") {
+        if (char === "-" && nextIs(index)("-")) place = "LineComment"
+        else if (char === "/" && nextIs(index)("*")) place = "BlockComment"
+        else if (char === "'") place = "Literal"
+        else if (char === '"') place = "Identifier"
+        yield { char, place }
+        continue
+      }
+      yield { char, place }
+      if (place === "Literal" || place === "Identifier") {
+        const quote = quoteOf(place)
+        if (char !== quote) continue
+        if (nextIs(index)(quote)) {
+          yield { char: quote, place }
+          index += 1
+        } else place = "Code"
+      } else if (place === "LineComment") {
+        if (char === "\n") place = "Code"
+      } else if (char === "*" && nextIs(index)("/")) {
+        yield { char: "/", place }
+        index += 1
+        place = "Code"
+      }
     }
-    const read = A.append(walk.read, { char, place: walk.place })
-    if (walk.place === "Literal" || walk.place === "Identifier") {
-      const quote = quoteOf(walk.place)
-      if (char !== quote) return { ...walk, read }
-      if (nextIs(index)(quote)) return { ...walk, skip: true, read: A.append(read, { char: quote, place: walk.place }) }
-      return { ...walk, place: "Code", read }
-    }
-    if (walk.place === "LineComment") return { ...walk, place: char === "\n" ? "Code" : walk.place, read }
-    if (char === "*" && nextIs(index)("/")) {
-      return { place: "Code", skip: true, read: A.append(read, { char: "/", place: walk.place }) }
-    }
-    return { ...walk, read }
-  }).read
+  }
+  return A.fromIterable(walk())
 }
 
 /** Whether a character stands in a comment. */
@@ -100,12 +96,6 @@ const textOf = (read: ReadonlyArray<Read>): string =>
     ""
   )
 
-/** Whether `out` ends with `char`. */
-const endsWith =
-  (char: string) =>
-  (out: ReadonlyArray<string>): boolean =>
-    O.exists(A.last(out), (last) => last === char)
-
 /**
  * SQL text in one written form: comments out, known column names unquoted, every run of spaces one
  * space, none at either end, after `(` or before `)` and `,`, one after `,`; a string literal kept exactly.
@@ -117,33 +107,36 @@ export const sqlText: {
   (columns: ReadonlyArray<string>): (sql: string) => string
   (sql: string, columns: ReadonlyArray<string>): string
 } = dual(2, (sql: string, columns: ReadonlyArray<string>): string => {
-  const out: Array<string> = []
   const read = withoutComments(sql)
-  let quoted = ""
-  A.forEach(read, (here, index) => {
-    if (here.place === "Identifier") {
-      quoted += here.char
-      if (read[index + 1]?.place !== "Identifier") {
+  const pieces = function* (): Iterable<string> {
+    let quoted = ""
+    let last = ""
+    let space = false
+    for (const [here, index] of Iterable.zip(read, Iterable.range(0))) {
+      if (here.place === "Identifier") {
+        quoted += here.char
+        if (read[index + 1]?.place === "Identifier") continue
         const name = Str.slice(quoted, 1, -1)
-        out.push(/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && A.contains(columns, name) ? name : quoted)
+        last = /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) && A.contains(columns, name) ? name : quoted
+        if (space) yield " "
+        yield last
         quoted = ""
+        space = false
+      } else if (here.place === "Code" && /\s/u.test(here.char)) {
+        space = space || (Str.isNonEmpty(last) && last !== "(")
+      } else if (here.place === "Literal" && here.char === " ") {
+        if (space) yield " "
+        space = true
+      } else {
+        const comma = here.place === "Code" && here.char === ","
+        if (space && !comma && !(here.place === "Code" && here.char === ")")) yield " "
+        last = here.char
+        yield last
+        space = comma
       }
-      return
     }
-    if (here.place !== "Code") {
-      out.push(here.char)
-      return
-    }
-    if (/\s/u.test(here.char)) {
-      if (A.isReadonlyArrayNonEmpty(out) && !endsWith(" ")(out) && !endsWith("(")(out)) out.push(" ")
-      return
-    }
-    if ((here.char === ")" || here.char === ",") && endsWith(" ")(out)) out.pop()
-    out.push(here.char)
-    if (here.char === ",") out.push(" ")
-  })
-  if (endsWith(" ")(out)) out.pop()
-  return A.join(out, "")
+  }
+  return A.join(A.fromIterable(pieces()), "")
 })
 
 /** Where a group starts in read SQL: the characters and the index of its `(`. */

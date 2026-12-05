@@ -7,11 +7,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import * as MutableHashMap from "effect/MutableHashMap"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 
 import type * as React from "react"
 
@@ -96,33 +95,36 @@ export type CellEditor = {
 /** The caller's own answer on one row (`rowAction`): its words in full, and what it does. */
 export type RowAction = { readonly label: string; readonly onSelect: () => void }
 
+/** The row count and first occurrence of each spelling of a facet choice. */
+export type SpellingTally = HashMap.HashMap<string, { readonly count: number; readonly first: number }>
+
 /**
- * One facet choice's spellings, each with the rows that have it, in the order first met. A hash map, not a plain
- * record: a spelling `__proto__` or `constructor` is counted like any other.
+ * Returns the tally with one more row of the given spelling. The first occurrence breaks ties when naming the choice.
+ *
+ * @category combining
  */
-export type SpellingTally = MutableHashMap.MutableHashMap<string, number>
-
-/** Counts one more row of `spelling` in a facet choice's tally. */
-export const tallySpelling =
-  (tally: SpellingTally) =>
-  (spelling: string): void => {
-    MutableHashMap.set(
-      tally,
-      spelling,
-      O.match(MutableHashMap.get(tally, spelling), { onNone: () => 1, onSome: (count) => count + 1 })
+export const tallySpelling: {
+  /** Data-last. */
+  (spelling: string): (tally: SpellingTally) => SpellingTally
+  /** Data-first. */
+  (tally: SpellingTally, spelling: string): SpellingTally
+} = dual(2, (tally: SpellingTally, spelling: string): SpellingTally =>
+  HashMap.modifyAt(tally, spelling, (old) =>
+    O.some(
+      O.match(old, {
+        onNone: () => ({ count: 1, first: HashMap.size(tally) }),
+        onSome: (entry) => ({ ...entry, count: entry.count + 1 })
+      })
     )
-  }
+  )
+)
 
-/** The spelling most rows of a facet choice have, the first met winning a tie; `fallback` where none was counted. */
+/** The spelling most rows of a facet choice have, the first met winning a tie. Returns the fallback for an empty tally. */
 export const mostSpelled =
   (tally: SpellingTally) =>
   (fallback: string): string =>
-    O.match(
-      A.head(
-        A.sort(
-          A.fromIterable(tally),
-          Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count)
-        )
-      ),
-      { onNone: () => fallback, onSome: ([spelling]) => spelling }
-    )
+    HashMap.reduce(tally, { spelling: fallback, count: 0, first: 0 }, (best, entry, spelling) =>
+      entry.count > best.count || (entry.count === best.count && entry.first < best.first)
+        ? { ...entry, spelling }
+        : best
+    ).spelling

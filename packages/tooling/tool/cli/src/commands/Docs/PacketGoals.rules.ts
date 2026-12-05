@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -28,27 +29,30 @@ export const packetGoals = (input: { readonly graph: DocumentGraph; readonly ide
   const { graph, identifier } = input
   const target = resolveIdentifier({ value: identifier, targets: ["Exploration"], byPath: graph.documents })
   if (!FieldTarget.guards.Resolved(target)) return Result.fail(identifier + ": " + target.reason)
-  const uses: Array<{ readonly path: string; readonly status: string }> = []
-  for (const edge of graph.edges) {
-    if (
-      !Edge.guards.Field(edge) ||
-      edge.field !== "from" ||
-      !FieldTarget.guards.Resolved(edge.target) ||
-      edge.target.path !== target.path
-    )
-      continue
-    const source = HashMap.get(graph.documents, edge.from)
-    if (O.isNone(source) || !O.contains(source.value.type, "Goal") || !/^goals\/[^/]+\/SPEC\.md$/.test(edge.from))
-      continue
-    const mapping = source.value.frontmatter
-    if (!Frontmatter.guards.Mapping(mapping) || !S.is(GoalStatus)(mapping.fields.status))
-      return Result.fail(edge.from + ": expected the status of this goal")
-    uses.push({ path: edge.from, status: mapping.fields.status })
-  }
-  return Result.succeed(
+  const uses = Result.all(
+    Iterable.flatMap(graph.edges, (edge) => {
+      if (
+        !Edge.guards.Field(edge) ||
+        edge.field !== "from" ||
+        !FieldTarget.guards.Resolved(edge.target) ||
+        edge.target.path !== target.path
+      )
+        return []
+      const source = HashMap.get(graph.documents, edge.from)
+      if (O.isNone(source) || !O.contains(source.value.type, "Goal") || !/^goals\/[^/]+\/SPEC\.md$/.test(edge.from))
+        return []
+      const mapping = source.value.frontmatter
+      return [
+        Frontmatter.guards.Mapping(mapping) && S.is(GoalStatus)(mapping.fields.status)
+          ? Result.succeed({ path: edge.from, status: mapping.fields.status })
+          : Result.fail(edge.from + ": expected the status of this goal")
+      ]
+    })
+  )
+  return Result.map(uses, (found) =>
     A.sort(
-      uses,
-      Order.mapInput(Order.String, (one: (typeof uses)[number]) => one.path)
+      found,
+      Order.mapInput(Order.String, (one: (typeof found)[number]) => one.path)
     )
   )
 }
@@ -84,43 +88,44 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
   const lines = A.map(visibleLines(body.text), (line) => (Str.includes("|")(line) ? line : ""))
   const offset = body.first - 1
   const markdown = readBody(body)
-  const found: Array<GoalTable> = []
-  for (let i = 0; i + 1 < lines.length; i++) {
-    const first = i
-    const header = cells(lines[i] ?? "")
-    const divider = cells(lines[i + 1] ?? "")
-    if (divider.length !== header.length || !A.every(divider, (cell) => /^:?-{3,}:?$/.test(cell))) continue
-    let section = 0
-    for (const heading of markdown.headings) {
-      if (heading.line > offset + first + 1) break
-      if (section >= heading.level) section = 0
-      if (/^goals$/i.test(heading.text)) section = heading.level
-    }
-    const inGoals = section > 0
-    const named = A.some(header, (cell) => /^goals?$/i.test(cell))
-    i += 2
-    while (i < lines.length && Str.isNonEmpty(lines[i] ?? "")) i++
-    const namesSpecs = A.some(
-      markdown.links,
-      (link) =>
-        link.line >= offset + first + 3 &&
-        link.line <= offset + i &&
-        /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
-    )
-    if (!(inGoals && (named || namesSpecs)) && !(named && (namesSpecs || A.contains(header, "Opened from")))) {
-      i--
-      continue
-    }
-    found.push({
-      first: first + offset,
-      end: i + offset,
-      header,
-      rows: A.map(A.take(A.drop(lines, first + 2), i - first - 2), cells),
-      raw: A.join(A.take(A.drop(lines, first), i - first), "\n")
-    })
-    i--
-  }
-  return found
+  return A.fromIterable(
+    (function* (): Generator<GoalTable> {
+      for (let i = 0; i + 1 < lines.length; i++) {
+        const first = i
+        const header = cells(lines[i] ?? "")
+        const divider = cells(lines[i + 1] ?? "")
+        if (divider.length !== header.length || !A.every(divider, (cell) => /^:?-{3,}:?$/.test(cell))) continue
+        const section = Iterable.reduce(
+          Iterable.takeWhile(markdown.headings, (heading) => heading.line <= offset + first + 1),
+          0,
+          (section, heading) => (/^goals$/i.test(heading.text) ? heading.level : section >= heading.level ? 0 : section)
+        )
+        const inGoals = section > 0
+        const named = A.some(header, (cell) => /^goals?$/i.test(cell))
+        i += 2
+        while (i < lines.length && Str.isNonEmpty(lines[i] ?? "")) i++
+        const namesSpecs = A.some(
+          markdown.links,
+          (link) =>
+            link.line >= offset + first + 3 &&
+            link.line <= offset + i &&
+            /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
+        )
+        if (!(inGoals && (named || namesSpecs)) && !(named && (namesSpecs || A.contains(header, "Opened from")))) {
+          i--
+          continue
+        }
+        yield {
+          first: first + offset,
+          end: i + offset,
+          header,
+          rows: A.map(A.take(A.drop(lines, first + 2), i - first - 2), cells),
+          raw: A.join(A.take(A.drop(lines, first), i - first), "\n")
+        }
+        i--
+      }
+    })()
+  )
 }
 
 /** The repository records behind the original prose-only opening cells. */

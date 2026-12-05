@@ -8,11 +8,14 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import * as Filter from "effect/Filter"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
@@ -33,17 +36,16 @@ export const stop = (finding: XlsxFatal["finding"]): XlsxFatal => XlsxFatal.make
 const startsWith: {
   (prefix: ReadonlyArray<number>): (bytes: Uint8Array) => boolean
   (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean
-} = dual(2, (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean => {
-  for (let i = 0; i < prefix.length; i += 1) if (bytes[i] !== prefix[i]) return false
-  return true
-})
+} = dual(2, (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean =>
+  A.every(prefix, (byte, index) => bytes[index] === byte)
+)
 
 /** A name as an OLE directory writes it: UTF-16LE, which read byte for byte puts a NUL after each letter. */
-const wide = (name: string): string => {
-  let out = ""
-  for (const letter of name) out += `${letter}\u0000`
-  return out
-}
+const wide = (name: string): string =>
+  A.join(
+    Iterable.map(name, (letter) => `${letter}\u0000`),
+    ""
+  )
 
 const zipMagic = [0x50, 0x4b, 0x03, 0x04]
 const oleMagic = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
@@ -72,19 +74,6 @@ const damaged = (error: Zip.ZipError): XlsxFatal =>
 
 const entriesOf = (bytes: Uint8Array) => Stream.make(bytes).pipe(Stream.pipeThroughChannel(Zip.decode()))
 
-const joined: {
-  (length: number): (chunks: ReadonlyArray<Uint8Array>) => Uint8Array
-  (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Array
-} = dual(2, (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Array => {
-  const out = new Uint8Array(length)
-  let at = 0
-  for (const chunk of chunks) {
-    out.set(chunk, at)
-    at += chunk.length
-  }
-  return out
-})
-
 /**
  * The first pass: every part inflated and counted against the caps, every path checked for a repeat, and the parts
  * `keep` asks for held. A part that is not kept is inflated and let go.
@@ -100,26 +89,23 @@ export const census = Effect.fnUntraced(function* (input: {
   const { limits, keep } = input
   const maxPartBytes = bytesOf(limits.maxPartBytes)
   const maxInflatedBytes = bytesOf(limits.maxInflatedBytes)
-  const paths: Array<string> = []
   const seen = MutableHashSet.empty<string>()
-  const kept = MutableHashMap.empty<string, Uint8Array>()
   let inflated = 0
-  yield* entriesOf(input.bytes).pipe(
+  const parts = yield* entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),
+    Stream.filter((entry) => entry.header.type !== "Directory"),
     Stream.mapEffect((entry) => {
       const path = entry.header.path
-      if (entry.header.type === "Directory") return Effect.void
       if (MutableHashSet.has(seen, path))
         return Effect.fail(stop(DuplicatePart.make({ path: Str.slice(0, 1024)(path) })))
       MutableHashSet.add(seen, path)
-      paths.push(path)
-      if (paths.length > limits.maxParts) return Effect.fail(stop(LimitExceeded.make({ limit: "Parts", path: "" })))
-      const held: Array<Uint8Array> = []
+      if (MutableHashSet.size(seen) > limits.maxParts)
+        return Effect.fail(stop(LimitExceeded.make({ limit: "Parts", path: "" })))
       const wanted = keep(path)
       let size = 0
       return entry.body.pipe(
         Stream.mapError(damaged),
-        Stream.mapEffect((chunk) => {
+        Stream.filterEffect((chunk) => {
           size += chunk.length
           inflated += chunk.length
           if (size > maxPartBytes) {
@@ -128,18 +114,20 @@ export const census = Effect.fnUntraced(function* (input: {
           if (inflated > maxInflatedBytes) {
             return Effect.fail(stop(LimitExceeded.make({ limit: "InflatedBytes", path: Str.slice(0, 1024)(path) })))
           }
-          if (wanted) held.push(chunk)
-          return Effect.void
+          return Effect.succeed(wanted)
         }),
-        Stream.runDrain,
-        Effect.map(() => {
-          if (wanted) MutableHashMap.set(kept, path, joined(held, size))
-        })
+        Stream.runCollect,
+        Effect.map((chunks) => ({ path, bytes: wanted ? O.some(Bytes.concat(chunks)) : O.none() }))
       )
     }),
-    Stream.runDrain
+    Stream.runCollect
   )
-  return { paths, kept: HashMap.fromIterable(kept) }
+  return {
+    paths: A.map(parts, (part) => part.path),
+    kept: HashMap.fromIterable(
+      A.getSomes(A.map(parts, ({ path, bytes }) => O.map(bytes, (body) => [path, body] as const)))
+    )
+  }
 })
 
 /** A later pass: the named parts held, every other part skipped. The census has already counted them all. */
@@ -147,32 +135,24 @@ export const collect = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly wanted: (path: string) => boolean
 }): Effect.fn.Return<HashMap.HashMap<string, Uint8Array>, XlsxFatal> {
-  const kept = MutableHashMap.empty<string, Uint8Array>()
-  yield* entriesOf(input.bytes).pipe(
+  return yield* entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),
     Stream.mapEffect((entry) => {
-      const path = entry.header.path
-      if (entry.header.type === "Directory" || !input.wanted(path)) return Effect.void
-      const held: Array<Uint8Array> = []
-      let size = 0
+      if (entry.header.type === "Directory" || !input.wanted(entry.header.path)) return Effect.succeedNone
       return entry.body.pipe(
         Stream.mapError(damaged),
-        Stream.runForEachArray((chunks) =>
-          Effect.sync(() => {
-            for (const chunk of chunks) {
-              held.push(chunk)
-              size += chunk.length
-            }
+        Stream.runCollect,
+        Effect.map((chunks) =>
+          O.some({
+            path: entry.header.path,
+            bytes: Bytes.concat(chunks)
           })
-        ),
-        Effect.map(() => {
-          MutableHashMap.set(kept, path, joined(held, size))
-        })
+        )
       )
     }),
-    Stream.runDrain
+    Stream.filterMap(Filter.fromPredicateOption(identity)),
+    Stream.runFold(HashMap.empty<string, Uint8Array>, (kept, { path, bytes }) => HashMap.set(kept, path, bytes))
   )
-  return HashMap.fromIterable(kept)
 })
 
 /**

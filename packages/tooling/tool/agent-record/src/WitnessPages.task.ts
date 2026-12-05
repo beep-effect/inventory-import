@@ -6,8 +6,6 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import * as MutableList from "effect/MutableList"
-import * as O from "effect/Option"
 
 import type { Sha256 } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
@@ -15,7 +13,7 @@ import { Cursor } from "@beep/agent-record-model/Evidence"
 import type { WitnessUnread } from "@beep/agent-record-model/Witness"
 import { WitnessSession } from "@beep/agent-record-model/Witness"
 
-import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
+import type { DatedRows } from "./ClaudeWitness.task.ts"
 
 const latestSessionPage = <Page extends { readonly segment: Segment }>(pages: A.NonEmptyReadonlyArray<Page>): Page =>
   A.reduce(pages, A.headNonEmpty(pages), (selected, page) =>
@@ -38,25 +36,20 @@ type PageSession = Pick<
  * @category getters
  */
 export const rebuildSessionPages = <Thread>({
-  parts,
-  unread,
-  readPage,
+  first,
+  pages,
+  failures,
   sessionFields
 }: {
-  readonly parts: A.NonEmptyReadonlyArray<TranscriptPart>
-  readonly unread: MutableList.MutableList<WitnessUnread>
-  readonly readPage: (part: TranscriptPart) => O.Option<{ readonly thread: Thread }>
+  readonly first: Segment
+  readonly pages: ReadonlyArray<{ readonly thread: Thread; readonly segment: Segment }>
+  readonly failures: ReadonlyArray<WitnessUnread>
   readonly sessionFields: (page: {
     readonly thread: Thread
     readonly evidence: A.NonEmptyReadonlyArray<Sha256>
   }) => PageSession
-}): DatedRows => {
-  const first = A.headNonEmpty(parts).segment
-  const pages = A.getSomes(
-    A.map(parts, (part) => O.map(readPage(part), ({ thread }) => ({ thread, segment: part.segment })))
-  )
-  const failures = MutableList.takeAll(unread)
-  return A.match(pages, {
+}): DatedRows =>
+  A.match(pages, {
     onEmpty: () => ({ day: DateTime.formatIsoDateUtc(first.capturedAt), rows: failures }),
     onNonEmpty: (pages) => {
       const { thread } = latestSessionPage(pages)
@@ -70,4 +63,3 @@ export const rebuildSessionPages = <Thread>({
       return { day: DateTime.formatIsoDateUtc(row.startedAt), rows: [row, ...failures] }
     }
   })
-}

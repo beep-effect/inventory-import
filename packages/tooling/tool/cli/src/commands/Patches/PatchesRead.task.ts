@@ -8,7 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -260,19 +260,14 @@ export const applyEach: {
     set: PatchSet,
     dir: string
   ): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
-    return yield* Effect.reduce(
-      set.patches,
-      () => O.none<Refused>(),
-      (refused, patch) =>
-        O.isSome(refused)
-          ? Effect.succeed(refused)
-          : gitApply(dir, [], patch.absolute).pipe(
-              Effect.map((answer) =>
-                answer.code === 0
-                  ? O.none<Refused>()
-                  : patchInventory.refused({ patch, said: firstLine(answer.stderr) })
-              )
-            )
+    return yield* Effect.findFirstFilter(set.patches, (patch) =>
+      gitApply(dir, [], patch.absolute).pipe(
+        Effect.map((answer) =>
+          answer.code === 0
+            ? Result.failVoid
+            : Result.fromOption(patchInventory.refused({ patch, said: firstLine(answer.stderr) }), constVoid)
+        )
+      )
     )
   })
 )

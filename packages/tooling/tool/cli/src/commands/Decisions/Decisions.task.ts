@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -170,43 +171,50 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
   )
   const { byTarget } = confirmations(linked)
   const wanted = wantedFolders(packets)
-  const unconfirmed = A.empty<string>()
-  const confirmed = A.empty<string>()
-  const confirmedLegacy = A.empty<string>()
-  const legacy = A.empty<string>()
   const bodies = R.fromEntries(A.map(files, ({ file, text }) => [file, text] as const))
-  for (const one of linked) {
-    if (
-      !O.contains(one.type, "Decision") ||
-      (A.isReadonlyArrayNonEmpty(packets) && !A.contains(wanted, folderOf(one.file)))
-    )
-      continue
-    const edges = A.filter(
-      O.getOrElse(R.get(byTarget, one.file), () => []),
-      (edge) => !A.some(refused, (finding) => finding.file === edge.by)
-    )
-    const active = A.filter(edges, (edge) => !edge.superseded)
-    const superseded = A.filter(edges, (edge) => edge.superseded)
-    const by = A.map(active, (edge) => edge.by)
-    const former = A.map(superseded, (edge) => edge.by)
-    const witness = A.isReadonlyArrayNonEmpty(by) ? `  confirmed by ${A.join(by, ", ")}` : ""
-    const previously = A.isReadonlyArrayNonEmpty(former)
-      ? `  formerly confirmed by superseded decision ${A.join(former, ", ")}`
-      : ""
-    const { choice } = choiceOf(one.fields)
-    if (O.contains(choice.chose, "orchestrator")) {
-      const line = `  ${one.file}  ${typeof one.fields.title === "string" ? one.fields.title : baseName(one.file)}  ${typeof one.fields.date === "string" ? one.fields.date : "(not said)"}  answer: ${O.getOrElse(choice.answer, () => "(not said)")}${witness}${previously}`
-      if (A.isReadonlyArrayNonEmpty(by)) confirmed.push(line)
-      else unconfirmed.push(line)
-    } else if (!A.some(ChoiceKey.literals, (key) => R.has(one.fields, key))) {
-      if (A.isReadonlyArrayNonEmpty(by)) {
-        confirmedLegacy.push(`  ${one.file}${witness}${previously}`)
-        continue
+  type Section = "confirmed" | "unconfirmed" | "confirmedLegacy" | "legacy"
+  const grouped = Iterable.groupBy(
+    Iterable.flatMap(linked, (one): ReadonlyArray<{ readonly section: Section; readonly line: string }> => {
+      if (
+        !O.contains(one.type, "Decision") ||
+        (A.isReadonlyArrayNonEmpty(packets) && !A.contains(wanted, folderOf(one.file)))
+      )
+        return []
+      const edges = A.filter(
+        O.getOrElse(R.get(byTarget, one.file), () => []),
+        (edge) => !A.some(refused, (finding) => finding.file === edge.by)
+      )
+      const active = A.filter(edges, (edge) => !edge.superseded)
+      const superseded = A.filter(edges, (edge) => edge.superseded)
+      const by = A.map(active, (edge) => edge.by)
+      const former = A.map(superseded, (edge) => edge.by)
+      const witness = A.isReadonlyArrayNonEmpty(by) ? `  confirmed by ${A.join(by, ", ")}` : ""
+      const previously = A.isReadonlyArrayNonEmpty(former)
+        ? `  formerly confirmed by superseded decision ${A.join(former, ", ")}`
+        : ""
+      const { choice } = choiceOf(one.fields)
+      if (O.contains(choice.chose, "orchestrator")) {
+        const line = `  ${one.file}  ${typeof one.fields.title === "string" ? one.fields.title : baseName(one.file)}  ${typeof one.fields.date === "string" ? one.fields.date : "(not said)"}  answer: ${O.getOrElse(choice.answer, () => "(not said)")}${witness}${previously}`
+        return [{ section: A.isReadonlyArrayNonEmpty(by) ? "confirmed" : "unconfirmed", line }]
       }
+      if (A.some(ChoiceKey.literals, (key) => R.has(one.fields, key))) return []
+      if (A.isReadonlyArrayNonEmpty(by))
+        return [{ section: "confirmedLegacy", line: `  ${one.file}${witness}${previously}` }]
       if (A.isReadonlyArrayNonEmpty(former) || O.exists(R.get(bodies, one.file), reportsDelegation))
-        legacy.push(`  ${one.file}${previously}`)
-    }
-  }
+        return [{ section: "legacy", line: `  ${one.file}${previously}` }]
+      return []
+    }),
+    (row) => row.section
+  )
+  const lines = (section: Section) =>
+    O.match(O.fromUndefinedOr(grouped[section]), {
+      onNone: () => [],
+      onSome: (rows) => A.map(rows, (row) => row.line)
+    })
+  const unconfirmed = lines("unconfirmed")
+  const confirmed = lines("confirmed")
+  const confirmedLegacy = lines("confirmedLegacy")
+  const legacy = lines("legacy")
   return A.flatten([
     A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
     A.map(refused, (finding) => `Skipped confirmation: ${freezeSentence(finding).text}`),

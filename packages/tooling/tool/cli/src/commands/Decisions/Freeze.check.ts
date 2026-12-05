@@ -342,33 +342,36 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
   if (tree.code !== 0) return uncompared(MainBase.cases.Uncompared.make({ problem: tree.stderr }))
   const held = HashSet.fromIterable(Str.split(tree.stdout, "\0"))
   const visible = HashSet.fromIterable(files)
-  let fresh = HashSet.fromIterable(A.filter(files, (file) => !HashSet.has(held, file)))
-  let added = R.empty<string, string>()
-  let missing = R.empty<string, string>()
-  let findings = A.empty<FreezeFinding>()
-  let compared = 0
-  for (const file of A.sort(A.filter(found.changed, isDecisionFile), Order.String)) {
-    const path = repo.join(repo.root, file)
-    const exists = HashSet.has(visible, file)
-    if (!HashSet.has(held, file)) {
+  const checked = yield* Effect.forEach(
+    A.sort(A.filter(found.changed, isDecisionFile), Order.String),
+    Effect.fnUntraced(function* (file) {
+      const path = repo.join(repo.root, file)
+      const exists = HashSet.has(visible, file)
+      if (!HashSet.has(held, file)) {
+        if (!exists) return { kind: "Skipped" } as const
+        const after = yield* repo.text(path)
+        return { kind: "Added", file, after } as const
+      }
+      const shown = yield* repo.run("git", ["show", `${base}:${file}`])
+      if (shown.code !== 0) return yield* Effect.fail(MainBase.cases.Uncompared.make({ problem: shown.stderr }))
+      const before = shown.stdout
+      const heldAnswer = O.exists(mappingOf(before), (main) => isHeld(main.fields))
       if (exists) {
         const after = yield* repo.text(path)
-        added = R.set(added, file, after)
+        return { kind: "Compared", heldAnswer, findings: decisionAgainstMain({ file, base, before, after }) } as const
       }
-      continue
-    }
-    const shown = yield* repo.run("git", ["show", `${base}:${file}`])
-    if (shown.code !== 0) return uncompared(MainBase.cases.Uncompared.make({ problem: shown.stderr }))
-    const before = shown.stdout
-    const heldAnswer = O.exists(mappingOf(before), (main) => isHeld(main.fields))
-    if (heldAnswer) compared++
-    if (exists) {
-      const after = yield* repo.text(path)
-      findings = A.appendAll(findings, decisionAgainstMain({ file, base, before, after }))
-    } else if (heldAnswer) {
-      missing = R.set(missing, file, before)
-    }
-  }
+      return heldAnswer ? ({ kind: "Missing", file, before } as const) : ({ kind: "Skipped" } as const)
+    }),
+    { concurrency: 1 }
+  ).pipe(Effect.catchTag("Uncompared", (main) => Effect.succeed(main)))
+  if (MainBase.guards.Uncompared(checked)) return uncompared(checked)
+  const added = R.fromEntries(
+    A.flatMap(checked, (one) => (one.kind === "Added" ? [[one.file, one.after] as const] : []))
+  )
+  const missing = R.fromEntries(
+    A.flatMap(checked, (one) => (one.kind === "Missing" ? [[one.file, one.before] as const] : []))
+  )
+  const compared = A.countBy(checked, (one) => one.kind === "Missing" || (one.kind === "Compared" && one.heldAnswer))
   const matches = R.map(missing, (before) =>
     R.keys(
       R.filter(
@@ -378,17 +381,23 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
     )
   )
   const sources = A.groupBy(A.flatten(R.values(matches)), (path) => path)
-  for (const [file, paths] of R.toEntries(matches)) {
-    if (
-      A.isReadonlyArrayNonEmpty(paths) &&
-      A.length(paths) === 1 &&
-      O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => A.length(owners) === 1)
-    ) {
-      fresh = HashSet.remove(fresh, A.headNonEmpty(paths))
-      continue
-    }
-    findings = A.append(findings, FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
-  }
+  const [moved, removed] = A.partition(R.toEntries(matches), (entry) => {
+    const [, paths] = entry
+    return A.isReadonlyArrayNonEmpty(paths) &&
+      paths.length === 1 &&
+      O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => owners.length === 1)
+      ? Result.succeed(entry)
+      : Result.fail(entry)
+  })
+  const destinations = HashSet.fromIterable(A.flatMap(moved, ([, paths]) => paths))
+  const fresh = HashSet.difference(
+    HashSet.fromIterable(A.filter(files, (file) => !HashSet.has(held, file))),
+    destinations
+  )
+  const findings = A.appendAll(
+    A.flatMap(checked, (one) => (one.kind === "Compared" ? one.findings : [])),
+    A.map(removed, ([file, paths]) => FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
+  )
   const frozen = A.isReadonlyArrayNonEmpty(findings)
     ? findings
     : A.of<FreezeFinding>(FreezeFinding.cases.Held.make({ decisions: compared }))

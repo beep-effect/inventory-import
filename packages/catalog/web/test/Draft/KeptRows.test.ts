@@ -31,6 +31,7 @@ import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/Row
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as DraftState from "@inventory/catalog-web/Draft/Draft.state"
+import { eachNamed, naming } from "@inventory/catalog-web/Draft/DraftNaming.rules"
 import { askBeforeLeaving } from "@inventory/catalog-web/Draft/Leaving.atoms"
 import { importViewOf, importViewShownOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { removeImportOf } from "@inventory/catalog-web/Import/Imports.atoms"
@@ -79,18 +80,9 @@ const browser = vi.hoisted(() => {
         removeItem: (key: string) => {
           delete kept[key]
         },
-        key: (index: number) => {
-          let at = 0
-          for (const key in kept) {
-            if (at === index) return key
-            at += 1
-          }
-          return null
-        },
+        key: (index: number) => R.keys(kept)[index] ?? null,
         get length() {
-          let count = 0
-          for (const key in kept) if (Str.isNonEmpty(key)) count += 1
-          return count
+          return A.countBy(R.keys(kept), Str.isNonEmpty)
         }
       },
       sessionStorage: {
@@ -103,10 +95,8 @@ const browser = vi.hoisted(() => {
         listeners[name] = [...O.match(R.get(listeners, name), { onNone: A.empty, onSome: identity }), listener]
       },
       removeEventListener: (name: string, listener: (event: unknown) => void) => {
-        const others: Array<(event: unknown) => void> = []
-        for (const each of O.match(R.get(listeners, name), { onNone: A.empty, onSome: identity }))
-          if (each !== listener) others.push(each)
-        listeners[name] = others
+        const current = O.match(R.get(listeners, name), { onNone: A.empty, onSome: identity })
+        listeners[name] = A.filter(current, (each) => each !== listener)
       }
     }
   })
@@ -145,6 +135,29 @@ const leaving = (): boolean => {
 }
 
 const out = decisionFromFlags({ out: true })
+
+it("names each row's alternatives in the order the first alternative arrived", () => {
+  const none = O.none()
+  const leftOut = O.some(out)
+  const named = naming(
+    [
+      ["row-1", none],
+      ["row-2", none],
+      ["row-2", leftOut],
+      ["row-1", O.some(decisionFromFlags({}))],
+      ["row-1", leftOut],
+      ["row-2", leftOut]
+    ],
+    { "row-1": leftOut, "row-3": none }
+  )
+  expect(eachNamed(named)).toEqual([
+    ["row-1", none],
+    ["row-2", none],
+    ["row-2", leftOut],
+    ["row-1", leftOut]
+  ])
+  expect(named.theirs).toEqual({ "row-1": leftOut })
+})
 
 const person: {
   (organizationId: string): (id: string) => O.Option<Member>
