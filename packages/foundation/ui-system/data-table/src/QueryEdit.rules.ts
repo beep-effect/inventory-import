@@ -333,7 +333,38 @@ const withChips: {
  * @category combinators
  */
 export const addCondition: {
+  /**
+   * Data-last: the filter first, for a pipe from the query.
+   *
+   * **Example** (Add a chip in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addCondition, conditionsOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, addCondition(FilterBehavior.eq("name", "Bolt")))
+   * conditionsOf(query).length // => 1
+   * ```
+   */
   (filter: ObjectFilter): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the filter.
+   *
+   * **Example** (Two chips join under And)
+   *
+   * ```ts
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addCondition, conditionsOf, joinOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const one = addCondition(TableQuery.empty, FilterBehavior.eq("name", "Bolt"))
+   * const two = addCondition(one, FilterBehavior.gt("quantity", 10))
+   * const parts = [conditionsOf(two).length, joinOf(two)]
+   * parts // => [2, "And"]
+   * ```
+   */
   (query: TableQuery, filter: ObjectFilter): TableQuery
 } = dual(2, (query: TableQuery, filter: ObjectFilter): TableQuery =>
   withChips(query, joinOf(query), A.append(conditionsOf(query), filter))
@@ -345,7 +376,37 @@ export const addCondition: {
  * @category combinators
  */
 export const replaceCondition: {
+  /**
+   * Data-last: the index and the filter first, for a pipe from the query.
+   *
+   * **Example** (Change the second chip)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { conditionsOf, replaceCondition, withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.gt("quantity", 10)])
+   * const changed = pipe(query, replaceCondition(1, FilterBehavior.gt("quantity", 20)))
+   * conditionsOf(changed).length // => 2
+   * ```
+   */
   (index: number, filter: ObjectFilter): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the index and the filter.
+   *
+   * **Example** (An index with no chip changes nothing)
+   *
+   * ```ts
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addCondition, conditionsOf, replaceCondition } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = addCondition(TableQuery.empty, FilterBehavior.eq("name", "Bolt"))
+   * conditionsOf(replaceCondition(query, 5, FilterBehavior.gt("quantity", 20))) // => conditionsOf(query)
+   * ```
+   */
   (query: TableQuery, index: number, filter: ObjectFilter): TableQuery
 } = dual(3, (query: TableQuery, index: number, filter: ObjectFilter): TableQuery =>
   O.match(A.replace(conditionsOf(query), index, filter), {
@@ -360,7 +421,37 @@ export const replaceCondition: {
  * @category combinators
  */
 export const removeCondition: {
+  /**
+   * Data-last: the index first, for a pipe from the query.
+   *
+   * **Example** (Remove the only chip)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addCondition, removeCondition } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = addCondition(TableQuery.empty, FilterBehavior.eq("name", "Bolt"))
+   * O.isNone(pipe(query, removeCondition(0)).where) // => true
+   * ```
+   */
   (index: number): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the index.
+   *
+   * **Example** (The other chips stay)
+   *
+   * ```ts
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { conditionsOf, removeCondition, withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "Or", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.gt("quantity", 10)])
+   * conditionsOf(removeCondition(query, 0)).length // => 1
+   * ```
+   */
   (query: TableQuery, index: number): TableQuery
 } = dual(2, (query: TableQuery, index: number): TableQuery =>
   withChips(query, joinOf(query), A.remove(conditionsOf(query), index))
@@ -372,7 +463,36 @@ export const removeCondition: {
  * @category combinators
  */
 export const setJoin: {
+  /**
+   * Data-last: the join first, for a pipe from the query.
+   *
+   * **Example** (Join the chips by Or)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { joinOf, setJoin, withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.gt("quantity", 10)])
+   * joinOf(pipe(query, setJoin("Or"))) // => "Or"
+   * ```
+   */
   (join: Join): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the join.
+   *
+   * **Example** (The chips are kept)
+   *
+   * ```ts
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { conditionsOf, setJoin, withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = withConditions(TableQuery.empty, "And", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.gt("quantity", 10)])
+   * conditionsOf(setJoin(query, "Or")).length // => 2
+   * ```
+   */
   (query: TableQuery, join: Join): TableQuery
 } = dual(2, (query: TableQuery, join: Join): TableQuery => withChips(query, join, conditionsOf(query)))
 
@@ -383,7 +503,37 @@ export const setJoin: {
  * @category combinators
  */
 export const withConditions: {
+  /**
+   * Data-last: the join and the filters first, for a pipe from the query.
+   *
+   * **Example** (Write the filter menu's rows)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { joinOf, withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, withConditions("Or", [FilterBehavior.eq("name", "Bolt"), FilterBehavior.eq("name", "Nut")]))
+   * joinOf(query) // => "Or"
+   * ```
+   */
   (join: Join, filters: ReadonlyArray<ObjectFilter>): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the join and the filters.
+   *
+   * **Example** (No rows leave no filter, the search kept)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setSearch, withConditions } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const cleared = withConditions(setSearch(TableQuery.empty, "bolt"), "And", [])
+   * const parts = [O.isNone(cleared.where), cleared.search]
+   * parts // => [true, "bolt"]
+   * ```
+   */
   (query: TableQuery, join: Join, filters: ReadonlyArray<ObjectFilter>): TableQuery
 } = dual(3, (query: TableQuery, join: Join, filters: ReadonlyArray<ObjectFilter>): TableQuery =>
   withChips(query, join, filters)
@@ -442,7 +592,38 @@ const facetChoiceOf =
  * @category getters
  */
 export const facetChosen: {
+  /**
+   * Data-last: the property first, for a reader of each query.
+   *
+   * **Example** (Read a facet's ticks back)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { facetChosen, setFacet } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const unit = PropertyApiName.make("unit")
+   * const ticked = FacetChoice.make({ values: ["Each", "Box"], blank: false })
+   * pipe(setFacet(TableQuery.empty, unit, ticked), facetChosen(unit)) // => ticked
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => FacetChoice
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (Nothing ticked on a query without the facet)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { facetChosen } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * facetChosen(TableQuery.empty, PropertyApiName.make("unit")) // => FacetChoice.make({ values: [], blank: false })
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): FacetChoice
 } = dual(2, (query: TableQuery, property: PropertyApiName): FacetChoice => {
   // The values and the blank the facet's own condition ticks; with none, nothing is ticked.
@@ -462,11 +643,38 @@ export const facetChosen: {
  * @category getters
  */
 export const tickedChoice: {
+  /**
+   * Data-last: the listed values, the keys still ticked and the "Not set" key first, for a pipe from the choice held.
+   *
+   * **Example** (Untick a value)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { tickedChoice } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const held = FacetChoice.make({ values: ["Each", "Box"], blank: false })
+   * pipe(held, tickedChoice(["Each", "Box"], ["Box"], "not-set")) // => FacetChoice.make({ values: ["Box"], blank: false })
+   * ```
+   */
   (
     listed: ReadonlyArray<ScalarValue>,
     keys: ReadonlyArray<string>,
     notSetKey: string
   ): (chosen: FacetChoice) => FacetChoice
+  /**
+   * Data-first: the choice held, the listed values, the keys still ticked and the "Not set" key.
+   *
+   * **Example** (Tick "Not set" beside a value)
+   *
+   * ```ts
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { tickedChoice } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const held = FacetChoice.make({ values: [], blank: false })
+   * tickedChoice(held, ["Each", "Box"], ["Each", "not-set"], "not-set") // => FacetChoice.make({ values: ["Each"], blank: true })
+   * ```
+   */
   (chosen: FacetChoice, listed: ReadonlyArray<ScalarValue>, keys: ReadonlyArray<string>, notSetKey: string): FacetChoice
 } = dual(
   4,
@@ -492,7 +700,37 @@ export const tickedChoice: {
  * @category converting
  */
 export const facetFilter: {
+  /**
+   * Data-last: the choice first, for a pipe from the property.
+   *
+   * **Example** (Nothing ticked writes no condition)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { facetFilter } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * pipe(PropertyApiName.make("unit"), facetFilter(FacetChoice.make({ values: [], blank: false }))) // => O.none()
+   * ```
+   */
   (choice: FacetChoice): (property: PropertyApiName) => O.Option<ObjectFilter>
+  /**
+   * Data-first: the property and the choice.
+   *
+   * **Example** (Values ticked write an In)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { facetFilter } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const written = facetFilter(PropertyApiName.make("unit"), FacetChoice.make({ values: ["Each"], blank: false }))
+   * O.map(written, (filter) => filter.type) // => O.some("In")
+   * ```
+   */
   (property: PropertyApiName, choice: FacetChoice): O.Option<ObjectFilter>
 } = dual(2, (property: PropertyApiName, choice: FacetChoice): O.Option<ObjectFilter> => {
   const values = A.isReadonlyArrayNonEmpty(choice.values)
@@ -516,7 +754,40 @@ export const facetFilter: {
  * @category combinators
  */
 export const setFacet: {
+  /**
+   * Data-last: the property and the choice first, for a pipe from the query.
+   *
+   * **Example** (Tick values on a facet)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { conditionsOf, setFacet } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, setFacet(PropertyApiName.make("unit"), FacetChoice.make({ values: ["Each"], blank: false })))
+   * conditionsOf(query).length // => 1
+   * ```
+   */
   (property: PropertyApiName, choice: FacetChoice): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the property and the choice.
+   *
+   * **Example** (Unticking everything removes the facet's condition)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { FacetChoice } from "@beep/table-schema/Facet"
+   * import { setFacet } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const unit = PropertyApiName.make("unit")
+   * const ticked = setFacet(TableQuery.empty, unit, FacetChoice.make({ values: ["Each"], blank: false }))
+   * O.isNone(setFacet(ticked, unit, FacetChoice.make({ values: [], blank: false })).where) // => true
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName, choice: FacetChoice): TableQuery
 } = dual(3, (query: TableQuery, property: PropertyApiName, choice: FacetChoice): TableQuery => {
   const next = facetFilter(property, choice)
@@ -611,7 +882,37 @@ const rangeOperators: ReadonlyArray<ConditionOperator> = ["Between"]
  * @category getters
  */
 export const rangeChosen: {
+  /**
+   * Data-last: the property first, for a reader of each query.
+   *
+   * **Example** (Read the slider's range back)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { rangeChosen, setRange } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const price = PropertyApiName.make("price")
+   * pipe(setRange(TableQuery.empty, price, O.some([10, 20] as const)), rangeChosen(price)) // => O.some([10, 20] as const)
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => O.Option<readonly [ScalarValue, ScalarValue]>
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (No range chosen)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { rangeChosen } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * rangeChosen(TableQuery.empty, PropertyApiName.make("price")) // => O.none()
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): O.Option<readonly [ScalarValue, ScalarValue]>
 } = dual(2, (query: TableQuery, property: PropertyApiName): O.Option<readonly [ScalarValue, ScalarValue]> =>
   O.flatMap(ownedBy(query, property, rangeOperators), ({ condition }) =>
@@ -626,7 +927,39 @@ export const rangeChosen: {
  * @category combinators
  */
 export const setRange: {
+  /**
+   * Data-last: the property and the range first, for a pipe from the query.
+   *
+   * **Example** (Choose a range)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { conditionsOf, setRange } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, setRange(PropertyApiName.make("price"), O.some([10, 20] as const)))
+   * conditionsOf(query).length // => 1
+   * ```
+   */
   (property: PropertyApiName, range: O.Option<readonly [ScalarValue, ScalarValue]>): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the property and the range.
+   *
+   * **Example** (No range removes the one written)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setRange } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const price = PropertyApiName.make("price")
+   * const chosen = setRange(TableQuery.empty, price, O.some([10, 20] as const))
+   * O.isNone(setRange(chosen, price, O.none()).where) // => true
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName, range: O.Option<readonly [ScalarValue, ScalarValue]>): TableQuery
 } = dual(
   3,
@@ -682,9 +1015,40 @@ const dayOperators: ReadonlyArray<ConditionOperator> = ["Is", "Between"]
  * @category getters
  */
 export const daysChosen: {
+  /**
+   * Data-last: the property first, for a reader of each query.
+   *
+   * **Example** (Read one picked day back)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { daysChosen, setDays } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const received = PropertyApiName.make("received")
+   * const query = setDays(TableQuery.empty, received, O.some({ from: "2024-03-04", to: O.none() }))
+   * O.map(pipe(query, daysChosen(received)), (days) => days.from) // => O.some("2024-03-04")
+   * ```
+   */
   (
     property: PropertyApiName
   ): (query: TableQuery) => O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (No day picked)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { daysChosen } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * daysChosen(TableQuery.empty, PropertyApiName.make("received")) // => O.none()
+   * ```
+   */
   (
     query: TableQuery,
     property: PropertyApiName
@@ -706,7 +1070,37 @@ export const daysChosen: {
  * @category getters
  */
 export const withinChosen: {
+  /**
+   * Data-last: the property first, for a reader of each query.
+   *
+   * **Example** (Read a quick choice back)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setWithin, withinChosen } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const received = PropertyApiName.make("received")
+   * pipe(setWithin(TableQuery.empty, received, O.some("Last7Days")), withinChosen(received)) // => O.some("Last7Days")
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => O.Option<RelativeRange>
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (No range chosen)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { withinChosen } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * withinChosen(TableQuery.empty, PropertyApiName.make("received")) // => O.none()
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): O.Option<RelativeRange>
 } = dual(2, (query: TableQuery, property: PropertyApiName): O.Option<RelativeRange> =>
   O.map(
@@ -722,7 +1116,39 @@ export const withinChosen: {
  * @category combinators
  */
 export const setWithin: {
+  /**
+   * Data-last: the property and the range first, for a pipe from the query.
+   *
+   * **Example** (Keep a column within the last 30 days)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setWithin } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, setWithin(PropertyApiName.make("received"), O.some("Last30Days")))
+   * query.within.length // => 1
+   * ```
+   */
   (property: PropertyApiName, range: O.Option<RelativeRange>): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the property and the range.
+   *
+   * **Example** (A quick choice replaces the picked days)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setDays, setWithin } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const received = PropertyApiName.make("received")
+   * const picked = setDays(TableQuery.empty, received, O.some({ from: "2024-03-04", to: O.none() }))
+   * O.isNone(setWithin(picked, received, O.some("ThisMonth")).where) // => true
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery
 } = dual(3, (query: TableQuery, property: PropertyApiName, range: O.Option<RelativeRange>): TableQuery => {
   const others = A.filter(query.within, (within) => within.property !== property)
@@ -742,10 +1168,43 @@ export const setWithin: {
  * @category combinators
  */
 export const setDays: {
+  /**
+   * Data-last: the property and the days first, for a pipe from the query.
+   *
+   * **Example** (Pick a first and a last day)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { daysChosen, setDays } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const received = PropertyApiName.make("received")
+   * const query = pipe(TableQuery.empty, setDays(received, O.some({ from: "2024-03-01", to: O.some("2024-03-31") })))
+   * O.map(daysChosen(query, received), (days) => days.to) // => O.some(O.some("2024-03-31"))
+   * ```
+   */
   (
     property: PropertyApiName,
     days: O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
   ): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the property and the days.
+   *
+   * **Example** (No days remove the condition)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setDays } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const received = PropertyApiName.make("received")
+   * const picked = setDays(TableQuery.empty, received, O.some({ from: "2024-03-04", to: O.none() }))
+   * O.isNone(setDays(picked, received, O.none()).where) // => true
+   * ```
+   */
   (
     query: TableQuery,
     property: PropertyApiName,
@@ -806,7 +1265,38 @@ const instantDaysOwned: {
  * @category getters
  */
 export const instantDaysChosen: {
+  /**
+   * Data-last: the property first, for a reader of each query.
+   *
+   * **Example** (Read a day written on a column of instants)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { instantDaysChosen, setInstantDays } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const savedAt = PropertyApiName.make("savedAt")
+   * const query = setInstantDays(TableQuery.empty, savedAt, O.some({ from: "2024-03-04", to: O.none() }))
+   * O.isSome(pipe(query, instantDaysChosen(savedAt))) // => true
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (No day picked)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { instantDaysChosen } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * instantDaysChosen(TableQuery.empty, PropertyApiName.make("savedAt")) // => O.none()
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): O.Option<{ readonly from: string; readonly to: O.Option<string> }>
 } = dual(2, (query: TableQuery, property: PropertyApiName) =>
   O.flatMap(instantDaysOwned(query, property), ({ days }) =>
@@ -822,10 +1312,42 @@ export const instantDaysChosen: {
  * @category combinators
  */
 export const setInstantDays: {
+  /**
+   * Data-last: the property and the days first, for a pipe from the query.
+   *
+   * **Example** (Pick one day on a column of instants)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { conditionsOf, setInstantDays } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, setInstantDays(PropertyApiName.make("savedAt"), O.some({ from: "2024-03-04", to: O.none() })))
+   * conditionsOf(query).length // => 1
+   * ```
+   */
   (
     property: PropertyApiName,
     days: O.Option<{ readonly from: string; readonly to: O.Option<string> }>
   ): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the property and the days.
+   *
+   * **Example** (No days remove the condition)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setInstantDays } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const savedAt = PropertyApiName.make("savedAt")
+   * const picked = setInstantDays(TableQuery.empty, savedAt, O.some({ from: "2024-03-04", to: O.none() }))
+   * O.isNone(setInstantDays(picked, savedAt, O.none()).where) // => true
+   * ```
+   */
   (
     query: TableQuery,
     property: PropertyApiName,
@@ -901,9 +1423,39 @@ const indexOf: {
  * @category getters
  */
 export const sortPriority: {
+  /**
+   * Data-last: the property first, for a reader of each query.
+   *
+   * **Example** (A column sorted first, largest first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { sortFirst, sortPriority } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * pipe(sortFirst(TableQuery.empty, name, "Desc"), sortPriority(name)) // => O.some({ index: 0, direction: "Desc" })
+   * ```
+   */
   (
     property: PropertyApiName
   ): (query: TableQuery) => O.Option<{ readonly index: number; readonly direction: SortDirection }>
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (A column that does not sort the rows)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { sortPriority } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * sortPriority(TableQuery.empty, PropertyApiName.make("name")) // => O.none()
+   * ```
+   */
   (
     query: TableQuery,
     property: PropertyApiName
@@ -922,7 +1474,38 @@ export const sortPriority: {
  * @category combinators
  */
 export const sortFirst: {
+  /**
+   * Data-last: the property and the direction first, for a pipe from the query.
+   *
+   * **Example** (Sort by a heading)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, sortFirst } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = addSortKey(TableQuery.empty, PropertyApiName.make("sku"))
+   * const sorted = pipe(query, sortFirst(PropertyApiName.make("name"), "Asc"))
+   * A.map(sorted.orderBy, (ordering) => ordering.property) // => ["name", "sku"]
+   * ```
+   */
   (property: PropertyApiName, direction: SortDirection): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the property and the direction.
+   *
+   * **Example** (Choosing the direction held takes the column out)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { sortFirst } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * sortFirst(sortFirst(TableQuery.empty, name, "Asc"), name, "Asc").orderBy // => []
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName, direction: SortDirection): TableQuery
 } = dual(3, (query: TableQuery, property: PropertyApiName, direction: SortDirection): TableQuery =>
   O.exists(sortPriority(query, property), (found) => found.direction === direction)
@@ -941,7 +1524,37 @@ export const sortFirst: {
  * @category combinators
  */
 export const addSortKey: {
+  /**
+   * Data-last: the property first, for a pipe from the query.
+   *
+   * **Example** (Then sort by another column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, addSortKey(PropertyApiName.make("name")), addSortKey(PropertyApiName.make("sku")))
+   * A.map(query.orderBy, (ordering) => ordering.property) // => ["name", "sku"]
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (A column already sorted changes nothing)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const once = addSortKey(TableQuery.empty, PropertyApiName.make("name"))
+   * addSortKey(once, PropertyApiName.make("name")).orderBy.length // => 1
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): TableQuery
 } = dual(2, (query: TableQuery, property: PropertyApiName): TableQuery =>
   O.isSome(indexOf(query, property))
@@ -955,7 +1568,36 @@ export const addSortKey: {
  * @category combinators
  */
 export const setOrderBy: {
+  /**
+   * Data-last: the sort keys first, for a pipe from the query.
+   *
+   * **Example** (Write the sort menu's keys)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setOrderBy } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, setOrderBy([PropertyOrdering.make({ property: PropertyApiName.make("name") })]))
+   * query.orderBy.length // => 1
+   * ```
+   */
   (orderBy: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the sort keys.
+   *
+   * **Example** (No keys keep the rows' own order)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, setOrderBy } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * setOrderBy(addSortKey(TableQuery.empty, PropertyApiName.make("name")), []).orderBy // => []
+   * ```
+   */
   (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery
 } = dual(2, (query: TableQuery, orderBy: ReadonlyArray<PropertyOrdering>): TableQuery => withParts(query, { orderBy }))
 
@@ -980,7 +1622,38 @@ const sameOrder: {
  * @category getters
  */
 export const orderShown: {
+  /**
+   * Data-last: the table's own order first, for a reader of each query.
+   *
+   * **Example** (The table's own order while nothing is chosen)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { orderShown } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const own = [PropertyOrdering.make({ property: PropertyApiName.make("sku") })]
+   * pipe(TableQuery.empty, orderShown(own)) // => own
+   * ```
+   */
   (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => ReadonlyArray<PropertyOrdering>
+  /**
+   * Data-first: the query and the table's own order.
+   *
+   * **Example** (A search sets the table's own order aside)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { orderShown, setSearch } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const own = [PropertyOrdering.make({ property: PropertyApiName.make("sku") })]
+   * orderShown(setSearch(TableQuery.empty, "bolt"), own) // => []
+   * ```
+   */
   (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): ReadonlyArray<PropertyOrdering>
 } = dual(2, (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): ReadonlyArray<PropertyOrdering> =>
   A.isReadonlyArrayNonEmpty(query.orderBy) ? query.orderBy : Str.isEmpty(query.search) ? defaultOrder : A.empty()
@@ -992,7 +1665,40 @@ export const orderShown: {
  * @category combinators
  */
 export const withOrderShown: {
+  /**
+   * Data-last: the table's own order first, for a pipe from the query.
+   *
+   * **Example** (Ask the source in the table's own order)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { withOrderShown } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const own = [PropertyOrdering.make({ property: PropertyApiName.make("sku") })]
+   * pipe(TableQuery.empty, withOrderShown(own)).orderBy // => own
+   * ```
+   */
   (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the table's own order.
+   *
+   * **Example** (An order chosen is kept)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, withOrderShown } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const own = [PropertyOrdering.make({ property: PropertyApiName.make("sku") })]
+   * const chosen = addSortKey(TableQuery.empty, PropertyApiName.make("name"))
+   * A.map(withOrderShown(chosen, own).orderBy, (ordering) => ordering.property) // => ["name"]
+   * ```
+   */
   (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): TableQuery
 } = dual(2, (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): TableQuery =>
   withParts(query, { orderBy: orderShown(query, defaultOrder) })
@@ -1005,10 +1711,42 @@ export const withOrderShown: {
  * @category combinators
  */
 export const chooseOrder: {
+  /**
+   * Data-last: the new order and the table's own first, for a pipe from the query.
+   *
+   * **Example** (Choosing the table's own order keeps nothing)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { chooseOrder } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const own = [PropertyOrdering.make({ property: PropertyApiName.make("sku") })]
+   * pipe(TableQuery.empty, chooseOrder(own, own)).orderBy // => []
+   * ```
+   */
   (
     orderBy: ReadonlyArray<PropertyOrdering>,
     defaultOrder: ReadonlyArray<PropertyOrdering>
   ): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the new order and the table's own.
+   *
+   * **Example** (Another order is kept)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { chooseOrder } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const own = [PropertyOrdering.make({ property: PropertyApiName.make("sku") })]
+   * const byName = [PropertyOrdering.make({ property: PropertyApiName.make("name") })]
+   * chooseOrder(TableQuery.empty, byName, own).orderBy // => byName
+   * ```
+   */
   (
     query: TableQuery,
     orderBy: ReadonlyArray<PropertyOrdering>,
@@ -1033,10 +1771,43 @@ export const chooseOrder: {
  * @category combinators
  */
 export const updateSortKey: {
+  /**
+   * Data-last: the property sorted and the change first, for a pipe from the query.
+   *
+   * **Example** (Change a key's column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, updateSortKey } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = addSortKey(TableQuery.empty, PropertyApiName.make("name"))
+   * const changed = pipe(query, updateSortKey(PropertyApiName.make("name"), { property: PropertyApiName.make("sku") }))
+   * A.map(changed.orderBy, (ordering) => ordering.property) // => ["sku"]
+   * ```
+   */
   (
     property: PropertyApiName,
     next: { readonly property?: PropertyApiName; readonly direction?: SortDirection }
   ): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the property sorted and the change.
+   *
+   * **Example** (Change a key's direction)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, sortPriority, updateSortKey } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * const changed = updateSortKey(addSortKey(TableQuery.empty, name), name, { direction: "Desc" })
+   * sortPriority(changed, name) // => O.some({ index: 0, direction: "Desc" })
+   * ```
+   */
   (
     query: TableQuery,
     property: PropertyApiName,
@@ -1066,7 +1837,39 @@ export const updateSortKey: {
  * @category combinators
  */
 export const reverseSortKey: {
+  /**
+   * Data-last: the index first, for a pipe from the query.
+   *
+   * **Example** (Turn the first key round)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, reverseSortKey, sortPriority } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * sortPriority(pipe(addSortKey(TableQuery.empty, name), reverseSortKey(0)), name) // => O.some({ index: 0, direction: "Desc" })
+   * ```
+   */
   (index: number): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the index.
+   *
+   * **Example** (Turned twice it is smallest first again)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, reverseSortKey, sortPriority } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * const twice = reverseSortKey(reverseSortKey(addSortKey(TableQuery.empty, name), 0), 0)
+   * sortPriority(twice, name) // => O.some({ index: 0, direction: "Asc" })
+   * ```
+   */
   (query: TableQuery, index: number): TableQuery
 } = dual(2, (query: TableQuery, index: number): TableQuery =>
   withParts(query, {
@@ -1082,7 +1885,36 @@ export const reverseSortKey: {
  * @category combinators
  */
 export const removeSortKey: {
+  /**
+   * Data-last: the index first, for a pipe from the query.
+   *
+   * **Example** (Later keys move up)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, removeSortKey } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, addSortKey(PropertyApiName.make("name")), addSortKey(PropertyApiName.make("sku")))
+   * A.map(pipe(query, removeSortKey(0)).orderBy, (ordering) => ordering.property) // => ["sku"]
+   * ```
+   */
   (index: number): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the index.
+   *
+   * **Example** (Remove the only key)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, removeSortKey } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * removeSortKey(addSortKey(TableQuery.empty, PropertyApiName.make("name")), 0).orderBy // => []
+   * ```
+   */
   (query: TableQuery, index: number): TableQuery
 } = dual(2, (query: TableQuery, index: number): TableQuery =>
   withParts(query, { orderBy: A.remove(query.orderBy, index) })
@@ -1094,7 +1926,36 @@ export const removeSortKey: {
  * @category combinators
  */
 export const removeSortOf: {
+  /**
+   * Data-last: the property first, for a pipe from the query.
+   *
+   * **Example** (Remove a heading's sort)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, removeSortOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * pipe(addSortKey(TableQuery.empty, name), removeSortOf(name)).orderBy // => []
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (A column not sorted changes nothing)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addSortKey, removeSortOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = addSortKey(TableQuery.empty, PropertyApiName.make("name"))
+   * removeSortOf(query, PropertyApiName.make("sku")).orderBy.length // => 1
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): TableQuery
 } = dual(2, (query: TableQuery, property: PropertyApiName): TableQuery =>
   withParts(query, { orderBy: A.filter(query.orderBy, (ordering) => ordering.property !== property) })
@@ -1107,7 +1968,37 @@ export const removeSortOf: {
  * @category combinators
  */
 export const cycleSort: {
+  /**
+   * Data-last: the property first, for a pipe of clicks.
+   *
+   * **Example** (Three clicks come back to no sort)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { cycleSort } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * pipe(TableQuery.empty, cycleSort(name), cycleSort(name), cycleSort(name)).orderBy // => []
+   * ```
+   */
   (property: PropertyApiName): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the property.
+   *
+   * **Example** (The second click sorts largest first)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { cycleSort, sortPriority } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * sortPriority(cycleSort(cycleSort(TableQuery.empty, name), name), name) // => O.some({ index: 0, direction: "Desc" })
+   * ```
+   */
   (query: TableQuery, property: PropertyApiName): TableQuery
 } = dual(2, (query: TableQuery, property: PropertyApiName): TableQuery =>
   O.match(sortPriority(query, property), {
@@ -1128,7 +2019,33 @@ const searchLimit = 200
  * @category combinators
  */
 export const setSearch: {
+  /**
+   * Data-last: the words first, for a pipe from the query.
+   *
+   * **Example** (Search for a word)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setSearch } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * pipe(TableQuery.empty, setSearch("bolt")).search // => "bolt"
+   * ```
+   */
   (text: string): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query and the words.
+   *
+   * **Example** (Words past 200 characters are cut)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setSearch } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * setSearch(TableQuery.empty, Str.repeat(250)("x")).search.length // => 200
+   * ```
+   */
   (query: TableQuery, text: string): TableQuery
 } = dual(2, (query: TableQuery, text: string): TableQuery =>
   withParts(query, { search: Str.takeLeft(text, searchLimit) })
@@ -1374,7 +2291,38 @@ export const conditionOfDraft: {
  * @category combinators
  */
 export const applyCondition: {
+  /**
+   * Data-last: the chip being edited and the filter first, for a pipe from the query.
+   *
+   * **Example** (A new chip goes at the end)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { applyCondition, conditionsOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = pipe(TableQuery.empty, applyCondition(O.none(), FilterBehavior.eq("name", "Bolt")))
+   * conditionsOf(query).length // => 1
+   * ```
+   */
   (editing: O.Option<number>, filter: ObjectFilter): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the chip being edited and the filter.
+   *
+   * **Example** (An edited chip is replaced in its place)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { addCondition, applyCondition, conditionsOf } from "@inventory/data-table/QueryEdit.rules"
+   *
+   * const query = addCondition(TableQuery.empty, FilterBehavior.eq("name", "Bolt"))
+   * conditionsOf(applyCondition(query, O.some(0), FilterBehavior.eq("name", "Nut"))).length // => 1
+   * ```
+   */
   (query: TableQuery, editing: O.Option<number>, filter: ObjectFilter): TableQuery
 } = dual(3, (query: TableQuery, editing: O.Option<number>, filter: ObjectFilter): TableQuery =>
   O.match(editing, {
