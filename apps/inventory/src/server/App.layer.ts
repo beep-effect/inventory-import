@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -27,8 +28,11 @@ import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
+import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -132,6 +136,7 @@ export const makeRoutes = <E, R>(options: {
   Layer.mergeAll(
     HttpApiBuilder.layer(Api, { openapiPath: openApiPath }),
     SignInRoute,
+    McpRoute,
     options.docs ? DocsRoute : Layer.empty,
     OtlpProxyRoute,
     ModelRoute,
@@ -172,9 +177,29 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
+  const mcpItems = Layer.effect(
+    McpItemSource,
+    Effect.gen(function* () {
+      const imports = yield* ImportStore
+      return {
+        list: (organizationId) =>
+          imports
+            .items(organizationId)
+            .pipe(Effect.flatMap(S.encodeEffect(S.Array(StoredItem))), Effect.flatMap(S.decodeEffect(S.Array(S.Json))))
+      }
+    })
+  ).pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1.
   const commands = ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1)))
-  return Layer.mergeAll(base, reach, gateway, StageUploadOverCatalog.pipe(Layer.provide(reach)), catalog, commands)
+  return Layer.mergeAll(
+    base,
+    reach,
+    gateway,
+    StageUploadOverCatalog.pipe(Layer.provide(reach)),
+    catalog,
+    mcpItems,
+    commands
+  )
 }
 
 /**

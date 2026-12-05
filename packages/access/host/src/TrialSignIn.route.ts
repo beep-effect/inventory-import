@@ -38,6 +38,7 @@ import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
+import { mcpIssuer } from "./McpIssuer.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
@@ -132,7 +133,8 @@ export const trialSignIn = (input: {
               challenge: directory ? O.none() : input.challenge,
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
-              directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none()
+              directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
+              issuer: mcpIssuer(resolved.baseURL)
             })
           })
         })
