@@ -7,7 +7,7 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
 import { expect, it } from "@effect/vitest"
-import { assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
@@ -113,7 +113,7 @@ const fixtureClipboard = ({
 }: {
   readonly command: ChildProcess.StandardCommand
   readonly planted: string
-  readonly local?: LocalReply | undefined
+  readonly local: LocalReply
 }) => {
   if (command.command === "Xvfb") {
     expect(command.args).toEqual([
@@ -126,19 +126,20 @@ const fixtureClipboard = ({
     ])
     return answer({ stdout: "194\n", code: 0, exitOnRead: false })
   }
-  if (command.command === "google-chrome-stable" || command.command === "kdialog") {
+  if (command.command === "zbarimg") {
+    expect(command.args).toContain("--nodbus")
+  } else {
     expect(command.options.extendEnv).toBe(false)
     expect(command.options.env).toMatchObject({ DISPLAY: ":194", DBUS_SESSION_BUS_ADDRESS: "disabled:" })
+    if (command.command === "google-chrome-stable") {
+      expect(command.args).toContain(pasteSource)
+      return answer({ stdout: "", code: 0, exitOnRead: false })
+    }
   }
-  if (command.command === "google-chrome-stable") {
-    expect(command.args).toContain(pasteSource)
-    return answer({ stdout: "", code: 0, exitOnRead: false })
-  }
-  expect(command.command).toBe(local?.command)
-  if (command.command === "zbarimg") expect(command.args).toContain("--nodbus")
+  expect(command.command).toBe(local.command)
   expect(command.options.stdin).toBe("ignore")
   expect(command.options.stdout).toBe("pipe")
-  return answer({ stdout: local?.stdout ?? "", diagnostic: planted, code: local?.code ?? 1 })
+  return answer({ stdout: local.stdout, diagnostic: planted, code: local.code })
 }
 
 const fakeVaultCommand = Effect.fnUntraced(function* ({
@@ -186,8 +187,9 @@ const fakeVaultCommand = Effect.fnUntraced(function* ({
   )
   const field = template.fields[0]
   expect(Redacted.value(field.value) === planted).toBe(true)
-  expect(field.id).toBe(local?.command === "zbarimg" ? "otp" : "password")
-  expect(field.type).toBe(local?.command === "zbarimg" ? "OTP" : "CONCEALED")
+  const expectedField =
+    local?.command === "zbarimg" ? { id: "otp", type: "OTP" } : { id: "password", type: "CONCEALED" }
+  expect({ id: field.id, type: field.type }).toEqual(expectedField)
   return answer({ stdout: output, code: createCode })
 })
 
@@ -242,6 +244,7 @@ const exercise = Effect.fnUntraced(function* ({
       if (command.command === "op") {
         return yield* fakeVaultCommand({ command, output, planted, createCode, readBack, verifyCode, local })
       }
+      assertDefined(local)
       return fixtureClipboard({ command, planted, local })
     })
   )
