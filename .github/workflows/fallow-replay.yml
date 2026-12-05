@@ -1,4 +1,4 @@
-name: Compare syntax string lookups and ontology traversal
+name: Compare packet migration coverage with the published search dependency
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,33 +13,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [1684ae64dee6306c38796a837731ef3c80a2cf1f, 2b6986ab4bbf43b35278c699fe8e946d072df7b7]
+        source: [742e49eccf931d6bf948d2632752836004735ce0, e84bdd27b1da498083c0f35322dc90866cec1fdc, 95f7757ac1e75698918e94c96935dfda9ba23c91]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
           persist-credentials: false
-          fetch-depth: 0
-      - name: Use the same ontology ordering fixture for both revisions
-        run: git show 2b6986ab4bbf43b35278c699fe8e946d072df7b7:packages/tooling/tool/cli/test/OntologyTerms.test.ts > packages/tooling/tool/cli/test/OntologyTerms.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+      - name: Install ripgrep for the published search test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ripgrep
+          rg --pcre2-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/OntologyTerms.test.ts test/EffectImports.test.ts test/Defaults.test.ts test/AlchemyCeiling.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/ontologyTermsCode.ts --coverage.include=src/commands/Laws/internal/tryCode.ts --coverage.include=src/commands/Laws/internal/effectImportsCode.ts --coverage.include=src/commands/Laws/internal/defaultsCode.ts --coverage.include=src/commands/Alchemy/AlchemyCeiling.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - name: Test packet migration and collect its coverage
+        working-directory: packages/tooling/tool/cli
+        run: bun run test test/PacketGoals.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/PacketGoals.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: syntax-string-fields-${{ matrix.source }}
+          name: opening-records-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/laws/coverage-final.json
+            ${{ runner.temp }}/coverage/coverage-final.json
