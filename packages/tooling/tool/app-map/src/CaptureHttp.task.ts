@@ -95,6 +95,8 @@ interface Owner {
   readonly schema?: GraphQLSchema | undefined
   readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
+  // True once the session's stop has fired, from any refusal of either launch: nothing is released after it.
+  readonly isStopped?: (() => boolean) | undefined
   readonly mayWrite: () => boolean
   // True only while the person signs in on the first launch.
   readonly signingIn?: (() => boolean) | undefined
@@ -405,11 +407,13 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
     stopped = true
     owner.stop(reason)
   }
+  // The handler's own stop, or the session's: either holds back every request after it.
+  const halted = () => stopped || owner.isStopped?.() === true
 
   const handle = Effect.fn("Map.handleCaptureHttp")(function* (request: HeldRequest): Effect.fn.Return<void, string> {
     const graphql = graphQlEndpoint({ target, url: URL.parse(request.url) })
     const withheld = (reason: string) => {
-      owner.onRefusal({ key: graphql ? "GraphQL" : "HTTP", reason, url: request.url })
+      owner.onRefusal({ key: graphql ? "GraphQL" : "HTTP", reason, url: request.url, method: request.method })
       return graphql
         ? fulfill({
             request,
@@ -431,7 +435,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       readonly count: number
       readonly allowRecordWrite: boolean
     }) =>
-      stopped
+      halted()
         ? refuse("Capture session stopped")
         : guard({
             target,
@@ -474,7 +478,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
         readonly records: RecordList
       }): Effect.fn.Return<ReadonlyArray<{ readonly id: string; readonly version?: string }>, string> {
         const admission = yield* pace.request(outgoing.url, authorize)
-        if (!Decision.guards.Pass(admission) || stopped || !owner.mayWrite())
+        if (!Decision.guards.Pass(admission) || halted() || !owner.mayWrite())
           return yield* Effect.fail("Capture stopped before transport")
         return yield* fetchReply({
           context,
@@ -551,7 +555,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
           })
         })
       if (!Decision.guards.Pass(decision)) return yield* withheld(decision.reason)
-      if (stopped) return yield* withheld("Capture session stopped")
+      if (halted()) return yield* withheld("Capture session stopped")
       return yield* fetchReply({
         context,
         req,
@@ -565,7 +569,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       })
     })
 
-    if (stopped) return yield* withheld("Capture session stopped")
+    if (halted()) return yield* withheld("Capture session stopped")
     if (owner.observe !== undefined) yield* owner.observe(request)
     const signingIn = owner.signingIn?.() === true
     const captured = yield* Effect.result(captureRequest({ request, graphql, target, signingIn }))
@@ -583,7 +587,8 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       owner.onRefusal({
         key: refused.method === "TARGET" ? "TARGET" : "HTTP",
         reason: refused.reason,
-        url: refused.url
+        url: refused.url,
+        method: refused.method
       }),
     handle: (request) =>
       handle(request).pipe(

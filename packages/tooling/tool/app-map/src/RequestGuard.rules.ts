@@ -311,9 +311,16 @@ const judgeEndpoint = (ctx: RequestContext): Decision => {
   })
 }
 
+/**
+ * The guard's reason for a request to a host the target does not list
+ *
+ * @category constants
+ */
+export const offTargetReason = "Origin is outside the target"
+
 const decide = (ctx: RequestContext): Decision => {
-  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse("Origin is outside the target")
-  if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
+  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse(offTargetReason)
+  if (!allowedOrigin(ctx)) return refuse(offTargetReason)
   if (deniedPath(ctx)) return refuse("Denied path")
   return judgeEndpoint(ctx)
 }

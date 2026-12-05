@@ -44,6 +44,7 @@ interface CapturePolicy {
   readonly schema?: G.GraphQLSchema
   readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
+  readonly isStopped: () => boolean
   readonly mayWrite: () => boolean
   readonly signingIn: () => boolean
   readonly observe: (request: HeldRequest) => Effect.Effect<void, string>
@@ -209,7 +210,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     session.schemaFile === undefined
       ? undefined
       : yield* readCaptureSchema({ directory: targetDirectory, file: session.schemaFile })
-  const control = yield* captureRefusals()
+  const control = yield* captureRefusals({ hosts: target.hosts })
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false
@@ -222,19 +223,36 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     onDirectory: (directory) => {
       run = directory
     },
-    installGuard: ({ context, pace, journal }) =>
-      input.install({
+    installGuard: ({ context, pace, journal }) => {
+      // Once the session stops, its browser goes offline too: the handlers already release nothing after the stop.
+      const offline = () => {
+        if (control.isStopped())
+          Effect.runFork(
+            Effect.tryPromise(() => context.setOffline(true)).pipe(
+              Effect.ignore({ log: "Warn", message: "The stopped session's browser could not be taken offline" })
+            )
+          )
+      }
+      return input.install({
         context,
         target,
         pace,
         ...(journal === undefined ? {} : { journal }),
         ...(schema === undefined ? {} : { schema }),
-        stop: control.stop,
-        onRefusal: control.onRefusal,
+        stop: (reason) => {
+          control.stop(reason)
+          offline()
+        },
+        onRefusal: (refused) => {
+          control.onRefusal(refused)
+          offline()
+        },
+        isStopped: control.isStopped,
         mayWrite: () => recording && !control.isStopped(),
         signingIn: () => signingIn && !control.isStopped(),
         observe: (request) => (observer === undefined ? Effect.void : observer(request))
-      }),
+      })
+    },
     signIn: ({ context, pace }) =>
       control.untilStopped(
         Effect.gen(function* () {

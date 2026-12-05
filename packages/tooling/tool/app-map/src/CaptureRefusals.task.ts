@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 
+import { offTargetReason } from "./RequestGuard.rules.ts"
+
 const report = S.fromJsonString(
   S.Struct({
     refusals: S.Array(S.Struct({ signature: S.String, count: S.Int })),
@@ -30,6 +32,8 @@ export interface CaptureRefusal {
   readonly reason: string
   /** The refused address; its origin and path, never its query, are part of what is counted. */
   readonly url: string
+  /** The refused request's method, when it was a request: a read refused only for its host is not counted. */
+  readonly method?: string | undefined
 }
 
 /**
@@ -56,7 +60,7 @@ export interface CaptureRefusals {
    * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
    * import { captureRefusals } from "./CaptureRefusals.task.ts"
    *
-   * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
+   * const refusals: CaptureRefusals = Effect.runSync(captureRefusals({ hosts: ["app.example.test"] }))
    * refusals.onRefusal({ key: "HTTP", reason: "Denied path", url: "https://app.example.test/admin" })
    * ```
    */
@@ -75,11 +79,19 @@ export interface CaptureRefusals {
  */
 export const ignoredSocket = "socket-ignored"
 
+// The labels of a socket's upgrade refusal: a socket to a host the target does not list is refused for that alone.
+const upgradeKeys = ["socket-upgrade"]
+const readMethods = ["GET", "HEAD"]
+
 /** Keep request bodies, credentials and raw URLs out of the refusal receipt: each refusal is a hash of its label, reason,
- * origin and path. A third identical refusal ends the run.
+ * origin and path. A third identical refusal ends the run, unless it is a read or a socket's upgrade refused only
+ * because its host is not one of the target's.
  * @category programs
  */
-export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Effect.fn.Return<CaptureRefusals> {
+export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input: {
+  /** The target's own hosts: a read refused only because it went to any other host is logged, never counted. */
+  readonly hosts: ReadonlyArray<string>
+}): Effect.fn.Return<CaptureRefusals> {
   const counts = MutableHashMap.empty<string, number>()
   // The receipt lists signatures in the order they were first refused.
   let order: ReadonlyArray<string> = []
@@ -90,15 +102,22 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Ef
     Deferred.doneUnsafe(ended, Effect.fail(reason))
   }
   /** Count a refusal by the hash of its label, reason, origin and path; the third of one kind stops the session. */
-  const onRefusal = ({ key, reason, url }: CaptureRefusal): void => {
+  const onRefusal = ({ key, reason, url, method }: CaptureRefusal): void => {
     const parsed = URL.parse(url)
     const address = parsed === null ? url : parsed.origin + parsed.pathname
+    // A read, or a socket's upgrade, refused only because its host is not the target's: a page's fonts, a dev tool's
+    // script, a dev server's fallback socket. A write, and any refusal on the target's own hosts, still counts.
+    const offTarget =
+      parsed !== null &&
+      !A.contains(input.hosts, parsed.host) &&
+      (A.contains(upgradeKeys, key) || (reason === offTargetReason && A.contains(readMethods, method ?? "")))
     const signature = bytesToHex(sha256(utf8ToBytes(key + "\0" + reason + "\0" + address)))
     const previous = MutableHashMap.get(counts, signature)
     if (O.isNone(previous)) order = A.append(order, signature)
     const count = O.getOrElse(previous, () => 0) + 1
     MutableHashMap.set(counts, signature, count)
-    if (count >= 3 && key !== ignoredSocket) stop("The same request was refused three times. The session ended.")
+    if (count >= 3 && key !== ignoredSocket && !offTarget)
+      stop("The same request was refused three times. The session ended.")
   }
   return {
     onRefusal,

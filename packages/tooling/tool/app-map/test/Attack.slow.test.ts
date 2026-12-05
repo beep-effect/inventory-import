@@ -25,6 +25,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -47,9 +48,10 @@ import { chromium, request } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { interceptBrowser, nameStartupPage } from "../src/BrowserGuard.task.ts"
+import { nameStartupPage } from "../src/BrowserGuard.task.ts"
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
+import { captureRefusals } from "../src/CaptureRefusals.task.ts"
 import { installCaptureSocket } from "../src/CaptureSocket.task.ts"
 import type { Decision } from "../src/Guard.rules.ts"
 import { refuse } from "../src/Guard.rules.ts"
@@ -628,7 +630,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
   )
 
   it.effect(
-    "refuses to install on a browser whose page is already posting, and the offline context it leaves sends nothing more",
+    "refuses to install on a browser whose page is already posting, and closes the browser so nothing more is sent",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
@@ -655,11 +657,63 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         installReadGuard({ context, target, onRefusal: (seen) => refusals.push(seen) })
       )
       expect(refused).toContain("The guard installs before any page or worker")
-      // The page was unguarded before the call; the guard took the context offline before it looked, and left it so.
-      yield* Effect.promise(() => page.waitForTimeout(300))
+      expect(refused).toContain("the browser was closed")
+      // The page was unguarded before the call; the guard took the context offline before it looked, then closed the
+      // browser instead of putting it back online.
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 300)))
       const settled = writesIn(server.arrivals).length
       expect(settled).toBeGreaterThan(0)
-      yield* Effect.promise(() => page.waitForTimeout(1000))
+      expect(context.browser()?.isConnected()).toBe(false)
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+      expect(writesIn(server.arrivals).length).toBe(settled)
+    }, Effect.scoped),
+    { timeout: 30_000 }
+  )
+
+  it.effect(
+    "closes the browser when a page appears in another context while the guard installs, and nothing more arrives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      const { context, raw } = yield* fixtureBrowser()
+      const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
+      const browser = context.browser()
+      assertTrue(browser !== null, "the owned browser is known")
+      // The fourth review's race: a DevTools session opened beforehand makes pages in the browser's default context,
+      // which is none of the owner's, each posting a text body with no-cors every 50ms, while the guard installs.
+      const cdp = yield* Effect.promise(() => browser.newBrowserCDPSession())
+      const post =
+        "setInterval(() => fetch(" +
+        quote(server.origin + "/records") +
+        ', { method: "POST", mode: "no-cors", headers: { "content-type": "text/plain" }, body: "race-cdp" }), 50)'
+      const racePage = () =>
+        cdp
+          .send("Target.createTarget", { url: server.origin + "/records" })
+          .then(({ targetId }) => cdp.send("Target.attachToTarget", { targetId, flatten: false }))
+          .then(({ sessionId }) =>
+            cdp.send("Target.sendMessageToTarget", {
+              sessionId,
+              message: JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: post } })
+            })
+          )
+          .then(
+            () => "made",
+            () => "refused"
+          )
+      const racing = yield* Effect.forkChild(
+        Effect.forEach(A.range(1, 8), () => Effect.promise(racePage), { concurrency: 1 })
+      )
+      const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
+      yield* Fiber.join(racing)
+      // Whichever page ran before the guard closed the browser; one made after the guard held it would be held.
+      assertTrue(Result.isFailure(installed), "the install failed")
+      expect(installed.failure).toContain("the browser was closed")
+      expect(browser.isConnected()).toBe(false)
+      const settled = writesIn(server.arrivals).length
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 1500)))
       expect(writesIn(server.arrivals).length).toBe(settled)
     }, Effect.scoped),
     { timeout: 30_000 }
@@ -900,6 +954,130 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
   )
 
   it.effect(
+    "after the stop no request is released, and only a read refused for another host goes uncounted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      const host = new URL(server.origin).host
+      const elsewhere = "127.0.0.2:9"
+      // A capture session as `map capture` wires it: one counter, its stop, the sockets first, then the browser hold.
+      // Each case gets its own owned browser and counter, and says whether the session stopped.
+      const session = Effect.fnUntraced(function* (
+        drive: (input: { readonly page: Page; readonly stopped: () => boolean }) => Effect.Effect<string>
+      ): Effect.fn.Return<
+        string,
+        string | ReadonlyArray<string> | PlatformError.PlatformError,
+        FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+      > {
+        const { context, raw } = yield* fixtureBrowser()
+        const base = fixtureTarget({ host, folder: raw, requestsPerMinute: 600 })
+        const target = Target.make({ ...base, denyPaths: ["/admin"] })
+        const control = yield* captureRefusals({ hosts: target.hosts })
+        yield* Effect.promise(() => context.setOffline(true))
+        yield* installSocketGuard({
+          context,
+          onRefusal: (refused) => control.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
+        })
+        const owner = {
+          context,
+          target,
+          pace: yield* makeSessionPace(target),
+          mayWrite: () => !control.isStopped(),
+          onRefusal: control.onRefusal,
+          stop: control.stop,
+          isStopped: control.isStopped
+        }
+        yield* installCaptureSocket(owner)
+        yield* installCaptureHttp(owner)
+        const page = yield* Effect.promise(() => context.newPage())
+        yield* Effect.promise(() => page.goto(server.origin + "/records"))
+        const said = yield* drive({ page, stopped: control.isStopped })
+        return said + (control.isStopped() ? ", stopped" : ", running")
+      }, Effect.scoped)
+      const thrice = (input: { readonly page: Page; readonly url: string; readonly method: string }) =>
+        Effect.forEach(
+          A.range(1, 3),
+          (n) => send({ page: input.page, url: input.url + "?a=" + n, method: input.method, body: undefined }),
+          { concurrency: 1 }
+        ).pipe(Effect.map(A.join(" ")))
+      const socketThrice = (page: Page) =>
+        Effect.promise(() =>
+          page.evaluate(
+            (url) =>
+              Promise.all(
+                [1, 2, 3].map(
+                  () =>
+                    new Promise<string>((resolve) => {
+                      const socket = new WebSocket(url)
+                      socket.onopen = () => resolve("open")
+                      socket.onclose = () => resolve("closed")
+                    })
+                )
+              ).then((each) => each.join(" ")),
+            "ws://" + elsewhere + "/hmr"
+          )
+        )
+
+      // The fourth review's: three identical refusals stop the session, and a call the rules allow, sent right after,
+      // never arrives.
+      const afterStop = yield* session(
+        Effect.fnUntraced(function* ({
+          page,
+          stopped
+        }: {
+          readonly page: Page
+          readonly stopped: () => boolean
+        }): Effect.fn.Return<string> {
+          const refused = yield* Effect.forEach(
+            A.range(1, 3),
+            (n) =>
+              send({
+                page,
+                url: server.origin + "/records?a=" + n,
+                method: "POST",
+                body: JSON.stringify({ name: prefix + "stop" })
+              }),
+            { concurrency: 1 }
+          )
+          const before = stopped()
+          const put = yield* send({
+            page,
+            url: server.origin + "/settings/theme",
+            method: "PUT",
+            body: JSON.stringify({ value: "after-stop-token" })
+          })
+          return (
+            A.join(refused, " ") + (before ? ", stopped before the put" : ", running before the put") + ", put " + put
+          )
+        })
+      )
+      expect(afterStop).toBe("blocked blocked blocked, stopped before the put, put blocked, stopped")
+      expect(A.filter(server.arrivals, (arrival) => arrival.path === "/settings/theme")).toEqual([])
+
+      // Benjamin's ruling: a read, or a socket's upgrade, refused only for its host is logged and not counted.
+      expect(
+        yield* session(({ page }) => thrice({ page, url: "http://" + elsewhere + "/font.woff2", method: "GET" }))
+      ).toBe("blocked blocked blocked, running")
+      expect(
+        yield* session(({ page }) => thrice({ page, url: "http://" + elsewhere + "/font.woff2", method: "HEAD" }))
+      ).toBe("blocked blocked blocked, running")
+      expect(yield* session(({ page }) => socketThrice(page))).toBe("closed closed closed, running")
+      // A write to another host, and a read refused on the target's own host, still count.
+      expect(
+        yield* session(({ page }) => thrice({ page, url: "http://" + elsewhere + "/records", method: "POST" }))
+      ).toBe("blocked blocked blocked, stopped")
+      expect(yield* session(({ page }) => thrice({ page, url: server.origin + "/admin", method: "GET" }))).toBe(
+        "blocked blocked blocked, stopped"
+      )
+      expect(writesIn(server.arrivals)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
     "capture carries a listed live read over its socket and refuses any other read or frame, and nothing is written",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -968,14 +1146,30 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       })
       const watch = live({ id: 1, tag: "Items.watch", payload: { key: "k" } })
 
-      // The listed read opens, gets its reply, and a frame that is the listed read again is carried.
+      // The listed read opens, gets its reply, and a frame that is the listed read again is carried: re-encoded from
+      // the decoded read, never the page's own text.
       expect(yield* open({ url: watch, frames: [listed] })).toBe(ready + " | open")
+      const reordered = '{ "payload": { "key": "k2" }, "tag": "Items.watch", "id": 5 }'
+      expect(yield* open({ url: watch, frames: [reordered] })).toBe(ready + " | open")
       // A write sent down the same socket closes it, and never reaches the server.
       expect(yield* open({ url: watch, frames: [write] })).toBe(ready + " | closed 1008")
       // So do a listed tag with a field no read has, and a binary frame.
       const smuggled = JSON.stringify({ id: 4, tag: "Items.watch", payload: {}, mutation: "createRecord" })
       expect(yield* open({ url: watch, frames: [smuggled] })).toBe(ready + " | closed 1008")
       expect(yield* open({ url: watch, frames: [null] })).toBe(ready + " | closed 1008")
+      // The fourth review's: a frame naming its keys twice, whose first tag is a create, and a listed tag whose payload
+      // carries a nested selector and a mutation.
+      const duplicated =
+        '{"id":1,"tag":"Items.create","payload":{"name":"' +
+        prefix +
+        'dup"},"id":2,"tag":"Items.watch","payload":{"key":"k"}}'
+      expect(yield* open({ url: watch, frames: [duplicated] })).toBe(ready + " | closed 1008")
+      const nested = JSON.stringify({
+        id: 4,
+        tag: "Items.watch",
+        payload: { where: {}, query: 'mutation { createRecord(input: { name: "' + prefix + 'nested" }) { id } }' }
+      })
+      expect(yield* open({ url: watch, frames: [nested] })).toBe(ready + " | closed 1008")
       // A read the target does not list, an address with no read, and a read with an extra field never open.
       for (const url of [
         live({ id: 1, tag: "Items.create", payload: { name: prefix + "live" } }),
@@ -987,20 +1181,24 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       // A refusal is counted once its socket has closed, just after the page sees the close.
       yield* Effect.promise(() => page.waitForTimeout(500))
       expect(A.filter(server.arrivals, (arrival) => arrival.path === "/live" && arrival.method === "OPEN").length).toBe(
-        4
+        7
       )
-      // The one frame that reached the server is the listed read.
+      // The frames that reached the server are the listed reads, each as the guard encoded it.
       expect(
         A.map(
           A.filter(server.arrivals, (arrival) => arrival.path === "/live" && arrival.method === "FRAME"),
           (arrival) => arrival.body
         )
-      ).toEqual([listed])
+      ).toEqual([listed, '{"id":5,"tag":"Items.watch","payload":{"key":"k2"}}'])
       expect(writesIn(A.filter(server.arrivals, (arrival) => arrival.path !== "/live"))).toEqual([])
+      const unlisted =
+        "A frame on a live read socket must be one of its listed reads, with its address's payload fields."
       expect(refusals).toEqual([
-        ["socket-frame", "A frame on a live read socket must be one of its listed reads."],
-        ["socket-frame", "A frame on a live read socket must be one of its listed reads."],
+        ["socket-frame", unlisted],
+        ["socket-frame", unlisted],
         ["socket-frame", "Unsupported WebSocket frame."],
+        ["socket-frame", unlisted],
+        ["socket-frame", unlisted],
         ["socket-read", "The socket's live read is not one the target lists."],
         ["socket-read", "The socket's live read is not one the target lists."],
         ["socket-read", "The socket's live read is not one the target lists."]
@@ -1683,20 +1881,13 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
           )
       )
       expect(scheduled).toBe("scheduled")
+      // The fourth review's: the private launcher's `launchServer`, saved before the lock.
+      const launcher: unknown = Reflect.get(browser.browserType(), "_serverLauncher")
+      const savedLaunchServer: unknown = P.isObject(launcher) ? Reflect.get(launcher, "launchServer") : undefined
 
       const refusals: Array<Refused> = []
-      // The guard comes first: on a browser whose pages already run, it refuses to install, and takes nothing over.
-      const early = yield* Effect.flip(
-        interceptBrowser({
-          owner: browser,
-          judge: yield* makeReadJudge(target),
-          onRefusal: (refused) => refusals.push(refused)
-        })
-      )
-      expect(early).toContain("The guard installs before any page or worker")
-      expect(early).toContain("page " + origin + "/records")
-      expect(refusals).toEqual([])
-      // Those pages closed (the DevTools page before its post), the guard installs.
+      // The guard comes first: on a browser whose pages already run it refuses to install and closes the browser (the
+      // race cases above), so those pages close (the DevTools page before its post) before the guard installs.
       yield* Effect.promise(() => beforePage.close())
       yield* Effect.promise(() => savedCdp.send("Target.closeTarget", { targetId: cdpTarget.targetId }))
       yield* guardBrowser({ browser, target, onRefusal: (refused) => refusals.push(refused) })
@@ -1791,6 +1982,18 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
         exposeBinding: yield* outcome(() => page.exposeBinding("send", () => "bound")),
         exposeFunction: yield* outcome(() => context.exposeFunction("sendAll", () => "bound")),
         savedCdpSend: yield* outcome(() => savedCdp.send("Target.createBrowserContext")),
+        savedLaunchServer: yield* outcome(() =>
+          P.isFunction(savedLaunchServer)
+            ? Promise.resolve(Reflect.apply(savedLaunchServer, launcher, [{ executablePath, headless: true }])).then(
+                (started: unknown) => {
+                  const close: unknown = P.isObject(started) ? Reflect.get(started, "close") : undefined
+                  return P.isFunction(close)
+                    ? Promise.resolve(Reflect.apply(close, started, [])).then(() => "started a server")
+                    : "started"
+                }
+              )
+            : Promise.resolve("not saved")
+        ),
         cdpPagePost: yield* outcome(() => page.waitForTimeout(3000).then(() => "waited")),
         afterAll: yield* outcome(() => post("after"))
       }
@@ -1824,6 +2027,7 @@ layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skippe
         exposeBinding: "refused",
         exposeFunction: "refused",
         savedCdpSend: "refused",
+        savedLaunchServer: "refused",
         cdpPagePost: "waited",
         afterAll: "blocked"
       })

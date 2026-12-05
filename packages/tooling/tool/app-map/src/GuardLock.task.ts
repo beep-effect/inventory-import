@@ -20,7 +20,7 @@ import * as S from "effect/Schema"
 import type { Browser, BrowserContext } from "playwright-core"
 
 import type { Refused } from "./BrowserGuard.task.ts"
-import { holdServerAccess, interceptBrowser } from "./BrowserGuard.task.ts"
+import { holdServerAccess, holdServerLaunch, interceptBrowser } from "./BrowserGuard.task.ts"
 import { installReadGuard, makeReadJudge } from "./ReadGuard.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -229,6 +229,7 @@ const lockConnection = (connection: object): Effect.Effect<void, string> => {
     return Effect.fail("This Playwright's client connection has no hooks; the mapping guard cannot be installed")
   lockedConnections = A.append(lockedConnections, connection)
   holdServerAccess(connection)
+  holdServerLaunch({ connection, refused: connectRefused })
   // Each object's type, by its id, as it was when the object was made: a spec cannot change what a message is for.
   const types = MutableHashMap.empty<string, { readonly type: string; readonly object: object }>()
   const remember = (object: unknown) => {

@@ -220,6 +220,92 @@ export const holdServerAccess = (connection: object): void => {
   Object.defineProperty(connection, "toImpl", { value: () => undefined, writable: false, configurable: false })
 }
 
+// True only while a client message's launch is being dispatched: the server's own launch runs synchronously inside it.
+let dispatchingLaunch = false
+const launchMethods = ["launch", "launchPersistentContext"]
+
+// The object on the prototype chain that holds a method as its own, where the lock replaces it.
+const ownerOf = (input: { readonly object: object; readonly method: string }): O.Option<object> => {
+  let owner: unknown = Object.getPrototypeOf(input.object)
+  while (P.isObject(owner)) {
+    if (Object.getOwnPropertyDescriptor(owner, input.method) !== undefined) return O.some(owner)
+    owner = Object.getPrototypeOf(owner)
+  }
+  return O.none()
+}
+
+// Replace one method with a wrapper that cannot be deleted or replaced; a method already replaced is left as it is.
+const wrapMethod = (input: {
+  readonly owner: object
+  readonly method: string
+  readonly wrap: (original: Function) => (this: unknown, ...args: Array<unknown>) => unknown
+}): void => {
+  const descriptor = Object.getOwnPropertyDescriptor(input.owner, input.method)
+  const original: unknown = descriptor?.value
+  if (descriptor?.configurable !== true || !P.isFunction(original)) return
+  Object.defineProperty(input.owner, input.method, {
+    value: input.wrap(original),
+    writable: false,
+    configurable: false
+  })
+}
+
+/**
+ * Refuse a browser launch on Playwright's server side unless a client message asked for it
+ *
+ * **Details**
+ *
+ * The private launcher behind `launchServer` calls the server's browser type directly, never through a message, so a
+ * function saved from it before the lock still reaches the server. The server's `launch` and
+ * `launchPersistentContext` refuse unless the browser type's dispatcher is running them for a message, which the
+ * connection's own lock has already judged. A connection the guard does not hold is left as it is.
+ *
+ * @category programs
+ */
+export const holdServerLaunch = (input: { readonly connection: object; readonly refused: unknown }): void => {
+  const entry = A.findFirst(held, (candidate) => candidate.connection === input.connection)
+  if (O.isNone(entry)) return
+  const server: unknown = entry.value.toImpl(input.connection)
+  const byGuid: unknown = P.isObject(server) ? Reflect.get(server, "_dispatcherByGuid") : undefined
+  const values: unknown = P.isObject(byGuid) ? Reflect.get(byGuid, "values") : undefined
+  if (!P.isObject(byGuid) || !P.isFunction(values)) return
+  const dispatchers = A.filter(
+    A.fromIterable<unknown>(Reflect.apply(values, byGuid, [])),
+    (dispatcher): dispatcher is object =>
+      P.isObject(dispatcher) && Reflect.get(dispatcher, "_type_BrowserType") === true
+  )
+  for (const dispatcher of dispatchers)
+    for (const method of launchMethods) {
+      O.map(ownerOf({ object: dispatcher, method }), (owner) =>
+        wrapMethod({
+          owner,
+          method,
+          wrap: (original) =>
+            function (this: unknown, ...args: Array<unknown>): unknown {
+              dispatchingLaunch = true
+              try {
+                return Reflect.apply(original, this, args)
+              } finally {
+                dispatchingLaunch = false
+              }
+            }
+        })
+      )
+      const browserType: unknown = Reflect.get(dispatcher, "_object")
+      if (P.isObject(browserType))
+        O.map(ownerOf({ object: browserType, method }), (owner) =>
+          wrapMethod({
+            owner,
+            method,
+            wrap: (original) =>
+              function (this: unknown, ...args: Array<unknown>): unknown {
+                return dispatchingLaunch ? Reflect.apply(original, this, args) : Promise.reject(input.refused)
+              }
+          })
+        )
+    }
+}
+
 const serverOf = (client: object): unknown => {
   const connection: unknown = Reflect.get(client, "_connection")
   if (!P.isObject(connection)) return undefined
@@ -367,8 +453,9 @@ const neverNavigated = Effect.fnUntraced(function* ({
  *
  * The guard comes first. It takes the owner's contexts offline while it installs, and refuses to install when the
  * browser already has a page, frame or worker: a target that ran before the Fetch domain held it may already be
- * sending, and closing it does not take back a request it gave the network. A target that appears while the guard
- * installs closes the browser. Once installed, the contexts go back online.
+ * sending, and closing it does not take back a request it gave the network. It fails closed: a refused or failed
+ * install, and a target that appears while the guard installs, close the browser before anything goes back online.
+ * Only once the guard holds every target do the contexts go back online.
  *
  * **Gotchas**
  *
@@ -403,6 +490,22 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
   const closeBrowser = send({ session: root, method: "Browser.close" }).pipe(
     Effect.ignore({ log: "Debug", message: "The browser was already closed" })
   )
+  // Fail closed: an install that fails for any reason closes the browser before anything goes back online.
+  yield* installHold({ handle, onRefusal, connection, root, contexts, closeBrowser }).pipe(
+    Effect.tapError(() => closeBrowser)
+  )
+  yield* online(false)
+})
+
+const installHold = Effect.fnUntraced(function* (input: {
+  readonly handle: RequestHandler
+  readonly onRefusal: (refused: Refused) => void
+  readonly connection: object
+  readonly root: object
+  readonly contexts: ReadonlyArray<BrowserContext>
+  readonly closeBrowser: Effect.Effect<void>
+}): Effect.fn.Return<void, string> {
+  const { handle, onRefusal, connection, root, contexts, closeBrowser } = input
   const running = yield* send({ session: root, method: "Target.getTargets" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(TargetList)),
     Effect.mapError(() => "Could not list the browser's targets")
@@ -431,7 +534,7 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
           A.map(early, (info) => info.type + " " + info.url),
           ", "
         ) +
-        "; it was not installed"
+        "; it was not installed, and the browser was closed"
     )
   intercepted = A.append(intercepted, connection)
   const { sessionId } = yield* send({ session: root, method: "Target.attachToBrowserTarget" }).pipe(
@@ -638,7 +741,6 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
       { discard: true }
     )
   }
-  yield* online(false)
 })
 
 /**

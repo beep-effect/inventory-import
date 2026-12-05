@@ -29,6 +29,7 @@ import { GuardRequest } from "./Guard.schema.ts"
 import type { RecordJournalShape } from "./RecordJournal.service.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
+import { hasDuplicateKeys } from "./StrictJson.rules.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -57,15 +58,55 @@ class LiveRead extends S.Opaque<LiveRead, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("LiveRead", { description: "A live read named in its socket's address" }))
 ) {}
 
-const decodeLiveRead = S.decodeOption(S.fromJsonString(LiveRead), { onExcessProperty: "error" })
+const liveReadJson = S.fromJsonString(LiveRead)
+const decodeLiveRead = S.decodeOption(liveReadJson, { onExcessProperty: "error" })
+const encodeLiveRead = S.encodeOption(liveReadJson)
 // The query parameter in which the model transport names a socket's live read.
 const liveReadParam = "read"
+const isScalar = S.is(S.Union([S.String, S.Finite, S.Boolean, S.Null]))
 
-// The listed live read a frame or an address names, if it names one.
+// The listed live read a frame or an address names, if it names one: strict JSON, no key twice, no field unknown.
 const listedRead = ({ text, reads }: { readonly text: string | null; readonly reads: ReadonlyArray<string> }) =>
-  text !== null && text.length <= maximumFrameLength
+  text !== null && text.length <= maximumFrameLength && !hasDuplicateKeys(text)
     ? O.filter(decodeLiveRead(text), (read) => A.contains(reads, read.tag))
     : O.none()
+
+// A read's payload as a shape: a scalar, or an object of scalars by its sorted keys. Anything nested has none.
+const payloadShape = (payload: S.Json): O.Option<string> => {
+  if (isScalar(payload)) return O.some("scalar")
+  if (!isObject(payload)) return O.none()
+  const entries = R.toEntries(payload)
+  return A.every(entries, ([, value]) => isScalar(value))
+    ? O.some(
+        "object:" +
+          A.join(
+            A.sort(
+              A.map(entries, ([key]) => key),
+              Str.Order
+            ),
+            "\0"
+          )
+      )
+    : O.none()
+}
+
+/**
+ * The frame a live read socket sends for a page's frame: a listed read whose payload has the fields of the read its
+ * address names and nothing nested, re-encoded from the decoded read so the page's own text is never sent.
+ */
+const liveReadFrame = (input: {
+  readonly text: string
+  readonly reads: ReadonlyArray<string>
+  readonly named: LiveRead
+}): O.Option<string> =>
+  O.flatMap(
+    O.filter(listedRead(input), (read) =>
+      O.exists(payloadShape(read.payload), (shape) =>
+        O.exists(payloadShape(input.named.payload), (named) => named === shape)
+      )
+    ),
+    encodeLiveRead
+  )
 
 const frameJson = S.fromJsonString(GraphqlFrame)
 const decode = S.decodeOption(frameJson, { onExcessProperty: "error" })
@@ -87,6 +128,8 @@ interface CaptureSocketInput {
   readonly schema?: GraphQLSchema | undefined
   readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
+  // True once the session's stop has fired, from any refusal of either launch: nothing is sent after it.
+  readonly isStopped?: (() => boolean) | undefined
 }
 
 const readFrame = (message: string | Buffer) =>
@@ -200,6 +243,8 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
   const emptyRecords = RecordList.make({ target: target.id, entries: [] })
   const sockets = MutableHashSet.empty<() => void>()
   let stopped = false
+  // This route's own stop, or the session's: either holds back every frame and upgrade after it.
+  const halted = () => stopped || input.isStopped?.() === true
 
   const stopAll = () => {
     if (stopped) return
@@ -270,11 +315,11 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       )
     )
 
-    if (stopped) return yield* close(1000)
+    if (halted()) return yield* close(1000)
     MutableHashSet.add(sockets, dispose)
     page.onClose(dispose)
     page.onMessage((message) => {
-      if (closed || stopped) return
+      if (closed || halted()) return
       if (!P.isString(message) || message.length > maximumFrameLength) {
         fork(refuse("socket-frame", "Unsupported WebSocket frame."))
         return
@@ -298,8 +343,8 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
         : O.none()
     if (O.isSome(readSocket) && parsed !== null) {
       const { reads } = readSocket.value
-      if (O.isNone(listedRead({ text: parsed.searchParams.get(liveReadParam), reads })))
-        return yield* refuse("socket-read", "The socket's live read is not one the target lists.")
+      const named = listedRead({ text: parsed.searchParams.get(liveReadParam), reads })
+      if (O.isNone(named)) return yield* refuse("socket-read", "The socket's live read is not one the target lists.")
       // The upgrade is the read's GET, judged and paced as one.
       const address = parsed.href.replace(/^ws/, "http")
       const opened = yield* pace
@@ -312,7 +357,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
           })
         )
         .pipe(Effect.asSome, Effect.raceFirst(Deferred.await(ended).pipe(Effect.as(O.none<Decision>()))))
-      if (closed || stopped || O.isNone(opened)) return
+      if (closed || halted() || O.isNone(opened)) return
       if (!Decision.guards.Pass(opened.value))
         return yield* refuse("socket-read", "The live read is outside the capture policy.")
       const server = page.connectToServer()
@@ -321,7 +366,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
         if (finish()) fork(closePage(code ?? 1000).pipe(Effect.catch(() => Effect.sync(stopAll))))
       })
       server.onMessage((message) => {
-        if (closed || stopped) return
+        if (closed || halted()) return
         if (!P.isString(message) || message.length > maximumFrameLength)
           fork(refuse("socket-reply", "Unsupported live read reply."))
         else page.send(message)
@@ -329,9 +374,14 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       fork(
         Queue.take(messages).pipe(
           Effect.flatMap((message) =>
-            O.isSome(listedRead({ text: message, reads }))
-              ? Effect.sync(() => server.send(message))
-              : refuse("socket-frame", "A frame on a live read socket must be one of its listed reads.")
+            O.match(liveReadFrame({ text: message, reads, named: named.value }), {
+              onNone: () =>
+                refuse(
+                  "socket-frame",
+                  "A frame on a live read socket must be one of its listed reads, with its address's payload fields."
+                ),
+              onSome: (canonical) => Effect.sync(() => server.send(canonical))
+            })
           ),
           Effect.forever,
           Effect.catchCause(() =>
@@ -350,7 +400,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       Effect.asSome,
       Effect.raceFirst(Deferred.await(ended).pipe(Effect.as(O.none<Decision>())))
     )
-    if (closed || stopped || O.isNone(admitted)) return
+    if (closed || halted() || O.isNone(admitted)) return
     if (!Decision.guards.Pass(admitted.value))
       return yield* refuse("socket-upgrade", "GraphQL WebSocket endpoint is outside the capture policy.")
 
@@ -377,7 +427,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       return true
     }
     const receive = (message: string | Buffer) => {
-      if (closed || stopped) return
+      if (closed || halted()) return
       const decoded = readReply(message)
       if (O.isNone(decoded)) {
         fork(refuse("socket-reply", "Unsupported GraphQL WebSocket reply."))
@@ -437,7 +487,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
         Effect.asSome,
         Effect.raceFirst(Deferred.await(ended).pipe(Effect.as(O.none<Decision>())))
       )
-      if (closed || stopped || O.isNone(decision)) return
+      if (closed || halted() || O.isNone(decision)) return
       if (!Decision.guards.Pass(decision.value))
         return yield* refuse("socket-operation", operationRefusal(decision.value))
       MutableHashSet.add(active, id)
@@ -467,7 +517,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     })
 
     const send = Effect.fnUntraced(function* (message: string): Effect.fn.Return<void, string> {
-      if (closed || stopped) return
+      if (closed || halted()) return
       const decoded = decode(message)
       if (O.isNone(decoded)) return yield* refuse("socket-frame", "Invalid GraphQL WebSocket message.")
       const frame = decoded.value
