@@ -1,5 +1,5 @@
 /**
- * `hook edit`'s one read, format and write (`formattedOnce`) and the deadline its laws run under. The one thing not to
+ * `hook edit`'s one read, format and write (`writtenOnce`) and the deadline its laws run under. The one thing not to
  * break: the file is written once, only when the formatted text differs and the file still holds, byte for byte, what
  * was read; a byte order mark is kept and never given to oxfmt; a file that is not UTF-8 is left alone.
  *
@@ -12,12 +12,16 @@ import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { EDIT_HOOK_DEADLINE, formattedOnce, withinDeadline } from "../src/commands/Hook/EditOnce.task.ts"
+import { ImportRepairs } from "../src/commands/Fix/ImportRepairs.service.ts"
+import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
+import type { EditFixes } from "../src/commands/Hook/EditOnce.task.ts"
+import { EDIT_HOOK_DEADLINE, withinDeadline, writtenOnce } from "../src/commands/Hook/EditOnce.task.ts"
 import type { EditWrite } from "../src/commands/Hook/Hook.schema.ts"
 import { inTree } from "./support/tree.ts"
 
@@ -33,10 +37,13 @@ const rewritesTheFileFirst =
 const printsThePathItWasGiven = '#!/bin/sh\ncat > /dev/null\nprintf "%s\\n" "${1#--stdin-filepath=}"\n'
 const spacesTheAssignment = "#!/bin/sh\nsed 's/a=1/a = 1/'\n"
 
+/** No safe fix and no import repair: the hook only formats. */
+const noFixes: EditFixes = Layer.merge(SafeFixes.layerOf([]), ImportRepairs.layerNone)
+
 /** The text of some bytes as they are, a byte order mark kept. */
 const textOf = (bytes: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)
 
-/** `formattedOnce` on `src/a.ts` with `oxfmt` as the checkout's formatter: what it did, and the file's bytes after. */
+/** `writtenOnce` with no fix on `src/a.ts`, `oxfmt` the checkout's formatter: what it did, and the bytes after. */
 const formattedWith = Effect.fn("EditOnceTest.formattedWith")(function* (
   oxfmt: string
 ): Effect.fn.Return<readonly [EditWrite, Uint8Array], RepoError, Repo> {
@@ -45,9 +52,9 @@ const formattedWith = Effect.fn("EditOnceTest.formattedWith")(function* (
   yield* repo.write(bin, oxfmt)
   yield* repo.run("chmod", ["+x", bin])
   const file = repo.join(repo.root, "src", "a.ts")
-  const did = yield* formattedOnce({ file, root: repo.root })
+  const done = yield* writtenOnce({ edited: { file, root: repo.root }, fixes: noFixes })
   const bytes = yield* repo.bytes(file)
-  return [did, bytes] as const
+  return [done.written, bytes] as const
 })
 
 describe("hook edit's one read, format and write", () => {
@@ -120,8 +127,8 @@ describe("hook edit's one read, format and write", () => {
           yield* repo.run("ln", ["-s", realOxfmt, repo.join(bin, "oxfmt")])
           const rulesFile = repo.join(repo.root, "src", "a.rules.ts")
           const plainFile = repo.join(repo.root, "src", "a.ts")
-          yield* formattedOnce({ file: rulesFile, root: repo.root })
-          yield* formattedOnce({ file: plainFile, root: repo.root })
+          yield* writtenOnce({ edited: { file: rulesFile, root: repo.root }, fixes: noFixes })
+          yield* writtenOnce({ edited: { file: plainFile, root: repo.root }, fixes: noFixes })
           const rulesText = yield* repo.text(rulesFile)
           const plainText = yield* repo.text(plainFile)
           return [rulesText, plainText] as const

@@ -6,6 +6,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -163,8 +166,8 @@ export declare namespace LawRefused {
 }
 
 /**
- * What `hook edit` did with one edit: what it wrote, what the fixes and repairs made of the text, and what the laws
- * refused in what it wrote.
+ * What `hook edit` did with one edit: what it wrote, what the fixes and repairs made of the text, and how long the
+ * fixing took.
  *
  * **Details**
  *
@@ -189,8 +192,8 @@ export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol
     failed: S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "One law whose fix stopped" }))).pipe(
       S.annotateKey({ description: "The laws whose fix stopped on the text" })
     ),
-    refused: S.Array(LawRefused.pipe(S.annotateKey({ description: "One law that refused" }))).pipe(
-      S.annotateKey({ description: "The judging laws that refused the written file" })
+    fixMs: S.Natural.pipe(
+      S.annotateKey({ description: "How long the fixing stage took, in whole milliseconds; 0 when it did not run" })
     )
   }).pipe($I.annotate("EditDone", { description: "What hook edit did with one edit" }))
 ) {}
@@ -210,7 +213,7 @@ export declare namespace EditDone {
     readonly repaired: ReadonlyArray<ImportRepair.Encoded>
     readonly deferred: number
     readonly failed: ReadonlyArray<string>
-    readonly refused: ReadonlyArray<LawRefused.Encoded>
+    readonly fixMs: number
   }
 }
 
@@ -341,3 +344,112 @@ export declare namespace EditRecordText {
    */
   export type Encoded = string
 }
+
+/** Words joined as a sentence lists them: `a`, `a and b`, `a, b, and c`. */
+const listed = (words: ReadonlyArray<string>): string => {
+  const last = A.last(words)
+  const before = A.dropRight(words, 1)
+  if (O.isNone(last) || A.isReadonlyArrayEmpty(before)) return A.join(words, "")
+  const comma = before.length > 1 ? "," : ""
+  return `${A.join(before, ", ")}${comma} and ${last.value}`
+}
+
+/** One law's fix as the notice says it: `option-identity (2 places)`. */
+const fixedWords = ({ law, places }: LawFixed): string => `${law} (${places} ${places === 1 ? "place" : "places"})`
+
+/** What the hook did to the text beyond formatting, as the notice says it, and the formatting after it. */
+const didWords = (done: EditDone): ReadonlyArray<string> =>
+  A.flatten([
+    A.match(done.fixed, {
+      onEmpty: A.empty,
+      onNonEmpty: (laws) => [`applied the safe fixes of ${listed(A.map(laws, fixedWords))}`]
+    }),
+    A.match(done.repaired, { onEmpty: A.empty, onNonEmpty: () => ["repaired its imports"] }),
+    done.formatted ? ["formatted it"] : []
+  ])
+
+/** The notice's second sentence: what the agent does about it. */
+const readFirst = "The file on disk now differs from what you wrote, so read it before your next edit."
+
+/**
+ * What the agent is told when `hook edit` wrote more than formatting: which laws' fixes it applied, that it repaired the
+ * imports, and that the file on disk differs, so the agent reads it before its next edit. None when the hook wrote
+ * nothing, or formatting alone.
+ *
+ * **Example** (A fix and the formatting written)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ *
+ * import { EditDone, LawFixed, editNotice } from "./EditOnce.schema.ts"
+ *
+ * const done = EditDone.make({
+ *   written: "Written",
+ *   formatted: true,
+ *   fixEnd: "Settled",
+ *   passes: 2,
+ *   fixed: [LawFixed.make({ law: "hazards", places: 1 })],
+ *   repaired: [],
+ *   deferred: 0,
+ *   failed: [],
+ *   fixMs: 12
+ * })
+ * O.getOrElse(editNotice(done), () => "")
+ * // => "The hook changed this file after your edit: it applied the safe fixes of hazards (1 place) and formatted it.
+ * //     The file on disk now differs from what you wrote, so read it before your next edit."
+ * ```
+ *
+ * @category converting
+ */
+export const editNotice = (done: EditDone): O.Option<string> =>
+  EditWrite.is.Written(done.written) &&
+  (A.isReadonlyArrayNonEmpty(done.fixed) || A.isReadonlyArrayNonEmpty(done.repaired))
+    ? O.some(`The hook changed this file after your edit: it ${listed(didWords(done))}. ${readFirst}`)
+    : O.none()
+
+/** The sum of the counts `count` reads off the entries of `law`. */
+const countOf =
+  <Entry extends { readonly law: string }>(count: (entry: Entry) => number) =>
+  (at: { readonly entries: ReadonlyArray<Entry>; readonly law: string }): number =>
+    A.reduce(at.entries, 0, (sum, entry) => (entry.law === at.law ? sum + count(entry) : sum))
+
+/** The places of one law's fix. */
+const placesOf = countOf((fixed: LawFixed) => fixed.places)
+
+/** The lines of one law's refusal. */
+const linesOf = countOf((refused: LawRefused) => refused.lines)
+
+/**
+ * Each law's counts for a record line: the laws whose fixes the written text carries, then the laws that refused it,
+ * each named once.
+ *
+ * **Example** (A law that fixed and one that refused)
+ *
+ * ```ts
+ * import { LawFixed, LawRefused, lawCountsOf } from "./EditOnce.schema.ts"
+ *
+ * lawCountsOf({
+ *   fixed: [LawFixed.make({ law: "hazards", places: 2 })],
+ *   refused: [LawRefused.make({ law: "shapes", lines: 3 })]
+ * }).map(({ law, fixed, refused }) => [law, fixed, refused])
+ * // => [["hazards", 2, 0], ["shapes", 0, 3]]
+ * ```
+ *
+ * @category converting
+ */
+export const lawCountsOf = (at: {
+  readonly fixed: ReadonlyArray<LawFixed>
+  readonly refused: ReadonlyArray<LawRefused>
+}): ReadonlyArray<LawCount> =>
+  pipe(
+    A.map(at.fixed, ({ law }) => law),
+    A.appendAll(A.map(at.refused, ({ law }) => law)),
+    A.dedupe,
+    A.map((law) =>
+      LawCount.make({
+        law,
+        fixed: placesOf({ entries: at.fixed, law }),
+        refused: linesOf({ entries: at.refused, law })
+      })
+    )
+  )
