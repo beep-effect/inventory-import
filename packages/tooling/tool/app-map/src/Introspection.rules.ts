@@ -19,6 +19,21 @@ const loopback = ["localhost", "127.0.0.1", "[::1]"]
 const isIntrospection = (data: unknown): data is G.IntrospectionQuery =>
   P.isObject(data) && P.hasProperty(data, "__schema") && P.isObject(data.__schema)
 
+const secure = (url: URL) =>
+  url.protocol === "https:" || (url.protocol === "http:" && A.contains(loopback, url.hostname))
+const plain = (url: URL) => A.every([url.search, url.hash, url.username, url.password], Str.isEmpty)
+
+const endpointChecks: ReadonlyArray<
+  readonly [(input: { readonly url: URL; readonly target: Target }) => boolean, string]
+> = [
+  [({ url }) => secure(url) && plain(url), "The endpoint must be plain HTTPS, or HTTP on a loopback host"],
+  [({ url, target }) => A.contains(target.hosts, url.host), "The endpoint's host is not in the target"],
+  [
+    ({ url, target }) => A.contains(target.graphqlPaths, url.pathname),
+    "The endpoint is not a GraphQL path of the target"
+  ]
+]
+
 /**
  * The endpoint the request goes to: the one given, or the target's API host and first GraphQL path over HTTPS.
  *
@@ -41,13 +56,10 @@ export const introspectionEndpoint = ({
   if (O.isNone(text)) return Result.fail("The target lists no GraphQL path")
   const url = URL.parse(text.value)
   if (url === null) return Result.fail("The endpoint is not an address")
-  const secure = url.protocol === "https:" || (url.protocol === "http:" && A.contains(loopback, url.hostname))
-  const plain = Str.isEmpty(url.search) && Str.isEmpty(url.hash) && Str.isEmpty(url.username + url.password)
-  if (!secure || !plain) return Result.fail("The endpoint must be plain HTTPS, or HTTP on a loopback host")
-  if (!A.contains(target.hosts, url.host)) return Result.fail("The endpoint's host is not in the target")
-  if (!A.contains(target.graphqlPaths, url.pathname))
-    return Result.fail("The endpoint is not a GraphQL path of the target")
-  return Result.succeed(url)
+  return O.match(
+    A.findFirst(endpointChecks, ([allowed]) => !allowed({ url, target })),
+    { onNone: () => Result.succeed(url), onSome: ([, message]) => Result.fail(message) }
+  )
 }
 
 /**

@@ -32,9 +32,9 @@ Routine validation runs on hosted CI. The capture and session-lifetime proofs ar
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | todo |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | todo |
 | 17 | Clips; design tokens | 3 | 12, 16 | todo |
-| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | todo |
-| 19 | `map introspect` | 4 | 18 | todo |
-| 20 | `map operations` | 4 | 19 | todo |
+| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
+| 19 | `map introspect` | 4 | 18 | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
+| 20 | `map operations` | 4 | 19 | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | todo |
 | 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | todo |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |

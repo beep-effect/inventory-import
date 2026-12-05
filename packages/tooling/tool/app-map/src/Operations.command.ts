@@ -22,7 +22,7 @@ import { clientSchema } from "./Introspection.rules.ts"
 import { IntrospectionRecord } from "./Introspection.schema.ts"
 import { operationsReport } from "./Operations.rules.ts"
 import { OperationsReport } from "./Operations.schema.ts"
-import { Target } from "./Target.schema.ts"
+import { readTarget } from "./TargetFile.task.ts"
 
 const { example } = examplesAt("bun run beep map")
 
@@ -51,12 +51,9 @@ export const operationsCommand = Command.make(
     FileSystem.FileSystem | Path.Path
   > {
     const fs = yield* FileSystem.FileSystem
-    const paths = yield* Path.Path
-    const file = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(file).pipe(
-      Effect.mapError(() => "Invalid target file")
-    )
-    const kept = yield* keptIntrospection({ target: policy, targetDirectory: paths.dirname(paths.resolve(target)) })
+    const read = yield* readTarget(target)
+    const policy = read.target
+    const kept = yield* keptIntrospection(read)
     const record = O.getOrUndefined(kept)?.record
     if (record === undefined || !IntrospectionRecord.guards.Kept(record))
       return yield* Effect.fail("No schema is kept for this target; run map introspect first")

@@ -178,7 +178,10 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, fakeReader))("ma
         token: O.some("op://fixture-vault/other-item/token")
       }).pipe(Effect.result)
       expect(Result.isFailure(unlisted)).toBe(true)
-      if (Result.isFailure(unlisted)) expect(unlisted.failure.message).toContain("not one of the target's secrets")
+      if (Result.isFailure(unlisted)) {
+        const said: IntrospectError.Encoded = { _tag: unlisted.failure._tag, message: unlisted.failure.message }
+        expect(said.message).toContain("not one of the target's secrets")
+      }
       expect(arrivals).toHaveLength(0)
 
       const result = yield* introspect({

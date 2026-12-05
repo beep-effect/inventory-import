@@ -80,6 +80,16 @@ export const keptIntrospection = Effect.fn("Map.keptIntrospection")(function* (i
   return O.some({ file, record })
 })
 
+/** The schema in a successful answer, or the GraphQL errors that refused it. */
+const answeredSchema = (decoded: typeof answer.Type): Result.Result<S.JsonObject, ReadonlyArray<string>> => {
+  const errors = A.map(decoded.errors ?? [], (error) => error.message)
+  if (A.isReadonlyArrayNonEmpty(errors)) return Result.fail(errors)
+  const data = O.fromNullishOr(decoded.data)
+  return O.isSome(data) && Result.isSuccess(clientSchema(data.value))
+    ? Result.succeed(data.value)
+    : Result.fail(["The answer holds no GraphQL schema"])
+}
+
 const outcome = Effect.fn("Map.introspectionOutcome")(function* (input: {
   readonly endpoint: string
   readonly status: number
@@ -93,11 +103,10 @@ const outcome = Effect.fn("Map.introspectionOutcome")(function* (input: {
   if (status < 200 || status > 299) return refused([])
   const decoded = yield* S.decodeEffect(answer)(input.text).pipe(Effect.option)
   if (O.isNone(decoded)) return refused(["The answer is not GraphQL JSON"])
-  const errors = A.map(decoded.value.errors ?? [], (error) => error.message)
-  if (A.isReadonlyArrayNonEmpty(errors)) return refused(errors)
-  const data = decoded.value.data ?? undefined
-  if (data === undefined || Result.isFailure(clientSchema(data))) return refused(["The answer holds no GraphQL schema"])
-  return IntrospectionRecord.cases.Kept.make({ endpoint, date, schema: data })
+  return Result.match(answeredSchema(decoded.value), {
+    onFailure: refused,
+    onSuccess: (schema) => IntrospectionRecord.cases.Kept.make({ endpoint, date, schema })
+  })
 })
 
 /**

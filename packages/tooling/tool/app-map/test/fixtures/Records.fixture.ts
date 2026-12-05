@@ -49,12 +49,7 @@ export const recordsSdl = `
 export const recordsSchema = G.buildSchema(recordsSdl)
 
 /** How the fixture answers an introspection query. */
-export const IntrospectionMode = S.Literals(["Open", "Unauthorized", "Disabled"])
-export type IntrospectionMode = typeof IntrospectionMode.Type
-export declare namespace IntrospectionMode {
-  /** The mode as it is written. */
-  export type Encoded = "Open" | "Unauthorized" | "Disabled"
-}
+export type IntrospectionMode = "Open" | "Unauthorized" | "Disabled"
 
 /** One request or frame that reached the fixture. */
 export interface Arrival {
@@ -116,16 +111,18 @@ const makeStore = () => {
 }
 type Store = ReturnType<typeof makeStore>
 
+const renameAll = ({ store, input }: { readonly store: Store; readonly input: unknown }) => {
+  const ids = field("ids")(input)
+  const name = text(field("name")(input))
+  return A.isArray(ids) ? A.getSomes(A.map(ids, (id) => store.rename({ id: text(id), name }))) : []
+}
+
 const rootValue = (store: Store) => ({
   records: () => store.all(),
   record: (args: unknown) => O.getOrNull(store.get(text(field("id")(args)))),
   settings: () => [{ key: "theme", value: "plain" }],
   createRecord: (args: unknown) => store.create(text(field("name")(field("input")(args)))),
-  renameRecords: (args: unknown) => {
-    const ids = field("ids")(args)
-    const name = text(field("name")(args))
-    return A.isArray(ids) ? A.getSomes(A.map(ids, (id) => store.rename({ id: text(id), name }))) : []
-  },
+  renameRecords: (args: unknown) => renameAll({ store, input: args }),
   deleteRecord: (args: unknown) => store.remove(text(field("id")(args))),
   addLine: (args: unknown) =>
     O.getOrNull(store.addLine({ recordId: text(field("recordId")(args)), body: text(field("text")(args)) })),
@@ -175,7 +172,65 @@ const answerGraphql = ({
 
 const restBody = (body: string) => O.getOrUndefined(json(body))
 
-const answerRest = Effect.fnUntraced(function* ({
+interface RestInput {
+  readonly store: Store
+  readonly input: unknown
+  readonly id: string
+}
+interface RestRoute {
+  readonly method: string
+  readonly path: RegExp
+  readonly answer: (input: RestInput) => Effect.Effect<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError>
+}
+
+const created = { status: 201 }
+const routes: ReadonlyArray<RestRoute> = [
+  { method: "GET", path: /^\/records$/, answer: ({ store }) => HttpServerResponse.json(store.all()) },
+  {
+    method: "POST",
+    path: /^\/records$/,
+    answer: ({ store, input }) => HttpServerResponse.json(store.create(text(field("name")(input))), created)
+  },
+  {
+    method: "PATCH",
+    path: /^\/records$/,
+    answer: ({ store, input }) => HttpServerResponse.json(renameAll({ store, input }))
+  },
+  {
+    method: "PATCH",
+    path: /^\/records\/([^/]+)$/,
+    answer: ({ store, input, id }) =>
+      HttpServerResponse.json(store.rename({ id, name: text(field("name")(input)) }).pipe(O.getOrNull))
+  },
+  {
+    method: "DELETE",
+    path: /^\/records\/([^/]+)$/,
+    answer: ({ store, id }) => Effect.succeed(HttpServerResponse.empty({ status: store.remove(id) ? 204 : 404 }))
+  },
+  {
+    method: "POST",
+    path: /^\/records\/([^/]+)\/lines$/,
+    answer: ({ store, input, id }) =>
+      HttpServerResponse.json(
+        store.addLine({ recordId: id, body: text(field("text")(input)) }).pipe(O.getOrNull),
+        created
+      )
+  },
+  { method: "POST", path: /^\/session\/refresh$/, answer: () => HttpServerResponse.json({ ok: true }) },
+  {
+    method: "POST",
+    path: /^\/invites$/,
+    answer: ({ store, input }) =>
+      HttpServerResponse.json({ id: store.fresh("invite"), email: text(field("email")(input)) }, created)
+  },
+  {
+    method: "PUT",
+    path: /^\/settings\/([^/]+)$/,
+    answer: ({ input, id }) => HttpServerResponse.json({ key: id, value: text(field("value")(input)) })
+  }
+]
+
+const answerRest = ({
   store,
   method,
   path,
@@ -185,40 +240,19 @@ const answerRest = Effect.fnUntraced(function* ({
   readonly method: string
   readonly path: string
   readonly body: string
-}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, HttpBody.HttpBodyError> {
-  const parts = A.filter(Str.split(path, "/"), Str.isNonEmpty)
-  const input = restBody(body)
-  const [head, id, child] = parts
-  if (head === "records" && id === undefined && method === "GET") return yield* HttpServerResponse.json(store.all())
-  if (head === "records" && id === undefined && method === "POST")
-    return yield* HttpServerResponse.json(store.create(text(field("name")(input))), { status: 201 })
-  if (head === "records" && id === undefined && method === "PATCH") {
-    const ids = field("ids")(input)
-    const name = text(field("name")(input))
-    const renamed = A.isArray(ids) ? A.getSomes(A.map(ids, (each) => store.rename({ id: text(each), name }))) : []
-    return yield* HttpServerResponse.json(renamed)
-  }
-  if (head === "records" && id !== undefined && child === undefined && method === "PATCH")
-    return yield* HttpServerResponse.json(store.rename({ id, name: text(field("name")(input)) }).pipe(O.getOrNull))
-  if (head === "records" && id !== undefined && child === undefined && method === "DELETE")
-    return yield* Effect.succeed(HttpServerResponse.empty({ status: store.remove(id) ? 204 : 404 }))
-  if (head === "records" && id !== undefined && child === "lines" && method === "POST")
-    return yield* HttpServerResponse.json(
-      O.getOrNull(store.addLine({ recordId: id, body: text(field("text")(input)) })),
-      {
-        status: 201
-      }
-    )
-  if (head === "session" && id === "refresh" && method === "POST") return yield* HttpServerResponse.json({ ok: true })
-  if (head === "invites" && method === "POST")
-    return yield* HttpServerResponse.json(
-      { id: store.fresh("invite"), email: text(field("email")(input)) },
-      { status: 201 }
-    )
-  if (head === "settings" && id !== undefined && method === "PUT")
-    return yield* HttpServerResponse.json({ key: id, value: text(field("value")(input)) })
-  return yield* Effect.succeed(HttpServerResponse.empty({ status: 404 }))
-})
+}) =>
+  O.match(
+    A.findFirst(routes, (route) => route.method === method && route.path.test(path)),
+    {
+      onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+      onSome: (route) =>
+        route.answer({
+          store,
+          input: restBody(body),
+          id: O.getOrElse(O.fromNullishOr(route.path.exec(path)?.[1]), () => "")
+        })
+    }
+  )
 
 /** Answer `subscribe` frames with one `next` and a `complete`, after logging each frame. */
 const serveSocket = Effect.fnUntraced(function* ({
@@ -256,6 +290,13 @@ const serveSocket = Effect.fnUntraced(function* ({
   return HttpServerResponse.empty()
 })
 
+const pathOf = (request: HttpServerRequest.HttpServerRequest) =>
+  O.getOrElse(A.head(Str.split(request.url, "?")), () => request.url)
+const isSocket = (request: HttpServerRequest.HttpServerRequest) =>
+  pathOf(request) === "/graphql" &&
+  request.method === "GET" &&
+  Str.toLowerCase(O.getOrElse(O.fromNullishOr(request.headers.upgrade), () => "")) === "websocket"
+
 /**
  * Serve the record store on an ephemeral loopback port for the life of the scope.
  *
@@ -273,20 +314,15 @@ export const recordsServer = Effect.fn("Fixture.recordsServer")(function* (optio
   const origin = yield* originFor(
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
-      const path = Str.split(request.url, "?")[0] ?? request.url
-      if (
-        path === "/graphql" &&
-        request.method === "GET" &&
-        Str.toLowerCase(request.headers.upgrade ?? "") === "websocket"
-      )
-        return yield* serveSocket({ request, store, arrivals })
+      const path = pathOf(request)
+      if (isSocket(request)) return yield* serveSocket({ request, store, arrivals })
       const body = yield* request.text
       arrivals.push({
         transport: "Http",
         method: request.method,
         path,
         body,
-        authorization: request.headers.authorization ?? ""
+        authorization: O.getOrElse(O.fromNullishOr(request.headers.authorization), () => "")
       })
       if (path === "/graphql" && request.method === "POST")
         return yield* answerGraphql({ store, body, mode: options.introspection })

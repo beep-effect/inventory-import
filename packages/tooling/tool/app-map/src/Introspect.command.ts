@@ -20,7 +20,7 @@ import { examplesAt } from "@beep/cli-help/Mount"
 import { IntrospectError, introspect } from "./Introspect.task.ts"
 import { IntrospectionRecord } from "./Introspection.schema.ts"
 import { SecretReader } from "./SecretReader.service.ts"
-import { Target } from "./Target.schema.ts"
+import { readTarget } from "./TargetFile.task.ts"
 
 const { example } = examplesAt("bun run beep map")
 const summary = S.fromJsonString(
@@ -58,18 +58,10 @@ export const introspectCommand = Command.make(
     string | S.SchemaError | PlatformError.PlatformError | IntrospectError,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   > {
-    const fs = yield* FileSystem.FileSystem
-    const paths = yield* Path.Path
-    const file = yield* fs.readFileString(target)
-    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(file).pipe(
-      Effect.mapError(() => "Invalid target file")
+    const read = yield* readTarget(target)
+    const kept = yield* introspect({ ...read, endpoint, token }).pipe(
+      Effect.provide([FetchHttpClient.layer, SecretReader.layerOp])
     )
-    const kept = yield* introspect({
-      target: policy,
-      targetDirectory: paths.dirname(paths.resolve(target)),
-      endpoint,
-      token
-    }).pipe(Effect.provide([FetchHttpClient.layer, SecretReader.layerOp]))
     const said = yield* S.encodeEffect(summary)({
       file: kept.file,
       outcome: kept.record._tag,
