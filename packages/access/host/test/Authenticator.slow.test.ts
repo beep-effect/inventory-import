@@ -208,8 +208,10 @@ it.effect(
     yield* member({ path: confirm, body: { email, otp: app.code() } })
     yield* member({ ...request, headers: enrollment })
     yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
+    const verification = app.db["verification"]
+    assert.isDefined(verification)
     const proof = A.findFirst(
-      app.db["verification"] ?? [],
+      verification,
       (row) => typeof row["identifier"] === "string" && Str.startsWith("authenticator-confirmed-")(row["identifier"])
     )
     const confirmed = O.getOrThrow(proof)
@@ -234,11 +236,14 @@ it.effect(
       expect(granted.status).toBe(200)
     }
 
-    const trusted = () =>
-      A.filter(
-        app.db["verification"] ?? [],
+    const trusted = () => {
+      const verification = app.db["verification"]
+      assert.isDefined(verification)
+      return A.filter(
+        verification,
         (row) => typeof row["identifier"] === "string" && Str.startsWith("trust-device-")(row["identifier"])
       )
+    }
     expect(trusted()).toHaveLength(2)
     const out = yield* shared({ path: "/sign-out", body: {} })
     expect(out.status).toBe(200)
