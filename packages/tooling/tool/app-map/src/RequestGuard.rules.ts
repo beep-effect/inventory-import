@@ -43,8 +43,16 @@ const bindings = ({ template, path }: { readonly template: string; readonly path
   for (const [i, segment] of segments.entries()) {
     const value = values[i]
     if (value === undefined) return undefined
-    if (/^:[a-zA-Z_]\w*$/.test(segment) && /^[A-Za-z0-9_-]+$/.test(value)) params[Str.slice(segment, 1)] = value
-    else if (segment !== value) return undefined
+    if (/^:[a-zA-Z_]\w*$/.test(segment)) {
+      const key = Str.slice(segment, 1)
+      if (
+        !/^[A-Za-z0-9_-]+$/.test(value) ||
+        R.has(params, key) ||
+        A.contains(["__proto__", "constructor", "prototype"], key)
+      )
+        return undefined
+      params[key] = value
+    } else if (segment !== value) return undefined
   }
   return params
 }
@@ -55,6 +63,7 @@ interface RequestContext {
   readonly req: GuardRequest
   readonly url: URL
   readonly schema?: GraphQLSchema | undefined
+  readonly allowRecordWrite?: boolean | undefined
 }
 
 const allowedTransport = ({ req, url }: RequestContext): boolean => {
@@ -104,17 +113,39 @@ const ambiguousEndpoint = ({ target, url }: RequestContext): boolean =>
     (path) => Str.toLowerCase(path) === Str.toLowerCase(Str.replace(url.pathname, /\/+$/, ""))
   ) || A.some(["query", "operationName", "variables", "extensions"], (key) => url.searchParams.has(key))
 
-const httpWrite = ({ target, records, req, url }: RequestContext): Decision => {
+/** Identify one REST rule and the path parameters it binds.
+ * @category getters
+ */
+export const matchHttpRule = ({
+  target,
+  method,
+  pathname
+}: {
+  readonly target: Target
+  readonly method: string
+  readonly pathname: string
+}) => {
   const matches = A.flatMap(target.rules, (rule) => {
-    if (!Target.address.guards.Http(rule.address) || rule.address.method !== req.method) return []
-    const route = bindings({ template: rule.address.route, path: url.pathname })
+    if (!Target.address.guards.Http(rule.address) || rule.address.method !== method) return []
+    const route = bindings({ template: rule.address.route, path: pathname })
     return route === undefined ? [] : [{ rule, route }]
   })
-  const match = matches.length === 1 ? matches[0] : undefined
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+const httpWrite = ({ target, records, req, url, allowRecordWrite }: RequestContext): Decision => {
+  const match = matchHttpRule({ target, method: req.method, pathname: url.pathname })
   if (match === undefined) return refuse("Unlisted HTTP request")
   const body = req.body === undefined ? {} : readJson(req.body)
-  return P.isObject(body)
-    ? judgeRule({ target, records, rule: match.rule, args: { body, route: match.route }, schemaIds: [] })
+  return P.isObject(body) && !A.isArray(body)
+    ? judgeRule({
+        target,
+        records,
+        rule: match.rule,
+        args: { body, route: match.route },
+        schemaIds: [],
+        allowRecordWrite
+      })
     : refuse("Invalid HTTP body")
 }
 
@@ -143,13 +174,13 @@ const requestMediaType = ({ req, url }: RequestContext): string | undefined => {
 const decide = (ctx: RequestContext): Decision => {
   if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
   if (deniedPath(ctx)) return refuse("Denied path")
-  const { req, url, target, schema, records } = ctx
+  const { req, url, target, schema, records, allowRecordWrite } = ctx
   const type = requestMediaType(ctx)
   if (type === undefined) return refuse("Request override")
   if (url.host !== target.apiHost || !A.contains(target.graphqlPaths, url.pathname)) return judgeHttp({ ctx, type })
   if (schema === undefined) return refuse("GraphQL schema unavailable")
   return judgeGraphql({
-    ctx: { target, records, schema, method: req.method, socket: req.socket },
+    ctx: { target, records, schema, method: req.method, socket: req.socket, allowRecordWrite },
     envelope: graphqlEnvelope({ ctx, type })
   })
 }
@@ -161,16 +192,18 @@ export const guard = ({
   target,
   records,
   req,
-  schema
+  schema,
+  allowRecordWrite
 }: {
   readonly target: Target
   readonly records: RecordList
   readonly req: GuardRequest
   readonly schema?: GraphQLSchema | undefined
+  readonly allowRecordWrite?: boolean | undefined
 }): Decision => {
   const url = URL.parse(req.url)
   if (url === null) return refuse("Invalid URL")
-  const decision = decide({ target, records, req, url, schema })
+  const decision = decide({ target, records, req, url, schema, allowRecordWrite })
   if (!Decision.guards.Pass(decision)) return decision
   if (url.host === target.apiHost && req.apiRequestsLastMinute >= target.pace.requestsPerMinute)
     return Decision.cases.Hold.make({ reason: "API request limit" })

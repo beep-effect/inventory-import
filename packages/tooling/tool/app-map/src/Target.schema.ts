@@ -38,6 +38,19 @@ const action = S.TaggedUnion({
 })
 
 const bodyKey = text.check(S.isPattern(/^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/))
+class HttpRecordReply extends S.Opaque<HttpRecordReply, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.Int.check(S.isBetween({ minimum: 200, maximum: 299 })).pipe(
+      S.annotateKey({ description: "Exact status that confirms a complete write" })
+    ),
+    id: field.pipe(S.annotateKey({ description: "Path to the returned record identifier" })),
+    version: field.pipe(
+      S.annotateKey({ description: "Path to the returned string or integer record version" }),
+      S.optionalKey
+    )
+  }).pipe($I.annotate("HttpRecordReply", { description: "Single-record confirmation returned by a REST write" }))
+) {}
+
 const httpCleanup = S.Struct({
   operations: S.NonEmptyArray(text).pipe(
     S.annotateKey({ description: "Journal operations that identify this record type" })
@@ -114,7 +127,11 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         action: action.pipe(S.annotateKey({ description: "Operation permitted by the target owner" })),
         idFields: S.Array(field).pipe(S.annotateKey({ description: "Argument paths that reference existing records" })),
         // Explicit leaf paths prevent unknown filters, links and selectors in REST and custom inputs.
-        fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" }))
+        fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" })),
+        httpRecordReply: HttpRecordReply.pipe(
+          S.annotateKey({ description: "Explicit confirmation mapping for a single REST business write" }),
+          S.optionalKey
+        )
       })
     ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
     httpCleanup: S.optionalKey(S.Array(httpCleanup)).pipe(
@@ -249,6 +266,7 @@ export declare namespace Target {
         | { readonly _tag: "Call" }
       readonly idFields: ReadonlyArray<string>
       readonly fields: ReadonlyArray<string>
+      readonly httpRecordReply?: { readonly status: number; readonly id: string; readonly version?: string }
     }>
     readonly httpCleanup?: ReadonlyArray<{
       readonly operations: readonly [string, ...ReadonlyArray<string>]

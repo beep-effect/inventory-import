@@ -93,6 +93,7 @@ interface RuleInput {
   readonly rule: Rule
   readonly args: Readonly<Record<string, unknown>>
   readonly schemaIds: ReadonlyArray<unknown>
+  readonly allowRecordWrite?: boolean | undefined
 }
 
 const referencesOwned = ({ target, records, rule, args, schemaIds }: RuleInput): boolean => {
@@ -120,6 +121,7 @@ const authorizeWrite = (input: RuleInput): Decision => {
   const { records, rule, args } = input
   const action = rule.action
   if (Target.action.guards.Call(action)) return pass
+  if (input.allowRecordWrite === false) return refuse("Business write binding unavailable")
   const prefix = writePrefix(input)
   if (prefix === undefined) return refuse("Write scope is missing")
   if (!HashMap.isEmpty(openRequests(records)))
