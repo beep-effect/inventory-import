@@ -15,7 +15,7 @@ description: Measure the starting point, agree limits and scope, and reduce conf
 | 5 | Trace clone groups, verify shared behavior and consolidate the confirmed duplicates | doing |
 | 6 | Reduce functions above the agreed limits, starting with the highest risk, and exercise the affected paths | doing |
 | 7 | Measure high-CRAP candidates with test coverage, add missing behavior tests, and compare scores | doing |
-| 8 | Verify the agreed PR policy on a passing change and a violating change if enforcement changes | doing [local proof](history/2026-12-04-first-cleanup.md) |
+| 8 | Verify the agreed PR policy on a passing change and a violating change if enforcement changes | doing [local proof](history/2026-12-04-first-cleanup.md) and [hosted attribution](history/2026-12-05-hosted-attribution.md) |
 | 9 | Reconcile the five findings on main, record residuals, merge the closing packet and run the completion check | todo |
 
 Benjamin set the per-function maxima at 7 cyclomatic and 10 cognitive. The scope includes all confirmed findings throughout the workspace. Newly introduced over-limit functions fail the PR audit.
@@ -23,5 +23,4 @@ Each cleanup batch records its base and head, findings removed or retained, and 
 in this goal's history.
 
 For CRAP comparisons, produce an Istanbul map or raw V8 coverage at each revision and run Fallow against that
-revision's source. Record the suite, source scope, runtime, coverage source and tool version. The GitHub Action
-currently runs Fallow 3.51.0 and the local catalog installs 3.53.0. Exercise the PR gate using its actual version.
+revision's source. Record the suite, source scope, runtime, coverage source and tool version. The GitHub Action resolves the CLI version from the workspace catalog. Record the installed CLI version from the hosted log separately from the Action revision.
