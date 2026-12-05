@@ -500,7 +500,7 @@ corrects that helper. Its result is tracked with the [item-field trial](2026-12-
 
 [Auth test repair #1315](https://github.com/beep-effect/inventory-import/pull/1315) starts recording logs before the handler is built and keeps recording through sign-in. The test still checks both warnings, silence at Error level and redaction.
 [Example repair #1318](https://github.com/beep-effect/inventory-import/pull/1318) replaces all ten stale imports at `045a3a57`.
-Its [dedicated hosted job](https://github.com/beep-effect/inventory-import/actions/runs/47526904634/job/145695358014) was queued.
+Its [dedicated hosted job](https://github.com/beep-effect/inventory-import/actions/runs/47526904634/job/145695358014) checked out `045a3a57`, regenerated the examples, verified the corrected imports, and passed both compilation and execution. [#1318](https://github.com/beep-effect/inventory-import/pull/1318) merged at `f0a29f82`.
 
 The remaining package shard failed on the same two tasks on both revisions. The access host typecheck flagged
 an immediately invoked `Effect.fnUntraced` at `BrowserHandoff.config.ts:100`. #1289 changes it to `Effect.gen`.
