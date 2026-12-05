@@ -39,7 +39,7 @@ open. The four slow tests that finish a HAR time out on hosted CI ([trial 4](his
 | 20 | `map operations` | 4 | 19 | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | todo |
 | 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | doing |
-| 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged; writes wait on #1341 | doing [own-app trial](history/2026-12-05-map-test.md) |
+| 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | doing [own-app trial](history/2026-12-05-map-test.md) |
 | 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo [review decision](history/2026-12-05-trial-7-review.md) |
 | 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | todo |
 | 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | todo |
