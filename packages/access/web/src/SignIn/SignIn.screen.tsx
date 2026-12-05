@@ -15,7 +15,6 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { readerWording } from "@inventory/client/Reader.atoms"
 import { reloadAction } from "@inventory/client/Toast.browser"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
@@ -25,15 +24,8 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inv
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
-import { lastLoginBook } from "./LastLogin.catalog.ts"
-import {
-  accountPressed,
-  formPressed,
-  preloadAuth,
-  previousLogin,
-  readerSignInForms,
-  shownForm
-} from "./SignIn.atoms.ts"
+import { LastLoginHint } from "./LastLoginHint.component.tsx"
+import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
 import { shortestPassword } from "./SignIn.form.ts"
 import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
 import { ShownForm } from "./values/ShownForm.value.ts"
@@ -46,9 +38,7 @@ export type SignInProps = { readonly features: O.Option<SignInFeatures> }
  * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
  */
 export function SignIn(props: SignInProps) {
-  const say = useAtomValue(readerWording).say(lastLoginBook)
   const { signInForm, signUpForm } = useAtomValue(readerSignInForms)
-  const lastMethod = useAtomValue(previousLogin)
   const [current, setShown] = useAtom(shownForm)
   const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })
   const signUpBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
@@ -218,9 +208,7 @@ export function SignIn(props: SignInProps) {
                         />
                       )}
                     </signInBoxes.AppField>
-                    {O.contains(lastMethod, "email") ? (
-                      <p className="text-sm text-muted-foreground">{say("email")}</p>
-                    ) : null}
+                    <LastLoginHint method="email" />
                     <signInBoxes.FormProblem />
                     <Field>
                       {reloadSignIn ? (
@@ -240,7 +228,7 @@ export function SignIn(props: SignInProps) {
             })}
           </form>
           {current === "SignIn" && O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
-            <EmailCodeSignIn lastUsed={O.contains(lastMethod, "email-otp")} />
+            <EmailCodeSignIn />
           ) : null}
         </CardContent>
       </Card>
