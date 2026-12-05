@@ -1,0 +1,8 @@
+{
+  "base": "0d781e7c2cc904266ed9e94dd2aed02e3409fb8e",
+  "exports": {
+    "RootDeclaration:Value:@inventory/agent-briefings-host/Witness.mcp.serveWitness": "bf551c558aac9abc8592edf305bb35955ffb68c4be8ea6389f285ffa2b544ce4:3ef9d57afa403f59959d4eee9c543d1e34af832b7507b28115e6545c3b8b7cca",
+    "RootDeclaration:Value:@inventory/agent-briefings-host/WitnessRead.adapter.openWitness": "be2af7211d03323ad8d32364a2e9b168e9fc33f90bb545e9456f0ba0d5740fd2:a20c44e4fd6a73465a4401bf1c5a52a25d661b3c42ea31486a3a4c325e913e26",
+    "RootDeclaration:Value:@inventory/agent-briefings-host/internal/identity.$I": "5a639fa86cfc133eb31e998bcd7b4abf8e484f273ae17fe6b59be18291592fbc:62e5689bcc10a3536c209a459ab3fef9dc3214094faf22509fccd86bd2f3c3ff"
+  }
+}

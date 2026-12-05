@@ -22,17 +22,28 @@ import { ColumnKey } from "./ColumnKey.value.ts"
 import { Decided } from "./Decided.value.ts"
 import { TotalCells } from "./TotalCells.value.ts"
 
-/** `Cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
+/**
+ * Where a row stands: it needs the person, cannot be fixed here, is ready, left out or already stored.
+ *
+ * **Details**
+ *
+ * `Cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`).
+ *
+ * @category models
+ */
 export const RowStatus = LiteralKit(["Needs", "Cannot", "Ready", "Out", "Stored"]).pipe(
   $I.annotate("RowStatus", {
     description: "Where a row stands: it needs the person, cannot be fixed here, is ready, left out or already stored."
   })
 )
 
-/** The decoded value of `RowStatus`. */
 export type RowStatus = typeof RowStatus.Type
-/** The encoded value of `RowStatus`, written out. */
 export declare namespace RowStatus {
+  /**
+   * The encoded value of `RowStatus`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Needs" | "Cannot" | "Ready" | "Out" | "Stored"
 }
 
@@ -50,6 +61,10 @@ const viewFields = {
 }
 
 /**
+ * A row as it stands after the person's decisions
+ *
+ * **Details**
+ *
  * A row as it stands after the person's decisions: the values that would be imported and what is still open, by
  * where it stands now. `Needs`: the person can settle its problem here; `blocked` counts it under `words.cannot`
  * (it cannot be imported as written) while it still offers its answers. `Cannot`: nothing here can settle its
@@ -59,6 +74,8 @@ const viewFields = {
  *
  * The members are plain structs, written as objects: a view is worked out again on every press, and the grid redraws
  * a row only when its view is a new object.
+ *
+ * @category models
  */
 export const RowView = RowStatus.toTaggedUnion("status")({
   Needs: {
@@ -112,11 +129,50 @@ export const RowView = RowStatus.toTaggedUnion("status")({
   Stored: { ...viewFields }
 }).pipe($I.annotate("RowView", { description: "A row as it stands after the person's decisions" }))
 
-/** The decoded value of `RowView`. */
 export type RowView = typeof RowView.Type
-/** The proposed mark for the column the caller is showing, if it has one. */
+/**
+ * The proposed mark for the column the caller is showing, if it has one.
+ *
+ * @category getters
+ */
 export const proposedMark: {
+  /**
+   * Data-last. Ignoring marks when no column is selected.
+   *
+   * **Example** (Ignoring marks when no column is selected)
+   *
+   * ```ts
+   * import { type RowView, proposedMark } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * O.isNone(proposedMark(O.none())(view)) // => true
+   * ```
+   */
   (column: O.Option<ColumnKey>): (view: RowView) => O.Option<CellMark.Proposed>
+  /**
+   * Data-first. Reading an unmarked cell.
+   *
+   * **Example** (Reading an unmarked cell)
+   *
+   * ```ts
+   * import { type RowView, proposedMark } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * O.isNone(proposedMark(view, O.some("sku"))) // => true
+   * ```
+   */
   (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed>
 } = dual(2, (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed> =>
   O.filter(
@@ -125,9 +181,51 @@ export const proposedMark: {
   )
 )
 
-/** The current first-column value when it can name the row. */
+/**
+ * The current first-column value when it can name the row.
+ *
+ * @category getters
+ */
 export const firstCellName: {
+  /**
+   * Data-last. Leaving a row unnamed when no column is visible.
+   *
+   * **Example** (Leaving a row unnamed when no column is visible)
+   *
+   * ```ts
+   * import { type RowView, firstCellName } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * O.isNone(firstCellName(O.none())(view)) // => true
+   * ```
+   */
   (first: O.Option<ReviewColumn>): (view: RowView) => O.Option<string>
+  /**
+   * Data-first. Naming the row by its first visible column.
+   *
+   * **Example** (Naming the row by its first visible column)
+   *
+   * ```ts
+   * import { type RowView, firstCellName } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   * import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * const column = ReviewColumn.make({ display: (s) => s, id: "sku", label: "SKU", core: true })
+   * O.getOrNull(firstCellName(view, O.some(column))) // => "Q-12"
+   * ```
+   */
   (view: RowView, first: O.Option<ReviewColumn>): O.Option<string>
 } = dual(2, (view: RowView, first: O.Option<ReviewColumn>): O.Option<string> =>
   first.pipe(
@@ -136,18 +234,42 @@ export const firstCellName: {
   )
 )
 
-/** Each case of `RowView`, and `RowView` as it is encoded. */
 export declare namespace RowView {
-  /** The person can settle its problem here. */
+  /**
+   * The person can settle its problem here.
+   *
+   * @category models
+   */
   export type Needs = Extract<RowView, { readonly status: "Needs" }>
-  /** Nothing here can settle its problem. */
+  /**
+   * Nothing here can settle its problem.
+   *
+   * @category models
+   */
   export type Cannot = Extract<RowView, { readonly status: "Cannot" }>
-  /** It will be imported. */
+  /**
+   * It will be imported.
+   *
+   * @category models
+   */
   export type Ready = Extract<RowView, { readonly status: "Ready" }>
-  /** Left out. */
+  /**
+   * Left out.
+   *
+   * @category models
+   */
   export type Out = Extract<RowView, { readonly status: "Out" }>
-  /** Already stored. */
+  /**
+   * Already stored.
+   *
+   * @category models
+   */
   export type Stored = Extract<RowView, { readonly status: "Stored" }>
+  /**
+   * The encoded form accepted by the `RowView` schema.
+   *
+   * @category models
+   */
   export type Encoded = Needs.Encoded | Cannot.Encoded | Ready.Encoded | Out.Encoded | Stored.Encoded
   interface Common {
     readonly row: ReviewRow.Encoded
@@ -156,26 +278,66 @@ export declare namespace RowView {
     readonly written: { readonly [column: string]: string }
     readonly marks: { readonly [column: string]: CellMark.Encoded }
   }
+  /**
+   * The serialized Needs case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Needs {
+    /**
+     * The `Needs` case of `RowView` in its serialized form, with `status`, `problem`, `blocked`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Needs"
       readonly problem: Problem.Encoded
       readonly blocked: boolean
     }
   }
+  /**
+   * The serialized Cannot case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Cannot {
+    /**
+     * The `Cannot` case of `RowView` in its serialized form, with `status`, `problem`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Cannot"
       readonly problem: Problem.Encoded
     }
   }
+  /**
+   * The serialized Ready case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ready {
+    /**
+     * The `Ready` case of `RowView` in its serialized form, with `status`, `decided`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Ready"
       readonly decided: O.Option<Decided.Encoded>
     }
   }
+  /**
+   * The serialized Out case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Out {
+    /**
+     * The `Out` case of `RowView` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Out"
       readonly problem: O.Option<Problem.Encoded>
@@ -184,14 +346,28 @@ export declare namespace RowView {
       readonly rival: O.Option<Problem.Encoded>
     }
   }
+  /**
+   * The serialized Stored case of RowView, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stored {
+    /**
+     * The `Stored` case of `RowView` in its serialized form, with `status`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Stored"
     }
   }
 }
 
-/** The problem still open on a row, or, on a row left out, the one it had. None on a ready or stored row. */
+/**
+ * The problem still open on a row, or, on a row left out, the one it had. None on a ready or stored row.
+ *
+ * @category getters
+ */
 export const openProblem: (view: RowView) => O.Option<Problem> = RowView.match({
   Needs: (view) => O.some(view.problem),
   Cannot: (view) => O.some(view.problem),
@@ -200,19 +376,35 @@ export const openProblem: (view: RowView) => O.Option<Problem> = RowView.match({
   Stored: () => O.none()
 })
 
-/** Why a ready row is ready, when something happened to it; none on any other row. */
+/**
+ * Why a ready row is ready, when something happened to it; none on any other row.
+ *
+ * @category getters
+ */
 export const decidedOf = (view: RowView): O.Option<Decided> =>
   RowView.matchOrElse(view, { Ready: (view) => view.decided }, () => O.none())
 
-/** Why a row is left out when nobody left it out themselves (a kept row); none on any other row. */
+/**
+ * Why a row is left out when nobody left it out themselves (a kept row); none on any other row.
+ *
+ * @category getters
+ */
 export const leftOutReasonOf = (view: RowView): O.Option<string> =>
   RowView.matchOrElse(view, { Out: (view) => view.leftOut }, () => O.none())
 
-/** What a row left out for a kept row still offers; none on any other row. */
+/**
+ * What a row left out for a kept row still offers; none on any other row.
+ *
+ * @category getters
+ */
 export const rivalOf = (view: RowView): O.Option<Problem> =>
   RowView.matchOrElse(view, { Out: (view) => view.rival }, () => O.none())
 
-/** True when the row is counted under `words.cannot`: nothing here can settle it, or it is blocked. */
+/**
+ * True when the row is counted under `words.cannot`: nothing here can settle it, or it is blocked.
+ *
+ * @category predicates
+ */
 export const countedCannot: (view: RowView) => boolean = RowView.match({
   Needs: (view) => view.blocked,
   Cannot: () => true,

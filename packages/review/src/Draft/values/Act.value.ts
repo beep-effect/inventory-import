@@ -6,9 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
@@ -24,15 +22,26 @@ import { ReviewDecision } from "./ReviewDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { Step } from "./Step.value.ts"
 
-/** A press is handed on as one row's decision, or as one act on a group of rows. */
+/**
+ * Whether a press is handed on as one row's decision or as a group's
+ *
+ * **Details**
+ *
+ * A press is handed on as one row's decision, or as one act on a group of rows.
+ *
+ * @category models
+ */
 export const ActType = LiteralKit(["Row", "Group"]).pipe(
   $I.annotate("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
 )
 
-/** The decoded value of `ActType`. */
 export type ActType = typeof ActType.Type
-/** The encoded value of `ActType`, written out. */
 export declare namespace ActType {
+  /**
+   * The encoded value of `ActType`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Row" | "Group"
 }
 
@@ -58,15 +67,15 @@ const eachRowOnce = (parts: ReadonlyArray<ActPart>): boolean => {
 
 /** The parts with each row kept in the first part that names it, and a part left with no row dropped. */
 const firstPartEach = (parts: ReadonlyArray<ActPart>): ReadonlyArray<ActPart> => {
-  const seen = MutableHashSet.empty<RowKey>()
-  return A.filterMap(parts, (part) => {
-    const rows = A.filter(part.rows, (row) => {
-      if (MutableHashSet.has(seen, row)) return false
-      MutableHashSet.add(seen, row)
-      return true
+  const [, unique] = A.mapAccum(parts, HashSet.empty<RowKey>(), (prior, part) => {
+    const [seen, kept] = A.mapAccum(part.rows, prior, (seen, row) => {
+      if (HashSet.has(seen, row)) return [seen, O.none<RowKey>()]
+      return [HashSet.add(seen, row), O.some(row)]
     })
-    return A.isReadonlyArrayNonEmpty(rows) ? Result.succeed(ActPart.make({ patch: part.patch, rows })) : Result.failVoid
+    const rows = A.getSomes(kept)
+    return [seen, A.isReadonlyArrayNonEmpty(rows) ? O.some(ActPart.make({ patch: part.patch, rows })) : O.none()]
   })
+  return A.getSomes(unique)
 }
 
 const ActShape = ActType.toTaggedUnion("type")({
@@ -111,11 +120,17 @@ const GroupAct = GroupActData.pipe(
 )
 
 /**
+ * One press on the review, as it is handed to the caller
+ *
+ * **Details**
+ *
  * One press as it is handed to the caller, by `type`. `Row`: one row's whole decision after the press (an accept or a
  * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
  * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
  * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
  * `Act.match`.
+ *
+ * @category models
  */
 export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
   S.toTaggedUnion("type"),
@@ -134,16 +149,37 @@ export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
   }))
 )
 
-/** The decoded value of `Act`. */
 export type Act = typeof Act.Type
-/** Each case of `Act`, and `Act` as it is encoded. */
 export declare namespace Act {
-  /** One row's whole decision after the press. */
+  /**
+   * One row's whole decision after the press.
+   *
+   * @category models
+   */
   export type Row = Extract<Act, { readonly type: "Row" }>
-  /** One act on several rows, split by the exact patch each got. */
+  /**
+   * One act on several rows, split by the exact patch each got.
+   *
+   * @category models
+   */
   export type Group = Extract<Act, { readonly type: "Group" }>
+  /**
+   * The encoded form accepted by the `Act` schema.
+   *
+   * @category models
+   */
   export type Encoded = Row.Encoded | Group.Encoded
+  /**
+   * The serialized Row case of Act, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Row {
+    /**
+     * The `Row` case of `Act` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Row"
       readonly step: Step.Encoded
@@ -153,7 +189,17 @@ export declare namespace Act {
       readonly notice?: ReviewActionNotice.Encoded
     }
   }
+  /**
+   * The serialized Group case of Act, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Group {
+    /**
+     * The `Group` case of `Act` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Group"
       readonly step: Step.Encoded

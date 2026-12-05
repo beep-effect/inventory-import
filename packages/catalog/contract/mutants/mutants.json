@@ -509,8 +509,8 @@
       "kind": "Check",
       "file": "src/Import/values/ImportResult.value.ts",
       "anchors": ["const addsUp = "],
-      "old": "    result.notImported === counted.notImported &&\n",
-      "new": "",
+      "old": "result[outcome] === count",
+      "new": "outcome === \"notImported\" || result[outcome] === count",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ImportResult.property: is refused when any one count is off by one from its rows, either way"]
@@ -533,8 +533,8 @@
       "kind": "Check",
       "file": "src/Import/values/DecisionDelta.value.ts",
       "anchors": ["export const clearsNoRowItSets = S.makeFilter("],
-      "old": "return conflicts",
-      "new": "return []",
+      "old": "Iterable.filter(delta.clear, (row) => R.has(delta.set, row))",
+      "new": "Iterable.take(delta.clear, 0)",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [

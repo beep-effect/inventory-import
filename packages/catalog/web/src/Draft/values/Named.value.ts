@@ -13,8 +13,14 @@ import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * The person's decisions to name, with other sides and the decisions held by the import
+ *
+ * **Details**
+ *
  * Decisions of the person's to be named, row by row: one of each row, beside it whatever else of the same row was alive
  * (a closed tab's beside this tab's), each once; and, for a row decided since, what the import holds of it.
+ *
+ * @category models
  */
 export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -36,6 +42,11 @@ export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
   )
 ) {}
 export declare namespace Named {
+  /**
+   * The encoded form accepted by the `Named` schema, with `rows`, `beside`, `theirs`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
     readonly beside: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>

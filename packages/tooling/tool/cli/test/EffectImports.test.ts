@@ -2,9 +2,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 
 import { faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
-import { judgeCode, repairCode } from "../src/commands/Laws/internal/effectImportsCode.ts"
+import { judgeCode, repairCode, walkTree } from "../src/commands/Laws/internal/effectImportsCode.ts"
 import type { Hit, Installed } from "../src/commands/Laws/internal/effectImportsJudge.ts"
 import { judgeText } from "../src/commands/Laws/internal/effectImportsJudge.ts"
 
@@ -36,6 +37,18 @@ const said = (hit: Hit) => `${hit.inComment ? "in a comment, " : ""}${faultSente
 const sentences = (source: string) => A.map(judgeCode(installed)("a.ts", source), said)
 
 describe("laws effect-imports", () => {
+  it("visits the root with the supplied parent and each child with its actual parent", () => {
+    const child = { type: "Identifier", start: 0, end: 1 }
+    const root = { type: "Program", start: 0, end: 1, body: [child] }
+    const outer = { type: "Outer", start: 0, end: 1 }
+    const expected = [
+      [root, O.some(outer)],
+      [child, O.some(root)]
+    ][Symbol.iterator]()
+    walkTree(root, O.some(outer), (node, parent) => expect([node, parent]).toEqual(expected.next().value))
+    expect(expected.next().done).toBe(true)
+  })
+
   it("passes the house form, the functions by name and the test runner's root", () => {
     expect(
       sentences(

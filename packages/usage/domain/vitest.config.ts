@@ -11,7 +11,7 @@ const prove = ["test/**/*.prove.test.ts"]
 const verify = ["test/**/*.verify.test.ts"]
 
 // Each project keeps its own module cache: turbo starts the fast tests, the proofs and the search side by side, and
-// each would empty another's folder (../../../vitest.shared.ts says why).
+// a shared cache would let one project empty another's folder.
 const cache = (name: string) => ({ fsModuleCachePath: `node_modules/.vitest-cache/${name}` })
 
 export default defineConfig({

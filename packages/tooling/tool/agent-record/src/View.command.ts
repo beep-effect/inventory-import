@@ -25,7 +25,11 @@ import { localWitnessPointer, readSessionWitness } from "./Parquet.task.ts"
 import { sessionTrace } from "./SessionTrace.rules.ts"
 import { openViewer } from "./Viewer.task.ts"
 
-/** `agents view <session>`. */
+/**
+ * `agents view <session>`.
+ *
+ * @category programs
+ */
 export const viewCommand = Command.make(
   "view",
   {

@@ -11,9 +11,11 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -142,19 +144,20 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
         )
       )
       erased = selected.erased
-      const changes: Array<EraseEdit> = []
-      for (const update of selected.updates) {
-        for (const key of [update.manifestKey, ...update.blobs]) {
-          const old = HashMap.get(snapshot.objects, key)
-          if (O.isNone(old)) return yield* stop("A selected object was not scanned. No erase started.")
-          const retained =
-            key === update.manifestKey && O.isSome(update.retained)
-              ? { retained: Manifest.make(update.retained.value) }
-              : {}
-          changes.push(EraseEdit.make({ key, before: old.value.digest, ...retained }))
-        }
-      }
-      edits = changes
+      const changes = Result.all(
+        Iterable.flatMap(selected.updates, (update) =>
+          Iterable.map([update.manifestKey, ...update.blobs], (key) => {
+            const old = HashMap.get(snapshot.objects, key)
+            if (O.isNone(old)) return Result.fail(stop("A selected object was not scanned. No erase started."))
+            const retained =
+              key === update.manifestKey && O.isSome(update.retained)
+                ? { retained: Manifest.make(update.retained.value) }
+                : {}
+            return Result.succeed(EraseEdit.make({ key, before: old.value.digest, ...retained }))
+          })
+        )
+      )
+      edits = yield* Effect.fromResult(changes)
     }
     if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop("No matching evidence objects. No erase started.")
     const nonce = yield* SecureRandom.SecureRandom.use((r) => r.uuidV4())
@@ -182,7 +185,11 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
 const optionalText = (input: { readonly name: string; readonly description: string }) =>
   Flag.String(input.name).pipe(Flag.withDescription(input.description), Flag.optional)
 
-/** Erase uses the dedicated Worker token and the existing rebuild token. */
+/**
+ * Erase uses the dedicated Worker token and the existing rebuild token.
+ *
+ * @category programs
+ */
 export const eraseCommand = Command.make(
   "erase",
   {

@@ -13,7 +13,11 @@ import { sourceAndConfidence } from "@inventory/ui/ProposalSource.rules"
 import { whyShown } from "../Draft/DraftWords.rules.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 
-/** What `Reason` is given. */
+/**
+ * What `Reason` is given.
+ *
+ * @category models
+ */
 export type ReasonProps = {
   readonly fix: { readonly by: Fix["by"]; readonly confidence: Fix["confidence"]; readonly why: Fix["why"] }
   readonly brief?: boolean
@@ -23,6 +27,8 @@ export type ReasonProps = {
 /**
  * The reason for a proposal in plain words with its one line of evidence, and who is behind it as the caller said.
  * `brief` keeps it to one line: who is behind it and the reason, without the evidence.
+ *
+ * @category constructors
  */
 export function Reason(props: ReasonProps) {
   const why = whyShown(props.fix.why)

@@ -85,10 +85,15 @@ const commandHelp = (options: { readonly root: Command.Command.Any; readonly spe
 /**
  * The help of a CLI: every listed command under its root, the root first, as `--help` lists them.
  *
- * @param options.root - The CLI's root command.
- * @param options.door - What a person types for the root from the repository's root: `bun run beep`.
- * @returns The tree.
- * @category rules
+ * **Details**
+ *
+ * `options.root` — The CLI's root command.
+ *
+ * `options.door` — What a person types for the root from the repository's root: `bun run beep`.
+ *
+ * Returns the tree.
+ *
+ * @category constructors
  */
 export const helpTreeOf = (options: { readonly root: Command.Command.Any; readonly door: string }): HelpTree =>
   HelpTree.make({
@@ -102,9 +107,13 @@ export const helpTreeOf = (options: { readonly root: Command.Command.Any; readon
  * What a tree lacks, in the tree's order: per command, its description, then each flag's and argument's, then its
  * example.
  *
- * @param tree - The tree.
- * @returns Every gap; none when the tree's help is whole.
- * @category rules
+ * **Details**
+ *
+ * `tree` — The tree.
+ *
+ * Returns every gap; none when the tree's help is whole.
+ *
+ * @category getters
  */
 export const gapsOf = (tree: HelpTree): ReadonlyArray<HelpGap> =>
   A.flatMap(tree.commands, (command) => {

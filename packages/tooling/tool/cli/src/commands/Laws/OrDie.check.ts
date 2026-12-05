@@ -6,6 +6,8 @@
  * defect without saying which. The law refuses each of those two in every code
  * file git would commit under `apps/` and `packages/` that is not a test. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test's layer may die on what it never expects. How a file is read, and what that reading
  * cannot see, is in `internal/orDieCode.ts`. Not read: the files of beep-effect's kit that `vendor:check` holds by
  * their hashes (`kit.ts`).
@@ -45,39 +47,50 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import {
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawCases,
+  listedPlaces,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import { readOrDie } from "./internal/orDieCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const orDieLedger = ledgerShard("or-die")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/errors.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * No failure is made a defect without naming it (Effect.orDie), or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unchecked` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const OrDieFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
+  Clean: listedPlaces,
   ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annotate("OrDieFinding", {
@@ -85,19 +98,14 @@ export const OrDieFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `OrDieFinding`.
- *
- * @category models
- */
 export type OrDieFinding = typeof OrDieFinding.Type
 
-/**
- * The encoded value of `OrDieFinding`, written out.
- *
- * @category models
- */
 export declare namespace OrDieFinding {
+  /**
+   * The encoded form accepted by the `OrDieFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -118,7 +126,7 @@ const notRead = `${A.join(orDieRead, " and ")} are read but tests and the kit's 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const orDieSentence: (finding: OrDieFinding) => Line = OrDieFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -133,9 +141,7 @@ export const orDieSentence: (finding: OrDieFinding) => Line = OrDieFinding.match
   Unheld: () => err(`or-die:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place }) => err(`${place}  ${instead}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
+  ...ledgerFindingLines
 })
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
@@ -191,7 +197,7 @@ const placesIn = Effect.fn("OrDie.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const orDie = Effect.fn("OrDie.orDie")(function* (): Effect.fn.Return<
   ReadonlyArray<OrDieFinding>,

@@ -2,6 +2,8 @@
 /**
  * The entry: `bun run beep <group> <command>` from the root, `beep-cli <group> <command>` from a package.
  *
+ * **Details**
+ *
  * `--version` alone loads no command (every package's check starts the CLI so, within a budget). Every other call
  * loads the group its first word names, alone, with the services its commands use, from a table of the groups
  * (`Groups.command.ts`): `hook <name>`, started by Claude Code before every Bash call of an agent, loads `hook` and
@@ -16,11 +18,14 @@
  * @packageDocumentation
  */
 
+import * as Process from "node:process"
+
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Stdio from "effect/Stdio"
 import * as Command from "effect/cli/Command"
@@ -45,13 +50,63 @@ const call = (args: ReadonlyArray<string>) =>
     ({ run }) => run({ args, version: runOptions.version })
   )
 
+/** Sends this process SIGTERM, which the runtime turns into an interrupt, so every finalizer runs. */
+const terminateSelf = () => {
+  Process.kill(Process.pid, "SIGTERM")
+}
+
+/** The groups whose commands hold clones, refs or turbo's processes, which a hangup must end through finalizers. */
+const endedOnHangup = ["ci", "check", "pr"]
+
+/**
+ * Whether this process ignores SIGHUP, as `nohup bun <entry>` leaves it (not `nohup bun run`, whose `bun run` clears
+ * it), read through the process table, loaded only when asked.
+ */
+const hangupIgnored = Effect.flatMap(
+  Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
+  ({ ProcessTable }) =>
+    Effect.flatMap(Layer.build(ProcessTable.layer), (context) =>
+      Effect.provideContext(
+        ProcessTable.use((table) => table.hangupIgnored),
+        context
+      )
+    )
+)
+
+/**
+ * While the program runs, a hangup (a closed terminal) is taken as SIGTERM. The runtime listens to SIGINT and SIGTERM
+ * only, and a hangup would otherwise end the process without a finalizer: its children, folders and refs left behind.
+ * A process that ignores SIGHUP, as `nohup bun <entry>` leaves it, gets no listener, which would replace that and end
+ * a run meant to outlive its terminal. `nohup bun run` does not leave it ignored, since `bun run` clears it; a run
+ * that must outlive its terminal is started with `setsid`, in a session with no controlling terminal.
+ */
+const hangupAsTerminate = Effect.flatMap(hangupIgnored, (ignored) =>
+  ignored
+    ? Effect.void
+    : Effect.acquireRelease(
+        Effect.sync(() => {
+          Process.on("SIGHUP", terminateSelf)
+        }),
+        () =>
+          Effect.sync(() => {
+            Process.off("SIGHUP", terminateSelf)
+          })
+      )
+)
+
+/** Runs `words`, with a hangup taken as SIGTERM when their group holds what a hangup must end. */
+const callEndedOnHangup = (words: ReadonlyArray<string>) =>
+  O.exists(A.head(words), (group) => A.contains(endedOnHangup, group))
+    ? Effect.andThen(hangupAsTerminate, call(words))
+    : call(words)
+
 // The entry point: the arguments decide what is loaded; Bun's services and the digest are given to each.
 Stdio.Stdio.use(({ args }) =>
   Effect.flatMap(args, (args) =>
     asksVersionOnly(args)
       ? version(args)
       : Config.option(Config.String("BEEP_GIT_PRE_PUSH")).pipe(
-          Effect.flatMap((hook) => call(O.contains(hook, "1") ? ["ci", "pre-push", "--", ...args] : args))
+          Effect.flatMap((hook) => callEndedOnHangup(O.contains(hook, "1") ? ["ci", "pre-push", "--", ...args] : args))
         )
   )
 ).pipe(

@@ -3,13 +3,15 @@
  * reader must not break: both read syntax only, so each place they name is one a person reads once, and neither
  * guesses at a type.
  *
+ * **Details**
+ *
  * - I2, an emptiness test: a `.length` (or `A.length(…)`, `Str.length(…)`) compared with `0`, or with `1` by `>=` or
  *   `<`, either way round; one negated (`!xs.length`); one that is the test of an `if`, a `?:`, a `while`, a
  *   `do … while` or a `for`, an operand of `&&` or `||`, or the value of `Boolean(…)`; and any `===`, `!==`, `==` or
  *   `!=` with the literal `""`. An optional chain, parentheses, `!`, `as` and `satisfies` around the `.length` count
  *   the same.
  * - I3, a module's header: the first comment in the file, past a hashbang and a tool's directive comments
- *   (`// @ts-…`, `/// <reference …>`, `// oxlint-…`, `// eslint-…`), before any statement. A `//` or a `/* *\/` there is
+ *   (a TypeScript directive, `/// <reference …>`, `// oxlint-…`, `// eslint-…`), before any statement. A `//` or a `/* *\/` there is
  *   a break in any file. In a source module, no comment there is a break, and so is a JSDoc block with no
  *   `@packageDocumentation`. A comment after an opening `"use client"` is read as a header written in the wrong
  *   place. A header with no blank line after it is a break too (`docs/standards/imports.md`, IM-2): oxfmt keeps a
@@ -52,7 +54,16 @@ const lengthModules: ReadonlyArray<string> = ["A", "Str"]
 /**
  * What a value is under parentheses, an optional chain, `!`, `as` or `satisfies`.
  *
- * @example bare(parenthesized) // the expression inside
+ * **Example** (Reading the underlying expression of a parenthesized node)
+ *
+ * ```ts
+ * import { bare } from "./idiomsCode.ts"
+ *
+ * const id = { type: "Identifier", name: "rows", start: 1, end: 5 }
+ * bare({ type: "ParenthesizedExpression", start: 0, end: 6, expression: id }) // => id
+ * ```
+ *
+ * @category getters
  */
 export const bare = (node: unknown): unknown =>
   isNode(node) &&
@@ -67,10 +78,34 @@ export const bare = (node: unknown): unknown =>
 /**
  * Whether a node is an identifier with one of `names`.
  *
- * @example isNamed(identifierA, ["A", "Str"]) // true
+ * @category predicates
  */
 export const isNamed: {
+  /**
+   * Data-last. Matching a name only on an identifier node.
+   *
+   * **Example** (Matching a name only on an identifier node)
+   *
+   * ```ts
+   * import { isNamed } from "./idiomsCode.ts"
+   *
+   * isNamed(["A", "Str"])({ type: "Identifier", name: "A", start: 0, end: 1 }) // => true
+   * isNamed(["A", "Str"])({ type: "Literal", value: "A", start: 0, end: 3 }) // => false
+   * ```
+   */
   (names: ReadonlyArray<string>): (node: unknown) => boolean
+  /**
+   * Data-first. Matching a name only on an identifier node.
+   *
+   * **Example** (Matching a name only on an identifier node)
+   *
+   * ```ts
+   * import { isNamed } from "./idiomsCode.ts"
+   *
+   * isNamed({ type: "Identifier", name: "A", start: 0, end: 1 }, ["A", "Str"]) // => true
+   * isNamed({ type: "Literal", value: "A", start: 0, end: 3 }, ["A", "Str"]) // => false
+   * ```
+   */
   (node: unknown, names: ReadonlyArray<string>): boolean
 } = dual(
   2,
@@ -143,7 +178,24 @@ const conditionsOf = (node: Node): ReadonlyArray<unknown> =>
  * The offsets of every emptiness test in a file's tree that is not a predicate of `effect/Array` or `effect/String`
  * (I2).
  *
- * @example emptinessTests(program) // [offset of `rows.length === 0`, offset of `name !== ""`]
+ * **Example** (Locating length and empty-string comparisons)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { emptinessTests } from "./idiomsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "const empty = rows.length === 0; const named = name !== \"\";"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const offsets = new Set(emptinessTests(program))
+ * offsets.has(O.getOrThrow(Str.indexOf("rows")(source))) && offsets.has(O.getOrThrow(Str.lastIndexOf("name")(source))) // => true
+ * offsets.size // => 2
+ * ```
+ *
+ * @category getters
  */
 export const emptinessTests = (program: Node): ReadonlyArray<number> =>
   A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
@@ -184,10 +236,46 @@ const isTypeScript = S.is(TypeScriptFile)
  * `Array.from(…)` and `Array.of(…)`, through an optional chain too. A computed member (`xs["at"]`), a call on a
  * namespace import (`A.sort(…)`, `Str.slice(…)`) and a tagged union's guard (`X.guards.sort(change)`) are not read.
  *
- * @example nativeArrayCalls(program, { file: "a.ts", source, comments }) // [offset of `xs.includes(x)`]
+ * @category getters
  */
 export const nativeArrayCalls: {
+  /**
+   * Data-last. Locating a native array membership call.
+   *
+   * **Example** (Locating a native array membership call)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { nativeArrayCalls } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "const kept = xs.includes(x)"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * nativeArrayCalls({ file, source, comments: parsed.comments })(program) // => [O.getOrThrow(Str.indexOf("xs")(source))]
+   * ```
+   */
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Locating a native array membership call.
+   *
+   * **Example** (Locating a native array membership call)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { nativeArrayCalls } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "const kept = xs.includes(x)"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * nativeArrayCalls(program, { file, source, comments: parsed.comments }) // => [O.getOrThrow(Str.indexOf("xs")(source))]
+   * ```
+   */
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   if (!isTypeScript(read.file)) return []
@@ -257,7 +345,7 @@ const asComment = (value: unknown): O.Option<Comment> =>
     ? O.some({ type: value["type"], value: value["value"], start: value["start"] })
     : O.none()
 
-/** A tool's directive comment, which may come before a header: `// @ts-…`, `/// <reference …>`, `// oxlint-…`. */
+/** A tool's directive comment, which may come before a header: a TypeScript directive, `/// <reference …>`, `// oxlint-…`. */
 const isToolDirective = (comment: Comment): boolean =>
   /^\s*(?:@ts-|oxlint-|eslint-)/.test(comment.value) ||
   (comment.type === "Line" && /^\/\s*<(?:reference|amd-module)\b/.test(comment.value))
@@ -275,7 +363,15 @@ const isDirectiveStatement = (statement: Node): boolean => P.isString(statement[
 /**
  * Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file.
  *
- * @example isTest("packages/client/test/SayError.test.ts") // true
+ * **Example** (Identifying a package test file)
+ *
+ * ```ts
+ * import { isTest } from "./idiomsCode.ts"
+ *
+ * isTest("packages/client/test/SayError.test.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isTest = S.is(TestFile)
 
@@ -286,7 +382,15 @@ const isConfig = S.is(ConfigFile)
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or
  * a vendored ui component, each of which may go without one.
  *
- * @example isSourceModule("packages/catalog/domain/src/Import/Imports.handler.ts") // true
+ * **Example** (Identifying a source module in a domain package)
+ *
+ * ```ts
+ * import { isSourceModule } from "./idiomsCode.ts"
+ *
+ * isSourceModule("packages/catalog/domain/src/Import/Imports.handler.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
 
@@ -294,10 +398,44 @@ export const isSourceModule = (file: string): boolean => !isTest(file) && !isCon
  * The offset of a file's header that breaks I3, of its first line when a source module has none, or of the header's
  * end when no blank line follows it (IM-2).
  *
- * @example headersBroken(program, { file: "a.ts", source: "// a\nexport {}", comments }) // [0]
+ * @category getters
  */
 export const headersBroken: {
+  /**
+   * Data-last. Finding a plain comment in place of a module header.
+   *
+   * **Example** (Finding a plain comment in place of a module header)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { headersBroken } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "// a\nexport {}"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * headersBroken({ file, source, comments: parsed.comments })(program) // => [0]
+   * ```
+   */
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a plain comment in place of a module header.
+   *
+   * **Example** (Finding a plain comment in place of a module header)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { parsedAs } from "./tryCode.ts"
+   * import { headersBroken } from "./idiomsCode.ts"
+   *
+   * const file = "sample.ts"
+   * const source = "// a\nexport {}"
+   * const parsed = parsedAs({ file, source })
+   * const program = O.getOrThrow(parsed.program)
+   * headersBroken(program, { file, source, comments: parsed.comments }) // => [0]
+   * ```
+   */
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   const statements = A.isArray(program["body"]) ? A.filter(program["body"], isNode) : []

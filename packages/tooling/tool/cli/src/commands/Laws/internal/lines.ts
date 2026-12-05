@@ -11,7 +11,15 @@ import * as Str from "effect/String"
 /**
  * The line an offset of `source` is on, from 1.
  *
- * @example linesOf("a\nbc\n")(3) // 2
+ * **Example** (The line an offset of source is on, from 1)
+ *
+ * ```ts
+ * import { linesOf } from "./lines.ts"
+ *
+ * linesOf("a\nbc\n")(3) // => 2
+ * ```
+ *
+ * @category getters
  */
 export const linesOf = (source: string): ((offset: number) => number) => {
   const lines = A.dropRight(Str.split("\n")(source), 1)

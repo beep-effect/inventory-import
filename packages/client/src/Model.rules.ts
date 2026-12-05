@@ -16,6 +16,8 @@ import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
  * behind. The protocol has already reconnected it for about 21 seconds (node_modules/@alchemy.run/domain/src/Api.ts,
  * `protocolWebSocket`: eight tries in a row, 200 ms doubling to 5 s), so this is the longer drop. Session
  * re-confirmation is handled by the watch before this policy sees a failure.
+ *
+ * @category predicates
  */
 export const liveReadMayPass = (error: unknown): boolean =>
   S.is(RpcClientError.RpcClientError)(error) || S.is(ConsistencyTimeout)(error)

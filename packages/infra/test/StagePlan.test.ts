@@ -1,5 +1,5 @@
 /**
- * What each stage gets, held to Benjamin's decisions: production alone has the real address and a model key and is
+ * Stage configuration keeps the live address and model key exclusive to production. Production is
  * never seeded; a name that is no stage of this app is refused, so a deploy without --stage stops.
  *
  * @packageDocumentation
@@ -149,8 +149,7 @@ describe("the plan of a stage", () => {
     })
 
     it("hands the model's Worker the same collector, base address and header, where the site's telemetry goes, and none elsewhere", () => {
-      // Benjamin, 2026-11-26, "Same rule, same collector": the Worker's own default is none, so a stage the rule sends
-      // somewhere must hand it the collector, and one it sends nowhere must hand it nothing.
+      // decision: 2026-11-26-model-worker-uses-the-stage-collector
       const handed: {
         (
           address: O.Option<string>
@@ -458,10 +457,10 @@ describe("the plan of a stage", () => {
       const stopped = givenTestPassword({ stage: "staging", given: O.none<string>() })
       assertFailure(
         stopped,
-        MissingPreviewPassword.make({ stage: "staging", variable: "PREVIEW_TEST_ACCOUNT_PASSWORD" })
+        MissingPreviewPassword.make({ stage: "staging", variable: "STAGING_TEST_ACCOUNT_PASSWORD" })
       )
       expect(stopped.failure.message).toContain(
-        "so nobody could sign in to this stage. Write the reference PREVIEW_TEST_ACCOUNT_PASSWORD="
+        "so nobody could sign in to this stage. Write the reference STAGING_TEST_ACCOUNT_PASSWORD="
       )
       expect(stopped.failure.message).toContain("to the staging environment as a secret.")
     })
@@ -478,14 +477,14 @@ describe("the plan of a stage", () => {
     })
   })
 
-  describe("the token previews and staging deploy with", () => {
+  describe("the token previews deploy with", () => {
     it("is the one the owner gave; with none the repository's stack stops and says where the references go", () => {
       expect(givenPreviewToken(O.some("his own token"))).toEqual(Result.succeed("his own token"))
       const stopped = givenPreviewToken(O.none<string>())
       assertFailure(stopped, MissingPreviewToken.make({ variable: "PREVIEW_CLOUDFLARE_API_TOKEN" }))
       expect(stopped.failure.message).toBe(
-        "The repository's stack has no Cloudflare token for previews and staging: PREVIEW_CLOUDFLARE_API_TOKEN is " +
-          "not set, so no pull request could get a preview and main could not reach staging. Write the references " +
+        "The repository's stack has no Cloudflare token for previews: PREVIEW_CLOUDFLARE_API_TOKEN is " +
+          "not set, so no pull request could get a preview. Write the references " +
           'PREVIEW_CLOUDFLARE_API_TOKEN="op://<vault>/<item>/<field>" and ' +
           'PREVIEW_CLOUDFLARE_ACCOUNT_ID="op://<vault>/<item>/<field>" in packages/infra/env/op.env.local (git ' +
           "ignores it) and deploy the stack again; it asks 1Password for both. If they are written there already, " +

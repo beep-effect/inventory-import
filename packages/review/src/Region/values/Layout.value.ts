@@ -8,14 +8,27 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The review's layout: a table when the page has 1101px, a shorter table on a tablet, one decision at a time on a phone. */
+/**
+ * The review layout for the available page width
+ *
+ * **Details**
+ *
+ * The review's layout: a table when the page has 1101px, a shorter table on a tablet, one decision at a time on a phone.
+ *
+ * Which review layout the available width selects.
+ *
+ * @category models
+ */
 export const Layout = LiteralKit(["Wide", "Medium", "Narrow"]).pipe(
   $I.annotate("Layout", { description: "The review layout for the available page width" })
 )
 
-/** Which review layout the available width selects. */
 export type Layout = typeof Layout.Type
-/** The encoded value of `Layout`, written out. */
 export declare namespace Layout {
+  /**
+   * The encoded value of `Layout`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Wide" | "Medium" | "Narrow"
 }

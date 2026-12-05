@@ -70,4 +70,41 @@ function MessageFooter({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-export { MessageGroup, Message, MessageAvatar, MessageContent, MessageFooter, MessageHeader }
+export {
+  /**
+   * Read messages from the same conversation together.
+   *
+   * @category constructors
+   */
+  MessageGroup,
+  /**
+   * Read one message along with its author and supporting details.
+   *
+   * @category constructors
+   */
+  Message,
+  /**
+   * Identify the speaker from the avatar beside a message.
+   *
+   * @category constructors
+   */
+  MessageAvatar,
+  /**
+   * Read the body of a message.
+   *
+   * @category constructors
+   */
+  MessageContent,
+  /**
+   * Find supporting information beneath the message body.
+   *
+   * @category constructors
+   */
+  MessageFooter,
+  /**
+   * Identify the author or context above a message.
+   *
+   * @category constructors
+   */
+  MessageHeader
+}

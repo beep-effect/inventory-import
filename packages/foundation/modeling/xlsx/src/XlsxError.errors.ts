@@ -12,6 +12,10 @@ import { XlsxFatal, XlsxWarning, describeFinding } from "./XlsxDiagnostic.schema
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Why a workbook could not be read
+ *
+ * **Details**
+ *
  * Why a workbook could not be read: the finding that stopped the read, and what was read past before it.
  *
  * @category errors
@@ -36,8 +40,12 @@ export class XlsxParseError extends S.TaggedError<XlsxParseError, { readonly bra
   }
 }
 
-/** `XlsxParseError` on the wire. */
 export declare namespace XlsxParseError {
+  /**
+   * `XlsxParseError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "XlsxParseError"
     readonly fatal: XlsxFatal.Encoded
@@ -46,6 +54,10 @@ export declare namespace XlsxParseError {
 }
 
 /**
+ * Why a workbook could not be written
+ *
+ * **Details**
+ *
  * Why a workbook could not be written. The schema admits only workbooks the format can hold, so this is reached
  * only by a value built past it, or when the runtime has no deflate.
  *
@@ -64,8 +76,12 @@ export class XlsxStringifyError extends S.TaggedError<XlsxStringifyError, { read
   }
 }
 
-/** `XlsxStringifyError` on the wire. */
 export declare namespace XlsxStringifyError {
+  /**
+   * `XlsxStringifyError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "XlsxStringifyError"
     readonly reason: string

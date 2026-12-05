@@ -12,7 +12,15 @@ import { RequestId } from "@inventory/kernel/Ids"
 import { $I } from "../../internal/identity.ts"
 import { QueuedCommand } from "./QueuedCommand.value.ts"
 
-/** The command and request id a tab keeps together for a single review press. */
+/**
+ * A review act with its original command id and model input
+ *
+ * **Details**
+ *
+ * The command and request id a tab keeps together for a single review press.
+ *
+ * @category models
+ */
 export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand: unique symbol }>()(
   S.Struct({
     commandId: RequestId,
@@ -34,6 +42,11 @@ export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand:
 ) {}
 
 export declare namespace QueuedReviewAct {
+  /**
+   * The encoded form accepted by the `QueuedReviewAct` schema, with `commandId`, `command`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commandId: RequestId.Encoded
     readonly originTab?: string

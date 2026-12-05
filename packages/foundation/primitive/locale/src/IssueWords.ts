@@ -174,7 +174,10 @@ export const formIssues = {
   }
 } satisfies Book<typeof FormIssue>
 
-/** Build once per reader. An explicit annotation keeps the field author's original instructions. */
+/** Build once per reader. An explicit annotation keeps the field author's original instructions.
+ *
+ * @category constructors
+ */
 export const formIssueFormatter = (words: WordsShape) => {
   const say = words.say(formIssues)
   const leafHook: SchemaIssue.LeafHook = (issue) => {

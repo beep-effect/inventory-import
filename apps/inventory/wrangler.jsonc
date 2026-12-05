@@ -34,5 +34,5 @@
     // take both. Comma-separated vendor/model ids.
     "AI_FALLBACK_MODELS": "google/gemini-3.8-flash"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true, "redact_query_string": true }
 }

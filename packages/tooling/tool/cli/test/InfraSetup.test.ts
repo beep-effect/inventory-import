@@ -30,7 +30,7 @@ import { beforeEach, vi } from "vitest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { EnvLine, TakenLine, envLinesOf, envTextOf, setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
+import { EnvLine, TakenLine, envLinesOf, envTextOf } from "../src/commands/Infra/InfraSetup.schema.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
 import {
   Answered,
@@ -65,6 +65,7 @@ import {
 } from "../src/commands/Infra/InfraSetup.task.ts"
 import type { Answer, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
 import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstation.service.ts"
+import { options } from "./support/infraOptions.ts"
 import type { TreeResult } from "./support/tree.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -440,22 +441,13 @@ const workstationTests = layer(
   { buildPerTest: true }
 )
 
-const options = (over: Partial<SetupOptions> = {}): SetupOptions =>
-  setupOptions({
-    sizes: ["test-stage"],
-    dryRun: false,
-    user: "ben",
-    vault: O.none(),
-    previewAccount: O.none(),
-    productionAccount: O.none(),
-    previewProfile: "inventory-preview",
-    productionProfile: "inventory-production",
-    approver: O.none(),
-    ...over
-  })
-
 // The references of the two lists of emails, the previews' gate and production's sign-up list: made up too.
 const listLines = ['PREVIEW_ACCESS="op://Vault/Preview Access/emails"', 'SIGN_UP="op://Vault/Sign Up/emails"']
+const stagingLines = [
+  'STAGING_CLOUDFLARE_API_TOKEN="op://Vault/Staging/ACCOUNT_API_TOKEN"',
+  'STAGING_CLOUDFLARE_ACCOUNT_ID="op://Vault/Staging/ACCOUNT_ID"',
+  'STAGING_TEST_ACCOUNT_PASSWORD="op://Vault/Staging Test Account/password"'
+]
 
 /** His own file with only the two lists, as a production run alone needs it. */
 const listsOnly = O.some(A.join([...listLines, ""], "\n"))
@@ -466,6 +458,7 @@ const own = O.some(
     [
       'PREVIEW_CLOUDFLARE_API_TOKEN="op://Vault/Second Account/ACCOUNT_API_TOKEN"',
       'PREVIEW_CLOUDFLARE_ACCOUNT_ID="op://Vault/Second Account/ACCOUNT_ID"',
+      ...stagingLines,
       ...listLines,
       ""
     ],
@@ -757,6 +750,30 @@ workstationTests("infra setup: the previews' password", (it) => {
   )
 
   it.effect(
+    "the explicitly named vault supplies both the item lookup and the recorded reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const vault = "vaultbbbbbbbbbbbbbbbbbbbb2"
+      const item = "itemaaaaaaaaaaaaaaaaaaaaa7"
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        vaults: [
+          { id: "vaultaaaaaaaaaaaaaaaaaaaa1", name: "First" },
+          { id: vault, name: "Deploys" }
+        ],
+        items: [{ id: item, title: previewPasswordItem, additional_information: secret }]
+      })
+      const result = yield* run(w, options({ sizes: ["staging"], vault: O.some("Deploys") }), {})
+      expect(result.stopped).toEqual(O.none())
+      expect(A.filter(w.current.log, Str.startsWith("ask: op item list"))).toEqual([
+        `ask: op item list --vault ${vault} --format json`
+      ])
+      expect(result.env).toContain(`PREVIEW_TEST_ACCOUNT_PASSWORD=op://${vault}/${item}/password`)
+      expect(A.filter(w.current.log, Str.startsWith("quiet: op item create"))).toEqual([])
+    })
+  )
+
+  it.effect(
     "an item that is there is used, not made again; a reference that is there asks 1Password nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const there = world({
@@ -868,13 +885,12 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       const w = world({ accounts, profiles: connected, zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2") })
       const result = yield* run(w, options({ sizes: ["test-stage", "production"] }), {})
       expect(result.stopped).toEqual(O.none())
-      const asked =
-        'confirm: Use "Production" for production and "Previews" for previews, test stages and staging? -> yes'
+      const asked = 'confirm: Use "Production" for production and "Previews" for previews and test stages? -> yes'
       expect(at(w, asked)).toBeGreaterThan(-1)
       expect(at(w, asked)).toBeLessThan(at(w, "ask: bunx alchemy profile list"))
       expect(A.some(w.current.log, Str.startsWith("choose: Which Cloudflare account"))).toBe(false)
       expect(
-        at(w, 'say: Cloudflare: production is "Production"; previews, test stages and staging are "Previews".')
+        at(w, 'say: Cloudflare: production is "Production"; previews and test stages are "Previews".')
       ).toBeLessThan(at(w, asked))
       const refused = world({
         accounts,
@@ -883,8 +899,37 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         yes: (question) => !Str.startsWith('Use "Production" for production')(question)
       })
       const stopped = yield* run(refused, options({ sizes: ["test-stage", "production"] }), {})
-      expect(O.getOrElse(stopped.stopped, () => "")).toContain("were not confirmed")
+      expect(stopped.stopped).toEqual(
+        O.some(
+          "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
+        )
+      )
       expect(A.some(started(refused), Str.includes("alchemy"))).toBe(false)
+    })
+  )
+
+  it.effect(
+    "declining the two explicitly named accounts stops before touching an Alchemy profile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const question = 'Use "Production" for production and "Previews" for previews and test stages?'
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"),
+        yes: (asked) => asked !== question
+      })
+      const result = yield* run(
+        w,
+        options({
+          sizes: ["test-stage", "production"],
+          previewAccount: O.some("Previews"),
+          productionAccount: O.some("Production")
+        }),
+        {}
+      )
+      expect(w.current.log).toContain(`confirm: ${question} -> no`)
+      expect(result.stopped).toEqual(O.some("Stopped: the accounts were not confirmed."))
+      expect(A.some(started(w), Str.includes("alchemy"))).toBe(false)
     })
   )
 
@@ -960,6 +1005,12 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         'ask: op run --env-file packages/infra/env/op.env.local -- sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens get 0123456789abcdef0123456789abcdef'
       ])
       expect(at(w, "cf accounts tokens get")).toBeLessThan(at(w, "ask: op vault list"))
+      const stagingVerify = at(
+        w,
+        'CLOUDFLARE_API_TOKEN="$STAGING_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$STAGING_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens verify'
+      )
+      expect(stagingVerify).toBeGreaterThan(-1)
+      expect(stagingVerify).toBeLessThan(at(w, "ask: op vault list"))
       expect(A.takeRight(started(w), 2)).toEqual([
         `hand: ${under} plan packages/infra/src/GitHub.stack.ts --stage prod --profile inventory-production | ${given}`,
         `hand: ${under} deploy packages/infra/src/GitHub.stack.ts --stage prod --profile inventory-production --yes | ${given}`
@@ -1062,11 +1113,14 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
     "the two lists of emails are references the stacks take, and a run without them stops before anything",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       // His own file without the lists: the repository's stack would write neither, so nothing is started.
-      const tokenOnly = O.some(
-        'PREVIEW_CLOUDFLARE_API_TOKEN="op://Vault/Second Account/ACCOUNT_API_TOKEN"\nPREVIEW_CLOUDFLARE_ACCOUNT_ID="op://Vault/Second Account/ACCOUNT_ID"\n'
+      const credentialsOnly = O.map(own, (text) =>
+        A.join(
+          A.filter(Str.split("\n")(text), (line) => !A.contains(listLines, line)),
+          "\n"
+        )
       )
       const without = world({ accounts: productionOnly, profiles: connected })
-      const stopped = yield* run(without, options({ sizes: ["staging"] }), { env: untouched, mine: tokenOnly })
+      const stopped = yield* run(without, options({ sizes: ["staging"] }), { env: untouched, mine: credentialsOnly })
       const said = O.getOrElse(stopped.stopped, () => "")
       expect(said).toContain('PREVIEW_ACCESS="op://<vault>/<item>/<field>" and SIGN_UP="op://<vault>/<item>/<field>"')
       expect(said).toContain("packages/infra/env/op.env.local")
@@ -1196,10 +1250,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       )
       expect(result.stopped).toEqual(O.none())
       expect(
-        at(
-          right,
-          'confirm: Use "Production" for production and "Previews" for previews, test stages and staging? -> yes'
-        )
+        at(right, 'confirm: Use "Production" for production and "Previews" for previews and test stages? -> yes')
       ).toBeLessThan(at(right, "ask: bunx alchemy profile list"))
     })
   )
@@ -1542,7 +1593,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
       expect(
         at(
           all,
-          "and one token in production's account (\"Production\", bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2); previews and staging then deploy into the previews' account (previews-owner.workers.dev, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1) with your token)"
+          "and one token in production's account (\"Production\", bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2); previews deploy into the previews' account (previews-owner.workers.dev, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1), and staging uses its own account and credential)"
         )
       ).toBeGreaterThan(-1)
     })
@@ -1689,7 +1740,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
       expect(O.getOrElse(third.stopped, () => "")).toContain(
         `${opEnvFile} names PREVIEW_CLOUDFLARE_API_TOKEN and PREVIEW_CLOUDFLARE_ACCOUNT_ID, and the repository's stack would take them from there`
       )
-      expect(O.getOrElse(third.stopped, () => "")).toContain("move both lines there")
+      expect(O.getOrElse(third.stopped, () => "")).toContain("move those lines there")
       const idOnly = world()
       const fourth = yield* run(idOnly, options(), {
         env: `${untouched}PREVIEW_CLOUDFLARE_ACCOUNT_ID=op://v/i/f\n`,
@@ -1725,9 +1776,9 @@ workstationTests("infra setup: what a run says it will do", (it) => {
       const result = yield* run(w, options({ sizes: ["staging"] }), {})
       expect(result.stopped).toEqual(O.none())
       const steps = stepsFor(["staging"])
-      // --staging says it deploys no stage and reaches both accounts, before any tool is started.
+      // --staging says it deploys no stage and uses separate accounts, before any tool is started.
       expect(at(w, "say: `--staging`: the repository's stack, which deploys no stage itself")).toBe(0)
-      expect(at(w, "it reaches both Cloudflare accounts")).toBeLessThan(at(w, "ask:"))
+      expect(at(w, "It uses separate Cloudflare credentials")).toBeLessThan(at(w, "ask:"))
       expect(at(w, `say: This run has ${steps.length} steps.`)).toBeGreaterThan(-1)
       // Each step is in the map and in its heading under the same number and title.
       A.forEach(steps, (step, index) => {
@@ -2286,7 +2337,19 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
           O.some(tokenLine),
           "names PREVIEW_CLOUDFLARE_ACCOUNT_ID, and"
         ],
-        ["staging without them", options({ sizes: ["staging"] }), untouched, O.none(), "makes none there"]
+        ["staging without them", options({ sizes: ["staging"] }), untouched, O.none(), "makes none there"],
+        [
+          "staging with only legacy preview credentials",
+          options({ sizes: ["staging"] }),
+          untouched,
+          O.map(own, (text) =>
+            A.join(
+              A.filter(Str.split("\n")(text), (line) => !Str.startsWith("STAGING_")(line)),
+              "\n"
+            )
+          ),
+          "needs separate staging credentials"
+        ]
       ]
       for (const [, given, env, file, words] of cases) {
         const real = O.getOrElse((yield* run(world(), given, { env, mine: file })).stopped, () => "")
@@ -2315,6 +2378,9 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
           committed: untouched,
           token: referenceGiven({ ...given, name: "PREVIEW_CLOUDFLARE_API_TOKEN" }),
           accountId: referenceGiven({ ...given, name: "PREVIEW_CLOUDFLARE_ACCOUNT_ID" }),
+          stagingToken: referenceGiven({ ...given, name: "STAGING_CLOUDFLARE_API_TOKEN" }),
+          stagingAccountId: referenceGiven({ ...given, name: "STAGING_CLOUDFLARE_ACCOUNT_ID" }),
+          stagingPassword: referenceGiven({ ...given, name: "STAGING_TEST_ACCOUNT_PASSWORD" }),
           access: referenceGiven({ ...given, name: "PREVIEW_ACCESS" }),
           signUp: referenceGiven({ ...given, name: "SIGN_UP" }),
           previewByToken: true,

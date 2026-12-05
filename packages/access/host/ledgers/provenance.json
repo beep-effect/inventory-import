@@ -1,7 +1,0 @@
-{
-  "packages/access/host/src/AuthOptions.config.ts": 1,
-  "packages/access/host/src/SessionLookup.adapter.ts": 2,
-  "packages/access/host/src/internal/storage.ts": 1,
-  "packages/access/host/test/SignedIn.test.ts": 1,
-  "packages/access/host/test/StorageRefused.test.ts": 1
-}

@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Lets a person choose which hideable table columns to display.
  *
  * @packageDocumentation
  */
@@ -49,6 +49,11 @@ const english = {
   empty: "No columns found."
 }
 
+/**
+ * Choose which table columns are visible.
+ *
+ * @category constructors
+ */
 export function DataTableViewOptions<TData extends RowData>({
   table,
   disabled,

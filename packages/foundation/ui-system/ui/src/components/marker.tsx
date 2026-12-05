@@ -57,4 +57,29 @@ function MarkerContent({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
-export { Marker, MarkerIcon, MarkerContent, markerVariants }
+export {
+  /**
+   * Identify a point or boundary in a sequence by its icon and text.
+   *
+   * @category constructors
+   */
+  Marker,
+  /**
+   * See the symbol identifying a marker.
+   *
+   * @category constructors
+   */
+  MarkerIcon,
+  /**
+   * Read the label accompanying a marker symbol.
+   *
+   * @category constructors
+   */
+  MarkerContent,
+  /**
+   * Choose CSS classes for a plain, bordered or separator-style marker.
+   *
+   * @category converting
+   */
+  markerVariants
+}

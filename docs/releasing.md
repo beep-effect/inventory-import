@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Releasing and deploying
-description: "How a change reaches people: work lands on main, which deploys staging; a release is a branch cut from main and a tag on its head, pushed together, which deploys production once CI passed on the branch and Benjamin approves; a fix to a released version is cherry-picked from main and tagged with the next patch."
+description: "How passing changes reach staging after cutover, how an approved release branch and tag reach production, and how to publish a patch release."
 tags: [tooling, deploy, release]
 ---
 
@@ -14,7 +14,7 @@ production.
 | What happens | What it deploys |
 | --- | --- |
 | A pull request is opened or pushed to | Its preview, `pr-<number>`, destroyed when it closes |
-| A push to `main` passes CI, and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
+| After [staging cutover](#staging), a push to `main` passes CI and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
 | A push to `release/<major>.<minor>` passes CI, and the branch's head carries its tag `v<major>.<minor>.<patch>` | Production, at that commit, once the `production` environment's reviewer approves |
 
 Agents can deploy staging, previews and the GitHub stack. Use Alchemy or the API first, and record the change in
@@ -186,31 +186,16 @@ and nothing needs undoing.
 What GitHub has shown so far (read with `gh` on 2026-11-22, nothing changed there): after CI passed on the pushes
 of `main` at 3bc2522, 0c4c5e5 and c1322d6, a "Deploy" run started each time with the event `workflow_run`. In each,
 "Preview", "Remove the preview", "Check the release" and "Production" were skipped, and "Staging" ran: its step
-"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword`, as the
-Staging section below expects. So the trigger and staging's condition work as written for `main`. Nothing has run
+"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword` under the old configuration. Those runs verified the trigger and staging's condition for `main`. Nothing has run
 for a release branch: no release has been cut.
 
 ## Staging
 
-`staging` is a rehearsal, like a preview, and is wiped and rebuilt freely: nothing on it is carried across a deploy
-(Benjamin, 2026-11-29). It is on `workers.dev`, has the two test organizations and the test
-accounts, and has no model key. Sign-up is closed unless the `staging` environment's `SIGN_UP` secret names
-emails (decision "staging, invited sign-up"); an email named there may make a real account. The rules answer, since decision I5 gives a key to production
-only. Its test accounts take the one password the previews share. It runs on the previews' Cloudflare account, from
-the `staging` environment, which only `main` may deploy to. Staging needs the repository's stack to create its GitHub environment. Run `bun run beep infra setup --staging`
-from a workstation terminal. Setup uses the PATH `op` shim to find or generate the preview password and stores
-its `op://` reference. It checks the two Cloudflare accounts and shows the stack's plan for confirmation.
-Use `--dry-run` to print the steps. If a shim call fails, run `op-doctor` and address the failing line before
-retrying. Benjamin still approves production releases.
+Staging runs on workers.dev. It has two test organizations and can also hold accounts for people on the staging sign-up list. Its model calls use the rules. Only main can use the staging GitHub environment.
 
-Until then every push to `main` that passes CI is followed by a failed "Deploy" run: the `staging` job stops with
-`MissingPreviewPassword` ("Stage "staging" has no password for its test accounts"), because the environment that
-gives it the password does not exist yet. Seen on GitHub on 2026-11-22, after the first push. Nothing is deployed
-by that run, and it is left failing on purpose: a staging that cannot deploy is a failure whatever the cause, and a
-job that skipped quietly when its secrets are missing would also skip quietly if they were ever removed. The run
-goes green by itself on the first push after the stack is deployed.
+The [staging isolation decision](../explorations/ideal-architecture/decisions/2026-12-04-isolate-staging-from-pull-request-previews.md) requires a separate Cloudflare account, deploy token and test account password for staging. A preview job receives only preview credentials. Existing deployments in the preview account need a cutover. Changing a GitHub variable does not move D1 records, Durable Objects or the site's address. The [security audit plan](../goals/security-audit/PLAN.md) records the migration steps and the evidence still needed.
 
-It deploys each commit of `main` that passes CI, unless a newer commit of `main` has passed CI already (Benjamin,
+After cutover, staging deploys each commit of `main` that passes CI, unless a newer commit of `main` has passed CI already (Benjamin,
 2026-12-03, [decision](../explorations/ideal-architecture/decisions/2026-12-03-staging-deploys-a-passing-commit-unless-a-newer-one-passed.md)).
 The guard, `bun run beep ci staging-turn`, asks GitHub for the head of `main`'s last passing push run and asks git
 which of the two commits is the newer. A CI run that is run again for an older commit, or that finishes after a
@@ -224,17 +209,36 @@ Two things it does not mend. GitHub keeps one waiting run for the `deploy-stagin
 run arrives while a newer one's waits, the newer one's is cancelled and the older one deploys nothing: staging
 then waits for the next commit that passes. And two runs never deploy at once: the group still holds them in turn.
 
-Its token is the previews' token, and stays so (Benjamin's choice of 2026-11-22: keep sharing, and say so). A
-Cloudflare token's Workers and D1 permissions cover a whole account, so every preview job holds a token that can
-change or remove staging, and a pull request's run uses the pull request's own copy of the workflow. The `staging`
-environment's "only main" rule therefore says which run may use that environment, not who can reach staging: anyone
-who can push a branch to this repository can. Staging holds test accounts only and no model key.
+Keep `STAGING_DEPLOY_ENABLED` unset at the environment, repository and organization scopes during migration.
+GitHub's `vars` context can use a broader setting when the environment has none. After cutover is authorized,
+verify the account binding, token scope and restored records. Verify that Alchemy manages the restored database
+and model Worker under `Database` and `ModelWorker`. Then set the flag to `true` only in the protected `staging`
+environment, with no broader definition. Keep the legacy resources until migration and access verification are recorded.
 
-That token is Benjamin's own (his choice of 2026-11-22: "Use my own token"). The repository's stack does not make
-it: production's login does not reach the previews' account, so he made an account-owned token there, and the stack
-asks 1Password for it and writes it to the `preview` and `staging` environments. Said plainly: it is broader than a
-token made for the purpose, since it allows whatever he gave it in the dashboard and not only the five permissions a
-deploy needs. Every preview and staging job holds it. To rotate it, mint the replacement in the previews' account
-and send its value directly to the existing 1Password item through the PATH `op` shim on stdin. Run
-`bun run beep infra setup --staging` and verify that the plan changes the two token secrets. Revoke the old token
-after the update. If the vault write fails, run `op-doctor` and address the failing line before retrying. Production's token is still made by the stack, narrow, in production's account.
+Use the same retention flags as the workflow for an authorized staging deployment from a workstation, with the
+[staging settings loaded](operations.md#which-account-a-command-reaches). Leave out `--yes` to review and approve the plan interactively.
+
+```bash
+bunx alchemy deploy --stage staging \
+  --retain-protected-resource Database=Cloudflare.D1Database \
+  --retain-protected-resource ModelWorker=Cloudflare.Worker
+```
+
+The flags make Alchemy check the plan it will apply under the stage's lease. They require both names to retain
+their existing protected resources. The providers compare the saved D1 UUID, Worker identity and Durable Object namespace IDs with Cloudflare.
+Keep dashboard, Wrangler and other direct provider writes to these resources paused throughout cutover and deployment.
+Cloudflare's Worker upload can recreate a script if another writer removes it between the identity check and upload.
+See the [provider retention checks](patches.md). For staging drift, inspect and choose **Cancel** at the repair prompt.
+Omit `--repair`, `--yes` and deploy's `--detect-drift`. If protected storage differs, stop deployment and use the
+[staging restore and state reconciliation procedure](../goals/security-audit/PLAN.md#staging-cutover). The
+workflow also shows a dry-run plan earlier in the job. An intentional migration and adoption before activation
+uses the separate cutover procedure.
+
+
+To configure the three GitHub environments, place separate `op://` references for `STAGING_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_API_TOKEN` and `STAGING_TEST_ACCOUNT_PASSWORD` in the ignored `packages/infra/env/op.env.local`. Use `bun run beep infra setup --staging --dry-run` to preview the setup steps. Review the actual Alchemy plan at the confirmation prompt when running authorized interactive setup. Setup leaves activation to the migration operator. Confirm the protected staging environment contains the new settings and has removed the previous generic deploy credentials before permitting deployment.
+
+When rotating or replacing a preview or staging credential, inspect its token policies with the account administrator
+before applying the new secret to GitHub. Verify that every allow policy restricts its resources to the intended account.
+Reject wildcard account grants and any grant that includes another environment. Confirm that the token has the required
+deploy permissions and that the preview, staging and production IDs remain distinct. Setup checks token activity and
+reads the preview permission-group names when available. The administrator's resource-scope check is a separate step.

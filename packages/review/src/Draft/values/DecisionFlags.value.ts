@@ -27,50 +27,46 @@ const hasColumns = A.isReadonlyArrayNonEmpty
 
 const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmptyRecord(edits)
 
+const storedFlag = (description: string) =>
+  S.Boolean.pipe(
+    S.annotateKey({ description }),
+    S.optionalKey,
+    S.decodeTo(S.Boolean, {
+      decode: SchemaGetter.withDefault(Effect.succeed(false)),
+      encode: SchemaGetter.transformOptional(O.filter(isSet))
+    }),
+    S.withConstructorDefault(Effect.succeed(false))
+  )
+
+const storedColumns = (description: string) =>
+  S.Array(ColumnKey).pipe(
+    S.annotateKey({ description }),
+    S.optionalKey,
+    S.decodeTo(S.Array(ColumnKey), {
+      decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
+      encode: SchemaGetter.transformOptional(O.filter(hasColumns))
+    }),
+    S.withConstructorDefault(Effect.succeed([]))
+  )
+
 /**
+ * A decision as drafts store it
+ *
+ * **Details**
+ *
  * A decision as drafts have always stored it: flags and lists whose keys are left out when they say nothing.
  * `{ out: true, kept: true }` is a kept row the person then left out.
  *
- * @category schemas
+ * The stored form of a decision: each part that says nothing is left out.
+ *
+ * @category models
  */
 export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: unique symbol }>()(
   S.Struct({
-    out: S.Boolean.pipe(
-      S.annotateKey({ description: "True: left out" }),
-      S.optionalKey,
-      S.decodeTo(S.Boolean, {
-        decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter(isSet))
-      }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
-    kept: S.Boolean.pipe(
-      S.annotateKey({ description: "True: kept over its rivals (or before being left out)" }),
-      S.optionalKey,
-      S.decodeTo(S.Boolean, {
-        decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter(isSet))
-      }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
-    accepted: S.Array(ColumnKey).pipe(
-      S.annotateKey({ description: "Columns whose fix was accepted" }),
-      S.optionalKey,
-      S.decodeTo(S.Array(ColumnKey), {
-        decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
-      }),
-      S.withConstructorDefault(Effect.succeed([]))
-    ),
-    reverted: S.Array(ColumnKey).pipe(
-      S.annotateKey({ description: "Columns whose fix was undone" }),
-      S.optionalKey,
-      S.decodeTo(S.Array(ColumnKey), {
-        decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
-      }),
-      S.withConstructorDefault(Effect.succeed([]))
-    ),
+    out: storedFlag("True: left out"),
+    kept: storedFlag("True: kept over its rivals (or before being left out)"),
+    accepted: storedColumns("Columns whose fix was accepted"),
+    reverted: storedColumns("Columns whose fix was undone"),
     edits: S.Record(ColumnKey, CellText).pipe(
       S.annotateKey({ description: "Values typed, by column" }),
       S.optionalKey,
@@ -92,12 +88,12 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
   })
 }
 
-/**
- * The stored form of a decision: each part that says nothing is left out.
- *
- * @category models
- */
 export declare namespace DecisionFlags {
+  /**
+   * The encoded form accepted by the `DecisionFlags` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly out?: boolean
     readonly kept?: boolean
@@ -110,7 +106,11 @@ export declare namespace DecisionFlags {
 const placeFromFlags = (flags: Pick<DecisionFlags, "out" | "kept">): RowPlace =>
   flags.out === true ? leftOut(flags.kept === true) : flags.kept === true ? kept : open
 
-/** The flags of a decision, every part of it, before the empty ones are left out. */
+/**
+ * The flags of a decision, every part of it, before the empty ones are left out.
+ *
+ * @category converting
+ */
 export const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDecision.Encoded): FlagsParts => ({
   out: RowPlace.guards.LeftOut(place),
   // Kept now, or left out after a keep: putting it back keeps it.
@@ -120,7 +120,11 @@ export const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDe
   edits
 })
 
-/** The decision stored flags say, as it is encoded. */
+/**
+ * The decision stored flags say, as it is encoded.
+ *
+ * @category converting
+ */
 export const decisionFromFlags = ({ out, kept, accepted, reverted, edits }: DecisionFlags): ReviewDecision.Encoded => ({
   place: placeFromFlags({ out, kept }),
   accepted,
@@ -128,9 +132,17 @@ export const decisionFromFlags = ({ out, kept, accepted, reverted, edits }: Deci
   edits
 })
 
-/** The flags of a decision: the stored form, every empty part left out. */
+/**
+ * The flags of a decision: the stored form, every empty part left out.
+ *
+ * @category converting
+ */
 export const toFlags = (decision: ReviewDecision.Encoded): DecisionFlags.Encoded =>
   DecisionFlags.omitEmpty(flagsFromDecision(decision))
 
-/** The decision stored flags say. */
+/**
+ * The decision stored flags say.
+ *
+ * @category converting
+ */
 export const fromFlags = (flags: DecisionFlags): ReviewDecision => ReviewDecision.make(decisionFromFlags(flags))

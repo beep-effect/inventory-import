@@ -21,6 +21,8 @@
  *
  * throws(readStorage, (error) => error === refused)
  * ```
+ *
+ * @category programs
  */
 export const throwInTest = (error: Error): never => {
   throw error

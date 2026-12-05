@@ -8,6 +8,8 @@
  * `packages/foundation/ui-system/ui`, `packages/review`, `packages/access/web`, `packages/catalog/web`; not
  * `packages/foundation/ui-system/form`), each under `src/` (`screenFolders` in `internal/uiPackages.ts`).
  *
+ * **Details**
+ *
  * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and
  * `packages/foundation/ui-system/ui/src/hooks/`, whose exports their registry sets (a component beside its `cva`
  * variants, a hook beside its provider), which a later `shadcn add` would put back. They are skipped for this rule
@@ -38,10 +40,18 @@ import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingW
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
 
-/** The profile, from the root. */
+/**
+ * The profile, from the root.
+ *
+ * @category constants
+ */
 export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
 
 const isCode = S.is(CodeFile)
@@ -74,9 +84,13 @@ const silences = (rules: ReadonlyArray<string>) =>
   A.isReadonlyArrayEmpty(rules) || A.some(rules, Str.endsWith("only-export-components"))
 
 /**
+ * Every file of screens exports components only, or a refusal and each place one does not
+ *
+ * **Details**
+ *
  * What `laws fast-refresh` finds.
  *
- * @category schemas
+ * @category models
  */
 export const FastRefreshFinding = S.TaggedUnion({
   Clean: {},
@@ -113,44 +127,113 @@ export const FastRefreshFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `FastRefreshFinding`.
- *
- * @category models
- */
 export type FastRefreshFinding = typeof FastRefreshFinding.Type
 
-/** The encoded value of `FastRefreshFinding`, written out, and each of its cases. */
 export declare namespace FastRefreshFinding {
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<FastRefreshFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `FastRefreshFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `broken`.
+   *
+   * @category models
+   */
   export type Refused = Extract<FastRefreshFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `FastRefreshFinding` in its serialized form, with `broken`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly broken: boolean
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<FastRefreshFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `FastRefreshFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<FastRefreshFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `FastRefreshFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<FastRefreshFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `FastRefreshFinding` in its serialized form, with `file`, `grew`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -158,21 +241,56 @@ export declare namespace FastRefreshFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<FastRefreshFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `FastRefreshFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<FastRefreshFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `FastRefreshFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * The encoded form accepted by the `FastRefreshFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -188,7 +306,7 @@ const read = `${A.join(screenFolders, ", ")} are read but ${A.join(fastRefreshLe
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const fastRefreshSentence: (finding: FastRefreshFinding) => Line = FastRefreshFinding.match({
   Clean: () => out(`fast-refresh:check OK  every file of screens exports components only (${read})`),
@@ -249,7 +367,7 @@ const placesIn = Effect.fn("FastRefresh.placesIn")(function* (
 /**
  * Runs the rule over the screen folders, from the repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Effect.fn.Return<
   ReadonlyArray<FastRefreshFinding>,

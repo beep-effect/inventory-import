@@ -3,6 +3,8 @@ type: Decision
 title: "what a malformed email says in Add person"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/access/web/src/SignIn/SignIn.form.ts#emailRefused
 ---
 
 A product decision of `goals/forms`, step 3 (Add person). Asked by dialog, the recommended option first.

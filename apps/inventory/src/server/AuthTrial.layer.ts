@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as HttpClient from "effect/http/HttpClient"
 
@@ -18,6 +19,7 @@ import type { AccessLive } from "@inventory/access-host/Host"
 import { AccessAdaptersD1, accessServices } from "@inventory/access-host/Host"
 import { trialConnection } from "@inventory/access-host/TrialPostgres"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
+import { trialTurnstile } from "@inventory/access-host/TrialTurnstile"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { trialMail } from "./SignInCodeDelivery.layer.ts"
@@ -38,6 +40,9 @@ export const trialSite = ({
   readonly bindings: Pick<
     Env,
     | "DB"
+    | "BETTER_AUTH_URL"
+    | "AUTH_TURNSTILE_SITE_KEY"
+    | "AUTH_TURNSTILE_SECRET"
     | "AUTH_EMAIL"
     | "AUTH_EMAIL_FROM"
     | "AUTH_RESEND_KEY"
@@ -57,13 +62,19 @@ export const trialSite = ({
     recipient: bindings.AUTH_RESEND_TO,
     http
   })
+  const widget = trialTurnstile({
+    baseURL: bindings.BETTER_AUTH_URL,
+    sitekey: bindings.AUTH_TURNSTILE_SITE_KEY,
+    secret: O.map(O.fromUndefinedOr(bindings.AUTH_TURNSTILE_SECRET), Redacted.make)
+  })
   const auth =
-    ready && hasText(bindings.AUTH_SCIM_TOKEN)
+    ready && Result.isSuccess(widget) && hasText(bindings.AUTH_SCIM_TOKEN)
       ? trialSignIn({
           connection,
           d1: bindings.DB,
           production: import.meta.env.PROD,
           credential: Redacted.make(bindings.AUTH_SCIM_TOKEN),
+          challenge: widget.success,
           delivery
         })
       : Layer.effect(
@@ -71,8 +82,10 @@ export const trialSite = ({
           Effect.die(Invariant.make({ message: "The authentication trial is missing a required binding." }))
         )
   const access: typeof AccessLive = (build) =>
-    accessServices({ ...build, emailCode: O.isSome(delivery) }).pipe(
-      Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection)))
-    )
+    accessServices({
+      ...build,
+      emailCode: O.isSome(delivery),
+      widgetSiteKey: bindings.AUTH_TURNSTILE_SITE_KEY
+    }).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection))))
   return { auth, access }
 }
