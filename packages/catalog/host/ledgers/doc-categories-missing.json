@@ -22,7 +22,6 @@
   "packages/catalog/host/src/internal/importTakeBack.ts": 1,
   "packages/catalog/host/src/internal/importUploads.ts": 1,
   "packages/catalog/host/src/internal/ownValue.ts": 1,
-  "packages/catalog/host/src/internal/pieces.ts": 6,
   "packages/catalog/host/src/internal/stockingColumns.ts": 2,
   "packages/catalog/host/src/internal/storage.ts": 2,
   "packages/catalog/host/src/internal/storedFormat.ts": 1,

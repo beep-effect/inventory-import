@@ -67,7 +67,19 @@ const unreachable = ({
  * "write" for one that writes (one D1 batch, so nothing of it was saved); a Schema refusing our own request or rows, a
  * statement D1 could not encode or rows it could not decode, and a count with no row die, naming the method.
  *
- * @example }, storageRefused({ step: "Imports.listOpen", during: "read" }))
+ * **Example** (Preserving an inner read refusal during a write)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { StorageUnavailable } from "@inventory/kernel/Storage"
+ * import { storageRefused } from "./storage.ts"
+ *
+ * const read = Effect.fail(StorageUnavailable.make({ during: "Read" }))
+ * const write = read.pipe(storageRefused({ step: "Imports.save", during: "Write" }))
+ * const refusal = await Effect.runPromise(Effect.flip(write))
+ * refusal.during
+ * // => "Read"
+ * ```
  */
 export const storageRefused =
   ({ step, during }: { readonly step: string; readonly during: StorageStep }) =>

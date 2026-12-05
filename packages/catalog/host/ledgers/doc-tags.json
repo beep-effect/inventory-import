@@ -1,7 +1,1 @@
-{
-  "packages/catalog/host/src/ImportStore.adapter.ts#@beep": 1,
-  "packages/catalog/host/src/internal/importRows.ts#@example": 2,
-  "packages/catalog/host/src/internal/ownValue.ts#@example": 1,
-  "packages/catalog/host/src/internal/pieces.ts#@example": 3,
-  "packages/catalog/host/src/internal/storage.ts#@example": 1
-}
+{}

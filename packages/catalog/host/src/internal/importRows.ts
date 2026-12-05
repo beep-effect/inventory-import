@@ -412,8 +412,15 @@ const eachLabelOnce = (parts: ReadonlyArray<string>): boolean => {
  * with nothing else, reads the same either way, and is read as two. A long cell named without quotes (a vendor, a
  * SKU) is never shortened.
  *
- * @example pastReasonShortened(`Category "${"x".repeat(4000)}" is not one of the 5 categories.`)
- * // `Category "${"x".repeat(80)}…" (4,000 characters) is not one of the 5 categories.`
+ * **Example** (Keeping the quoted prefix and original category length)
+ *
+ * ```ts
+ * import { pastReasonShortened } from "./importRows.ts"
+ *
+ * const text = pastReasonShortened(`Category "${"x".repeat(4000)}" is not one of the 5 categories.`)
+ * text === `Category "${"x".repeat(80)}…" (4,000 characters) is not one of the 5 categories.`
+ * // => true
+ * ```
  */
 export const pastReasonShortened = (reason: string): string => {
   const paired = readWith(reason, quotedValue)
@@ -627,7 +634,19 @@ export declare namespace OutcomeInsert {
 /**
  * What the outcome rows store for a planned row: the reason of a row that is not written, and who left it out.
  *
- * @example outcomeInsertOf(plannedAlready) // { status: "Already", reason: "SKU RJS-3545 is already there.", ... }
+ * **Example** (Keeping the reason an existing SKU was skipped)
+ *
+ * ```ts
+ * import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+ * import { outcomeInsertOf } from "./importRows.ts"
+ *
+ * const row = PlannedRow.cases.Already.make({
+ *   rowNumber: 2, part: 0, sku: "RJS-3545", name: "Bracket", reason: "SKU RJS-3545 is already there."
+ * })
+ * const stored = outcomeInsertOf(row)
+ * stored.status === "Already" && stored.reason
+ * // => "SKU RJS-3545 is already there."
+ * ```
  */
 export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
   const at = { rowNumber: row.rowNumber, part: row.part, sku: row.sku, name: row.name }
