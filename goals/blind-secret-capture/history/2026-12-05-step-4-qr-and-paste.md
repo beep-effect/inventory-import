@@ -38,6 +38,41 @@ current selection both survived. A run without a source URL refused before invok
 
 This proves prevention of new retention for copies made inside the disposable display. It leaves previously
 recorded Klipper entries alone. Klipper's public D-Bus interface has no per-entry removal method. Reuse of
-the persistent signed-in agent browser and targeted removal of an already recorded entry remain unverified,
-so step 4 stays in progress.
+the persistent signed-in agent browser and removal of an already recorded entry were outside those runs.
 [Klipper D-Bus interface](https://github.com/KDE/plasma-workspace/blob/master/klipper/klipper.h)
+
+## Dedicated profile reuse
+
+`beep secrets paste --reuse-agent-profile` takes the same exclusive lease as the agent Chrome service and
+opens an idle profile on a fresh authenticated Xvfb display. Chrome closes normally over an inherited pipe
+so it can flush the profile. The command checks that the browser relinquished its profile lock and that the
+private display closed before writing to 1Password.
+
+A localhost fixture exercised the real CLI, Chrome and masked KDE dialog with a persistent throwaway
+profile and a fake `op`. A sign-in button established the browser session on the first run. The next Chrome
+process reached the signed-in page directly. Both runs copied through the page, pasted once into the masked
+dialog, and produced the exact expected four-field receipt. Fake `op` checked the stdin value against its
+expected hash, verified the field reference and checked that the display authority had already disappeared.
+The planted value was absent from stdout and stderr. An independent Xvfb window and its clipboard and
+primary selections survived. The default route reached the sign-in page with a disposable profile.
+
+A concurrent capture attempt failed before opening a display. An older service declaration and one with
+automatic password-store selection also failed before opening a display. Cancellation and a simulated
+vault failure left the display and authority gone. The fixture supplied the service metadata through a
+stand-in for `systemctl`. The actual unit passed systemd syntax verification.
+
+The reuse option requires the loaded service to declare the basic password store for a profile already
+provisioned with that store. The shipped service selects its store automatically. Existing native keyring
+compatibility has no witness. The live service, its profile and the workstation clipboard stayed untouched.
+
+## Targeted history removal fixture
+
+The coordinating agent independently exercised the native Klipper widget in two throwaway processes on
+private Xvfb, D-Bus and AT-SPI sessions. A unique public fixture marker resolved to one row in the active
+popup. Activating that row's own **Remove from history** button removed the synthetic middle entry.
+Missing and ambiguous markers caused no action. The older and newer entries and the current X clipboard
+survived saving and restarting Klipper. A separate negative control showed that a blind search followed
+by Down and Delete can remove an unrelated row when its target is absent.
+
+That fixture proves per-row removal for an identifiable synthetic entry. Identifying that entry safely
+on the workstation and integrating the operation into capture still need proof. Step 4 remains doing.

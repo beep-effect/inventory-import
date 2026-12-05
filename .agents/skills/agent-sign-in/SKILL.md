@@ -55,6 +55,16 @@ The packaged Chrome wrapper also reads this profile's `chrome-flags.conf`. It ke
 headless in older checkouts. The service uses the vendor executable on its own X server so a page can use that
 display's clipboard.
 
+### Reuse the profile for one masked capture
+
+Use `bun run beep secrets paste --reuse-agent-profile --source https://example.com/ --vault Agent --title "Service token"`
+when the dedicated profile is idle and was already provisioned with Chrome's basic password store. The loaded
+Chrome service must use the shared lease above and explicitly declare `--password-store=basic` in its Chrome
+arguments. The shipped sign-in service uses Chrome's automatic storage backend. Use the disposable capture
+route for that configuration. Reuse supports a known-compatible profile and makes no change to its password
+store. Use the display and authority printed by the command. It opens its own private display and closes that
+display and browser before writing to the vault. Without the flag, the command opens a disposable profile.
+
 ## Sign in or confirm access
 
 1. Check the page's origin and the account it asks for before you focus a field.
@@ -103,4 +113,5 @@ action, never a script to run.
 Keep the browser hidden while waiting for Benjamin. If he explicitly asks to take over visibly, stop the service
 first. For that handoff only, use the vendor executable `/opt/google/chrome/google-chrome` with the dedicated
 profile and its isolated HOME and XDG directories on his Wayland session. Close it after the handoff and resume
-with the service.
+with the service. Hold the same lease by prefixing the launch with
+`/usr/bin/flock --nonblock --no-fork "$HOME/.local/share/inventory-import-agent-chrome"`.
