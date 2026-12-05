@@ -47,10 +47,10 @@ const json = Effect.fnUntraced(function* (input: {
 
 const post = (input: {
   readonly path: string
-  readonly fields: Record<string, string>
+  readonly fields: Record<string, string | boolean>
   readonly headers?: Readonly<Record<string, string>>
 }) =>
-  S.encodeEffect(S.fromJsonString(S.Record(S.String, S.String)))(input.fields).pipe(
+  S.encodeEffect(S.fromJsonString(S.Record(S.String, S.Union([S.String, S.Boolean]))))(input.fields).pipe(
     Effect.mapError(refused),
     Effect.flatMap((body) =>
       json({
@@ -60,7 +60,7 @@ const post = (input: {
     )
   )
 
-const enrollmentCode = (input: { readonly path: string; readonly fields: Record<string, string> }) =>
+const enrollmentCode = (input: { readonly path: string; readonly fields: Record<string, string | boolean> }) =>
   takeChallenge.pipe(
     Effect.flatMap((token) =>
       post({
@@ -116,12 +116,13 @@ export const enrollmentActions = () => ({
  * @category constructors
  */
 export const secondFactorAction = () =>
-  Atom.fn((input: { readonly recovery: boolean; readonly code: Redacted.Redacted<string> }) =>
-    post({
-      path: input.recovery ? "two-factor/verify-backup-code" : "two-factor/verify-totp",
-      fields: { code: Redacted.value(input.code) }
-    }).pipe(
-      Effect.tap(() => Effect.sync(() => window.location.replace("/"))),
-      Effect.asVoid
-    )
+  Atom.fn(
+    (input: { readonly recovery: boolean; readonly trustBrowser: boolean; readonly code: Redacted.Redacted<string> }) =>
+      post({
+        path: input.recovery ? "two-factor/verify-backup-code" : "two-factor/verify-totp",
+        fields: { code: Redacted.value(input.code), trustDevice: !input.recovery && input.trustBrowser }
+      }).pipe(
+        Effect.tap(() => Effect.sync(() => window.location.replace("/"))),
+        Effect.asVoid
+      )
   )

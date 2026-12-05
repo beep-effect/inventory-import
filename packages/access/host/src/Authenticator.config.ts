@@ -25,6 +25,7 @@ import { hook } from "@beep/better-auth/Hooks"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { forgetAuthenticatorTrust } from "./internal/authenticatorTrust.ts"
 
 const sendCode = "/email-otp/send-verification-otp"
 const signInWithCode = "/sign-in/email-otp"
@@ -173,6 +174,7 @@ export const authenticator: AuthPluginDeclaration = {
       },
       hooks: {
         before: [
+          { matcher: (ctx) => ctx.path === "/sign-out", handler: forgetAuthenticatorTrust },
           {
             matcher: (ctx) => (ctx.path === sendCode || ctx.path === signInWithCode) && enrollmentRequested(ctx),
             handler: requireMember

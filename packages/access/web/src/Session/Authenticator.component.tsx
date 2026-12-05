@@ -179,17 +179,28 @@ export function AuthenticatorDialog(props: Features) {
 export function AuthenticatorSignIn() {
   const [action] = useState(secondFactorAction)
   const [recovery, setRecovery] = useState(false)
+  const [trustBrowser, setTrustBrowser] = useState(false)
   const result = useAtomValue(action)
   const verify = useAtomSet(action)
   return (
     <main className="mx-auto grid w-full max-w-sm gap-4 p-6">
       <h1 className="text-xl font-semibold">Confirm your sign-in</h1>
+      {recovery ? null : (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={trustBrowser}
+            onChange={(event) => setTrustBrowser(event.currentTarget.checked)}
+          />
+          Trust this browser until I sign out
+        </label>
+      )}
       <ConfirmSecret
         label={recovery ? "Recovery code" : "Code from your authenticator"}
         button="Sign in"
         failed={AsyncResult.isFailure(result)}
         waiting={result.waiting}
-        submit={(code) => verify({ recovery, code })}
+        submit={(code) => verify({ recovery, trustBrowser, code })}
       />
       <Button variant="outline" onClick={() => setRecovery(!recovery)}>
         {recovery ? "Use authenticator app" : "Use a recovery code"}

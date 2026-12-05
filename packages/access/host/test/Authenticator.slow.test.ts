@@ -35,7 +35,7 @@ const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   let jar = Cookies.empty
   return Effect.fnUntraced(function* (input: {
     readonly path: string
-    readonly body: Record<string, string>
+    readonly body: Record<string, string | boolean>
     readonly headers?: Readonly<Record<string, string>>
   }): Effect.fn.Return<Response> {
     const request = new Request(origin + "/api/auth" + input.path, {
@@ -101,38 +101,52 @@ const setup = S.decodeUnknownEffect(
   S.fromJsonString(S.Struct({ totpURI: S.String, backupCodes: S.NonEmptyArray(S.String) }))
 )
 
+type TestApp = ReturnType<typeof fixture>
+const enroll = Effect.fnUntraced(function* (app: TestApp): Effect.fn.Return<
+  {
+    readonly code: string
+    readonly backup: string
+  },
+  S.SchemaError
+> {
+  const member = app.browser()
+  const request = { path: send, body: { email, type: "sign-in" } }
+  yield* member(request)
+  const first = yield* member({ path: confirm, body: { email, otp: app.code() } })
+  expect(first.status).toBe(200)
+  const stale = yield* member({ path: enable, body: {} })
+  expect(stale.status).toBe(403)
+  const sent = yield* member({ ...request, headers: enrollment })
+  expect(sent.status).toBe(200)
+  const fresh = yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
+  expect(fresh.status).toBe(200)
+  const started = yield* member({ path: enable, body: {} })
+  expect(started.status).toBe(200)
+  const details = yield* Effect.promise(() => started.text()).pipe(Effect.flatMap(setup))
+  expect(details.backupCodes).toHaveLength(10)
+  expect(app.db["user"]).toEqual([expect.objectContaining({ twoFactorEnabled: false })])
+  const reused = yield* member({ path: enable, body: {} })
+  expect(reused.status).toBe(403)
+  const key = new URL(details.totpURI).searchParams.get("secret")
+  assert.isNotNull(key)
+  const authenticator = createOTP(base32.decode(key))
+  const code = yield* Effect.promise(() => authenticator.totp())
+  const active = yield* member({ path: verify, body: { code } })
+  expect(active.status).toBe(200)
+  expect(app.db["account"]).toEqual([])
+  expect(app.db["user"]).toEqual([expect.objectContaining({ twoFactorEnabled: true })])
+
+  const [backup] = details.backupCodes
+  return { code, backup }
+})
+
+const request = { path: send, body: { email, type: "sign-in" } }
 it.effect(
   "a passwordless member confirms enrollment by fresh email and signs in again with the authenticator or a single-use recovery code",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const app = fixture()
-    const member = app.browser()
+    const { code, backup } = yield* enroll(app)
     const recipient = app.browser()
-    const request = { path: send, body: { email, type: "sign-in" } }
-    yield* member(request)
-    const first = yield* member({ path: confirm, body: { email, otp: app.code() } })
-    expect(first.status).toBe(200)
-    const stale = yield* member({ path: enable, body: {} })
-    expect(stale.status).toBe(403)
-    const sent = yield* member({ ...request, headers: enrollment })
-    expect(sent.status).toBe(200)
-    const fresh = yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
-    expect(fresh.status).toBe(200)
-    const started = yield* member({ path: enable, body: {} })
-    expect(started.status).toBe(200)
-    const details = yield* Effect.promise(() => started.text()).pipe(Effect.flatMap(setup))
-    expect(details.backupCodes).toHaveLength(10)
-    expect(app.db["user"]).toEqual([expect.objectContaining({ twoFactorEnabled: false })])
-    const reused = yield* member({ path: enable, body: {} })
-    expect(reused.status).toBe(403)
-    const key = new URL(details.totpURI).searchParams.get("secret")
-    assert.isNotNull(key)
-    const authenticator = createOTP(base32.decode(key))
-    const code = yield* Effect.promise(() => authenticator.totp())
-    const active = yield* member({ path: verify, body: { code } })
-    expect(active.status).toBe(200)
-    expect(app.db["account"]).toEqual([])
-    expect(app.db["user"]).toEqual([expect.objectContaining({ twoFactorEnabled: true })])
-
     yield* recipient(request)
     const challenge = yield* recipient({ path: confirm, body: { email, otp: app.code() } })
     const offered = yield* Effect.promise(() => challenge.json())
@@ -141,7 +155,6 @@ it.effect(
     expect(replacement.status).toBe(403)
     const removal = yield* recipient({ path: "/two-factor/disable", body: {} })
     expect(removal.status).toBe(404)
-    const [backup] = details.backupCodes
     const recovered = yield* recipient({ path: recovery, body: { code: backup } })
     expect(recovered.status).toBe(200)
     const other = app.browser()
@@ -199,5 +212,38 @@ it.effect(
     const expired = yield* member({ path: enable, body: {} })
     expect(expired.status).toBe(403)
     expect(app.db["twoFactor"]).toEqual([])
+  })
+)
+
+it.effect(
+  "sign-out withdraws the current browser's trust and leaves another browser trusted for the same account",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const app = fixture()
+    const { code } = yield* enroll(app)
+    const shared = app.browser()
+    const personal = app.browser()
+    for (const open of [shared, personal]) {
+      yield* open(request)
+      yield* open({ path: confirm, body: { email, otp: app.code() } })
+      const granted = yield* open({ path: verify, body: { code, trustDevice: true } })
+      expect(granted.status).toBe(200)
+    }
+
+    const trusted = () =>
+      app.db["verification"]?.filter(
+        (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("trust-device-")
+      )
+    expect(trusted()).toHaveLength(2)
+    const out = yield* shared({ path: "/sign-out", body: {} })
+    expect(out.status).toBe(200)
+    expect(trusted()).toHaveLength(1)
+    yield* shared(request)
+    const challenge = yield* shared({ path: confirm, body: { email, otp: app.code() } })
+    const offered = yield* Effect.promise(() => challenge.json())
+    expect(offered).toMatchObject({ twoFactorRedirect: true })
+    yield* personal(request)
+    const session = yield* personal({ path: confirm, body: { email, otp: app.code() } })
+    const admitted = yield* Effect.promise(() => session.json())
+    expect(admitted).toMatchObject({ user: { id: "user_ana" } })
   })
 )
