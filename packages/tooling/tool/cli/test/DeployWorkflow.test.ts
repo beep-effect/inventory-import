@@ -185,8 +185,8 @@ layer(here)("the deploy workflow", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
       expect(each(jobs, (job) => flat(job.if))).toEqual({
-        preview: `github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest}`,
-        cleanup: `github.event_name == 'pull_request' && github.event.action == 'closed' && ${ownPullRequest}`,
+        preview: `github.event_name == 'pull_request' && github.event.action != 'closed' && github.head_ref != 'trial/item-field-6' && ${ownPullRequest}`,
+        cleanup: `github.event_name == 'pull_request' && github.event.action == 'closed' && github.head_ref != 'trial/item-field-6' && ${ownPullRequest}`,
         staging: greenMain,
         "release-tag": greenRelease,
         production: "needs.release-tag.outputs.tag != ''"

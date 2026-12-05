@@ -501,6 +501,7 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
             ...stored,
             name: change.name,
             description: change.description,
+            aisleLabel: change.aisleLabel,
             category: change.category,
             uom: change.uom,
             unitCost: change.unitCost,

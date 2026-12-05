@@ -226,12 +226,28 @@ const items: ReadonlyArray<StoredItem> = A.flatMap(storedCosts, (unitCost) =>
 
 describe("a stored item's boxes against formOf", () => {
   it.effect(
+    "opens a stored aisle label and encodes it again, or leaves it out when cleared",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems> {
+      const item = StoredItem.make({ ...stored, aisleLabel: O.some("North A-12") })
+      const boxes = yield* boxesOf(item)
+      expect(boxes.aisleLabel).toBe("North A-12")
+      const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
+      const cleared = yield* Effect.fromResult(itemEditForm.read({ ...boxes, aisleLabel: "" }))
+      const saved = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
+      const blank = yield* onTheWire(ItemEdit.make({ ...cleared, revision }))
+      expect(saved.aisleLabel).toBe("North A-12")
+      expect(blank).not.toHaveProperty("aisleLabel")
+    })
+  )
+
+  it.effect(
     `opens on the boxes formOf gave, and reads back into the item's own values (${items.length} items)`,
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Problems | DigestFailed> {
       const verdicts = yield* Effect.forEach(
         items,
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
-          const boxes = yield* boxesOf(item)
+          const { aisleLabel, ...boxes } = yield* boxesOf(item)
+          expect(aisleLabel).toBe("")
           return A.sort(R.toEntries(boxes), byField)
         }),
         { concurrency: 1 }

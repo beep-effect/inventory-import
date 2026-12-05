@@ -148,7 +148,7 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
   show: O.match({ onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 })
 
-/** The item editor's eleven boxes, each read on its own. */
+/** The item editor's boxes, each read on its own. */
 export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symbol }>()(
   S.Struct({
     name: NameField.annotateKey({ description: "The name, as typed" }),
@@ -165,6 +165,10 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
       S.withConstructorDefault(Effect.succeed(false))
     ),
     description: DescriptionField.annotateKey({ description: "The description, blank for none" }),
+    aisleLabel: fieldCodec(S.Option(S.String))({
+      read: (text) => Result.succeed(O.liftPredicate(Str.isNonEmpty)(cellValue(text))),
+      show: shownOrBlank
+    }).annotateKey({ description: "The aisle label, blank for none" }),
     reorderPoint: ReorderPointField.annotateKey({ description: "The reorder point, blank for none" }),
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
     discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" })
@@ -182,6 +186,7 @@ export declare namespace ItemBoxes {
     readonly isActive: boolean
     readonly lotTracked: boolean
     readonly description: string
+    readonly aisleLabel: string
     readonly reorderPoint: string
     readonly firstReceivedOn: string
     readonly discontinuedOn: string
@@ -202,6 +207,7 @@ export declare namespace EditedItem {
   export interface Encoded {
     readonly name: string
     readonly description: string | null
+    readonly aisleLabel?: string
     readonly category: Category.Encoded
     readonly uom: Uom.Encoded
     readonly unitCost: string
@@ -269,6 +275,7 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
     ItemBoxes.make({
       name: item.name,
       description: item.description,
+      aisleLabel: item.aisleLabel,
       category: item.category,
       uom: item.uom,
       unitCost: item.unitCost,
@@ -301,6 +308,7 @@ export const keepChangedBoxes: {
     isActive: keep("isActive"),
     lotTracked: keep("lotTracked"),
     description: keep("description"),
+    aisleLabel: keep("aisleLabel"),
     reorderPoint: keep("reorderPoint"),
     firstReceivedOn: keep("firstReceivedOn"),
     discontinuedOn: keep("discontinuedOn")

@@ -427,7 +427,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
   )
 
   it.effect(
-    "writes one activity for a successful edit, identical retry and conflicting stale edit",
+    "saves and clears an aisle label, with one activity for the edit, retry and conflict sequence",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Forbidden | ItemChanged | ItemNotFound | SqlError.SqlError | StorageUnavailable,
@@ -440,14 +440,15 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       assertTrue(O.isSome(target), "the edit target must exist")
       const original = target.value
       const params = { id: original.id }
-      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked" })
+      expect(original.aisleLabel).toEqual(O.none())
+      const payload = ItemEdit.make({ ...original, aisleLabel: O.some("North A-12") })
       const edited = yield* items.edit({ params, payload })
       const retry = yield* items.edit({ params, payload })
       const stale = yield* items
         .edit({ params, payload: ItemEdit.make({ ...payload, name: "Stale edit" }) })
         .pipe(Effect.result)
       expect(edited.revision).toBe(original.revision + 1)
-      expect(edited.name).toBe(payload.name)
+      expect(edited.aisleLabel).toEqual(payload.aisleLabel)
       expect(retry).toEqual(edited)
       assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
       assertTrue(S.is(ItemChanged)(stale.failure), "the conflicting revision must return ItemChanged")
@@ -458,7 +459,11 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const activity =
         yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
        AND action = 'ItemEdited'`
-      expect(activity).toEqual([{ sku: "ABC-0002", name: "Steel Bracket, checked" }])
+      expect(activity).toEqual([{ sku: "ABC-0002", name: original.name }])
+      const cleared = yield* items.edit({ params, payload: ItemEdit.make({ ...edited, aisleLabel: O.none() }) })
+      const afterClear = yield* items.list()
+      expect(cleared.aisleLabel).toEqual(O.none())
+      expect(A.findFirst(afterClear, (item) => item.id === original.id)).toEqual(O.some(cleared))
     })
   )
   it.effect(

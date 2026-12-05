@@ -50,8 +50,18 @@ export const ItemCellEdit = (props: ItemCellEditProps) => <ItemEditor item={prop
 // A long name ends in an ellipsis, with the whole name on hover, instead of being cut by the next column.
 export type ItemCellNameProps = ItemCellRow
 export const ItemCellName = ({ row }: ItemCellNameProps) => (
-  <span className="block truncate font-semibold" title={row.original.name}>
-    {row.original.name}
+  <span className="block min-w-0">
+    <span className="block truncate font-semibold" title={row.original.name}>
+      {row.original.name}
+    </span>
+    {O.match(row.original.aisleLabel, {
+      onNone: () => null,
+      onSome: (label) => (
+        <span className="block truncate text-xs font-normal text-muted-foreground" title={label}>
+          {label}
+        </span>
+      )
+    })}
   </span>
 )
 export type ItemCellCategoryProps = ItemCellRow

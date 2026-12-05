@@ -18,6 +18,10 @@ import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 
 const fields = {
   ...Struct.omit(StoredItem.fields, ["stocking"]),
+  aisleLabel: S.String.pipe(
+    S.annotateKey({ description: "The stored aisle label, null when unset" }),
+    S.OptionFromNullOr
+  ),
   lotTracked: S.BooleanFromBit,
   // Read through the item's own tags field: tags stored before they were checked read lower case, each once.
   tags: StoredItem.fields.tags.pipe(S.fromJsonString),
@@ -71,8 +75,9 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
 export declare namespace ItemRow {
   export interface Encoded extends Omit<
     StoredItem.Encoded,
-    "stocking" | "lotTracked" | "tags" | "dimensions" | "vendors"
+    "stocking" | "aisleLabel" | "lotTracked" | "tags" | "dimensions" | "vendors"
   > {
+    readonly aisleLabel: string | null
     readonly isActive: 0 | 1
     readonly discontinuedOn: string | null
     readonly lotTracked: 0 | 1

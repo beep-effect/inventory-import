@@ -17,6 +17,7 @@ import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
+import { StoredItem } from "./values/StoredItem.value.ts"
 import { Uom } from "./values/Uom.value.ts"
 
 /** The longest description an item may be given by an edit, in characters. */
@@ -51,6 +52,7 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
         messageMissingKey: "Give a description, or null for none."
       })
     ),
+    aisleLabel: StoredItem.fields.aisleLabel,
     category: Category.annotateKey({ messageMissingKey: "Choose the category." }),
     uom: Uom.annotateKey({ messageMissingKey: "Choose the unit of measure." }),
     unitCost: ItemFields.fields.unitCost.annotateKey({ messageMissingKey: "Give the unit cost." }),
@@ -81,6 +83,7 @@ export declare namespace ItemEdit {
     readonly revision: number
     readonly name: string
     readonly description: string | null
+    readonly aisleLabel?: string
     readonly category: Category.Encoded
     readonly uom: Uom.Encoded
     readonly unitCost: string

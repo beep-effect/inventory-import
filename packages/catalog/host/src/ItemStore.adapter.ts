@@ -63,7 +63,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { item } from "./Item.table.ts"
 import { $I } from "./internal/identity.ts"
-import { StoredItemFromRow } from "./internal/itemRow.ts"
+import { StoredItemFromRow, itemReadFields } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
 import { ownValue } from "./internal/ownValue.ts"
 import { drizzleReads } from "./internal/reads.ts"
@@ -277,6 +277,7 @@ class EditColumns extends S.Opaque<EditColumns, { readonly brand: unique symbol 
     revision: editRevision,
     columns: S.Struct({
       ...editFields,
+      aisleLabel: itemReadFields.aisleLabel,
       ...stockingColumns,
       lotTracked: S.BooleanFromBit
     })
@@ -326,6 +327,7 @@ export declare namespace EditRequest {
       readonly columns: {
         readonly name: ItemEdit.Encoded["name"]
         readonly description: ItemEdit.Encoded["description"]
+        readonly aisleLabel: string | null
         readonly category: ItemEdit.Encoded["category"]
         readonly uom: ItemEdit.Encoded["uom"]
         readonly unitCost: ItemEdit.Encoded["unitCost"]

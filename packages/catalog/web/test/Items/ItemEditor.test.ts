@@ -139,6 +139,7 @@ const typed = itemEditForm.blank({
   isActive: true,
   lotTracked: item.lotTracked,
   description: "",
+  aisleLabel: "",
   reorderPoint: "",
   firstReceivedOn: "",
   discontinuedOn: ""

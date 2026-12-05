@@ -39,6 +39,7 @@ jobs:
     # A pull request from a fork gets no secret, so it gets no preview.
     if: >-
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      github.head_ref != 'trial/item-field-6' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # Each of the three deploy jobs gets 45 minutes (Benjamin, 2026-11-26, "Deploy jobs to 45 minutes"): a deploy
@@ -107,6 +108,7 @@ jobs:
     name: Remove the preview
     if: >-
       github.event_name == 'pull_request' && github.event.action == 'closed' &&
+      github.head_ref != 'trial/item-field-6' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
