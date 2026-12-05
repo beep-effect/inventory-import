@@ -10,6 +10,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Queue from "effect/Queue"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpServer from "effect/http/HttpServer"
@@ -90,8 +91,7 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
         folders: { raw: "unused", lock: "unused", map: "unused" }
       })
       const records = RecordList.make({ target: target.id, entries: [] })
-      const services = yield* Effect.context<never>()
-      const run = Effect.runPromiseWith(services)
+      const routes = yield* Queue.unbounded<Route>()
       let apiReads = 0
       const guardRoute = Effect.fnUntraced(function* (route: Route): Effect.fn.Return<void> {
         const request = route.request()
@@ -109,14 +109,22 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
         if (new URL(req.url).host === target.apiHost) apiReads += 1
         return yield* Effect.promise(() => route.continue())
       })
-      yield* Effect.promise(() => context.route("**/*", (route) => run(guardRoute(route))))
+      yield* Effect.promise(() =>
+        context.route("**/*", (route) => {
+          Queue.offerUnsafe(routes, route)
+        })
+      )
       const page = yield* Effect.promise(() => context.newPage())
       const session = yield* Effect.promise(() => context.newCDPSession(page))
       const received: Array<string> = []
       session.on("Network.eventSourceMessageReceived", (event) => received.push(event.data))
       yield* Effect.promise(() => session.send("Network.enable"))
-      yield* Effect.promise(() => page.goto(origin))
-      yield* Effect.promise(() => page.frameLocator("iframe").getByText("opened ready", { exact: true }).waitFor())
+      const readFrame = Effect.promise(() => page.goto(origin)).pipe(
+        Effect.andThen(() =>
+          Effect.promise(() => page.frameLocator("iframe").getByText("opened ready", { exact: true }).waitFor())
+        )
+      )
+      yield* Effect.raceFirst(readFrame, Queue.take(routes).pipe(Effect.flatMap(guardRoute), Effect.forever))
       expect(received).toEqual(events)
     }, Effect.scoped)
   )
