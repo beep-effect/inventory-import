@@ -5,9 +5,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
@@ -20,14 +22,48 @@ import { answerOf } from "@inventory/client/Api.atoms"
 import { apiRuntime } from "@inventory/client/Api.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 
-import { catalogApi } from "../Catalog.runtime.ts"
+import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { saveCsvAfter } from "../Catalog/Download.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { filterOf, shownRows } from "./ResultStep.rules.ts"
+import { filterOf, shownRows, takeBackAvailability } from "./ResultStep.rules.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
 
 /** The view the person chose on one import's result; none until they choose, and the step opens on its own. */
 export const chosenFilterOf = perKey((_id: ImportId) => Atom.make<O.Option<ResultFilter>>(O.none()))
+
+const importStatus = catalogModel.watched((client, id: ImportId) => client.ImportStatus.watch(id))
+const statusOnFocus = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importStatus(id)))
+
+const takeBackReadOf = perKey((id: ImportId) =>
+  Atom.readable((get): ReturnType<typeof takeBackAvailability> => {
+    const read = get(importViewOf(id))
+    if (!AsyncResult.isSuccess(read) || read.waiting) return "Checking"
+    const view = read.value
+    return takeBackAvailability({ view, status: view.legacyReview ? AsyncResult.initial() : get(statusOnFocus(id)) })
+  })
+)
+
+/**
+ * Follow the model while Take back is offered. If the model and Result read different changes, ask
+ * for the Result again until its press catches up. A refresh in flight cancels the timer.
+ *
+ * @category getters
+ */
+export const takeBackAvailabilityOf = perKey((id: ImportId) => {
+  const read = takeBackReadOf(id)
+  const refresh = apiRuntime.atom((get) =>
+    get(read) === "Refresh"
+      ? Effect.sleep("1 second").pipe(Effect.andThen(Effect.sync(() => get.registry.refresh(importViewOf(id)))))
+      : Effect.void
+  )
+  return Atom.readable((get) => {
+    get.mount(refresh)
+    return get(read)
+  })
+})
+
+/** Refresh the live state after a command refusal, so a retry uses a fresh model snapshot. */
+export const refreshTakeBackStatus = Atom.fnSync((id: ImportId, get) => get.refresh(importStatus(id)))
 
 /** Saves the CSV the server issued and recorded for this result revision. */
 export const saveNotImported = apiRuntime.fn<ImportView>()((view, get) => {

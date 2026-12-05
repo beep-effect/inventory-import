@@ -9,6 +9,7 @@ import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as Atom from "effect/reactivity/Atom"
 
 import { toast } from "sonner"
 
@@ -52,8 +53,15 @@ import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importWords } from "../Import/ImportWords.data.ts"
 import { importRefusalFor, notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { reopenImport, takeBackImport } from "../Import/Imports.atoms.ts"
+import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
-import { chosenFilterOf, saveNotImported, shownRowsOf } from "./ResultStep.atoms.ts"
+import {
+  chosenFilterOf,
+  refreshTakeBackStatus,
+  saveNotImported,
+  shownRowsOf,
+  takeBackAvailabilityOf
+} from "./ResultStep.atoms.ts"
 import { eventLine, filterOf, items } from "./ResultStep.rules.ts"
 import { columns } from "./ResultTable.data.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
@@ -66,6 +74,8 @@ export type ResultStepProps = {
   readonly canImport: boolean
 }
 
+const noTakeBack = Atom.make("Checking" as const)
+
 /**
  * What the import did, row by row: imported, updated, already there, not imported with the reason, or taken back. The rows
  * that were not imported can be downloaded with their reasons. While its items are as it created them, the import
@@ -74,11 +84,19 @@ export type ResultStepProps = {
  */
 export function ResultStep(props: ResultStepProps) {
   const { view, result } = props
+  const { removable, restorable, changed, changedCount, kept, keptCount, confirms } = view.takeBack
+  const takenBack = ImportStatus.is.TakenBack(view.status)
+  // The stored preview still decides whether a take-back would affect any items.
+  const canTakeBack =
+    props.canImport && !takenBack && A.isReadonlyArrayNonEmpty(confirms) && (removable > 0 || restorable > 0)
+  const availability = useAtomValue(canTakeBack ? takeBackAvailabilityOf(view.id) : noTakeBack)
+  const refreshStatus = useAtomSet(refreshTakeBackStatus)
   const [chosen, choose] = useAtom(chosenFilterOf(view.id))
   const filter = filterOf({ view, result, chosen })
   const setFilter = (next: ResultFilter) => choose(O.some(next))
   const registry = useAtomValue(registryOf)
   const reader = useAtomValue(readerWording)
+  const say = reader.say(reviewScreen)
   const refusal = importRefusalFor(reader)
   const now = apiNow(registry)
   const showEvent = eventLine(now)
@@ -96,7 +114,8 @@ export function ResultStep(props: ResultStepProps) {
     })
   const saveNow = useAtomSet(saveNotImported)
   const takingBack = useAtomValue(takeBackImport).waiting
-  const takeBack = () =>
+  const takeBack = () => {
+    if (!canTakeBack || registry.get(takeBackAvailabilityOf(view.id)) !== "Ready") return
     press({
       registry,
       write: takeBackImport,
@@ -106,6 +125,7 @@ export function ResultStep(props: ResultStepProps) {
           onFailure: (cause) => {
             toastCause(cause, { lead: O.none(), reader, refusal })
             invalidate(catalogKeys.import(view.id))
+            if (!view.legacyReview) refreshStatus(view.id)
           },
           onSuccess: (done) => {
             const last = O.filter(A.last(done.history), ImportEvent.guards.TakenBack)
@@ -121,6 +141,7 @@ export function ResultStep(props: ResultStepProps) {
           }
         })
     })
+  }
   const shown = useAtomValue(shownRowsOf(view.id))
   const views: ReadonlyArray<readonly [ResultFilter, string, number]> = [
     ...(result.takenBack > 0 || filter === "TakenBack"
@@ -134,12 +155,7 @@ export function ResultStep(props: ResultStepProps) {
     ["All", importWords.all, result.rows.length]
   ]
 
-  const { removable, restorable, changed, changedCount, kept, keptCount, confirms } = view.takeBack
-  const takenBack = ImportStatus.is.TakenBack(view.status)
   const lastTakeBack = A.findLast(view.history, ImportEvent.guards.TakenBack)
-  // A take-back is possible while a confirm is in force and one of its items is as it created or replaced it.
-  const canTakeBack =
-    props.canImport && !takenBack && A.isReadonlyArrayNonEmpty(confirms) && (removable > 0 || restorable > 0)
   const noLonger =
     !takenBack && A.isReadonlyArrayNonEmpty(confirms) && removable === 0 && restorable === 0 && changedCount > 0
   // What a take-back does now: removes the items the import created and puts back the ones it replaced.
@@ -172,7 +188,7 @@ export function ResultStep(props: ResultStepProps) {
   const takeBackButton = canTakeBack ? (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" disabled={takingBack}>
+        <Button variant="outline" disabled={takingBack || availability !== "Ready"}>
           {takingBack ? "Taking back" : "Take back this import"}
         </Button>
       </AlertDialogTrigger>
@@ -194,7 +210,7 @@ export function ResultStep(props: ResultStepProps) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep the items</AlertDialogCancel>
-          <AlertDialogAction onClick={() => takeBack()}>
+          <AlertDialogAction disabled={takingBack || availability !== "Ready"} onClick={takeBack}>
             {restorable === 0 ? `Take back ${items(removable)}` : "Take back this import"}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -245,6 +261,15 @@ export function ResultStep(props: ResultStepProps) {
           )}
         </PageHeaderActions>
       </PageHeader>
+      {canTakeBack && availability !== "Ready" ? (
+        <p role="status" className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
+          {availability === "Writing"
+            ? say(ReviewScreen.cases.TakeBackWriting.make({}))
+            : availability === "Unavailable"
+              ? say(ReviewScreen.cases.TakeBackUnavailable.make({}))
+              : say(ReviewScreen.cases.TakeBackChecking.make({}))}
+        </p>
+      ) : null}
       {changedCount > 0 && !takenBack ? (
         <div className="px-4 pb-3 sm:px-9">
           <Alert>
