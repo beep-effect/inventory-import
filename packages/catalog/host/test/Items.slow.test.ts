@@ -441,7 +441,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const original = target.value
       const params = { id: original.id }
       expect(original.aisleLabel).toEqual(O.none())
-      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked", aisleLabel: O.some("A-04") })
+      const payload = ItemEdit.make({ ...original, name: "Steel Bracket, checked", aisleLabel: O.some(O.some("A-04")) })
       const edited = yield* items.edit({ params, payload })
       const retry = yield* items.edit({ params, payload })
       const stale = yield* items
@@ -451,6 +451,8 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(edited.name).toBe(payload.name)
       expect(edited.aisleLabel).toEqual(O.some("A-04"))
       expect(retry).toEqual(edited)
+      const omitted = yield* items.edit({ params, payload: ItemEdit.make({ ...payload, aisleLabel: O.none() }) })
+      expect(omitted).toEqual(edited)
       assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
       assertTrue(S.is(ItemChanged)(stale.failure), "the conflicting revision must return ItemChanged")
       expect(stale.failure.item).toEqual(edited)
@@ -493,7 +495,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const listed = yield* items.list()
       const target = A.findFirst(listed, (item) => item.id === id)
       assertTrue(O.isSome(target), "the edit target must exist before take-back")
-      const payload = ItemEdit.make({ ...target.value, name: "Edit from an open tab" })
+      const payload = ItemEdit.make({ ...target.value, aisleLabel: O.none(), name: "Edit from an open tab" })
       const line = yield* audit("Took back an import")
       const taken = yield* imports.takeBack(
         TakeBackWrite.make({

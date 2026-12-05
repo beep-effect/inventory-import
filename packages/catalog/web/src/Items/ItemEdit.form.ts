@@ -165,16 +165,10 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
       S.withConstructorDefault(Effect.succeed(false))
     ),
     description: DescriptionField.annotateKey({ description: "The description, blank for none" }),
-    aisleLabel: S.String.pipe(
-      S.withConstructorDefault(Effect.succeed("")),
-      S.decodeTo(
-        AisleLabel,
-        SchemaTransformation.transform({
-          decode: identity,
-          encode: (value) => (value === null ? "" : value)
-        })
-      )
-    ).annotateKey({ description: "The aisle label, blank for none" }),
+    aisleLabel: fieldCodec(S.toType(AisleLabel))({
+      read: (text) => Result.mapError(S.decodeResult(AisleLabel)(text), () => "Enter an aisle label."),
+      show: shownOrBlank
+    }).annotateKey({ description: "The aisle label, blank for none" }),
     reorderPoint: ReorderPointField.annotateKey({ description: "The reorder point, blank for none" }),
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
     discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" })
@@ -235,12 +229,16 @@ export declare namespace EditedItem {
  * @category models
  */
 const editValues = {
-  decode: ({ isActive, discontinuedOn, ...read }: Pick<ItemBoxes, keyof ItemBoxes.Encoded>) =>
-    EditedItem.makeEffect({ ...read, stocking: stockingOf({ isActive, discontinuedOn }) }),
+  decode: ({ isActive, discontinuedOn, aisleLabel, ...read }: Pick<ItemBoxes, keyof ItemBoxes.Encoded>) =>
+    EditedItem.makeEffect({
+      ...read,
+      aisleLabel: O.some(aisleLabel),
+      stocking: stockingOf({ isActive, discontinuedOn })
+    }),
   encode: ({ stocking, aisleLabel, ...edited }: EditedItem) =>
     ItemBoxes.makeEffect({
       ...edited,
-      aisleLabel: O.getOrElse(O.fromUndefinedOr(aisleLabel), O.none),
+      aisleLabel: O.flatten(aisleLabel),
       isActive: isActive(stocking),
       discontinuedOn: discontinuedOn(stocking)
     })

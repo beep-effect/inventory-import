@@ -65,7 +65,10 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       const insert = yield* Effect.fromOption(A.findFirst(storedBefore, (item) => item.sku === "SHH-9574"))
       // Another tab edits that item on the Items page.
       yield* client.items
-        .edit({ params: { id: insert.id }, payload: ItemEdit.make({ ...insert, name: "Oak Foam Insert, edited" }) })
+        .edit({
+          params: { id: insert.id },
+          payload: ItemEdit.make({ ...insert, aisleLabel: O.none(), name: "Oak Foam Insert, edited" })
+        })
         .pipe(marcus)
       // Confirm, pressed on the preview read before the edit.
       const refused = yield* client.imports

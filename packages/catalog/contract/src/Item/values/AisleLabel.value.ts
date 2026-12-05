@@ -5,13 +5,13 @@
  */
 
 import { identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
-
-import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
+
+const LabelText = S.NonEmptyString.check(S.isPattern(/\S/u))
 
 /**
  * Free text identifying where an item is kept
@@ -22,13 +22,11 @@ import { $I } from "../../internal/identity.ts"
  *
  * @category models
  */
-export const AisleLabel = S.NullOr(S.String).pipe(
+export const AisleLabel = S.OptionFromNullOr(S.String).pipe(
   S.decodeTo(
-    S.NonEmptyString.check(S.isPattern(/\S/)).pipe(
-      nullAsNone({ description: "The item's aisle label; null for none" })
-    ),
+    S.Option(LabelText),
     SchemaTransformation.transform({
-      decode: (value) => (value === null || Str.isEmpty(Str.trim(value)) ? null : value),
+      decode: O.filter(S.is(LabelText)),
       encode: identity
     })
   ),
@@ -36,3 +34,6 @@ export const AisleLabel = S.NullOr(S.String).pipe(
 )
 
 export type AisleLabel = typeof AisleLabel.Type
+export declare namespace AisleLabel {
+  export type Encoded = string | null
+}

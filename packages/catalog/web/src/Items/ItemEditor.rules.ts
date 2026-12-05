@@ -19,8 +19,12 @@ export const withEdit: {
   (edit: ItemEdit): (item: StoredItem) => StoredItem
   (item: StoredItem, edit: ItemEdit): StoredItem
 } = dual(2, (item: StoredItem, edit: ItemEdit): StoredItem => {
-  const { revision: _revision, ...values } = edit
-  return StoredItem.make({ ...item, ...values })
+  const { revision: _revision, aisleLabel, ...values } = edit
+  const pending = { ...item, ...values }
+  return O.match(aisleLabel, {
+    onNone: () => StoredItem.make(pending),
+    onSome: (label) => StoredItem.make({ ...pending, aisleLabel: label })
+  })
 })
 
 /** Every fetched page of items, with `item` in place of the row that has its id. */

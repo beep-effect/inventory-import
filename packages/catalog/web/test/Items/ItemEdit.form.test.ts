@@ -265,7 +265,7 @@ describe("a stored item's boxes against formOf", () => {
           const boxes = yield* boxesOf(item)
           const edited = yield* Effect.fromResult(itemEditForm.read(boxes))
           const back = yield* onTheWire(ItemEdit.make({ ...edited, revision }))
-          const asStored = yield* onTheWire(ItemEdit.make({ ...item, revision }))
+          const asStored = yield* onTheWire(ItemEdit.make({ ...item, aisleLabel: O.some(item.aisleLabel), revision }))
           expect(back).toEqual(asStored)
         }),
         { concurrency: 1, discard: true }

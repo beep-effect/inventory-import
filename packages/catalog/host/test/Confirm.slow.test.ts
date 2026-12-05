@@ -481,7 +481,11 @@ layer(stores)("D1 confirm", (it) => {
         Effect.fnUntraced(function* (id: ItemId): Effect.fn.Return<void, StorageUnavailable> {
           const found = A.findFirst(stored, (row) => row.id === id)
           assertTrue(O.isSome(found), "the edit target must exist")
-          const edited = yield* items.edit(id, editor, ItemEdit.make({ ...found.value, name: "Edited bracket" }))
+          const edited = yield* items.edit(
+            id,
+            editor,
+            ItemEdit.make({ ...found.value, aisleLabel: O.none(), name: "Edited bracket" })
+          )
           expect(EditOutcome.guards.Edited(edited)).toBe(true)
         }),
         { concurrency: 1, discard: true }

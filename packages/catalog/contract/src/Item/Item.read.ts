@@ -8,10 +8,11 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { nullAsNone } from "@beep/schema/Wire"
+import { absentAsNone, nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
 import { Category } from "../values/Category.value.ts"
@@ -52,7 +53,10 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
         messageMissingKey: "Give a description, or null for none."
       })
     ),
-    aisleLabel: S.optionalKey(AisleLabel).annotateKey({ description: "The aisle label; null clears it" }),
+    aisleLabel: AisleLabel.pipe(
+      absentAsNone({ description: "The aisle label; null clears it and an omitted key keeps the saved value" }),
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     category: Category.annotateKey({ messageMissingKey: "Choose the category." }),
     uom: Uom.annotateKey({ messageMissingKey: "Choose the unit of measure." }),
     unitCost: ItemFields.fields.unitCost.annotateKey({ messageMissingKey: "Give the unit cost." }),

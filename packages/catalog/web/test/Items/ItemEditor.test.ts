@@ -142,7 +142,7 @@ const typed = itemEditForm.blank({
   firstReceivedOn: "",
   discontinuedOn: ""
 })
-const edit = ItemEdit.make({ ...item, name: "Hex bolt M6 × 16", revision: 3 })
+const edit = ItemEdit.make({ ...item, aisleLabel: O.some(item.aisleLabel), name: "Hex bolt M6 × 16", revision: 3 })
 const opened = { ...typed, name: item.name, unitCost: "0.19" }
 const save = ItemSave.make({ base: item, edit, opened, typed })
 
@@ -552,7 +552,12 @@ describe("an item edited again after its save has answered, before the table is 
         Closed: () => Effect.die(Invariant.make({ message: "the test opened the editor" })),
         Open: (editor) => Effect.succeed(editor.base)
       })
-      const again = ItemEdit.make({ ...base, name: "Hex bolt M6 × 20", revision: base.revision })
+      const again = ItemEdit.make({
+        ...base,
+        aisleLabel: O.some(base.aisleLabel),
+        name: "Hex bolt M6 × 20",
+        revision: base.revision
+      })
       registry.set(editItemOf(itemId), ItemSave.make({ ...save, base: StoredItem.make(base), edit: again }))
       yield* settle
       yield* TestClock.adjust("1 millis")

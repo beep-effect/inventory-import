@@ -864,7 +864,7 @@ export const ItemStoreD1 = Layer.effect(
               eq(item.id, r.id),
               eq(item.revision, r.edit.revision),
               or(
-                O.getOrUndefined(labelChanged),
+                ...A.getSomes([labelChanged]),
                 ...A.map(R.toEntries(columns), ([column, value]) => sql`${item[column]} IS NOT ${value}`)
               )
             )

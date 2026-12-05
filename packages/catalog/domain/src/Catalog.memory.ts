@@ -503,7 +503,10 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
             ...stored,
             name: change.name,
             description: change.description,
-            aisleLabel: O.getOrElse(O.fromUndefinedOr(change.aisleLabel), () => stored.aisleLabel),
+            ...O.match(change.aisleLabel, {
+              onNone: () => ({ aisleLabel: stored.aisleLabel }),
+              onSome: (aisleLabel) => ({ aisleLabel })
+            }),
             category: change.category,
             uom: change.uom,
             unitCost: change.unitCost,
