@@ -9,6 +9,11 @@ description: A change is proved once, a run starts with one cheap job that plans
 Signed. Benjamin said [it matches](decisions/2026-12-05-the-check-selection-brief-matches.md) on 2026-12-05. It is
 written from the answers he gave by dialog that day, each a file in [decisions](decisions/).
 
+Amended the same day, after signing: [ci-plan](../../goals/ci-plan/SPEC.md) landed on `main` while the questions
+were asked and holds the census, the forced run at the merge group and the plan job. Benjamin chose that
+[this goal builds on ci-plan](decisions/2026-12-05-check-selection-builds-on-ci-plan.md) and keeps only what it
+lacks. The Sketch below is the whole design; the Map says which part is whose.
+
 ## Problem
 
 Benjamin wants a change to run only the checks it can fail, locally and in CI, as beep-effect does or better: faster
@@ -32,7 +37,7 @@ certainty lost.
 
 ## Appetite
 
-One goal of five steps in the decided order, each step its own pull requests and each measured against the week
+One goal of seven steps in the decided order, built on ci-plan's first three, each step its own pull requests and each measured against the week
 before it. Building starts after check-footprint's open pull requests on `ci.yml` have merged
 ([decision](decisions/2026-12-05-graduate-now-and-build-after-check-footprints-pull-requests.md)). The first step
 is workflow changes only; the third holds most of the new code.
@@ -114,13 +119,13 @@ One goal, [check-selection](../../goals/check-selection/SPEC.md)
 
 | Step | What | Built on |
 | --- | --- | --- |
-| 0 | The "before" week: time to both gates by class, billed job-minutes a merged pull request, runs started a merged pull request | report 02's counting commands and check-footprint's recorder (`beep check history`); the weekly report is NET-NEW |
-| 1 | Proof once: merge groups ask the selector against `main`; the push to `main` stops forcing and replays; a nightly forced run; a red night is `main` red | `.github/workflows/ci.yml`, `CheckProfile.schema.ts`, `proofs-nightly.yml`, the merge gate in the CLI's `pr merge`; the nightly full run and its issue are NET-NEW |
-| 2 | The two-stage start: a first job, the plan, planned jobs only, gates that read the plan, the plan as the pull request's marks | `CheckProfile.schema.ts` (`changeProfile`), the `check` and `model` gate jobs of `ci.yml`; the plan's schema and the marks command are NET-NEW (`bun run beep pr marks` is decided in change-taxonomy, not built) |
+| 0 | The "before" week | ci-plan's `bun run beep ci census` (its step 1); time by class and the counts for each merged pull request are NET-NEW in it |
+| 1 | The backstop: a nightly forced run on `main`, a red night as `main` red, a stacked group planned against `main` | `proofs-nightly.yml`, the merge gate in the CLI's `pr merge`, ci-plan's plan (its step 3); the nightly full run and its issue are NET-NEW. The forced run at the merge group and the replaying push are ci-plan's step 2 |
+| 2 | The laws in the plan's stage, gates that read the plan, the plan as the pull request's marks | ci-plan's `CiPlan` and plan job, the `check` and `model` gate jobs of `ci.yml`; the marks command is NET-NEW (`bun run beep pr marks` is decided in change-taxonomy, not built) |
 | 3 | Laws by input and by file | the law tasks of `packages/tooling/tool/cli/turbo.json`, `CheckLaws.command.ts`, the ledgers in `packages/tooling/tool/cli/ledgers/`; per-file runs of a law and the both-ways comparison are NET-NEW |
-| 4 | The run-everything list narrows | the always-run list and documents table in `CheckProfile.schema.ts`, `beep check replay` (`CheckReplay.schema.ts`); reading `bun.lock` per workspace is NET-NEW |
-| 5 | The local commands run the first job | `CheckChanged.command.ts`, the pre-push hook and `ci preflight` in `Ci.command.ts`, `docs/publication.md` |
-| 6 | The "after" week against the targets | step 0's report |
+| 4 | The run-everything list narrows | the always-run list and documents table in `CheckProfile.schema.ts`, ci-plan's partition table, `beep check replay` (`CheckReplay.schema.ts`); reading `bun.lock` per workspace is NET-NEW |
+| 5 | The local commands run the first stage | `CheckChanged.command.ts`, the pre-push hook and `ci preflight` in `Ci.command.ts`, `docs/publication.md` |
+| 6 | The "after" week against the targets | step 0 |
 
 Later, when the targets are met: selection of tasks inside a job by the diff where the cache's replay still costs
 minutes (`rest` replays 89% and takes 3.1), and the change classes as a closed list, in

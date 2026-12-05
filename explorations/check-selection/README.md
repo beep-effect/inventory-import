@@ -4,7 +4,7 @@ title: Check selection
 description: How a change comes to run only the checks it can fail, locally and in CI, so certainty arrives sooner and no runner works on something the change cannot affect.
 status: graduated
 stage: graduated
-next: The goal check-selection starts once check-footprint's open pull requests on ci.yml have merged.
+next: The goal check-selection starts after ci-plan's steps 2 and 3.
 ---
 
 # Check selection
@@ -45,12 +45,15 @@ supersedes it, never assumed.
 
 - [change-taxonomy](../change-taxonomy/README.md) names the kinds of change and leaves "the change classes
   themselves" open, as the seed of a change ontology that picks checks. This packet decides what does the picking.
+- [ci-sharding](../ci-sharding/README.md) graduated to `goals/ci-plan` on the same day and owns CI's layout: the
+  census, the forced run at the merge group and the plan job. This packet's goal
+  [builds on it](decisions/2026-12-05-check-selection-builds-on-ci-plan.md).
 - `goals/check-footprint` is in flight on the cost of each check on the workstation and the runner. This packet
   takes its measurements as given and does not redo its steps.
 
 ## Decisions
 
-Fifteen, all answered by Benjamin by dialog on 2026-12-05, each as recommended; `bun run beep decisions list
+Sixteen, all answered by Benjamin by dialog on 2026-12-05, each as recommended; `bun run beep decisions list
 explorations/check-selection` prints them. The [brief](BRIEF.md) is signed, and the packet graduated to the goal
 [check-selection](../../goals/check-selection/SPEC.md) the same day.
 
@@ -71,3 +74,5 @@ Selection of tasks inside a job by the diff, and the change classes as a closed 
   (report 02).
 - 2026-12-05: fifteen decisions answered in four rounds of dialog, each as recommended. Brief written and signed;
   graduated to the goal `check-selection`, not started.
+- 2026-12-05: `ci-sharding` and its goal `ci-plan` were found on `main` when the branch met it. A sixteenth
+  decision: this goal builds on ci-plan and keeps only what ci-plan lacks; SPEC, PLAN and the brief's map rewritten.
