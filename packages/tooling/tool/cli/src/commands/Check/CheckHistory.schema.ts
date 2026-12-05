@@ -273,7 +273,9 @@ const sourceText = (width: NoteWidth): string =>
           ? "host"
           : width.source === "Shared"
             ? sharedText(width)
-            : width.source
+            : width.source === "Memory"
+              ? "memory above the floor"
+              : width.source
   )
 
 /** A shared width's source: the runs it was shared by, alone when it was one, and the turbo runs its part was split by. */
@@ -290,7 +292,8 @@ const sharedText = (width: NoteWidth): string => {
 
 /**
  * One turbo run's widths: "turbo 4 (--concurrency), vitest 4 (VITEST_MAX_WORKERS)". A ceiling is said as a maximum,
- * "at most 10 (BEEP_TURBO_CEILING)": a push's step keeps its ceilings, which its runner may have gone below.
+ * "at most 10 (BEEP_TURBO_CEILING)": a push's step keeps its ceilings, which its runner may have gone below. A run that
+ * waited for memory says so after them: "after 2m 10s waiting for memory (floor 24 GiB)".
  */
 const noteWidths = (note: TurboNote): string => {
   const one = (input: { readonly tool: string; readonly width: O.Option<NoteWidth> }) =>
@@ -301,7 +304,15 @@ const noteWidths = (note: TurboNote): string => {
           ? `${input.tool} at most ${width.text} (${sourceText(width)})`
           : `${input.tool} ${width.text} (${sourceText(width)})`
     })
-  return `${one({ tool: "turbo", width: note.turbo })}, ${one({ tool: "vitest", width: note.vitest })}`
+  const waited = O.match(
+    O.filter(note.waited, (time) => !Duration.isZero(time)),
+    {
+      onNone: () => "",
+      onSome: (time) =>
+        `, after ${Duration.format(time)} waiting for memory${O.match(note.floorGib, { onNone: () => "", onSome: (gib) => ` (floor ${gib} GiB)` })}`
+    }
+  )
+  return `${one({ tool: "turbo", width: note.turbo })}, ${one({ tool: "vitest", width: note.vitest })}${waited}`
 }
 
 /** A run's widths: its one turbo run's, or how many turbo runs it made when they differ. */
