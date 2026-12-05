@@ -20,7 +20,6 @@ import { parseSync } from "oxc-parser"
 
 import type { Chain, Context, Slot, Step } from "./identityChains.ts"
 import {
-  blockMakers,
   chainOf,
   checkMaker,
   checkRecordIndex,
@@ -30,6 +29,7 @@ import {
   describedIn,
   domainModules,
   folderOf,
+  isBlockCall as isBlockCallOf,
   isComposer,
   isIdentityFileImport,
   isIdentityModule,
@@ -972,27 +972,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
 
   /** A block of @alchemy.run/domain: its maker, under a namespace, a picked name or its own module. */
   const isBlockCall = (call: Node): boolean =>
-    // `RequestContext<X>()` is the first call of a service key, read with the class (classSeen).
-    !A.isReadonlyArrayEmpty(argumentsOf(call)) &&
-    O.exists(bareAt(call, "callee"), (callee) => {
-      const picked = O.flatMap(identifierOf(callee), (name) => HashMap.get(imports, name))
-      if (
-        O.exists(
-          picked,
-          (imported) =>
-            A.contains(domainModules, imported.module) && O.exists(imported.imported, (n) => A.contains(blockMakers, n))
-        )
-      )
-        return true
-      return O.exists(
-        memberNames(callee),
-        ({ object, property }) =>
-          (isModule(object, domainModules, context) && A.contains(blockMakers, property)) ||
-          (property === "make" &&
-            O.exists(moduleOf(object, context), (module) =>
-              A.some(blockMakers, (maker) => module === `@alchemy.run/domain/${maker}`)
-            ))
-      )
+    isBlockCallOf({
+      call,
+      imports,
+      isDomain: (name) => isModule(name, domainModules, context),
+      moduleOf: (name) => moduleOf(name, context)
     })
 
   const blockSeen = (at: { readonly call: Node; readonly scope: Scope }): ReadonlyArray<Seen> => {

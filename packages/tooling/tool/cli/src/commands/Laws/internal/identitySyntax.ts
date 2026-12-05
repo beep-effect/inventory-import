@@ -13,6 +13,7 @@ import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
@@ -125,6 +126,21 @@ export const bareAt: {
  * @category getters
  */
 export const argumentsOf = (call: Node): ReadonlyArray<Node> => A.map(list(call, "arguments"), bare)
+
+/**
+ * A call read through its wrappers: the call, its callee (the call itself when it has none) and its arguments, each
+ * read through its wrappers; or, when the node is no call, the node read through its wrappers.
+ *
+ * @category getters
+ */
+export const callPartsOf = (
+  node: Node
+): Result.Result<{ readonly at: Node; readonly callee: Node; readonly args: ReadonlyArray<Node> }, Node> => {
+  const at = bare(node)
+  return at.type === "CallExpression"
+    ? Result.succeed({ at, callee: O.getOrElse(bareAt(at, "callee"), () => at), args: argumentsOf(at) })
+    : Result.fail(at)
+}
 
 /**
  * Look up a call argument by position after removing its expression wrappers.

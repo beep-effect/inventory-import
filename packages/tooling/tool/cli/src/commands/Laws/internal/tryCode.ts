@@ -1048,8 +1048,13 @@ export const lawReadOf = <R>(input: {
   })
 }
 
-/** A doc comment: a block comment whose text starts with `*`. */
-const docComment = (comment: unknown): O.Option<{ readonly value: string; readonly start: number }> =>
+/**
+ * A doc comment of the parser's list: a block comment whose text starts with `*`, with its text after `/*` and where
+ * `/*` starts in the file.
+ *
+ * @category getters
+ */
+export const docComment = (comment: unknown): O.Option<{ readonly value: string; readonly start: number }> =>
   P.isObject(comment) &&
   comment["type"] === "Block" &&
   P.isString(comment["value"]) &&

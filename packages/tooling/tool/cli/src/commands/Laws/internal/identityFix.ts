@@ -14,18 +14,20 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
 import {
-  blockMakers,
   classMakers,
   contextModule,
   describedIn,
   domainModules,
   folderOf,
   functionModule,
+  isBlockCall as isBlockCallOf,
+  isLiteralKitCall,
   lastSegment,
   middlewareModules,
   modelModule,
@@ -34,7 +36,8 @@ import {
   relativePath,
   schemaMakers,
   schemaMethods,
-  schemaModule
+  schemaModule,
+  stepName
 } from "./identityChains.ts"
 import { readIdentityFile } from "./identityCode.ts"
 import type { PackageOf } from "./identityModels.ts"
@@ -43,6 +46,7 @@ import {
   bare,
   bareAt,
   bindingsOf,
+  callPartsOf,
   chainRoot,
   identifierOf,
   importsOf,
@@ -458,20 +462,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     readonly form: "method" | "argument"
   }
 
-  const stepName = (node: Node): string => {
-    const at = bare(node)
-    if (at.type !== "CallExpression") return at.type
-    return bareAt(at, "callee").pipe(
-      O.flatMap((callee) => (callee.type === "MemberExpression" ? propertyOf(callee) : identifierOf(callee))),
-      O.getOrElse(() => "call")
-    )
-  }
-
   const chainOf = (node: Node): { readonly base: Node; readonly steps: ReadonlyArray<Step> } => {
-    const at = bare(node)
-    if (at.type !== "CallExpression") return { base: at, steps: [] }
-    const callee = O.getOrElse(bareAt(at, "callee"), () => at)
-    const args = argumentsOf(at)
+    const parts = callPartsOf(node)
+    if (Result.isFailure(parts)) return { base: parts.failure, steps: [] }
+    const { args, at, callee } = parts.success
     const isPipe = O.exists(identifierOf(callee), (name) =>
       imports.pipe(
         HashMap.get(name),
@@ -548,12 +542,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
         isModule({ name: object, modules: [schemaModule] }) &&
         (/^[A-Z]/.test(property) || A.contains(schemaMakers, property))
     )
-    const literalKit =
-      chain.base.type === "CallExpression" &&
-      bareAt(chain.base, "callee").pipe(
-        O.flatMap(identifierOf),
-        O.exists((name) => name === "LiteralKit")
-      )
+    const literalKit = isLiteralKitCall(chain.base)
     const named = baseNamed(chain.base) || A.some(chain.steps, (step) => namesIt(step.node))
     const schemaStep = A.some(chain.steps, (step) =>
       bareAt(step.node, "callee").pipe(
@@ -1274,27 +1263,15 @@ export const fixIdentity = (input: FixInput): FixOutput => {
 
   /** A block of `@alchemy.run/domain`, whose bare record takes `$I.named` with the block's own literal. */
   const isBlockCall = (call: Node): boolean =>
-    !A.isReadonlyArrayEmpty(argumentsOf(call)) &&
-    O.exists(bareAt(call, "callee"), (callee) => {
-      const picked = O.flatMap(identifierOf(callee), (n) => HashMap.get(imports, n))
-      if (
-        O.exists(
-          picked,
-          (imported) =>
-            A.contains(domainModules, imported.module) && O.exists(imported.imported, (n) => A.contains(blockMakers, n))
+    isBlockCallOf({
+      call,
+      imports,
+      isDomain: (name: string) => isModule({ name, modules: domainModules }),
+      moduleOf: (name: string) =>
+        imports.pipe(
+          HashMap.get(name),
+          O.map((imported) => imported.module)
         )
-      )
-        return true
-      return O.exists(
-        memberNames(callee),
-        ({ object, property }) =>
-          (isModule({ name: object, modules: domainModules }) && A.contains(blockMakers, property)) ||
-          (property === "make" &&
-            imports.pipe(
-              HashMap.get(object),
-              O.exists((imported) => A.some(blockMakers, (maker) => imported.module === `@alchemy.run/domain/${maker}`))
-            ))
-      )
     })
 
   const canNameBlockRecord = (record: Node): boolean =>

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { DeclarationKind, Described, Naming } from "./identityModels.ts"
@@ -18,6 +19,7 @@ import {
   argumentsOf,
   bare,
   bareAt,
+  callPartsOf,
   chainRoot,
   identifierOf,
   list,
@@ -127,6 +129,42 @@ export const blockMakers: ReadonlyArray<string> = [
   "Event",
   "Rejection"
 ]
+
+/**
+ * Whether a call makes a block of `@alchemy.run/domain` that takes a name and a record: one of `blockMakers` picked
+ * from the library or under a namespace of it (`isDomain` says which local names are the library), or a block's own
+ * module's `make` (`moduleOf` says which module a local name is). A call with no arguments is no block's:
+ * `RequestContext<X>()` is the first call of a service key.
+ *
+ * @category predicates
+ */
+export const isBlockCall = (input: {
+  readonly call: Node
+  readonly imports: HashMap.HashMap<string, Imported>
+  readonly isDomain: (name: string) => boolean
+  readonly moduleOf: (name: string) => O.Option<string>
+}): boolean =>
+  !A.isReadonlyArrayEmpty(argumentsOf(input.call)) &&
+  O.exists(
+    bareAt(input.call, "callee"),
+    (callee) =>
+      identifierOf(callee).pipe(
+        O.flatMap((name) => HashMap.get(input.imports, name)),
+        O.exists(
+          (imported) =>
+            A.contains(domainModules, imported.module) && O.exists(imported.imported, (n) => A.contains(blockMakers, n))
+        )
+      ) ||
+      O.exists(
+        memberNames(callee),
+        ({ object, property }) =>
+          (input.isDomain(object) && A.contains(blockMakers, property)) ||
+          (property === "make" &&
+            O.exists(input.moduleOf(object), (module) =>
+              A.some(blockMakers, (maker) => module === `@alchemy.run/domain/${maker}`)
+            ))
+      )
+  )
 
 /**
  * The schema class makers whose first call takes the identifier, and where the second call keeps the record.
@@ -873,10 +911,9 @@ export const chainOf: {
    */
   (node: Node, context: Context): Chain
 } = dual(2, (node: Node, context: Context): Chain => {
-  const at = bare(node)
-  if (at.type !== "CallExpression") return { base: at, steps: [] }
-  const callee = O.getOrElse(bareAt(at, "callee"), () => at)
-  const args = argumentsOf(at)
+  const parts = callPartsOf(node)
+  if (Result.isFailure(parts)) return { base: parts.failure, steps: [] }
+  const { args, at, callee } = parts.success
   // `$I.annotate(schema, "X", r)`: the schema is the chain, the call its last step.
   const verb = composerVerb(at, context)
   if (O.contains(verb, "annotate") && A.length(args) >= 3)
@@ -942,6 +979,18 @@ export const chainOf: {
     })
   }
 })
+
+/**
+ * Whether a node is a call of `LiteralKit`, by that name.
+ *
+ * @category predicates
+ */
+export const isLiteralKitCall = (node: Node): boolean =>
+  node.type === "CallExpression" &&
+  bareAt(node, "callee").pipe(
+    O.flatMap(identifierOf),
+    O.exists((name) => name === "LiteralKit")
+  )
 
 /**
  * Whether a value is a schema that is not a class: a chain from Effect's schema module, a `LiteralKit`, or named.
@@ -1013,12 +1062,7 @@ export const isSchemaValue: {
     ({ object, property }) =>
       isModule(object, [schemaModule], context) && (/^[A-Z]/.test(property) || A.contains(schemaMakers, property))
   )
-  const literalKit =
-    chain.base.type === "CallExpression" &&
-    bareAt(chain.base, "callee").pipe(
-      O.flatMap(identifierOf),
-      O.exists((name) => name === "LiteralKit")
-    )
+  const literalKit = isLiteralKitCall(chain.base)
   const named = A.some(chain.steps, (step) => step.slot.naming !== "None")
   const schemaStep = A.some(chain.steps, (step) =>
     bareAt(step.node, "callee").pipe(

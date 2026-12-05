@@ -62,7 +62,7 @@ import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { LawRead } from "./budget.ts"
 import type { Node } from "./tryCode.ts"
-import { child, lawReadOf, nameOf, nodes, syntaxNodeTypes } from "./tryCode.ts"
+import { child, childString, lawReadOf, nameOf, nodes, syntaxNodeTypes } from "./tryCode.ts"
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -231,32 +231,27 @@ const atomNamesOf = (body: ReadonlyArray<Node>): AtomNames => {
     O.flatMap(child(statement, "source"), (source) =>
       A.findFirst(atomTypes, (types) => P.isString(source["value"]) && source["value"] === types.module)
     )
+  const typed = A.flatMap(imports, (statement) =>
+    O.toArray(of(statement).pipe(O.map((types) => ({ types, specifiers: nodes(statement["specifiers"]) }))))
+  )
   return {
-    namespaces: A.flatMap(imports, (statement) =>
-      O.match(of(statement), {
-        onNone: () => [],
-        onSome: (types) =>
-          A.flatMap(nodes(statement["specifiers"]), (specifier) =>
-            specifier.type === "ImportNamespaceSpecifier"
-              ? O.match(child(specifier, "local"), {
-                  onNone: () => [],
-                  onSome: (local) => [{ local: nameOf(local), names: types.names }]
-                })
-              : []
-          )
-      })
+    namespaces: A.flatMap(typed, ({ specifiers, types }) =>
+      A.flatMap(
+        A.filter(specifiers, (specifier: Node) => specifier.type === "ImportNamespaceSpecifier"),
+        (specifier: Node) =>
+          O.toArray(childString(specifier, "local", "name").pipe(O.map((local) => ({ local, names: types.names }))))
+      )
     ),
-    picked: A.flatMap(imports, (statement) =>
-      O.match(of(statement), {
-        onNone: () => [],
-        onSome: (types) =>
-          A.flatMap(nodes(statement["specifiers"]), (specifier) =>
+    picked: A.flatMap(typed, ({ specifiers, types }) =>
+      A.flatMap(
+        A.filter(
+          specifiers,
+          (specifier: Node) =>
             specifier.type === "ImportSpecifier" &&
             O.exists(child(specifier, "imported"), (imported) => A.contains(types.names, nameOf(imported)))
-              ? O.match(child(specifier, "local"), { onNone: () => [], onSome: (local) => [nameOf(local)] })
-              : []
-          )
-      })
+        ),
+        (specifier: Node) => O.toArray(childString(specifier, "local", "name"))
+      )
     )
   }
 }
