@@ -564,6 +564,7 @@ Write secrets directly to 1Password and print their receipts.
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
 
 ### `bun run beep scripts`
