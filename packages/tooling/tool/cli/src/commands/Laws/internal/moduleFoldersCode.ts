@@ -161,7 +161,11 @@ export declare namespace Misplaced {
   }
 }
 
-/** The app's entry, which may sit at the root of its `src/web/`: the decision of 2026-11-30 names these two. */
+/**
+ * The application entry files allowed at the web source root.
+ *
+ * @category constants
+ */
 export const appEntry: ReadonlyArray<string> = ["web.main.tsx", "index.css"]
 
 /** The folder a module's and the package's values sit in. */
@@ -177,7 +181,17 @@ const moduleLayers: ReadonlyArray<Layer> = ["web", "review", "app"]
  * Whether a UI package has module folders, so it lists them and the law reads it: the one answer the law and
  * `create-package` ask (`uiPackageOf` says which workspace is which UI package).
  *
- * @example hasModuleFolders(UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })) // true
+ * **Example** (Checking whether a review workspace lists module folders)
+ *
+ * ```ts
+ * import { UiPackage } from "./uiPackages.ts"
+ * import { hasModuleFolders } from "./moduleFoldersCode.ts"
+ *
+ * const review = UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })
+ * hasModuleFolders(review) // => true
+ * ```
+ *
+ * @category predicates
  */
 export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLayers, ui.layer)
 
@@ -229,6 +243,8 @@ export declare namespace ModuleName {
  *
  * isModuleName("Notices") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isModuleName = S.is(ModuleName)
 
@@ -242,6 +258,8 @@ export const isModuleName = S.is(ModuleName)
  *
  * contextStem("stock-count") // => "StockCount"
  * ```
+ *
+ * @category converting
  */
 export const contextStem = (context: string): string =>
   A.join(
@@ -259,6 +277,8 @@ export const contextStem = (context: string): string =>
  *
  * isModuleTest("packages/catalog/web/test/Notices/StoredNotices.test.ts") // => true
  * ```
+ *
+ * @category predicates
  */
 export const isModuleTest = (file: string): boolean => /\.test\.tsx?$/.test(file)
 
@@ -297,10 +317,40 @@ const below: {
 /**
  * Whether the law reads a file as source of a package: under its source root and in no `internal/` folder.
  *
- * @example readsSource(catalogWeb)("packages/catalog/web/src/internal/identity.ts") // false
+ * @category predicates
  */
 export const readsSource: {
+  /**
+   * Data-last. Check a file against the package layout.
+   *
+   * **Example** (Skipping a private implementation file)
+   *
+   * ```ts
+   * import { ModulePackage, readsSource } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * readsSource(pkg)("src/internal/cache.ts") // => false
+   * ```
+   */
   (pkg: ModulePackage): (file: string) => boolean
+  /**
+   * Data-first. Check a file against the package layout.
+   *
+   * **Example** (Reading a file under a listed module)
+   *
+   * ```ts
+   * import { ModulePackage, readsSource } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * readsSource("src/Notices/Notice.data.ts", pkg) // => true
+   * ```
+   */
   (file: string, pkg: ModulePackage): boolean
 } = dual(2, (file: string, pkg: ModulePackage): boolean =>
   O.exists(below(file, pkg.sourceRoot), (segments) => !A.contains(A.dropRight(segments, 1), internalFolder))
@@ -309,10 +359,40 @@ export const readsSource: {
 /**
  * Whether the law reads a file as a test of a package: a test under its test root.
  *
- * @example readsTest(catalogWeb)("packages/catalog/web/test/support/files.ts") // false
+ * @category predicates
  */
 export const readsTest: {
+  /**
+   * Data-last. Check a file against the package layout.
+   *
+   * **Example** (Skipping a support file with no tests)
+   *
+   * ```ts
+   * import { ModulePackage, readsTest } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * readsTest(pkg)("test/support/files.ts") // => false
+   * ```
+   */
   (pkg: ModulePackage): (file: string) => boolean
+  /**
+   * Data-first. Check a file against the package layout.
+   *
+   * **Example** (Reading a test in a module folder)
+   *
+   * ```ts
+   * import { ModulePackage, readsTest } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * readsTest("test/Notices/Notice.test.ts", pkg) // => true
+   * ```
+   */
   (file: string, pkg: ModulePackage): boolean
 } = dual(
   2,
@@ -352,10 +432,42 @@ const misplaced =
  * Where a source file sits wrong in its package, if it does: none for a file in its place. The file is one
  * `readsSource` reads.
  *
- * @example placeSource("packages/catalog/web/src/LazyScreen.atoms.ts", catalogWeb) // O.some(Root)
+ * @category getters
  */
 export const placeSource: {
+  /**
+   * Data-last. Check a file against the package layout.
+   *
+   * **Example** (Allowing a context file at the source root)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ModulePackage, placeSource } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * O.isNone(placeSource(pkg)("src/Catalog.data.ts")) // => true
+   * ```
+   */
   (pkg: ModulePackage): (file: string) => O.Option<Misplaced>
+  /**
+   * Data-first. Check a file against the package layout.
+   *
+   * **Example** (Reporting an unrelated source at the root)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ModulePackage, placeSource } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * O.getOrThrow(placeSource("src/LazyScreen.atoms.ts", pkg)).fault // => "Root"
+   * ```
+   */
   (file: string, pkg: ModulePackage): O.Option<Misplaced>
 } = dual(2, (file: string, pkg: ModulePackage): O.Option<Misplaced> => {
   const segments = O.getOrElse(below(file, pkg.sourceRoot), A.empty<string>)
@@ -382,10 +494,42 @@ export const placeSource: {
  * Where a test sits wrong in its package, if it does: none for a test in `test/<Module>/` of a listed module. The
  * file is one `readsTest` reads.
  *
- * @example placeTest("packages/catalog/web/test/LazyScreen.test.ts", catalogWeb) // O.some(Test)
+ * @category getters
  */
 export const placeTest: {
+  /**
+   * Data-last. Check a file against the package layout.
+   *
+   * **Example** (Accepting a test under its module)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ModulePackage, placeTest } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * O.isNone(placeTest(pkg)("test/Notices/Notice.test.ts")) // => true
+   * ```
+   */
   (pkg: ModulePackage): (file: string) => O.Option<Misplaced>
+  /**
+   * Data-first. Check a file against the package layout.
+   *
+   * **Example** (Reporting a test outside its module)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { ModulePackage, placeTest } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * O.getOrThrow(placeTest("test/LazyScreen.test.ts", pkg)).fault // => "Test"
+   * ```
+   */
   (file: string, pkg: ModulePackage): O.Option<Misplaced>
 } = dual(2, (file: string, pkg: ModulePackage): O.Option<Misplaced> => {
   const segments = O.getOrElse(below(file, pkg.testRoot), A.empty<string>)
@@ -405,10 +549,40 @@ export const placeTest: {
  * is no folder name of its own (empty, with a slash or a dot, `values` or `internal`), a name listed twice, and a
  * listed module whose folder holds no source file.
  *
- * @example listFaults(catalogWeb, ["packages/catalog/web/src/Catalog.data.ts"]) // ['lists the module "Notices", but ...']
+ * @category getters
  */
 export const listFaults: {
+  /**
+   * Data-last. Check a package against its source files.
+   *
+   * **Example** (Matching a listed module to its source folder)
+   *
+   * ```ts
+   * import { ModulePackage, listFaults } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * listFaults(["src/Notices/Notice.data.ts"])(pkg) // => []
+   * ```
+   */
   (sources: ReadonlyArray<string>): (pkg: ModulePackage) => ReadonlyArray<string>
+  /**
+   * Data-first. Check a package against its source files.
+   *
+   * **Example** (Reporting a listed module with no source)
+   *
+   * ```ts
+   * import { ModulePackage, listFaults } from "./moduleFoldersCode.ts"
+   *
+   * const pkg = ModulePackage.make({
+   *   dir: "", sourceRoot: "src/", testRoot: "test/",
+   *   modules: ["Notices"], rootStems: ["Catalog"], entry: []
+   * })
+   * listFaults(pkg, ["src/Catalog.data.ts"]) // => ['lists the module "Notices", but src/Notices/ holds no file: take it off the list, or move the module\'s files there']
+   * ```
+   */
   (pkg: ModulePackage, sources: ReadonlyArray<string>): ReadonlyArray<string>
 } = dual(2, (pkg: ModulePackage, sources: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.flatMap(A.dedupe(pkg.modules), (module) => {

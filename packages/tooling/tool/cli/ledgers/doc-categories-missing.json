@@ -191,7 +191,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts": 34,
   "packages/tooling/tool/cli/src/commands/Laws/internal/literalCaseCode.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/localeCode.ts": 5,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts": 10,
   "packages/tooling/tool/cli/src/commands/Laws/internal/ontologyTermsCode.ts": 4,
   "packages/tooling/tool/cli/src/commands/Laws/internal/orDieCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/oxlintReport.ts": 1,

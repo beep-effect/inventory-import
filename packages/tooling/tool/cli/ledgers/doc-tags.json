@@ -34,7 +34,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts#@example": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts#@example": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts#@example": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts#@example": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/propsTypesCode.ts#@example": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/refCallbacksCode.ts#@example": 1,
