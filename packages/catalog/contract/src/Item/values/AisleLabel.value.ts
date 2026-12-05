@@ -13,7 +13,13 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The aisle label on the wire and in storage, with blank text read as no label. */
+/**
+ * Free text identifying where an item is kept.
+ *
+ * **Details**
+ *
+ * Blank text is read as an absent label. An absent label is stored and sent as null.
+ */
 export const AisleLabel = S.NullOr(S.String).pipe(
   S.decodeTo(
     S.NonEmptyString.check(S.isPattern(/\S/)).pipe(
