@@ -3,6 +3,8 @@
  * file of a package its `exports` open for a module; whether a release's declarations hold a block; and the sentences
  * said.
  *
+ * **Details**
+ *
  * A block is a name the code reads in a module of Alchemy: `Decision` for `Domain.Decision` (a namespace import),
  * `probe` for `import { probe } from "@alchemy.run/domain/Story"`, and a second name where the first is itself a module
  * (`Domain.Decision.make`, when the release exports `Decision` as a module). A module imported for nothing more is a
@@ -63,7 +65,16 @@ const nameIn = (node: O.Option<Node>): O.Option<string> =>
  * The package a specifier names and the subpath asked of its `exports`, when it is one of Alchemy's: `alchemy` and
  * every `@alchemy.run/*`.
  *
- * @example alchemyModule("@alchemy.run/domain/Story") // some({ name: "@alchemy.run/domain", subpath: "./Story" })
+ * **Example** (Separating an Alchemy package from its subpath)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { alchemyModule } from "./AlchemyCeiling.rules.ts"
+ *
+ * alchemyModule("@alchemy.run/domain/Story") // => O.some({ name: "@alchemy.run/domain", subpath: "./Story" })
+ * ```
+ *
+ * @category getters
  */
 export const alchemyModule = (specifier: string): O.Option<{ readonly name: string; readonly subpath: string }> => {
   const parts = Str.split(specifier, "/")
@@ -105,10 +116,34 @@ const patternOrder = Order.mapInput(
  * the pattern with the longest prefix, its `*` replaced; none when no key opens it or the key closes it (`null`).
  * A target that names a `.js` file names its `.d.ts`.
  *
- * @example exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // some("lib/Story.d.ts")
+ * @category getters
  */
 export const exportTarget: {
+  /**
+   * Data-last. Looking up an unexported subpath.
+   *
+   * **Example** (Looking up an unexported subpath)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { exportTarget } from "./AlchemyCeiling.rules.ts"
+   *
+   * exportTarget("./Other")({ "./Story": "./Story.ts" }) // => O.none()
+   * ```
+   */
   (subpath: string): (exports: unknown) => O.Option<string>
+  /**
+   * Data-first. Resolving a wildcard type export.
+   *
+   * **Example** (Resolving a wildcard type export)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { exportTarget } from "./AlchemyCeiling.rules.ts"
+   *
+   * exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // => O.some("lib/Story.d.ts")
+   * ```
+   */
   (exports: unknown, subpath: string): O.Option<string>
 } = dual(2, (exports: unknown, subpath: string): O.Option<string> => {
   const opened = (target: O.Option<string>) =>
@@ -190,7 +225,16 @@ const memberPaths = ({
  * The blocks of Alchemy one file imports: each name imported or re-exported from a module of Alchemy, the names read
  * off a namespace import, and a module imported for nothing more.
  *
- * @example blocksIn({ file: "a.ts", source: 'import * as D from "@alchemy.run/domain"\nD.Decision' })
+ * **Example** (Reading a domain block through its imported namespace)
+ *
+ * ```ts
+ * import { blocksIn } from "./AlchemyCeiling.rules.ts"
+ *
+ * const source = 'import * as D from "@alchemy.run/domain"\nD.Decision'
+ * blocksIn({ file: "sample.ts", source }) // => [{ module: "@alchemy.run/domain", path: [] }, { module: "@alchemy.run/domain", path: ["Decision"] }]
+ * ```
+ *
+ * @category getters
  */
 export const blocksIn = ({ file, source }: { readonly file: string; readonly source: string }): ReadonlyArray<Read> => {
   const parsed = parseSync(file, source, { sourceType: "module", lang: Str.endsWith(".tsx")(file) ? "tsx" : "ts" })
@@ -252,11 +296,19 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
 
 const keyOf = (read: Read): string => `${read.module}\u0000${A.join(read.path, ".")}`
 
-/** A block's words: the module, then the names read in it. */
+/**
+ * A block's words: the module, then the names read in it.
+ *
+ * @category formatting
+ */
 export const blockWords = (block: Read): string =>
   A.isReadonlyArrayNonEmpty(block.path) ? `${block.module} ${A.join(block.path, ".")}` : block.module
 
-/** The blocks of every file put together, each once with the files that import it, in the order of their words. */
+/**
+ * The blocks of every file put together, each once with the files that import it, in the order of their words.
+ *
+ * @category getters
+ */
 export const blocksOf = (
   files: ReadonlyArray<{ readonly file: string; readonly reads: ReadonlyArray<Read> }>
 ): ReadonlyArray<AlchemyBlock> => {
@@ -279,7 +331,11 @@ export const blocksOf = (
   )
 }
 
-/** The files of one release that declarations are read from, by their path inside the package. */
+/**
+ * The files of one release that declarations are read from, by their path inside the package.
+ *
+ * @category models
+ */
 export interface ReleaseFiles {
   readonly release: AlchemyRelease
   readonly files: R.ReadonlyRecord<string, string>
@@ -303,7 +359,11 @@ declare namespace Manifest {
 
 const decodeManifest = S.decodeUnknownOption(S.fromJsonString(Manifest))
 
-/** Whether a file of a package is one the ceiling reads: declarations, sources and manifests. */
+/**
+ * Whether a file of a package is one the ceiling reads: declarations, sources and manifests.
+ *
+ * @category predicates
+ */
 export const isDeclarationFile = (path: string): boolean =>
   Str.endsWith(".d.ts")(path) || Str.endsWith(".ts")(path) || Str.endsWith(".d.mts")(path) || path === "package.json"
 
@@ -311,6 +371,8 @@ export const isDeclarationFile = (path: string): boolean =>
  * Reads whether releases hold each block: every release's files in one project in memory (so one package's
  * declarations reach a sibling's), each module's exports read by TypeScript's checker. A block whose package is not
  * among the releases is not judged here.
+ *
+ * @category getters
  */
 export const gapsIn = ({
   releases,
@@ -392,7 +454,11 @@ export const gapsIn = ({
   )
 }
 
-/** One gap, as a line of the report: what is missing, then where the code imports it. */
+/**
+ * One gap, as a line of the report: what is missing, then where the code imports it.
+ *
+ * @category formatting
+ */
 export const gapLine = (gap: CeilingGap): string => {
   const where = O.match(A.head(gap.block.files), {
     onNone: () => "",
@@ -403,7 +469,11 @@ export const gapLine = (gap: CeilingGap): string => {
   return `  not held: ${blockWords(gap.block)}: ${why}${where}`
 }
 
-/** The releases read, in words: `@alchemy.run/domain 2.0.0-beta.88`, joined. */
+/**
+ * The releases read, in words: `@alchemy.run/domain 2.0.0-beta.88`, joined.
+ *
+ * @category formatting
+ */
 export const releasesWords = (releases: ReadonlyArray<AlchemyRelease>): string =>
   A.join(
     A.map(releases, (release) => `${release.name} ${release.version}`),
@@ -414,6 +484,8 @@ export const releasesWords = (releases: ReadonlyArray<AlchemyRelease>): string =
  * The closing sentence. For npm's newest releases: every block held and the way out open, or how many are not and the
  * pin stays. For the releases installed, which the code type-checks against: every block held, or the count of the
  * command's own mistakes.
+ *
+ * @category formatting
  */
 export const ceilingSentence = (input: {
   readonly installed: boolean

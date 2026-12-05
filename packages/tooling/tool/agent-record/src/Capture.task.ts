@@ -57,6 +57,10 @@ import { $I } from "./internal/identity.ts"
 const $Natural = S.Natural
 
 /**
+ * What a capture run did
+ *
+ * **Details**
+ *
  * What a capture run did, counted by receipt, with what it could not judge beside it.
  *
  * @category models
@@ -74,8 +78,12 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
   }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
 ) {}
 
-/** `CaptureSummary` on the wire. */
 export declare namespace CaptureSummary {
+  /**
+   * The run identifier and counts for coverage, absence, parsing, bytes and stored segments.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly run: string
     readonly covered: number
@@ -120,7 +128,7 @@ interface FileCapture {
 /**
  * One capture run of the enrolled repositories' sources into the outbox under `data`.
  *
- * @category tasks
+ * @category programs
  */
 export const capture = Effect.fn("capture")(function* (input: {
   /** The machine's enrollment. */

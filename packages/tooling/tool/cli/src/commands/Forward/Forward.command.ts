@@ -40,7 +40,7 @@ const forwarding = <const Cli extends Forwarded>({
 /**
  * `beep agents <command>`: the coding-agent record's CLI.
  *
- * @category commands
+ * @category programs
  */
 export const agentsCommand = forwarding({
   cli: "agents",
@@ -51,7 +51,7 @@ export const agentsCommand = forwarding({
 /**
  * `beep app <group> <command>`: the app's CLI, from `apps/inventory`.
  *
- * @category commands
+ * @category programs
  */
 export const appCommand = forwarding({
   cli: "app",
@@ -67,7 +67,7 @@ export const appCommand = forwarding({
 /**
  * `beep ontology <command>`: the ontology's CLI, from `packages/ontology`.
  *
- * @category commands
+ * @category programs
  */
 export const ontologyCommand = forwarding({
   cli: "ontology",

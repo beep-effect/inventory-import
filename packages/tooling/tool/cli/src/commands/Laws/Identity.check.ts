@@ -26,7 +26,11 @@ import { DeclarationKind } from "./internal/identityModels.ts"
 import type { SourceFile } from "./internal/identityPackage.ts"
 import { readPackage } from "./internal/identityPackage.ts"
 
-/** Checks declarations across every owned workspace and counts how they are named. */
+/**
+ * Checks declarations across every owned workspace and counts how they are named.
+ *
+ * @category programs
+ */
 export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
   readonly write: boolean
   readonly census: boolean

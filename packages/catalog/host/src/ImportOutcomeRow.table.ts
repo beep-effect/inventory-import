@@ -14,7 +14,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * The latest projected outcome for a source row and part.
  *
- * @category tables
+ * @category models
  */
 export const importOutcomeRow = sqliteTable(
   "importOutcomeRow",

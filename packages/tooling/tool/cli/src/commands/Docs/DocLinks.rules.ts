@@ -22,8 +22,8 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type { DocApi, DocLink, DocLinkSymbol, DocRange } from "./DocModel.schema.ts"
-import { DocLinkResolution } from "./DocModel.schema.ts"
+import type { DocApi, DocLink, DocLinkSymbol, DocRange } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
 /**
  * A link as its text writes it: the whole, the name it points at, and the display text after a bar or a space.
@@ -77,7 +77,11 @@ export const writtenLinks = (source: string): ReadonlyArray<WrittenLink> =>
  */
 export const isUrlTarget = (target: string): boolean => /^https?:\/\//.test(target)
 
-/** The fields a link needs to identify its target across packages. */
+/**
+ * The fields a link needs to identify its target across packages.
+ *
+ * @category models
+ */
 export type LinkTarget = Pick<
   DocApi.Encoded,
   "id" | "moduleName" | "apiFqn" | "apiName" | "localName" | "source" | "twins"

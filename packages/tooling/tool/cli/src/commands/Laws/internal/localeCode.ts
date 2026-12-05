@@ -18,7 +18,7 @@ import * as Str from "effect/String"
 import { isSelectMessage, isVariableRef } from "messageformat"
 import { cstKey, messageFromCST, parseCST } from "messageformat/cst"
 
-import type { ListedSource, ListedSpec } from "./listed.ts"
+import type { ListedSource } from "./listed.ts"
 import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, nodesIn, specifierName, stringValueOf, syntaxNodeTypes } from "./tryCode.ts"
 
@@ -140,7 +140,11 @@ const catalogType = /^(?:(?:\w+)\.)?(?:Catalog|Translation|Book)\s*<\s*typeof\s+
 const catalogFile = /\.catalog\.[cm]?tsx?$/
 const inLocale = Str.startsWith("packages/foundation/primitive/locale/")
 
-/** The formatter implementation owns raw locale operations. Catalog modules there still obey the catalog law. */
+/**
+ * The formatter implementation owns raw locale operations. Catalog modules there still obey the catalog law.
+ *
+ * @category predicates
+ */
 export const readsFormatting = (file: string): boolean => !inLocale(file) || catalogFile.test(file)
 const objectOf = (node: Node): O.Option<Node> =>
   node.type === "ObjectExpression" ? O.some(node) : O.flatMap(child(node, "expression"), objectOf)
@@ -357,8 +361,48 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
 /** Read direct Intl calls, visible local aliases and static tags. Bare short strings need a locale-bearing binding.
  * Read a book's local table and parameter formatters. Computed keys, imported implementations and dynamically
  * constructed messages need review. Unresolved spread contributors require a visible case check.
+ *
+ * @category getters
  */
-export const formatOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
+export const formatOffsets: {
+  /**
+   * Data-last. Allowing numeric arithmetic without formatting.
+   *
+   * **Example** (Allowing numeric arithmetic without formatting)
+   *
+   * ```ts
+   * import { formatOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const total = price * quantity"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * formatOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a direct number formatter.
+   *
+   * **Example** (Finding a direct number formatter)
+   *
+   * ```ts
+   * import { formatOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "new Intl.NumberFormat()"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * formatOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource) => {
   const catalog = catalogFile.test(read.file) || /(?:Book|Catalog|Translation)\s*<|\bcases\s*:/.test(read.source)
   const books = catalog ? catalogPlaces(program)(read) : { places: [], languageKeys: HashSet.empty<number>() }
   if (inLocale(read.file)) return books.places
@@ -438,8 +482,48 @@ const returnedWord = (node: Node): boolean =>
 
 /** Text choices on a comparison with one, including indexed pairs and guard returns. Layout dimensions and
  * numeric filename suffixes are structural. The meaning of arbitrary string parameters needs review.
+ *
+ * @category getters
  */
-export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) =>
+export const pluralOffsets: {
+  /**
+   * Data-last. Allowing a count-based choice between numbers.
+   *
+   * **Example** (Allowing a count-based choice between numbers)
+   *
+   * ```ts
+   * import { pluralOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const delta = n === 1 ? 2 : 3"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * pluralOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding a count-based choice between nouns.
+   *
+   * **Example** (Finding a count-based choice between nouns)
+   *
+   * ```ts
+   * import { pluralOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const label = n === 1 ? \"row\" : \"rows\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * pluralOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, _read: ListedSource) =>
   offsetsIn(program)((node) => {
     // A helper can call its string parameters anything. Their annotations distinguish them from numeric alternatives.
     if (
@@ -522,11 +606,7 @@ export const pluralOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _rea
   })
 )
 
-/** Schema namespace calls and receivers rooted in a schema or the project's identity factory.
- * Receivers imported from arbitrary modules and computed options need type information.
- */
-export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, read: ListedSource) => {
-  if (!/message/.test(read.source)) return []
+const messageNamespaces = (program: Node) => {
   const imports = A.flatMap(nodes(program["body"]), (stmt) => {
     const path = O.match(child(stmt, "source"), { onNone: () => "", onSome: textOf })
     return A.map(nodes(stmt["specifiers"]), (spec) => ({ path, name: specifierName(child(spec, "local")) }))
@@ -539,6 +619,55 @@ export const messageOffsets: ListedSpec["offsets"] = dual(2, (program: Node, rea
   const identities = HashSet.fromIterable(
     A.flatMap(imports, ({ path, name }) => (/\/identity(?:\.ts)?$/.test(path) ? [name] : []))
   )
+  return { schemas, identities }
+}
+
+/** Schema namespace calls and receivers rooted in a schema or the project's identity factory.
+ * Receivers imported from arbitrary modules and computed options need type information.
+ *
+ * @category getters
+ */
+export const messageOffsets: {
+  /**
+   * Data-last. Allowing a plain message property outside a schema.
+   *
+   * **Example** (Allowing a plain message property outside a schema)
+   *
+   * ```ts
+   * import { messageOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const event = { message: \"saved\" }"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * messageOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Locating a message in schema annotations.
+   *
+   * **Example** (Locating a message in schema annotations)
+   *
+   * ```ts
+   * import { messageOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "import * as S from \"effect/Schema\"; S.String.annotate({ message: \"Enter a name\" })"
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * messageOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource) => {
+  if (!/message/.test(read.source)) return []
+  const { schemas, identities } = messageNamespaces(program)
   const resolve = localValues(constants(program))
   const rootOf = (expr: Node): string => {
     let owner = unwrapped(expr)
@@ -612,8 +741,50 @@ const physicalUtility = (token: string) => {
   )
 }
 
-/** Read JSX class props, class builders, and named class/style maps. Runtime-generated class names are opaque. */
-export const directionOffsets: ListedSpec["offsets"] = dual(2, (program: Node, _read: ListedSource) => {
+/**
+ * Read JSX class props, class builders, and named class/style maps. Runtime-generated class names are opaque.
+ *
+ * @category getters
+ */
+export const directionOffsets: {
+  /**
+   * Data-last. Accepting logical padding that follows text direction.
+   *
+   * **Example** (Accepting logical padding that follows text direction)
+   *
+   * ```ts
+   * import { directionOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const className = \"ps-4\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * const tree = O.getOrThrow(program)
+   * directionOffsets(read)(tree) // => []
+   * ```
+   */
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding physical padding in a class list.
+   *
+   * **Example** (Finding physical padding in a class list)
+   *
+   * ```ts
+   * import { directionOffsets } from "./localeCode.ts"
+   * import { parseFile } from "./effectImportsCode.ts"
+   * import * as O from "effect/Option"
+   *
+   * const source = "const className = \"pl-4\""
+   * const file = "src/price.ts"
+   * const { program, comments } = parseFile(file, source)
+   * const read = { file, source, comments }
+   * directionOffsets(O.getOrThrow(program), read).length // => 1
+   * ```
+   */
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, _read: ListedSource) => {
   const resolve = localValues(constants(program))
   const inLiteral = (part: Node) => {
     if (part.type !== syntaxNodeTypes.Literal && part.type !== "TemplateElement") return []

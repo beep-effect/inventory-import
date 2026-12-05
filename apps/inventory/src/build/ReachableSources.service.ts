@@ -4,6 +4,8 @@
  * most are not used; scanning them all put 81 kB of classes nothing draws into every page's stylesheet. Following the
  * imports keeps it true without a list kept by hand: a component someone starts to use is found by the same walk.
  *
+ * **Details**
+ *
  * The one thing not to break: an import that names a local file which cannot be found stops the build, since a file
  * missed here would lose its styles. The walk fails with `SourcesUnreachable`, and the build stops on it
  * (vite.config.ts): nothing here throws.
@@ -53,12 +55,12 @@ export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { read
   }
 ) {}
 
-/**
- * `SourcesUnreachable` as it is written.
- *
- * @category models
- */
 export declare namespace SourcesUnreachable {
+  /**
+   * The encoded form accepted by the `SourcesUnreachable` schema, with `message`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SourcesUnreachable"
     readonly message: string
@@ -66,7 +68,7 @@ export declare namespace SourcesUnreachable {
 }
 
 /**
- * Where the walk starts and what it may follow.
+ * Where the walk starts and what it may follow
  *
  * @category models
  */
@@ -84,12 +86,12 @@ export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Walk", { description: "Where the walk starts and what it may follow" }))
 ) {}
 
-/**
- * `Walk` as it is written.
- *
- * @category models
- */
 export declare namespace Walk {
+  /**
+   * The encoded form accepted by the `Walk` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: string
     readonly root: string
@@ -181,9 +183,10 @@ const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) 
  * the longest part before its `*` that matches, its target given the same `*` (`"./fixtures/*"` names
  * `@inventory/review/fixtures/jobs`). None when no key names it, or the key's target is not one path.
  *
- * @example
- * exportTarget({ exports: { "./fixtures/*": "./test/fixtures/*.ts" }, key: "./fixtures/jobs" })
- * // some("./test/fixtures/jobs.ts")
+ * **Details**
+ *
+ * For example, when the fixture wildcard maps to test sources with a TypeScript extension, the jobs subpath
+ * resolves to the jobs fixture with that extension.
  */
 const exportTarget = (input: {
   readonly exports: Readonly<Record<string, string>>

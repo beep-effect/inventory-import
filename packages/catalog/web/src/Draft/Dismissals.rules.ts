@@ -11,6 +11,10 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 
 import type { MemberRef } from "./values/MemberRef.value.ts"
 
-/** Where one member's dismissals of one import's take-backs are kept. */
+/**
+ * Where one member's dismissals of one import's take-backs are kept.
+ *
+ * @category getters
+ */
 export const dismissalsKey = (of: { readonly actor: MemberRef; readonly id: ImportId }): string =>
   progressKey({ organizationId: of.actor.organizationId, memberId: of.actor.id, screen: `import:${of.id}:takenBack` })

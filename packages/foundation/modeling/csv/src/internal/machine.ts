@@ -50,53 +50,101 @@ import { $I } from "./identity.ts"
 
 // ── the state between chunks, as schemas ─────────────────────────────────────────────────────────────────────────────
 
-/** Where the machine is inside a record. */
+/**
+ * Before a field
+ *
+ * @category models
+ */
 export class FieldStart extends S.Opaque<FieldStart, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("FieldStart") }).pipe($I.annotate("FieldStart", { description: "Before a field" }))
 ) {}
 
-/** `FieldStart` on the wire. */
 export declare namespace FieldStart {
+  /**
+   * `FieldStart` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "FieldStart"
   }
 }
-/** Inside a field that did not start with a quote. */
+/**
+ * Inside an unquoted field
+ *
+ * **Details**
+ *
+ * Inside a field that did not start with a quote.
+ *
+ * @category models
+ */
 export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("Unquoted") }).pipe($I.annotate("Unquoted", { description: "Inside an unquoted field" }))
 ) {}
 
-/** `Unquoted` on the wire. */
 export declare namespace Unquoted {
+  /**
+   * `Unquoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "Unquoted"
   }
 }
-/** Inside a quoted field. */
+/**
+ * Inside a quoted field
+ *
+ * @category models
+ */
 export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("Quoted") }).pipe($I.annotate("Quoted", { description: "Inside a quoted field" }))
 ) {}
 
-/** `Quoted` on the wire. */
 export declare namespace Quoted {
+  /**
+   * `Quoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "Quoted"
   }
 }
-/** Just after a quote inside a quoted field: it closes the field or starts a doubled quote. */
+/**
+ * Just after a quote inside a quoted field
+ *
+ * **Details**
+ *
+ * Just after a quote inside a quoted field: it closes the field or starts a doubled quote.
+ *
+ * @category models
+ */
 export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("QuoteInQuoted") }).pipe(
     $I.annotate("QuoteInQuoted", { description: "Just after a quote inside a quoted field" })
   )
 ) {}
 
-/** `QuoteInQuoted` on the wire. */
 export declare namespace QuoteInQuoted {
+  /**
+   * `QuoteInQuoted` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "QuoteInQuoted"
   }
 }
-/** Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule). */
+/**
+ * Spaces after a closing quote
+ *
+ * **Details**
+ *
+ * Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule).
+ *
+ * @category models
+ */
 export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly brand: unique symbol }>()(
   S.Struct({
     mode: S.tag("AfterQuoteSpaces"),
@@ -104,8 +152,12 @@ export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly bran
   }).pipe($I.annotate("AfterQuoteSpaces", { description: "Spaces after a closing quote" }))
 ) {}
 
-/** `AfterQuoteSpaces` on the wire. */
 export declare namespace AfterQuoteSpaces {
+  /**
+   * `AfterQuoteSpaces` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: "AfterQuoteSpaces"
     readonly spaces: CsvIndex.Encoded
@@ -114,13 +166,22 @@ export declare namespace AfterQuoteSpaces {
 
 /** Where the machine is inside a record. */
 const Mode = LiteralKit(["FieldStart", "Unquoted", "Quoted", "QuoteInQuoted", "AfterQuoteSpaces"])
+/**
+ * Where the machine is in a record
+ *
+ * @category models
+ */
 export const MachineMode = Mode.mapMembers(() =>
   Tuple.make(FieldStart, Unquoted, Quoted, QuoteInQuoted, AfterQuoteSpaces)
 ).pipe(S.toTaggedUnion("mode"), $I.annotate("MachineMode", { description: "Where the machine is in a record" }))
 export type MachineMode = typeof MachineMode.Type
 
-/** `MachineMode` on the wire. */
 export declare namespace MachineMode {
+  /**
+   * The encoded form accepted by the `MachineMode` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | FieldStart.Encoded
     | Unquoted.Encoded
@@ -137,7 +198,11 @@ class FinishedCell extends S.Opaque<FinishedCell, { readonly brand: unique symbo
 ) {}
 
 const point = CsvIndex
-/** The machine's state between chunks. */
+/**
+ * The parser's state between chunks
+ *
+ * @category models
+ */
 export class MachineState extends S.Opaque<MachineState, { readonly brand: unique symbol }>()(
   S.Struct({
     mode: MachineMode.pipe(
@@ -225,8 +290,12 @@ export class MachineState extends S.Opaque<MachineState, { readonly brand: uniqu
   static readonly initial: MachineState = MachineState.make({})
 }
 
-/** `MachineState` on the wire. */
 export declare namespace MachineState {
+  /**
+   * `MachineState` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mode: MachineMode.Encoded
     readonly cells: ReadonlyArray<RawRecord.Encoded["cells"][number]>
@@ -253,7 +322,15 @@ export declare namespace MachineState {
   }
 }
 
-/** A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow. */
+/**
+ * A record as the machine emits it
+ *
+ * **Details**
+ *
+ * A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow.
+ *
+ * @category models
+ */
 export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symbol }>()(
   S.Struct({
     cells: S.NonEmptyArray(FinishedCell)
@@ -271,8 +348,12 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
   static readonly textCells = (record: RawRecord): CsvRecord => A.map(record.cells, (cell) => cell.text)
 }
 
-/** `RawRecord` on the wire. */
 export declare namespace RawRecord {
+  /**
+   * `RawRecord` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly cells: A.NonEmptyReadonlyArray<{ readonly text: CsvCell.Encoded; readonly quoted: boolean }>
     readonly record: CsvIndex.Encoded
@@ -281,7 +362,11 @@ export declare namespace RawRecord {
   }
 }
 
-/** The rules the machine reads by. */
+/**
+ * The parser rules with the chosen delimiter
+ *
+ * @category models
+ */
 export class MachineConfig extends S.Opaque<
   MachineConfig,
   {
@@ -300,8 +385,12 @@ export class MachineConfig extends S.Opaque<
   }).pipe($I.annotate("MachineConfig", { description: "The parser rules with the chosen delimiter" }))
 ) {}
 
-/** `MachineConfig` on the wire. */
 export declare namespace MachineConfig {
+  /**
+   * `MachineConfig` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly delimiter: CsvDelimiter.Encoded
     readonly quotes: CsvQuoteRule.Encoded
@@ -312,7 +401,11 @@ export declare namespace MachineConfig {
   }
 }
 
-/** What one step produced. */
+/**
+ * What one step produced.
+ *
+ * @category models
+ */
 export interface Step {
   readonly state: MachineState
   readonly records: ReadonlyArray<RawRecord>
@@ -810,18 +903,84 @@ class Run {
   }
 }
 
-/** Reads one chunk. */
+/** Reads one chunk.
+ *
+ * @category programs
+ */
 export const push: {
+  /**
+   * Data-last. Buffering an unfinished record.
+   *
+   * **Example** (Buffering an unfinished record)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   *
+   * Machine.push("a,b", config)(Machine.MachineState.initial).records.length // => 0
+   * ```
+   */
   (chunk: string, config: MachineConfig): (state: MachineState) => Step
+  /**
+   * Data-first. Emitting a record at a newline.
+   *
+   * **Example** (Emitting a record at a newline)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   *
+   * Machine.push(Machine.MachineState.initial, "a,b\n", config).records.length // => 1
+   * ```
+   */
   (state: MachineState, chunk: string, config: MachineConfig): Step
 } = dual(3, (state: MachineState, chunk: string, config: MachineConfig): Step => {
   const run = new Run(state, config)
   return run.snapshot(run.push(chunk))
 })
 
-/** Flushes the last record at the end of the input. */
+/** Flushes the last record at the end of the input.
+ *
+ * @category programs
+ */
 export const end: {
+  /**
+   * Data-last. Flushing a final record without a newline.
+   *
+   * **Example** (Flushing a final record without a newline)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   * const pending = Machine.push(Machine.MachineState.initial, "bolt,4", config).state
+   *
+   * Machine.end(config)(pending).records.length // => 1
+   * ```
+   */
   (config: MachineConfig): (state: MachineState) => Step
+  /**
+   * Data-first. Preserving both cells at end of input.
+   *
+   * **Example** (Preserving both cells at end of input)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   * const pending = Machine.push(Machine.MachineState.initial, "bolt,4", config).state
+   *
+   * const step = Machine.end(pending, config)
+   * A.map(step.records, Machine.RawRecord.textCells) // => [["bolt", "4"]]
+   * ```
+   */
   (state: MachineState, config: MachineConfig): Step
 } = dual(2, (state: MachineState, config: MachineConfig): Step => {
   const run = new Run(state, config)

@@ -143,8 +143,13 @@ type BindingNode = BindingPattern | BindingRestElement | ParamPattern
  * Whether a path is a TypeScript source file the hint reads: `.ts`, `.tsx`,
  * `.mts` or `.cts`, and not a declaration, generated or test file.
  *
- * @param file - Repository-relative or absolute path.
- * @returns `true` when hints may be computed for the file.
+ * **Details**
+ *
+ * `file` — Repository-relative or absolute path.
+ *
+ * Returns `true` when hints may be computed for the file.
+ *
+ *
  * @category predicates
  */
 export const isSchemaIdiomHintPath = (file: string): boolean => S.is(HintablePath)(file)
@@ -498,9 +503,12 @@ const covers =
  * the text; a fragment that occurs twice or not at all scopes nothing.
  * Resolution still reads the whole file. Hints are sorted by line.
  *
- * @param input - The file path, its full text and the optional just-written fragments.
- * @returns The advisory hints, in line order.
- * @category use-cases
+ * `input` — The file path, its full text and the optional just-written fragments.
+ *
+ * Returns the advisory hints, in line order.
+ *
+ *
+ * @category getters
  */
 export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<SchemaIdiomHint> =>
   isSchemaIdiomHintPath(input.file)
@@ -553,13 +561,49 @@ const bindingsAt = (node: Node): ReadonlyArray<string> =>
  * {@link schemaIdiomHints}: a parse with errors, or a file that does not import `effect/Schema` as a namespace, has no
  * hints.
  *
- * @param input - The file path, its full text and the optional just-written fragments.
- * @param parsed - The `oxc-parser` result for exactly that text.
- * @returns The advisory hints, in line order.
- * @category use-cases
+ * `input` — The file path, its full text and the optional just-written fragments.
+ *
+ * `parsed` — The `oxc-parser` result for exactly that text.
+ *
+ * Returns the advisory hints, in line order.
+ *
+ *
+ * @category getters
  */
 export const schemaIdiomHintsOfParse: {
+  /**
+   * Data-last. Skipping hints while a schema declaration is unfinished.
+   *
+   * **Example** (Skipping hints while a schema declaration is unfinished)
+   *
+   * ```ts
+   * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
+   * import * as O from "effect/Option"
+   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
+   *
+   * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "export const Row =", written: O.none() })
+   * const parsed = parseIdiomSource(input.file, input.text)
+   * schemaIdiomHintsOfParse(parsed)(input) // => []
+   * ```
+   */
   (parsed: ParseResult): (input: SchemaIdiomHintInput) => ReadonlyArray<SchemaIdiomHint>
+  /**
+   * Data-first. Identifying a timestamp represented by a date string.
+   *
+   * **Example** (Identifying a timestamp represented by a date string)
+   *
+   * ```ts
+   * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
+   * import * as O from "effect/Option"
+   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
+   *
+   * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "import * as S from \"effect/Schema\"; export const Row = S.Struct({ createdAt: S.DateFromString });", written: O.none() })
+   * const parsed = parseIdiomSource(input.file, input.text)
+   * schemaIdiomHintsOfParse(input, parsed)[0]?.kind // => "Instant"
+   * ```
+   */
   (input: SchemaIdiomHintInput, parsed: ParseResult): ReadonlyArray<SchemaIdiomHint>
 } = dual(2, (input: SchemaIdiomHintInput, parsed: ParseResult): ReadonlyArray<SchemaIdiomHint> => {
   if (A.isReadonlyArrayNonEmpty(parsed.errors)) {

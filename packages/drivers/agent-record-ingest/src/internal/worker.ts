@@ -82,7 +82,12 @@ const app = (env: IngestBindings) =>
 // An isolate is given one `env` for its life, so its handler is built at its first request and kept.
 const handlerFor = memoize(app)
 
-/** Cloudflare calls `fetch` with each request and the isolate's bindings. */
+/**
+ * Cloudflare calls `fetch` to handle incoming requests and `scheduled` to check for quiet harnesses at the scheduled
+ * time.
+ *
+ * @category constants
+ */
 export default {
   scheduled: dual(2, (event: { readonly scheduledTime: number }, env: QuietBindings) =>
     S.decodeEffect(S.DateTimeUtcFromMillis)(event.scheduledTime).pipe(

@@ -4,6 +4,8 @@
  * and any plain HTTP request with a 403, and remembers every host asked for. A tunnel ends when either side closes, or
  * when neither has sent anything for 300 seconds.
  *
+ * **Details**
+ *
  * Built on Effect's sockets (`@effect/platform-bun`'s socket server and TCP client), as `journey` probes a port.
  *
  * @packageDocumentation
@@ -34,13 +36,21 @@ import type { ProxyVerdict } from "./Alchemy.schema.ts"
 import { ProxyAsked } from "./Alchemy.schema.ts"
 import { registryHost } from "./AlchemyPin.rules.ts"
 
-/** A proxy that is listening: its port, and every request it was sent so far. */
+/**
+ * A proxy that is listening: its port, and every request it was sent so far.
+ *
+ * @category models
+ */
 export interface OpenProxy {
   readonly port: number
   readonly asked: Effect.Effect<ReadonlyArray<ProxyAsked>>
 }
 
-/** What the proxy does. */
+/**
+ * What the proxy does.
+ *
+ * @category services
+ */
 export interface RefusingProxyShape {
   /** A proxy listening until the scope closes. */
   readonly open: Effect.Effect<OpenProxy, RepoError, Scope.Scope>

@@ -3,6 +3,8 @@ type: Decision
 title: "Every boundary span says its outcome in an attribute"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/foundation/primitive/observability/src/Keys.vocab.ts#Outcome
 reversal: "Remove the helper; read the exception's tag."
 ---
 

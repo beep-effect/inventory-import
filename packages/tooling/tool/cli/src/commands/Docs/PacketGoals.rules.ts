@@ -21,10 +21,24 @@ import { resolveIdentifier } from "./FieldLinks.rules.ts"
 import { GoalStatus } from "./FrontmatterValue.schema.ts"
 import { readBody, visibleLines } from "./Markdown.rules.ts"
 
+/**
+ * The history entry for the command that derives a packet’s goal list.
+ *
+ * @category constants
+ */
 export const packetCommandHistory = "goals/documents-graph/history/2026-12-03-step-7-packet-command.md"
+/**
+ * The history entry for the migration to generated packet goal lists.
+ *
+ * @category constants
+ */
 export const packetSweepHistory = "goals/documents-graph/history/2026-12-03-step-7-packet-sweep.md"
 
-/** The stable inverse, computed solely from resolved forward links. */
+/**
+ * The stable inverse, computed solely from resolved forward links.
+ *
+ * @category getters
+ */
 export const packetGoals = (input: { readonly graph: DocumentGraph; readonly identifier: string }) => {
   const { graph, identifier } = input
   const target = resolveIdentifier({ value: identifier, targets: ["Exploration"], byPath: graph.documents })
@@ -58,13 +72,21 @@ export const packetGoals = (input: { readonly graph: DocumentGraph; readonly ide
   )
 }
 
-/** A multiline search restricted to the opening YAML mapping. */
+/**
+ * A multiline search restricted to the opening YAML mapping.
+ *
+ * @category getters
+ */
 export const goalsSearch = (packet: string): string =>
   String.raw`\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?` +
   packet +
   String.raw`[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$`
 
-/** Markdown retained in a packet in place of its inverse list. */
+/**
+ * Markdown retained in a packet in place of its inverse list.
+ *
+ * @category formatting
+ */
 export const goalsSentence = (packet: string): string =>
   "List this packet’s goals and their status with `bun run beep docs links " +
   packet +
@@ -75,6 +97,11 @@ export const goalsSentence = (packet: string): string =>
 const cells = (line: string): ReadonlyArray<string> =>
   A.map(Str.split(Str.replace(/^\s*\||\|\s*$/g, "")(line), "|"), Str.trim)
 
+/**
+ * A goal table with its parsed cells and the source interval to replace when rendering it.
+ *
+ * @category models
+ */
 export interface GoalTable {
   readonly first: number
   readonly end: number
@@ -83,7 +110,11 @@ export interface GoalTable {
   readonly raw: string
 }
 
-/** Goal membership tables outside fenced examples, indented code and quoted text. */
+/**
+ * Goal membership tables outside fenced examples, indented code and quoted text.
+ *
+ * @category getters
+ */
 export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
   const body = bodyOf(text)
   const lines = A.map(visibleLines(body.text), (line) => (Str.includes("|")(line) ? line : ""))
@@ -134,7 +165,11 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
   return A.fromIterable(tables())
 }
 
-/** The repository records behind the original prose-only opening cells. */
+/**
+ * The repository records behind the original prose-only opening cells.
+ *
+ * @category getters
+ */
 export const openingSource: Readonly<Record<string, { readonly fact: string; readonly source: string }>> = {
   "workspace-and-strictness": {
     fact: 'steps 0 to 2; accepted as opened ("packets")',
@@ -172,7 +207,11 @@ export const openingSource: Readonly<Record<string, { readonly fact: string; rea
   }
 }
 
-/** Remove a list without serializing the enclosing YAML or Markdown again. */
+/**
+ * Remove a list without serializing the enclosing YAML or Markdown again.
+ *
+ * @category combinators
+ */
 export const dropGoals = (input: {
   readonly text: string
   readonly mapping: Frontmatter.Mapping

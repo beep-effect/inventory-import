@@ -57,7 +57,11 @@ const manifestJson = S.fromJsonString(Manifest)
 // literal-case: the ingest Worker stores and reads R2 objects under the lowercase evidence/ prefix.
 const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
 
-/** Read all pages and verify segment content names before using a manifest to join chunks. */
+/**
+ * Read all pages and verify segment content names before using a manifest to join chunks.
+ *
+ * @category programs
+ */
 export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
   url: string
 ): Effect.fn.Return<

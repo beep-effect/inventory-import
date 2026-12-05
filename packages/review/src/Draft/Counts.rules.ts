@@ -30,7 +30,11 @@ const byRule = (mark: CellMark): boolean => CellMark.guards.Applied(mark) && App
 const fromFix = (mark: CellMark): boolean =>
   CellMark.guards.Applied(mark) && AppliedHow.isAnyOf(["Accepted", "Ruled"])(mark.how)
 
-/** Needs + cannot + ready + out + stored = total, and the kinds add up to needs. */
+/**
+ * Needs + cannot + ready + out + stored = total, and the kinds add up to needs.
+ *
+ * @category getters
+ */
 export function count(views: ReadonlyArray<RowView>): Counts {
   const totals = A.reduce(
     views,
@@ -56,7 +60,11 @@ export function count(views: ReadonlyArray<RowView>): Counts {
   return completeCounts(totals)
 }
 
-/** The rule fixes in force, grouped the same way, so a group can be undone at once. */
+/**
+ * The rule fixes in force, grouped the same way, so a group can be undone at once.
+ *
+ * @category getters
+ */
 export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixGroup> {
   const fixes = A.flatMap(views, (view) =>
     A.filterMap(

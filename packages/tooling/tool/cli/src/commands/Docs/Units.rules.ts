@@ -71,7 +71,11 @@ const addresses = (input: {
   ]
 }
 
-/** Read the addresses and lifecycle states at one immutable git tree. */
+/**
+ * Read the addresses and lifecycle states at one immutable git tree.
+ *
+ * @category getters
+ */
 export const unitIndex = (input: {
   readonly repository: UnitOfWork["repository"]
   readonly kinds: UnitKinds
@@ -113,7 +117,11 @@ export const unitIndex = (input: {
   )
 }
 
-/** Attribute packet paths and changed numbered rows on either side of a first-parent diff. */
+/**
+ * Attribute packet paths and changed numbered rows on either side of a first-parent diff.
+ *
+ * @category getters
+ */
 export const touchedUnits = (input: {
   readonly before: Readonly<Record<string, Entry>>
   readonly after: Readonly<Record<string, Entry>>

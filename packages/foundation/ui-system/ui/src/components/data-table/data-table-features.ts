@@ -244,6 +244,11 @@ const getShouldRemoveFilter: {
   return typeof filter.value === "string" && Str.isEmpty(filter.value)
 })
 
+/**
+ * The TanStack features registered for records tables.
+ *
+ * @category constants
+ */
 export const dataTableFeatures = tableFeatures({
   columnFilteringFeature,
   columnFacetingFeature,
@@ -270,4 +275,9 @@ export const dataTableFeatures = tableFeatures({
   columnMeta: metaHelper<DataTableColumnMeta>()
 })
 
+/**
+ * The TanStack Table feature set available to the records table.
+ *
+ * @category models
+ */
 export type DataTableFeatures = typeof dataTableFeatures

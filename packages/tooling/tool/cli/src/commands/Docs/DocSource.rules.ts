@@ -33,21 +33,6 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
-import { memberOverloads } from "../Laws/DocOverloads.check.ts"
-import type { BlockProblem } from "./DocBlock.rules.ts"
-import { fenceStretches, readScopedBlock } from "./DocBlock.rules.ts"
-import type { Imports } from "./DocFacets.rules.ts"
-import {
-  annotationsOf,
-  dualCall,
-  facetsOf,
-  importsOf,
-  kindOfFile,
-  overloadsOf,
-  printSignature
-} from "./DocFacets.rules.ts"
-import type { WrittenLink } from "./DocLinks.rules.ts"
-import { isUrlTarget, writtenLink, writtenLinks } from "./DocLinks.rules.ts"
 import type {
   DocAnnotations,
   DocApi,
@@ -63,8 +48,24 @@ import type {
   DocSeeTag,
   DocTwin,
   DocTwinForm
-} from "./DocModel.schema.ts"
-import { DocCategory, DocLinkResolution } from "./DocModel.schema.ts"
+} from "@beep/doc-model/DocModel.schema"
+import { DocCategory, DocLinkResolution } from "@beep/doc-model/DocModel.schema"
+
+import { memberOverloads } from "../Laws/DocOverloads.check.ts"
+import type { BlockProblem } from "./DocBlock.rules.ts"
+import { fenceStretches, readScopedBlock } from "./DocBlock.rules.ts"
+import type { Imports } from "./DocFacets.rules.ts"
+import {
+  annotationsOf,
+  dualCall,
+  facetsOf,
+  importsOf,
+  kindOfFile,
+  overloadsOf,
+  printSignature
+} from "./DocFacets.rules.ts"
+import type { WrittenLink } from "./DocLinks.rules.ts"
+import { isUrlTarget, writtenLink, writtenLinks } from "./DocLinks.rules.ts"
 
 /**
  * What a file is read against: the repository's root, the file from it, its module's import path, whether its
@@ -100,6 +101,8 @@ export interface SourceReading {
  */
 export interface FingerprintSource {
   readonly id: string
+  readonly reviewCategory: boolean
+  readonly categoryMissing: boolean
   readonly alias: O.Option<string>
   readonly file: string
   readonly code: string
@@ -792,6 +795,10 @@ const codeText = (node: ts.Node): string => {
   return A.join(A.fromIterable(parts()), "")
 }
 
+const needsCategoryReview = (api: DocApi.Encoded): boolean =>
+  api.scope !== "Member" &&
+  (api.category?.from === "Written" || (api.category === null && (api.form === "Function" || api.form === "Dual")))
+
 /**
  * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
  * project's type-checker.
@@ -818,6 +825,8 @@ export const readSource = (input: {
     if (input.captureFingerprints !== true || MutableHashMap.has(fingerprintSources, site.api.id)) return
     MutableHashMap.set(fingerprintSources, site.api.id, {
       id: site.api.id,
+      reviewCategory: needsCategoryReview(site.api),
+      categoryMissing: site.api.category === null,
       alias: site.alias === true ? O.some(site.api.apiName) : O.none(),
       file: context.file,
       code: A.join([site.prefix ?? "", ...A.map(site.code, codeText)], "\u0000"),
@@ -1286,8 +1295,8 @@ const opens =
   }
 
 /**
- * A source file's module: its import path, its package's name followed by the file's path under `src/` without its
- * extension (a folder for an `index`), and whether the package's `exports` open that path onto the file.
+ * A source file's module and whether the package exports it. Prefer the path matching the source stem, then an
+ * exact export alias. An internal module keeps its source stem.
  *
  * @category getters
  */
@@ -1299,8 +1308,20 @@ export const moduleOf = (input: {
   const bare = Str.replace(/\.tsx?$/, "")(input.underSrc)
   const subpath = bare === "index" ? "" : Str.replace(/\/index$/, "")(bare)
   const exportKey = Str.isEmpty(subpath) ? "." : `./${subpath}`
-  const exported = O.exists(exportEntry(input.exports)(exportKey), (entry) =>
-    opens({ target: `./src/${input.underSrc}`, star: entry.star })(entry.value)
-  )
-  return { moduleName: Str.isEmpty(subpath) ? input.packageName : `${input.packageName}/${subpath}`, exported }
+  const target = `./src/${input.underSrc}`
+  const direct = O.exists(exportEntry(input.exports)(exportKey), ({ star, value }) => opens({ target, star })(value))
+  const alias = direct
+    ? O.some(exportKey)
+    : A.findFirst(
+        R.keys(input.exports),
+        (key) =>
+          (key === "." || Str.startsWith("./")(key)) &&
+          !Str.includes("*")(key) &&
+          opens({ target, star: O.none() })(input.exports[key])
+      )
+  const published = O.match(alias, { onNone: () => subpath, onSome: (key) => (key === "." ? "" : Str.slice(2)(key)) })
+  return {
+    moduleName: Str.isEmpty(published) ? input.packageName : `${input.packageName}/${published}`,
+    exported: O.isSome(alias)
+  }
 }

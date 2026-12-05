@@ -333,7 +333,15 @@ const isHookCall: {
     })
 )
 
-/** What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why. */
+/**
+ * Whether a handed value is steady, a prop, or refused
+ *
+ * **Details**
+ *
+ * What a value handed to a ref (or to a subscription) is: steady, a prop the caller decides, or refused with why.
+ *
+ * @category models
+ */
 export const Verdict = S.Union([
   S.Struct({ kind: S.tag("Steady") }),
   S.Struct({ kind: S.tag("Prop"), name: S.String }),
@@ -342,10 +350,13 @@ export const Verdict = S.Union([
   S.toTaggedUnion("kind"),
   $I.annotate("RefCallbackVerdict", { description: "Whether a handed value is steady, a prop, or refused" })
 )
-/** The decoded value of `Verdict`. */
 export type Verdict = typeof Verdict.Type
-/** The encoded value of `Verdict`, written out. */
 export declare namespace Verdict {
+  /**
+   * The encoded value of `Verdict`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Steady" }
     | { readonly kind: "Prop"; readonly name: string }
@@ -1003,8 +1014,14 @@ class Handed extends S.Opaque<Handed, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A screen’s ref decisions and budget evidence
+ *
+ * **Details**
+ *
  * What one screen's tree says: every ref and subscription judged, and every other attribute, for a second look; or
  * where and why the law stopped. What it spent either way.
+ *
+ * @category models
  */
 export const ScreenRefs = S.TaggedUnion({
   Read: {
@@ -1017,13 +1034,26 @@ export const ScreenRefs = S.TaggedUnion({
   Stopped: { ...scanStopped, ...scanSpent }
 }).pipe($I.annotate("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
 
-/** The decoded value of `ScreenRefs`. */
 export type ScreenRefs = typeof ScreenRefs.Type
 
-/** The encoded value of `ScreenRefs`, written out, and each of its cases. */
 export declare namespace ScreenRefs {
+  /**
+   * Narrows `ScreenRefs` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<ScreenRefs, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `ScreenRefs` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `ScreenRefs` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly refs: ReadonlyArray<{ readonly line: number; readonly as: string; readonly verdict: Verdict.Encoded }>
@@ -1037,8 +1067,23 @@ export declare namespace ScreenRefs {
       readonly nestedMost: number
     }
   }
+  /**
+   * Narrows `ScreenRefs` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<ScreenRefs, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `ScreenRefs` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `ScreenRefs` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly line: number
@@ -1048,9 +1093,19 @@ export declare namespace ScreenRefs {
       readonly nestedMost: number
     }
   }
+  /**
+   * The encoded form accepted by the `ScreenRefs` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 
+/**
+ * A value handed to a ref, another attribute or a subscription
+ *
+ * @category models
+ */
 export type { Handed }
 
 /**
@@ -1058,7 +1113,19 @@ export type { Handed }
  * `hookModules` names, each by its exact specifier, the modules of the repository whose `use…` exports are hooks
  * besides React's and the atoms' (`@inventory/ui/hooks/use-data-table`).
  *
- * @example readScreen({ file: "List.tsx", source: "const List = () => <p ref={(node) => node?.focus()} />" }) // Read { refs: [{ as: "ref", verdict: { kind: "Refused", ... } }], ... }
+ * **Example** (Locating a callback ref that focuses its element)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readScreen } from "./refCallbacksCode.ts"
+ *
+ * const source = "const List = () => <p ref={(node) => node?.focus()} />"
+ * const report = readScreen({ file: "List.tsx", source })
+ * const refs = report._tag === "Read" ? report.refs : []
+ * A.map(refs, (ref) => [ref.as, ref.verdict.kind]) // => [["ref", "Refused"]]
+ * ```
+ *
+ * @category getters
  */
 export const readScreen = (input: {
   readonly file: string

@@ -20,9 +20,16 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 /**
  * What the reader could not take at the file's word, said above the table before the person imports: each warning
  * in the sentence the reader wrote, with the cells or rows it names. Nothing here changes a row's outcome.
+ *
+ * @category models
  */
 export type ReaderWarningsProps = { readonly table: Pick<StagedTable, "notes"> }
 
+/**
+ * Display the spreadsheet reader’s warnings alongside the staged review.
+ *
+ * @category constructors
+ */
 export function ReaderWarnings(props: ReaderWarningsProps) {
   const warnings = readerWarnings(props.table)
   // The same side room the review below takes, from the room the page has (the sidebar is already taken off).

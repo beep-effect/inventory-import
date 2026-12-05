@@ -11,17 +11,22 @@ import { CsvFatal, describeFinding } from "./CsvDiagnostic.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Why a CSV could not be read
+ *
+ * **Details**
+ *
  * Why a CSV could not be read: the findings that stopped it (today the first one).
  *
  * **Example** (Read the message)
  *
- * ```ts broken
+ * ```ts
+ * import * as Str from "effect/String"
  * import * as Csv from "@beep/csv/Csv"
  * import { CsvReadOptions } from "@beep/csv/CsvOptions"
  * import * as Result from "effect/Result"
  *
- * const read = Csv.parseResult('a,"b\nc', CsvReadOptions.default)
- * if (Result.isFailure(read)) read.failure.message // => 'CSV parse failed: a quote (") opened at 1:3 ...'
+ * const read = Csv.parseResult('a,"b\nc', CsvReadOptions.make({ quotes: "Strict" }))
+ * Result.isFailure(read) && Str.includes("is never closed")(read.failure.message) // => true
  * ```
  *
  * @category errors
@@ -43,8 +48,12 @@ export class CsvParseError extends S.TaggedError<CsvParseError, { readonly brand
   }
 }
 
-/** `CsvParseError` on the wire. */
 export declare namespace CsvParseError {
+  /**
+   * `CsvParseError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CsvParseError"
     readonly diagnostics: A.NonEmptyReadonlyArray<CsvFatal.Encoded>

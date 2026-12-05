@@ -11,7 +11,15 @@ import { Asked } from "./Asked.value.ts"
 import { LineAction } from "./LineAction.value.ts"
 import { LinesAction } from "./LinesAction.value.ts"
 
-/** The lines that ask the same: what they ask, each as it is said, and the presses that settle many. */
+/**
+ * Decision lines that ask the same question and their bulk choices
+ *
+ * **Details**
+ *
+ * The lines that ask the same: what they ask, each as it is said, and the presses that settle many.
+ *
+ * @category models
+ */
 export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symbol }>()(
   S.Struct({
     asked: Asked,
@@ -24,6 +32,11 @@ export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symb
   )
 ) {}
 export declare namespace LineGroup {
+  /**
+   * The encoded form accepted by the `LineGroup` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly asked: Asked.Encoded
     readonly lines: ReadonlyArray<{

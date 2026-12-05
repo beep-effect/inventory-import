@@ -20,6 +20,8 @@ import { SavedDecisions } from "./SavedDecisions.value.ts"
 /**
  * A row is either decided again or taken back in one change, never both: the screens make a change from one record
  * of rows, so a row that is in both names two things at once.
+ *
+ * @category predicates
  */
 export const clearsNoRowItSets = S.makeFilter(
   (delta: { readonly set: SavedDecisions; readonly clear: ReadonlyArray<string> }, _ast, options) => {
@@ -57,8 +59,14 @@ const NewSavedDecisions = SavedDecisions.pipe(
 )
 
 /**
+ * What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose decision was taken back
+ *
+ * **Details**
+ *
  * What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose
  * decision was taken back. Only the difference travels, so two screens deciding different rows do not collide.
+ *
+ * @category models
  */
 export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -85,8 +93,12 @@ export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: uni
       })
     )
 ) {}
-/** `DecisionDelta` on the wire. */
 export declare namespace DecisionDelta {
+  /**
+   * `DecisionDelta` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly set: SavedDecisions.Encoded
     readonly clear: ReadonlyArray<string>

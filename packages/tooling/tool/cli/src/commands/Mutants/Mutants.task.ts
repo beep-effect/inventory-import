@@ -3,6 +3,8 @@
  * against the mutant's proof and the package's story files, and says whether each is still noticed as its first run
  * found (the package's `mutants/README.md` says what each class means).
  *
+ * **Details**
+ *
  * Nothing about a package is written here. Each domain package keeps its own `mutants/mutants.json`: its story files,
  * its sample with the reason for each, and its mutants, each naming its own proof.
  *
@@ -84,17 +86,25 @@ const proofRan = S.Option(S.String).pipe(
 const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
 
 /**
+ * How many mutants are of one class
+ *
+ * **Details**
+ *
  * One count of a summary line: a class or a trial's holder, and how many.
  *
- * @category schemas
+ * @category models
  */
 export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I.id("Count"))(
   { name: TrialClass.pipe(S.annotateKey({ description: "The class, or what held it in its first run" })), count },
   { description: "How many mutants are of one class" }
 ) {}
 
-/** `Count` as it is written. */
 export declare namespace Count {
+  /**
+   * `Count` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: TrialClass.Encoded
     readonly count: number
@@ -102,9 +112,13 @@ export declare namespace Count {
 }
 
 /**
+ * One line of a run of a package's mutants
+ *
+ * **Details**
+ *
  * What `mutants` says, each one line.
  *
- * @category schemas
+ * @category models
  */
 export const MutantsFinding = S.TaggedUnion({
   Listed: {
@@ -174,17 +188,26 @@ export const MutantsFinding = S.TaggedUnion({
   Usage: { said: S.String.pipe(S.annotateKey({ description: "What is wrong with the flags" })) }
 }).pipe($I.annotate("MutantsFinding", { description: "One line of a run of a package's mutants" }))
 
-/**
- * The decoded value of `MutantsFinding`.
- *
- * @category models
- */
 export type MutantsFinding = typeof MutantsFinding.Type
 
-/** `MutantsFinding` as it is written, and each of its cases. */
 export declare namespace MutantsFinding {
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Listed"`.
+   *
+   * @category models
+   */
   export type Listed = Extract<MutantsFinding, { readonly _tag: "Listed" }>
+  /**
+   * The wire representation of the `Listed` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Listed {
+    /**
+     * The `Listed` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Listed"
       readonly key: string
@@ -194,23 +217,68 @@ export declare namespace MutantsFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"LeftOut"`. Read the decoded payload from `keys`.
+   *
+   * @category models
+   */
   export type LeftOut = Extract<MutantsFinding, { readonly _tag: "LeftOut" }>
+  /**
+   * The wire representation of the `LeftOut` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeftOut {
+    /**
+     * The `LeftOut` case of `MutantsFinding` in its serialized form, with `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LeftOut"
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NotRun"`.
+   *
+   * @category models
+   */
   export type NotRun = Extract<MutantsFinding, { readonly _tag: "NotRun" }>
+  /**
+   * The wire representation of the `NotRun` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotRun {
+    /**
+     * The `NotRun` case of `MutantsFinding` in its serialized form, with `key`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotRun"
       readonly key: string
       readonly reason: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Starting"`.
+   *
+   * @category models
+   */
   export type Starting = Extract<MutantsFinding, { readonly _tag: "Starting" }>
+  /**
+   * The wire representation of the `Starting` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Starting {
+    /**
+     * The `Starting` case of `MutantsFinding` in its serialized form, with `mutants`, `jobs`, `load`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Starting"
       readonly mutants: number
@@ -218,16 +286,46 @@ export declare namespace MutantsFinding {
       readonly load: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"BaselinePasses"`.
+   *
+   * @category models
+   */
   export type BaselinePasses = Extract<MutantsFinding, { readonly _tag: "BaselinePasses" }>
+  /**
+   * The wire representation of the `BaselinePasses` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaselinePasses {
+    /**
+     * The `BaselinePasses` case of `MutantsFinding` in its serialized form, with `proof`, `took`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaselinePasses"
       readonly proof: O.Option<string>
       readonly took: Duration.Duration
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"BaselineFails"`.
+   *
+   * @category models
+   */
   export type BaselineFails = Extract<MutantsFinding, { readonly _tag: "BaselineFails" }>
+  /**
+   * The wire representation of the `BaselineFails` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaselineFails {
+    /**
+     * The `BaselineFails` case of `MutantsFinding` in its serialized form, with `proof`, `took`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaselineFails"
       readonly proof: O.Option<string>
@@ -235,8 +333,23 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Ran"`.
+   *
+   * @category models
+   */
   export type Ran = Extract<MutantsFinding, { readonly _tag: "Ran" }>
+  /**
+   * The wire representation of the `Ran` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ran {
+    /**
+     * The `Ran` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ran"
       readonly key: string
@@ -246,16 +359,46 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Counted"`.
+   *
+   * @category models
+   */
   export type Counted = Extract<MutantsFinding, { readonly _tag: "Counted" }>
+  /**
+   * The wire representation of the `Counted` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` case of `MutantsFinding` in its serialized form, with `label`, `counts`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly label: string
       readonly counts: ReadonlyArray<Count.Encoded>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"TargetCounted"`.
+   *
+   * @category models
+   */
   export type TargetCounted = Extract<MutantsFinding, { readonly _tag: "TargetCounted" }>
+  /**
+   * The wire representation of the `TargetCounted` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TargetCounted {
+    /**
+     * The `TargetCounted` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TargetCounted"
       readonly target: string
@@ -269,8 +412,23 @@ export declare namespace MutantsFinding {
       readonly longest: Duration.Duration
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Wall"`.
+   *
+   * @category models
+   */
   export type Wall = Extract<MutantsFinding, { readonly _tag: "Wall" }>
+  /**
+   * The wire representation of the `Wall` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wall {
+    /**
+     * The `Wall` case of `MutantsFinding` in its serialized form, with `took`, `before`, `after`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wall"
       readonly took: Duration.Duration
@@ -278,15 +436,45 @@ export declare namespace MutantsFinding {
       readonly after: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Improved"`. Read the decoded payload from `keys`.
+   *
+   * @category models
+   */
   export type Improved = Extract<MutantsFinding, { readonly _tag: "Improved" }>
+  /**
+   * The wire representation of the `Improved` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Improved {
+    /**
+     * The `Improved` case of `MutantsFinding` in its serialized form, with `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Improved"
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Failed"`.
+   *
+   * @category models
+   */
   export type Failed = Extract<MutantsFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly key: string
@@ -298,42 +486,122 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Unknown"`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<MutantsFinding, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `MutantsFinding` in its serialized form, with `what`, `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly what: string
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Duplicated"`.
+   *
+   * @category models
+   */
   export type Duplicated = Extract<MutantsFinding, { readonly _tag: "Duplicated" }>
+  /**
+   * The wire representation of the `Duplicated` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Duplicated {
+    /**
+     * The `Duplicated` case of `MutantsFinding` in its serialized form, with `keys`, `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Duplicated"
       readonly keys: ReadonlyArray<string>
       readonly file: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NothingLeft"`.
+   *
+   * @category models
+   */
   export type NothingLeft = Extract<MutantsFinding, { readonly _tag: "NothingLeft" }>
+  /**
+   * The wire representation of the `NothingLeft` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NothingLeft {
+    /**
+     * The `NothingLeft` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NothingLeft"
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NoVitest"`. Read the decoded payload from `path`.
+   *
+   * @category models
+   */
   export type NoVitest = Extract<MutantsFinding, { readonly _tag: "NoVitest" }>
+  /**
+   * The wire representation of the `NoVitest` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoVitest {
+    /**
+     * The `NoVitest` case of `MutantsFinding` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoVitest"
       readonly path: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Usage"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Usage = Extract<MutantsFinding, { readonly _tag: "Usage" }>
+  /**
+   * The wire representation of the `Usage` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Usage {
+    /**
+     * The `Usage` case of `MutantsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Usage"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `MutantsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Listed.Encoded
     | LeftOut.Encoded
@@ -359,14 +627,40 @@ const { cases } = MutantsFinding
 /** A run that ends on one line. */
 const alone = (finding: MutantsFinding): ReadonlyArray<MutantsFinding> => A.of(finding)
 
-/** Text made one line, cut to `n` characters with an ellipsis. */
-export const short: { (n: number): (text: string) => string; (text: string, n: number): string } = dual(
-  2,
-  (text: string, n: number): string => {
-    const line = A.join(A.filter(Str.split(/\s+/)(text), Str.isNonEmpty), " ")
-    return line.length <= n ? line : `${Str.slice(0, n - 1)(line)}…`
-  }
-)
+/**
+ * Text made one line, cut to `n` characters with an ellipsis.
+ *
+ * @category formatting
+ */
+export const short: {
+  /**
+   * Data-last. Reserving the last character for an ellipsis.
+   *
+   * **Example** (Reserving the last character for an ellipsis)
+   *
+   * ```ts
+   * import { short } from "./Mutants.task.ts"
+   *
+   * short(4)("abcdef") // => "abc…"
+   * ```
+   */
+  (n: number): (text: string) => string
+  /**
+   * Data-first. Collapsing line breaks in a mutation report.
+   *
+   * **Example** (Collapsing line breaks in a mutation report)
+   *
+   * ```ts
+   * import { short } from "./Mutants.task.ts"
+   *
+   * short("old\n  value", 12) // => "old value"
+   * ```
+   */
+  (text: string, n: number): string
+} = dual(2, (text: string, n: number): string => {
+  const line = A.join(A.filter(Str.split(/\s+/)(text), Str.isNonEmpty), " ")
+  return line.length <= n ? line : `${Str.slice(0, n - 1)(line)}…`
+})
 
 /** A text as a quoted literal, its line ends and quotes shown. */
 const quoted = (text: string): string =>
@@ -388,7 +682,7 @@ const inSeconds: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding.match({
   Listed: (m) =>
@@ -448,10 +742,46 @@ const findFrom: {
  * The text of a file with a mutant's change made, or why it cannot be made: an anchor or the end not found, the old
  * text found other than once between them, or a change that changes nothing.
  *
- * @category rules
+ * @category combinators
  */
 export const applyMutant: {
+  /**
+   * Data-last. Rejecting an ambiguous change.
+   *
+   * **Example** (Rejecting an ambiguous change)
+   *
+   * ```ts
+   * import { applyMutant } from "./Mutants.task.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   *
+   * Result.isFailure(applyMutant(mutant)("const quantity = 1 + 1")) // => true
+   * ```
+   */
   (mutant: Mutant): (text: string) => Result.Result<string, string>
+  /**
+   * Data-first. Changing the unique match after the anchor.
+   *
+   * **Example** (Changing the unique match after the anchor)
+   *
+   * ```ts
+   * import { applyMutant } from "./Mutants.task.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   *
+   * Result.getOrThrow(applyMutant("const price = 1; const quantity = 1", mutant)) // => "const price = 1; const quantity = 0"
+   * ```
+   */
   (text: string, mutant: Mutant): Result.Result<string, string>
 } = dual(2, (text: string, mutant: Mutant): Result.Result<string, string> => {
   const origin: Result.Result<number, string> = Result.succeed(0)
@@ -513,14 +843,18 @@ const proofLimit = /\n {4}[0-9_]+\n {2}\)\n/g
 /**
  * The rule a line names, without how it stands and without its commands; none when the line names no rule.
  *
- * @category rules
+ * @category getters
  */
 export const ruleName = (text: string): O.Option<string> =>
   O.flatMap(Str.match(ruleNamePattern)(Str.replace(standing, "")(Str.trim(text))), (m) => A.get(m, 1))
 
 const lines = (text: string) => Str.split(/\r?\n/)(text)
 
-/** A test file's name without its folder and `.test.ts`. */
+/**
+ * A test file's name without its folder and `.test.ts`.
+ *
+ * @category getters
+ */
 export const fileOf = (path: string): string => Str.replace(".test.ts", "")(A.lastNonEmpty(Str.split("/")(path)))
 
 /** The name of a baseline's copy: its proof's, or `stories` where the stories run alone. */
@@ -615,6 +949,11 @@ class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("MutantRead", { description: "Evidence from a mutant proof and its stories" }))
 ) {}
 
+/**
+ * Evidence from a mutant proof and its stories
+ *
+ * @category models
+ */
 export type { Read }
 
 /** A test file a run was given: its path in the copy, absolute and normalized, and as the mutants file names it. */
@@ -743,10 +1082,51 @@ const trialOf: {
 /**
  * The rules the first run saw this mutant break that the proof no longer names.
  *
- * @category rules
+ * @category getters
  */
 export const weakerRules: {
+  /**
+   * Data-last. Naming a rule absent from the later trial.
+   *
+   * **Example** (Naming a rule absent from the later trial)
+   *
+   * ```ts
+   * import { weakerRules } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * const fewer = Trial.cases.Rule.make({ ...trial, rules: ["OtherRule"] })
+   * weakerRules(fewer)(mutant) // => ["NonNegative"]
+   * ```
+   */
   (trial: Trial): (mutant: Mutant) => ReadonlyArray<string>
+  /**
+   * Data-first. Keeping a rule still named in the current trial.
+   *
+   * **Example** (Keeping a rule still named in the current trial)
+   *
+   * ```ts
+   * import { weakerRules } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * weakerRules(mutant, trial) // => []
+   * ```
+   */
   (mutant: Mutant, trial: Trial): ReadonlyArray<string>
 } = dual(2, (mutant: Mutant, trial: Trial): ReadonlyArray<string> => {
   const first = A.sort(A.dedupe(A.filterMap(mutant.trialRules, Filter.fromPredicateOption(ruleName))), Order.String)
@@ -756,10 +1136,51 @@ export const weakerRules: {
 /**
  * How a mutant's run compares with its first run.
  *
- * @category rules
+ * @category getters
  */
 export const verdictOf: {
+  /**
+   * Data-last. Reporting weaker detection when only another rule holds.
+   *
+   * **Example** (Reporting weaker detection when only another rule holds)
+   *
+   * ```ts
+   * import { verdictOf } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * const other = Trial.cases.Rule.make({ ...trial, rules: ["OtherRule"] })
+   * verdictOf(other)(mutant) // => "Weaker"
+   * ```
+   */
   (trial: Trial): (mutant: Mutant) => Verdict
+  /**
+   * Data-first. Confirming that the original rule still detects the change.
+   *
+   * **Example** (Confirming that the original rule still detects the change)
+   *
+   * ```ts
+   * import { verdictOf } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * verdictOf(mutant, trial) // => "Same"
+   * ```
+   */
   (mutant: Mutant, trial: Trial): Verdict
 } = dual(2, (mutant: Mutant, trial: Trial): Verdict =>
   Trial.match(trial, {
@@ -784,7 +1205,11 @@ export const verdictOf: {
 // ---------------------------------------------------------------------------------------------------------------
 // The run.
 
-/** The flags of `mutants`, as given. */
+/**
+ * The flags of `mutants`, as given.
+ *
+ * @category models
+ */
 export interface MutantsFlags {
   /** The package's folder, from where the command was started. */
   readonly folder: string
@@ -804,7 +1229,11 @@ export interface MutantsFlags {
   readonly proofLimit: O.Option<Duration.Duration>
 }
 
-/** Says one line as the run goes, before its summary. */
+/**
+ * Says one line as the run goes, before its summary.
+ *
+ * @category models
+ */
 export type Say = (finding: MutantsFinding) => Effect.Effect<void>
 
 /**
@@ -855,7 +1284,7 @@ const loadAverage = Effect.fnUntraced(function* (): Effect.fn.Return<string, nev
  * Where a package's copies are made: under the root's `.scratch`, exactly as deep as the package, so every relative
  * path that leaves the package reaches the same file from a copy.
  *
- * @category rules
+ * @category programs
  */
 export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
   packageFolder: string
@@ -978,10 +1407,60 @@ const pickMutants = ({
 /**
  * Runs a package's mutants as `flags` say, saying each line as it goes, and gives the summary.
  *
- * @category rules
+ * @category programs
  */
 export const mutants: {
+  /**
+   * Data-last. Reporting an unknown mutant key before starting tests.
+   *
+   * **Example** (Reporting an unknown mutant key before starting tests)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Duration from "effect/Duration"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { mutants, type MutantsFlags } from "./Mutants.task.ts"
+   *
+   * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
+   * const flags: MutantsFlags = {
+   *   folder: ".", except: "", jobs: 1, keep: false, baseline: true, nice: 0,
+   *   timeout: Duration.seconds(30), proofLimit: O.none(),
+   *   all: false, list: false, sample: false, only: O.some("wrong-total")
+   * }
+   * const run = mutants(() => Effect.void)(flags).pipe(Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }))
+   * const findings = await Effect.runPromise(inTree(tree, run))
+   * A.flatMap(findings, (finding) => finding._tag === "Unknown" ? finding.keys : []) // => ["wrong-total"]
+   * ```
+   */
   (say: Say): (flags: MutantsFlags) => Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
+  /**
+   * Data-first. Refusing two conflicting mutant selections.
+   *
+   * **Example** (Refusing two conflicting mutant selections)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as Duration from "effect/Duration"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { mutants, type MutantsFlags } from "./Mutants.task.ts"
+   *
+   * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
+   * const flags: MutantsFlags = {
+   *   folder: ".", except: "", jobs: 1, keep: false, baseline: true, nice: 0,
+   *   timeout: Duration.seconds(30), proofLimit: O.none(),
+   *   all: true, list: false, sample: true, only: O.none()
+   * }
+   * const run = mutants(flags, () => Effect.void).pipe(Effect.provideService(Vitest, { missing: Effect.succeedNone, run: () => Effect.die("No test should run") }))
+   * const findings = await Effect.runPromise(inTree(tree, run))
+   * A.map(findings, (finding) => finding._tag) // => ["Usage"]
+   * ```
+   */
   (flags: MutantsFlags, say: Say): Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
 } = dual(
   2,

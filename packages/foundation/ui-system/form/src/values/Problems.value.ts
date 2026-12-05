@@ -12,7 +12,15 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 import { FormSentence } from "./FormSentence.value.ts"
 
-/** What is wrong with a form: a sentence for the form as a whole, and one for each box, by the box's path. */
+/**
+ * Every reason a form cannot be sent, said where it can be repaired
+ *
+ * **Details**
+ *
+ * What is wrong with a form: a sentence for the form as a whole, and one for each box, by the box's path.
+ *
+ * @category models
+ */
 export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol }>()(
   S.Struct({
     form: S.Option(FormSentence).pipe(
@@ -34,19 +42,33 @@ export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol
   static readonly hasProblems = (problems: Problems): boolean => O.isSome(problems.form) || Problems.hasFields(problems)
 }
 
-/** `Problems` as it is encoded. */
 export declare namespace Problems {
+  /**
+   * The form-level problem and the problems recorded against field paths.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly form: O.Option<FormSentence.Encoded>
     readonly fields: { readonly [x: string]: string }
   }
 }
 
-/** A form with nothing wrong. */
+/**
+ * A form with nothing wrong.
+ *
+ * @category constructors
+ */
 export const noProblems: Problems = Problems.make({})
 
-/** A sentence about the form as a whole, with no reference, and no box. */
+/** A sentence about the form as a whole, with no reference, and no box.
+ *
+ * @category constructors
+ */
 export const saidOfForm = (sentence: string): Problems => Problems.make({ form: FormSentence.makeOption({ sentence }) })
 
-/** Whether anything is wrong. */
+/** Whether anything is wrong.
+ *
+ * @category predicates
+ */
 export const hasProblems = Problems.hasProblems

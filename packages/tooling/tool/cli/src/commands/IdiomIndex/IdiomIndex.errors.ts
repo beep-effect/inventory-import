@@ -11,7 +11,11 @@ import * as Inspectable from "effect/Inspectable"
 
 import { RepoError } from "../../Cli.errors.ts"
 
-/** Keep the action and the underlying filesystem or schema error in the CLI's sentence. */
+/**
+ * Keep the action and the underlying filesystem or schema error in the CLI's sentence.
+ *
+ * @category converting
+ */
 export const mapFileError = (action: string) =>
   Effect.mapError((cause: unknown) =>
     RepoError.make({ path: action, message: `${action}: ${Inspectable.toStringUnknown(cause, 0)}` })

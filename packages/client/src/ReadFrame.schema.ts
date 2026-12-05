@@ -8,6 +8,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
 
+/**
+ * The entries and caught-up marker read from a model's event stream.
+ *
+ * @category models
+ */
 export const ReadFrame = S.TaggedUnion({
   Entry: {
     commandId: S.String.annotateKey({ description: "The command that produced this event" }),
@@ -22,30 +27,72 @@ export const ReadFrame = S.TaggedUnion({
 
 export type ReadFrame = typeof ReadFrame.Type
 
-/** The cases of a read frame and their encoded forms. */
 export declare namespace ReadFrame {
+  /**
+   * Narrows `ReadFrame` to records whose `_tag` is `"Entry"`.
+   *
+   * @category models
+   */
   export type Entry = Extract<ReadFrame, { readonly _tag: "Entry" }>
+  /**
+   * The wire representation of the `Entry` case of `ReadFrame` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Entry {
+    /**
+     * The `Entry` case of `ReadFrame` in its serialized form, with `commandId`, `seq`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Entry"
       readonly commandId: string
       readonly seq: number
     }
   }
+  /**
+   * Narrows `ReadFrame` to records whose `_tag` is `"CaughtUp"`.
+   *
+   * @category models
+   */
   export type CaughtUp = Extract<ReadFrame, { readonly _tag: "CaughtUp" }>
+  /**
+   * The wire representation of the `CaughtUp` case of `ReadFrame` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CaughtUp {
+    /**
+     * The `CaughtUp` case of `ReadFrame` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CaughtUp"
     }
   }
+  /**
+   * The encoded form accepted by the `ReadFrame` schema.
+   *
+   * @category models
+   */
   export type Encoded = Entry.Encoded | CaughtUp.Encoded
 }
 
-/** What the client needs from the library's event stream. */
+/**
+ * What the client needs from the library's event stream.
+ *
+ * @category models
+ */
 export type Frame =
   | { readonly envelope: { readonly commandId: string; readonly seq: number } }
   | { readonly _tag: "CaughtUp" }
 
-/** Projects the library's event into the fields used by the prediction fold. */
+/**
+ * Projects the library's event into the fields used by the prediction fold.
+ *
+ * @category getters
+ */
 export const readFrameOf = (frame: Frame): ReadFrame =>
   "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})

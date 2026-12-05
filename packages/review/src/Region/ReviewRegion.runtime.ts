@@ -71,18 +71,28 @@ import { ruleFixModes } from "./values/RuleFixMode.value.ts"
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.Applied
 
-/** The caller's rule for a row whose value the person typed: what is still wrong with it, or nothing. */
+/**
+ * The caller's rule for a row whose value the person typed: what is still wrong with it, or nothing.
+ *
+ * @category models
+ */
 export type Recheck = (input: {
   readonly row: ReviewRow
   readonly cells: Readonly<Record<string, string>>
 }) => O.Option<Problem>
 
-/** The caller's own answer on a row that needs the person, or nothing for a row it does not fit. */
+/**
+ * The caller's own answer on a row that needs the person, or nothing for a row it does not fit.
+ *
+ * @category models
+ */
 export type RowActionFor = (row: ReviewRow) => O.Option<RowAction>
 
 /**
  * What a region is made from: the caller's atoms. Everything the region's atoms work from is one of these, so
  * nothing the caller says is taken once and kept; only the section's name stays the same.
+ *
+ * @category models
  */
 export interface RegionInput {
   readonly rows: Atom.Atom<ReadonlyArray<ReviewRow>>
@@ -139,7 +149,11 @@ class FacetOption extends S.Opaque<FacetOption, { readonly brand: unique symbol 
   )
 ) {}
 
-/** One facet column's choices: spellings that read the same are one choice, with the rows it has in the view on screen. */
+/**
+ * One facet column's choices: spellings that read the same are one choice, with the rows it has in the view on screen.
+ *
+ * @category models
+ */
 export interface Facet {
   readonly column: ReviewColumn
   readonly options: ReadonlyArray<FacetOption>
@@ -153,7 +167,11 @@ class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/** Where focus is going: the move wanted once the list has changed, and the row "Next problem" last went to. */
+/**
+ * Where focus is going: the move wanted once the list has changed, and the row "Next problem" last went to.
+ *
+ * @category models
+ */
 export interface Nav {
   readonly wanted: O.Option<Wanted>
   readonly stepped: O.Option<string>
@@ -181,7 +199,11 @@ const defsOf = (columns: ReadonlyArray<ReviewColumn>) =>
 /** The work list's rail beside the table (`w-44`). */
 const railWidth = 176
 
-/** Everything one region is given, owns and works out, before the table has a say. */
+/**
+ * Everything one region is given, owns and works out, before the table has a say.
+ *
+ * @category models
+ */
 export interface Region {
   /** Names the region's section on the page (`data-review-region`), so focus can be put inside it. */
   readonly id: string
@@ -354,9 +376,71 @@ const facetsOf: {
     })
 )
 
-/** Makes one region's atoms from what its caller gives it. */
+/**
+ * Makes one region's atoms from what its caller gives it.
+ *
+ * @category constructors
+ */
 export const makeRegion: {
+  /**
+   * Data-last. Beginning in proposal mode before any rule is applied.
+   *
+   * **Example** (Beginning in proposal mode before any rule is applied)
+   *
+   * ```ts
+   * import { makeRegion, type RegionInput } from "./ReviewRegion.runtime.ts"
+   * import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+   * import { deciding, noActs, noRecheck, noRowAction, noWordsGiven, proposes } from "@inventory/review/Region/ReviewRegion.atoms"
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   *
+   * import { vi } from "vitest"
+   *
+   * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
+   * const registry = AtomRegistry.make()
+   * const decisions = Atom.make(proposing([]))
+   * const input: RegionInput = {
+   *   id: "import-review", rows: Atom.make([]), columns: Atom.make([]), decisions, keepState: decisions,
+   *   keepAct: noActs, history: O.none(), problemKinds: Atom.make([]), recheck: noRecheck, ruleFixes: proposes,
+   *   words: noWordsGiven, rowAction: noRowAction, readOnly: deciding
+   * }
+   *
+   * const region = makeRegion(registry)(input)
+   * registry.get(region.rejects) // => false
+   * registry.dispose()
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry): (input: RegionInput) => Region
+  /**
+   * Data-first. Opening a review queue with no outstanding decisions.
+   *
+   * **Example** (Opening a review queue with no outstanding decisions)
+   *
+   * ```ts
+   * import { makeRegion, type RegionInput } from "./ReviewRegion.runtime.ts"
+   * import { proposing } from "@inventory/review/Draft/DraftStart.rules"
+   * import { deciding, noActs, noRecheck, noRowAction, noWordsGiven, proposes } from "@inventory/review/Region/ReviewRegion.atoms"
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   *
+   * import { vi } from "vitest"
+   *
+   * vi.mock("@inventory/ui/ContentWidth.browser", () => ({ sidebarWasOpen: () => true }))
+   * const registry = AtomRegistry.make()
+   * const decisions = Atom.make(proposing([]))
+   * const input: RegionInput = {
+   *   id: "import-review", rows: Atom.make([]), columns: Atom.make([]), decisions, keepState: decisions,
+   *   keepAct: noActs, history: O.none(), problemKinds: Atom.make([]), recheck: noRecheck, ruleFixes: proposes,
+   *   words: noWordsGiven, rowAction: noRowAction, readOnly: deciding
+   * }
+   *
+   * const region = makeRegion(input, registry)
+   * registry.get(region.left) // => 0
+   * registry.dispose()
+   * ```
+   */
   (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region
 } = dual(2, (input: RegionInput, registry: AtomRegistry.AtomRegistry): Region => {
   const { problemKinds } = input

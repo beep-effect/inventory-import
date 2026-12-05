@@ -1,13 +1,11 @@
 /**
- * A package's tarball as the Python script the repin replaced read and wrote it with Python's `tarfile` and `gzip`, byte for
- * byte: the members read from the registry's archive, and the archive written back out in the pax format with no pax
- * header of the reader's own, then framed as Python's `GzipFile` frames it (no name, no time, level 6's flags, the
- * CRC-32 and the size). The deflate between the frame's ends is not here: it is `Deflate.service.ts`.
+ * Reads registry tarballs and writes reproducible pax archives and gzip frames compatible with Python's tarfile and gzip.
  *
- * What the reader takes is what the registry serves: ustar headers of regular files (type `0`, or the old NUL), each
- * with its prefix joined to its name as `tarfile` joins them. Any other member (a directory, a link, a pax or GNU
- * header) stops the move by name, where `tarfile` would have read it: no build of the library has held one
- * (2026-11-29, all nineteen packages of commit 449ba5c).
+ * **Details**
+ *
+ * The reader joins each ustar prefix to its file name and accepts regular files with type zero or NUL.
+ * It reports the name of any unsupported member, including directories, links, and pax or GNU headers.
+ * The writer omits the gzip name and timestamp. Its caller supplies the compressed stream.
  *
  * @packageDocumentation
  */
@@ -116,7 +114,16 @@ const blocksOf = (size: number): number => Math.ceil(size / blockSize) * blockSi
  * The members of an uncompressed tar archive, in order, as `tarfile` lists them, up to the first block of zeros; or
  * the sentence that says why it is not one this reader takes.
  *
- * @example tarMembers(new Uint8Array(1024)) // Result.succeed([])
+ * **Example** (Reading the end of an empty archive)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { tarMembers } from "./AlchemyTar.rules.ts"
+ *
+ * Result.getOrThrow(tarMembers(new Uint8Array(1024))).length // => 0
+ * ```
+ *
+ * @category converting
  */
 export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMember>, string> => {
   const members = Iterable.unfold(0, (offset): O.Option<readonly [Result.Result<TarMember, string>, number]> => {
@@ -347,7 +354,15 @@ const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
  * The archive `tarfile` writes in the pax format from these members, with no pax header of the reader's own: each
  * member, two blocks of zeros, and zeros to a whole record of twenty blocks.
  *
- * @example tarArchive([]).length // 10240
+ * **Example** (Padding an empty tar archive)
+ *
+ * ```ts
+ * import { tarArchive } from "./AlchemyTar.rules.ts"
+ *
+ * tarArchive([]).length // => 10240
+ * ```
+ *
+ * @category converting
  */
 export const tarArchive = (members: ReadonlyArray<TarMember>): Uint8Array => {
   const body = joined(A.flatMap(members, memberBytes))
@@ -363,7 +378,15 @@ const crcTable = A.map(A.range(0, 255), (n) =>
 /**
  * The CRC-32 of some bytes, as gzip's trailer holds it.
  *
- * @example crc32(new TextEncoder().encode("123456789")) // 0xcbf43926
+ * **Example** (Computing the gzip checksum for nine ASCII digits)
+ *
+ * ```ts
+ * import { crc32 } from "./AlchemyTar.rules.ts"
+ *
+ * crc32(new TextEncoder().encode("123456789")) // => 0xcbf43926
+ * ```
+ *
+ * @category converting
  */
 export const crc32 = (bytes: Uint8Array): number =>
   (A.reduce(A.fromIterable(bytes), 0xffffffff, (c, byte) => (crcTable[(c ^ byte) & 0xff] ?? 0) ^ (c >>> 8)) ^
@@ -378,7 +401,16 @@ const littleEndian = (n: number): Uint8Array => Uint8Array.of(n & 0xff, (n >>> 8
  * no flags, no time, no extra flags, an unknown system (255); then the stream; then the CRC-32 and size of what was
  * deflated.
  *
- * @example gzipFramed({ raw, deflated }).subarray(0, 10) // 1f 8b 08 00 00 00 00 00 00 ff
+ * **Example** (Framing an empty deflate stream without a timestamp)
+ *
+ * ```ts
+ * import { gzipFramed } from "./AlchemyTar.rules.ts"
+ *
+ * const frame = gzipFramed({ raw: new Uint8Array(0), deflated: Uint8Array.of(3, 0) })
+ * Array.from(frame.subarray(0, 10)) // => [31, 139, 8, 0, 0, 0, 0, 0, 0, 255]
+ * ```
+ *
+ * @category converting
  */
 export const gzipFramed = ({ raw, deflated }: { readonly raw: Uint8Array; readonly deflated: Uint8Array }) =>
   joined([

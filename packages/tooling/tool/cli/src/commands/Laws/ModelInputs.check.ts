@@ -18,6 +18,8 @@
  * glob is what takes the file out, the refusal names that glob, to remove or narrow, since no glob added can help. A
  * relative import that names no file is refused too.
  *
+ * **Details**
+ *
  * What it reads as turbo does: the package's `turbo.json` with its comments; a glob relative to the package, one
  * under `$TURBO_ROOT$/` relative to the root, `$TURBO_DEFAULT$` as every file inside the package (none reached through
  * `../`), a `!` glob as one taken out; `**`, `*`, `?` and `{a,b}`. Turbo's `$TURBO_DEFAULT$` leaves out what git
@@ -63,17 +65,25 @@ import { encodedTestFile } from "./Encoded.check.ts"
 import { readImports } from "./internal/importsCode.ts"
 
 /**
+ * Whether a file is imported, or named by a mutants file
+ *
+ * **Details**
+ *
  * How a walk came to a file: a file imports it, or the package's mutants file names it.
  *
- * @category schemas
+ * @category models
  */
 export const ReachedBy = LiteralKit(["Imports", "Names"]).pipe(
   $I.annotate("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
 )
 export type ReachedBy = typeof ReachedBy.Type
 
-/** The encoded value of `ReachedBy`, written out. */
 export declare namespace ReachedBy {
+  /**
+   * The encoded value of `ReachedBy`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Imports" | "Names"
 }
 
@@ -84,10 +94,14 @@ const reachedWords: (by: ReachedBy) => string = ReachedBy.match({
 })
 
 /**
+ * Every file a model imports in the inputs of each task that reads it, or each one missing
+ *
+ * **Details**
+ *
  * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
  * is not (missing, or taken out by a `!` glob), and each relative import that names no file.
  *
- * @category schemas
+ * @category models
  */
 export const ModelInputsFinding = S.TaggedUnion({
   Held: {
@@ -142,31 +156,70 @@ export const ModelInputsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ModelInputsFinding`.
- *
- * @category models
- */
 export type ModelInputsFinding = typeof ModelInputsFinding.Type
 
-/** The encoded value of `ModelInputsFinding`, written out, and each of its cases. */
 export declare namespace ModelInputsFinding {
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<ModelInputsFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `ModelInputsFinding` in its serialized form, with `walked`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly walked: number
       readonly files: number
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ModelInputsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Unmatched"`.
+   *
+   * @category models
+   */
   export type Unmatched = Extract<ModelInputsFinding, { readonly _tag: "Unmatched" }>
+  /**
+   * The wire representation of the `Unmatched` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unmatched {
+    /**
+     * The `Unmatched` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unmatched"
       readonly task: string
@@ -177,8 +230,23 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Outside"`.
+   *
+   * @category models
+   */
   export type Outside = Extract<ModelInputsFinding, { readonly _tag: "Outside" }>
+  /**
+   * The wire representation of the `Outside` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Outside {
+    /**
+     * The `Outside` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Outside"
       readonly task: string
@@ -190,8 +258,23 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"TakenOut"`.
+   *
+   * @category models
+   */
   export type TakenOut = Extract<ModelInputsFinding, { readonly _tag: "TakenOut" }>
+  /**
+   * The wire representation of the `TakenOut` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TakenOut {
+    /**
+     * The `TakenOut` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenOut"
       readonly task: string
@@ -202,16 +285,46 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Unresolved"`.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<ModelInputsFinding, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of the `Unresolved` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * The `Unresolved` case of `ModelInputsFinding` in its serialized form, with `file`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly file: string
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"NotAFile"`.
+   *
+   * @category models
+   */
   export type NotAFile = Extract<ModelInputsFinding, { readonly _tag: "NotAFile" }>
+  /**
+   * The wire representation of the `NotAFile` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAFile {
+    /**
+     * The `NotAFile` case of `ModelInputsFinding` in its serialized form, with `file`, `named`, `dir`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAFile"
       readonly file: string
@@ -219,6 +332,11 @@ export declare namespace ModelInputsFinding {
       readonly dir: string
     }
   }
+  /**
+   * The encoded form accepted by the `ModelInputsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
@@ -241,7 +359,7 @@ const plural: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const modelInputsSentence: (finding: ModelInputsFinding) => Line = ModelInputsFinding.match({
   Held: ({ walked, files }) =>
@@ -318,7 +436,15 @@ const expanded = (glob: string): ReadonlyArray<string> =>
  * Whether a path fits a glob as turbo reads one: `**` any folders (none included), `*` and `?` within a name, `{a,b}`
  * either.
  *
- * @example globFits("src/**\/*.view.ts")("src/Catalog.view.ts") // true
+ * **Example** (Matching a view file at the root of a source tree)
+ *
+ * ```ts
+ * import { globFits } from "./ModelInputs.check.ts"
+ *
+ * globFits("src/**\/*.view.ts")("src/Catalog.view.ts") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const globFits = (glob: string): ((path: string) => boolean) => {
   const expressions = A.map(expanded(glob), (one) => {
@@ -466,7 +592,7 @@ interface Walk extends Imported {
  * Walks the relative imports of every model, Api, aggregate and decision of every package it holds, and of every code
  * file of the package a task's inputs read, and holds each file reached to the inputs of each task that reads it.
  *
- * @category rules
+ * @category programs
  */
 export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Effect.fn.Return<
   ReadonlyArray<ModelInputsFinding>,

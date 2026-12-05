@@ -1,6 +1,8 @@
 /**
  * Structured answers from OpenRouter through `effect/ai`. Rules this service keeps so callers do not have to:
  *
+ * **Details**
+ *
  * - The key stays here, redacted. With no key, or AI turned off, every call fails with `noKey` and no request is made;
  *   the caller takes its non-AI path.
  * - One retry policy (`ModelPolicy`), and only for transient failures; a refused key or an answer that does not fit is
@@ -58,9 +60,72 @@ export interface OpenRouterShape {
   readonly status: ModelStatus
   /** One structured answer. Pass an `S.Struct`: models answer with a JSON object. */
   readonly generateObject: {
+    /**
+     * Data-last. Capture the response schema before supplying the prompt.
+     *
+     * **Example** (Use the same response schema with a scripted model)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     *
+     * import { OpenRouter, type OpenRouterShape } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     * const Prompt = ModelPrompt.make({ name: "greeting", prompt: "Say hello." })
+     * const Greeting = S.Struct({ greeting: S.String })
+     * const replies = [{ text: '{"greeting":"Hello"}', modelId: O.none() }]
+     * const options = { model, fallbackModels: [], policy: ModelPolicy.default }
+     *
+     * const scripted = OpenRouterTest.scripted(replies, options)
+     * const result = await Effect.runPromise(Effect.gen(function* () {
+     *   const client: OpenRouterShape = yield* OpenRouter
+     *   const generate = client.generateObject(Greeting)
+     *   return yield* generate(Prompt)
+     * }).pipe(Effect.provide(scripted.layer)))
+     *
+     * result.value
+     * // => { greeting: "Hello" }
+     * ```
+     */
     <Sc extends AnswerSchema>(
       schema: Sc
     ): (self: ModelPrompt) => Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
+    /**
+     * Data-first. Supply the prompt and response schema in the same call.
+     *
+     * **Example** (Decode a scripted answer to a greeting prompt)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as S from "effect/Schema"
+     *
+     * import { OpenRouter, type OpenRouterShape } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+     * import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+     *
+     * const model = ModelId.make("scripted/primary")
+     * const Prompt = ModelPrompt.make({ name: "greeting", prompt: "Say hello." })
+     * const Greeting = S.Struct({ greeting: S.String })
+     * const replies = [{ text: '{"greeting":"Hello"}', modelId: O.none() }]
+     * const options = { model, fallbackModels: [], policy: ModelPolicy.default }
+     *
+     * const scripted = OpenRouterTest.scripted(replies, options)
+     * const result = await Effect.runPromise(Effect.gen(function* () {
+     *   const client: OpenRouterShape = yield* OpenRouter
+     *   return yield* client.generateObject(Prompt, Greeting)
+     * }).pipe(Effect.provide(scripted.layer)))
+     *
+     * result.value.greeting
+     * // => "Hello"
+     * ```
+     */
     <Sc extends AnswerSchema>(self: ModelPrompt, schema: Sc): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable>
   }
 }
@@ -76,7 +141,54 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
    * it builds nothing and every call fails with `noKey`.
    */
   static readonly layer: {
+    /**
+     * Data-first. Build the service from settings and a retry policy together.
+     *
+     * **Example** (Read the disabled model status without calling the provider)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as FetchHttpClient from "effect/http/FetchHttpClient"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * const settings = OpenRouterSettings.make({ model, enabled: false })
+     * const service = OpenRouter.layer(settings, ModelPolicy.default).pipe(Layer.provide(FetchHttpClient.layer))
+     *
+     * Effect.runSync(Effect.map(OpenRouter, (client) => client.status.kind).pipe(Effect.provide(service)))
+     * // => "Off"
+     * ```
+     */
     (settings: OpenRouterSettings, policy: ModelPolicy): Layer.Layer<OpenRouter, never, HttpClient.HttpClient>
+    /**
+     * Data-last. Capture the retry policy before supplying host settings.
+     *
+     * **Example** (Keep the host policy when the deployment has no key)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as FetchHttpClient from "effect/http/FetchHttpClient"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * const configure = OpenRouter.layer(ModelPolicy.default)
+     * const service = configure(OpenRouterSettings.make({ model })).pipe(Layer.provide(FetchHttpClient.layer))
+     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     *
+     * status.kind === "Off" && status.why === "NoKey"
+     * // => true
+     * ```
+     */
     (policy: ModelPolicy): (settings: OpenRouterSettings) => Layer.Layer<OpenRouter, never, HttpClient.HttpClient>
   } = dual(
     2,
@@ -92,7 +204,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
             return OpenRouter.of({ status, generateObject })
           }
           const status: OpenRouterShape["status"] = modelStatusOf(access)
-          // The provider's text is logged in development only (Benjamin, 2026-11-29); there the key is cut out of it.
+          // The provider's text is logged in development only; there the key is cut out of it.
           const providerText = settings.providerText
             ? O.some((text: string) => Str.replaceAll(Redacted.value(access.apiKey), "[REDACTED]")(text))
             : O.none()
@@ -153,7 +265,50 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
 
   /** `layer` over the platform's `fetch`: what a Worker uses. */
   static readonly layerFetch: {
+    /**
+     * Data-first. Build the service from settings and a retry policy together.
+     *
+     * **Example** (Read the disabled model status without calling the provider)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * const settings = OpenRouterSettings.make({ model, enabled: false })
+     * const service = OpenRouter.layerFetch(settings, ModelPolicy.default)
+     *
+     * Effect.runSync(Effect.map(OpenRouter, (client) => client.status.kind).pipe(Effect.provide(service)))
+     * // => "Off"
+     * ```
+     */
     (settings: OpenRouterSettings, policy: ModelPolicy): Layer.Layer<OpenRouter>
+    /**
+     * Data-last. Capture the retry policy before supplying host settings.
+     *
+     * **Example** (Keep the host policy when the deployment has no key)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { OpenRouter } from "@beep/openrouter/OpenRouter"
+     * import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+     * import { ModelId } from "@beep/openrouter/OpenRouterModel"
+     *
+     * const model = ModelId.make("scripted/primary")
+     *
+     * const configure = OpenRouter.layerFetch(ModelPolicy.default)
+     * const service = configure(OpenRouterSettings.make({ model }))
+     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     *
+     * status.kind === "Off" && status.why === "NoKey"
+     * // => true
+     * ```
+     */
     (policy: ModelPolicy): (settings: OpenRouterSettings) => Layer.Layer<OpenRouter>
   } = dual(2, (settings: OpenRouterSettings, policy: ModelPolicy): Layer.Layer<OpenRouter> =>
     OpenRouter.layer(settings, policy).pipe(Layer.provide(FetchHttpClient.layer))

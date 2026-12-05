@@ -1,6 +1,8 @@
 /**
  * What the dual-helper and readonly laws read in a file's tree.
  *
+ * **Details**
+ *
  * A helper is a function of ours given a name where it is declared: `function f(a, b) {}`, `const f = (a, b) => …`
  * with no type of its own on `f`, or `const f = Effect.fn("f")(function* (a, b) {…})`. What a library's type sets the
  * order of is not read outside service contracts and layer implementations: a function handed to a call, a method or a callback in an object (a call's options, a
@@ -60,7 +62,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { Node } from "./tryCode.ts"
 import { children, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
-/** The names a helper's parameter takes when it is the value the helper acts on. */
+/**
+ * The names a helper's parameter takes when it is the value the helper acts on.
+ *
+ * @category constants
+ */
 export const subjectNames: ReadonlyArray<string> = ["cause", "error", "self", "input"]
 
 const nodesIn = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
@@ -148,7 +154,11 @@ const walkDepthFirst = <T>(roots: ReadonlyArray<T>) =>
     }
   }
 
-/** Every node of a tree once, with the last child visited first. */
+/**
+ * Every node of a tree once, with the last child visited first.
+ *
+ * @category getters
+ */
 export const nodesOf = (program: Node): ReadonlyArray<Node> => A.fromIterable(walkDepthFirst([program])(children))
 
 /** A named module member; unrelated libraries' similarly named helpers do not qualify. */
@@ -482,7 +492,19 @@ const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
 /**
  * Where a declared helper of two values or more names the value it acts on and is not `dual`.
  *
- * @example helpersNotDual(program of "const refusal = (method, key, cause) => 1") // [its offset]
+ * **Example** (Finding a helper whose subject is the last parameter)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { helpersNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const refusal = (method, key, cause) => 1"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * helpersNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const helpersNotDual = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -576,7 +598,19 @@ const keyedChildren = (node: Node): ReadonlyArray<readonly [string, Node]> =>
  * property, a mapped type's properties, or a mutable array or tuple type in a property's own type or a type alias;
  * outside another library's augmented types.
  *
- * @example mutableProperties(program of "type A = { a: number }") // [its offset]
+ * **Example** (Finding a writable property on a type alias)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { mutableProperties } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "type A = { a: number }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * mutableProperties(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const mutableProperties = (program: Node): ReadonlyArray<number> => {
   const steps = walkDepthFirst<Step>([{ node: program, parent: O.none(), inProperty: false, inTest: false }])(({
@@ -790,7 +824,19 @@ const driftComparison = (node: Node): ReadonlyArray<Node> => {
  * The names of the exported schemas whose `Encoded` a file writes out, in `export declare namespace X`, for the drift
  * test `laws encoded` writes.
  *
- * @example writtenEncodeds(program of "export const A = S.String; export declare namespace A { export type Encoded = string }") // ["A"]
+ * **Example** (Listing schemas with a declared wire type)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { writtenEncodeds } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "import * as S from \"effect/Schema\"\nexport const A = S.String; export declare namespace A { export type Encoded = string }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * writtenEncodeds(program) // => ["A"]
+ * ```
+ *
+ * @category getters
  */
 export const writtenEncodeds = (program: Node): ReadonlyArray<string> => {
   const all = nodesOf(program)
@@ -815,7 +861,19 @@ export const writtenEncodeds = (program: Node): ReadonlyArray<string> => {
  * R4 and R5: where an exported schema does not export its types under its own name, and where code writes
  * `typeof X.Type` or `typeof X.Encoded` outside R4's own line.
  *
- * @example schemaTypesBroken(program of "export const Sku = S.String") // [its offset]
+ * **Example** (Finding a schema with no matching exported type)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { schemaTypesBroken } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "import * as S from \"effect/Schema\"\nexport const Sku = S.String"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * schemaTypesBroken(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const schemaTypesBroken = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -860,7 +918,19 @@ export const schemaTypesBroken = (program: Node): ReadonlyArray<number> => {
  * R6: where a struct schema is given a name: `const X = S.Struct(…)` or `S.TaggedStruct(…)`, with a chain after it or
  * not.
  *
- * @example namedStructs(program of "const Row = S.Struct({})") // [its offset]
+ * **Example** (Finding a named struct schema)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { namedStructs } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "import * as S from \"effect/Schema\"\nconst Row = S.Struct({})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * namedStructs(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const namedStructs = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -889,7 +959,19 @@ const returnsFnReturn = (fn: Node): boolean => {
 /**
  * R2: where an `Effect.fn` or `Effect.fnUntraced` generator does not state `Effect.fn.Return<A, E, R>`.
  *
- * @example generatorsUntyped(program of "Effect.fn(function* () {})") // [its offset]
+ * **Example** (Finding a generator without a return annotation)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { generatorsUntyped } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "Effect.fn(function* () {})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * generatorsUntyped(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const generatorsUntyped = (program: Node): ReadonlyArray<number> =>
   A.dedupe(
@@ -910,7 +992,19 @@ const isEffectGen = (node: unknown): boolean =>
  * It is a generator in a wrapper Effect.fn already is, so it is written `Effect.fn` or `Effect.fnUntraced`, and
  * `generatorsUntyped` then reads its return type. The functions inside it are their own places.
  *
- * @example generatorsWrapped(program of "const f = (x) => Effect.gen(function* () {})") // [its offset]
+ * **Example** (Finding a function that wraps Effect.gen)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { generatorsWrapped } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const f = (x) => Effect.gen(function* () {})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * generatorsWrapped(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const generatorsWrapped = (program: Node): ReadonlyArray<number> =>
   A.flatMap(nodesOf(program), (node) =>
@@ -1086,7 +1180,19 @@ const endpointsInline = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
  * service from `X.of({ member, … })` with each member a `const member: XShape["member"]` of its own; and, the same rule
  * for objects that are not a layer's, where a member-building helper or an endpoint group writes a member inline.
  *
- * @example servicesUnshaped(program of "class X extends Context.Service<X, { readonly a: 1 }>()(\"X\") {}") // [its offset]
+ * **Example** (Finding a service with an inline shape)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { servicesUnshaped } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "class X extends Context.Service<X, { readonly a: 1 }>()(\"X\") {}"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * servicesUnshaped(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -1144,7 +1250,19 @@ export const servicesUnshaped = (program: Node): ReadonlyArray<number> => {
  * R3: where a generator given a name (`const f = Effect.fn(…)(function* (a, b) …)`, typed or not) takes two values or
  * more and is not written `dual(…)`, whatever its values are called; what the older dual reader counts is left to it.
  *
- * @example generatorsNotDual(program of "const f = Effect.fn(function* (a, b) {})") // [its offset]
+ * **Example** (Finding a two-argument Effect function)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { generatorsNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const f = Effect.fn(function* (a, b) {})"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * generatorsNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const generatorsNotDual = (program: Node): ReadonlyArray<number> => {
   const older = helpersNotDual(program)
@@ -1176,7 +1294,19 @@ const declaredAt = (statement: Node): ReadonlyArray<Node> => {
  * `const f = function (a, b) {…}` with no type of their own on `f`. A function declared inside another function, a
  * React hook, and what the older reader or R3 counts are not read here.
  *
- * @example plainHelpersNotDual(program of "const servedIn = (edge, answer) => 1") // [its offset]
+ * **Example** (Finding a two-argument module helper)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { plainHelpersNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const servedIn = (edge, answer) => 1"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * plainHelpersNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
   const counted = [...helpersNotDual(program), ...generatorsNotDual(program)]
@@ -1188,6 +1318,54 @@ export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
     if (!isFunction(fn) || O.exists(name, isHookName)) return []
     if (node.type === "VariableDeclarator" && isNode(node["id"]) && isNode(node["id"]["typeAnnotation"])) return []
     return valuesOf(fn).length >= 2 ? [node.start] : []
+  })
+}
+
+const namespaceOf = (input: { readonly all: ReadonlyArray<Node>; readonly module: string }): ReadonlyArray<string> =>
+  A.flatMap(input.all, (node) =>
+    node.type === "ImportDeclaration" && isNode(node["source"]) && node["source"]["value"] === input.module
+      ? A.flatMap(nodesIn(node["specifiers"]), (specifier) =>
+          specifier.type === "ImportNamespaceSpecifier" ? O.toArray(nameOf(specifier["local"])) : []
+        )
+      : []
+  )
+
+const qualifiedType = (annotation: unknown): ReadonlyArray<string> =>
+  isNode(annotation) && isNode(annotation["typeAnnotation"]) && annotation["typeAnnotation"].type === "TSTypeReference"
+    ? queryPath(annotation["typeAnnotation"]["typeName"])
+    : []
+
+/**
+ * The plain named functions which take Effect UI's HTML builder first and return rendered view content.
+ *
+ * @category getters
+ */
+export const htmlViewHelperOffsets = (program: Node): ReadonlyArray<number> => {
+  const all = nodesOf(program)
+  const html = namespaceOf({ all, module: "effect/ui/html/Html" })
+  const view = namespaceOf({ all, module: "effect/ui/View" })
+  if (A.isReadonlyArrayEmpty(html) || A.isReadonlyArrayEmpty(view)) return []
+  return A.flatMap(all, (node) => {
+    const fn =
+      node.type === "FunctionDeclaration"
+        ? node
+        : node.type === "VariableDeclarator"
+          ? unwrapped(node["init"])
+          : O.none()
+    if (!isFunction(fn)) return []
+    return O.match(A.head(valuesOf(fn)), {
+      onNone: () => [],
+      onSome: (first) => {
+        const [inputNamespace, inputType] = qualifiedType(first["typeAnnotation"])
+        const [outputNamespace, outputType] = qualifiedType(fn["returnType"])
+        return inputType === "H" &&
+          A.contains(html, inputNamespace) &&
+          outputType === "Content" &&
+          A.contains(view, outputNamespace)
+          ? [node.start]
+          : []
+      }
+    })
   })
 }
 
@@ -1227,7 +1405,19 @@ const staticFunction = (member: Node): O.Option<Node> => {
  * `static readonly f = (a, b) => …` or `static readonly f = Effect.fn("f")((a, b) => …)`, with no type of its own on
  * `f`. An instance method acts on `this`, and a React hook's name is left out.
  *
- * @example staticsNotDual(program of "class Csv { static parse(text, options) {} }") // [its offset]
+ * **Example** (Finding a static parser with one calling form)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { staticsNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "class Csv { static parse(text, options) {} }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * staticsNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const staticsNotDual = (program: Node): ReadonlyArray<number> =>
   A.flatMap(A.flatMap(nodesIn(program["body"]), classesAt), (declared: Node): ReadonlyArray<number> => {
@@ -1298,7 +1488,19 @@ const lonesOf = (body: Node): ReadonlyArray<Node> => {
  * type, and a `const` or a class's field typed by one. A function type a parameter takes is a callback's, ordered by
  * the call, and is not read; nor is a member named as a React hook.
  *
- * @example typesNotDual(program of "interface Holds { left: (registry: R, member: string) => void }") // [its offset]
+ * **Example** (Finding a function property with one signature)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { typesNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "interface Holds { left: (registry: R, member: string) => void }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * typesNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const typesNotDual = (program: Node): ReadonlyArray<number> =>
   A.flatMap(standingsOf(program), ({ node }): ReadonlyArray<number> => {
@@ -1387,7 +1589,19 @@ const classMemberRead =
  * anywhere and a static on a class inside a function. A callback handed to a call takes the call's order and is not
  * read, nor is a React hook, nor what the older reader, R3, the module-scope reader or the statics reader counts.
  *
- * @example innerNotDual(program of "const f = () => { const g = (a, b) => a }") // [the offset of g]
+ * **Example** (Finding a two-argument helper inside a function)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { innerNotDual } from "./shapesCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const f = () => { const g = (a, b) => a }"
+ * const program = O.getOrThrow(parsedAs({ file: "sample.ts", source }).program)
+ * innerNotDual(program).length // => 1
+ * ```
+ *
+ * @category getters
  */
 export const innerNotDual = (program: Node): ReadonlyArray<number> => {
   const all = standingsOf(program)
@@ -1424,6 +1638,8 @@ export const innerNotDual = (program: Node): ReadonlyArray<number> => {
 /**
  * SF-2 refuses a credential or email field whose codec carries ordinary text. Read field expressions, including
  * tagged-error fields and local aliases. A domain key (SKU, row key) is ordinary data; API and private keys are secrets.
+ *
+ * @category getters
  */
 export const clearSecretFields = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)

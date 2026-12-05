@@ -3,6 +3,8 @@
  * whether a path names a script file, which lines of a `package.json` run a file or inline code through an
  * interpreter, and which steps of a workflow hold inline script.
  *
+ * **Details**
+ *
  * A workflow is read line by line, not parsed: no YAML parser is a dependency of this package (`yaml` is one of its
  * tests' only). A key is `name:` at the start of a line (after a list's `- `), and a block scalar (`|` or `>`, with
  * any indicator after it) holds every line below it that is blank or indented deeper than its key, so a `run:` in a
@@ -40,10 +42,14 @@ import { $I } from "../../../internal/identity.ts"
 import { KeptScript } from "../../RootScripts/RootScripts.schema.ts"
 
 /**
+ * What kind of place runs a script instead of a command
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a file by its name, a file in a `scripts` folder, a `package.json` line, and
  * three kinds of step in a workflow.
  *
- * @category schemas
+ * @category models
  */
 export const ScriptsKind = LiteralKit([
   "ScriptFile",
@@ -55,19 +61,14 @@ export const ScriptsKind = LiteralKit([
   "RootScript"
 ]).pipe($I.annotate("ScriptsKind", { description: "What kind of place runs a script instead of a command" }))
 
-/**
- * The decoded value of `ScriptsKind`.
- *
- * @category models
- */
 export type ScriptsKind = typeof ScriptsKind.Type
 
-/**
- * `ScriptsKind` as it is written.
- *
- * @category models
- */
 export declare namespace ScriptsKind {
+  /**
+   * The encoded form accepted by the `ScriptsKind` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "ScriptFile"
     | "ScriptsFolder"
@@ -79,30 +80,58 @@ export declare namespace ScriptsKind {
 }
 
 /**
+ * A program for an interpreter, or a type file written for one
+ *
+ * **Details**
+ *
  * A script file, by its ending: a program for an interpreter, or a type file written for one.
  *
- * @example S.is(ScriptFile)("tools/x.mjs") // true
- * @category schemas
+ * **Example** (A program for an interpreter, or a type file written for one)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ScriptFile } from "./scriptsCode.ts"
+ *
+ * S.is(ScriptFile)("tools/x.mjs") // => true
+ * ```
+ *
+ * @category models
  */
 export const ScriptFile = S.String.check(
   S.isPattern(/\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/, { expected: "a script file, by its ending" })
 ).pipe($I.annotate("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }))
 
-/** The decoded value of `ScriptFile`. */
 export type ScriptFile = typeof ScriptFile.Type
 
-/** The encoded value of `ScriptFile`, written out. */
 export declare namespace ScriptFile {
+  /**
+   * The encoded value of `ScriptFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The folder name that makes every file in it a script's. */
+/**
+ * The folder name that makes every file in it a script's.
+ *
+ * @category constants
+ */
 export const scriptsFolderName = "scripts"
 
 /**
  * What kind of script file a path from the root names, if any: its ending first, then a `scripts` folder on its way.
  *
- * @example scriptFileKind("packages/x/scripts/tsconfig.json") // O.some("ScriptsFolder")
+ * **Example** (Detecting a scripts directory from a config path)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { scriptFileKind } from "./scriptsCode.ts"
+ *
+ * scriptFileKind("packages/x/scripts/tsconfig.json") // => O.some("ScriptsFolder")
+ * ```
+ *
+ * @category getters
  */
 export const scriptFileKind = (path: string): O.Option<ScriptsKind> => {
   if (S.is(ScriptFile)(path)) return O.some(ScriptsKind.Enum.ScriptFile)
@@ -178,7 +207,16 @@ const commandRuns = (command: string): O.Option<string> => {
  * What a `package.json` line runs through an interpreter, in words (`node`, `bun -e`, `bun on scripts/a.ts`), if
  * anything: the first of its commands that does.
  *
- * @example lineRuns("vite build && node scripts/check.mjs") // O.some("node")
+ * **Example** (Detecting a Node command after a build)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { lineRuns } from "./scriptsCode.ts"
+ *
+ * lineRuns("vite build && node scripts/check.mjs") // => O.some("node")
+ * ```
+ *
+ * @category getters
  */
 export const lineRuns = (line: string): O.Option<string> =>
   A.findFirst(Str.split(/&&|\|\||;|\|/)(line), (command) => commandRuns(command))
@@ -201,7 +239,11 @@ const Manifest = S.fromJsonString(
   }).pipe($I.annotate("ScriptsManifest", { description: "The scripts of a package.json" }))
 )
 
-/** One refused line of a `package.json`: its line in the file, its name and what it runs. */
+/**
+ * One refused line of a `package.json`: its line in the file, its name and what it runs.
+ *
+ * @category models
+ */
 export interface ScriptLine {
   readonly line: number
   readonly name: string
@@ -229,7 +271,16 @@ const scriptLineOf = (text: string) => {
  * Each line of a `package.json`'s scripts that runs a file or inline code through an interpreter, with the line of
  * the file it is on; none for a file that is not JSON (`O.none()`).
  *
- * @example scriptLines('{"scripts":{"a":"node -e 1"}}') // O.some([{ line: 1, name: "a", runs: "node" }])
+ * **Example** (Locating an inline Node script in a manifest)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { scriptLines } from "./scriptsCode.ts"
+ *
+ * scriptLines('{"scripts":{"a":"node -e 1"}}') // => O.some([{ line: 1, name: "a", runs: "node" }])
+ * ```
+ *
+ * @category getters
  */
 export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
@@ -245,12 +296,25 @@ export const scriptLines = (text: string): O.Option<ReadonlyArray<ScriptLine>> =
 /**
  * The names of a `package.json`'s scripts; none for a file that is not JSON (`O.none()`).
  *
- * @example scriptNames('{"scripts":{"check":"x"}}') // O.some(["check"])
+ * **Example** (Reading the script names from a manifest)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { scriptNames } from "./scriptsCode.ts"
+ *
+ * scriptNames('{"scripts":{"check":"x"}}') // => O.some(["check"])
+ * ```
+ *
+ * @category getters
  */
 export const scriptNames = (text: string): O.Option<ReadonlyArray<string>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => R.keys(manifest.scripts))
 
-/** One name of the root `package.json` that is not on the closed list: its line in the file and its name. */
+/**
+ * One name of the root `package.json` that is not on the closed list: its line in the file and its name.
+ *
+ * @category models
+ */
 export interface ExtraScript {
   readonly line: number
   readonly name: string
@@ -260,7 +324,16 @@ export interface ExtraScript {
  * Each script of the root `package.json` whose name is not one of `KeptScript`'s, with the line it is on; none for a
  * file that is not JSON (`O.none()`).
  *
- * @example extraRootScripts('{"scripts":{"check":"x","docs:check":"y"}}') // O.some([{ line: 1, name: "docs:check" }])
+ * **Example** (Finding an extra script on the root package)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { extraRootScripts } from "./scriptsCode.ts"
+ *
+ * extraRootScripts('{"scripts":{"check":"x","docs:check":"y"}}') // => O.some([{ line: 1, name: "docs:check" }])
+ * ```
+ *
+ * @category getters
  */
 export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScript>> =>
   O.map(S.decodeOption(Manifest)(text), (manifest) => {
@@ -270,13 +343,21 @@ export const extraRootScripts = (text: string): O.Option<ReadonlyArray<ExtraScri
     )
   })
 
-/** One step of a workflow that holds inline script: the line it starts on, and its kind. */
+/**
+ * One step of a workflow that holds inline script: the line it starts on, and its kind.
+ *
+ * @category models
+ */
 export interface WorkflowPlace {
   readonly line: number
   readonly kind: ScriptsKind
 }
 
-/** How many lines of shell a `run:` block may hold, blank lines and comments not counted. */
+/**
+ * How many lines of shell a `run:` block may hold, blank lines and comments not counted.
+ *
+ * @category constants
+ */
 export const runLinesAllowed = 5
 
 /** Inline code handed to an interpreter on its command line. */
@@ -369,7 +450,15 @@ const placesOfKey = (
  * code for `node`, `bun` or `python`, and a `run:` block of more than {@link runLinesAllowed} lines. A `run:` that is
  * both long and holds inline code is two places, each at the `run:` line.
  *
- * @example workflowPlaces("    - uses: actions/github-script@v7\n") // [{ line: 1, kind: "GitHubScript" }]
+ * **Example** (Detecting an inline script action in a workflow)
+ *
+ * ```ts
+ * import { workflowPlaces } from "./scriptsCode.ts"
+ *
+ * workflowPlaces("    - uses: actions/github-script@v7\n") // => [{ line: 1, kind: "GitHubScript" }]
+ * ```
+ *
+ * @category getters
  */
 export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
   const lines = Str.split("\n")(text)

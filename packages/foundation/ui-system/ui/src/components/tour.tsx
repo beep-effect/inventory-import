@@ -1,21 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
- * One tour on screen is one instance, made for its `useId` (`tourInstance`): whether it is open and its step when the
- * tour set them itself, its steps in the order they mounted, and the spotlight's cut-out are its atoms. An `open` or a
- * `value` the caller holds wins from the draw in which it changes until the tour changes it (`resolve`), as upstream's
- * layout effects pushed each change of the prop into its store. Each step is an instance of its own (`stepInstance`),
- * listed in its tour while it is mounted (`registration`, which also holds the focus guards upstream added per step).
- * What upstream did while the tour is open (Escape, the scroll lock, the element focused before) is an atom read while
- * it is open, whose finalizer is the close; what it did while a step is on screen (the focus trap, a press or a focus
- * outside) starts when React attaches the step's element (`onScreenRef`) and stops when React takes it back; the
- * spotlight follows its target from floating-ui's own `whileElementsMounted`, beside `autoUpdate`, so it starts and
- * stops with the position and follows a new target. The handlers and listeners read the props of the latest draw
- * (`drawn`), as upstream's refs did. The parts read what the tour and their step were drawn with from one React context,
- * the one hook left that is not a `useId` or a library's own.
+ * A guided tour positions each step beside its target and restores focus when the tour closes.
  *
- * The rule this file protects: a listener started while the tour is open or a step is on screen is removed when it
- * closes or the step leaves, never left behind, and the ref handed to each element is one object for the element's
- * life, so React attaches it once and not after every draw.
+ * **Details**
+ *
+ * The open tour owns Escape handling and scroll locking. Each mounted step owns its focus trap and outside listeners. Position tracking follows the current target while it is mounted, and closing the tour releases these resources.
  *
  * @packageDocumentation
  */
@@ -1772,20 +1760,100 @@ function TourFooter(props: DivProps) {
 }
 
 export {
+  /**
+   * Follow a guided sequence of explanations attached to features on the page.
+   *
+   * @category constructors
+   */
   Tour,
+  /**
+   * See which part of the page the current explanation points to.
+   *
+   * @category constructors
+   */
   TourArrow,
+  /**
+   * Dismiss the open tour.
+   *
+   * @category constructors
+   */
   TourClose,
+  /**
+   * Read the explanation for the highlighted feature.
+   *
+   * @category constructors
+   */
   TourDescription,
+  /**
+   * Find the navigation controls beneath a tour step.
+   *
+   * @category constructors
+   */
   TourFooter,
+  /**
+   * Identify the current step from its heading and introduction.
+   *
+   * @category constructors
+   */
   TourHeader,
+  /**
+   * Advance to the next step in the guided tour.
+   *
+   * @category constructors
+   */
   TourNext,
+  /**
+   * Mount the tour overlay outside the target element’s layout container.
+   *
+   * @category constructors
+   */
   TourPortal,
+  /**
+   * Revisit the previous feature in the tour.
+   *
+   * @category constructors
+   */
   TourPrev,
+  /**
+   * Configures the tour’s open state, current step and navigation callbacks.
+   *
+   * @category models
+   */
   type TourProps,
+  /**
+   * Leave the guided sequence before reaching its last step.
+   *
+   * @category constructors
+   */
   TourSkip,
+  /**
+   * Locate the current target through a cutout in the page overlay.
+   *
+   * @category constructors
+   */
   TourSpotlight,
+  /**
+   * See the outline around the target of the current step.
+   *
+   * @category constructors
+   */
   TourSpotlightRing,
+  /**
+   * Read guidance positioned beside the feature it describes.
+   *
+   * @category constructors
+   */
   TourStep,
+  /**
+   * See the current position within the tour.
+   *
+   * @category constructors
+   */
   TourStepCounter,
+  /**
+   * Identify the feature or action introduced by the current step.
+   *
+   * @category constructors
+   */
   TourTitle
 }

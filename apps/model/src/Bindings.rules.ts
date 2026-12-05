@@ -1,16 +1,12 @@
 /**
- * What the model's Worker is bound to beyond its own Durable Objects, as the stack hands it: the site's D1 database
- * (`DB`), the site's sign-in secret (`BETTER_AUTH_SECRET`) and whether the site's cookie is a Secure one
- * (`BETTER_AUTH_SECURE_COOKIES`). The database stays declared in the stack (Benjamin, 2026-11-27, "Stay in
- * packages/infra"), which binds it to both Workers, so this app never declares it and never imports the stack: the
- * stack provides `ModelWorkerEnv` when it yields the Worker (`packages/infra/src/Inventory.stack.ts`). A Worker started
- * from its bundle reads its bindings from its own `env`, not from these props, so there the reference keeps its empty
- * default. The dedicated authentication trial also binds its uncached Hyperdrive connection as `AUTH_DATABASE`.
- * Local development gives Alchemy's runtime the same explicit OTLP endpoint and headers as the site's Worker.
+ * Names the database and sign-in settings the infrastructure stack binds to the model Worker. Both Workers use the
+ * same database and signing secret, and agree on whether cookies require HTTPS. The dedicated authentication trial
+ * also receives an uncached Hyperdrive binding. Bundled Workers read their bindings from the execution environment.
+ * In local development both Workers receive the same OTLP endpoint and headers.
  *
- * The one thing not to break: the names here are the names the stack binds, and the names the Worker reads
- * (`boundDatabase` and `SignIn.layer.ts`'s settings). A name that differs reads nothing, and every call fails, so the stack
- * names none of them: it hands its values to `modelWorkerEnv`.
+ * **Details**
+ *
+ * decision: 2026-11-27-model-database-declaration
  *
  * @packageDocumentation
  */
@@ -29,13 +25,25 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $I } from "./internal/identity.ts"
 
-/** The binding the site's D1 database is under, on this Worker as on the site's. */
+/**
+ * The binding the site's D1 database is under, on this Worker as on the site's.
+ *
+ * @category constants
+ */
 export const databaseBinding = "DB"
 
-/** The setting the site's signing secret is under, on this Worker as on the site's (`SignIn.layer.ts` reads it). */
+/**
+ * The setting the site's signing secret is under, on this Worker as on the site's.
+ *
+ * @category constants
+ */
 export const secretBinding = "BETTER_AUTH_SECRET"
 
-/** The setting that says whether the site's cookie is a Secure one (`SignIn.layer.ts` reads it): `"true"` or `"false"`. */
+/**
+ * The setting that says whether the site's cookie is a Secure one: `"true"` or `"false"`.
+ *
+ * @category constants
+ */
 export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
 
 /**
@@ -44,10 +52,11 @@ export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
  *
  * **Example** (In the stack, as it yields the Worker)
  *
- * ```ts broken
- * ModelWorker.pipe(
- *   Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev }))
- * )
+ * ```ts
+ * import { modelWorkerEnv } from "./Bindings.rules.ts"
+ *
+ * const env = modelWorkerEnv({ database: "inventory", secret: "example", secureCookies: true })
+ * env.BETTER_AUTH_SECURE_COOKIES // => "true"
  * ```
  *
  * @category constructors
@@ -80,7 +89,7 @@ export const modelWorkerEnv = (bound: {
  * The bindings the stack gives the model's Worker, by name: none unless the stack provides them, as it does when it
  * declares the Worker.
  *
- * @category references
+ * @category services
  */
 export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>($I.id("ModelWorkerEnv"), {
   defaultValue: () => ({})
@@ -90,7 +99,7 @@ export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>($
  * The name the stack gives the model's Worker: on a personal stage a fixed one, so a restart of `bun run dev` finds
  * the Durable Objects' records where the last start left them; none, and Alchemy makes its own.
  *
- * @category references
+ * @category services
  */
 export const ModelWorkerName = Context.Reference<O.Option<string>>($I.id("ModelWorkerName"), {
   defaultValue: O.none
@@ -99,7 +108,7 @@ export const ModelWorkerName = Context.Reference<O.Option<string>>($I.id("ModelW
 /**
  * The Worker's props with the stack's bindings as its `env`, and the name the stack gives it, if any.
  *
- * @category behaviour
+ * @category constructors
  */
 export const bindingsFromStack = Effect.fnUntraced(function* <Props extends object>(
   props: Props
@@ -121,7 +130,7 @@ const isD1Database = (binding: unknown): binding is D1Database =>
  * runs. A Worker the stack did not bind it to has none: a fault of the deploy, not of the request, so the call ends
  * as a 500.
  *
- * @category behaviour
+ * @category getters
  */
 export const boundDatabase = (env: Readonly<Record<string, unknown>>) =>
   Effect.suspend(() =>

@@ -16,29 +16,31 @@ import type * as React from "react"
 
 import type { ImportResult } from "./values/ImportResult.value.ts"
 
-/** A sum the caller worked out, with its unit or currency in the value ("Purchase", "$12,480.20"). */
+/**
+ * A sum the caller worked out, with its unit or currency in the value ("Purchase", "$12,480.20").
+ *
+ * @category models
+ */
 export type Total = { readonly label: string; readonly value: string }
 
-/**
- * Where the caller's rows stand. `Ready`: the rows are here. `Loading`: they are on their way. `Failed`: they could not
- * be prepared, with one sentence that says so and what to try, and the press that tries again when there is one.
- * Holds a function, so a `Data.TaggedEnum` (SF-6); branch with `LoadState.$match`.
- */
 export type LoadState = Data.TaggedEnum<{
   readonly Ready: {}
   readonly Loading: {}
   readonly Failed: { readonly error: string; readonly onRetry: O.Option<() => void> }
 }>
-/** Builds and tells apart where the caller's rows stand. */
+/**
+ * Builds and tells apart where the caller's rows stand.
+ *
+ * **Details**
+ *
+ * Where the caller's rows stand. `Ready`: the rows are here. `Loading`: they are on their way. `Failed`: they could
+ * not be prepared, with one sentence that says so and what to try, and the press that tries again when there is one.
+ * Holds a function, so a `Data.TaggedEnum` (SF-6); branch with `LoadState.$match`.
+ *
+ * @category constructors
+ */
 export const LoadState = Data.taggedEnum<LoadState>()
 
-/**
- * How the region stands on its page. `Standalone`: it has its own heading, counts and import button, and hands the
- * result to `onImport`. `Embedded`: inside a page that has its own heading, counts and import button (records with a
- * parent: the page's table of orders, the region for the questions on their lines); the title is an `h2`, and the
- * footer keeps Undo but shows neither the region's tally nor an import button: the page's counts decide.
- * Holds functions, so a `Data.TaggedEnum` (SF-6); branch with `RegionMode.$match`.
- */
 export type RegionMode = Data.TaggedEnum<{
   readonly Standalone: {
     readonly onImport: (result: ImportResult) => void
@@ -61,15 +63,21 @@ export type RegionMode = Data.TaggedEnum<{
   }
   readonly Embedded: {}
 }>
-/** Builds and tells apart how the region stands on its page. */
+/**
+ * Builds and tells apart how the region stands on its page.
+ *
+ * **Details**
+ *
+ * How the region stands on its page. `Standalone`: it has its own heading, counts and import button, and hands the
+ * result to `onImport`. `Embedded`: inside a page that has its own heading, counts and import button (records with a
+ * parent: the page's table of orders, the region for the questions on their lines); the title is an `h2`, and the
+ * footer keeps Undo but shows neither the region's tally nor an import button: the page's counts decide. Holds
+ * functions, so a `Data.TaggedEnum` (SF-6); branch with `RegionMode.$match`.
+ *
+ * @category constructors
+ */
 export const RegionMode = Data.taggedEnum<RegionMode>()
 
-/**
- * What the "Why?" of a fix offers. `Applied`: the fix is in force, and this takes it out again (one undo step).
- * `Proposed`: the fix waits, and is taken on this row, on all the rows that wait on it, or by picking one of its
- * values; `onReject` turns it down, when the caller allows that. Holds functions, so a `Data.TaggedEnum` (SF-6);
- * branch with `WhyActions.$match`.
- */
 export type WhyActions = Data.TaggedEnum<{
   readonly Applied: { readonly onUndo: () => void }
   readonly Proposed: {
@@ -81,10 +89,25 @@ export type WhyActions = Data.TaggedEnum<{
     readonly onReject: O.Option<() => void>
   }
 }>
-/** Builds and tells apart what the "Why?" of a fix offers. */
+/**
+ * Builds and tells apart what the "Why?" of a fix offers.
+ *
+ * **Details**
+ *
+ * What the "Why?" of a fix offers. `Applied`: the fix is in force, and this takes it out again (one undo step).
+ * `Proposed`: the fix waits, and is taken on this row, on all the rows that wait on it, or by picking one of its
+ * values; `onReject` turns it down, when the caller allows that. Holds functions, so a `Data.TaggedEnum` (SF-6);
+ * branch with `WhyActions.$match`.
+ *
+ * @category constructors
+ */
 export const WhyActions = Data.taggedEnum<WhyActions>()
 
-/** The caller's form for one cell (`cellEditor`): the button's words, the panel's title, and the form itself. */
+/**
+ * The caller's form for one cell (`cellEditor`): the button's words, the panel's title, and the form itself.
+ *
+ * @category models
+ */
 export type CellEditor = {
   readonly label: string
   readonly title: string
@@ -92,10 +115,18 @@ export type CellEditor = {
   readonly render: (save: (value: string) => void) => React.ReactNode
 }
 
-/** The caller's own answer on one row (`rowAction`): its words in full, and what it does. */
+/**
+ * The caller's own answer on one row (`rowAction`): its words in full, and what it does.
+ *
+ * @category models
+ */
 export type RowAction = { readonly label: string; readonly onSelect: () => void }
 
-/** The row count and first occurrence of each spelling of a facet choice. */
+/**
+ * The row count and first occurrence of each spelling of a facet choice, including reserved property names.
+ *
+ * @category models
+ */
 export type SpellingTally = HashMap.HashMap<string, { readonly count: number; readonly first: number }>
 
 /**
@@ -145,7 +176,11 @@ export const tallySpelling: {
   )
 )
 
-/** The spelling most rows of a facet choice have, the first met winning a tie. Returns the fallback for an empty tally. */
+/**
+ * The spelling most rows of a facet choice have, the first met winning a tie; `fallback` where none was counted.
+ *
+ * @category getters
+ */
 export const mostSpelled =
   (tally: SpellingTally) =>
   (fallback: string): string =>

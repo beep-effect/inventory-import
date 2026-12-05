@@ -36,7 +36,10 @@ const maxSecondByte = (lead: number): number => {
   return 0xbf
 }
 
-/** The offset of the first byte that breaks UTF-8, or none when all of `bytes` is valid UTF-8. */
+/** The offset of the first byte that breaks UTF-8, or none when all of `bytes` is valid UTF-8.
+ *
+ * @category getters
+ */
 export const firstInvalidUtf8 = (bytes: Uint8Array): O.Option<number> => {
   // A missing byte reads as zero, which fails every continuation-byte range.
   const byteAt = (offset: number): number => bytes[offset] ?? 0
@@ -67,7 +70,10 @@ const byteOrderMarks = [
   ["utf-16be", [0xfe, 0xff]]
 ] as const
 
-/** Which byte-order mark the bytes start with. */
+/** Which byte-order mark the bytes start with.
+ *
+ * @category getters
+ */
 export const bomOf = (bytes: Uint8Array): O.Option<CsvEncodingFromBom["encoding"]> => {
   for (const [encoding, mark] of byteOrderMarks) {
     if (A.every(mark, (byte, index) => bytes[index] === byte)) return O.some(encoding)
@@ -75,11 +81,17 @@ export const bomOf = (bytes: Uint8Array): O.Option<CsvEncodingFromBom["encoding"
   return O.none()
 }
 
-/** Decodes bytes in an encoding; a leading byte-order mark of that encoding is dropped. */
+/** Decodes bytes in an encoding; a leading byte-order mark of that encoding is dropped.
+ *
+ * @category converting
+ */
 export const decodeBytes = (input: { readonly bytes: Uint8Array; readonly encoding: CsvEncodingName }): string =>
   new TextDecoder(input.encoding).decode(input.bytes)
 
 const encoder = new TextEncoder()
 
-/** UTF-8 bytes of a text. */
+/** UTF-8 bytes of a text.
+ *
+ * @category converting
+ */
 export const encodeUtf8 = (text: string): Uint8Array => encoder.encode(text)

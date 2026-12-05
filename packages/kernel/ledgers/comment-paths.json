@@ -1,6 +1,0 @@
-{
-  "packages/kernel/src/AccessError.errors.ts": 4,
-  "packages/kernel/src/Actor.context.ts": 1,
-  "packages/kernel/src/SessionLookup.port.ts": 1,
-  "packages/kernel/src/Storage.errors.ts": 1
-}

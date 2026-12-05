@@ -33,7 +33,15 @@ const text: {
   (cells: Completed, column: string): O.Option<string>
 } = dual(2, (cells: Completed, column: string): O.Option<string> => R.get<string, string>(cells, column))
 
-/** A region row's text, already completed for its columns; its raw constructor is private. */
+/**
+ * A region row's text, already completed for its columns; its raw constructor is private.
+ *
+ * **Details**
+ *
+ * Complete row text; a sparse record cannot be assigned to this type.
+ *
+ * @category models
+ */
 export const TotalCells = Object.assign(
   S.declare<Completed>((value): value is Completed => P.isObject(value) && completed.has(value), {
     toCodecArbitrary: () =>
@@ -52,22 +60,80 @@ export const TotalCells = Object.assign(
 )
 
 // A fix or edit may name a file-only column absent from the source. Keep its recorded before-value unchanged.
+/**
+ * Read the original text in a column, returning an empty string for a missing cell.
+ *
+ * @category getters
+ */
 export const originText: {
+  /**
+   * Data-last. Reading an absent source column as empty text.
+   *
+   * **Example** (Reading an absent source column as empty text)
+   *
+   * ```ts
+   * import { originText, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * originText("note")(cells) // => ""
+   * ```
+   */
   (column: string): (cells: TotalCells) => string
+  /**
+   * Data-first. Reading the SKU from a completed row.
+   *
+   * **Example** (Reading the SKU from a completed row)
+   *
+   * ```ts
+   * import { originText, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * originText(cells, "sku") // => "Q-12"
+   * ```
+   */
   (cells: TotalCells, column: string): string
 } = dual(2, TotalCells.textOrEmpty)
 
-/** Complete row text; a sparse record cannot be assigned to this type. */
 export type TotalCells = Completed
 
 /**
  * Completes one row at entry and retains extra file keys. Only this constructor grants membership in TotalCells.
  * A null prototype makes unknown reserved names empty while explicitly supplied reserved keys retain their text.
+ *
+ * @category getters
  */
-export const totalCells = dual<
-  (source: Readonly<Record<string, string>>) => (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells,
-  (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>) => TotalCells
->(2, (columns, source) =>
+export const totalCells: {
+  /**
+   * Data-last. Retaining a file column outside the declared layout.
+   *
+   * **Example** (Retaining a file column outside the declared layout)
+   *
+   * ```ts
+   * import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const complete = totalCells({ supplier: "Acme" })
+   * O.getOrNull(TotalCells.text(complete([{ id: "sku" }]), "supplier")) // => "Acme"
+   * ```
+   */
+  (source: Readonly<Record<string, string>>): (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells
+  /**
+   * Data-first. Filling a declared column missing from the file.
+   *
+   * **Example** (Filling a declared column missing from the file)
+   *
+   * ```ts
+   * import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = totalCells([{ id: "unit" }], {})
+   * O.getOrNull(TotalCells.text(row, "unit")) // => ""
+   * ```
+   */
+  (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells
+} = dual(2, (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells =>
   O.match(O.fromUndefinedOr(completedSources.get(source)), {
     onSome: (known) => (known.columns === columns ? known.cells : completeSource(source, columns)),
     onNone: () => completeSource(source, columns)

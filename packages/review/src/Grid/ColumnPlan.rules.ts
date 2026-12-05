@@ -32,7 +32,11 @@ class SizedColumn extends S.Opaque<SizedColumn, { readonly brand: unique symbol 
     keep: S.Boolean.pipe(S.annotateKey({ description: "Whether the column must stay in the table" }))
   }).pipe($I.annotate("SizedColumn", { description: "A measured column before table widths are assigned" }))
 ) {}
-/** A column's measurements before planning. */
+/**
+ * A column's measurements before planning.
+ *
+ * @category models
+ */
 export type SizedColumnInput = Parameters<typeof SizedColumn.make>[0]
 
 /** Widths and visibility for the columns in one table. */
@@ -46,9 +50,40 @@ class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>
   }).pipe($I.annotate("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
 ) {}
 
-/** Structural equality for published table plans. */
+/**
+ * Structural equality for published table plans.
+ *
+ * @category predicates
+ */
 export const sameColumnPlan: {
+  /**
+   * Data-last. Comparing a new layout with the saved one.
+   *
+   * **Example** (Comparing a new layout with the saved one)
+   *
+   * ```ts
+   * import { planColumns, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
+   *
+   * const layout = () => planColumns({ columns: [], room: 300, fixed: 20 })
+   *
+   * const matches = sameColumnPlan(layout())
+   * matches(layout()) // => true
+   * ```
+   */
   (that: ColumnPlan): (self: ColumnPlan) => boolean
+  /**
+   * Data-first. Recognizing equivalent layouts computed independently.
+   *
+   * **Example** (Recognizing equivalent layouts computed independently)
+   *
+   * ```ts
+   * import { planColumns, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
+   *
+   * const layout = () => planColumns({ columns: [], room: 300, fixed: 20 })
+   *
+   * sameColumnPlan(layout(), layout()) // => true
+   * ```
+   */
   (self: ColumnPlan, that: ColumnPlan): boolean
 } = dual(2, S.toEquivalence(ColumnPlan))
 
@@ -56,7 +91,11 @@ export const sameColumnPlan: {
  * Widths for the columns the person is showing, given the room the table has and what it takes beside them
  * (`fixed`: the status and actions columns).
  *
- * @example
+ * **Example** (Folding the lowest-priority column first)
+ *
+ * ```ts
+ * import { planColumns } from "@inventory/review/Grid/ColumnPlan.rules"
+ *
  * planColumns({
  *   columns: [
  *     { id: "name", size: "Fill", need: 200, priority: 9, keep: true },
@@ -65,7 +104,11 @@ export const sameColumnPlan: {
  *   ],
  *   fixed: 240,
  *   room: 700
- * }).folded // ["note"]: the lowest priority goes first, and the name keeps its 200
+ * }).folded
+ * // => ["note"]
+ * ```
+ *
+ * @category getters
  */
 export function planColumns(input: {
   readonly columns: ReadonlyArray<SizedColumnInput>
@@ -128,6 +171,10 @@ export function planColumns(input: {
   })
 }
 
-/** A column's priority as the rule reads it: its own number, else 1 for a `core` column and 0 for the rest. */
+/**
+ * A column's priority as the rule reads it: its own number, else 1 for a `core` column and 0 for the rest.
+ *
+ * @category getters
+ */
 export const priorityOf = (column: { readonly priority: O.Option<number>; readonly core: boolean }): number =>
   O.match(column.priority, { onNone: () => (column.core ? 1 : 0), onSome: (priority) => priority })

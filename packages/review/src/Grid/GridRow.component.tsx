@@ -138,7 +138,11 @@ function GridRowValueAction(props: {
   )
 }
 
-/** What `GridRow` draws: one row, its columns and its answers. */
+/**
+ * What `GridRow` draws: one row, its columns and its answers.
+ *
+ * @category models
+ */
 export type GridRowProps = {
   readonly view: RowView
   readonly index: number
@@ -174,6 +178,11 @@ export type GridRowProps = {
   readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
 }
 
+/**
+ * Render one measured review row with its cells and row actions.
+ *
+ * @category constructors
+ */
 export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)

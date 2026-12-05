@@ -9,6 +9,7 @@ import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { trySentence, tryStatements } from "../src/commands/Laws/Try.check.ts"
+import { scanWords } from "../src/commands/Laws/internal/tryCode.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -275,6 +276,15 @@ export const y = 1
 `
 
 describe("laws try", () => {
+  it("visits words in order and skips the quoted and commented words", () => {
+    const expected = ["first", "last"][Symbol.iterator]()
+    scanWords({
+      code: 'first "quoted" /* ignored */ last',
+      visit: ({ word }) => expect(word).toBe(expected.next().value)
+    })
+    expect(expected.next().done).toBe(true)
+  })
+
   it.effect(
     "passes Effect.try, Result.try, Option.liftThrowable and the word where it is no statement",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

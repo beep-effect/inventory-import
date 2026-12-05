@@ -10,7 +10,11 @@ import * as SchemaGetter from "effect/SchemaGetter"
 
 import { $I } from "./identity.ts"
 
-/** Column codecs for the current case marker and the historical null or absent marker. */
+/**
+ * Column codecs for the current case marker and the historical null or absent marker.
+ *
+ * @category constants
+ */
 export const storedFormat = {
   current: S.Literal("Case").pipe(
     $I.annotate("Current", { description: "The marker for a stored row in the current format." })

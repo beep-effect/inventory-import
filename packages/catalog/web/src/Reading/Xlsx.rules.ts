@@ -1,5 +1,5 @@
 /**
- * .xlsx bytes -> the grid of one sheet, with @beep/xlsx. The upload screen runs this inside its own module worker.
+ * .xlsx bytes -> the grid of one sheet, with the XLSX reader. The upload screen runs this inside its own module worker.
  * Every sheet is counted (the chooser lists each one's rows, and the sheet with the most data is read), and only
  * the chosen sheet's rows are built. The package keeps each cell as the file holds it; here a cell becomes the
  * app's `Cell`: its type, its text without coercion and the text Excel would display.
@@ -116,6 +116,8 @@ const problemOf: {
 /**
  * What an archive is, from its first bytes and the names inside: a workbook this reader takes, or which other kind of
  * file. Asked only of a file that starts as a zip archive or an older Office file does.
+ *
+ * @category getters
  */
 export const containerOf = (bytes: Uint8Array): XlsxContainer => Xlsx.container(bytes)
 
@@ -145,7 +147,11 @@ const unreadableNote: {
   })
 )
 
-/** Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). */
+/**
+ * Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data).
+ *
+ * @category programs
+ */
 export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
   readonly fileName: string
   readonly bytes: Uint8Array

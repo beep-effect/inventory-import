@@ -15,7 +15,11 @@ import type { Linked } from "./Decisions.schema.ts"
 import { ChoiceKey, ConfirmedDecisions, DecisionState, DecisionsFinding } from "./Decisions.schema.ts"
 import { decisionFileOf, stateOf } from "./Supersession.rules.ts"
 
-/** Confirmations share the decision inventory even when their targets belong to another packet. */
+/**
+ * Confirmations share the decision inventory even when their targets belong to another packet.
+ *
+ * @category getters
+ */
 export const confirmations = (linked: ReadonlyArray<Linked>) => {
   const decisions = A.filter(linked, (one) => O.contains(one.type, "Decision"))
   const targets = HashMap.fromIterable(A.map(decisions, (one) => [one.file, one] as const))

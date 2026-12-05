@@ -19,7 +19,11 @@ import { census } from "./Conflicts.task.ts"
 import { runDriver, runInstall } from "./Driver.task.ts"
 import { regeneratePages } from "./Regenerate.task.ts"
 
-/** `conflicts census`. */
+/**
+ * `conflicts census`.
+ *
+ * @category programs
+ */
 export const conflictsCensusCommand = Command.make(
   "census",
   {
@@ -55,7 +59,11 @@ export const conflictsCensusCommand = Command.make(
   ])
 )
 
-/** `conflicts merge <base> <ours> <theirs> <path>`: the merge driver, as git runs it. */
+/**
+ * `conflicts merge <base> <ours> <theirs> <path>`: the merge driver, as git runs it.
+ *
+ * @category programs
+ */
 export const conflictsMergeCommand = Command.make(
   "merge",
   {
@@ -82,7 +90,11 @@ export const conflictsMergeCommand = Command.make(
   ])
 )
 
-/** `conflicts install`: the merge driver and a push's SSH keepalive in this clone's git configuration. */
+/**
+ * `conflicts install`: the merge driver and a push's SSH keepalive in this clone's git configuration.
+ *
+ * @category programs
+ */
 export const conflictsInstallCommand = Command.make("install", {}, () => runInstall()).pipe(
   Command.withShortDescription(
     "Register the merge driver, documentation hooks and Lefthook publication adapter, and set a push's SSH keepalive"
@@ -108,7 +120,11 @@ const regenerateCommand = Command.make(
   example({ does: "Regenerates and stages the commands and map pages" })
 )
 
-/** The `conflicts` group. */
+/**
+ * The `conflicts` group.
+ *
+ * @category programs
+ */
 export const conflictsCommand = Command.make("conflicts").pipe(
   Command.withDescription("Where merges conflict, measured from git"),
   example({ words: "--help", does: "Lists the commands that measure merge conflicts" }),

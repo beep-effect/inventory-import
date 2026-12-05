@@ -3,6 +3,8 @@
  * does to the decisions (`act`), what it came to (`Outcome`), and how a press is handed on (`partsOf`, `actsOf`).
  * The one thing a reader must not break: a proposal never replaces a decision the person already made.
  *
+ * **Details**
+ *
  * Collections are Effect's: `HashMap` and `HashSet` for what a step hands on (the decisions, an undo step),
  * `MutableHashMap` and `MutableHashSet` for what one function fills and reads. Identity `ReviewDraft`, as in
  * the review's `ReviewDraft.rules.ts`, which this file was.
@@ -53,11 +55,6 @@ import { undoStepsKept } from "./values/UndoStep.value.ts"
 const c = RegionControl.cases
 const english = English.words.say(regionControls)
 
-/**
- * What one press came to. `Unchanged`: nothing changed, nothing to announce. `Travelled`: an undo or a redo, with the
- * row to return focus to. `Acted`: a decision, with what it wrote. Made and read in memory only, so a
- * `Data.TaggedEnum` (SF-6); branch with `Outcome.$match`.
- */
 export type Outcome = Data.TaggedEnum<{
   readonly Unchanged: { readonly state: ReviewState }
   readonly Travelled: {
@@ -88,34 +85,64 @@ export type Outcome = Data.TaggedEnum<{
     readonly written: ReadonlyArray<Written>
   }
 }>
-/** Builds and tells apart what a press came to. */
+/**
+ * Builds and tells apart what a press came to.
+ *
+ * **Details**
+ *
+ * What one press came to. `Unchanged`: nothing changed, nothing to announce. `Travelled`: an undo or a redo, with the
+ * row to return focus to. `Acted`: a decision, with what it wrote. Made and read in memory only, so a
+ * `Data.TaggedEnum` (SF-6); branch with `Outcome.$match`.
+ *
+ * @category constructors
+ */
 export const Outcome = Data.taggedEnum<Outcome>()
 
-/** One row a press wrote: what the press did to it, and its whole decision after the press. */
+/**
+ * One row a press wrote: what the press did to it, and its whole decision after the press.
+ *
+ * @category models
+ */
 export type Written = { readonly row: string; readonly patch: Patch; readonly decision: ReviewDecision }
 
-/** What a press wrote: nothing after an undo, a redo or a press that changed nothing. */
+/**
+ * What a press wrote: nothing after an undo, a redo or a press that changed nothing.
+ *
+ * @category getters
+ */
 export const writtenOf: (outcome: Outcome) => ReadonlyArray<Written> = Outcome.$match({
   Unchanged: () => A.empty(),
   Travelled: () => A.empty(),
   Acted: ({ written }) => written
 })
 
-/** What a press announces: empty when nothing changed. */
+/**
+ * What a press announces: empty when nothing changed.
+ *
+ * @category getters
+ */
 export const labelOf: (outcome: Outcome) => string = Outcome.$match({
   Unchanged: () => "",
   Travelled: ({ label }) => label,
   Acted: ({ label }) => label
 })
 
-/** The rows whose decision a press changed: none when nothing changed. */
+/**
+ * The rows whose decision a press changed: none when nothing changed.
+ *
+ * @category getters
+ */
 export const changedOf: (outcome: Outcome) => ReadonlyArray<string> = Outcome.$match({
   Unchanged: () => A.empty(),
   Travelled: ({ changed }) => changed,
   Acted: ({ changed }) => changed
 })
 
-/** The row to return focus to after an undo or a redo; none after any other press. */
+/**
+ * The row to return focus to after an undo or a redo; none after any other press.
+ *
+ * @category getters
+ */
 export const focusOf: (outcome: Outcome) => O.Option<string> = Outcome.$match({
   Unchanged: () => O.none(),
   Travelled: ({ focus }) => focus,
@@ -371,7 +398,11 @@ const editWrite = (input: {
   }
 }
 
-/** Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at. */
+/**
+ * Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at.
+ *
+ * @category getters
+ */
 export function act(input: ActInput): Outcome {
   const { state } = input
   return Action.match(input.action, {
@@ -517,11 +548,34 @@ export function act(input: ActInput): Outcome {
  * when they wrote more than one row. Every other press is one row's decision, a keep too, which writes the kept row
  * alone; undo and redo are neither.
  *
- * @example isGroupAct({ type: "LeaveOut", rowIds: ["a", "b"] }, 2) // true
- * @example isGroupAct({ type: "Keep", rowId: "a" }, 1) // false: the kept row is the one row a keep writes
+ * @category predicates
  */
 export const isGroupAct: {
+  /**
+   * Data-last: compare the press with the number of rows written.
+   *
+   * **Example** (Keeping a single row)
+   *
+   * ```ts
+   * import { isGroupAct } from "@inventory/review/Draft/Act.rules"
+   *
+   * isGroupAct(1)({ type: "Keep", rowId: "a" })
+   * // => false
+   * ```
+   */
   (rows: number): (action: Action) => boolean
+  /**
+   * Data-first: classify the press and its row count together.
+   *
+   * **Example** (Leaving two rows out together)
+   *
+   * ```ts
+   * import { isGroupAct } from "@inventory/review/Draft/Act.rules"
+   *
+   * isGroupAct({ type: "LeaveOut", rowIds: ["a", "b"] }, 2)
+   * // => true
+   * ```
+   */
   (action: Action, rows: number): boolean
 } = dual(2, (action: Action, rows: number): boolean =>
   Action.match(action, {
@@ -543,6 +597,8 @@ export const isGroupAct: {
  * The rows a press wrote, split by the exact patch each got, in the order the press first wrote each patch. A group
  * read back through its parts equals what `act` wrote only when the split is exact: two rows share a part only when
  * the press did the very same thing to both.
+ *
+ * @category getters
  */
 export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>): ReadonlyArray<ActPart> => {
   const samePatch = S.toEquivalence(Patch)
@@ -568,7 +624,11 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
  * act with the row's whole decision for a press on one row, and none for a press that changed nothing, an undo or a
  * redo.
  *
- * @example actsOf({ action, outcome: act({ ...input, action }), step }) // [{ type: "Row", step, row, decision, label }]
+ * **Details**
+ *
+ * A row act carries the step, row, decision and label. A press that leaves the review unchanged has no act to save.
+ *
+ * @category getters
  */
 export const actsOf = (input: {
   readonly action: Action

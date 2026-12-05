@@ -69,7 +69,11 @@ const incomplete = (graph: DocumentGraph) => [
   })
 ]
 
-/** Report the checked identifier, current goal status and actual source path. */
+/**
+ * Report the checked identifier, current goal status and actual source path.
+ *
+ * @category programs
+ */
 export const docsPacketLinks = Effect.fn("Docs.packetLinks")(function* (
   identifier: string
 ): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Corpus> {
@@ -146,7 +150,11 @@ const changedGoalTable = ({
   )
 }
 
-/** Only the inverse data already on main may await the command. */
+/**
+ * Only the inverse data already on main may await the command.
+ *
+ * @category programs
+ */
 export const packetInverseCheck = Effect.fn("Docs.packetInverseCheck")(function* (): Effect.fn.Return<
   {
     readonly inherited: HashSet.HashSet<string>
@@ -361,7 +369,11 @@ const retireTableProse = ({
   return after
 }
 
-/** Build the complete rewrite before applying any edits. */
+/**
+ * Build the complete rewrite before applying any edits.
+ *
+ * @category programs
+ */
 export const docsMigratePacketGoals = Effect.fn("Docs.migratePacketGoals")(function* (
   write: boolean
 ): Effect.fn.Return<

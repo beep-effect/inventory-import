@@ -7,6 +7,8 @@
  * that is new there or raises its count passes only when its line names an answered decision,
  * `{ "count": n, "decision": "<file>" }`, written from the repository's root.
  *
+ * **Details**
+ *
  * The decision is a file git's index holds as a file at stage 0 (a link, a folder, a file never added and one still
  * unmerged are refused, each in its sentence), in a decisions log: the root's, an exploration's or a goal's. Read as
  * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each
@@ -85,12 +87,24 @@ import {
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
-/** The configuration oxlint runs the ban with, from the root. */
+/**
+ * The configuration oxlint runs the ban with, from the root.
+ *
+ * @category constants
+ */
 export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 
-/** The sole file allowed to make a compiler claim with a type assertion. */
+/**
+ * The sole file allowed to make a compiler claim with a type assertion.
+ *
+ * @category constants
+ */
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
-/** Approved library typing gaps, each exact reason counted within its source file. */
+/**
+ * Approved library typing gaps, each exact reason counted within its source file.
+ *
+ * @category constants
+ */
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 
 /** A number of calls an approval holds: one at least, since a reason at none comes off. */
@@ -236,12 +250,6 @@ const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly par
   }
 }
 
-/**
- * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
- * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
- *
- * @category models
- */
 export type UnsafeCall = Data.TaggedEnum<{
   readonly Literal: { readonly reason: string }
   readonly Indirect: {}
@@ -250,12 +258,21 @@ export type UnsafeCall = Data.TaggedEnum<{
 /**
  * The constructors and guards of `UnsafeCall`.
  *
+ * **Details**
+ *
+ * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
+ * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
+ *
  * @category models
  */
 export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
 const indirectCall: UnsafeCall = UnsafeCall.Indirect()
 
-/** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
+/**
+ * Reads calls to the unsafe helper, following named import aliases and namespace imports.
+ *
+ * @category getters
+ */
 export const unsafeCalls = (input: { readonly file: string; readonly source: string }): ReadonlyArray<UnsafeCall> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
@@ -382,7 +399,15 @@ const nameOf = (node: unknown): O.Option<string> =>
  * The lines where `source` reaches `cast` of effect/Function: a named import (under any alias), a re-export, or a
  * namespace import's `.cast`, `["cast"]` or `{ cast }`.
  *
- * @example castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // [1]
+ * **Example** (Finding a cast imported from Effect)
+ *
+ * ```ts
+ * import { castUses } from "./Assertions.check.ts"
+ *
+ * castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // => [1]
+ * ```
+ *
+ * @category getters
  */
 export const castUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
   const read = parsedAs(input)
@@ -556,7 +581,15 @@ const silences = (rules: ReadonlyArray<string>) =>
 /**
  * Whether `source` holds a type assertion: `x as T` with any type but `const`, or `<T>x`.
  *
- * @example holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // false
+ * **Example** (Whether source holds a type assertion: x as T with any type but const, or <T>x)
+ *
+ * ```ts
+ * import { holdsAssertion } from "./Assertions.check.ts"
+ *
+ * holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const holdsAssertion = (input: { readonly file: string; readonly source: string }): boolean =>
   countAssertions(input) > 0
@@ -564,7 +597,15 @@ export const holdsAssertion = (input: { readonly file: string; readonly source: 
 /**
  * How many type assertions `source` holds: `x as T` with any type but `const`, and `<T>x`.
  *
- * @example countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // 2
+ * **Example** (How many type assertions source holds: x as T with any type but const, and <T>x)
+ *
+ * ```ts
+ * import { countAssertions } from "./Assertions.check.ts"
+ *
+ * countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // => 2
+ * ```
+ *
+ * @category getters
  */
 export const countAssertions = (input: { readonly file: string; readonly source: string }): number => {
   const read = parsedAs(input)
@@ -584,9 +625,13 @@ export const countAssertions = (input: { readonly file: string; readonly source:
 }
 
 /**
+ * The type-assertion ban's lists only shrink and name only files that still hold one
+ *
+ * **Details**
+ *
  * What `laws assertions` finds: the lists hold, or each way they do not.
  *
- * @category schemas
+ * @category models
  */
 export const AssertionsFinding = S.TaggedUnion({
   Clean: {
@@ -621,72 +666,191 @@ export const AssertionsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `AssertionsFinding`.
- *
- * @category models
- */
 export type AssertionsFinding = typeof AssertionsFinding.Type
 
-/** The encoded value of `AssertionsFinding`, written out, and each of its cases. */
 export declare namespace AssertionsFinding {
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Clean"`. Read the decoded payload from `listed`.
+   *
+   * @category models
+   */
   export type Clean = Extract<AssertionsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `AssertionsFinding` in its serialized form, with `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly listed: number
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<AssertionsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `AssertionsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<AssertionsFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `AssertionsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<AssertionsFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `AssertionsFinding` in its serialized form, with `file`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
       readonly words: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Uncounted"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Uncounted = Extract<AssertionsFinding, { readonly _tag: "Uncounted" }>
+  /**
+   * The wire representation of the `Uncounted` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncounted {
+    /**
+     * The `Uncounted` case of `AssertionsFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncounted"
       readonly file: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<AssertionsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `AssertionsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<AssertionsFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `AssertionsFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Cast"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type Cast = Extract<AssertionsFinding, { readonly _tag: "Cast" }>
+  /**
+   * The wire representation of the `Cast` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Cast {
+    /**
+     * The `Cast` case of `AssertionsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Cast"
       readonly place: string
     }
   }
+  /**
+   * The encoded form accepted by the `AssertionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -701,7 +865,7 @@ export declare namespace AssertionsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const assertionsSentence: (finding: AssertionsFinding) => Line = AssertionsFinding.match({
   Clean: ({ listed }) =>
@@ -722,14 +886,18 @@ export const assertionsSentence: (finding: AssertionsFinding) => Line = Assertio
     )
 })
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category converting
+ */
 export const assertionsLedger = ledgerShard("assertions")
 
 /**
  * Reads the configuration's lists and every code file git would commit, holding each listed file to the ledger at
  * `ledgerPath` (`assertionsLedger`; a test hands its own).
  *
- * @category rules
+ * @category programs
  */
 export const assertions = Effect.fn("Assertions.assertions")(function* (
   ledgerPath: string
@@ -904,9 +1072,33 @@ const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
  * that starts with it, nor a path by a longer path that ends with it. Every place is tried, places that overlap
  * included, by one regular expression made from the path as literal text, read once over the text. An empty path
  * names nothing. Both sides are read as `holdsWords` reads them.
+ *
+ * @category predicates
  */
 export const holdsPath: {
+  /**
+   * Data-last. Rejecting a longer path with the same prefix.
+   *
+   * **Example** (Rejecting a longer path with the same prefix)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("src/reader.ts")("src/reader.tsx is approved") // => false
+   * ```
+   */
   (path: string): (text: string) => boolean
+  /**
+   * Data-first. Matching the approved source file as a whole.
+   *
+   * **Example** (Matching the approved source file as a whole)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("Approved: src/reader.ts.", "src/reader.ts") // => true
+   * ```
+   */
   (text: string, path: string): boolean
 } = dual(2, (text: string, path: string): boolean => {
   const name = collapsedSpace(path)

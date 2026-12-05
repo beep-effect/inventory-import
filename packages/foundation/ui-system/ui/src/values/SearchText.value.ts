@@ -13,7 +13,15 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { $I } from "../internal/identity.ts"
 
-/** Text as it is, a finite number as its digits, and anything else as no text. */
+/**
+ * A cell or search value read as search text, none as no text.
+ *
+ * **Details**
+ *
+ * Text as it is, a finite number as its digits, and anything else as no text.
+ *
+ * @category models
+ */
 export const SearchText = S.Union([
   S.String,
   S.Finite.pipe(
@@ -27,18 +35,29 @@ export const SearchText = S.Union([
   $I.annotate("SearchText", { description: "A cell or search value read as search text, none as no text." })
 )
 
-/** The decoded value of `SearchText`. */
 export type SearchText = typeof SearchText.Type
 
 export declare namespace SearchText {
-  /** Text, or a number before it is read as its digits. */
+  /**
+   * Text, or a number before it is read as its digits.
+   *
+   * @category models
+   */
   export type Encoded = string | number
 }
 
 /**
  * Any value as search text: a value that is neither text nor a finite number is no text.
  *
- * @example searchTextOf(12) // "12"
+ * **Example** (Making a numeric cell searchable)
+ *
+ * ```ts
+ * import { searchTextOf } from "./SearchText.value.ts"
+ *
+ * searchTextOf(12) // => "12"
+ * ```
+ *
+ * @category converting
  */
 export const searchTextOf = (value: unknown): string =>
   Result.getOrThrowWith(S.decodeUnknownResult(SearchText)(value), identity)

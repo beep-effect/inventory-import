@@ -1,10 +1,12 @@
 /**
- * The help of a command tree as data: every command a person can reach, with its description, its flags, its
- * arguments and its examples, as `--help` shows them. A CLI prints its tree as JSON (`help-tree`), so `beep` reads the
- * help of the CLIs it starts without importing them
- * (explorations/ideal-architecture/decisions/2026-12-03-a-clis-help-is-read-through-a-shared-package.md). What a tree
- * lacks is a `HelpGap`: a command, flag or argument with no description, or a command with no example
- * (explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md).
+ * The help of a command tree as data: its commands, descriptions, flags, arguments and examples.
+ *
+ * **Details**
+ *
+ * The CLI writes its tree as JSON for `beep` to read without importing the CLI. A `HelpGap` records a missing
+ * description or command example so help and the generated command documentation use the same source.
+ * decision: 2026-12-03-a-clis-help-is-read-through-a-shared-package
+ * decision: 2026-12-03-help-is-the-source-of-the-commands-documentation
  *
  * @packageDocumentation
  */
@@ -24,9 +26,13 @@ const description = (of: string) =>
   )
 
 /**
+ * One flag of a command, as --help shows it
+ *
+ * **Details**
+ *
  * One flag of a command, declared on that command.
  *
- * @category schemas
+ * @category models
  */
 export class FlagHelp extends S.Opaque<FlagHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -37,8 +43,12 @@ export class FlagHelp extends S.Opaque<FlagHelp, { readonly brand: unique symbol
     required: S.Boolean.pipe(S.annotateKey({ description: "Whether a call must give it" }))
   }).pipe($I.annotate("FlagHelp", { description: "One flag of a command, as --help shows it" }))
 ) {}
-/** The encoded value of `FlagHelp`, written out. */
 export declare namespace FlagHelp {
+  /**
+   * The flag spelling and optional description as printed by the command tree.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly aliases: ReadonlyArray<string>
@@ -49,9 +59,13 @@ export declare namespace FlagHelp {
 }
 
 /**
+ * One positional argument of a command, as --help shows it
+ *
+ * **Details**
+ *
  * One positional argument of a command.
  *
- * @category schemas
+ * @category models
  */
 export class ArgumentHelp extends S.Opaque<ArgumentHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -62,8 +76,12 @@ export class ArgumentHelp extends S.Opaque<ArgumentHelp, { readonly brand: uniqu
     variadic: S.Boolean.pipe(S.annotateKey({ description: "Whether it takes any number of values" }))
   }).pipe($I.annotate("ArgumentHelp", { description: "One positional argument of a command, as --help shows it" }))
 ) {}
-/** The encoded value of `ArgumentHelp`, written out. */
 export declare namespace ArgumentHelp {
+  /**
+   * A positional argument's name and optional description.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly type: string
@@ -74,9 +92,13 @@ export declare namespace ArgumentHelp {
 }
 
 /**
+ * One example of a command, as --help shows it
+ *
+ * **Details**
+ *
  * One example of a command: a whole line a person can type, and what it does.
  *
- * @category schemas
+ * @category models
  */
 export class ExampleHelp extends S.Opaque<ExampleHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -84,8 +106,12 @@ export class ExampleHelp extends S.Opaque<ExampleHelp, { readonly brand: unique 
     description: description("example")
   }).pipe($I.annotate("ExampleHelp", { description: "One example of a command, as --help shows it" }))
 ) {}
-/** The encoded value of `ExampleHelp`, written out. */
 export declare namespace ExampleHelp {
+  /**
+   * An example invocation and the text explaining the task it performs.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly command: string
     readonly description?: string
@@ -93,9 +119,13 @@ export declare namespace ExampleHelp {
 }
 
 /**
+ * One command of a tree, as --help shows it
+ *
+ * **Details**
+ *
  * One command of a tree, the root and each group among them, in the order `--help` lists them.
  *
- * @category schemas
+ * @category models
  */
 export class CommandHelp extends S.Opaque<CommandHelp, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -113,8 +143,12 @@ export class CommandHelp extends S.Opaque<CommandHelp, { readonly brand: unique 
     examples: S.Array(ExampleHelp).pipe(S.annotateKey({ description: "Its examples, in order" }))
   }).pipe($I.annotate("CommandHelp", { description: "One command of a tree, as --help shows it" }))
 ) {}
-/** The encoded value of `CommandHelp`, written out. */
 export declare namespace CommandHelp {
+  /**
+   * One command's words, description, flags, arguments and examples.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: readonly [string, ...ReadonlyArray<string>]
     readonly description?: string
@@ -126,9 +160,13 @@ export declare namespace CommandHelp {
 }
 
 /**
+ * The help of one CLI, every command of it, as data
+ *
+ * **Details**
+ *
  * The help of one CLI: the words a person types to reach its root from the repository's root, and every command.
  *
- * @category schemas
+ * @category models
  */
 export class HelpTree extends S.Opaque<HelpTree, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -140,8 +178,12 @@ export class HelpTree extends S.Opaque<HelpTree, { readonly brand: unique symbol
     )
   }).pipe($I.annotate("HelpTree", { description: "The help of one CLI, every command of it, as data" }))
 ) {}
-/** The encoded value of `HelpTree`, written out. */
 export declare namespace HelpTree {
+  /**
+   * A CLI's invocation prefix and the command records sent to the help reader.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly door: string
     readonly commands: ReadonlyArray<CommandHelp.Encoded>
@@ -149,10 +191,14 @@ export declare namespace HelpTree {
 }
 
 /**
+ * One example of a command, before its line is known
+ *
+ * **Details**
+ *
  * An example as a command's own file writes it: the words after the command's path, and what the line does. The door
  * and the path come from where the command is mounted (`withExamplesAt`).
  *
- * @category schemas
+ * @category models
  */
 export class CommandExample extends S.Opaque<CommandExample, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -163,13 +209,21 @@ export class CommandExample extends S.Opaque<CommandExample, { readonly brand: u
     does: S.NonEmptyString.pipe(S.annotateKey({ description: "What the line does, as a sentence" }))
   }).pipe($I.annotate("CommandExample", { description: "One example of a command, before its line is known" }))
 ) {}
-/** The encoded value of `CommandExample`, written out. */
 export declare namespace CommandExample {
+  /**
+   * The invocation words and explanation used to add an example to a command.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly words: string
     readonly does: string
   }
-  /** What `CommandExample.make` takes: the words may be left out, for the bare command. */
+  /**
+   * What `CommandExample.make` takes: the words may be left out, for the bare command.
+   *
+   * @category models
+   */
   export interface Input {
     readonly words?: string
     readonly does: string
@@ -179,18 +233,27 @@ export declare namespace CommandExample {
 /**
  * The line a person types for a command: the tree's door, then the command's words after the root's name.
  *
- * @param tree - The command's tree.
- * @param command - The command.
- * @returns The line, such as `bun run beep check run`.
- * @category rules
+ * **Details**
+ *
+ * `tree` — The command's tree.
+ *
+ * `command` — The command.
+ *
+ * Returns the line, such as `bun run beep check run`.
+ *
+ * @category formatting
  */
 export const commandLine = (options: { readonly tree: HelpTree; readonly command: CommandHelp }): string =>
   A.join([options.tree.door, ...A.drop(options.command.path, 1)], " ")
 
 /**
+ * What a command's --help lacks, named by the line that reaches it
+ *
+ * **Details**
+ *
  * What a tree lacks: a command, a flag or an argument with no description, or a command with no example.
  *
- * @category schemas
+ * @category models
  */
 export const HelpGap = S.TaggedUnion({
   CommandDescription: { line: S.String },
@@ -198,40 +261,103 @@ export const HelpGap = S.TaggedUnion({
   FlagDescription: { line: S.String, flag: S.String },
   ArgumentDescription: { line: S.String, argument: S.String }
 }).pipe($I.annotate("HelpGap", { description: "What a command's --help lacks, named by the line that reaches it" }))
-/** The decoded value of `HelpGap`. */
 export type HelpGap = typeof HelpGap.Type
-/** Each case of `HelpGap`, and the encoded values written out. */
 export declare namespace HelpGap {
+  /**
+   * A reachable command with no description.
+   *
+   * @category models
+   */
   export type CommandDescription = Extract<HelpGap, { readonly _tag: "CommandDescription" }>
+  /**
+   * The wire representation of a missing command description.
+   *
+   * @category models
+   */
   export namespace CommandDescription {
+    /**
+     * The invocation for the command whose description is missing.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CommandDescription"
       readonly line: string
     }
   }
+  /**
+   * A reachable command with no usage example.
+   *
+   * @category models
+   */
   export type CommandExample = Extract<HelpGap, { readonly _tag: "CommandExample" }>
+  /**
+   * The wire representation of a missing command example.
+   *
+   * @category models
+   */
   export namespace CommandExample {
+    /**
+     * The invocation for the command whose example is missing.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CommandExample"
       readonly line: string
     }
   }
+  /**
+   * A named flag with no description on its command.
+   *
+   * @category models
+   */
   export type FlagDescription = Extract<HelpGap, { readonly _tag: "FlagDescription" }>
+  /**
+   * The wire representation of a missing flag description.
+   *
+   * @category models
+   */
   export namespace FlagDescription {
+    /**
+     * The command invocation and flag spelling that need a description.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "FlagDescription"
       readonly line: string
       readonly flag: string
     }
   }
+  /**
+   * A positional argument with no description on its command.
+   *
+   * @category models
+   */
   export type ArgumentDescription = Extract<HelpGap, { readonly _tag: "ArgumentDescription" }>
+  /**
+   * The wire representation of a missing argument description.
+   *
+   * @category models
+   */
   export namespace ArgumentDescription {
+    /**
+     * The command invocation and argument name that need a description.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ArgumentDescription"
       readonly line: string
       readonly argument: string
     }
   }
+  /**
+   * A tagged description or example gap in the published command tree.
+   *
+   * @category models
+   */
   export type Encoded =
     | CommandDescription.Encoded
     | CommandExample.Encoded
@@ -242,9 +368,13 @@ export declare namespace HelpGap {
 /**
  * A gap as one sentence: the line, what it lacks, and the call that gives it.
  *
- * @param gap - The gap.
- * @returns The sentence.
- * @category rules
+ * **Details**
+ *
+ * `gap` — The gap.
+ *
+ * Returns the sentence.
+ *
+ * @category formatting
  */
 export const gapSentence: (gap: HelpGap) => string = HelpGap.match({
   CommandDescription: ({ line }) => `\`${line}\` has no description: give it one with Command.withDescription`,

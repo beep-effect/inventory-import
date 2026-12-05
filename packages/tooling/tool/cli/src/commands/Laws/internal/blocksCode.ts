@@ -1,5 +1,5 @@
 /**
- * The blocks of @alchemy.run/domain one file declares, read from its syntax tree: a call of a block's maker, under
+ * The Alchemy domain blocks one file declares, read from its syntax tree: a call of a block's maker, under
  * whichever name the file imported it by (`Domain.View(` through `import * as Domain from "@alchemy.run/domain"`, or
  * from `"@alchemy.run/domain/index"`, or through `import Domain = require("@alchemy.run/domain")`, `View(` through
  * `import { View } from "@alchemy.run/domain"`, `View.make(` through `import * as View from
@@ -47,6 +47,8 @@ import { child, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
  * This includes the eleven blocks the law places by their ending, the other blocks of the
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
+ *
+ * @category models
  */
 // literal-case: each is the file ending that holds the block (`X.view.ts`), compared with KindEnding as written
 export const BlockKind = LiteralKit([
@@ -72,7 +74,6 @@ export const BlockKind = LiteralKit([
   "relation"
 ]).pipe($I.annotate("BlockKind", { description: "A block or service port the block-files law recognizes." }))
 
-/** The decoded value of `BlockKind`. */
 export type BlockKind = typeof BlockKind.Type
 
 export declare namespace BlockKind {
@@ -128,8 +129,14 @@ class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The block declarations and imports read in one file
+ *
+ * **Details**
+ *
  * What reading one file gives: its blocks, whether they are all it holds, the names it exports and those it picks, or
  * the parser's first complaint when it could not read the file.
+ *
+ * @category models
  */
 export const BlocksRead = S.TaggedUnion({
   Read: {
@@ -145,13 +152,26 @@ export const BlocksRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("BlocksRead", { description: "The block declarations and imports read in one file" }))
 
-/** The decoded value of `BlocksRead`. */
 export type BlocksRead = typeof BlocksRead.Type
 
-/** The encoded value of `BlocksRead`, written out, and each of its cases. */
 export declare namespace BlocksRead {
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<BlocksRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `BlocksRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{
@@ -165,17 +185,49 @@ export declare namespace BlocksRead {
       readonly picked: ReadonlyArray<{ readonly imported: string; readonly from: string; readonly line: number }>
     }
   }
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Unread"`. Read the decoded payload from `complaint`.
+   *
+   * @category models
+   */
   export type Unread = Extract<BlocksRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `BlocksRead` in its serialized form, with `complaint`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly complaint: string
     }
   }
+  /**
+   * The encoded form accepted by the `BlocksRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 
-export type { BlockAt, PickedAt }
+/**
+ * A file’s declared block
+ *
+ * @category models
+ */
+export type { BlockAt }
+
+/**
+ * A name picked from an import
+ *
+ * @category models
+ */
+export type { PickedAt }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
 const makers: Readonly<Record<string, BlockKind>> = {
@@ -447,7 +499,20 @@ const exportedBy = (statement: Node): ReadonlyArray<string> =>
 /**
  * Every block `source` declares, in the order written, or why it could not be read.
  *
- * @example readBlocks({ file: "a.ts", source: 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}' }) // Read { found: [{ kind: "view", name: Some("V"), line: 2 }], ... }
+ * **Example** (Reading the name and line of a domain view)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { readBlocks } from "./blocksCode.ts"
+ *
+ * const source = 'import * as Domain from "@alchemy.run/domain"\nexport class V extends Domain.View("V", {}) {}'
+ * const report = readBlocks({ file: "V.ts", source })
+ * const found = report._tag === "Read" ? report.found : []
+ * A.map(found, (at) => [at.kind, at.name, at.line]) // => [["view", O.some("V"), 2]]
+ * ```
+ *
+ * @category getters
  */
 export const readBlocks = (input: { readonly file: string; readonly source: string }): BlocksRead => {
   const parsed = parseSync(input.file, input.source)

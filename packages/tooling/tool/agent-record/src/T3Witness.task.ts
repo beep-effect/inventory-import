@@ -34,7 +34,7 @@ const readPage = (part: TranscriptPart) => O.flatMap(decodeEvidenceText(part.byt
 /**
  * Read session identity and git context from captured T3 Code evidence.
  *
- * @category getters
+ * @category converting
  */
 export const parseT3 = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
   const [pages, failures] = A.partition(parts, (part) => {

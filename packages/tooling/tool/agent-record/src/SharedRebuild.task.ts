@@ -67,7 +67,11 @@ const uploadWitnessTables = Effect.fn("agents.uploadWitnessTables")(function* (i
   }
 })
 
-/** Use the stamped object key for each sender and publish a compare-and-swap generation pointer. */
+/**
+ * Use the stamped object key for each sender and publish a compare-and-swap generation pointer.
+ *
+ * @category programs
+ */
 export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(input: {
   readonly url: string
   readonly erase?: true
@@ -168,5 +172,9 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   return { summary, generation }
 })
 
-/** Rebuild and print coverage through the existing command. */
+/**
+ * Publish the shared rebuild and return its summary.
+ *
+ * @category programs
+ */
 export const sharedRebuild = (url: string) => publishSharedRebuild({ url }).pipe(Effect.map((result) => result.summary))

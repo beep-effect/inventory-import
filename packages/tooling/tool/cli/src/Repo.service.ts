@@ -2,6 +2,8 @@
  * The repository as the rules see it: where its root is, where the command was started, its workspaces, and the few
  * ways a rule reads it (a file's text, a JSON file through a schema, the files under a folder, a tool's answer).
  *
+ * **Details**
+ *
  * Every rule reads the tree through this one service, so the root is found once and a test can point it at a folder
  * it wrote.
  *
@@ -41,7 +43,11 @@ class Workspace extends S.Opaque<Workspace, { readonly brand: unique symbol }>()
   }).pipe($I.annotate("Workspace", { description: "One workspace folder and its decoded manifest" }))
 ) {}
 
-/** Schema fields for a tool's text streams and exit status. */
+/**
+ * Schema fields for a tool's text streams and exit status.
+ *
+ * @category constants
+ */
 export const toolAnswerFields = {
   stdout: S.String.pipe(
     $I.annotate("Stdout", { description: "Standard output decoded as text" }),
@@ -65,10 +71,18 @@ class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>
   }).pipe($I.annotate("ToolAnswer", { description: "A tool’s output and exit code" }))
 ) {}
 
-/** Constructs a process answer from its captured streams and status. */
+/**
+ * Constructs a process answer from its captured streams and status.
+ *
+ * @category constructors
+ */
 export const toolAnswer = (input: (typeof ToolAnswer)["~type.make.in"]) => ToolAnswer.make(input)
 
-/** Projects both tool streams, in display order, with the original exit status. */
+/**
+ * Projects both tool streams, in display order, with the original exit status.
+ *
+ * @category formatting
+ */
 export const toolDisplay = ({ code, stdout, stderr }: Pick<ToolAnswer, "code" | "stdout" | "stderr">) => ({
   code,
   output: Str.trim(`${stdout}\n${stderr}`)
@@ -95,7 +109,33 @@ interface RunOptionsInput {
   readonly env?: Readonly<Record<string, string>>
 }
 
-export type { Entry, RunOptionsInput as RunOptions, ToolAnswer, Workspace }
+/**
+ * A directory entry and its absolute path
+ *
+ * @category models
+ */
+export type { Entry }
+
+/**
+ * Options accepted by the repository service when starting a tool process.
+ *
+ * @category models
+ */
+export type { RunOptionsInput as RunOptions }
+
+/**
+ * A tool’s output and exit code
+ *
+ * @category models
+ */
+export type { ToolAnswer }
+
+/**
+ * One workspace folder and its decoded manifest
+ *
+ * @category models
+ */
+export type { Workspace }
 
 /** One entry of a folder: its name and whether it is a folder itself. */
 class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
@@ -108,7 +148,11 @@ class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
 
 const decoder = new TextDecoder()
 
-/** What the repository service does: its root, its files and its tools. */
+/**
+ * What the repository service does: its root, its files and its tools.
+ *
+ * @category services
+ */
 export interface RepoShape {
   /** The repository's root, absolute. */
   readonly root: string
@@ -117,7 +161,46 @@ export interface RepoShape {
   /** Joins path segments. */
   readonly join: (...segments: ReadonlyArray<string>) => string
   /** `path` as seen from `from`. */
-  readonly relative: { (from: string): (self: string) => string; (self: string, from: string): string }
+  readonly relative: {
+    /**
+     * Data-last. Showing a path from its parent.
+     *
+     * **Example** (Showing a path from its parent)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   return repo.relative(repo.root)(repo.join(repo.root, "reports"))
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "reports"
+     * ```
+     */
+    (from: string): (self: string) => string
+    /**
+     * Data-first. Finding a sibling directory.
+     *
+     * **Example** (Finding a sibling directory)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   return repo.relative(repo.join(repo.root, "reports"), repo.join(repo.root, "inputs"))
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "../reports"
+     * ```
+     */
+    (self: string, from: string): string
+  }
   /** The folder a path is in. */
   readonly dirname: (path: string) => string
   /** An absolute path from segments, the first of which may be relative to the starting folder. */
@@ -133,12 +216,94 @@ export interface RepoShape {
   readonly bytes: (path: string) => Effect.Effect<Uint8Array, RepoError>
   /** Writes a file's text, making its folder first. */
   readonly write: {
+    /**
+     * Data-last. Creating the parent folder for a note.
+     *
+     * **Example** (Creating the parent folder for a note)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   const file = repo.join(repo.root, "notes", "first.txt")
+     *   yield* repo.write("First note")(file)
+     *   return yield* repo.text(file)
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "First note"
+     * ```
+     */
     (text: string): (self: string) => Effect.Effect<void, RepoError>
+    /**
+     * Data-first. Replacing a file’s text.
+     *
+     * **Example** (Replacing a file’s text)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   const file = repo.join(repo.root, "note.txt")
+     *   yield* repo.write(file, "Revised")
+     *   return yield* repo.text(file)
+     * })
+     * const result = await Effect.runPromise(inTree({"note.txt": "Original"}, task))
+     * result // => "Revised"
+     * ```
+     */
     (self: string, text: string): Effect.Effect<void, RepoError>
   }
   /** Writes a file's bytes, making its folder first. */
   readonly writeBytes: {
+    /**
+     * Data-last. Saving a zero byte.
+     *
+     * **Example** (Saving a zero byte)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   const file = repo.join(repo.root, "out", "sample.bin")
+     *   yield* repo.writeBytes(Uint8Array.of(0))(file)
+     *   const bytes = yield* repo.bytes(file)
+     *   return Array.from(bytes)
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => [0]
+     * ```
+     */
     (data: Uint8Array): (self: string) => Effect.Effect<void, RepoError>
+    /**
+     * Data-first. Preserving bytes outside ASCII.
+     *
+     * **Example** (Preserving bytes outside ASCII)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   const file = repo.join(repo.root, "sample.bin")
+     *   yield* repo.writeBytes(file, Uint8Array.of(255, 128))
+     *   const bytes = yield* repo.bytes(file)
+     *   return Array.from(bytes)
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => [255, 128]
+     * ```
+     */
     (self: string, data: Uint8Array): Effect.Effect<void, RepoError>
   }
   /** Removes a file or a whole folder; one that is not there is not an error. */
@@ -161,7 +326,45 @@ export interface RepoShape {
   readonly sha256: (data: Uint8Array) => Effect.Effect<string>
   /** Runs a tool and waits for it. A tool that cannot be started is a `RepoError`; a non-zero exit is an answer. */
   readonly run: {
+    /**
+     * Data-last. Reading the child process output.
+     *
+     * **Example** (Reading the child process output)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   const answer = yield* repo.run(["-e", "process.stdout.write('ready')"], { cwd: repo.root })(process.execPath)
+     *   return answer.stdout
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "ready"
+     * ```
+     */
     (args: ReadonlyArray<string>, options?: RunOptionsInput): (self: string) => Effect.Effect<ToolAnswer, RepoError>
+    /**
+     * Data-first. Receiving a nonzero exit code.
+     *
+     * **Example** (Receiving a nonzero exit code)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo, type RepoShape } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo: RepoShape = yield* Repo
+     *   const answer = yield* repo.run(process.execPath, ["-e", "process.exit(3)"], { cwd: repo.root })
+     *   return Number(answer.code)
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => 3
+     * ```
+     */
     (self: string, args: ReadonlyArray<string>, options?: RunOptionsInput): Effect.Effect<ToolAnswer, RepoError>
   }
 }
@@ -411,7 +614,11 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
     )
 }
 
-/** Read repository-relative text files in the order supplied. */
+/**
+ * Read repository-relative text files in the order supplied.
+ *
+ * @category programs
+ */
 export const readRepoTexts = Effect.fn("Repo.readTexts")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<{ readonly file: string; readonly text: string }>, RepoError, Repo> {

@@ -205,7 +205,11 @@ const sweepRepository = Effect.fn("outcomes.sweepRepository")(function* (input: 
   return written
 })
 
-/** Record each first-parent merge in order, advancing only after its write is acknowledged. */
+/**
+ * Record each first-parent merge in order, advancing only after its write is acknowledged.
+ *
+ * @category programs
+ */
 export const sweep = Effect.fn("outcomes.sweep")(function* (input: {
   readonly enrollment: LocalEnrollment
   readonly url: string

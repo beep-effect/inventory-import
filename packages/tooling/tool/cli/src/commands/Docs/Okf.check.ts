@@ -3,6 +3,8 @@
  * `Corpus` service reads, the root `decisions/` among them, each folder a bundle, read once. It replaced the OKF
  * skill's Bash validator for 0.2, which is no longer run.
  *
+ * **Details**
+ *
  * What it holds is what OKF 0.3 calls a conformant bundle (§11.1), read strictly, and the rules the knowledge format
  * exploration decided beyond it, that the frontmatter is YAML, every document has a type, and every folder is a
  * declared bundle:
@@ -50,32 +52,47 @@ import type { Document, DocumentGraph } from "./Corpus.schema.ts"
 import { CorpusFolder, FileLine, Frontmatter, RootPath } from "./Corpus.schema.ts"
 import { Corpus } from "./Corpus.service.ts"
 
-/** The version of the format the bundles are held to, and the one a bundle's root `index.md` declares. */
+/**
+ * The version of the format the bundles are held to, and the one a bundle's root `index.md` declares.
+ *
+ * @category constants
+ */
 export const okfVersion = "0.3"
 
 /**
+ * A file name OKF 0.3 reserves at every level of a bundle
+ *
+ * **Details**
+ *
  * The file names OKF 0.3 reserves at every level of a bundle (§3.1): never a concept, each held to its own rule.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the file names OKF reserves
 export const ReservedName = LiteralKit(["index.md", "log.md"]).pipe(
   $I.annotate("ReservedName", { description: "A file name OKF 0.3 reserves at every level of a bundle" })
 )
 
-/** The decoded value of `ReservedName`. */
 export type ReservedName = typeof ReservedName.Type
 
-/** The encoded value of `ReservedName`, written out. */
 export declare namespace ReservedName {
+  /**
+   * `ReservedName` encodes as `"index.md"` or `"log.md"`.
+   *
+   * @category models
+   */
   export type Encoded = "index.md" | "log.md"
 }
 
 /**
+ * A key OKF 0.3 defines for a concept and not for a bundle
+ *
+ * **Details**
+ *
  * The keys OKF 0.3 defines for a concept and not for a bundle (§4.1, §5, §10): a bundle's root `index.md` may not carry
  * them, since its keys apply to the bundle (§8.1). `title` and `description` are the bundle's too.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: OKF's frontmatter keys for a concept
 export const ConceptKey = LiteralKit([
@@ -96,11 +113,14 @@ export const ConceptKey = LiteralKit([
   "attester"
 ]).pipe($I.annotate("ConceptKey", { description: "A key OKF 0.3 defines for a concept and not for a bundle" }))
 
-/** The decoded value of `ConceptKey`. */
 export type ConceptKey = typeof ConceptKey.Type
 
-/** The encoded value of `ConceptKey`, written out. */
 export declare namespace ConceptKey {
+  /**
+   * The encoded form accepted by the `ConceptKey` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "type"
     | "resource"
@@ -120,38 +140,52 @@ export declare namespace ConceptKey {
 }
 
 /**
+ * A key of a bundle's root index.md whose value is text
+ *
+ * **Details**
+ *
  * The keys of a bundle's root `index.md` that hold text when they are given (§8.1); `okf_version` is held apart.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: OKF's keys of a bundle's index
 export const BundleTextKey = LiteralKit(["title", "description", "license"]).pipe(
   $I.annotate("BundleTextKey", { description: "A key of a bundle's root index.md whose value is text" })
 )
 
-/** The decoded value of `BundleTextKey`. */
 export type BundleTextKey = typeof BundleTextKey.Type
 
-/** The encoded value of `BundleTextKey`, written out. */
 export declare namespace BundleTextKey {
+  /**
+   * `BundleTextKey` encodes as `"title"`, `"description"`, or `"license"`.
+   *
+   * @category models
+   */
   export type Encoded = "title" | "description" | "license"
 }
 
 /**
+ * Why a document's frontmatter names no type
+ *
+ * **Details**
+ *
  * Why a document names no `type`: its frontmatter has no `type` key, one that is empty or null, or one that is not
  * text.
  *
- * @category schemas
+ * @category models
  */
 export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
   $I.annotate("TypeFault", { description: "Why a document's frontmatter names no type" })
 )
 
-/** The decoded value of `TypeFault`. */
 export type TypeFault = typeof TypeFault.Type
 
-/** The encoded value of `TypeFault`, written out. */
 export declare namespace TypeFault {
+  /**
+   * The encoded value of `TypeFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Absent" | "Empty" | "NotText"
 }
 
@@ -160,9 +194,9 @@ const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted fr
 const countKey = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
 /**
- * How many documents of one folder were held.
+ * How many documents of one folder were held
  *
- * @category schemas
+ * @category models
  */
 export class FolderCount extends S.Opaque<FolderCount, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -171,8 +205,12 @@ export class FolderCount extends S.Opaque<FolderCount, { readonly brand: unique 
   }).pipe($I.annotate("FolderCount", { description: "How many documents of one folder were held" }))
 ) {}
 
-/** The encoded value of `FolderCount`, written out. */
 export declare namespace FolderCount {
+  /**
+   * The encoded value of `FolderCount`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folder: CorpusFolder.Encoded
     readonly documents: number
@@ -180,10 +218,14 @@ export declare namespace FolderCount {
 }
 
 /**
+ * A document refused against OKF 0.3 with its file and line, the bundles that declare no version, or all held
+ *
+ * **Details**
+ *
  * What `docs check` finds against OKF 0.3: each refusal with its file and line, the bundles whose root declares no
  * version, or that the corpus holds.
  *
- * @category schemas
+ * @category models
  */
 export const OkfFinding = S.TaggedUnion({
   NoFrontmatter: { file: fileKey },
@@ -237,20 +279,48 @@ export const OkfFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `OkfFinding`. */
 export type OkfFinding = typeof OkfFinding.Type
 
-/** `OkfFinding` and each case, written out. */
 export declare namespace OkfFinding {
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoFrontmatter"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type NoFrontmatter = Extract<OkfFinding, { readonly _tag: "NoFrontmatter" }>
+  /**
+   * The wire representation of the `NoFrontmatter` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoFrontmatter {
+    /**
+     * The `NoFrontmatter` case of `OkfFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoFrontmatter"
       readonly file: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoType"`.
+   *
+   * @category models
+   */
   export type NoType = Extract<OkfFinding, { readonly _tag: "NoType" }>
+  /**
+   * The wire representation of the `NoType` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoType {
+    /**
+     * The `NoType` case of `OkfFinding` in its serialized form, with `file`, `line`, `fault`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoType"
       readonly file: string
@@ -258,8 +328,23 @@ export declare namespace OkfFinding {
       readonly fault: TypeFault.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"ReservedFrontmatter"`.
+   *
+   * @category models
+   */
   export type ReservedFrontmatter = Extract<OkfFinding, { readonly _tag: "ReservedFrontmatter" }>
+  /**
+   * The wire representation of the `ReservedFrontmatter` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ReservedFrontmatter {
+    /**
+     * The `ReservedFrontmatter` case of `OkfFinding` in its serialized form, with `file`, `line`, `reserved`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ReservedFrontmatter"
       readonly file: string
@@ -267,8 +352,23 @@ export declare namespace OkfFinding {
       readonly reserved: ReservedName.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"ConceptKeyInIndex"`.
+   *
+   * @category models
+   */
   export type ConceptKeyInIndex = Extract<OkfFinding, { readonly _tag: "ConceptKeyInIndex" }>
+  /**
+   * The wire representation of the `ConceptKeyInIndex` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ConceptKeyInIndex {
+    /**
+     * The `ConceptKeyInIndex` case of `OkfFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ConceptKeyInIndex"
       readonly file: string
@@ -276,8 +376,23 @@ export declare namespace OkfFinding {
       readonly key: ConceptKey.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"WrongVersion"`.
+   *
+   * @category models
+   */
   export type WrongVersion = Extract<OkfFinding, { readonly _tag: "WrongVersion" }>
+  /**
+   * The wire representation of the `WrongVersion` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongVersion {
+    /**
+     * The `WrongVersion` case of `OkfFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongVersion"
       readonly file: string
@@ -285,8 +400,23 @@ export declare namespace OkfFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NotText"`.
+   *
+   * @category models
+   */
   export type NotText = Extract<OkfFinding, { readonly _tag: "NotText" }>
+  /**
+   * The wire representation of the `NotText` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotText {
+    /**
+     * The `NotText` case of `OkfFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotText"
       readonly file: string
@@ -294,15 +424,45 @@ export declare namespace OkfFinding {
       readonly key: BundleTextKey.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoSection"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type NoSection = Extract<OkfFinding, { readonly _tag: "NoSection" }>
+  /**
+   * The wire representation of the `NoSection` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoSection {
+    /**
+     * The `NoSection` case of `OkfFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoSection"
       readonly file: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"LogDate"`.
+   *
+   * @category models
+   */
   export type LogDate = Extract<OkfFinding, { readonly _tag: "LogDate" }>
+  /**
+   * The wire representation of the `LogDate` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LogDate {
+    /**
+     * The `LogDate` case of `OkfFinding` in its serialized form, with `file`, `line`, `heading`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LogDate"
       readonly file: string
@@ -310,8 +470,23 @@ export declare namespace OkfFinding {
       readonly heading: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"LogOrder"`.
+   *
+   * @category models
+   */
   export type LogOrder = Extract<OkfFinding, { readonly _tag: "LogOrder" }>
+  /**
+   * The wire representation of the `LogOrder` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LogOrder {
+    /**
+     * The `LogOrder` case of `OkfFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LogOrder"
       readonly file: string
@@ -320,27 +495,77 @@ export declare namespace OkfFinding {
       readonly previous: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NothingRead"`.
+   *
+   * @category models
+   */
   export type NothingRead = Extract<OkfFinding, { readonly _tag: "NothingRead" }>
+  /**
+   * The wire representation of the `NothingRead` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NothingRead {
+    /**
+     * The `NothingRead` case of `OkfFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NothingRead"
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoRootIndex"`. Read the decoded payload from `folders`.
+   *
+   * @category models
+   */
   export type NoRootIndex = Extract<OkfFinding, { readonly _tag: "NoRootIndex" }>
+  /**
+   * The wire representation of the `NoRootIndex` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoRootIndex {
+    /**
+     * The `NoRootIndex` case of `OkfFinding` in its serialized form, with `folders`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoRootIndex"
       readonly folders: readonly [CorpusFolder.Encoded, ...ReadonlyArray<CorpusFolder.Encoded>]
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<OkfFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `OkfFinding` in its serialized form, with `folders`, `reserved`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly folders: ReadonlyArray<FolderCount.Encoded>
       readonly reserved: number
     }
   }
+  /**
+   * The encoded form accepted by the `OkfFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | NoFrontmatter.Encoded
     | NoType.Encoded
@@ -375,7 +600,7 @@ const typeFaultSaid: (fault: TypeFault) => string = TypeFault.match({
 /**
  * The line each finding prints: a refusal to standard error, the rest to standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
   NoFrontmatter: ({ file }) =>
@@ -591,7 +816,7 @@ const declares = (document: Document): boolean =>
  * The corpus held to OKF 0.3: each refusal in the order of the documents' paths, then the bundles whose root declares
  * no version, and when nothing is refused, how many documents of each folder were held.
  *
- * @category rules
+ * @category getters
  */
 export const okfFindings = (graph: DocumentGraph): ReadonlyArray<OkfFinding> => {
   const documents = A.sort(
@@ -620,7 +845,7 @@ export const okfFindings = (graph: DocumentGraph): ReadonlyArray<OkfFinding> => 
 /**
  * Reads the corpus and holds it to OKF 0.3.
  *
- * @category rules
+ * @category programs
  */
 export const okfCheck = Effect.fn("Okf.check")(function* (): Effect.fn.Return<
   ReadonlyArray<OkfFinding>,

@@ -17,7 +17,12 @@ const silence = Duration.hours(48)
 
 const identity = (one: Pick<Arrival, "person" | "machine" | "harness">) => `${one.person}/${one.machine}/${one.harness}`
 
-/** Every receipt resets the clock regardless of its coverage. */
+/**
+ * A receipt resets the clock only if a grant covers its person, machine, and harness and the receipt was received
+ * at or after the clock's current start time.
+ *
+ * @category getters
+ */
 export const quietOnes = ({ grants, receipts, now }: QuietInput): Array<QuietNotice> => {
   const enrolled = A.reduce(grants, HashMap.empty<string, QuietNotice>(), (clocks, grant) => {
     const {

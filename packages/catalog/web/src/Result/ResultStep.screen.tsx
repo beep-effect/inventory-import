@@ -66,7 +66,11 @@ import { eventLine, filterOf, items } from "./ResultStep.rules.ts"
 import { columns } from "./ResultTable.data.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
 
-/** The stored import, its result and table, and whether the reader can change it. */
+/**
+ * The stored import, its result and table, and whether the reader can change it.
+ *
+ * @category models
+ */
 export type ResultStepProps = {
   readonly view: ImportView
   readonly result: ImportResult
@@ -79,6 +83,8 @@ export type ResultStepProps = {
  * that were not imported can be downloaded with their reasons. While its items are as it created them, the import
  * can be taken back: the confirm says what it will remove and keep, and once every item has changed the screen says
  * it can no longer be done. After a take-back the review comes back with every decision, so nothing is done twice.
+ *
+ * @category constructors
  */
 export function ResultStep(props: ResultStepProps) {
   const { view, result } = props

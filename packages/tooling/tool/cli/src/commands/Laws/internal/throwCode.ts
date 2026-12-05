@@ -20,17 +20,32 @@ import { $I } from "../../../internal/identity.ts"
 import type { Node, Statement, StatementsRead } from "./tryCode.ts"
 import { isNode, nodesIn, readStatements, wordsOf } from "./tryCode.ts"
 
-/** The package whose one function holds the one `throw` a test double may need. */
+/**
+ * The package whose one function holds the one `throw` a test double may need.
+ *
+ * @category constants
+ */
 export const throwHelper = "@beep/test-throw"
 
-/** What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`). */
+/**
+ * The statement or helper reference found by the throw scanner
+ *
+ * **Details**
+ *
+ * What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`).
+ *
+ * @category models
+ */
 export const ThrowForm = LiteralKit(["Throw", "Helper"]).pipe(
   $I.annotate("ThrowForm", { description: "The statement or helper reference found by the throw scanner" })
 )
-/** The decoded value of `ThrowForm`. */
 export type ThrowForm = typeof ThrowForm.Type
-/** The encoded value of `ThrowForm`, written out. */
 export declare namespace ThrowForm {
+  /**
+   * The encoded value of `ThrowForm`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Throw" | "Helper"
 }
 
@@ -71,7 +86,18 @@ const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> =>
  * Every `throw` statement of `source` and every place it names the helper, in its code and in its doc comments'
  * examples, or where and why it was not read.
  *
- * @example readThrow({ file: "Root.ts", source: 'throw new Error("no root")' }).found // [{ line: 1, form: "Throw", inExample: false }]
+ * **Example** (Locating a thrown exception in source)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { readThrow } from "./throwCode.ts"
+ *
+ * const report = readThrow({ file: "Root.ts", source: 'throw new Error("no root")' })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, form: "Throw", inExample: false }]
+ * ```
+ *
+ * @category converting
  */
 export const readThrow = (input: { readonly file: string; readonly source: string }): StatementsRead<ThrowForm> =>
   readStatements({ ...input, find: { inTree, inScan } })

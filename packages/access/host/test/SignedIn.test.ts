@@ -1,6 +1,6 @@
 /**
- * A Better Auth session read as the access context's signed-in user (goals/schema-and-unions, lane g): the same text,
- * through the context's own ids, and never written back.
+ * Read a Better Auth session into the access context's signed-in user. The context decodes its own ids from the
+ * session without writing anything back.
  *
  * @packageDocumentation
  */

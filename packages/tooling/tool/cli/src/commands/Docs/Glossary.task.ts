@@ -45,7 +45,11 @@ const completion = A.join(
   "\n"
 )
 const generated = Str.startsWith(glossaryHeader + "\n\n" + generatedGlossary + "\n")
-/** The digest of the original trade page whose entries were reviewed. */
+/**
+ * The digest of the original trade page whose entries were reviewed.
+ *
+ * @category constants
+ */
 export const reviewedSource = "6f569d8a8ea7169afcec17c102486531a71dcf542b29c9624879aea1239fc4e3"
 const problem: {
   (message: string): (path: string) => RepoError
@@ -124,7 +128,11 @@ const replacePage = Effect.fn("Glossary.replacePage")(function* ({
   yield* fs.rename(tmp, dest)
 }, Effect.scoped)
 
-/** Check or regenerate a glossary, retaining the reviewed source until the migration runs. */
+/**
+ * Check or regenerate a glossary, retaining the reviewed source until the migration runs.
+ *
+ * @category programs
+ */
 export const docsGlossary = Effect.fn("Docs.glossary")(function* (
   write: boolean
 ): Effect.fn.Return<
@@ -174,7 +182,11 @@ export const docsGlossary = Effect.fn("Docs.glossary")(function* (
   return [out(`docs glossary  wrote ${page}, ${terms.length} terms`)]
 })
 
-/** Write the reviewed trade entries, retaining existing files only when they already equal the expected output. */
+/**
+ * Write the reviewed trade entries, retaining existing files only when they already equal the expected output.
+ *
+ * @category programs
+ */
 export const migrateGlossary = Effect.fn("Docs.migrateGlossary")(function* (
   write: boolean
 ): Effect.fn.Return<

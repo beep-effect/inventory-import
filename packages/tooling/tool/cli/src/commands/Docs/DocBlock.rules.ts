@@ -30,7 +30,7 @@ import * as Str from "effect/String"
 import { Parser } from "commonmark"
 import { ts } from "ts-morph"
 
-import type { DocExample, DocSections, DocTags } from "./DocModel.schema.ts"
+import type { DocExample, DocSections, DocTags } from "@beep/doc-model/DocModel.schema"
 
 /**
  * One finding of the block parser, with its code, repair and range within the written block.
@@ -854,7 +854,11 @@ const problemsAt =
  */
 export const readBlock = (raw: string): BlockReading => readScopedBlock({ raw, moduleHeader: false })
 
-/** Reads a block with the module header's tag allowance. */
+/**
+ * Reads a block with the module header's tag allowance.
+ *
+ * @category converting
+ */
 export const readScopedBlock = ({
   raw,
   moduleHeader,

@@ -91,14 +91,64 @@ function DrawerDescription({ className, ...props }: React.ComponentProps<typeof 
 }
 
 export {
+  /**
+   * Open a drawer from the edge of the screen to access additional content.
+   *
+   * @category constructors
+   */
   Drawer,
+  /**
+   * Mount the drawer outside the layout container of its trigger.
+   *
+   * @category constructors
+   */
   DrawerPortal,
+  /**
+   * Visually separate the open drawer from the underlying page.
+   *
+   * @category constructors
+   */
   DrawerOverlay,
+  /**
+   * Open the drawer using its associated control.
+   *
+   * @category constructors
+   */
   DrawerTrigger,
+  /**
+   * Dismiss the drawer and return to the underlying page.
+   *
+   * @category constructors
+   */
   DrawerClose,
+  /**
+   * Place the information and controls for the task inside the drawer.
+   *
+   * @category constructors
+   */
   DrawerContent,
+  /**
+   * Read the drawer heading and introductory text together.
+   *
+   * @category constructors
+   */
   DrawerHeader,
+  /**
+   * Find the actions for finishing or dismissing the drawer beneath its content.
+   *
+   * @category constructors
+   */
   DrawerFooter,
+  /**
+   * Identify the purpose of the drawer from its accessible title.
+   *
+   * @category constructors
+   */
   DrawerTitle,
+  /**
+   * Read the additional instructions announced with the drawer title.
+   *
+   * @category constructors
+   */
   DrawerDescription
 }

@@ -18,7 +18,11 @@ import * as Str from "effect/String"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets. */
+/**
+ * The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets.
+ *
+ * @category constants
+ */
 export const sessionCookieScheme = "sessionCookie"
 
 /**
@@ -236,6 +240,8 @@ const declareSessionCookie = (spec: Json): void => {
 
 /**
  * The generated OpenAPI document with what only the document can say. Given to `OpenApi.Transform` on the `Api`.
+ *
+ * @category combinators
  */
 export const describeDocument = (spec: Json): Json => {
   nameComponents(spec)

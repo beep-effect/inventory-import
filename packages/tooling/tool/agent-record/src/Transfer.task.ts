@@ -25,7 +25,11 @@ import { LocalEnrollment, LocalEnrollmentFromJson, toEnrollment } from "./LocalE
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
-/** A typed Worker client authenticated for the supplied operation. */
+/**
+ * A typed Worker client authenticated for the supplied operation.
+ *
+ * @category programs
+ */
 export const remote = (input: { readonly url: string; readonly credential: Redacted.Redacted<string> }) =>
   Effect.flatMap(HttpClient.HttpClient, (httpClient) =>
     HttpApiClient.makeWith(IngestApi, {
@@ -48,7 +52,11 @@ const save = Effect.fn("agents.save")(function* (input: {
   yield* fs.rename(temp, input.file)
 })
 
-/** Issue a credential and persist only the machine's local configuration. */
+/**
+ * Issue a credential and persist only the machine's local configuration.
+ *
+ * @category programs
+ */
 export const enroll = Effect.fn("agents.enroll")(function* (input: {
   readonly local: LocalEnrollment
   readonly url: string
@@ -75,14 +83,22 @@ export const enroll = Effect.fn("agents.enroll")(function* (input: {
   yield* Effect.scoped(save({ file: input.enrollmentFile, text }))
 })
 
-/** Counts include every acknowledged object, including one kept on a previous attempt. */
+/**
+ * Counts include every acknowledged object, including one kept on a previous attempt.
+ *
+ * @category models
+ */
 export interface Sent {
   readonly runs: number
   readonly objects: number
   readonly bytes: number
 }
 
-/** Upload complete capture folders in capture order, committing each with its manifest. */
+/**
+ * Upload complete capture folders in capture order, committing each with its manifest.
+ *
+ * @category programs
+ */
 export const send = Effect.fn("agents.send")(function* (input: {
   readonly data: string
   readonly url: string

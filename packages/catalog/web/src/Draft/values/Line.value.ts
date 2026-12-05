@@ -13,8 +13,14 @@ import { $I } from "../../internal/identity.ts"
 import { Side } from "./Side.value.ts"
 
 /**
+ * The decisions still alive for a row and any comparison with the server
+ *
+ * **Details**
+ *
  * One row's line above the review: the person's decisions of it that are alive, each once, and what the server holds
  * of it when that is none of them and somebody decided it since (`theirs`).
+ *
+ * @category models
  */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -25,11 +31,20 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   )
 ) {}
 export declare namespace Line {
+  /**
+   * The encoded form accepted by the `Line` schema, with `sides`, `theirs`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sides: ReadonlyArray<Side.Encoded>
     readonly theirs: O.Option<O.Option<DecisionValue.Encoded>>
   }
 }
 
-/** The lines above the review, by row. */
+/**
+ * The lines above the review, by row.
+ *
+ * @category models
+ */
 export type Lines = Readonly<Record<string, Line>>

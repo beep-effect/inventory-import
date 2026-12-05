@@ -4,6 +4,8 @@
  * answer, what the check of the head merged with the current `main` found, where the pull request stands in the merge
  * queue, and what GitHub said to the merge request.
  *
+ * **Details**
+ *
  * The one thing not to break: the gate submits only on `Merge` or `Queue`, and every other answer says in words what
  * to do.
  *
@@ -24,29 +26,36 @@ const commit = (description: string) => S.String.pipe(S.annotateKey({ descriptio
 const runId = S.Int.pipe(S.annotateKey({ description: "The run's id on GitHub" }))
 
 /**
+ * Where a job of a CI run stands
+ *
+ * **Details**
+ *
  * Where a job of a run stands: passed (a success, a skip or a neutral end), red (any other end) or still running.
  *
- * @category schemas
+ * @category models
  */
 export const JobState = LiteralKit(["Passed", "Red", "Running"]).pipe(
   $I.annotate("JobState", { description: "Where a job of a CI run stands" })
 )
 
-/**
- * The decoded value of `JobState`.
- *
- * @category models
- */
 export type JobState = typeof JobState.Type
-/** `JobState` on the wire. */
 export declare namespace JobState {
+  /**
+   * `JobState` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Passed" | "Red" | "Running"
 }
 
 /**
+ * A job of a CI run
+ *
+ * **Details**
+ *
  * A job of a CI run, by the name GitHub shows.
  *
- * @category schemas
+ * @category models
  */
 export class CiJob extends S.Opaque<CiJob, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -55,8 +64,12 @@ export class CiJob extends S.Opaque<CiJob, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("CiJob", { description: "A job of a CI run" }))
 ) {}
 
-/** `CiJob` on the wire. */
 export declare namespace CiJob {
+  /**
+   * `CiJob` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly state: JobState.Encoded
@@ -86,31 +99,59 @@ class FoundRun extends S.Opaque<FoundRun, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The pull request's own CI run on its head, or none
+ *
+ * **Details**
+ *
  * The pull request's own run of CI on its head, or none.
  *
- * @category schemas
+ * @category models
  */
 export const PrRun = RunKind.mapMembers(() => Tuple.make(NoRun, FoundRun)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("PrRun", { description: "The pull request's own CI run on its head, or none" })
 )
 
-/**
- * The decoded value of `PrRun`.
- *
- * @category models
- */
 export type PrRun = typeof PrRun.Type
-/** `PrRun`'s cases and their wire forms. */
 export declare namespace PrRun {
+  /**
+   * Narrows `PrRun` to records whose `kind` is `"None"`.
+   *
+   * @category models
+   */
   export type None = Extract<PrRun, { readonly kind: "None" }>
+  /**
+   * The wire representation of the `None` case of `PrRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `PrRun` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "None"
     }
   }
+  /**
+   * Narrows `PrRun` to records whose `kind` is `"Found"`.
+   *
+   * @category models
+   */
   export type Found = Extract<PrRun, { readonly kind: "Found" }>
+  /**
+   * The wire representation of the `Found` case of `PrRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Found {
+    /**
+     * The `Found` case of `PrRun` in its serialized form, with `runId`, `jobs`, `testedMain`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Found"
       readonly runId: number
@@ -118,6 +159,11 @@ export declare namespace PrRun {
       readonly testedMain?: string
     }
   }
+  /**
+   * The encoded form accepted by the `PrRun` schema.
+   *
+   * @category models
+   */
   export type Encoded = None.Encoded | Found.Encoded
 }
 
@@ -137,31 +183,59 @@ class FoundMainRun extends S.Opaque<FoundMainRun, { readonly brand: unique symbo
 ) {}
 
 /**
+ * main's last finished push run of CI, or none
+ *
+ * **Details**
+ *
  * `main`'s last finished push run of CI (a cancelled one passed over), or none.
  *
- * @category schemas
+ * @category models
  */
 export const MainRun = RunKind.mapMembers(() => Tuple.make(NoMainRun, FoundMainRun)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("MainRun", { description: "main's last finished push run of CI, or none" })
 )
 
-/**
- * The decoded value of `MainRun`.
- *
- * @category models
- */
 export type MainRun = typeof MainRun.Type
-/** `MainRun`'s cases and their wire forms. */
 export declare namespace MainRun {
+  /**
+   * Narrows `MainRun` to records whose `kind` is `"None"`.
+   *
+   * @category models
+   */
   export type None = Extract<MainRun, { readonly kind: "None" }>
+  /**
+   * The wire representation of the `None` case of `MainRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `MainRun` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "None"
     }
   }
+  /**
+   * Narrows `MainRun` to records whose `kind` is `"Found"`.
+   *
+   * @category models
+   */
   export type Found = Extract<MainRun, { readonly kind: "Found" }>
+  /**
+   * The wire representation of the `Found` case of `MainRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Found {
+    /**
+     * The `Found` case of `MainRun` in its serialized form, with `runId`, `head`, `jobs`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Found"
       readonly runId: number
@@ -169,6 +243,11 @@ export declare namespace MainRun {
       readonly jobs: ReadonlyArray<CiJob.Encoded>
     }
   }
+  /**
+   * The encoded form accepted by the `MainRun` schema.
+   *
+   * @category models
+   */
   export type Encoded = None.Encoded | Found.Encoded
 }
 
@@ -196,9 +275,13 @@ export declare namespace MainLanding {
 }
 
 /**
+ * A pull request, as the merge gate reads it
+ *
+ * **Details**
+ *
  * The pull request as the gate reads it.
  *
- * @category schemas
+ * @category models
  */
 export class MergeTarget extends S.Opaque<MergeTarget, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -212,8 +295,12 @@ export class MergeTarget extends S.Opaque<MergeTarget, { readonly brand: unique 
   }).pipe($I.annotate("MergeTarget", { description: "A pull request, as the merge gate reads it" }))
 ) {}
 
-/** `MergeTarget` on the wire. */
 export declare namespace MergeTarget {
+  /**
+   * `MergeTarget` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly id: string
@@ -226,9 +313,13 @@ export declare namespace MergeTarget {
 }
 
 /**
+ * What the gate weighs for one pull request
+ *
+ * **Details**
+ *
  * Everything the gate weighs for one pull request at one moment.
  *
- * @category schemas
+ * @category models
  */
 export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -247,8 +338,12 @@ export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique sy
   }).pipe($I.annotate("MergeInput", { description: "What the gate weighs for one pull request" }))
 ) {}
 
-/** `MergeInput` on the wire. */
 export declare namespace MergeInput {
+  /**
+   * `MergeInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly head: string
@@ -316,40 +411,83 @@ class Refuse extends S.Opaque<Refuse, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * The gate's answer for one pull request
+ *
+ * **Details**
+ *
  * The gate's answer for one pull request at one moment.
  *
- * @category schemas
+ * @category models
  */
 export const MergeVerdict = VerdictKind.mapMembers(() => Tuple.make(Merge, Wait, Recheck, Queue, Refuse)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("MergeVerdict", { description: "The gate's answer for one pull request" })
 )
 
-/**
- * The decoded value of `MergeVerdict`.
- *
- * @category models
- */
 export type MergeVerdict = typeof MergeVerdict.Type
-/** `MergeVerdict`'s cases and their wire forms. */
 export declare namespace MergeVerdict {
+  /**
+   * Narrows `MergeVerdict` to records whose `kind` is `"Merge"`. Read the decoded payload from `sentence`.
+   *
+   * @category models
+   */
   export type Merge = Extract<MergeVerdict, { readonly kind: "Merge" }>
+  /**
+   * The wire representation of the `Merge` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Merge {
+    /**
+     * The `Merge` case of `MergeVerdict` in its serialized form, with `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Merge"
       readonly sentence: string
     }
   }
+  /**
+   * Narrows `MergeVerdict` to records whose `kind` is `"Wait"`.
+   *
+   * @category models
+   */
   export type Wait = Extract<MergeVerdict, { readonly kind: "Wait" }>
+  /**
+   * The wire representation of the `Wait` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wait {
+    /**
+     * The `Wait` case of `MergeVerdict` in its serialized form, with `runId`, `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Wait"
       readonly runId: number
       readonly sentence: string
     }
   }
+  /**
+   * Narrows `MergeVerdict` to records whose `kind` is `"Recheck"`.
+   *
+   * @category models
+   */
   export type Recheck = Extract<MergeVerdict, { readonly kind: "Recheck" }>
+  /**
+   * The wire representation of the `Recheck` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Recheck {
+    /**
+     * The `Recheck` case of `MergeVerdict` in its serialized form, with `from`, `to`, `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Recheck"
       readonly from?: string
@@ -381,13 +519,33 @@ export declare namespace MergeVerdict {
       readonly sentence: string
     }
   }
+  /**
+   * Narrows `MergeVerdict` to records whose `kind` is `"Refuse"`. Read the decoded payload from `sentence`.
+   *
+   * @category models
+   */
   export type Refuse = Extract<MergeVerdict, { readonly kind: "Refuse" }>
+  /**
+   * The wire representation of the `Refuse` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refuse {
+    /**
+     * The `Refuse` case of `MergeVerdict` in its serialized form, with `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Refuse"
       readonly sentence: string
     }
   }
+  /**
+   * The encoded form accepted by the `MergeVerdict` schema.
+   *
+   * @category models
+   */
   export type Encoded = Merge.Encoded | Wait.Encoded | Recheck.Encoded | Queue.Encoded | Refuse.Encoded
 }
 
@@ -415,43 +573,91 @@ class RecheckRed extends S.Opaque<RecheckRed, { readonly brand: unique symbol }>
 ) {}
 
 /**
+ * What the check of the merged tree found
+ *
+ * **Details**
+ *
  * What the check of the head merged with the current `main` found.
  *
- * @category schemas
+ * @category models
  */
 export const RecheckOutcome = RecheckKind.mapMembers(() => Tuple.make(RecheckPassed, RecheckConflict, RecheckRed)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("RecheckOutcome", { description: "What the check of the merged tree found" })
 )
 
-/**
- * The decoded value of `RecheckOutcome`.
- *
- * @category models
- */
 export type RecheckOutcome = typeof RecheckOutcome.Type
-/** `RecheckOutcome`'s cases and their wire forms. */
 export declare namespace RecheckOutcome {
+  /**
+   * Narrows `RecheckOutcome` to records whose `kind` is `"Passed"`.
+   *
+   * @category models
+   */
   export type Passed = Extract<RecheckOutcome, { readonly kind: "Passed" }>
+  /**
+   * The wire representation of the `Passed` case of `RecheckOutcome` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Passed {
+    /**
+     * The `Passed` case of `RecheckOutcome` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Passed"
     }
   }
+  /**
+   * Narrows `RecheckOutcome` to records whose `kind` is `"Conflict"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Conflict = Extract<RecheckOutcome, { readonly kind: "Conflict" }>
+  /**
+   * The wire representation of the `Conflict` case of `RecheckOutcome` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Conflict {
+    /**
+     * The `Conflict` case of `RecheckOutcome` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Conflict"
       readonly files: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `RecheckOutcome` to records whose `kind` is `"Red"`. Read the decoded payload from `code`.
+   *
+   * @category models
+   */
   export type Red = Extract<RecheckOutcome, { readonly kind: "Red" }>
+  /**
+   * The wire representation of the `Red` case of `RecheckOutcome` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Red {
+    /**
+     * The `Red` case of `RecheckOutcome` in its serialized form, with `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Red"
       readonly code: number
     }
   }
+  /**
+   * The encoded form accepted by the `RecheckOutcome` schema.
+   *
+   * @category models
+   */
   export type Encoded = Passed.Encoded | Conflict.Encoded | Red.Encoded
 }
 

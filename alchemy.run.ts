@@ -1,7 +1,6 @@
 /**
- * What `bunx alchemy <deploy|plan|destroy> --stage <name>` runs from the repository root: the app's stack. Always
- * name the stage: without one Alchemy uses `live_<user>`, which the stack refuses. The repository's own settings
- * are a second stack, named on the command line: packages/infra/src/GitHub.stack.ts.
+ * The default Alchemy entry point deploys the inventory application. Supply an explicit stage because the stack
+ * refuses the generated user stage. Repository settings have a separate GitHub stack entry point.
  *
  * @packageDocumentation
  */
