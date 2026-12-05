@@ -251,14 +251,14 @@ const startersOf = (snapshot: LeftoverSnapshot): ReadonlyArray<number> => {
   const parents = HashMap.fromIterable(
     A.map(snapshot.processes, (process) => [process.stat.pid, process.stat.ppid] as const)
   )
-  const climb = (pid: number, seen: ReadonlyArray<number>): ReadonlyArray<number> =>
-    A.contains(seen, pid)
-      ? seen
-      : O.match(HashMap.get(parents, pid), {
-          onNone: () => A.append(seen, pid),
-          onSome: (parent) => climb(parent, A.append(seen, pid))
+  const climb = (at: { readonly pid: number; readonly seen: ReadonlyArray<number> }): ReadonlyArray<number> =>
+    A.contains(at.seen, at.pid)
+      ? at.seen
+      : O.match(HashMap.get(parents, at.pid), {
+          onNone: () => A.append(at.seen, at.pid),
+          onSome: (parent) => climb({ pid: parent, seen: A.append(at.seen, at.pid) })
         })
-  return climb(snapshot.self, [])
+  return climb({ pid: snapshot.self, seen: [] })
 }
 
 /**
