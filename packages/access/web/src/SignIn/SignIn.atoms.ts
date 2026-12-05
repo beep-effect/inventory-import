@@ -35,7 +35,11 @@ import type { ShownForm } from "./values/ShownForm.value.ts"
  */
 export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
 
-/** The method on this browser when the signed-out page mounts. */
+/**
+ * The method on this browser when the signed-out page mounts.
+ *
+ * @category constants
+ */
 export const previousLogin = Atom.make(() =>
   typeof document === "undefined" ? O.none() : readLastLoginMethod(document.cookie)
 )

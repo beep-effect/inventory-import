@@ -8,7 +8,11 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { lastLoginBook } from "./LastLogin.catalog.ts"
 import { previousLogin } from "./SignIn.atoms.ts"
 
-/** Identifies the last successful method beside its form on this browser. */
+/**
+ * Identifies the last successful method beside its form on this browser.
+ *
+ * @category constructors
+ */
 export function LastLoginHint({ method }: { readonly method: LoginMethod }) {
   const lastMethod = useAtomValue(previousLogin)
   const words = useAtomValue(readerWording)

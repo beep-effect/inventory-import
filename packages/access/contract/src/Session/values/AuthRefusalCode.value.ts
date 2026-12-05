@@ -10,7 +10,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A refusal's code as Better Auth answers it, unchanged in every language: what a screen and a caller key on
+ * A refusal's code as Better Auth answers it, unchanged in every language
  *
  * **Details**
  *
@@ -143,15 +143,14 @@ export const AuthRefusalCode = LiteralKit([
   })
 )
 
-/**
- * Runtime type of {@link AuthRefusalCode}.
- *
- * @category models
- */
 export type AuthRefusalCode = typeof AuthRefusalCode.Type
 
-/** The encoded value of `AuthRefusalCode`, written out. */
 export declare namespace AuthRefusalCode {
+  /**
+   * The code in a Better Auth refusal response.
+   *
+   * @category models
+   */
   export type Encoded =
     | "USER_NOT_FOUND"
     | "FAILED_TO_CREATE_USER"

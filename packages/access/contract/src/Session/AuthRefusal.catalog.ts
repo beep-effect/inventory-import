@@ -15,9 +15,9 @@ import { AuthRefusalCode } from "./values/AuthRefusalCode.value.ts"
  * **Details**
  *
  * The English is what an English caller reads in Better Auth's `message` today: Better Auth's own words, and the
- * app's for a breached password (`pwnedPasswordMessage`, @inventory/access-host). The Spanish is filled by
+ * app's for a breached password (`pwnedPasswordMessage`). The Spanish is filled by
  * `bun run beep i18n fill`; a code it has not reached is read in English. A screen never shows these: it says a
- * refusal in the app's own sentence for its code (`AuthWords.data.ts`, @inventory/access-web).
+ * refusal in the app's own sentence for its code (`AuthWords.data.ts`).
  *
  * @category constants
  */
