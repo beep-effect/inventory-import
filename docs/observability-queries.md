@@ -54,10 +54,10 @@ directly with Tempo's **Trace ID** query.
 
 Choose **Loki** (UID `loki`) in Explore. Run the query below and expand a line to inspect `error_kind`,
 `error_type` or `reference` when present. A typed refusal may be logged at Info or Warn. The query includes it
-by its kind. Follow the **Trace** link to Tempo.
+by its kind or outcome. Follow the **Trace** link to Tempo.
 
 ```logql
-{service_name=~"inventory|inventory-web|inventory-model"} | error_kind=~"failure|defect" or detected_level=~"error|fatal"
+{service_name=~"inventory|inventory-web|inventory-model"} | error_kind=~"failure|defect" or app_outcome=~"Refused|Defect" or detected_level=~"error|fatal"
 ```
 
 To see every recorded line for a trace, including success lines from Confirm or take-back, replace the example

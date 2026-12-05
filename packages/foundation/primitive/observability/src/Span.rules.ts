@@ -21,10 +21,19 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
+import * as HttpMethod from "effect/http/HttpMethod"
 
 import type { LogAttributes, SpanAttributes, SpanValue } from "./Keys.vocab.ts"
 import { LogKey, Outcome, SpanKind } from "./Keys.vocab.ts"
 import { $I } from "./internal/identity.ts"
+
+/**
+ * The HTTP method as telemetry records it. Extension methods share the label `OTHER`.
+ *
+ * @category rules
+ */
+export const httpMethod = (method: unknown): HttpMethod.HttpMethod | "OTHER" =>
+  HttpMethod.isHttpMethod(method) ? method : "OTHER"
 
 /**
  * Writes `attributes` on the current span before `self` runs, so they are there however it ends. The record is

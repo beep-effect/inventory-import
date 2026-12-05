@@ -414,7 +414,7 @@
         {
           "refId": "A",
           "editorMode": "code",
-          "expr": "{service_name=~\"inventory|inventory-web|inventory-model\"} | error_kind=~\"failure|defect\" or detected_level=~\"error|fatal\"",
+          "expr": "{service_name=~\"inventory|inventory-web|inventory-model\"} | error_kind=~\"failure|defect\" or app_outcome=~\"Refused|Defect\" or detected_level=~\"error|fatal\"",
           "queryType": "range",
           "maxLines": 100
         }

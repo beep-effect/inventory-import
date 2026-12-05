@@ -29,6 +29,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Random from "effect/Random"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
@@ -44,7 +45,6 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
-import * as HttpMethod from "effect/http/HttpMethod"
 import * as HttpMiddleware from "effect/http/HttpMiddleware"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -53,6 +53,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as OtlpExporter from "effect/observability/OtlpExporter"
 import * as OtlpLogger from "effect/observability/OtlpLogger"
 import * as OtlpMetrics from "effect/observability/OtlpMetrics"
+import type * as OtlpResource from "effect/observability/OtlpResource"
 import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as OtlpTracer from "effect/observability/OtlpTracer"
 
@@ -97,8 +98,6 @@ export const routeOf = (url: string): string => {
   return A.contains(documentRoutes, path) ? path : "other"
 }
 
-const methodOf = (method: string): string => (HttpMethod.isHttpMethod(method) ? method : "OTHER")
-
 /**
  * When the collector last could not be reached. Its exporters retry a batch for about three seconds
  * under `waitUntil`, every request: measured on local workerd with the stack stopped, answers sent back to back
@@ -121,11 +120,41 @@ const collectorClient = (client: HttpClient.HttpClient): HttpClient.HttpClient =
       : Effect.void
   )
 
-/** Use the registry's start time on cumulative points from each request's exporter. */
-const cumulativeMetricJson = (startTimeUnixNano: string) =>
+/** Effect's HTTP middleware can copy extension methods into spans and log records. Bound the values on export. */
+const boundMethodAttributes = (attributes: ReadonlyArray<OtlpResource.KeyValue>): void => {
+  for (const attribute of attributes) {
+    if (attribute.key === "http.request.method" || attribute.key === "http.method") {
+      attribute.value = { stringValue: Span.httpMethod(attribute.value.stringValue) }
+    }
+  }
+}
+
+/** Bound HTTP methods in exported spans and logs, and give cumulative metrics their registry's start time. */
+const siteOtlpJson = (startTimeUnixNano: string) =>
   Layer.effect(
     OtlpSerialization.OtlpSerialization,
     OtlpSerialization.OtlpSerialization.useSync((json) => {
+      const traces = (batch: OtlpTracer.TraceData) => {
+        for (const { scopeSpans } of batch.resourceSpans) {
+          for (const { spans } of scopeSpans) {
+            for (const span of spans) {
+              boundMethodAttributes(span.attributes)
+              for (const { attributes } of span.events) boundMethodAttributes(attributes)
+              for (const { attributes } of span.links) boundMethodAttributes(attributes)
+            }
+          }
+        }
+        return json.traces(batch)
+      }
+      const logs = (batch: OtlpLogger.LogsData) => {
+        for (const { scopeLogs } of batch.resourceLogs) {
+          for (const { logRecords } of scopeLogs) {
+            if (P.isUndefined(logRecords)) continue
+            for (const { attributes } of logRecords) boundMethodAttributes(attributes)
+          }
+        }
+        return json.logs(batch)
+      }
       const metrics = (batch: OtlpMetrics.MetricsData) => {
         // Effect assigns the exporter's start time to these points. The exporter builds this batch for one snapshot.
         const allMetrics = A.flatMap(batch.resourceMetrics, ({ scopeMetrics }) =>
@@ -139,7 +168,7 @@ const cumulativeMetricJson = (startTimeUnixNano: string) =>
         }
         return json.metrics(batch)
       }
-      return { ...json, metrics }
+      return { traces, metrics, logs }
     })
   ).pipe(Layer.provide(OtlpSerialization.layerJson))
 
@@ -179,9 +208,7 @@ export const collector = (build: { readonly production: boolean }) =>
         }
         const exporters = Layer.mergeAll(
           Layer.effect(Tracer.Tracer, OtlpTracer.make({ ...options, url: url("traces") })),
-          Layer.effectDiscard(OtlpMetrics.make({ ...options, url: url("metrics"), temporality: "cumulative" })).pipe(
-            Layer.provide(cumulativeMetricJson(startTimeUnixNano))
-          ),
+          Layer.effectDiscard(OtlpMetrics.make({ ...options, url: url("metrics"), temporality: "cumulative" })),
           // `Logger.layer` replaces the loggers, so the tracer's is listed: a line stays an event on its span.
           Logger.layer([
             loggers[log.format],
@@ -191,7 +218,7 @@ export const collector = (build: { readonly production: boolean }) =>
         ).pipe(
           Layer.provideMerge(OtlpExporter.layerFlusher),
           Layer.provideMerge(Layer.succeedContext(metrics)),
-          Layer.provide(OtlpSerialization.layerJson),
+          Layer.provide(siteOtlpJson(startTimeUnixNano)),
           Layer.provide(Layer.succeed(HttpClient.HttpClient, client))
         )
         // `Tracer.Tracer` is a reference: read from a context that lacks it, it is the native tracer, which exports
@@ -232,7 +259,7 @@ export const RequestMetrics = HttpRouter.middleware(
       Effect.fnUntraced(function* (request, response): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
         const ended = yield* Clock.currentTimeNanos
         const labels = {
-          "http.request.method": methodOf(request.method),
+          "http.request.method": Span.httpMethod(request.method),
           "http.route": routeOf(request.url),
           "http.response.status_class": `${Math.floor(response.status / 100)}xx`
         }
@@ -280,7 +307,7 @@ export const RequestReference = HttpRouter.middleware(
  */
 export const HttpTracing = Layer.mergeAll(
   Layer.succeed(HttpMiddleware.TracerDisabledWhen, (request) => Str.startsWith(otlpPrefix)(request.url)),
-  Layer.succeed(HttpMiddleware.SpanNameGenerator, (request) => `${methodOf(request.method)} ${routeOf(request.url)}`)
+  Layer.succeed(HttpMiddleware.SpanNameGenerator, (request) => `${Span.httpMethod(request.method)} ${routeOf(request.url)}`)
 )
 
 // Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).

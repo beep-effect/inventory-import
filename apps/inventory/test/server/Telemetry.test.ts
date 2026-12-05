@@ -36,7 +36,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { toTracedServe } from "../../src/server/App.layer.ts"
 import { RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
-import { OtlpProxyRoute, RequestMetrics, collector, routeOf } from "../../src/server/Telemetry.layer.ts"
+import { HttpTracing, OtlpProxyRoute, RequestMetrics, collector, routeOf } from "../../src/server/Telemetry.layer.ts"
 import { httpDuration, httpRequests } from "../../src/server/Telemetry.metrics.ts"
 import {
   afterAnswerInto,
@@ -131,8 +131,9 @@ const serving = (settings: Record<string, string>) =>
           app: Layer.mergeAll(
             app,
             time,
+            HttpTracing,
             HttpRouter.add(
-              "GET",
+              "*",
               "/api/test/telemetry",
               Effect.logWarning("The test route answered").pipe(Effect.as(HttpServerResponse.empty({ status: 200 })))
             ),
@@ -286,6 +287,88 @@ it.effect(
           }
         ]
       })
+    }
+  }, Effect.scoped)
+)
+
+it.live(
+  "bounds an extension method on the sampled server span, access event and exported log",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({
+      ...testSettings,
+      LOG_LEVEL: "Info",
+      OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+      TELEMETRY_TRACE_SAMPLING_RATE: "1"
+    })
+    const method = "PROPFIND"
+    const path = "/api/test/telemetry"
+    expect((yield* served.serve(page(path, { method }))).status).toBe(200)
+    yield* settled(served.pending)
+
+    const bodyOfSignal = (signal: string) =>
+      pipe(
+        A.zip(collectorSeen.sent, collectorSeen.bodies),
+        A.filter(([path]) => path === signal),
+        A.map(([, body]) => body),
+        A.join("")
+      )
+    const traceBody = bodyOfSignal("/v1/traces")
+    const logBody = bodyOfSignal("/v1/logs")
+    const decode = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
+    const trace = yield* decode(traceBody)
+    const logs = yield* decode(logBody)
+    const accessAttributes = [
+      { key: "http.method", value: { stringValue: "OTHER" } },
+      { key: "http.status", value: { intValue: 200 } },
+      { key: "http.url", value: { stringValue: path } }
+    ]
+    expect(trace).toMatchObject({
+      resourceSpans: [
+        {
+          scopeSpans: [
+            {
+              spans: expect.arrayContaining([
+                expect.objectContaining({
+                  kind: 2,
+                  name: "OTHER other",
+                  attributes: expect.arrayContaining([
+                    { key: "http.request.method", value: { stringValue: "OTHER" } }
+                  ]),
+                  events: expect.arrayContaining([
+                    expect.objectContaining({
+                      name: "Sent HTTP response",
+                      attributes: expect.arrayContaining(accessAttributes)
+                    })
+                  ])
+                })
+              ])
+            }
+          ]
+        }
+      ]
+    })
+    expect(logs).toMatchObject({
+      resourceLogs: [
+        {
+          scopeLogs: [
+            {
+              logRecords: expect.arrayContaining([
+                expect.objectContaining({
+                  body: { stringValue: "Sent HTTP response" },
+                  attributes: expect.arrayContaining(accessAttributes)
+                })
+              ])
+            }
+          ]
+        }
+      ]
+    })
+    for (const body of [traceBody, logBody]) {
+      expect(body).not.toContain(method)
+      for (const match of Str.matchAll(body, /"key":"http\.(?:request\.)?method","value":(\{[^}]*\})/g)) {
+        expect(match[1]).toBe('{"stringValue":"OTHER"}')
+      }
     }
   }, Effect.scoped)
 )
