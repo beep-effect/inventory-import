@@ -40,9 +40,9 @@ const har = S.fromJsonString(
 const step =
   (name: string) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | string, R> =>
-    Effect.logWarning("PROBE step start " + name).pipe(
+    Effect.sync(() => console.warn("PROBE step start " + name)).pipe(
       Effect.andThen(effect),
-      Effect.onExit((exit) => Effect.logWarning("PROBE step end " + name + " " + exit._tag)),
+      Effect.onExit((exit) => Effect.sync(() => console.warn("PROBE step end " + name + " " + exit._tag))),
       Effect.timeoutOrElse({ duration: "20 seconds", orElse: () => Effect.fail("Har fixture step hung: " + name) })
     )
 

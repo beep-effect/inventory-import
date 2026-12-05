@@ -138,11 +138,11 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
               })
             })
             const send = Effect.acquireUseRelease(
-              Effect.logWarning("PROBE route.fetch").pipe(
+              Effect.sync(() => console.warn("PROBE route.fetch")).pipe(
                 Effect.andThen(
                   Effect.promise(() => route.fetch({ postData: body, timeout: 5000, maxRedirects: 0, maxRetries: 0 }))
                 ),
-                Effect.tap((response) => Effect.logWarning("PROBE fetched " + response.status()))
+                Effect.tap((response) => Effect.sync(() => console.warn("PROBE fetched " + response.status())))
               ),
               Effect.fnUntraced(function* (
                 response: APIResponse
@@ -155,15 +155,15 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
                 return [yield* S.decodeEffect(receipt)(responseBody)]
               }),
               (response) =>
-                Effect.logWarning("PROBE dispose").pipe(
+                Effect.sync(() => console.warn("PROBE dispose")).pipe(
                   Effect.andThen(Effect.promise(() => response.dispose())),
-                  Effect.tap(() => Effect.logWarning("PROBE disposed"))
+                  Effect.tap(() => Effect.sync(() => console.warn("PROBE disposed")))
                 )
             )
             return { decision, send }
           }
         })
-        yield* Effect.logWarning("PROBE fulfil " + responseBody)
+        yield* Effect.sync(() => console.warn("PROBE fulfil " + responseBody))
         yield* Effect.promise(() => route.fulfill({ status: 201, contentType: "application/json", body: responseBody }))
       })
       const routeWrite = (route: Route): Effect.Effect<void> => {
@@ -175,24 +175,24 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       }
       yield* Effect.promise(() => context.route("**/*", (route) => Effect.runPromiseWith(runtime)(routeWrite(route))))
       const page = yield* Effect.promise(() => context.newPage())
-      yield* Effect.logWarning("PROBE record")
+      yield* Effect.sync(() => console.warn("PROBE record"))
       const manifest = yield* recordNetwork({
         context,
         target,
         targetDirectory: homedir(),
         during: Effect.fnUntraced(function* (attach): Effect.fn.Return<void, string> {
           yield* attach(page)
-          yield* Effect.logWarning("PROBE goto")
+          yield* Effect.sync(() => console.warn("PROBE goto"))
           yield* Effect.promise(() => page.goto(app))
-          yield* Effect.logWarning("PROBE click")
+          yield* Effect.sync(() => console.warn("PROBE click"))
           yield* Effect.promise(() => page.getByRole("button", { name: "Create" }).click())
-          yield* Effect.logWarning("PROBE wait text")
+          yield* Effect.sync(() => console.warn("PROBE wait text"))
           yield* Effect.promise(() =>
             page.getByText('201 {"id":"item-1","version":"1"}', { exact: true }).waitFor({ timeout: 8000 })
           )
         })
       })
-      yield* Effect.logWarning("PROBE recorded")
+      yield* Effect.sync(() => console.warn("PROBE recorded"))
       expect(ledger).toHaveLength(1)
       const [accepted] = ledger
       assertTrue(accepted !== undefined)

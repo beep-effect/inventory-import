@@ -58,9 +58,9 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
       catch: () => "Chrome could not start. Inspect the saved profile and the session lock receipt."
     }),
     (opened) =>
-      Effect.logWarning("PROBE context closing").pipe(
+      Effect.sync(() => console.warn("PROBE context closing")).pipe(
         Effect.andThen(Effect.promise(() => opened.close())),
-        Effect.tap(() => Effect.logWarning("PROBE context closed"))
+        Effect.tap(() => Effect.sync(() => console.warn("PROBE context closed")))
       )
   )
   const browser = context.browser()

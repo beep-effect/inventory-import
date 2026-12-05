@@ -53,20 +53,20 @@ const withArchive: {
     Effect.tryPromise({
       try: () => tracing.startHar(path, { content: "embed", mode: "minimal", urlFilter }),
       catch: () => "Could not start the filtered HAR recording."
-    }).pipe(Effect.tap(() => Effect.logWarning("PROBE har started " + path))),
+    }).pipe(Effect.tap(() => Effect.sync(() => console.warn("PROBE har started " + path)))),
     () =>
       during.pipe(
-        Effect.onExit((exit) => Effect.logWarning("PROBE har during ended " + path + " " + exit._tag))
+        Effect.onExit((exit) => Effect.sync(() => console.warn("PROBE har during ended " + path + " " + exit._tag)))
       ),
     () =>
-      Effect.logWarning("PROBE har stopping " + path).pipe(
+      Effect.sync(() => console.warn("PROBE har stopping " + path)).pipe(
         Effect.andThen(
           Effect.tryPromise({
             try: () => tracing.stopHar(),
             catch: () => "The browser could not finish the HAR. Any partial recording remains in the raw run folder."
           })
         ),
-        Effect.onExit((exit) => Effect.logWarning("PROBE har stopped " + path + " " + exit._tag))
+        Effect.onExit((exit) => Effect.sync(() => console.warn("PROBE har stopped " + path + " " + exit._tag)))
       )
   )
 })
