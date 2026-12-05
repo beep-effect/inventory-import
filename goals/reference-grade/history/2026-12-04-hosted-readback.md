@@ -335,7 +335,12 @@ through to the renderer. The first CI run ended red. The separate
 [Preview run](https://github.com/beep-effect/inventory-import/actions/runs/47459843427) reported a Worker startup
 CPU limit. The agent's next commit, `1186b82f`, passes the `Option` through the column accessor to the existing
 renderer, which displays `Not set` for `None`. The [second CI run](https://github.com/beep-effect/inventory-import/actions/runs/47460952801)
-and the trial's final receipt are pending.
+passed, as did [Preview](https://github.com/beep-effect/inventory-import/actions/runs/47460952798) and
+[Fallow](https://github.com/beep-effect/inventory-import/actions/runs/47460952802) at the same head. The trial's
+receipt says the fallback diagnostic named the pattern and did not tell the agent what to write. The full log
+contains that guidance after the pattern list. The slow test named the absent column without saying how to repair
+its old migration fixture. The agent found both fixes independently. Keep the diagnostic criterion open while
+these refusals are assessed. Cloudflare Access blocked the agent's attempt to view the editor in Preview.
 
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
