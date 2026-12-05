@@ -298,7 +298,37 @@ export declare namespace CsvQuoteRule {
  * @category constructors
  */
 export const judgeQuote: {
+  /**
+   * Data-last. Warning about a misplaced quote.
+   *
+   * **Example** (Warning about a misplaced quote)
+   *
+   * ```ts
+   * import { judgeQuote } from "@beep/csv/CsvOptions"
+   * import { StrayQuote } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = StrayQuote.make({ record: 0, field: 0, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeQuote(finding)("Lenient").severity // => "Warning"
+   * ```
+   */
   (finding: StrayQuote | TextAfterClosingQuote): (rule: CsvQuoteRule) => CsvDiagnostic
+  /**
+   * Data-first. Rejecting a misplaced quote.
+   *
+   * **Example** (Rejecting a misplaced quote)
+   *
+   * ```ts
+   * import { judgeQuote } from "@beep/csv/CsvOptions"
+   * import { StrayQuote } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = StrayQuote.make({ record: 0, field: 0, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeQuote("Strict", finding).severity // => "Fatal"
+   * ```
+   */
   (rule: CsvQuoteRule, finding: StrayQuote | TextAfterClosingQuote): CsvDiagnostic
 } = dual(2, (rule: CsvQuoteRule, finding: StrayQuote | TextAfterClosingQuote): CsvDiagnostic =>
   CsvQuoteRule.match(rule, {
@@ -343,7 +373,37 @@ export declare namespace CsvRaggedRule {
  * @category constructors
  */
 export const judgeRagged: {
+  /**
+   * Data-last. Warning about a short record before padding.
+   *
+   * **Example** (Warning about a short record before padding)
+   *
+   * ```ts
+   * import { judgeRagged } from "@beep/csv/CsvOptions"
+   * import { RaggedRecord } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = RaggedRecord.make({ record: 1, expected: 2, actual: 1, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeRagged(finding)("Pad").severity // => "Warning"
+   * ```
+   */
   (finding: RaggedRecord): (rule: CsvRaggedRule) => CsvDiagnostic
+  /**
+   * Data-first. Rejecting a short record.
+   *
+   * **Example** (Rejecting a short record)
+   *
+   * ```ts
+   * import { judgeRagged } from "@beep/csv/CsvOptions"
+   * import { RaggedRecord } from "@beep/csv/CsvDiagnostic"
+   * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+   *
+   * const finding = RaggedRecord.make({ record: 1, expected: 2, actual: 1, at: CsvTextSpan.locate("a", 0, 1) })
+   *
+   * judgeRagged("Reject", finding).severity // => "Fatal"
+   * ```
+   */
   (rule: CsvRaggedRule, finding: RaggedRecord): CsvDiagnostic
 } = dual(2, (rule: CsvRaggedRule, finding: RaggedRecord): CsvDiagnostic =>
   CsvRaggedRule.match(rule, {
@@ -417,7 +477,29 @@ export declare namespace CsvTrimRule {
  * @category converting
  */
 export const applyTrim: {
+  /**
+   * Data-last. Keeping spaces inside quoted cells.
+   *
+   * **Example** (Keeping spaces inside quoted cells)
+   *
+   * ```ts
+   * import { applyTrim } from "@beep/csv/CsvOptions"
+   *
+   * applyTrim(" A ", true)("Unquoted") // => " A "
+   * ```
+   */
   (cell: string, quoted: boolean): (rule: CsvTrimRule) => string
+  /**
+   * Data-first. Trimming an unquoted cell.
+   *
+   * **Example** (Trimming an unquoted cell)
+   *
+   * ```ts
+   * import { applyTrim } from "@beep/csv/CsvOptions"
+   *
+   * applyTrim("Unquoted", " A ", false) // => "A"
+   * ```
+   */
   (rule: CsvTrimRule, cell: string, quoted: boolean): string
 } = dual(3, (rule: CsvTrimRule, cell: string, quoted: boolean): string =>
   CsvTrimRule.match(rule, {
@@ -670,7 +752,29 @@ const isFormulaCell = S.is(formulaSchemas.CsvFormulaCell)
  * @category formatting
  */
 export const applyFormulaGuard: {
+  /**
+   * Data-last. Leaving plain text alone.
+   *
+   * **Example** (Leaving plain text alone)
+   *
+   * ```ts
+   * import { applyFormulaGuard } from "@beep/csv/CsvOptions"
+   *
+   * applyFormulaGuard("SKU")("Apostrophe") // => "SKU"
+   * ```
+   */
   (cell: string): (guard: CsvFormulaGuard) => string
+  /**
+   * Data-first. Escaping a spreadsheet formula.
+   *
+   * **Example** (Escaping a spreadsheet formula)
+   *
+   * ```ts
+   * import { applyFormulaGuard } from "@beep/csv/CsvOptions"
+   *
+   * applyFormulaGuard("Apostrophe", "=1+1") // => "'=1+1"
+   * ```
+   */
   (guard: CsvFormulaGuard, cell: string): string
 } = dual(2, (guard: CsvFormulaGuard, cell: string): string =>
   CsvFormulaGuard.match(guard, {

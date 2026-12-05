@@ -840,7 +840,35 @@ class Run {
  * @category programs
  */
 export const push: {
+  /**
+   * Data-last. Buffering an unfinished record.
+   *
+   * **Example** (Buffering an unfinished record)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   *
+   * Machine.push("a,b", config)(Machine.MachineState.initial).records.length // => 0
+   * ```
+   */
   (chunk: string, config: MachineConfig): (state: MachineState) => Step
+  /**
+   * Data-first. Emitting a record at a newline.
+   *
+   * **Example** (Emitting a record at a newline)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   *
+   * Machine.push(Machine.MachineState.initial, "a,b\n", config).records.length // => 1
+   * ```
+   */
   (state: MachineState, chunk: string, config: MachineConfig): Step
 } = dual(3, (state: MachineState, chunk: string, config: MachineConfig): Step => {
   const run = new Run(state, config)
@@ -853,7 +881,38 @@ export const push: {
  * @category programs
  */
 export const end: {
+  /**
+   * Data-last. Flushing a final record without a newline.
+   *
+   * **Example** (Flushing a final record without a newline)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   * const pending = Machine.push(Machine.MachineState.initial, "bolt,4", config).state
+   *
+   * Machine.end(config)(pending).records.length // => 1
+   * ```
+   */
   (config: MachineConfig): (state: MachineState) => Step
+  /**
+   * Data-first. Preserving both cells at end of input.
+   *
+   * **Example** (Preserving both cells at end of input)
+   *
+   * ```ts
+   * import * as Machine from "./machine.ts"
+   * import { CsvReadOptions } from "@beep/csv/CsvOptions"
+   *
+   * const config = Machine.MachineConfig.make({ ...CsvReadOptions.default, delimiter: "," })
+   * const pending = Machine.push(Machine.MachineState.initial, "bolt,4", config).state
+   *
+   * const step = Machine.end(pending, config)
+   * step.records.map(Machine.RawRecord.textCells) // => [["bolt", "4"]]
+   * ```
+   */
   (state: MachineState, config: MachineConfig): Step
 } = dual(2, (state: MachineState, config: MachineConfig): Step => {
   const run = new Run(state, config)

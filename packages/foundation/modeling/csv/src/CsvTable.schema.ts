@@ -54,19 +54,33 @@ export declare namespace CsvCell {
  * Whether a cell must be quoted to read back unchanged: it holds the delimiter, a quote, a carriage return or a line
  * feed, or starts with a byte-order mark (which a reader strips at the start of a file).
  *
- * **Example** (Cells that need quotes)
- *
- * ```ts
- * import { needsQuotes } from "@beep/csv/CsvTable"
- *
- * needsQuotes("Bracket, 40 mm", ",") // => true
- * needsQuotes("Bolt", ",") // => false
- * ```
- *
  * @category predicates
  */
 export const needsQuotes: {
+  /**
+   * Data-last. Checking cells for a semicolon delimiter.
+   *
+   * **Example** (Checking cells for a semicolon delimiter)
+   *
+   * ```ts
+   * import { needsQuotes } from "@beep/csv/CsvTable"
+   *
+   * needsQuotes(";")("Part;Bolt") // => true
+   * ```
+   */
   (delimiter: string): (cell: CsvCell) => boolean
+  /**
+   * Data-first. Cells that need quotes.
+   *
+   * **Example** (Cells that need quotes)
+   *
+   * ```ts
+   * import { needsQuotes } from "@beep/csv/CsvTable"
+   *
+   * needsQuotes("Bracket, 40 mm", ",") // => true
+   * needsQuotes("Bolt", ",") // => false
+   * ```
+   */
   (cell: CsvCell, delimiter: string): boolean
 } = dual(
   2,

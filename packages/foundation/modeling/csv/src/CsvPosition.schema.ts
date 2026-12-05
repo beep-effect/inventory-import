@@ -118,7 +118,29 @@ export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique 
 ) {
   /** The span at `offset`, its line and character counted from `text` (`\n`, `\r` and `\r\n` each break a line). */
   static readonly locate: {
+    /**
+     * Data-first. Counting a CRLF as one line break.
+     *
+     * **Example** (Counting a CRLF as one line break)
+     *
+     * ```ts
+     * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+     *
+     * CsvTextSpan.locate("a\r\nb", 3, 1).line // => 1
+     * ```
+     */
     (text: string, offset: number, length: number): CsvTextSpan
+    /**
+     * Data-last. Counting columns from the last line break.
+     *
+     * **Example** (Counting columns from the last line break)
+     *
+     * ```ts
+     * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+     *
+     * CsvTextSpan.locate(3, 1)("a\nbc").character // => 1
+     * ```
+     */
     (offset: number, length: number): (text: string) => CsvTextSpan
   } = dual(3, (text: string, offset: number, length: number): CsvTextSpan => {
     const at = lineCharacterAt(text, offset)
