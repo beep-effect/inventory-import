@@ -23,7 +23,7 @@ import { externalDirectory } from "./RawFolder.task.ts"
 import { ShapeInference } from "./ShapeInference.service.ts"
 import type { HarBody, ShapeInferenceFailed, ShapeRefused } from "./Shapes.schema.ts"
 import { HarExchange, ShapeFiles, ShapesReport } from "./Shapes.schema.ts"
-import type { Target } from "./Target.schema.ts"
+import { Target } from "./Target.schema.ts"
 
 const bundleJson = S.fromJsonString(S.Struct({ har: S.String, streams: S.Array(S.String) }))
 const archiveJson = S.fromJsonString(
@@ -60,7 +60,9 @@ const routeOf =
   (target: Target) =>
   (path: string): string => {
     const segments = Str.split(path, "/")
-    const templates = A.flatMap(target.rules, (rule) => (rule.address._tag === "Http" ? [rule.address.route] : []))
+    const templates = A.flatMap(target.rules, (rule) =>
+      Target.address.guards.Http(rule.address) ? [rule.address.route] : []
+    )
     const matches = (template: string) => {
       const parts = Str.split(template, "/")
       return (

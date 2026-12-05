@@ -94,6 +94,7 @@ export class ShapeInferenceFailed extends S.TaggedError<ShapeInferenceFailed, { 
 )(
   "ShapeInferenceFailed",
   {
+    // literal-case: the tools' own package names
     tool: S.Literals(["quicktype", "har-to-openapi"]).pipe(S.annotateKey({ description: "The inferring tool" })),
     reason: text.pipe(S.annotateKey({ description: "What the tool said, without body data" }))
   },

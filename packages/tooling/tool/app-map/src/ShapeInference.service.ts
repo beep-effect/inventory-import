@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -41,11 +42,13 @@ const toObject = S.decodeEffect(S.fromJsonString(S.JsonObject))
 type HarInput = Parameters<typeof generateSpec>[0]
 const isHar = (value: S.JsonObject): value is S.JsonObject & HarInput => P.hasProperty(value.log, "entries")
 
-const failed = (tool: ShapeInferenceFailed["tool"]) => (cause: unknown) =>
-  ShapeInferenceFailed.make({
+const failed = (tool: ShapeInferenceFailed["tool"]) => (cause: unknown) => {
+  const said = Formatter.format(cause)
+  return ShapeInferenceFailed.make({
     tool,
-    reason: Str.isNonEmpty(String(cause)) ? Str.slice(0, 300)(String(cause)) : "it gave no reason"
+    reason: Str.isNonEmpty(said) ? Str.slice(0, 300)(said) : "it gave no reason"
   })
+}
 
 const jsonSchema: ShapeInferenceShape["jsonSchema"] = Effect.fnUntraced(function* ({
   name,
