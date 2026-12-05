@@ -194,8 +194,12 @@ const scopeFor: {
   )
 )
 
-/** A confirm ends the draft and its undo history: nothing of either comes back on the next visit. */
-const forget: {
+/**
+ * A confirm ends the draft and its undo history: nothing of either comes back on the next visit.
+ *
+ * @category combinators
+ */
+export const forget: {
   (id: ImportId): (registry: AtomRegistry.AtomRegistry) => void
   (registry: AtomRegistry.AtomRegistry, id: ImportId): void
 } = dual(2, (registry: AtomRegistry.AtomRegistry, id: ImportId): void => {
