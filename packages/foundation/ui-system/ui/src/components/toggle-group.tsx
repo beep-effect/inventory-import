@@ -85,4 +85,17 @@ function ToggleGroupItem({
   )
 }
 
-export { ToggleGroup, ToggleGroupItem }
+export {
+  /**
+   * Select one or several options from a group of toggle buttons.
+   *
+   * @category constructors
+   */
+  ToggleGroup,
+  /**
+   * Change a single option within the group’s selection.
+   *
+   * @category constructors
+   */
+  ToggleGroupItem
+}

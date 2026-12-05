@@ -19,4 +19,17 @@ function KbdGroup({ className, ...props }: React.ComponentProps<"div">) {
   return <kbd data-slot="kbd-group" className={cn("inline-flex items-center gap-1", className)} {...props} />
 }
 
-export { Kbd, KbdGroup }
+export {
+  /**
+   * Recognize a key name displayed within instructions or a shortcut.
+   *
+   * @category constructors
+   */
+  Kbd,
+  /**
+   * Read the keys of a shortcut together in their intended order.
+   *
+   * @category constructors
+   */
+  KbdGroup
+}

@@ -104,4 +104,53 @@ function SheetDescription({ className, ...props }: React.ComponentProps<typeof S
   )
 }
 
-export { Sheet, SheetTrigger, SheetClose, SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription }
+export {
+  /**
+   * Open a panel along a page edge to inspect details or complete a task.
+   *
+   * @category constructors
+   */
+  Sheet,
+  /**
+   * Open the sheet using its associated control.
+   *
+   * @category constructors
+   */
+  SheetTrigger,
+  /**
+   * Dismiss the sheet and return to the underlying page.
+   *
+   * @category constructors
+   */
+  SheetClose,
+  /**
+   * Place the information and controls for the task inside the sheet.
+   *
+   * @category constructors
+   */
+  SheetContent,
+  /**
+   * Read the sheet heading and introductory text together.
+   *
+   * @category constructors
+   */
+  SheetHeader,
+  /**
+   * Find the actions for finishing or dismissing the sheet beneath its content.
+   *
+   * @category constructors
+   */
+  SheetFooter,
+  /**
+   * Identify the purpose of the sheet from its accessible title.
+   *
+   * @category constructors
+   */
+  SheetTitle,
+  /**
+   * Read the additional instructions announced with the sheet title.
+   *
+   * @category constructors
+   */
+  SheetDescription
+}

@@ -31,4 +31,23 @@ function HoverCardContent({
   )
 }
 
-export { HoverCard, HoverCardTrigger, HoverCardContent }
+export {
+  /**
+   * Preview additional information about an item without leaving the page.
+   *
+   * @category constructors
+   */
+  HoverCard,
+  /**
+   * Reveal the preview by hovering over or focusing its trigger.
+   *
+   * @category constructors
+   */
+  HoverCardTrigger,
+  /**
+   * Read the preview positioned beside the item it describes.
+   *
+   * @category constructors
+   */
+  HoverCardContent
+}
