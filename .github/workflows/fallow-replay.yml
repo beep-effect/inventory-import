@@ -1,4 +1,4 @@
-name: Measure the XLSX writer on both revisions
+name: Trace dead-code candidates on main
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -10,14 +10,10 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        source: [4a96c84a87c60cbc9a633cf60d8d867a0190066f, 8206a66ab2299fdeb37444798264e91ef3b22b20]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: 4a96c84a87c60cbc9a633cf60d8d867a0190066f
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -27,14 +23,22 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/foundation/modeling/xlsx
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/writer.ts --coverage.reportsDirectory="$RUNNER_TEMP/xlsx"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/xlsx" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --trace apps/inventory/src/api/v1/Api.contract.ts:apiPrefix --quiet --format json > "$RUNNER_TEMP/apiPrefix.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --trace packages/catalog/contract/src/internal/described.ts:instant --quiet --format json > "$RUNNER_TEMP/instant.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --trace packages/ontology/src/Door.data.ts:examples --quiet --format json > "$RUNNER_TEMP/examples.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --trace packages/usage/domain/src/Allowance/Allowance.state.ts:cases --quiet --format json > "$RUNNER_TEMP/cases.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --trace packages/usage/domain/src/Allowance/Allowance.state.ts:isAnyOf --quiet --format json > "$RUNNER_TEMP/isAnyOf.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --trace packages/review/src/Row/EditForm.component.tsx:EditBody --quiet --format json > "$RUNNER_TEMP/EditBody.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: xlsx-${{ matrix.source }}
+          name: dead-code-traces
           path: |
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/xlsx/coverage-final.json
+            ${{ runner.temp }}/dead.json
+            ${{ runner.temp }}/apiPrefix.json
+            ${{ runner.temp }}/instant.json
+            ${{ runner.temp }}/examples.json
+            ${{ runner.temp }}/cases.json
+            ${{ runner.temp }}/isAnyOf.json
+            ${{ runner.temp }}/EditBody.json
