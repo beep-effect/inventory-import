@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -12,12 +14,13 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { DraftReading, initial, Intent, Message, update } from "../../primitives/CellEdit.state.ts"
+import { DraftReading, Intent, Message, initial, update } from "../../primitives/CellEdit.state.ts"
 import type { KeyPress } from "../../primitives/EditKeys.rules.ts"
 import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "../../primitives/EditKeys.rules.ts"
 import { EditAccess, EditIntent, EditKey, EditorKey } from "../../primitives/EditKeys.ts"
 import { gridIntent, headingLine, itemLine, rowKeyOfLine, settle, totalsLine } from "../../primitives/GridMove.rules.ts"
 import { GridAt, GridFocus, GridIntent, GridKey, GridLine, GridOutline } from "../../primitives/GridMove.ts"
+import type { EditableElement } from "../../primitives/MenuKeys.rules.ts"
 import { isEditableElement } from "../../primitives/MenuKeys.rules.ts"
 import { itemReadingOf } from "../../source/ItemReadings.data.ts"
 import type { EditorKind } from "../../table/Edit.policy.ts"
@@ -25,16 +28,13 @@ import { editorOf } from "../../table/Edit.policy.ts"
 import { CellAt, EditProblem, EditValue, RecordKey } from "../../table/Edit.ts"
 import { readingOf } from "../../table/EditReading.rules.ts"
 
-const press = (
-  key: string,
-  mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}
-): KeyPress => ({
+// A key pressed alone; a press with modifiers spreads this one and sets them.
+const press = (key: string): KeyPress => ({
   key,
   ctrlKey: false,
   metaKey: false,
   altKey: false,
-  shiftKey: false,
-  ...mods
+  shiftKey: false
 })
 
 const columns = ["name", "uom", "unitCost", "quantityOnHand", "firstReceivedOn", "sku"] as const
@@ -52,12 +52,29 @@ const outline = GridOutline.make({
 const editor = EditAccess.cases.Editor.make({ edits })
 const viewer = EditAccess.cases.Viewer.make({})
 
-const at = (line: string, column: string, more: { control?: boolean; handle?: boolean } = {}) =>
+// What the focus is on besides its cell: a control in it, or a column's resize handle.
+interface Held {
+  readonly control: boolean
+  readonly handle: boolean
+}
+
+// The focus on a cell, and what it is on there.
+const atWith: {
+  (column: string, held: Held): (line: string) => GridAt
+  (line: string, column: string, held: Held): GridAt
+} = dual(3, (line: string, column: string, held: Held): GridAt =>
   GridAt.make({
     focus: settle(outline, O.some(GridFocus.make({ cell: { line, column }, line: 0, column: 0 }))),
-    control: more.control ?? false,
-    handle: more.handle ?? false
+    control: held.control,
+    handle: held.handle
   })
+)
+
+// The focus on a cell, on neither a control nor a handle.
+const at: {
+  (column: string): (line: string) => GridAt
+  (line: string, column: string): GridAt
+} = dual(2, (line: string, column: string): GridAt => atWith(line, column, { control: false, handle: false }))
 
 const enter = EditKey.cases.Grid.make({ key: "Enter" })
 const f2 = EditKey.cases.F2.make({})
@@ -79,10 +96,10 @@ describe("the keys of editing as schemas", () => {
 describe("which presses reach an edit or an undo", () => {
   const never = [
     press("/"),
-    press("k", { ctrlKey: true }),
-    press("k", { metaKey: true }),
-    press("S", { ctrlKey: true, shiftKey: true }),
-    press("F", { ctrlKey: true, shiftKey: true }),
+    { ...press("k"), ctrlKey: true },
+    { ...press("k"), metaKey: true },
+    { ...press("S"), ctrlKey: true, shiftKey: true },
+    { ...press("F"), ctrlKey: true, shiftKey: true },
     press("Backspace"),
     press("Delete")
   ]
@@ -105,16 +122,21 @@ describe("which presses reach an edit or an undo", () => {
   })
 
   it("Ctrl+Z and Cmd+Z with no other modifier are undo; with Shift or Alt, or both Ctrl and Cmd, they are not", () => {
-    expect(A.map([press("z", { ctrlKey: true }), press("z", { metaKey: true })], editKeyOf(false))).toEqual([
-      O.some(undo),
-      O.some(undo)
-    ])
     expect(
       A.map(
         [
-          press("z", { ctrlKey: true, shiftKey: true }),
-          press("z", { ctrlKey: true, altKey: true }),
-          press("z", { ctrlKey: true, metaKey: true }),
+          { ...press("z"), ctrlKey: true },
+          { ...press("z"), metaKey: true }
+        ],
+        editKeyOf(false)
+      )
+    ).toEqual([O.some(undo), O.some(undo)])
+    expect(
+      A.map(
+        [
+          { ...press("z"), ctrlKey: true, shiftKey: true },
+          { ...press("z"), ctrlKey: true, altKey: true },
+          { ...press("z"), ctrlKey: true, metaKey: true },
           press("z")
         ],
         editKeyOf(false)
@@ -124,36 +146,41 @@ describe("which presses reach an edit or an undo", () => {
 
   it("inside an editor every key is the editor's own: Ctrl+Z is the box's text undo, Enter and F2 reach nothing", () => {
     expect(
-      A.map([press("z", { ctrlKey: true }), press("Enter"), press("F2"), press("ArrowDown")], editKeyOf(true))
+      A.map([{ ...press("z"), ctrlKey: true }, press("Enter"), press("F2"), press("ArrowDown")], editKeyOf(true))
     ).toEqual([O.none(), O.none(), O.none(), O.none()])
-  })
-
-  const Press = S.Struct({
-    key: S.Literals([
-      "Enter",
-      "F2",
-      "z",
-      "Z",
-      "/",
-      "k",
-      "s",
-      "f",
-      "Backspace",
-      "Delete",
-      "ArrowDown",
-      "Home",
-      "Tab",
-      "x"
-    ]),
-    ctrlKey: S.Boolean,
-    metaKey: S.Boolean,
-    altKey: S.Boolean,
-    shiftKey: S.Boolean
   })
 
   it.prop(
     "an edit opens only on a plain Enter or F2, and an undo only on Ctrl+Z or Cmd+Z alone",
-    [Press, S.Boolean, S.Boolean, S.Literals([...columns])],
+    [
+      // A press of a key the editor reads, a menu's shortcut, a key the grid moves on, or another.
+      S.Struct({
+        // literal-case: a key as the browser's KeyboardEvent.key writes it
+        key: S.Literals([
+          "Enter",
+          "F2",
+          "z",
+          "Z",
+          "/",
+          "k",
+          "s",
+          "f",
+          "Backspace",
+          "Delete",
+          "ArrowDown",
+          "Home",
+          "Tab",
+          "x"
+        ]),
+        ctrlKey: S.Boolean,
+        metaKey: S.Boolean,
+        altKey: S.Boolean,
+        shiftKey: S.Boolean
+      }),
+      S.Boolean,
+      S.Boolean,
+      S.Literals([...columns])
+    ],
     ([event, inEditor, isEditor, column]) => {
       O.match(editKeyOf(event, inEditor), {
         onNone: () => undefined,
@@ -200,8 +227,8 @@ describe("what Enter, F2 and Ctrl+Z do", () => {
       [
         at(headingLine, "name"),
         at(totalsLine, "unitCost"),
-        at(itemLine("a"), "name", { control: true }),
-        at(headingLine, "name", { handle: true })
+        atWith(itemLine("a"), "name", { control: true, handle: false }),
+        atWith(headingLine, "name", { control: false, handle: true })
       ],
       (from) => {
         expect(editIntent(outline, from, enter, editor)).toEqual(grid(gridIntent(outline, from, "Enter")))
@@ -211,8 +238,9 @@ describe("what Enter, F2 and Ctrl+Z do", () => {
   })
 
   it("an editor's Ctrl+Z undoes anywhere in the grid", () => {
-    A.forEach([at(headingLine, "sku"), at(itemLine("b"), "sku"), at(totalsLine, "name", { handle: true })], (from) =>
-      expect(editIntent(outline, from, undo, editor)).toEqual(EditIntent.cases.Undo.make({}))
+    A.forEach(
+      [at(headingLine, "sku"), at(itemLine("b"), "sku"), atWith(totalsLine, "name", { control: false, handle: true })],
+      (from) => expect(editIntent(outline, from, undo, editor)).toEqual(EditIntent.cases.Undo.make({}))
     )
   })
 
@@ -227,7 +255,7 @@ describe("what Enter, F2 and Ctrl+Z do", () => {
     ],
     ([key, line, column, control, isEditor]) => {
       if (key === "Enter") return
-      const from = at(line, column, { control })
+      const from = atWith(line, column, { control, handle: false })
       expect(editIntent(outline, from, EditKey.cases.Grid.make({ key }), isEditor ? editor : viewer)).toEqual(
         grid(gridIntent(outline, from, key))
       )
@@ -237,11 +265,14 @@ describe("what Enter, F2 and Ctrl+Z do", () => {
 })
 
 describe("the menus' shortcuts from inside an editor", () => {
-  const element = (tagName: string, inEditor: boolean) => ({
+  const element: {
+    (inEditor: boolean): (tagName: string) => EditableElement
+    (tagName: string, inEditor: boolean): EditableElement
+  } = dual(2, (tagName: string, inEditor: boolean): EditableElement => ({
     tagName,
     isContentEditable: false,
     closest: (selector: string) => (inEditor && selector === "[data-cell-editor]" ? { selector } : null)
-  })
+  }))
 
   it("a list's item and a calendar's day inside a cell's editor count as typing, so no shortcut acts there", () => {
     expect(A.map([element("BUTTON", true), element("DIV", true), element("INPUT", true)], isEditableElement)).toEqual([
@@ -261,6 +292,12 @@ describe("the menus' shortcuts from inside an editor", () => {
   })
 })
 
+// The kind of editor a column opens, and what the last step of a run of its keys asked for.
+interface KeysRun {
+  readonly kind: EditorKind
+  readonly intents: ReadonlyArray<Intent>
+}
+
 describe("each kind of editor saves with keys alone", () => {
   const items = Result.getOrThrow(itemsTable)
   const columnOf = (name: string) => O.getOrThrow(A.findFirst(items.columns, (column) => column.property.name === name))
@@ -269,7 +306,10 @@ describe("each kind of editor saves with keys alone", () => {
     CellAt.make({ row: RecordKey.make("00000001-0000-4000-8000-000000000001"), property: PropertyApiName.make(name) })
 
   // What the atoms do with a confirm: read the draft through the column's box, or keep the opened value.
-  const confirmedOf = (name: string, key: EditorKey, draft: string, before: EditValue): Message =>
+  const confirmedOf: {
+    (key: EditorKey, draft: string, before: EditValue): (name: string) => Message
+    (name: string, key: EditorKey, draft: string, before: EditValue): Message
+  } = dual(4, (name: string, key: EditorKey, draft: string, before: EditValue): Message =>
     EditorKey.match(key, {
       Abandon: () => Message.cases.Abandoned.make({}),
       Keep: ({ leave }) =>
@@ -286,9 +326,13 @@ describe("each kind of editor saves with keys alone", () => {
           })
         })
     })
+  )
 
   // Enter on the cell, then the keys typed into the box (each one Typed), then the key that confirms.
-  const typedThenPressed = (name: string, before: EditValue, typed: string, last: KeyPress) => {
+  const typedThenPressed: {
+    (before: EditValue, typed: string, last: KeyPress): (name: string) => KeysRun
+    (name: string, before: EditValue, typed: string, last: KeyPress): KeysRun
+  } = dual(4, (name: string, before: EditValue, typed: string, last: KeyPress): KeysRun => {
     const kind: EditorKind = editorOf(columnOf(name).property.definition)
     const open = editIntent(outline, at(itemLine("a"), name), enter, editor)
     expect(EditIntent.guards.Edit(open)).toBe(true)
@@ -298,14 +342,14 @@ describe("each kind of editor saves with keys alone", () => {
     const key = O.getOrThrow(editorKeyOf(kind, last))
     const done = update(typedIn.state, cellOf(name), confirmedOf(name, key, typed, before))
     return { kind, intents: done.intents }
-  }
+  })
 
   const saves = (intents: ReadonlyArray<Intent>) => A.filter(intents, Intent.guards.Save)
 
   it.each([
     ["name", "Text", EditValue.cases.String.make({ value: "Brass Washer M6" }), "Brass Washer M8"],
     ["quantityOnHand", "Whole", EditValue.cases.Integer.make({ value: 2455 }), "12"],
-    ["unitCost", "Exact", Result.getOrThrow(S.decodeResult(EditValue)({ _tag: "Decimal", value: "26.99" })), "27.50"],
+    ["unitCost", "Exact", EditValue.cases.Decimal.make({ value: BigDecimal.fromStringUnsafe("26.99") }), "27.50"],
     ["firstReceivedOn", "Day", EditValue.cases.Blank.make({}), "2024-06-19"]
   ] as const)("%s (%s): type, Enter", (name, kind, before, typed) => {
     const run = typedThenPressed(name, before, typed, press("Enter"))
@@ -328,7 +372,7 @@ describe("each kind of editor saves with keys alone", () => {
     expect(kind).toBe("Choice")
     // Down is the list's own: it moves the highlight, and the editor reads nothing from it.
     expect(editorKeyOf(kind, press("ArrowDown"))).toEqual(O.none())
-    const highlighted = options[1]!
+    const highlighted = O.getOrThrow(A.get(options, 1))
     const run = typedThenPressed(name, before, highlighted, press("Enter"))
     expect(A.map(saves(run.intents), (save) => save.edit.after)).toEqual([
       EditValue.cases.String.make({ value: highlighted })
@@ -338,7 +382,8 @@ describe("each kind of editor saves with keys alone", () => {
   it("Choice: Tab leaves with no pick and saves nothing", () => {
     const name = "uom"
     const options = O.getOrThrow(columnOf(name).property.definition.options)
-    const run = typedThenPressed(name, EditValue.cases.String.make({ value: options[0] }), options[1]!, press("Tab"))
+    const second = O.getOrThrow(A.get(options, 1))
+    const run = typedThenPressed(name, EditValue.cases.String.make({ value: options[0] }), second, press("Tab"))
     expect(saves(run.intents)).toEqual([])
     expect(run.intents).toEqual([Intent.cases.Move.make({ leave: "Next" })])
   })
@@ -363,7 +408,11 @@ describe("a double-click, and where Tab goes", () => {
 
   it("a double-click on a heading, the totals or a control does nothing new", () => {
     A.forEach(
-      [at(headingLine, "name"), at(totalsLine, "unitCost"), at(itemLine("a"), "name", { control: true })],
+      [
+        at(headingLine, "name"),
+        at(totalsLine, "unitCost"),
+        atWith(itemLine("a"), "name", { control: true, handle: false })
+      ],
       (from) => expect(doubleClickIntent(outline, from, editor)).toEqual(pass)
     )
   })

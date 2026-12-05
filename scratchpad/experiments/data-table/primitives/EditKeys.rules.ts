@@ -9,10 +9,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { EditorKind } from "../table/Edit.policy.ts"
 import { Leave } from "./CellEdit.state.ts"
@@ -48,7 +48,7 @@ export const editKeyOf: {
   (event: KeyPress, inEditor: boolean): O.Option<EditKey>
 } = dual(2, (event: KeyPress, inEditor: boolean): O.Option<EditKey> => {
   if (inEditor) return O.none()
-  if (Str.toLowerCase(event.key) === "z" && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey)
+  if (A.contains(["z", "Z"], event.key) && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey)
     return O.some(EditKey.cases.Undo.make({}))
   if (event.key === "F2" && plain(event)) return O.some(EditKey.cases.F2.make({}))
   return O.map(gridKeyOf(event), (key) => EditKey.cases.Grid.make({ key }))
@@ -76,7 +76,7 @@ export const editIntent: {
   const open = (otherwise: () => EditIntent): EditIntent => {
     if (at.handle || at.control) return otherwise()
     const here = settle(outline, O.some(at.focus))
-    if (!GridLine.guards.Item(outline.lines[here.line]!)) return otherwise()
+    if (!O.exists(A.get(outline.lines, here.line), GridLine.guards.Item)) return otherwise()
     return EditAccess.match(access, {
       Viewer: otherwise,
       Editor: ({ edits }) =>

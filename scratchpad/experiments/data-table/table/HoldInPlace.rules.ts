@@ -5,13 +5,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
-import { goneWords, heldWords } from "../primitives/EditWords.data.ts"
+import { heldWords, refusedWords } from "../primitives/EditWords.data.ts"
 
 /**
  * The row held in place: its key, the place it had among the lines when its editor opened, and the line to draw for it.
@@ -79,9 +80,12 @@ export const holdInPlace = <A>(input: {
   readonly keyOf: (item: A) => O.Option<string>
 }): ReadonlyArray<A> => {
   const others = A.filter(input.items, (item) => !O.exists(input.keyOf(item), (key) => key === input.held.key))
-  return A.insertAt(others, Num.clamp(input.held.index, { minimum: 0, maximum: others.length }), input.held.item).pipe(
-    O.getOrElse(() => A.append(others, input.held.item))
+  const atPlace = A.insertAt(
+    others,
+    Num.clamp(input.held.index, { minimum: 0, maximum: others.length }),
+    input.held.item
   )
+  return O.isSome(atPlace) ? atPlace.value : A.append(others, input.held.item)
 }
 
 /**
@@ -128,7 +132,7 @@ export const heldMove = (input: {
  */
 export const heldMoveSentence = (move: HeldMove): string =>
   HeldMove.match(move, {
-    Removed: () => goneWords,
+    Removed: () => refusedWords.gone,
     Leaves: () => heldWords.leaves,
     Regroups: ({ group }) => `${heldWords.regroups.before} ${group}: ${heldWords.regroups.after}`,
     Reorders: () => heldWords.reorders

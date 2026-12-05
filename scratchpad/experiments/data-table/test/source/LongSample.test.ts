@@ -78,7 +78,7 @@ it("repeats nothing from no rows", () => {
 
 it.effect(
   "the store holds the two files as read and the long sample made from the messy one",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | FileProblem | FileMoved | ChunkNotLoaded> {
     const files = yield* loadSampleItems()
     const held = heldSamples(files, 3)
     expect(held.Messy).toBe(files.Messy)

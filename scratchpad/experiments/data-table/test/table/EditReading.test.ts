@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -11,10 +13,10 @@ import { itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
 import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
 import { sharedCodec } from "../../core/Value/Value.behavior.ts"
-import { DecimalText, Day } from "../../core/Value/Value.model.ts"
+import { Day, DecimalText } from "../../core/Value/Value.model.ts"
 import { itemFormWords, itemReadingOf } from "../../source/ItemReadings.data.ts"
 import { EditValue } from "../../table/Edit.ts"
-import { floorReading, readingOf } from "../../table/EditReading.rules.ts"
+import { emptySentence, floorReading, readingOf } from "../../table/EditReading.rules.ts"
 import type { ResolvedColumn } from "../../table/Resolve.ts"
 
 const items = Result.getOrThrow(itemsTable)
@@ -32,12 +34,16 @@ const everyBox = <Row>(column: ResolvedColumn<Row>) => readingOf(everyType.kit, 
 
 const sameValue = S.toEquivalence(EditValue)
 
-// What a box says of a text it refuses: the sentence, and nothing else written.
-const said = (box: S.Codec<EditValue, string>, text: string) =>
+// What a box says of a text: "read" for one it takes, and for one it refuses the sentence, and nothing else written.
+const said: {
+  (text: string): (box: S.Codec<EditValue, string>) => string
+  (box: S.Codec<EditValue, string>, text: string): string
+} = dual(2, (box: S.Codec<EditValue, string>, text: string): string =>
   Result.match(S.decodeResult(box)(text), {
     onSuccess: () => "read",
     onFailure: (error) => error.message
   })
+)
 
 describe("how a cell's box reads what is typed", () => {
   it.each([
@@ -85,7 +91,12 @@ describe("how a cell's box reads what is typed", () => {
   })
 
   it("Items' boxes read what Items' form reads", () => {
-    const read = (column: string, typed: string) => Result.getOrThrow(S.decodeResult(itemsBox(column))(typed))
+    const read: {
+      (typed: string): (column: string) => EditValue
+      (column: string, typed: string): EditValue
+    } = dual(2, (column: string, typed: string): EditValue =>
+      Result.getOrThrow(S.decodeResult(itemsBox(column))(typed))
+    )
     expect(read("name", "  Brass Washer M6 ")).toEqual(EditValue.cases.String.make({ value: "Brass Washer M6" }))
     expect(read("quantityOnHand", "12")).toEqual(EditValue.cases.Integer.make({ value: 12 }))
     expect(read("quantityOnHand", "0")).toEqual(EditValue.cases.Integer.make({ value: 0 }))
@@ -104,13 +115,13 @@ describe("how a cell's box reads what is typed", () => {
   it("a column that lists its values reads only one of them", () => {
     const uom = itemColumn("uom")
     const box = readingOf(items.kit, uom, O.none())
-    expect(Result.isSuccess(S.decodeResult(box)("EA"))).toBe(true)
+    assertSuccess(S.decodeResult(box)("EA"), EditValue.cases.String.make({ value: "EA" }))
     expect(said(box, "Boxes")).toContain(`${uom.label} is not one of its values. Pick one from the list.`)
   })
 
   it("an empty box on a column that may not be empty is refused, and on one that may be reads blank", () => {
-    const reading = floorReading(itemColumn("uom"))
-    expect(Result.isFailure(reading.read(""))).toBe(true)
+    const uom = itemColumn("uom")
+    assertFailure(floorReading(uom).read(""), emptySentence(uom))
     expect(floorReading(itemColumn("discontinuedOn")).read("")).toEqual(Result.succeed(EditValue.cases.Blank.make({})))
   })
 
@@ -120,13 +131,15 @@ describe("how a cell's box reads what is typed", () => {
     expect(Result.getOrThrow(S.encodeResult(box)(EditValue.cases.Blank.make({})))).toBe("")
   })
 
-  const roundTrip =
-    <A>(box: S.Codec<EditValue, string>, make: (value: A) => EditValue) =>
-    (value: A) => {
-      const value_ = make(value)
-      const text = Result.getOrThrow(S.encodeResult(box)(value_))
-      expect(sameValue(Result.getOrThrow(S.decodeResult(box)(text)), value_)).toBe(true)
-    }
+  // A value made, written in its box and read back: it reads as itself.
+  const roundTrip: {
+    <A>(box: S.Codec<EditValue, string>, make: (value: A) => EditValue): (value: A) => void
+    <A>(value: A, box: S.Codec<EditValue, string>, make: (value: A) => EditValue): void
+  } = dual(3, <A>(value: A, box: S.Codec<EditValue, string>, make: (value: A) => EditValue): void => {
+    const made = make(value)
+    const text = Result.getOrThrow(S.encodeResult(box)(made))
+    expect(sameValue(Result.getOrThrow(S.decodeResult(box)(text)), made)).toBe(true)
+  })
 
   it.prop("a yes or no written in its box reads back as itself", [Arbitrary.schema(sharedCodec.Boolean)], ([value]) =>
     roundTrip(everyBox(everyColumn("Boolean")), (held: boolean) => EditValue.cases.Boolean.make({ value: held }))(value)
@@ -155,8 +168,10 @@ describe("how a cell's box reads what is typed", () => {
 
   it.prop("a cost in Items' box reads back as itself", [Arbitrary.schema(DecimalText.pipe(S.toType))], ([value]) => {
     const typed = BigDecimal.format(value)
-    const cost = Result.getOrUndefined(S.decodeResult(itemsBox("unitCost"))(typed))
     // Only a cost Items' reader takes: up to four decimals, not below zero.
-    if (cost !== undefined) roundTrip(itemsBox("unitCost"), (held: EditValue) => held)(cost)
+    Result.match(S.decodeResult(itemsBox("unitCost"))(typed), {
+      onFailure: () => undefined,
+      onSuccess: roundTrip(itemsBox("unitCost"), (held: EditValue) => held)
+    })
   })
 })

@@ -8,12 +8,14 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { SaveAnswer } from "../../primitives/CellEdit.state.ts"
 import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
+import type { SampleItems } from "../../source/SampleItems.service.ts"
 import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "../../table/Edit.ts"
 import {
   afterSent,
@@ -22,10 +24,10 @@ import {
   earlierDroppedSentence,
   refusedSentence,
   savedSentence,
-  undoneSentence,
   sending,
   undoOf,
-  undoRefusedSentence
+  undoRefusedSentence,
+  undoneSentence
 } from "../../table/EditLog.rules.ts"
 import type { UndoSent } from "./EditLog.fixture.ts"
 import { visitOf, whole } from "./EditLog.fixture.ts"
@@ -37,17 +39,17 @@ const accepted = (undone: Result.Result<UndoSent, UndoRefused>) =>
 layer(sampleItemsLayer)("undo over the held items", (it) => {
   it.effect(
     "A, B, undo B, undo A: both accepted, and the row is as it was",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SampleItems> {
       const visit = yield* visitOf()
-      const row = visit.rows[0]!
+      const row = O.getOrThrow(A.head(visit.rows))
       const start = yield* visit.quantityNow(row)
       yield* visit.edit(row, start + 1)
       yield* visit.edit(row, start + 2)
-      const undoneB = yield* visit.undo()
+      const undoneB = yield* visit.undo
       const afterB = yield* visit.quantityNow(row)
-      const undoneA = yield* visit.undo()
+      const undoneA = yield* visit.undo
       const afterA = yield* visit.quantityNow(row)
-      const more = yield* visit.undo()
+      const more = yield* visit.undo
       expect([accepted(undoneB), afterB, accepted(undoneA), afterA]).toEqual([true, start + 1, true, start])
       expect(more).toEqual(nothing)
     })
@@ -55,17 +57,17 @@ layer(sampleItemsLayer)("undo over the held items", (it) => {
 
   it.effect(
     "A, someone else, C, undo C, undo A: nothing is left to undo for A, and the line said so once",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SampleItems> {
       const visit = yield* visitOf()
-      const row = visit.rows[0]!
+      const row = O.getOrThrow(A.head(visit.rows))
       const start = yield* visit.quantityNow(row)
       yield* visit.edit(row, start + 1)
       yield* visit.other(row, start + 5)
       yield* visit.edit(row, start + 7)
       const notes = yield* Ref.get(visit.notes)
-      const undoneC = yield* visit.undo()
+      const undoneC = yield* visit.undo
       const afterC = yield* visit.quantityNow(row)
-      const undoneA = yield* visit.undo()
+      const undoneA = yield* visit.undo
       const end = yield* visit.quantityNow(row)
       expect(notes).toEqual([LogNote.cases.EarlierDropped.make({ row })])
       expect([accepted(undoneC), afterC, end]).toEqual([true, start + 5, start + 5])
@@ -75,16 +77,16 @@ layer(sampleItemsLayer)("undo over the held items", (it) => {
 
   it.effect(
     "A, someone else, B in conflict, Save mine, undo B, undo A: B's undo puts their value back, and nothing is left for A",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SampleItems> {
       const visit = yield* visitOf()
-      const row = visit.rows[0]!
+      const row = O.getOrThrow(A.head(visit.rows))
       const start = yield* visit.quantityNow(row)
       yield* visit.edit(row, start + 1)
       yield* visit.conflict(row, start + 2, start + 5)
       const mine = yield* visit.quantityNow(row)
-      const undoneB = yield* visit.undo()
+      const undoneB = yield* visit.undo
       const afterB = yield* visit.quantityNow(row)
-      const undoneA = yield* visit.undo()
+      const undoneA = yield* visit.undo
       expect([mine, accepted(undoneB), afterB]).toEqual([start + 2, true, start + 5])
       expect(undoneA).toEqual(nothing)
     })
@@ -92,15 +94,15 @@ layer(sampleItemsLayer)("undo over the held items", (it) => {
 
   it.effect(
     "A, someone else, undo: not undone, and the row's entries leave the log",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SampleItems> {
       const visit = yield* visitOf()
-      const row = visit.rows[0]!
+      const row = O.getOrThrow(A.head(visit.rows))
       const start = yield* visit.quantityNow(row)
       yield* visit.edit(row, start + 1)
       yield* visit.other(row, start + 5)
-      const refused = yield* visit.undo()
+      const refused = yield* visit.undo
       const end = yield* visit.quantityNow(row)
-      const more = yield* visit.undo()
+      const more = yield* visit.undo
       expect(refused).toEqual(Result.fail(UndoRefused.cases.ChangedSince.make({ row })))
       expect(end).toBe(start + 5)
       expect(more).toEqual(nothing)

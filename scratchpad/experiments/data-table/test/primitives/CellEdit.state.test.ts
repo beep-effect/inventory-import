@@ -4,11 +4,12 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import type { Refusal } from "../../primitives/CellEdit.state.ts"
-import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "../../primitives/CellEdit.state.ts"
+import type { Refusal, Step } from "../../primitives/CellEdit.state.ts"
+import { DraftReading, Intent, Message, SaveAnswer, State, initial, update } from "../../primitives/CellEdit.state.ts"
 import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "../../table/Edit.ts"
 
 const cell = CellAt.make({
@@ -36,7 +37,10 @@ const answered = Message.cases.Answered.make({ answer: SaveAnswer.cases.Saved.ma
 const keptMine = Message.cases.KeptMine.make({})
 const tookStored = Message.cases.TookStored.make({})
 
-const step = (state: State, message: Message) => update(state, cell, message)
+const step: {
+  (message: Message): (state: State) => Step
+  (state: State, message: Message): Step
+} = dual(2, (state: State, message: Message): Step => update(state, cell, message))
 const reading = { state: initial, intents: [] }
 
 describe("each dash of the table: no change, no work", () => {

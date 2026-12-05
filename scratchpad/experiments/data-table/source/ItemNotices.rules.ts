@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -13,15 +14,9 @@ import * as R from "effect/Record"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
 import { formatWhole } from "../primitives/CellFormat.rules.ts"
+import { noticeWords } from "../primitives/EditWords.data.ts"
 import { EditValue } from "../table/Edit.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
-
-/**
- * The words of a notice, the labels, counts and unit put in by {@link uomNoticeSentence}.
- *
- * @category data
- */
-export const noticeWords = { willRead: "will read" } as const
 
 /**
  * What the quantities of a row will read in `unit`: "Qty on hand will read 2,455 EA; Reorder point 312 EA", without the
@@ -46,7 +41,10 @@ export const uomNoticeSentence = (input: {
  *
  * @category models
  */
-export type ItemNotice = (row: ItemRow, after: EditValue) => O.Option<string>
+export type ItemNotice = {
+  (after: EditValue): (row: ItemRow) => O.Option<string>
+  (row: ItemRow, after: EditValue): O.Option<string>
+}
 
 /**
  * The notice of a UoM pick: what the quantities will read in the unit picked; none for the unit the row already has.
@@ -54,9 +52,9 @@ export type ItemNotice = (row: ItemRow, after: EditValue) => O.Option<string>
  * @category rules
  */
 export const uomNotice: {
-  (after: EditValue): (row: ItemRow) => O.Option<string>
-  (row: ItemRow, after: EditValue): O.Option<string>
-} = dual(2, (row: ItemRow, after: EditValue): O.Option<string> =>
+  (after: EditValue): (row: Pick<ItemRow, "uom" | "quantityOnHand" | "reorderPoint">) => O.Option<string>
+  (row: Pick<ItemRow, "uom" | "quantityOnHand" | "reorderPoint">, after: EditValue): O.Option<string>
+} = dual(2, (row: Pick<ItemRow, "uom" | "quantityOnHand" | "reorderPoint">, after: EditValue): O.Option<string> =>
   EditValue.guards.String(after) && after.value !== row.uom
     ? O.some(uomNoticeSentence({ unit: after.value, quantity: row.quantityOnHand, reorder: row.reorderPoint }))
     : O.none()

@@ -14,11 +14,12 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Atom from "effect/reactivity/Atom"
 
 import { CalendarIcon } from "lucide-react"
 import type * as React from "react"
@@ -38,6 +39,7 @@ import type { ResolvedColumn } from "../table/Resolve.ts"
 import type { CellEditKit } from "./CellEdit.atoms.ts"
 import type { Intent, State } from "./CellEdit.state.ts"
 import { Intent as IntentOf, Message, State as StateOf } from "./CellEdit.state.ts"
+import { calendarOpenOf, highlightedOf } from "./CellEditor.atoms.ts"
 import { editorKeyOf, tabTarget } from "./EditKeys.rules.ts"
 import { EditAccess, EditorKey } from "./EditKeys.ts"
 import { conflictWords, editorWords, logWords } from "./EditWords.data.ts"
@@ -50,7 +52,7 @@ const editorMark = { "data-cell-editor": "" } as const
 
 // Whether focus went to a part of an open editor (its box, its list, its calendar, its popovers).
 const inEditor = (element: EventTarget | null): boolean =>
-  element instanceof Element && element.closest("[data-cell-editor]") !== null
+  element instanceof Element && O.isSome(O.fromNullishOr(element.closest("[data-cell-editor]")))
 
 // The drawn cell of `cell`: its row's line, its column.
 const cellElement = (cell: CellAt): O.Option<HTMLElement> =>
@@ -66,7 +68,10 @@ const focusCell = (cell: CellAt): void => {
 
 // Where focus goes after an editor's step: Enter keeps it on the cell, Tab and Shift+Tab take it to the next column
 // that edits in the row, or keep it on the cell at the row's last (decided); focus leaving moves nothing.
-const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): void =>
+const moveAfter: {
+  (intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): (cell: CellAt) => void
+  (cell: CellAt, intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): void
+} = dual(3, (cell: CellAt, intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): void =>
   A.forEach(A.filter(intents, IntentOf.guards.Move), ({ leave }) => {
     if (leave === "Away") return
     const columns = cellElement(cell).pipe(
@@ -79,15 +84,15 @@ const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: Readonly
           )
       })
     )
-    const to = O.getOrElse(tabTarget(columns, cell.property, leave, edits), () => cell.property)
-    focusCell(CellAt.make({ row: cell.row, property: PropertyApiName.make(to) }))
+    tabTarget(columns, cell.property, leave, edits).pipe(
+      O.match({
+        onNone: () => cell,
+        onSome: (to) => CellAt.make({ row: cell.row, property: PropertyApiName.make(to) })
+      }),
+      focusCell
+    )
   })
-
-// Which list value is highlighted in an open list, by its cell: what the notice under it speaks of.
-const highlighted = Atom.family((_key: string) => Atom.make<O.Option<string>>(O.none()))
-
-// Whether a day's calendar is open, by its cell.
-const calendarOpen = Atom.family((_key: string) => Atom.make(false))
+)
 
 const sameValue = S.toEquivalence(EditValue)
 
@@ -113,16 +118,21 @@ const useFocusedHere = (cell: CellAt): boolean => {
 
 // A box takes focus as it opens only from its own cell (Enter, F2, a double-click, a refusal answered there).
 const takeFocus = (input: HTMLInputElement | null): void => {
-  if (input === null) return
-  const own = input.closest(`[${gridMarks.column}]`)
-  if (document.activeElement === own || document.activeElement === document.body || document.activeElement === null) {
-    input.focus({ preventScroll: true })
-    input.select()
-  }
+  O.map(O.fromNullishOr(input), (box) => {
+    const own = box.closest(`[${gridMarks.column}]`)
+    const onItsCell = O.match(O.fromNullishOr(document.activeElement), {
+      onNone: () => true,
+      onSome: (active) => active === own || active === document.body
+    })
+    if (onItsCell) {
+      box.focus({ preventScroll: true })
+      box.select()
+    }
+  })
 }
 
 // The words a refusal's or a box's popover says, tied to what it is about.
-const Words = (props: { readonly id: string; readonly children: React.ReactNode }) => (
+const WordsPopover = (props: { readonly id: string; readonly children: React.ReactNode }) => (
   <PopoverContent
     {...editorMark}
     id={props.id}
@@ -149,8 +159,8 @@ const BoxEditor = <Row,>(
   const { kit, cell, column } = props
   const focusedHere = useFocusedHere(cell)
   const key = keyOf(cell)
-  const calendar = useAtomValue(calendarOpen(key))
-  const setCalendar = useAtomSet(calendarOpen(key))
+  const calendar = useAtomValue(calendarOpenOf(key))
+  const setCalendar = useAtomSet(calendarOpenOf(key))
   const addons = kit.addonsOf(cell)
   const wordsId = `cell-words-${cell.row}-${cell.property}`
   const after = (intents: ReadonlyArray<Intent>) => moveAfter(cell, intents, props.edits)
@@ -238,9 +248,10 @@ const BoxEditor = <Row,>(
                         onSome: (date) => ({ selected: date, defaultMonth: date })
                       })}
                       onSelect={(date: Date | undefined) => {
-                        if (date === undefined) return
-                        setCalendar(false)
-                        after(kit.confirm(cell, dayOfDate(date), "Stay"))
+                        O.map(O.fromUndefinedOr(date), (picked) => {
+                          setCalendar(false)
+                          after(kit.confirm(cell, dayOfDate(picked), "Stay"))
+                        })
                       }}
                     />
                   </PopoverContent>
@@ -250,7 +261,9 @@ const BoxEditor = <Row,>(
           </InputGroup>
         </div>
       </PopoverAnchor>
-      <Words id={wordsId}>{O.getOrNull(props.problem)}</Words>
+      <WordsPopover id={wordsId}>
+        {O.match(props.problem, { onNone: () => null, onSome: (words) => <>{words}</> })}
+      </WordsPopover>
     </Popover>
   )
 }
@@ -265,8 +278,8 @@ const ChoiceEditor = <Row,>(
   const key = keyOf(cell)
   const choices = kit.choicesOf(column)
   const opened = A.findFirst(choices, (choice) => sameValue(choice.value, props.before))
-  const highlight = useAtomValue(highlighted(key))
-  const setHighlight = useAtomSet(highlighted(key))
+  const highlight = useAtomValue(highlightedOf(key))
+  const setHighlight = useAtomSet(highlightedOf(key))
   const shown = O.orElse(highlight, () => O.map(opened, (choice) => choice.key))
   const notice = shown.pipe(
     O.flatMap((found) => A.findFirst(choices, (choice) => choice.key === found)),
@@ -307,10 +320,8 @@ const ChoiceEditor = <Row,>(
             focusCell(cell)
           }}
           onPointerDownOutside={(event) => {
-            if (
-              event.target instanceof Node &&
-              O.exists(cellElement(cell), (element) => element.contains(event.target as Node))
-            )
+            const target = event.target
+            if (target instanceof Node && O.exists(cellElement(cell), (element) => element.contains(target)))
               event.preventDefault()
           }}
         >
@@ -404,7 +415,7 @@ const AnsweredCell = <Row,>(
         }}
       >
         {StateOf.guards.Conflicted(props.state) ? (
-          <ConflictWords kit={kit} column={column} state={props.state} close={close} />
+          <ConflictChoices kit={kit} column={column} state={props.state} close={close} />
         ) : (
           <span className="text-destructive">{props.state.problem.words}</span>
         )}
@@ -414,12 +425,15 @@ const AnsweredCell = <Row,>(
 }
 
 // The conflict's sentence and its two choices, neither filled: which value is right has no default.
-const ConflictWords = <Row,>(props: {
+// What the conflict's choices take: the table's editing, the column, the conflict, and how a choice closes it.
+interface ConflictChoicesProps<Row> {
   readonly kit: CellEditKit<Row>
   readonly column: ResolvedColumn<Row>
   readonly state: State.Conflicted
   readonly close: (message: Message) => void
-}) => {
+}
+
+const ConflictChoices = <Row,>(props: ConflictChoicesProps<Row>) => {
   const stored = props.kit.spoken(props.column, props.state.stored, props.state.edit.row)
   const mine = props.kit.spoken(props.column, props.state.edit.after, props.state.edit.row)
   return (
@@ -444,11 +458,11 @@ const ConflictWords = <Row,>(props: {
 }
 
 /**
- * What {@link EditableCell} takes.
+ * What {@link CellEditorCell} takes.
  *
  * @category models
  */
-export interface EditableCellProps<Row> {
+export interface CellEditorCellProps<Row> {
   readonly kit: CellEditKit<Row>
   readonly column: ResolvedColumn<Row>
   /** The row's key. */
@@ -463,7 +477,7 @@ export interface EditableCellProps<Row> {
  *
  * @category components
  */
-export const EditableCell = <Row,>(props: EditableCellProps<Row>) => {
+export const CellEditorCell = <Row,>(props: CellEditorCellProps<Row>) => {
   const { kit, column } = props
   const access = useAtomValue(kit.access)
   const cell = CellAt.make({ row: RecordKey.make(props.row), property: PropertyApiName.make(column.property.name) })
@@ -518,12 +532,21 @@ export const EditableCell = <Row,>(props: EditableCellProps<Row>) => {
 }
 
 /**
+ * What {@link CellEditorLineBar} takes: the table's editing, whose line it draws.
+ *
+ * @category models
+ */
+export interface CellEditorLineBarProps<Row> {
+  readonly kit: CellEditKit<Row>
+}
+
+/**
  * The line under the toolbar: what this visit's last save, undo or explanation did, naming the record, with Undo where
  * the newest saved edit may be undone. Not drawn, and taking no height, until the first.
  *
  * @category components
  */
-export const EditLineBar = <Row,>(props: { readonly kit: CellEditKit<Row> }) =>
+export const CellEditorLineBar = <Row,>(props: CellEditorLineBarProps<Row>) =>
   O.match(useAtomValue(props.kit.line), {
     onNone: () => null,
     onSome: (line) => (

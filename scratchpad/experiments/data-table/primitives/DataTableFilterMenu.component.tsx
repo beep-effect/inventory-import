@@ -757,7 +757,10 @@ function DateFilterValue({
   const endDay = O.filter(A.get(draft.texts, 1), Str.isNonEmpty)
   const startDate = O.flatMap(startDay, dateOfDay)
   const endDate = O.flatMap(endDay, dateOfDay)
-  const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale))
+  const dayText = O.match(startDay, {
+    onNone: () => "Pick a date",
+    onSome: (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale)
+  })
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -770,7 +773,7 @@ function DateFilterValue({
           className={cn("w-full justify-start text-start", O.isNone(startDate) && "text-muted-foreground")}
         >
           <CalendarIcon />
-          <bdi className="truncate">{O.getOrElse(dayText, () => "Pick a date")}</bdi>
+          <bdi className="truncate">{dayText}</bdi>
         </Button>
       </PopoverTrigger>
       <PopoverContent dir={dir} id={listboxId} align="start" className="w-auto p-0">
@@ -780,10 +783,12 @@ function DateFilterValue({
             autoFocus
             captionLayout="dropdown"
             mode="range"
-            selected={startDate.pipe(
-              O.map((from) => ({ from, to: O.getOrUndefined(endDate) })),
-              O.getOrUndefined
-            )}
+            {...O.match(startDate, {
+              onNone: () => ({}),
+              onSome: (from) => ({
+                selected: { from, ...O.match(endDate, { onNone: () => ({}), onSome: (to) => ({ to }) }) }
+              })
+            })}
             onSelect={(range) =>
               onFilterUpdate({
                 key: filterKey,
@@ -805,7 +810,7 @@ function DateFilterValue({
             autoFocus
             captionLayout="dropdown"
             mode="single"
-            selected={O.getOrUndefined(startDate)}
+            {...O.match(startDate, { onNone: () => ({}), onSome: (date) => ({ selected: date }) })}
             onSelect={(date) => {
               onFilterUpdate({
                 key: filterKey,

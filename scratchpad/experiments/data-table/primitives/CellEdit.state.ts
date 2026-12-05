@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -770,7 +771,10 @@ const retries = (refusal: Refusal): boolean => Refusal.is.Invalid(refusal) || Re
 // Confirmed in Editing: a draft that does not read stays open with its problem and does not move; the opened value
 // closes the editor with nothing sent; any other value is sent at the opened revision, and focus moves as the person
 // left, in the same step.
-const confirmIn = (cell: CellAt, editing: State.Editing, reading_: DraftReading, leave: Leave): Step =>
+const confirmIn: {
+  (editing: State.Editing, reading_: DraftReading, leave: Leave): (cell: CellAt) => Step
+  (cell: CellAt, editing: State.Editing, reading_: DraftReading, leave: Leave): Step
+} = dual(4, (cell: CellAt, editing: State.Editing, reading_: DraftReading, leave: Leave): Step =>
   DraftReading.match(reading_, {
     Unread: ({ problem }) => ({ state: { ...editing, problem: O.some(problem) }, intents: [] }),
     Read: ({ value }) => {
@@ -788,12 +792,20 @@ const confirmIn = (cell: CellAt, editing: State.Editing, reading_: DraftReading,
       }
     }
   })
+)
 
 // The editor a refused save reopens on: the edit's before and revision, the problem cleared.
-const reopened = (refused: State.Refused, draft: string): State.Editing =>
+const reopened: {
+  (draft: string): (refused: State.Refused) => State.Editing
+  (refused: State.Refused, draft: string): State.Editing
+} = dual(2, (refused: State.Refused, draft: string): State.Editing =>
   State.cases.Editing.make({ draft, problem: O.none(), before: refused.edit.before, revision: refused.edit.revision })
+)
 
-const stepOf = (cell: CellAt, state: State, message: Message): Step =>
+const stepOf: {
+  (state: State, message: Message): (cell: CellAt) => Step
+  (cell: CellAt, state: State, message: Message): Step
+} = dual(3, (cell: CellAt, state: State, message: Message): Step =>
   State.match(state, {
     Reading: () =>
       Message.guards.Opened(message)
@@ -878,6 +890,7 @@ const stepOf = (cell: CellAt, state: State, message: Message): Step =>
         TookStored: () => reading
       })
   })
+)
 
 /**
  * One step of a cell's editing: the next state and the work it asks for. Pure.

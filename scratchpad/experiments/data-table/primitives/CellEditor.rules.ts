@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -34,11 +35,12 @@ export const theirValue: {
         EditValue.cases.String.make({
           value: O.match(options, {
             onNone: () => `${value} ${harnessWords.theirs}`,
-            onSome: (listed) =>
-              A.findFirstIndex(listed, (option) => option === value).pipe(
-                O.flatMap((index) => A.get(listed, (index + 1) % listed.length)),
-                O.getOrElse(() => value)
+            onSome: (listed) => {
+              const next = A.findFirstIndex(listed, (option) => option === value).pipe(
+                O.flatMap((index) => A.get(listed, (index + 1) % listed.length))
               )
+              return O.isSome(next) ? next.value : value
+            }
           })
         })
       )

@@ -40,7 +40,7 @@ import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
 import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
-import { EditableCell, EditLineBar } from "./primitives/CellEditor.component.tsx"
+import { CellEditorCell, CellEditorLineBar } from "./primitives/CellEditor.component.tsx"
 import { theirValue } from "./primitives/CellEditor.rules.ts"
 import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
 import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
@@ -461,19 +461,23 @@ const isFiltered = (query: TableQuery): boolean => isNarrowed(query) || Str.isNo
 
 // The heading's sort for assistive technology: the direction of the first key, where it is this column's.
 const ariaSortOf = (sorted: O.Option<PropertyOrdering>): "ascending" | "descending" | undefined =>
-  sorted.pipe(
-    O.map((key) => (O.contains(key.direction, "Desc") ? "descending" : "ascending")),
-    O.getOrUndefined
-  )
+  O.match(sorted, {
+    onNone: () => undefined,
+    onSome: (key) => (O.contains(key.direction, "Desc") ? "descending" : "ascending")
+  })
 
 // The summary's groups, when the view groups the rows and the summary has any.
-const groupingOf = (view: TableView, summary: O.Option<TableSummary>): O.Option<A.NonEmptyReadonlyArray<GroupNode>> =>
+const groupingOf: {
+  (summary: O.Option<TableSummary>): (view: TableView) => O.Option<A.NonEmptyReadonlyArray<GroupNode>>
+  (view: TableView, summary: O.Option<TableSummary>): O.Option<A.NonEmptyReadonlyArray<GroupNode>>
+} = dual(2, (view: TableView, summary: O.Option<TableSummary>): O.Option<A.NonEmptyReadonlyArray<GroupNode>> =>
   A.isReadonlyArrayNonEmpty(view.groupBy)
     ? summary.pipe(
         O.map((found) => found.groups),
         O.filter(A.isReadonlyArrayNonEmpty)
       )
     : O.none()
+)
 
 // The derived table in today's frame, or on a phone today's cards.
 const DerivedTable = <Row,>(props: {
@@ -488,7 +492,8 @@ const DerivedTable = <Row,>(props: {
   const setQuery = useAtomSet(binding.query)
   const hold = useAtomValue(binding.hold)
   const setHold = useAtomSet(binding.hold)
-  const all = AsyncResult.getOrElse(useAtomValue(binding.all), (): ReadonlyArray<Row> => [])
+  // Every row the table holds, once it has them.
+  const all = AsyncResult.value(useAtomValue(binding.all))
   const view = useAtomValue(binding.view)
   const setView = useAtomSet(binding.view)
   const opened = useAtomValue(binding.opened)
@@ -598,7 +603,10 @@ const DerivedTable = <Row,>(props: {
     offset: slot.offset
   })
   // A display column's heading: its label, resizable where the frame allows it.
-  const displayHead = (slot: Slot<Row> & { readonly offset: number }, label: string) => (
+  const displayHead: {
+    (label: string): (slot: Slot<Row> & { readonly offset: number }) => React.JSX.Element
+    (slot: Slot<Row> & { readonly offset: number }, label: string): React.JSX.Element
+  } = dual(2, (slot: Slot<Row> & { readonly offset: number }, label: string) => (
     <DataTableHead
       key={slot.id}
       column={place(slot)}
@@ -607,13 +615,12 @@ const DerivedTable = <Row,>(props: {
     >
       {label}
     </DataTableHead>
-  )
+  ))
   // A property column's heading menu: sort, hide, its formats, grouping where the column groups, its moves.
-  const headerOf = (
-    column: ResolvedColumn<Row>,
-    kind: HeadingMode,
-    formats: HeadingFormats
-  ): DataTableColumnHeaderProps => {
+  const headerOf: {
+    (kind: HeadingMode, formats: HeadingFormats): (column: ResolvedColumn<Row>) => DataTableColumnHeaderProps
+    (column: ResolvedColumn<Row>, kind: HeadingMode, formats: HeadingFormats): DataTableColumnHeaderProps
+  } = dual(3, (column: ResolvedColumn<Row>, kind: HeadingMode, formats: HeadingFormats): DataTableColumnHeaderProps => {
     const name = column.property.name
     return {
       label: column.label,
@@ -643,14 +650,19 @@ const DerivedTable = <Row,>(props: {
       ...(view.typeIcons ? { typeIcon: typeIcon(column.property.definition.dataType.type) } : {}),
       ...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})
     }
-  }
+  })
   // A property column's heading: its menu, its sort for assistive technology, resizable where the frame allows it.
-  const propertyHead = (slot: Slot<Row> & { readonly offset: number }, column: ResolvedColumn<Row>) => {
+  const propertyHead: {
+    (column: ResolvedColumn<Row>): (slot: Slot<Row> & { readonly offset: number }) => React.JSX.Element
+    (slot: Slot<Row> & { readonly offset: number }, column: ResolvedColumn<Row>): React.JSX.Element
+  } = dual(2, (slot: Slot<Row> & { readonly offset: number }, column: ResolvedColumn<Row>) => {
     const name = column.property.name
-    const kind = O.getOrElse(R.get(binding.headings, name), () => HeadingMode.Enum.Label)
+    const heading = R.get(binding.headings, name)
+    const kind = O.isSome(heading) ? heading.value : HeadingMode.Enum.Label
     // The Format submenu: each choice beside the column's first value of the shown rows drawn in it, worked out here
     // so that no row reaches the heading.
-    const own = O.getOrElse(columnNamed(binding, name), () => column)
+    const named = columnNamed(binding, name)
+    const own = O.isSome(named) ? named.value : column
     const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row)))
     const formats = (): HeadingFormats => ({
       options: A.map(own.formats, (choice) => ({
@@ -684,7 +696,7 @@ const DerivedTable = <Row,>(props: {
         <DataTableColumnHeader {...header} />
       </DataTableHead>
     )
-  }
+  })
   const head = A.map(slots, (slot) =>
     Slot.$is("Display")(slot) ? displayHead(slot, slot.display.label) : propertyHead(slot, slot.column)
   )
@@ -790,7 +802,7 @@ const DerivedTable = <Row,>(props: {
   )
   const toolbar = props.held === 0 ? null : drawToolbar()
   // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
-  const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
+  const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <CellEditorLineBar kit={kit} /> })
   const empty =
     props.held === 0 ? (
       binding.words.none
@@ -956,10 +968,9 @@ const DerivedTable = <Row,>(props: {
   const holding = O.map(hold, (held) => ({
     held,
     row: A.findFirst(props.rows, isKey(held.key)).pipe(
-      O.orElse(() => A.findFirst(all, isKey(held.key))),
-      O.getOrElse(() => held.item)
+      O.orElse(() => O.flatMap(all, (rows) => A.findFirst(rows, isKey(held.key))))
     )
-  }))
+  })).pipe(O.map(({ held, row }) => ({ held, row: O.isSome(row) ? row.value : held.item })))
   const entries: ReadonlyArray<Entry<Row>> = O.match(holding, {
     onNone: () => queried,
     onSome: ({ held, row }) =>
@@ -981,20 +992,18 @@ const DerivedTable = <Row,>(props: {
   // A group's value in its column's words, as its heading says it ("components"), else as the group holds it.
   const groupSaid = (group: Data.TaggedEnum.Value<Entry<Row>, "Group">): string => {
     const text = A.lastNonEmpty(group.path)
-    return Str.isEmpty(text)
-      ? queryWords.notSet
-      : columnNamed(binding, group.node.property).pipe(
-          O.flatMap((column) => column.words),
-          O.flatMap((say) => say(text)),
-          O.getOrElse(() => text)
-        )
+    const said = columnNamed(binding, group.node.property).pipe(
+      O.flatMap((column) => column.words),
+      O.flatMap((say) => say(text))
+    )
+    return Str.isEmpty(text) ? queryWords.notSet : O.isSome(said) ? said.value : text
   }
   // What the quiet line under the held row says it will do when focus leaves it.
   const heldNote = O.flatMap(holding, ({ held }) => {
     const indexNow = A.findFirstIndex(queried, (entry) => O.exists(entryKey(entry), (key) => key === held.key))
     return O.map(
       heldMove({
-        inTable: A.some(all, isKey(held.key)),
+        inTable: O.exists(all, (rows) => A.some(rows, isKey(held.key))),
         inQuery: A.some(props.rows, isKey(held.key)),
         groupThen: A.findFirstIndex(entries, (entry) => O.exists(entryKey(entry), (key) => key === held.key)).pipe(
           O.flatMap((index) => groupAbove(entries, index)),
@@ -1138,9 +1147,9 @@ const DerivedTable = <Row,>(props: {
                   ? O.match(props.edit, {
                       onNone: () => drawn(slot, row),
                       onSome: ({ kit }) => (
-                        <EditableCell kit={kit} column={slot.column} row={binding.rowKey(row)}>
+                        <CellEditorCell kit={kit} column={slot.column} row={binding.rowKey(row)}>
                           {drawn(slot, row)}
-                        </EditableCell>
+                        </CellEditorCell>
                       )
                     })
                   : drawn(slot, row)}
@@ -1211,7 +1220,7 @@ const DerivedTable = <Row,>(props: {
     <DataTable
       label={binding.label}
       toolbar={
-        toolbar === null ? null : (
+        props.held === 0 ? null : (
           <>
             {toolbar}
             {lineBar}
@@ -1342,6 +1351,11 @@ export const DataTableResult = <Row,>(props: DataTableResultProps<Row>) => {
   )
 }
 
+/** What the harness's hands take: the editing kit of the table they meddle with. */
+interface DataTableResultHarnessProps<Row> {
+  readonly kit: Atom.Atom<CellEditKit<Row>>
+}
+
 /**
  * The harness's hands on editing: who it plays, and a save or a removal by someone else on the cell the last editor
  * opened on, to reach a conflict, a refused undo and a gone item. Pressing one keeps focus where it is, so an editor
@@ -1349,7 +1363,7 @@ export const DataTableResult = <Row,>(props: DataTableResultProps<Row>) => {
  *
  * @category components
  */
-export const DataTableResultHarness = <Row,>(props: { readonly kit: Atom.Atom<CellEditKit<Row>> }) => {
+export const DataTableResultHarness = <Row,>(props: DataTableResultHarnessProps<Row>) => {
   const role = useAtomValue(harnessRole)
   const setRole = useAtomSet(harnessRole)
   const kit = useAtomValue(props.kit)
@@ -1385,7 +1399,11 @@ export const DataTableResultHarness = <Row,>(props: { readonly kit: Atom.Atom<Ce
           onMouseDown={keepFocus}
           onClick={() =>
             O.map(O.all({ theirs, meddle }), ({ theirs: { cell, after }, meddle: hands }) =>
-              Effect.runFork(hands.saveAsSomeoneElse(cell, after).pipe(Effect.ignore))
+              Effect.runFork(
+                hands
+                  .saveAsSomeoneElse(cell, after)
+                  .pipe(Effect.ignore({ log: "Debug", message: "The harness's save as someone else was refused" }))
+              )
             )
           }
         >
@@ -1398,7 +1416,11 @@ export const DataTableResultHarness = <Row,>(props: { readonly kit: Atom.Atom<Ce
           onMouseDown={keepFocus}
           onClick={() =>
             O.map(O.all({ cell: lastCell, meddle }), ({ cell, meddle: hands }) =>
-              Effect.runFork(hands.remove(cell.row).pipe(Effect.ignore))
+              Effect.runFork(
+                hands
+                  .remove(cell.row)
+                  .pipe(Effect.ignore({ log: "Debug", message: "The harness's removal was refused: the item is gone" }))
+              )
             )
           }
         >

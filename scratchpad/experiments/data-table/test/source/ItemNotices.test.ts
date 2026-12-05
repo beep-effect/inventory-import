@@ -20,7 +20,11 @@ describe("a UoM pick's notice", () => {
   })
 
   it("says nothing for the unit the row has, and only UoM has a notice", () => {
-    const row = { uom: "BX", quantityOnHand: 2455, reorderPoint: O.none() } as unknown as ItemRow
+    const row: Pick<ItemRow, "uom" | "quantityOnHand" | "reorderPoint"> = {
+      uom: "BX",
+      quantityOnHand: 2455,
+      reorderPoint: O.none()
+    }
     expect(uomNotice(row, unit("BX"))).toEqual(O.none())
     expect(uomNotice(row, unit("EA"))).toEqual(O.some("Qty on hand will read 2,455 EA"))
     expect(A.map(["uom", "quantityOnHand", "name"], (name) => O.isSome(itemNoticeOf(name)))).toEqual([

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -53,16 +53,19 @@ describe("an edit as data", () => {
     })
     expect(saved).toBeInstanceOf(CellEdit)
     expect(saved).toBeInstanceOf(CellAt)
-    expect(S.is(CellEdit)(saved)).toBe(true)
-    expect(S.is(CellAt)(saved)).toBe(true)
+    assertTrue(S.is(CellEdit)(saved))
+    assertTrue(S.is(CellAt)(saved))
   })
 
   it.effect(
     "a decimal is read from its digits and refuses a JSON number",
-    Effect.fnUntraced(function* () {
-      const asserts = new TestSchema.Asserts(EditValue)
-      yield* asserts.decoding().succeedEffect({ _tag: "Decimal", value: "1.005" }, decimal("1.005"))
-      expect(Result.isFailure(S.decodeUnknownResult(EditValue)({ _tag: "Decimal", value: 1.005 }))).toBe(true)
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, EditValue> {
+      // The value as it arrives, written as JSON text: its digits in a string, then the same digits as a JSON number.
+      const fromJson = S.fromJsonString(EditValue)
+      const asserts = new TestSchema.Asserts(fromJson)
+      yield* asserts.decoding().succeedEffect('{"_tag":"Decimal","value":"1.005"}', decimal("1.005"))
+      // A JSON number is refused: were it read, its value would fail the test.
+      yield* Effect.flip(S.decodeEffect(fromJson)('{"_tag":"Decimal","value":1.005}'))
     })
   )
 
@@ -74,15 +77,15 @@ describe("an edit as data", () => {
   })
 
   it("a revision starts at 1", () => {
-    expect(S.is(Revision)(0)).toBe(false)
-    expect(S.is(Revision)(1)).toBe(true)
-    expect(S.is(Revision)(1.5)).toBe(false)
+    assertFalse(S.is(Revision)(0))
+    assertTrue(S.is(Revision)(1))
+    assertFalse(S.is(Revision)(1.5))
   })
 
   it("an empty log has no edits, no rows written and none out", () => {
     const log = EditLog.make({})
     expect(log.edits).toEqual([])
-    expect(S.is(EditLog)(log)).toBe(true)
+    assertTrue(S.is(EditLog)(log))
   })
 
   it("a refusal says which case it is", () => {

@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { cn } from "cn"
@@ -155,8 +156,11 @@ export const DataTableRangeFilter = ({
   )
 }
 
+// A box's text without its spaces at either end, as the schema trims it.
+const trimmedText = S.decodeOption(S.Trim)
+
 function getInputValue(value: string) {
-  if (Str.isEmpty(Str.trim(value))) return value
+  if (O.exists(trimmedText(value), Str.isEmpty)) return value
   return Num.parse(value).pipe(
     O.filter((number) => !Number.isNaN(number)),
     O.isSome

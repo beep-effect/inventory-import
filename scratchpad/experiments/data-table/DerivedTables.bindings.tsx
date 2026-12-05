@@ -6,33 +6,36 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as Atom from "effect/reactivity/Atom"
 
 import { facetsShown, itemRows, itemsWrite, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
 import { itemsAround } from "./DataTable.data.tsx"
 import { everyTypeViewBinding, itemsViewBinding } from "./DataTableView.atoms.ts"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { openingOf } from "./DerivedTable.binding.ts"
-import { bindingRefused } from "./DerivedTables.atoms.ts"
+import { bindingRefused, everyTypeHold, itemsHold } from "./DerivedTables.atoms.ts"
 import { everyTypeAll, everyTypeFacets, everyTypeQuery, everyTypeRefused, everyTypeShown } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround } from "./EveryType.data.tsx"
+import type { BoxAddons } from "./primitives/CellEdit.atoms.ts"
 import { cellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
 import { itemsNoun } from "./primitives/QueryWords.rules.ts"
 import { itemNoticeOf } from "./source/ItemNotices.rules.ts"
 import { itemReadingOf } from "./source/ItemReadings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
-import type { Held } from "./table/HoldInPlace.rules.ts"
 
 // What a box shows beside what is typed in the Items table: the currency before a cost, the row's unit after a
 // quantity.
-const itemAddons = (property: string, row: ItemRow) => ({
+const itemAddons: {
+  (row: ItemRow): (property: string) => BoxAddons
+  (property: string, row: ItemRow): BoxAddons
+} = dual(2, (property: string, row: ItemRow): BoxAddons => ({
   start: property === "unitCost" ? O.some("$") : O.none(),
   end: property === "quantityOnHand" || property === "reorderPoint" ? O.some(row.uom) : O.none()
-})
+}))
 
 /**
  * The items table: today's Items columns, kept in the address as today's Items page keeps them.
@@ -59,7 +62,7 @@ export const itemsBinding = Result.map(
       ...opening,
       around: itemsAround,
       display: [],
-      hold: Atom.make(O.none<Held<ItemRow>>()).pipe(Atom.keepAlive),
+      hold: itemsHold,
       edit: O.some(
         cellEditKit({
           table: "items",
@@ -142,7 +145,7 @@ export const everyTypeBinding = Result.map(
     around: everyTypeAround,
     display: [blanksColumn],
     edit: O.none(),
-    hold: Atom.make(O.none<Held<EveryTypeRow>>()).pipe(Atom.keepAlive),
+    hold: everyTypeHold,
     words: {
       noun: { one: "row", many: "rows" },
       search: "Search every type",

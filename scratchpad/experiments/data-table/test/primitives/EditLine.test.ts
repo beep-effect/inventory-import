@@ -7,20 +7,30 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
+
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import type { FileMoved } from "@inventory/client/File.browser"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
 import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { Message } from "../../primitives/CellEdit.state.ts"
-import { cellWords, lineAfterStep } from "../../primitives/EditLine.rules.ts"
+import { cellSentence, lineAfterStep } from "../../primitives/EditLine.rules.ts"
 import { EditLine } from "../../primitives/EditLine.ts"
 import { loadSampleItems } from "../../source/SampleItems.layer.ts"
 import { CellAt, EditValue, RecordKey } from "../../table/Edit.ts"
 
-const cellOf = (row: string, property: string) =>
+const cellOf: {
+  (property: string): (row: string) => CellAt
+  (row: string, property: string): CellAt
+} = dual(2, (row: string, property: string): CellAt =>
   CellAt.make({ row: RecordKey.make(row), property: PropertyApiName.make(property) })
+)
 
 const quantity = cellOf("00000001-0000-4000-8000-000000000012", "quantityOnHand")
 const cost = cellOf("00000001-0000-4000-8000-000000000012", "unitCost")
@@ -75,14 +85,14 @@ describe("a value on the line, as its cell prints it", () => {
 
   it.effect(
     "money with its symbol, a count with the unit its cell shows, as the row's cells print them",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | FileProblem | FileMoved | ChunkNotLoaded> {
       const { Messy } = yield* loadSampleItems()
       const wrap = itemsDerived.row(O.getOrThrow(A.findFirst(Messy, (item) => item.name === "Brass Pallet Wrap")))
       const cost = columnOf("unitCost")
       const quantity = columnOf("quantityOnHand")
-      expect(cellWords(cost, wrap, decimal("0.57"))).toEqual(O.some("$0.57"))
-      expect(cellWords(cost, wrap, decimal("1.005"))).toEqual(O.some("$1.005"))
-      expect(cellWords(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }))).toEqual(O.some("1,680 BX"))
+      expect(cellSentence(cost, wrap, decimal("0.57"))).toEqual(O.some("$0.57"))
+      expect(cellSentence(cost, wrap, decimal("1.005"))).toEqual(O.some("$1.005"))
+      expect(cellSentence(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }))).toEqual(O.some("1,680 BX"))
       // The cell itself prints the same.
       expect(O.getOrThrow(cost.previewAs(wrap, O.getOrThrow(cost.writes)))).toBe("$0.57")
     })
@@ -90,11 +100,11 @@ describe("a value on the line, as its cell prints it", () => {
 
   it.effect(
     "a blank, and a value not of the column's own, have no cell words: the line writes them its own way",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | FileProblem | FileMoved | ChunkNotLoaded> {
       const { Messy } = yield* loadSampleItems()
       const row = itemsDerived.row(O.getOrThrow(A.head(Messy)))
-      expect(cellWords(columnOf("unitCost"), row, EditValue.cases.Blank.make({}))).toEqual(O.none())
-      expect(cellWords(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }))).toEqual(
+      expect(cellSentence(columnOf("unitCost"), row, EditValue.cases.Blank.make({}))).toEqual(O.none())
+      expect(cellSentence(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }))).toEqual(
         O.none()
       )
     })

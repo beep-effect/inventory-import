@@ -186,16 +186,32 @@ const mayOmit = (field: HeldField): boolean => !P.isString(field) && SchemaAST.i
 
 // Whether a field's root holds what is wanted there: a representation the wanted one accepts, and never an optional
 // key where the wanted key is required.
-const rootFits = (
-  expected: HeldField,
-  actual: HeldField,
-  expectedHeld: HeldRepresentation,
-  actualHeld: HeldRepresentation
-): boolean => A.contains(acceptedHeld[expectedHeld], actualHeld) && !(mayOmit(actual) && !mayOmit(expected))
+const rootFits: {
+  (
+    actual: HeldField,
+    expectedHeld: HeldRepresentation,
+    actualHeld: HeldRepresentation
+  ): (expected: HeldField) => boolean
+  (expected: HeldField, actual: HeldField, expectedHeld: HeldRepresentation, actualHeld: HeldRepresentation): boolean
+} = dual(
+  4,
+  (expected: HeldField, actual: HeldField, expectedHeld: HeldRepresentation, actualHeld: HeldRepresentation): boolean =>
+    A.contains(acceptedHeld[expectedHeld], actualHeld) && !(mayOmit(actual) && !mayOmit(expected))
+)
 
 // The value a field holds inside its representation, when the field is a schema and not only a representation.
-const heldInside = (field: HeldField, representation: HeldRepresentation): O.Option<SchemaAST.AST> =>
+const heldInside: {
+  (representation: HeldRepresentation): (field: HeldField) => O.Option<SchemaAST.AST>
+  (field: HeldField, representation: HeldRepresentation): O.Option<SchemaAST.AST>
+} = dual(2, (field: HeldField, representation: HeldRepresentation): O.Option<SchemaAST.AST> =>
   P.isString(field) ? O.none() : O.some(heldValue(field, representation))
+)
+
+// The representations each side of a comparison is held in.
+interface HeldSides {
+  readonly expectedHeld: HeldRepresentation
+  readonly actualHeld: HeldRepresentation
+}
 
 // A list's element, or unknown when the field is no list.
 const elementOf = (field: O.Option<SchemaAST.AST>): HeldField =>
@@ -217,41 +233,80 @@ const memberOf: {
 )
 
 // The first of a struct's fields whose held shape differs, read field by field; a side that is no struct is unknown.
-const fieldsMismatch = (
-  wanted: O.Option<SchemaAST.AST>,
-  found: O.Option<SchemaAST.AST>,
-  fields: ReadonlyArray<StructFieldType>,
-  held: { readonly expectedHeld: HeldRepresentation; readonly actualHeld: HeldRepresentation },
-  path: ReadonlyArray<string>
-): O.Option<HeldMismatch> =>
-  O.match(O.all([O.filter(wanted, SchemaAST.isObjects), O.filter(found, SchemaAST.isObjects)]), {
-    onNone: () =>
-      O.some({
-        expectedHeld: O.exists(wanted, SchemaAST.isObjects) ? held.expectedHeld : "Unknown",
-        actualHeld: O.exists(found, SchemaAST.isObjects) ? held.actualHeld : "Unknown",
-        path
-      }),
-    onSome: ([wantedStruct, foundStruct]) =>
-      A.findFirst(fields, ({ apiName, dataType }) =>
-        heldMismatch(memberOf(wantedStruct, apiName), memberOf(foundStruct, apiName), dataType, A.append(path, apiName))
-      )
-  })
+const fieldsMismatch: {
+  (
+    found: O.Option<SchemaAST.AST>,
+    fields: ReadonlyArray<StructFieldType>,
+    held: HeldSides,
+    path: ReadonlyArray<string>
+  ): (wanted: O.Option<SchemaAST.AST>) => O.Option<HeldMismatch>
+  (
+    wanted: O.Option<SchemaAST.AST>,
+    found: O.Option<SchemaAST.AST>,
+    fields: ReadonlyArray<StructFieldType>,
+    held: HeldSides,
+    path: ReadonlyArray<string>
+  ): O.Option<HeldMismatch>
+} = dual(
+  5,
+  (
+    wanted: O.Option<SchemaAST.AST>,
+    found: O.Option<SchemaAST.AST>,
+    fields: ReadonlyArray<StructFieldType>,
+    held: HeldSides,
+    path: ReadonlyArray<string>
+  ): O.Option<HeldMismatch> =>
+    O.match(O.all([O.filter(wanted, SchemaAST.isObjects), O.filter(found, SchemaAST.isObjects)]), {
+      onNone: () =>
+        O.some({
+          expectedHeld: O.exists(wanted, SchemaAST.isObjects) ? held.expectedHeld : "Unknown",
+          actualHeld: O.exists(found, SchemaAST.isObjects) ? held.actualHeld : "Unknown",
+          path
+        }),
+      onSome: ([wantedStruct, foundStruct]) =>
+        A.findFirst(fields, ({ apiName, dataType }) =>
+          heldMismatch(
+            memberOf(wantedStruct, apiName),
+            memberOf(foundStruct, apiName),
+            dataType,
+            A.append(path, apiName)
+          )
+        )
+    })
+)
 
 // Below a root that fits: a list's elements, or a struct's fields, compared in turn; any other type is done.
-const innerMismatch = (
-  expected: HeldField,
-  actual: HeldField,
-  type: PropertyType,
-  held: { readonly expectedHeld: HeldRepresentation; readonly actualHeld: HeldRepresentation },
-  path: ReadonlyArray<string>
-): O.Option<HeldMismatch> => {
-  const wanted = heldInside(expected, held.expectedHeld)
-  const found = heldInside(actual, held.actualHeld)
-  if (PropertyTypes.guards.Array(type))
-    return wanted.pipe(elementOf, heldMismatch(elementOf(found), type.elementType, A.append(path, "[]")))
-  if (PropertyTypes.guards.Struct(type)) return fieldsMismatch(wanted, found, type.fields, held, path)
-  return O.none()
-}
+const innerMismatch: {
+  (
+    actual: HeldField,
+    type: PropertyType,
+    held: HeldSides,
+    path: ReadonlyArray<string>
+  ): (expected: HeldField) => O.Option<HeldMismatch>
+  (
+    expected: HeldField,
+    actual: HeldField,
+    type: PropertyType,
+    held: HeldSides,
+    path: ReadonlyArray<string>
+  ): O.Option<HeldMismatch>
+} = dual(
+  5,
+  (
+    expected: HeldField,
+    actual: HeldField,
+    type: PropertyType,
+    held: HeldSides,
+    path: ReadonlyArray<string>
+  ): O.Option<HeldMismatch> => {
+    const wanted = heldInside(expected, held.expectedHeld)
+    const found = heldInside(actual, held.actualHeld)
+    if (PropertyTypes.guards.Array(type))
+      return wanted.pipe(elementOf, heldMismatch(elementOf(found), type.elementType, A.append(path, "[]")))
+    if (PropertyTypes.guards.Struct(type)) return fieldsMismatch(wanted, found, type.fields, held, path)
+    return O.none()
+  }
+)
 
 /**
  * Compares the held shape of a sibling read through struct fields and list elements. Value refinements still

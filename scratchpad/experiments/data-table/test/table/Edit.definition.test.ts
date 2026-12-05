@@ -4,14 +4,17 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 
 import { itemsMetadata, itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { decodeDefinition } from "../../table/Definition.rules.ts"
 import { ColumnAccess } from "../../table/Edit.ts"
 import { Table } from "../../table/Table.ts"
+import { DefinitionProblem } from "../../table/TableDefinition.ts"
 import { itemsDefinitionJson } from "./TableDefinition.fixture.ts"
 
 const items = Result.getOrThrow(itemsTable)
@@ -29,12 +32,17 @@ const refused = (input: unknown) =>
   decodeDefinition(input, metadata, experimentKit).pipe(Result.flip, Result.getOrThrow)
 
 // The Items JSON with one column's access changed.
-const withAccess = (property: string, access: string) => ({
+const withAccess: {
+  (access: string): (property: string) => unknown
+  (property: string, access: string): unknown
+} = dual(2, (property: string, access: string): unknown => ({
   ...itemsDefinitionJson,
   columns: A.map(itemsDefinitionJson.columns, (column) =>
     column.property === property ? { ...column, access } : column
   )
-})
+}))
+
+const problem = DefinitionProblem.cases
 
 describe("which columns edit in a cell", () => {
   it("the Items table edits the eight columns its form edits, and every other reads", () => {
@@ -71,21 +79,23 @@ describe("which columns edit in a cell", () => {
   })
 
   it("refuses a derived column marked to edit, naming it", () => {
-    expect(refused(withAccess("isActive", "Edits"))).toEqual([{ _tag: "DerivedDoesNotEdit", column: "isActive" }])
+    expect(refused(withAccess("isActive", "Edits"))).toEqual([
+      problem.DerivedDoesNotEdit.make({ column: PropertyApiName.make("isActive") })
+    ])
     const built = Table.of(metadata, experimentKit)
       .columns("name", "discontinuedOn")
       .column("discontinuedOn", { edit: true }).definition
     expect(Result.flip(built).pipe(Result.getOrThrow)).toEqual([
-      { _tag: "DerivedDoesNotEdit", column: "discontinuedOn" }
+      problem.DerivedDoesNotEdit.make({ column: PropertyApiName.make("discontinuedOn") })
     ])
   })
 
   it("refuses a column marked to edit whose data type has no editor, naming it and its type", () => {
     expect(refused(withAccess("tags", "Edits"))).toEqual([
-      { _tag: "KindDoesNotEdit", column: "tags", dataType: "Array" }
+      problem.KindDoesNotEdit.make({ column: PropertyApiName.make("tags"), dataType: "Array" })
     ])
     expect(refused(withAccess("createdAt", "Edits"))).toEqual([
-      { _tag: "KindDoesNotEdit", column: "createdAt", dataType: "Timestamp" }
+      problem.KindDoesNotEdit.make({ column: PropertyApiName.make("createdAt"), dataType: "Timestamp" })
     ])
   })
 })

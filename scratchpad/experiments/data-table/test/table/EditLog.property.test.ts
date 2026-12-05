@@ -7,14 +7,16 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
-import { initial, SaveAnswer, State, update } from "../../primitives/CellEdit.state.ts"
+import { SaveAnswer, State, initial, update } from "../../primitives/CellEdit.state.ts"
 import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
+import type { SampleItems } from "../../source/SampleItems.service.ts"
 import { EditValue, UndoRefused } from "../../table/Edit.ts"
 import type { StoreWrite, UndoSent } from "./EditLog.fixture.ts"
 import { quantityCell, visitOf, whole } from "./EditLog.fixture.ts"
@@ -41,11 +43,10 @@ const integerOf = (value: EditValue): number => (EditValue.guards.Integer(value)
 // An undo wrote over nothing unseen: the row held the value its entry left, and every write to its row since the
 // entry was sent is this visit's, or someone else's that a save of this visit was answered with, of the very value it
 // typed.
-const overNothingUnseen = (
-  writes: ReadonlyArray<StoreWrite>,
-  claimed: ReadonlyArray<StoreWrite>,
-  sent: UndoSent
-): boolean =>
+const overNothingUnseen: {
+  (claimed: ReadonlyArray<StoreWrite>, sent: UndoSent): (writes: ReadonlyArray<StoreWrite>) => boolean
+  (writes: ReadonlyArray<StoreWrite>, claimed: ReadonlyArray<StoreWrite>, sent: UndoSent): boolean
+} = dual(3, (writes: ReadonlyArray<StoreWrite>, claimed: ReadonlyArray<StoreWrite>, sent: UndoSent): boolean =>
   A.every(
     A.filter(
       writes,
@@ -59,34 +60,43 @@ const overNothingUnseen = (
         (own) => own.row === write.row && own.revision === write.revision && own.quantity === write.quantity
       )
   )
+)
 
 layer(sampleItemsLayer)("the undo chain over the held items", (it) => {
   it.effect.prop(
     "with no other writer, undoing every edit restores every row exactly, and no undo is refused",
     [S.Array(OwnStep).check(S.isMaxLength(12))],
-    Effect.fnUntraced(function* ([steps]) {
+    Effect.fnUntraced(function* ([steps]): Effect.fn.Return<void, never, SampleItems> {
       const visit = yield* visitOf()
-      const start = yield* visit.quantities()
+      const start = yield* visit.quantities
+      // An undo is refused only when there is nothing left to undo; says whether it was.
+      const refusedAsNothing = (undone: Result.Result<UndoSent, UndoRefused>): boolean =>
+        Result.match(undone, {
+          onFailure: (refused) => {
+            expect(refused).toEqual(UndoRefused.cases.Nothing.make({}))
+            return true
+          },
+          onSuccess: (sent) => {
+            expect(SaveAnswer.guards.Saved(sent.answer)).toBe(true)
+            return false
+          }
+        })
       for (const step of steps) {
-        if (step._tag === "Edit") {
-          const row = visit.rows[step.row]!
-          const now = yield* visit.quantityNow(row)
-          yield* visit.edit(row, now + step.by)
-        } else {
-          const undone = yield* visit.undo()
-          if (Result.isFailure(undone)) expect(undone.failure).toEqual(UndoRefused.cases.Nothing.make({}))
-          else expect(SaveAnswer.guards.Saved(undone.success.answer)).toBe(true)
-        }
+        yield* OwnStep.match(step, {
+          Edit: Effect.fnUntraced(function* ({ row, by }): Effect.fn.Return<void> {
+            const key = O.getOrThrow(A.get(visit.rows, row))
+            const now = yield* visit.quantityNow(key)
+            yield* visit.edit(key, now + by)
+          }),
+          Undo: () => Effect.map(visit.undo, refusedAsNothing)
+        })
       }
-      for (let left = 0; left < 40; left++) {
-        const undone = yield* visit.undo()
-        if (Result.isFailure(undone)) {
-          expect(undone.failure).toEqual(UndoRefused.cases.Nothing.make({}))
-          break
-        }
-        expect(SaveAnswer.guards.Saved(undone.success.answer)).toBe(true)
+      let done = false
+      for (let left = 0; left < 40 && !done; left++) {
+        const undone = yield* visit.undo
+        done = refusedAsNothing(undone)
       }
-      const end = yield* visit.quantities()
+      const end = yield* visit.quantities
       expect(end).toEqual(start)
     }),
     { arbitrary: { runs: 50 } }
@@ -95,37 +105,46 @@ layer(sampleItemsLayer)("the undo chain over the held items", (it) => {
   it.effect.prop(
     "with other writers, no undo afterwards writes over a value the person has not seen",
     [S.Array(AnyStep).check(S.isMaxLength(14))],
-    Effect.fnUntraced(function* ([steps]) {
+    Effect.fnUntraced(function* ([steps]): Effect.fn.Return<void, never, SampleItems> {
       const visit = yield* visitOf()
-      const undoAndCheck = Effect.fnUntraced(function* () {
-        const undone = yield* visit.undo()
-        if (Result.isSuccess(undone) && SaveAnswer.guards.Saved(undone.success.answer)) {
-          const writes = yield* Ref.get(visit.writes)
-          const claimed = yield* Ref.get(visit.claimed)
-          expect(overNothingUnseen(writes, claimed, undone.success)).toBe(true)
-          // The row held the value the entry left: the undo replaced what the person saw.
-          const last = A.findLast(
-            writes,
-            (write) => write.row === undone.success.edit.row && write.revision === undone.success.edit.revision
-          )
-          expect(O.map(last, (write) => write.quantity)).toEqual(O.some(integerOf(undone.success.entry.after)))
-        }
+      const checkSaved = Effect.fnUntraced(function* (sent: UndoSent): Effect.fn.Return<void> {
+        const writes = yield* Ref.get(visit.writes)
+        const claimed = yield* Ref.get(visit.claimed)
+        expect(overNothingUnseen(writes, claimed, sent)).toBe(true)
+        // The row held the value the entry left: the undo replaced what the person saw.
+        const last = A.findLast(writes, (write) => write.row === sent.edit.row && write.revision === sent.edit.revision)
+        expect(O.map(last, (write) => write.quantity)).toEqual(O.some(integerOf(sent.entry.after)))
+      })
+      const undoAndCheck = Effect.fnUntraced(function* (): Effect.fn.Return<Result.Result<UndoSent, UndoRefused>> {
+        const undone = yield* visit.undo
+        yield* Result.match(undone, {
+          onFailure: () => Effect.void,
+          onSuccess: (sent) => (SaveAnswer.guards.Saved(sent.answer) ? checkSaved(sent) : Effect.void)
+        })
         return undone
       })
+      const rowAt = (index: number) => O.getOrThrow(A.get(visit.rows, index))
       for (const step of steps) {
-        if (step._tag === "Undo") {
-          yield* undoAndCheck()
-          continue
-        }
-        const row = visit.rows[step.row]!
-        const now = yield* visit.quantityNow(row)
-        if (step._tag === "Edit") yield* visit.edit(row, now + step.by)
-        if (step._tag === "Other") yield* visit.other(row, now + step.by)
-        if (step._tag === "Conflict") yield* visit.conflict(row, now + 1 + step.mine, now + 1 + step.theirs)
+        yield* AnyStep.match(step, {
+          Undo: () => Effect.asVoid(undoAndCheck()),
+          Edit: Effect.fnUntraced(function* ({ row, by }): Effect.fn.Return<void> {
+            const now = yield* visit.quantityNow(rowAt(row))
+            yield* visit.edit(rowAt(row), now + by)
+          }),
+          Other: Effect.fnUntraced(function* ({ row, by }): Effect.fn.Return<void> {
+            const now = yield* visit.quantityNow(rowAt(row))
+            yield* visit.other(rowAt(row), now + by)
+          }),
+          Conflict: Effect.fnUntraced(function* ({ row, mine, theirs }): Effect.fn.Return<void> {
+            const now = yield* visit.quantityNow(rowAt(row))
+            yield* visit.conflict(rowAt(row), now + 1 + mine, now + 1 + theirs)
+          })
+        })
       }
-      for (let left = 0; left < 40; left++) {
+      let done = false
+      for (let left = 0; left < 40 && !done; left++) {
         const undone = yield* undoAndCheck()
-        if (Result.isFailure(undone) && UndoRefused.guards.Nothing(undone.failure)) break
+        done = Result.match(undone, { onFailure: UndoRefused.guards.Nothing, onSuccess: () => false })
       }
     }),
     { arbitrary: { runs: 60 } }
@@ -136,9 +155,9 @@ layer(sampleItemsLayer)("one cell's editor over the held source", (it) => {
   it.effect.prop(
     "someone else's save between Opened and Confirmed ends in a conflict and never a write, unless they saved the value typed",
     [Row, Step, Step],
-    Effect.fnUntraced(function* ([index, theirs, typed]) {
+    Effect.fnUntraced(function* ([index, theirs, typed]): Effect.fn.Return<void, never, SampleItems> {
       const visit = yield* visitOf()
-      const row = visit.rows[index]!
+      const row = O.getOrThrow(A.get(visit.rows, index))
       const stored = yield* visit.storedOf(row)
       const item = O.getOrThrow(stored)
       const before = item.quantityOnHand

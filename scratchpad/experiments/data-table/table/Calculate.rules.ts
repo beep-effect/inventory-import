@@ -18,7 +18,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
+import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { isValueOf } from "../core/Property/Property.behavior.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { Day } from "../core/Value/Value.model.ts"
@@ -164,12 +164,15 @@ const decimalFits: {
 
 // A sum of floats or doubles, added in the order the rows are held, whatever the sort, so a sort never changes the
 // total. No number among the values (a list) is refused, never added as 0.
-const floatSum = (tag: PropertyTypeKind, values: ReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+const floatSum: {
+  (values: ReadonlyArray<unknown>, unit: O.Option<string>): (tag: PropertyTypeKind) => TotalValue
+  (tag: PropertyTypeKind, values: ReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
+} = dual(3, (tag: PropertyTypeKind, values: ReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   const numbers = A.filter(values, P.isNumber)
   return A.isReadonlyArrayEmpty(numbers)
     ? TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
     : floatTotal(tag, "Sum", Num.sumAll(numbers), unit)
-}
+})
 
 // An exact total's whole part, its digits read at scale 0.
 const wholeOf = (total: BigDecimal.BigDecimal): bigint => total.value * 10n ** BigInt(Math.max(-total.scale, 0))
@@ -191,15 +194,18 @@ const sumAsWhole = (total: BigDecimal.BigDecimal): O.Option<TotalScalar> =>
 const sumAsLong = (total: BigDecimal.BigDecimal): O.Option<TotalScalar> => total.pipe(wholeOf, O.liftPredicate(isLong))
 
 // An exact sum, the data type it is drawn as, and its value when it stays within that type's range.
-const exactSum = (
-  type: PropertyType,
-  total: BigDecimal.BigDecimal
-): readonly [as: PropertyTypeKind, fitted: O.Option<TotalScalar>] =>
-  isWholeKind(type.type)
-    ? ["Integer", sumAsWhole(total)]
-    : type.type === "Long"
-      ? ["Long", sumAsLong(total)]
-      : ["Decimal", O.liftPredicate(total, (sum) => decimalFits(type, sum))]
+const exactSum: {
+  (total: BigDecimal.BigDecimal): (type: PropertyType) => readonly [as: PropertyTypeKind, fitted: O.Option<TotalScalar>]
+  (type: PropertyType, total: BigDecimal.BigDecimal): readonly [as: PropertyTypeKind, fitted: O.Option<TotalScalar>]
+} = dual(
+  2,
+  (type: PropertyType, total: BigDecimal.BigDecimal): readonly [as: PropertyTypeKind, fitted: O.Option<TotalScalar>] =>
+    isWholeKind(type.type)
+      ? ["Integer", sumAsWhole(total)]
+      : PropertyTypeKind.is.Long(type.type)
+        ? ["Long", sumAsLong(total)]
+        : ["Decimal", O.liftPredicate(total, (sum) => decimalFits(type, sum))]
+)
 
 // PT6, read from the port and not asked: the port gives a Sum a Numeric result, not a value of the column's own type,
 // so a sum of bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer),

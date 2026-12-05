@@ -80,8 +80,7 @@ export const getRangeFilterBounds: {
       numberText(value).pipe(
         O.flatMap(Num.parse),
         O.filter((number) => !Number.isNaN(number)),
-        O.map(Num.clamp({ minimum: min, maximum: max })),
-        O.getOrUndefined
+        O.match({ onNone: () => undefined, onSome: Num.clamp({ minimum: min, maximum: max }) })
       )
     )
     return P.isNumber(start) && P.isNumber(end) && start > end ? [end, start] : [start, end]

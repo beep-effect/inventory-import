@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
 
 const DATA_TABLE_SELECTOR = '[data-slot="data-table"]'
 
@@ -27,7 +26,8 @@ export const shortcutKey = (key: string): string => {
   return O.isSome(decoded) ? decoded.value : key
 }
 
-const EDITABLE_TAGS = ["INPUT", "TEXTAREA", "SELECT"]
+// The tags that take typing, as an element's tag name reads in lower case.
+const EDITABLE_TAGS = ["input", "textarea", "select"]
 
 /**
  * An element as `isEditableElement` reads it.
@@ -49,7 +49,7 @@ export interface EditableElement {
  */
 export const isEditableElement = (element: EditableElement): boolean =>
   element.isContentEditable ||
-  A.contains(EDITABLE_TAGS, Str.toUpperCase(element.tagName)) ||
+  O.exists(lowerCaseText(element.tagName), (tag) => A.contains(EDITABLE_TAGS, tag)) ||
   !P.isNullish(element.closest(CELL_EDITOR_SELECTOR))
 
 /**

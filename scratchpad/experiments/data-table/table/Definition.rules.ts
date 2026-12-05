@@ -124,38 +124,60 @@ const cellProblems: {
 ])
 
 // A date column offers its range filter (the calendar) when its kit offers DateRange and its filter reads dates.
-const dateRangeOffered = (
-  definition: PropertyDefinition,
-  offered: Offers["filters"],
-  opening: ColumnDefinition["opening"]
-): boolean =>
-  A.contains(offered, "DateRange") &&
-  O.match(opening.filterKind, {
-    onNone: () => conditionKindOf(definition) === "Date",
-    onSome: (kind) => kind === "Date"
-  })
+const dateRangeOffered: {
+  (offered: Offers["filters"], opening: ColumnDefinition["opening"]): (definition: PropertyDefinition) => boolean
+  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean
+} = dual(
+  3,
+  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean =>
+    A.contains(offered, "DateRange") &&
+    O.match(opening.filterKind, {
+      onNone: () => conditionKindOf(definition) === "Date",
+      onSome: (kind) => kind === "Date"
+    })
+)
 
 // Whether a column can take a range filter: a date's calendar, or a number's slider where its kit offers Range.
-const rangeOffered = (
-  definition: PropertyDefinition,
-  offered: Offers["filters"],
-  opening: ColumnDefinition["opening"]
-): boolean =>
-  definition.dataType.type === "Date"
-    ? dateRangeOffered(definition, offered, opening)
-    : A.contains(NumericKind.literals, definition.dataType.type) && A.contains(offered, "Range")
+const rangeOffered: {
+  (offered: Offers["filters"], opening: ColumnDefinition["opening"]): (definition: PropertyDefinition) => boolean
+  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean
+} = dual(
+  3,
+  (definition: PropertyDefinition, offered: Offers["filters"], opening: ColumnDefinition["opening"]): boolean =>
+    PropertyType.guards.Date(definition.dataType)
+      ? dateRangeOffered(definition, offered, opening)
+      : A.contains(NumericKind.literals, definition.dataType.type) && A.contains(offered, "Range")
+)
 
 // A list of plain values lists its values where its kit offers Contains; a list of lists or of structs never does.
-const elementsListed = (elementType: PropertyType, offered: Offers["filters"]): boolean =>
-  !PropertyType.guards.Array(elementType) && !PropertyType.guards.Struct(elementType) && A.contains(offered, "Contains")
+const elementsListed: {
+  (offered: Offers["filters"]): (elementType: PropertyType) => boolean
+  (elementType: PropertyType, offered: Offers["filters"]): boolean
+} = dual(
+  2,
+  (elementType: PropertyType, offered: Offers["filters"]): boolean =>
+    !PropertyType.guards.Array(elementType) &&
+    !PropertyType.guards.Struct(elementType) &&
+    A.contains(offered, "Contains")
+)
 
 // Whether a column's menus can list its values with counts: a list's elements, or any facet but a struct.
-const listOffered = (type: PropertyType, offered: Offers["filters"], facet: boolean): boolean =>
-  PropertyType.guards.Array(type) ? elementsListed(type.elementType, offered) : type.type !== "Struct" && facet
+const listOffered: {
+  (offered: Offers["filters"], facet: boolean): (type: PropertyType) => boolean
+  (type: PropertyType, offered: Offers["filters"], facet: boolean): boolean
+} = dual(3, (type: PropertyType, offered: Offers["filters"], facet: boolean): boolean =>
+  PropertyType.guards.Array(type)
+    ? elementsListed(type.elementType, offered)
+    : !PropertyType.guards.Struct(type) && facet
+)
 
 // The problem an opening makes when it asks a column for what the column does not give.
-const refusedWhen = (asked: boolean, given: boolean, make: () => DefinitionProblem): Problems =>
+const refusedWhen: {
+  (given: boolean, make: () => DefinitionProblem): (asked: boolean) => Problems
+  (asked: boolean, given: boolean, make: () => DefinitionProblem): Problems
+} = dual(3, (asked: boolean, given: boolean, make: () => DefinitionProblem): Problems =>
   asked && !given ? [make()] : []
+)
 
 const columnProblems: {
   (
@@ -246,21 +268,30 @@ const columnProblems: {
 
 // A column marked to edit: never a property a named derivation works out (a value the row already holds may edit),
 // and never one whose data type the editing policy gives no editor.
-const editProblems = (
-  specification: ColumnDefinition,
-  definition: PropertyDefinition,
-  derived: ReadonlyArray<PropertyApiName>
-): Problems => {
-  const column = specification.property
-  return ColumnAccess.is.Edits(specification.access)
-    ? [
-        ...(A.contains(derived, column) ? [problem.DerivedDoesNotEdit.make({ column })] : []),
-        ...(EditorKind.is.None(editorOf(definition))
-          ? [problem.KindDoesNotEdit.make({ column, dataType: definition.dataType.type })]
-          : [])
-      ]
-    : []
-}
+const editProblems: {
+  (
+    definition: PropertyDefinition,
+    derived: ReadonlyArray<PropertyApiName>
+  ): (specification: ColumnDefinition) => Problems
+  (specification: ColumnDefinition, definition: PropertyDefinition, derived: ReadonlyArray<PropertyApiName>): Problems
+} = dual(
+  3,
+  (
+    specification: ColumnDefinition,
+    definition: PropertyDefinition,
+    derived: ReadonlyArray<PropertyApiName>
+  ): Problems => {
+    const column = specification.property
+    return ColumnAccess.is.Edits(specification.access)
+      ? [
+          ...(A.contains(derived, column) ? [problem.DerivedDoesNotEdit.make({ column })] : []),
+          ...(EditorKind.is.None(editorOf(definition))
+            ? [problem.KindDoesNotEdit.make({ column, dataType: definition.dataType.type })]
+            : [])
+        ]
+      : []
+  }
+)
 
 /**
  * Holds a definition against its row and kit and collects every incompatibility.
