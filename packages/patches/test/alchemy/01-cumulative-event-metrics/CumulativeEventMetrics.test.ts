@@ -12,7 +12,7 @@ import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
@@ -67,7 +67,7 @@ it.effect(
           Effect.provideService(HttpClient.HttpClient, http)
         )
       }).pipe(Effect.scoped)
-      expect(Equal.equals(telemetry.pipe(Context.pick(Metric.MetricRegistry)), Context.empty())).toBe(true)
+      expect(Eq.equals(telemetry.pipe(Context.pick(Metric.MetricRegistry)), Context.empty())).toBe(true)
       expect(Context.get(telemetry, Tracer.Tracer)).toBe(tracer)
     }
   })
