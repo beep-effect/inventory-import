@@ -20,6 +20,7 @@ import type { UsernameClient } from "@inventory/access-domain/Username/UsernameD
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
+import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 
 /**
@@ -29,6 +30,8 @@ import { memberUsernames } from "./Username.config.ts"
  * @category constants
  */
 export const authPlugins = (input: {
+  /** The exact deployment origin for WebAuthn, when this handler serves passkeys. */
+  readonly passkeySite?: URL
   /** The browser challenge configured for this website. */
   readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
@@ -40,6 +43,7 @@ export const authPlugins = (input: {
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(input.challenge),
   authenticator,
+  ...O.toArray(O.map(O.fromUndefinedOr(input.passkeySite), stagePasskeys)),
   ...O.toArray(O.map(input.usernames, memberUsernames)),
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)

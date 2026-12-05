@@ -84,6 +84,7 @@
         "@better-auth/core",
         "@better-auth/drizzle-adapter",
         "@better-auth/i18n",
+        "@better-auth/passkey",
         "@better-auth/scim",
         "@cloudflare/workers-types",
         "@dnd-kit/core",

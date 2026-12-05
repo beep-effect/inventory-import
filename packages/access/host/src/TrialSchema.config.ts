@@ -111,6 +111,31 @@ export const twoFactor = pgTable(
 )
 
 /**
+ * A WebAuthn credential registered by a member for this Inventory host.
+ *
+ * @category constants
+ */
+export const passkey = pgTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    name: text("name"),
+    publicKey: text("publicKey").notNull(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    credentialID: text("credentialID").notNull().unique(),
+    counter: bigint("counter", { mode: "number" }).notNull(),
+    deviceType: text("deviceType").notNull(),
+    backedUp: boolean("backedUp").notNull(),
+    transports: text("transports"),
+    createdAt: timestamp("createdAt"),
+    aaguid: text("aaguid")
+  },
+  (table) => [index("passkey_userId_idx").on(table.userId)]
+)
+
+/**
  * An expiring verification record used when redeeming a sign-in code.
  *
  * @category constants
@@ -419,6 +444,7 @@ export const authRelations = defineRelationsPart(
     session,
     account,
     twoFactor,
+    passkey,
     verification,
     organization,
     member,
@@ -438,6 +464,7 @@ export const authRelations = defineRelationsPart(
         from: r.user.id,
         to: r.session.userId
       }),
+      passkeys: r.many.passkey({ from: r.user.id, to: r.passkey.userId }),
       twoFactor: r.one.twoFactor({ from: r.user.id, to: r.twoFactor.userId }),
       accounts: r.many.account({
         from: r.user.id,
@@ -474,6 +501,7 @@ export const authRelations = defineRelationsPart(
         to: r.user.id
       })
     },
+    passkey: { user: r.one.user({ from: r.passkey.userId, to: r.user.id }) },
     twoFactor: {
       user: r.one.user({ from: r.twoFactor.userId, to: r.user.id })
     },

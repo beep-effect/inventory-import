@@ -49,6 +49,12 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/username/current",
   "/api/auth/email-otp/send-verification-otp",
   "/api/auth/sign-in/email-otp",
+  "/api/auth/passkey/generate-register-options",
+  "/api/auth/passkey/verify-registration",
+  "/api/auth/passkey/generate-authenticate-options",
+  "/api/auth/passkey/verify-authentication",
+  "/api/auth/passkey/list-user-passkeys",
+  "/api/auth/passkey/delete-passkey",
   "/api/auth/authenticator/settings",
   "/api/auth/two-factor/enable",
   "/api/auth/two-factor/verify-totp",
@@ -108,6 +114,13 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
+              ...O.match(
+                O.filter(settings.publicUrl, (site) => !directory && site.protocol === "https:"),
+                {
+                  onNone: () => ({}),
+                  onSome: (site) => ({ passkeySite: site })
+                }
+              ),
               challenge: directory ? O.none() : input.challenge,
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
