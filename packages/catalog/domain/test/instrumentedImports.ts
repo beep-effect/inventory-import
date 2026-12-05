@@ -56,9 +56,6 @@ export const instrumentedImports = Layer.effect(
         const decisions: ImportStoreShape["decisions"] = dual(2, (...args: Parameters<ImportStoreShape["decisions"]>) =>
           MutableRef.get(importStore).decisions(...args)
         )
-        const decide: ImportStoreShape["decide"] = dual(5, (...args: Parameters<ImportStoreShape["decide"]>) =>
-          MutableRef.get(importStore).decide(...args)
-        )
         const choices: ImportStoreShape["choices"] = imports.choices
         const createdRows: ImportStoreShape["createdRows"] = imports.createdRows
         const reopen: ImportStoreShape["reopen"] = imports.reopen
@@ -91,7 +88,6 @@ export const instrumentedImports = Layer.effect(
           listPast,
           remove,
           decisions,
-          decide,
           choices,
           createdRows,
           reopen,

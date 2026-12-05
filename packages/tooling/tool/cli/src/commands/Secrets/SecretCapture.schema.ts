@@ -76,7 +76,7 @@ export declare namespace GitHubMint {
  */
 export class SecretReceipt extends S.Opaque<SecretReceipt, { readonly brand: unique symbol }>()(
   S.Struct({
-    reference: S.String.check(S.isPattern(/^op:\/\/[a-z0-9]{26}\/[a-z0-9]{26}\/password$/)).annotateKey({
+    reference: S.String.check(S.isPattern(/^op:\/\/[a-z0-9]{26}\/[a-z0-9]{26}\/(?:password|otp)$/)).annotateKey({
       description: "1Password reference to the stored field"
     }),
     length: S.Int.check(S.isGreaterThan(0)).annotateKey({ description: "Length of the value" }),
