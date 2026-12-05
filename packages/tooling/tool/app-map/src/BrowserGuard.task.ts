@@ -17,8 +17,10 @@ import type { Browser, BrowserContext, Frame } from "playwright-core"
 
 import type { FailReason } from "./BrowserGuard.schema.ts"
 import {
+  AttachedTarget,
   BrowserSession,
   DocumentTargetType,
+  NavigationHistory,
   PostData,
   RequestPaused,
   TargetAttached,
@@ -247,6 +249,8 @@ const decodePaused = S.decodeUnknownOption(RequestPaused)
 const decodeBody = S.decodeUnknownOption(PostData)
 const isWorker = S.is(WorkerTargetType)
 const isDocument = S.is(DocumentTargetType)
+// literal-case: the target type the DevTools protocol reports for a page
+const isPage = S.is(S.Literal("page"))
 const hasException = (result: unknown): boolean =>
   P.isObject(result) && Reflect.get(result, "exceptionDetails") !== undefined
 const utf8 = new TextEncoder()
@@ -294,6 +298,58 @@ export const frameIdOf = (frame: Frame): O.Option<string> => {
   const id: unknown = P.isObject(server) ? Reflect.get(server, "_id") : undefined
   return P.isString(id) ? O.some(id) : O.none()
 }
+
+// The blank startup page of each owned browser's context, named by `openOwnedBrowser`: the one page the guard may find
+// at install, which it replaces. Compared by reference.
+let startupPages: ReadonlyArray<{ readonly context: object; readonly targetId: string }> = []
+
+/**
+ * Name the blank startup page of a persistent context launched offline, which the guard replaces when it installs
+ *
+ * **Details**
+ *
+ * A headed Chrome quits when its last window closes, so a persistent context's startup page cannot be closed before
+ * the guard. The guard accepts that one target, only while it is still `about:blank` with one history entry and the
+ * context offline; at install it opens a blank page of its own, held from its start, and closes the named one. A
+ * context names one page; a second call replaces the first.
+ *
+ * @category programs
+ */
+export const nameStartupPage = (input: { readonly context: BrowserContext; readonly targetId: string }): void => {
+  startupPages = A.append(
+    A.filter(startupPages, (entry) => entry.context !== input.context),
+    { context: input.context, targetId: input.targetId }
+  )
+}
+
+// Whether a page has only ever been `about:blank`: one history entry, at that address. Read over a session the guard
+// attaches for the question and detaches after.
+const neverNavigated = Effect.fnUntraced(function* ({
+  root,
+  targetId
+}: {
+  readonly root: object
+  readonly targetId: string
+}): Effect.fn.Return<boolean, string> {
+  const attached = yield* send({
+    session: root,
+    method: "Target.attachToTarget",
+    params: { targetId, flatten: true }
+  }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(BrowserSession)),
+    Effect.mapError(() => "Could not attach to the startup page")
+  )
+  const page = call({ session: root, method: "createChildSession", args: [attached.sessionId, () => undefined] })
+  if (!isCdpSession(page)) return false
+  const history = yield* send({ session: page, method: "Page.getNavigationHistory" }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(NavigationHistory)),
+    Effect.mapError(() => "Could not read the startup page's history")
+  )
+  yield* send({ session: root, method: "Target.detachFromTarget", params: { sessionId: attached.sessionId } }).pipe(
+    Effect.ignore({ log: "Debug", message: "The startup page's session was already detached" })
+  )
+  return history.entries.length === 1 && A.every(history.entries, (entry) => entry.url === "about:blank")
+})
 
 /**
  * Hold every request of every target of a browser until the handler settles it, and refuse every worker's sockets
@@ -351,7 +407,25 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
     Effect.flatMap(S.decodeUnknownEffect(TargetList)),
     Effect.mapError(() => "Could not list the browser's targets")
   )
-  const early = A.filter(running.targetInfos, (info) => isDocument(info.type) || isWorker(info.type))
+  // The named startup page, if it is still a blank page that never navigated: the one target the guard replaces.
+  const named = A.findFirst(startupPages, (entry) => A.some(contexts, (context) => context === entry.context))
+  startupPages = A.filter(startupPages, (entry) => !A.some(contexts, (context) => context === entry.context))
+  const candidate = O.flatMap(named, (entry) =>
+    A.findFirst(
+      running.targetInfos,
+      (info) => info.targetId === entry.targetId && isPage(info.type) && info.url === "about:blank"
+    )
+  )
+  const startup = O.isNone(candidate)
+    ? O.none<AttachedTarget>()
+    : (yield* neverNavigated({ root, targetId: candidate.value.targetId }))
+      ? candidate
+      : O.none<AttachedTarget>()
+  const early = A.filter(
+    running.targetInfos,
+    (info) =>
+      (isDocument(info.type) || isWorker(info.type)) && !O.exists(startup, (page) => page.targetId === info.targetId)
+  )
   if (A.isReadonlyArrayNonEmpty(early))
     return yield* Effect.fail(
       "The guard installs before any page or worker, and the browser already has " +
@@ -477,13 +551,16 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
       if (self === undefined || session === undefined || method !== "Target.attachedToTarget") return
       const event = decodeAttached(params)
       if (O.isNone(event)) return
-      const { type, url } = event.value.targetInfo
-      if (!event.value.waitingForDebugger && (isDocument(type) || isWorker(type))) {
+      const { targetId, type, url } = event.value.targetInfo
+      const replaced = O.exists(startup, (page) => page.targetId === targetId) && url === "about:blank"
+      if (!event.value.waitingForDebugger && (isDocument(type) || isWorker(type)) && !replaced) {
         ranBefore = A.append(ranBefore, type + " " + url)
         onRefusal({ method: "TARGET", url, reason: "A " + type + " ran before the guard; the browser was closed" })
         Effect.runFork(closeBrowser)
         return
       }
+      // The startup page is replaced once the guard holds everything; it is never resumed or set up.
+      if (replaced) return
       let child: unknown
       child = call({
         session: self,
@@ -522,6 +599,39 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
   // Chrome reports the targets already running before it answers `setAutoAttach`.
   if (A.isReadonlyArrayNonEmpty(ranBefore))
     return yield* Effect.fail("A target ran before the guard (" + A.join(ranBefore, ", ") + "); the browser was closed")
+  if (O.isSome(startup)) {
+    // A blank page held from its start takes the startup page's place, so a headed window stays open.
+    const { targetId, browserContextId } = startup.value
+    const before = A.flatMap(contexts, (context) => context.pages())
+    yield* send({
+      session: created,
+      method: "Target.createTarget",
+      params: { url: "about:blank", ...(browserContextId === undefined ? {} : { browserContextId }) }
+    }).pipe(
+      Effect.andThen(send({ session: created, method: "Target.closeTarget", params: { targetId } })),
+      Effect.tapError(() => closeBrowser),
+      Effect.mapError(() => "Could not replace the browser's startup page; the browser was closed")
+    )
+    // Playwright learns of the closed page and its replacement after Chrome does.
+    yield* Effect.forEach(
+      A.filter(before, (page) => !page.isClosed()),
+      (page) =>
+        Effect.tryPromise({
+          try: () => page.waitForEvent("close", { timeout: 5000 }),
+          catch: () => "The startup page did not close"
+        }),
+      { discard: true }
+    )
+    yield* Effect.forEach(
+      A.filter(contexts, (context) => !A.isReadonlyArrayNonEmpty(context.pages())),
+      (context) =>
+        Effect.tryPromise({
+          try: () => context.waitForEvent("page", { timeout: 5000 }),
+          catch: () => "The page that replaced the startup page did not open"
+        }),
+      { discard: true }
+    )
+  }
   yield* online(false)
 })
 

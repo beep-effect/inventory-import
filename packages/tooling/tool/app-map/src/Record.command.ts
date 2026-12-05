@@ -29,10 +29,29 @@ import { installReadGuard } from "./ReadGuard.task.ts"
 import { guard } from "./RequestGuard.rules.ts"
 import { RecordList } from "./Target.schema.ts"
 import { readTarget } from "./TargetFile.task.ts"
+import { $I } from "./internal/identity.ts"
 
 const { example } = examplesAt("bun run beep map")
 
-const refusalsJson = S.Struct({ method: S.String, url: S.String, reason: S.String }).pipe(
+/**
+ * One request the guard refused during a recording
+ *
+ * @category models
+ */
+class RecordedRefusal extends S.Opaque<RecordedRefusal, { readonly brand: unique symbol }>()(
+  S.Struct({ method: S.String, url: S.String, reason: S.String }).pipe(
+    $I.annotate("RecordedRefusal", { description: "One request the guard refused during a recording" })
+  )
+) {}
+declare namespace RecordedRefusal {
+  export interface Encoded {
+    readonly method: string
+    readonly url: string
+    readonly reason: string
+  }
+}
+
+const refusalsJson = RecordedRefusal.pipe(
   S.Array,
   S.annotate({ description: "The requests the guard refused during a recording" }),
   S.fromJsonString
@@ -84,7 +103,7 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     try: () => context.tracing.start({ screenshots: true, snapshots: true, sources: false }),
     catch: () => "Could not start the trace"
   })
-  // The owned browser closed its blank startup page before the guard: the recording opens its own.
+  // The guard replaced the owned browser's startup page with a blank page it holds: record in that one.
   const page = yield* A.match(context.pages(), {
     onEmpty: () => Effect.tryPromise({ try: () => context.newPage(), catch: () => "Could not open a page" }),
     onNonEmpty: (pages) => Effect.succeed(A.headNonEmpty(pages))
@@ -104,9 +123,13 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     try: () => context.tracing.stop({ path: trace }),
     catch: () => "The trace was lost with the browser"
   }).pipe(Effect.ignore({ log: "Warn", message: "The trace was not saved: the browser closed before it stopped" }))
-  yield* fs.writeFileString(paths.join(raw, "refusals.json"), yield* S.encodeEffect(refusalsJson)(refusals), {
-    mode: 0o600
-  })
+  yield* fs.writeFileString(
+    paths.join(raw, "refusals.json"),
+    yield* S.encodeEffect(refusalsJson)(A.map(refusals, (refused) => RecordedRefusal.make(refused))),
+    {
+      mode: 0o600
+    }
+  )
   yield* Console.error(
     A.isReadonlyArrayNonEmpty(refusals)
       ? refusals.length + " requests refused by the guard; see refusals.json"

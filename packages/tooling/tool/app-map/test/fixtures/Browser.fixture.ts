@@ -19,7 +19,9 @@ import { openOwnedBrowser } from "../../src/OwnedBrowser.task.ts"
 import { makeRawFolder } from "../../src/RawFolder.task.ts"
 
 /** Close the trial browser before releasing its profile directory. */
-export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (): Effect.fn.Return<
+export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
+  options: { readonly offline?: boolean } = {}
+): Effect.fn.Return<
   { readonly context: BrowserContext; readonly raw: string },
   string | ReadonlyArray<string> | PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
@@ -34,7 +36,7 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (): Effect.
     lock: paths.join(raw, "session.lock"),
     raw,
     targetDirectory: homedir(),
-    offline: false
+    offline: options.offline ?? false
   })
   return { context, raw }
 })

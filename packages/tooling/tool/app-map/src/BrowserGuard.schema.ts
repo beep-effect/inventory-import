@@ -121,6 +121,29 @@ export declare namespace TargetList {
 }
 
 /**
+ * `Page.getNavigationHistory`: the addresses a page has been at, read for the startup page before the guard
+ *
+ * @category models
+ */
+export class NavigationHistory extends S.Opaque<NavigationHistory, { readonly brand: unique symbol }>()(
+  S.Struct({
+    entries: S.Array(
+      S.Struct({ url: S.String.pipe(S.annotateKey({ description: "An address the page has been at" })) })
+    ).pipe(S.annotateKey({ description: "The page's history, oldest first" }))
+  }).pipe($I.annotate("NavigationHistory", { description: "The addresses a page has been at" }))
+) {}
+export declare namespace NavigationHistory {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly entries: ReadonlyArray<{ readonly url: string }>
+  }
+}
+
+/**
  * `Target.detachedFromTarget`: a session ended
  *
  * @category models

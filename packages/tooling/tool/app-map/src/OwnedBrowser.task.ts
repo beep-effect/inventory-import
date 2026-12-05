@@ -19,12 +19,15 @@ import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
+import { nameStartupPage } from "./BrowserGuard.task.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
 import type { SessionLease } from "./SessionLock.task.ts"
 import { sessionLock } from "./SessionLock.task.ts"
 
 // literal-case: the process type Chrome DevTools Protocol's SystemInfo domain reports for the browser itself
 const isBrowserProcess = S.is(S.Struct({ type: S.Literal("browser") }))
+// literal-case: the target type the DevTools protocol reports for a page
+const isPage = S.is(S.Literal("page"))
 
 /** Register the browser identity before handing its context to the capture owner.
  * @category programs
@@ -62,17 +65,28 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     }),
     (opened) => Effect.promise(() => opened.close())
   )
-  // The blank page a persistent context opens with has run nothing; the guard installs only on a browser with none.
-  yield* Effect.forEach(
-    A.filter(context.pages(), (page) => page.url() === "about:blank"),
-    (page) =>
-      Effect.tryPromise({ try: () => page.close(), catch: () => "Could not close the browser's blank startup page." }),
-    { discard: true }
-  )
+  // The blank page a persistent context opens with has run nothing. Launched offline, it is named to the guard, which
+  // replaces it (a headed Chrome quits when its last window closes); launched online, it is closed before any guard.
+  if (!input.offline)
+    yield* Effect.forEach(
+      A.filter(context.pages(), (page) => page.url() === "about:blank"),
+      (page) =>
+        Effect.tryPromise({
+          try: () => page.close(),
+          catch: () => "Could not close the browser's blank startup page."
+        }),
+      { discard: true }
+    )
   const browser = context.browser()
   if (browser === null) return yield* Effect.fail("Could not identify the owned browser.")
   const session = yield* Effect.promise(() => browser.newBrowserCDPSession())
   const info = yield* Effect.promise(() => session.send("SystemInfo.getProcessInfo"))
+  if (input.offline) {
+    const { targetInfos } = yield* Effect.promise(() => session.send("Target.getTargets"))
+    const blank = A.filter(targetInfos, (target) => isPage(target.type) && target.url === "about:blank")
+    if (blank.length === 1 && A.isReadonlyArrayNonEmpty(blank))
+      nameStartupPage({ context, targetId: A.headNonEmpty(blank).targetId })
+  }
   yield* Effect.promise(() => session.detach())
   const chrome = A.findFirst(info.processInfo, (entry) => isBrowserProcess(entry))
   if (O.isNone(chrome)) return yield* Effect.fail("Could not identify the owned browser.")

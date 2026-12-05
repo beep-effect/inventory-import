@@ -32,6 +32,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -41,12 +42,12 @@ import type * as HttpServerError from "effect/http/HttpServerError"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { Page, Route } from "playwright-core"
+import type { BrowserContext, Page, Route } from "playwright-core"
 import { chromium, request } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
-import { interceptBrowser } from "../src/BrowserGuard.task.ts"
+import { interceptBrowser, nameStartupPage } from "../src/BrowserGuard.task.ts"
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { installCaptureSocket } from "../src/CaptureSocket.task.ts"
@@ -662,6 +663,70 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(writesIn(server.arrivals).length).toBe(settled)
     }, Effect.scoped),
     { timeout: 30_000 }
+  )
+
+  it.effect(
+    "replaces only the named, never-navigated startup page of a context launched offline, and refuses any other page",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      // Each case gets its own owned browser, launched offline as capture and record launch it.
+      const attempt = (spoil: (context: BrowserContext) => Promise<unknown>) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const { context, raw } = yield* fixtureBrowser({ offline: true })
+            const target = fixtureTarget({ host: new URL(server.origin).host, folder: raw, requestsPerMinute: 600 })
+            const [startup] = context.pages()
+            yield* Effect.promise(() => spoil(context))
+            const installed = yield* Effect.result(installReadGuard({ context, target, onRefusal: () => undefined }))
+            if (Result.isFailure(installed)) return "refused: " + installed.failure
+            const pages = context.pages()
+            const [page] = pages
+            if (page === undefined) return "no page"
+            yield* Effect.promise(() => page.goto(server.origin + "/records"))
+            return (
+              "installed: " +
+              pages.length +
+              " page, startup " +
+              (startup?.isClosed() === true ? "closed" : "open") +
+              ", " +
+              (yield* Effect.promise(() => page.evaluate(pagePost({ origin: server.origin, name: "startup" }))))
+            )
+          })
+        )
+      // The named page as it was launched: replaced, and the replacement is held like any page.
+      expect(yield* attempt(() => Promise.resolve())).toBe("installed: 1 page, startup closed, blocked")
+      // The named page after it navigated, and after it navigated back to a blank page.
+      const navigated = yield* attempt((context) => context.pages()[0]!.goto("data:text/html,<p>moved</p>"))
+      expect(navigated).toContain("refused: The guard installs before any page or worker")
+      expect(navigated).toContain("page data:text/html")
+      const back = yield* attempt((context) =>
+        context
+          .pages()[0]!
+          .goto("data:text/html,<p>moved</p>")
+          .then(() => context.pages()[0]!.goto("about:blank"))
+      )
+      expect(back).toContain("refused: The guard installs before any page or worker")
+      expect(back).toContain("page about:blank")
+      // A second page beside the named one.
+      const second = yield* attempt((context) => context.newPage())
+      expect(second).toContain("refused: The guard installs before any page or worker")
+      // A different page named in its place: the startup page is no longer the named one.
+      const wrong = yield* attempt((context) =>
+        context.newPage().then((other) => {
+          nameStartupPage({ context, targetId: "not-the-startup-page" })
+          return other.close()
+        })
+      )
+      expect(wrong).toContain(
+        "refused: The guard installs before any page or worker, and the browser already has page about:blank"
+      )
+      expect(writesIn(server.arrivals)).toEqual([])
+    }, Effect.scoped),
+    { timeout: 60_000 }
   )
 
   it.effect(
