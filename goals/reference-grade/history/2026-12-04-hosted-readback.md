@@ -368,6 +368,11 @@ passed on the same PR head. The cause of the worker timeout remains unconfirmed.
 ready and queued at that head. The next item-field trial still requires a passing main push and a
 promoted reference containing the fix.
 
+GitHub merged #1151 as `9b12f118` at 04:47 UTC on December 5. The two-reviewer journey passed in the
+[merge-group run](https://github.com/beep-effect/inventory-import/actions/runs/47478694691).
+At 05:04 UTC the [main-push run](https://github.com/beep-effect/inventory-import/actions/runs/47480476334)
+was queued. The reference still pointed to `9a934f2d`, seven commits behind the merge.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
