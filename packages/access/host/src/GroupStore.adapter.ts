@@ -17,7 +17,7 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { and, eq, isNull, sql } from "drizzle-orm"
 
 import { D1 } from "@beep/d1/D1"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import {
   DefinedRoleRefused,
@@ -44,7 +44,6 @@ import { organizationRole } from "./OrganizationRole.table.ts"
 import { team } from "./Team.table.ts"
 import { teamMember } from "./TeamMember.table.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const missing = (reason: string) => GroupNotFound.make({ reason: Sentence.make(reason) })
