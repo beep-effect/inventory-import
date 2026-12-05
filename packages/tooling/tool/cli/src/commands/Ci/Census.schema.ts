@@ -1,0 +1,497 @@
+/**
+ * What `ci census` reads and what it finds, as schemas: a run of `ci.yml` and a job of one as GitHub's API gives them,
+ * the window of time read, a page of each listing, and the census itself: each event's runs and how they ended, each
+ * job's wait for a runner and its work, and the time from a run being made to each required name's answer.
+ *
+ * **Details**
+ *
+ * The wire schemas keep GitHub's own keys (`created_at`, `run_attempt`) and decode its times into `DateTime.Utc`. A
+ * time spread is `Option<Duration>` at p50 and p95, none when nothing was measured; on the JSON side it is whole
+ * milliseconds or `null`.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * The three events `ci.yml` runs on, which the census counts; a run of any other event is counted apart.
+ *
+ * @category models
+ */
+// literal-case: GitHub's event names, as its API writes them
+export const CiEvent = LiteralKit(["pull_request", "merge_group", "push"]).pipe(
+  $I.annotate("CiEvent", { description: "An event ci.yml runs on: a pull request, a merge group or a push" })
+)
+
+export type CiEvent = typeof CiEvent.Type
+
+export declare namespace CiEvent {
+  /**
+   * `CiEvent` as GitHub writes it.
+   *
+   * @category models
+   */
+  export type Encoded = "pull_request" | "merge_group" | "push"
+}
+
+/**
+ * How a run or a job of GitHub Actions ended.
+ *
+ * @category models
+ */
+// literal-case: GitHub's conclusions, as its API writes them
+export const Conclusion = LiteralKit([
+  "success",
+  "failure",
+  "neutral",
+  "cancelled",
+  "skipped",
+  "timed_out",
+  "action_required",
+  "stale",
+  "startup_failure"
+]).pipe($I.annotate("Conclusion", { description: "How a run or a job of GitHub Actions ended" }))
+
+export type Conclusion = typeof Conclusion.Type
+
+export declare namespace Conclusion {
+  /**
+   * `Conclusion` as GitHub writes it.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "success"
+    | "failure"
+    | "neutral"
+    | "cancelled"
+    | "skipped"
+    | "timed_out"
+    | "action_required"
+    | "stale"
+    | "startup_failure"
+}
+
+const conclusion = Conclusion.pipe(
+  S.annotateKey({ description: "How it ended; null while it has not" }),
+  S.OptionFromNullOr
+)
+
+/**
+ * A run of `ci.yml`
+ *
+ * **Details**
+ *
+ * A run as `actions/workflows/ci.yml/runs` lists it. `run_attempt` is above 1 for a run started again; the listing
+ * shows its latest attempt.
+ *
+ * @category models
+ */
+export class WorkflowRun extends S.Opaque<WorkflowRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.Int.pipe(S.annotateKey({ description: "The run's id" })),
+    event: S.String.pipe(S.annotateKey({ description: "The event that made the run" })),
+    conclusion,
+    head_branch: S.String.pipe(
+      S.annotateKey({ description: "The branch the run checked; null for a run of no branch" }),
+      S.OptionFromNullOr
+    ),
+    run_attempt: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "Which attempt of the run this is, from 1" })
+    ),
+    created_at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the run was made" }))
+  }).pipe($I.annotate("WorkflowRun", { description: "A run of ci.yml" }))
+) {}
+
+export declare namespace WorkflowRun {
+  /**
+   * `WorkflowRun` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: number
+    readonly event: string
+    readonly conclusion: Conclusion.Encoded | null
+    readonly head_branch: string | null
+    readonly run_attempt: number
+    readonly created_at: string
+  }
+}
+
+/**
+ * A job of a run
+ *
+ * **Details**
+ *
+ * A job as `actions/runs/<id>/jobs` lists it: made when its run reached it, started when a runner took it, completed
+ * when it ended.
+ *
+ * @category models
+ */
+export class WorkflowJob extends S.Opaque<WorkflowJob, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The job's name, as the list of checks shows it" })),
+    conclusion,
+    created_at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the job was made" })),
+    started_at: S.DateTimeUtcFromString.pipe(
+      S.annotateKey({ description: "When a runner took the job; null before" }),
+      S.OptionFromNullOr
+    ),
+    completed_at: S.DateTimeUtcFromString.pipe(
+      S.annotateKey({ description: "When the job ended; null before" }),
+      S.OptionFromNullOr
+    )
+  }).pipe($I.annotate("WorkflowJob", { description: "A job of a run" }))
+) {}
+
+export declare namespace WorkflowJob {
+  /**
+   * `WorkflowJob` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly conclusion: Conclusion.Encoded | null
+    readonly created_at: string
+    readonly started_at: string | null
+    readonly completed_at: string | null
+  }
+}
+
+/**
+ * A page of the run listing
+ *
+ * @category models
+ */
+export class RunsPage extends S.Opaque<RunsPage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    total_count: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "How many runs GitHub says the query matches" })
+    ),
+    workflow_runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "The runs on this page" }))
+  }).pipe($I.annotate("RunsPage", { description: "A page of the run listing" }))
+) {}
+
+export declare namespace RunsPage {
+  /**
+   * `RunsPage` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly total_count: number
+    readonly workflow_runs: ReadonlyArray<WorkflowRun.Encoded>
+  }
+}
+
+/**
+ * A page of a run's jobs
+ *
+ * @category models
+ */
+export class JobsPage extends S.Opaque<JobsPage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    jobs: S.Array(WorkflowJob).pipe(S.annotateKey({ description: "The jobs on this page" }))
+  }).pipe($I.annotate("JobsPage", { description: "A page of a run's jobs" }))
+) {}
+
+export declare namespace JobsPage {
+  /**
+   * `JobsPage` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly jobs: ReadonlyArray<WorkflowJob.Encoded>
+  }
+}
+
+/**
+ * A window of time
+ *
+ * **Details**
+ *
+ * The window of runs the census reads, by when each was made, both ends counted, to the second.
+ *
+ * @category models
+ */
+export class CensusSpan extends S.Opaque<CensusSpan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    since: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "The first instant of the window" })),
+    until: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "The last instant of the window" }))
+  }).pipe($I.annotate("CensusSpan", { description: "A window of time" }))
+) {}
+
+export declare namespace CensusSpan {
+  /**
+   * `CensusSpan` on the wire: two ISO 8601 instants.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly since: string
+    readonly until: string
+  }
+}
+
+/**
+ * The runs one listing gave for a window
+ *
+ * @category models
+ */
+export class SpanListing extends S.Opaque<SpanListing, { readonly brand: unique symbol }>()(
+  S.Struct({
+    span: CensusSpan.pipe(S.annotateKey({ description: "The window listed" })),
+    total: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "How many runs GitHub says the window holds" })
+    ),
+    runs: S.Array(WorkflowRun).pipe(S.annotateKey({ description: "The runs the listing gave" }))
+  }).pipe($I.annotate("SpanListing", { description: "The runs one listing gave for a window" }))
+) {}
+
+export declare namespace SpanListing {
+  /**
+   * `SpanListing` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly span: CensusSpan.Encoded
+    readonly total: number
+    readonly runs: ReadonlyArray<WorkflowRun.Encoded>
+  }
+}
+
+/**
+ * A run with its jobs
+ *
+ * @category models
+ */
+export class RunRead extends S.Opaque<RunRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    run: WorkflowRun.pipe(S.annotateKey({ description: "The run" })),
+    jobs: S.Array(WorkflowJob).pipe(S.annotateKey({ description: "Its jobs, every page" }))
+  }).pipe($I.annotate("RunRead", { description: "A run with its jobs" }))
+) {}
+
+export declare namespace RunRead {
+  /**
+   * `RunRead` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly run: WorkflowRun.Encoded
+    readonly jobs: ReadonlyArray<WorkflowJob.Encoded>
+  }
+}
+
+const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+
+const percentileKey = (description: string) =>
+  S.DurationFromMillis.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
+
+/**
+ * A p50 and a p95
+ *
+ * **Details**
+ *
+ * Two nearest-rank percentiles of some times, none when none was measured; whole milliseconds or `null` in JSON.
+ *
+ * @category models
+ */
+export class Spread extends S.Opaque<Spread, { readonly brand: unique symbol }>()(
+  S.Struct({
+    p50: percentileKey("The median, nearest rank"),
+    p95: percentileKey("The 95th percentile, nearest rank")
+  }).pipe($I.annotate("Spread", { description: "A p50 and a p95" }))
+) {}
+
+export declare namespace Spread {
+  /**
+   * `Spread` on the wire: milliseconds, or `null` for none measured.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly p50: number | null
+    readonly p95: number | null
+  }
+}
+
+/**
+ * How an event's runs ended
+ *
+ * @category models
+ */
+export class EventTally extends S.Opaque<EventTally, { readonly brand: unique symbol }>()(
+  S.Struct({
+    event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
+    completed: count("Its completed first attempts in the window"),
+    success: count("Of those, how many concluded success"),
+    failure: count("Of those, how many concluded failure"),
+    cancelled: count("Of those, how many were cancelled"),
+    other: count("Of those, how many ended any other way")
+  }).pipe($I.annotate("EventTally", { description: "How an event's runs ended" }))
+) {}
+
+export declare namespace EventTally {
+  /**
+   * `EventTally` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly event: CiEvent.Encoded
+    readonly completed: number
+    readonly success: number
+    readonly failure: number
+    readonly cancelled: number
+    readonly other: number
+  }
+}
+
+/**
+ * A job's wait and work on one event
+ *
+ * **Details**
+ *
+ * The wait is a job's `started_at` less its `created_at`, the time it waited for a runner; the work is its
+ * `completed_at` less its `started_at`. Both are measured over the jobs that were neither cancelled nor skipped and
+ * have both times; the others are counted in `leftOut`.
+ *
+ * @category models
+ */
+export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol }>()(
+  S.Struct({
+    event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
+    name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
+    runs: count("How many runs held the job"),
+    leftOut: count("How many of those were cancelled, skipped or never ran, left out of the percentiles"),
+    wait: Spread.pipe(S.annotateKey({ description: "The wait for a runner" })),
+    work: Spread.pipe(S.annotateKey({ description: "The work, from started to completed" }))
+  }).pipe($I.annotate("JobTally", { description: "A job's wait and work on one event" }))
+) {}
+
+export declare namespace JobTally {
+  /**
+   * `JobTally` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly event: CiEvent.Encoded
+    readonly name: string
+    readonly runs: number
+    readonly leftOut: number
+    readonly wait: Spread.Encoded
+    readonly work: Spread.Encoded
+  }
+}
+
+/**
+ * The time to a required name's answer on one event
+ *
+ * **Details**
+ *
+ * From the run's `created_at` to the job's `completed_at`, over the runs in which the job concluded success or
+ * failure; a run in which it did not (cancelled, skipped, absent) is counted in `unanswered`.
+ *
+ * @category models
+ */
+export class AnswerTally extends S.Opaque<AnswerTally, { readonly brand: unique symbol }>()(
+  S.Struct({
+    event: CiEvent.pipe(S.annotateKey({ description: "The event" })),
+    name: S.String.pipe(S.annotateKey({ description: "The required name" })),
+    answered: count("How many runs it answered, success or failure"),
+    unanswered: count("How many runs it did not answer"),
+    time: Spread.pipe(S.annotateKey({ description: "From the run being made to the name's answer" }))
+  }).pipe($I.annotate("AnswerTally", { description: "The time to a required name's answer on one event" }))
+) {}
+
+export declare namespace AnswerTally {
+  /**
+   * `AnswerTally` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly event: CiEvent.Encoded
+    readonly name: string
+    readonly answered: number
+    readonly unanswered: number
+    readonly time: Spread.Encoded
+  }
+}
+
+/**
+ * How main's pushes ended
+ *
+ * @category models
+ */
+export class MainTally extends S.Opaque<MainTally, { readonly brand: unique symbol }>()(
+  S.Struct({
+    runs: count("The first attempts of push runs to main in the window"),
+    failed: count("Of those, how many concluded failure")
+  }).pipe($I.annotate("MainTally", { description: "How main's pushes ended" }))
+) {}
+
+export declare namespace MainTally {
+  /**
+   * `MainTally` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly runs: number
+    readonly failed: number
+  }
+}
+
+/**
+ * A census of CI runs
+ *
+ * **Details**
+ *
+ * What `ci census` found in a window of `ci.yml` runs: how many it read, the reruns and other events left out, each
+ * event's runs, main's pushes, each required name's answer and each job's wait and work. First attempts only.
+ *
+ * @category models
+ */
+export class Census extends S.Opaque<Census, { readonly brand: unique symbol }>()(
+  S.Struct({
+    span: CensusSpan.pipe(S.annotateKey({ description: "The window read" })),
+    runsRead: count("The completed runs the listing gave"),
+    rerunsLeftOut: count("Runs started again (run_attempt above 1), left out"),
+    otherEventsLeftOut: count("First attempts of an event the census does not count, left out"),
+    events: S.Array(EventTally).pipe(S.annotateKey({ description: "Each event's runs" })),
+    main: MainTally.pipe(S.annotateKey({ description: "Main's pushes" })),
+    answers: S.Array(AnswerTally).pipe(S.annotateKey({ description: "Each event's required names" })),
+    jobs: S.Array(JobTally).pipe(S.annotateKey({ description: "Each event's jobs" }))
+  }).pipe($I.annotate("Census", { description: "A census of CI runs" }))
+) {}
+
+export declare namespace Census {
+  /**
+   * `Census` on the wire, as `--json` prints it.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly span: CensusSpan.Encoded
+    readonly runsRead: number
+    readonly rerunsLeftOut: number
+    readonly otherEventsLeftOut: number
+    readonly events: ReadonlyArray<EventTally.Encoded>
+    readonly main: MainTally.Encoded
+    readonly answers: ReadonlyArray<AnswerTally.Encoded>
+    readonly jobs: ReadonlyArray<JobTally.Encoded>
+  }
+}
