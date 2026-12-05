@@ -411,11 +411,71 @@ export const idiomHookOutput: {
  * @category programs
  */
 export const idiomHookMain: {
+  /**
+   * Data-last. Ignoring malformed input without writing to stdout.
+   *
+   * **Example** (Ignoring malformed input without writing to stdout)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { HookIO } from "../../../test/support/hookIO.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { idiomHookMain } from "./IdiomHook.task.ts"
+   * import { schemaIdiomScanner } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+   *
+   * const run = Effect.gen(function* () {
+   *   const fixture = yield* HookIO
+   *   yield* fixture.reset({ stdin: "incomplete JSON" })
+   *   yield* idiomHookMain("SAMPLE_STATE")([schemaIdiomScanner])
+   *   return yield* fixture.output
+   * })
+   * const isolated = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   return yield* Effect.provideContext(run, services)
+   * })
+   * const printed = await Effect.runPromise(inTree({}, isolated))
+   * printed // => ""
+   * ```
+   */
   (
     stateEnv: string
   ): (
     self: ReadonlyArray<IdiomScanner>
   ) => Effect.Effect<void, never, FileSystem.FileSystem | Stdio.Stdio | Digest.Digest>
+  /**
+   * Data-first. Printing a schema hint for the written file.
+   *
+   * **Example** (Printing a schema hint for the written file)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { HookIO } from "../../../test/support/hookIO.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { idiomHookMain } from "./IdiomHook.task.ts"
+   * import { schemaIdiomScanner } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+   *
+   * const text = 'import * as S from "effect/Schema"; export const Wire = S.Struct({ timeoutMs: S.Number })'
+   * const run = Effect.gen(function* () {
+   *   const fixture = yield* HookIO
+   *   const repo = yield* Repo
+   *   const stdin = json({ session_id: "sample", tool_name: "Write", tool_input: { file_path: repo.join(repo.root, "Wire.ts"), content: text } })
+   *   yield* fixture.reset({ stdin })
+   *   yield* idiomHookMain([schemaIdiomScanner], "SAMPLE_STATE")
+   *   return yield* fixture.output
+   * })
+   * const isolated = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   return yield* Effect.provideContext(run, services)
+   * })
+   * const printed = await Effect.runPromise(inTree({ "Wire.ts": text }, isolated))
+   * printed.includes("timeoutMs") // => true
+   * ```
+   */
   (
     self: ReadonlyArray<IdiomScanner>,
     stateEnv: string
