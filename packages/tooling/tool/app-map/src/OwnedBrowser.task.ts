@@ -29,6 +29,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   readonly raw: string
   readonly targetDirectory: string
   readonly offline: boolean
+  readonly headless?: boolean
 }): Effect.fn.Return<
   BrowserContext,
   string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -43,7 +44,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     Effect.tryPromise({
       try: () =>
         chromium.launchPersistentContext(paths.join(raw, "profile"), {
-          headless: true,
+          headless: input.headless ?? true,
           executablePath,
           artifactsDir: raw,
           tracesDir: raw,
