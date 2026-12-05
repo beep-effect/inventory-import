@@ -42,12 +42,12 @@ No 1Password unlock or re-authentication prompt appeared; the desktop app was al
 ## Cleanup
 
 The browser was closed over DevTools, Xvfb `:98` was stopped and the throwaway profile folder, which held the linked
-extension, was deleted. The test passkey item for webauthn.io stays in `beep-p0-spike3`; deleting it is Benjamin's.
+extension, was deleted. Benjamin deleted the test passkey item, "webauthn.io", from `beep-p0-spike3` himself the same
+day; his screenshot of 1Password showed "Deleted “webauthn.io”" with the vault left holding only `spike3-rotating` and
+`spike3-telegram`. That deletion is also the proof that the item had been saved in that vault.
 
 ## Not verified
 
 - Whether anything showed on Benjamin's own screen during the run, such as a 1Password desktop notification.
-- That the item is in `beep-p0-spike3`: the service account cannot read that vault. The extension's own "Save" and the
-  later sign-in with it are the evidence.
 - The route on a real site. It ran on the webauthn.io demo only, not on GitHub or Cloudflare, so the skill does not
   make it a route.
