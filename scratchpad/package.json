@@ -10,6 +10,8 @@
     "tests": "vitest run",
     "serve": "vite --config vite.config.ts"
   },
-  "dependencies": {},
+  "dependencies": {
+    "mutative": "2.0.2"
+  },
   "devDependencies": {}
 }

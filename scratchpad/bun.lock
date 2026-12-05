@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "@inventory/scratchpad",
+      "dependencies": {
+        "mutative": "2.0.2",
+      },
+    },
+  },
+  "packages": {
+    "mutative": ["mutative@2.0.2", "", {}, "sha512-9mlCkp5FQ6eZ5LuKWVEgcrfhcm5P13jqPebLimb2OKGoziBOUzes8D3spqZ4WIOugAv9ZQMDNwh0LBueVGoYEg=="],
+  }
+}
