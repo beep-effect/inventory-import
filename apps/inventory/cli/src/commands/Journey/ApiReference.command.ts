@@ -33,7 +33,9 @@ const sendRead = Effect.fnUntraced(function* (input: {
   yield* step(`The reference did not offer ${title}.`)(() =>
     page.getByRole("option", { name: title, exact: true }).click()
   )
-  yield* step(`${title} did not list GET ${path}.`)(() => page.locator(`a[href$="/GET${path}" i]:visible`).click())
+  yield* step(`${title} did not list GET ${path}.`)(() =>
+    page.locator(`[data-sidebar-id$="/GET${path}" i]:visible`).click()
+  )
   yield* step(`The request client did not open for GET ${path}.`)(() =>
     page.getByRole("button", { name: new RegExp(`^Test Request\\s*\\(get ${path}\\)$`, "i") }).click()
   )
@@ -47,18 +49,17 @@ const sendRead = Effect.fnUntraced(function* (input: {
   }
   const response = yield* Effect.acquireUseRelease(
     Effect.sync(() => page.on("response", observed)),
-    () =>
-      Effect.gen(function* () {
-        yield* step(`The client could not send GET ${path}.`)(() =>
-          page.locator('[data-addressbar-action="send"]:visible').click()
-        )
-        return yield* Deferred.await(reply).pipe(
-          Effect.timeoutOrElse({
-            duration: "20 seconds",
-            orElse: () => CommandFailed.make({ message: `${title} did not send GET ${path} to the expected base.` })
-          })
-        )
-      }),
+    Effect.fnUntraced(function* (): Effect.fn.Return<Response, CommandFailed> {
+      yield* step(`The client could not send GET ${path}.`)(() =>
+        page.locator('[data-addressbar-action="send"]:visible').click()
+      )
+      return yield* Deferred.await(reply).pipe(
+        Effect.timeoutOrElse({
+          duration: "20 seconds",
+          orElse: () => CommandFailed.make({ message: `${title} did not send GET ${path} to the expected base.` })
+        })
+      )
+    }),
     () => Effect.sync(() => page.off("response", observed))
   )
   if (response.status() !== 200)
