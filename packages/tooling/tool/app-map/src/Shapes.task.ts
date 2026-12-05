@@ -21,8 +21,8 @@ import * as Str from "effect/String"
 import { printEffectSchema } from "./EffectSchema.rules.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
 import { ShapeInference } from "./ShapeInference.service.ts"
-import type { ShapeInferenceFailed, ShapeRefused } from "./Shapes.schema.ts"
-import { type HarBody, HarExchange, ShapeFiles, ShapesReport } from "./Shapes.schema.ts"
+import type { HarBody, ShapeInferenceFailed, ShapeRefused } from "./Shapes.schema.ts"
+import { HarExchange, ShapeFiles, ShapesReport } from "./Shapes.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
 const bundleJson = S.fromJsonString(S.Struct({ har: S.String, streams: S.Array(S.String) }))

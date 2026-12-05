@@ -15,6 +15,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -104,7 +105,10 @@ const disagreements = (input: {
     [...inferredTypes],
     (type) => !HashSet.has(appTypes, type) && !(type === "integer" && HashSet.has(appTypes, "number"))
   )
-  const typeProblems = A.map(wrongTypes, (type) => `${at}: inferred ${type}, the app has ${A.join([...appTypes], " or ")}`)
+  const typeProblems = A.map(
+    wrongTypes,
+    (type) => `${at}: inferred ${type}, the app has ${A.join([...appTypes], " or ")}`
+  )
   const anyOf = A.flatMap(list(inferred.anyOf), (member, index) =>
     disagreements({ document, inferred: member, app: input.app, at: `${at}/anyOf/${index}` })
   )
@@ -135,6 +139,44 @@ const disagreements = (input: {
   )
   return [...typeProblems, ...keyProblems, ...anyOf, ...items, ...nested]
 }
+
+const objectOr = (node: unknown): S.JsonObject => (isObject(node) ? node : {})
+const jsonSchemaOf = (node: unknown): unknown => own(own(own(node)("content"))("application/json"))("schema")
+
+interface Place {
+  /** The operation and the request, or the status of a response. */
+  readonly at: string
+  /** The inferred schema of its JSON body, undefined where it had none. */
+  readonly inferred: unknown
+  /** The app's schema for the same body. */
+  readonly app: unknown
+  /** Whether the app's document has the operation or the status at all. */
+  readonly inApp: boolean
+}
+
+// Every request and response of the inferred document, beside the same place in the app's document.
+const placesOf = (input: { readonly inferred: S.JsonObject; readonly app: S.JsonObject }): ReadonlyArray<Place> =>
+  A.flatMap(R.toEntries(objectOr(own(input.inferred)("paths"))), ([path, operations]) =>
+    A.flatMap(R.toEntries(objectOr(operations)), ([method, operation]): ReadonlyArray<Place> => {
+      const appOperation = own(own(own(input.app)("paths"))(path))(method)
+      const request: Place = {
+        at: `${method} ${path} request`,
+        inferred: jsonSchemaOf(own(operation)("requestBody")),
+        app: jsonSchemaOf(own(appOperation)("requestBody")),
+        inApp: isObject(appOperation)
+      }
+      const responses = A.map(R.toEntries(objectOr(own(operation)("responses"))), ([status, response]): Place => {
+        const appResponse = own(own(appOperation)("responses"))(status)
+        return {
+          at: `${method} ${path} ${status}`,
+          inferred: jsonSchemaOf(response),
+          app: jsonSchemaOf(appResponse),
+          inApp: isObject(appResponse)
+        }
+      })
+      return [request, ...responses]
+    })
+  )
 
 layer(Layer.merge(NodeServices.layer, ShapeInference.layer))("map shapes on the own app's API", (it) => {
   const run = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -216,58 +258,31 @@ layer(Layer.merge(NodeServices.layer, ShapeInference.layer))("map shapes on the 
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
       const { report } = yield* run()
-      expect(O.isSome(report.openApi)).toBe(true)
-      if (O.isNone(report.openApi)) return
-      const inferredText = yield* fs.readFileString(report.openApi.value)
+      const openApiFile = paths.join(report.folder, "openapi.json")
+      assertSome(report.openApi, openApiFile)
+      const inferredText = yield* fs.readFileString(openApiFile)
       const appText = yield* fs.readFileString(paths.join(fixtures, "own-api.openapi.json"))
       const inferred = yield* S.decodeEffect(documentJson)(inferredText)
       const app = yield* S.decodeEffect(documentJson)(appText)
-      const inferredPaths = own(inferred)("paths")
-      const appPaths = own(app)("paths")
-      expect(isObject(inferredPaths) ? A.sort(R.keys<string, S.Json>(inferredPaths), Order.String) : []).toEqual([
+      expect(A.sort(R.keys<string, S.Json>(objectOr(own(inferred)("paths"))), Order.String)).toEqual([
         "/api/v1/identity/language",
         "/api/v1/identity/me",
         "/api/v1/identity/members",
         "/api/v1/people",
         "/api/v1/system/status"
       ])
-      const problems: Array<string> = []
-      let compared = 0
-      for (const [path, operations] of isObject(inferredPaths) ? R.toEntries(inferredPaths) : []) {
-        for (const [method, operation] of isObject(operations) ? R.toEntries(operations) : []) {
-          const appOperation = own(own(appPaths)(path))(method)
-          expect(isObject(appOperation), `${method} ${path} is in the app's document`).toBe(true)
-          const requestBody = own(own(own(operation)("requestBody"))("content"))("application/json")
-          if (requestBody !== undefined) {
-            compared++
-            problems.push(
-              ...disagreements({
-                document: app,
-                inferred: own(requestBody)("schema"),
-                app: [own(own(own(own(appOperation)("requestBody"))("content"))("application/json"))("schema")],
-                at: `${method} ${path} request`
-              })
-            )
-          }
-          const responses = own(operation)("responses")
-          for (const [status, response] of isObject(responses) ? R.toEntries(responses) : []) {
-            const appResponse = own(own(appOperation)("responses"))(status)
-            expect(isObject(appResponse), `${method} ${path} answers ${status} in the app's document`).toBe(true)
-            const body = own(own(response)("content"))("application/json")
-            if (body === undefined) continue
-            compared++
-            problems.push(
-              ...disagreements({
-                document: app,
-                inferred: own(body)("schema"),
-                app: [own(own(own(appResponse)("content"))("application/json"))("schema")],
-                at: `${method} ${path} ${status}`
-              })
-            )
-          }
-        }
-      }
-      expect(compared).toBe(6)
+      const places = placesOf({ inferred, app })
+      expect(
+        A.map(
+          A.filter(places, ({ inApp }) => !inApp),
+          ({ at }) => at
+        )
+      ).toEqual([])
+      const compared = A.filter(places, (place) => place.inferred !== undefined)
+      expect(compared.length).toBe(6)
+      const problems = A.flatMap(compared, (place) =>
+        disagreements({ document: app, inferred: place.inferred, app: [place.app], at: place.at })
+      )
       expect(problems).toEqual([])
     }, Effect.scoped)
   )

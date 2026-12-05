@@ -128,6 +128,9 @@ const printStruct = Effect.fnUntraced(function* (input: {
   return A.isReadonlyArrayNonEmpty(fields) ? `S.Struct({\n${A.join(fields, ",\n")}\n${walk.indent}})` : "S.Struct({})"
 })
 
+// additionalProperties that lets keys other than the listed properties through.
+const allowsExtraKeys = (extra: unknown): boolean => extra !== undefined && extra !== false
+
 const printObject = Effect.fnUntraced(function* (input: {
   readonly node: S.JsonObject
   readonly walk: Walk
@@ -139,7 +142,7 @@ const printObject = Effect.fnUntraced(function* (input: {
   if (!isNames(required)) return yield* refused(step(["required"]))("required that is not a list of names")
   if (properties === undefined) return yield* printRecord({ node, walk })
   if (!isObject(properties)) return yield* refused(step(["properties"]))("properties that are not an object")
-  if (node.additionalProperties !== undefined && node.additionalProperties !== false)
+  if (allowsExtraKeys(node.additionalProperties))
     return yield* refused(step(["additionalProperties"]))("additionalProperties beside properties")
   const missing = A.findFirst(required, (key) => !P.hasProperty(properties, key))
   if (O.isSome(missing)) return yield* refused(walk)(`required key ${quoted(String(missing.value))} with no property`)
