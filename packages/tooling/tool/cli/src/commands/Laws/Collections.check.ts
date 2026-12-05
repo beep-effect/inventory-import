@@ -1,9 +1,6 @@
 /**
- * `collections:check`: Effect's collections, never the native `Map` or `Set`, held over every code file git would
- * commit (`internal/listed.ts`), scripts, `.mjs` and the vendored ui kit included. It replaced five nested oxlint
- * `no-restricted-globals` blocks that left most packages unread and could not see a type. The one thing a reader must
- * not break: it has no ledger, so every place is refused but a named exception, and adding one is the repository
- * owner's decision.
+ * The collections law finds native Map and Set uses in both types and values. It scans tracked source,
+ * including scripts and the vendored UI kit. The repository owner approves named exceptions.
  *
  * @packageDocumentation
  */
@@ -31,8 +28,6 @@ export const collectionsSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => collectionPlaces(program)),
-  // The one exception (Oxigraph's solutions as native Maps, Benjamin, "Effect's collections, round two") went when the
-  // ontology's question runner read SPARQL Results JSON instead.
   exceptions: []
 }
 

@@ -1,5 +1,5 @@
 /**
- * `MarkSource`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Names the source shown beside a fix. A caller may leave that source unknown.
  *
  * @packageDocumentation
  */

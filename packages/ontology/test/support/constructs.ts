@@ -1,17 +1,19 @@
 /**
- * An in-memory copy of the kernel's vocabulary literal that holds each construct step 1 of the party slice added to
+ * An in-memory copy of the kernel's vocabulary literal that exercises the party constructs of
  * the metamodel, written so gate 4 finds it coherent: a category, `Party`, over `Person` and `Organization` (decision
  * 12); a retired class, relation, attribute, scheme and concept, replaced or withdrawn, each holding an axiom its
  * retirement drops: a category parent, a domain, a class range, a gist parent, a class assertion (decision 33); a
  * relation and an attribute
  * under a gist property (decision 16); and an attribute stated as a boolean. Gates 3 and 4 and the projector are tried
  * on it, and on copies of it with one mistake planted, while the kernel's module and the committed exception list stay
- * as they are (PLAN, step 2).
+ * unchanged.
  *
  * Nothing here is a term anyone accepted. `Party` is decision 12's category with text of this test's own, kept over the
  * kernel's accepted `Party` (decision 176) so the projection tests read the copy's own sentences, and its exception
  * entry replaces the committed one. The gist list is the kernel's with `plantedAttribute` added, which is no gist name
  * at all, given a domain and a range only so the tests can see that neither reaches the Turtle.
+ *
+ * decision: 2026-11-26-accept-the-party-vocabulary
  *
  * @packageDocumentation
  */
@@ -31,7 +33,7 @@ const partyReason = "A category over Person and Organization, each of which keep
 /** The release the copy's retirements are dated from: the thread's, not after the kernel's own, so rule C15 passes. */
 const since = "0.1.0"
 
-/** The kernel's literal with every construct of step 1, coherent under gate 4. */
+/** A coherent copy of the vocabulary with the party projection cases. */
 export const constructsVocabulary = {
   ...vocabulary,
   gist: {

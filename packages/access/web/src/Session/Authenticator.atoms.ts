@@ -43,7 +43,7 @@ const json = Effect.fnUntraced(function* (input: {
     redirect: "error",
     referrerPolicy: "same-origin"
   }).pipe(Effect.mapError(refused))
-  if (!response.ok) return yield* Effect.fail(refused())
+  if (!response.ok) return yield* refused()
   return yield* Effect.tryPromise({ try: () => response.text(), catch: refused }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Unknown))),
     Effect.mapError(refused)

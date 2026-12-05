@@ -1,7 +1,6 @@
 /**
- * The replay of the profile over every commit of the merged pull requests: for each job, how many of its past runs the profile would
- * have skipped, and how many of those were red. A skipped red is a miss: a failure the profile would have hidden
- * (goals/change-classification, step 3; Benjamin, 2026-11-29: "A replay over merged history, then enforce").
+ * Replays job selection over commits from merged pull requests. For each job it counts the runs that would
+ * have been skipped and flags any past failure the selection would have missed.
  *
  * @packageDocumentation
  */

@@ -1,5 +1,5 @@
 /**
- * `AppliedHow`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Describes how a cell acquired its current value, including who prepared an accepted fix.
  *
  * @packageDocumentation
  */

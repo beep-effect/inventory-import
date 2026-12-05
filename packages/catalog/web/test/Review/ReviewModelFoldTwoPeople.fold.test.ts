@@ -1,6 +1,5 @@
 /**
- * Two people on live screens, on the messy sample: part 4 of ReviewModelFold.fold.test.ts, in a file of its own so
- * that Vitest runs it beside the other two long properties (goals/ci-speed, step 16).
+ * Checks how two people’s review decisions and undos interact, including a press from a screen that has not caught up.
  *
  * @packageDocumentation
  */
@@ -104,6 +103,6 @@ it("two people met every case: compared presses, no-answer undos, refusals, pres
   expect(twoTally.behindCoveredOtherwise).toBe(15)
   expect(twoTally.behindReviewMovedOn).toBe(27)
   expect(twoTally.behindGroupUndos).toBe(26)
-  // Every count above, and no other: the tally the property in ReviewModelFoldChanged.fold.test.ts is compared with.
+  // Every count above, and no other: the tally the changed-row property compares against.
   expect(twoTally).toEqual(twoPeopleTally)
 })

@@ -38,7 +38,7 @@ const runOptions = { version: "0.0.0" }
 
 /**
  * `--version` alone: the bare root answers it as the whole tree would (`beep v0.0.0`), with no command and no service
- * loaded. Every package's check starts the CLI this way, so it is held to a start-up budget (`test/Startup.test.ts`).
+ * loaded. Every package's check starts the CLI this way, so the startup tests bound the cost of this path.
  */
 const version = (args: ReadonlyArray<string>) => Command.runWith(Command.make("beep"), runOptions)(args)
 const asksVersionOnly = (args: ReadonlyArray<string>) => args.length === 1 && O.contains(A.head(args), "--version")

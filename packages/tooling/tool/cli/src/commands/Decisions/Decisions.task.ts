@@ -320,7 +320,7 @@ export const moveSentence: (finding: MoveFinding) => Line = MoveFinding.match({
   Nothing: () => out("decisions move  no frozen log differs from its base: nothing to move")
 })
 
-/** The first of `<folder>/<stem>.md`, `<stem>-2.md` and on that no file has yet. */
+/** Selects the first available Markdown filename, appending a number starting at two when the stem is taken. */
 const freeName = Effect.fn("Decisions.freeName")(function* (wanted: {
   readonly folder: string
   readonly stem: string

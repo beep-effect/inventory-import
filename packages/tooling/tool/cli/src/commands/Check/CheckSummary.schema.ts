@@ -1,14 +1,7 @@
 /**
- * What a failing `bun run check` ends with: one summary, read from turbo's own record of the run, that names every
- * task that failed and the lines of its log that say what to fix, so nobody scrolls back through a hundred tasks.
- *
- * **Details**
- *
- * The summary reads turbo's run summary (`turbo run ... --summarize` writes `.turbo/runs/<id>.json`) and each failed
- * task's log, the file turbo names in that summary. It changes no law: every task, a law of this CLI or not (the
- * type-check, oxlint, Vitest, a Python check), is read the same way. Measured on 2026-11-26
- * (`goals/focus-and-friction/PLAN.md`, step 5): without `--continue` turbo stopped at the first failure and a second
- * broken law was never reported, so the check runs with it, and this summary is only as complete as that run.
+ * Extracts the failed tasks and actionable log lines from a Turbo run. Each task's log path comes from the
+ * run summary, whether the task ran a law, type checker, linter or test suite. Running with `--continue`
+ * lets independent tasks finish so the report can include more than the first failure.
  *
  * @packageDocumentation
  */
@@ -139,7 +132,7 @@ export declare namespace TurboRunExecution {
  *
  * **Details**
  *
- * Turbo's run summary (`.turbo/runs/<id>.json`), decoded to what the summary needs.
+ * Reads the task results and log locations from the summary Turbo writes for one run.
  *
  * @category models
  */
@@ -168,8 +161,7 @@ export declare namespace TurboRun {
  * **Details**
  *
  * One line of a failed task's log that tells a person what to fix, with the file and line it names when it names
- * one. The file is relative to the repository's root, so a package's own path (`src/x.ts(17,14)`) is given its
- * folder.
+ * one. Package-relative diagnostics gain their workspace prefix so the file can be opened from the repository root.
  *
  * @category models
  */
@@ -203,7 +195,7 @@ export declare namespace FixLine {
  *
  * What the summary finds.
  *
- * - `NoRun`: there is no run summary to read (turbo was not run with `--summarize`, or `.turbo/runs` is empty).
+ * - `NoRun`: there is no run summary to read (turbo was not run with `--summarize`, or the summary directory is empty).
  * - `TaskFailed`: one failed task, its log, and the lines of that log that say what to fix. When no line of the log
  *   matches what a finding looks like, the log's last lines stand in, so a failed task is never shown empty.
  * - `Counted`: how many tasks ran and how many failed: the summary's last line.

@@ -58,9 +58,7 @@ const untouched: Readonly<Record<Editor, string>> = {
  * and saves, in the published grid too (measured on the grid as it was before any of these changes). And the space
  * row: it is what the published grid stores, measured with its own mechanism
  * (`document.execCommand("insertText", false, " ")` on a selected value in Chromium). A text cell gets a no-break
- * space (the browser's way with a lone space in an editable element), and a number or url cell is emptied. Whether a
- * space on a focused cell should do that is not decided (explorations/ideal-architecture/DECISIONS.md); when it is,
- * this row changes with it.
+ * space (the browser's way with a lone space in an editable element), and a number or url cell is emptied. The space case records current browser behavior pending a product decision.
  *
  * @category constants
  */

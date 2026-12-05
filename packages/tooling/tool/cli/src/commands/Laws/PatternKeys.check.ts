@@ -1,22 +1,16 @@
 /**
- * A UI package exports one pattern key for each kind it opens. It reads the `exports` of every UI package
- * (`uiPackages`: a slice's web package, the client, the review region, the kit and the form package) but the app,
- * which exports nothing: each key is `./package.json`, the key the registry's maker writes for a kind whose
- * `exportedBy` names the package's layer (`"./*.component": "./src/*.component.tsx"`), a named exception
- * (`patternKeysExceptions`), a key into the kit's vendored folders, which `laws exports` holds, or a `null` that
- * closes an `internal/` folder (`"./internal/*": null`). A key that names
- * one file is refused unless the ledger lists it; a pattern of a kind the layer does not open, an opened kind's key
- * with another target and a target that is not one path are refused always. No source file is read.
+ * Checks that a UI package's export patterns open the file kinds its consumers can import.
  *
  * **Details**
  *
- * `ledgers/pattern-keys.json` in each package lists the file each of today's exact keys names, with how many keys name
- * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
- * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the
- * kinds other packages read of it, as counted when they were opened: their layer, `library`, opens the union, and
- * each one's own row (`libraryOpens`, `internal/uiPackages.ts`) narrows it to its own; the client opens atoms,
- * runtime, rules, browser and schema, the one package of its layer; the review region opens value, rules, component,
- * data, atoms, hook and browser, the one package of its layer.
+ * The manifest key and its single target must match the registry entry for the package's layer. The kit and
+ * form package each open a subset of the library kinds. The client opens atoms, runtime, rules, browser and
+ * schema. The review region opens value, rules, component, data, atoms, hook and browser.
+ *
+ * The package manifest itself, named exceptions and null entries that close internal folders are allowed.
+ * The exports law handles vendored kit entries. The app has no exports to check. For legacy exact keys, the
+ * ledger counts keys by target file. Renaming a file and updating its key carries its allowance without
+ * increasing the count. The check reads manifests without opening source files.
  *
  * @packageDocumentation
  */

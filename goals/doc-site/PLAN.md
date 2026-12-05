@@ -21,4 +21,4 @@ Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 ## Blockers
 
-Waits on `doc-standard`. Step 6's deploy is Benjamin's to ask for.
+Step 6 awaits the security audit’s isolated staging cutover. The [deployment history](history/2026-12-04-verification.md#deployment) records the configured hostname and the outstanding verification.

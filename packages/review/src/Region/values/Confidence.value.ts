@@ -1,5 +1,5 @@
 /**
- * `Confidence`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Expresses a fix source's confidence as a word for display.
  *
  * @packageDocumentation
  */

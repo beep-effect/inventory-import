@@ -20,7 +20,7 @@ import type { FileKeeping } from "./values/FileKeeping.value.ts"
 import { SavedProgress } from "./values/SavedProgress.value.ts"
 import type { UntickedRows } from "./values/UntickedRows.value.ts"
 
-// None is kept as no entry at all (`Kept/Kept.runtime.ts`), so Confirm leaves nothing behind.
+// None is kept as no entry at all, so Confirm leaves nothing behind.
 const Kept = S.OptionFromNullOr(SavedProgress)
 
 /**

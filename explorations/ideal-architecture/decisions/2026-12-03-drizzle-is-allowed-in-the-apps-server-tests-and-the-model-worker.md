@@ -3,6 +3,8 @@ type: Decision
 title: "drizzle is allowed in the app's server tests and the model Worker"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts#drizzleAppPlaces
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md), step 3

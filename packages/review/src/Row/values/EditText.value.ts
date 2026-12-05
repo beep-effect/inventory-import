@@ -1,6 +1,5 @@
 /**
- * The edit box keeps exactly what the person typed and derives what can be submitted. Identity `EditText`, as in
- * `internal/schema/EditText.schema.ts`, where it was first written.
+ * Preserves the exact text in the edit box and derives the trimmed value that can be submitted.
  *
  * @packageDocumentation
  */

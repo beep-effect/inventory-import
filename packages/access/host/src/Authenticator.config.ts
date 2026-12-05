@@ -53,7 +53,7 @@ const enrollmentRequestId = Effect.fnUntraced(function* (
 ): Effect.fn.Return<string, APIError> {
   const cookie = enrollmentCookie(ctx)
   const identifier = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
-  if (!identifier) return yield* Effect.fail(enrollmentRefused())
+  if (!P.isString(identifier) || identifier.length === 0) return yield* Effect.fail(enrollmentRefused())
   return identifier
 })
 
@@ -91,7 +91,7 @@ const rememberRequest = createAuthMiddleware((ctx) =>
   Effect.fnUntraced(function* (): Effect.fn.Return<void, APIError> {
     const member = ctx.context.session
     const response = ctx.context.returned
-    if (!member || !P.hasProperty(response, "success") || response.success !== true) return
+    if (member === null || !P.hasProperty(response, "success") || response.success !== true) return
     const identifier = "authenticator-request-" + generateRandomString(32)
     const expiresAt = yield* deadline
     const saved = yield* Effect.promise(() =>
@@ -112,7 +112,7 @@ const rememberConfirmation = createAuthMiddleware((ctx) =>
   Effect.fnUntraced(function* (): Effect.fn.Return<void, APIError> {
     const previous = ctx.context.session
     const next = ctx.context.newSession
-    if (!previous || !next || previous.user.id !== next.user.id) return
+    if (previous === null || next === null || previous.user.id !== next.user.id) return
     const cookie = enrollmentCookie(ctx)
     const identifier = yield* enrollmentRequestId(ctx)
     const request = yield* Effect.promise(() => ctx.context.internalAdapter.consumeVerificationValue(identifier))
@@ -133,9 +133,10 @@ const rememberConfirmation = createAuthMiddleware((ctx) =>
 const confirmEnrollment = createAuthMiddleware((ctx) =>
   Effect.fnUntraced(function* (): Effect.fn.Return<void, APIError> {
     const member = yield* Effect.promise(() => getAuthoritativeSessionFromCtx(ctx))
-    if (!member?.user.emailVerified || member.user.twoFactorEnabled) return yield* Effect.fail(enrollmentRefused())
+    if (member?.user.emailVerified !== true || Boolean(member.user.twoFactorEnabled))
+      return yield* Effect.fail(enrollmentRefused())
     const account = yield* Effect.promise(() => ctx.context.internalAdapter.findCredentialAccount(member.user.id))
-    if (account?.password) return
+    if (Boolean(account?.password)) return
     const proof = yield* Effect.promise(() =>
       ctx.context.internalAdapter.consumeVerificationValue(proofFor(member.session.id))
     )

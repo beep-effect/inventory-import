@@ -1,7 +1,7 @@
 /**
  * Bindings and variables from wrangler.jsonc, plus secrets from .dev.vars (local) or the stack's `env` (deployed).
- * Only WorkerApp.layer.ts reads `env`, and only to pass the D1 binding and to build the ConfigProvider that src/server/Settings.config.ts
- * reads every setting through. Valid values for each are in .dev.vars.example.
+ * The Worker supplies its bindings to the app and builds a ConfigProvider for server settings.
+ * The sample environment file documents their accepted values.
  *
  * @packageDocumentation
  */
@@ -32,8 +32,7 @@ interface Env {
   readonly ABUSE_LIMIT: RateLimit
   /**
    * The service binding to the model's Worker (Models.ts), which the stack declares under `bun run dev`,
-   * `bun run beep infra dev` and deployed. Absent under plain Vite (`bun run --cwd apps/inventory dev`; wrangler.jsonc
-   * declares none): the models run in memory there.
+   * `bun run beep infra dev` and deployed. Under standalone Vite the binding is absent and the models run in memory.
    */
   readonly MODEL?: Fetcher
   readonly AI_MODEL: string

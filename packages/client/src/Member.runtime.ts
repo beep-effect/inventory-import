@@ -100,9 +100,9 @@ export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.E
  *
  * **Details**
  *
- * A write was not sent: the person changed organization before it was, and it was made for the one they left. A typed
- * refusal, in the write atoms' failures, never a defect (Benjamin, 2026-11-29, "NotSentElsewhere is a typed refusal,
- * not a defect"): nothing broke, and the person is told what to do.
+ * If the person switches organization before a write is sent, the write atom returns this typed refusal.
+ * The screen can explain how to retry in the intended organization.
+ * decision: 2026-11-29-not-sent-elsewhere-is-a-refusal
  *
  * @category errors
  */
@@ -196,8 +196,7 @@ export const onceBackAs = ({
 /**
  * A model call as the page's member sends it, `elsewhere` being what it does when the person switched organization
  * meanwhile. A model refuses for want of a member with a typed error in its answer, never a 401, and its client's
- * middleware sees only the sending of a call, never its answer (node_modules/effect/src/rpc/RpcClient.ts,
- * `onEffectRequest`: `next` is the send to the protocol, and the answer resumes the call on its own), so it is taken
+ * middleware sees only the sending of a call, never its answer (in `onEffectRequest`, `next` is the send to the protocol, and the answer resumes the call on its own), so it is taken
  * here, where the answer is read, as `ofThisPage` takes a 401: who is signed in is asked, once, and a call sent for
  * a member waits for the answer. Still that member: it is sent once more, and refused again as it is. Somebody else
  * or nobody: `answeredFor` leaves the page and the call never ends. Sent for nobody: its refusal is the caller's.

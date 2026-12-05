@@ -12,8 +12,8 @@ import { Username } from "@inventory/access-contract/Session/values/Username.val
 import { UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../internal/identity.ts"
-import { UsernameClaimed } from "./events/UsernameClaimed.event.ts"
-import { UsernameReleased } from "./events/UsernameReleased.event.ts"
+import * as UsernameClaimed from "./events/UsernameClaimed.event.ts"
+import * as UsernameReleased from "./events/UsernameReleased.event.ts"
 
 /**
  * The account that holds this sign-in name
@@ -26,8 +26,8 @@ export class UsernameClaim extends Domain.Aggregate(
     id: Username,
     state: S.NullOr(UserId),
     initial: null,
-    events: [UsernameClaimed, UsernameReleased],
-    evolve: { UsernameClaimed: (_, event) => event.userId, UsernameReleased: () => null }
+    events: [UsernameClaimed.Event, UsernameReleased.Event],
+    evolve: { UsernameClaimed: (_, event) => UsernameClaimed.evolve(event), UsernameReleased: UsernameReleased.evolve }
   },
   $I.named("UsernameClaim", { description: "The account that holds this sign-in name" })
 ) {}
