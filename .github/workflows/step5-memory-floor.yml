@@ -1,0 +1,32 @@
+name: Check-footprint memory floor on a hosted runner
+on:
+  push:
+    branches: [check-footprint/proof-memory-floor]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          cp .github/check-footprint-memory/observe.py "$RUNNER_TEMP/observe.py"
+          git checkout --detach 742e49eccf931d6bf948d2632752836004735ce0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: python3 "$RUNNER_TEMP/observe.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memory-floor
+          path: ${{ runner.temp }}/memory-floor
+          if-no-files-found: error
