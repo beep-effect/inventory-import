@@ -6,7 +6,6 @@
  */
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -14,11 +13,13 @@ import * as O from "effect/Option"
 import { cn } from "cn"
 import * as React from "react"
 
-import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
+import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Input } from "@inventory/ui/components/input"
 
-import { getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
+import { boundsDraftOf } from "./DataTableSliderFilter.atoms.ts"
+import { boxText, getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
+import { BoundsDraft, BoxText } from "./values/BoundsDraft.value.ts"
 
 const INVALID_RING_DELAY_MS = 500
 
@@ -46,24 +47,24 @@ export interface DataTableRangeFilterProps extends Omit<React.ComponentProps<"di
 export const DataTableRangeFilter = ({
   label,
   inputId,
-  bounds: boundsOption,
+  bounds,
   value,
   onChange,
   onBlur,
   className,
   ...props
 }: DataTableRangeFilterProps) => {
-  const bounds = O.getOrUndefined(boundsOption)
-
-  const [startValue, endValue] = A.map(value, getInputValue)
+  const [startValue, endValue] = [getInputValue(value[0]), getInputValue(value[1])]
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
-  const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(instance))
+  const [draft, setDraft] = useAtom(boundsDraftOf(instance))
   const invalidTimer = useAtomValue(oneTimer(instance))
-  const setDrafts = (next: readonly [string | null, string | null]) =>
-    setBounds((previous) => ({ ...previous, drafts: next }))
-  const setShowInvalid = (next: boolean) => setBounds((previous) => ({ ...previous, showInvalid: next }))
-  const [startInput, endInput] = getInputValues(drafts)
+  const setBoxes = (start: BoxText, end: BoxText) =>
+    setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
+  const setShowInvalid = (next: boolean) =>
+    setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
+  const settled = BoxText.cases.Settled.make({})
+  const [startInput, endInput] = getInputValues(draft.start, draft.end)
 
   function onInvalidChange(isInvalid: boolean) {
     invalidTimer.cancel()
@@ -71,35 +72,37 @@ export const DataTableRangeFilter = ({
       setShowInvalid(false)
       return
     }
-    if (showInvalid) return
+    if (draft.showInvalid) return
     invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
   }
 
-  function getInputValues(nextDrafts: readonly [string | null, string | null]): [string, string] {
-    return [nextDrafts[0] ?? startValue ?? "", nextDrafts[1] ?? endValue ?? ""]
+  function getInputValues(start: BoxText, end: BoxText): [string, string] {
+    return [boxText(start, startValue), boxText(end, endValue)]
   }
 
-  function onBoundsUpdate([start, end]: readonly [number | undefined, number | undefined]) {
-    onChange([start?.toString() ?? "", end?.toString() ?? ""])
+  // An end with no number is written empty.
+  function onBoundsUpdate([start, end]: readonly [O.Option<number>, O.Option<number>]) {
+    onChange([O.match(start, { onNone: () => "", onSome: String }), O.match(end, { onNone: () => "", onSome: String })])
   }
 
   const onDraftChange: {
-    (value: string): (index: 0 | 1) => void
-    (index: 0 | 1, value: string): void
-  } = dual(2, (index: 0 | 1, value: string): void => {
-    const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
-    setDrafts(nextDrafts)
+    (text: string): (index: 0 | 1) => void
+    (index: 0 | 1, text: string): void
+  } = dual(2, (index: 0 | 1, text: string): void => {
+    const typed = BoxText.cases.Typed.make({ text })
+    const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
+    setBoxes(start, end)
 
-    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), {})
+    const nextBounds = getValidRangeFilterBounds(getInputValues(start, end), {})
     O.match(nextBounds, { onNone: () => undefined, onSome: onBoundsUpdate })
     onInvalidChange(O.isNone(nextBounds))
   })
 
   function onDraftCommit() {
-    if (drafts[0] === null && drafts[1] === null) return
+    if (BoxText.guards.Settled(draft.start) && BoxText.guards.Settled(draft.end)) return
 
     onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
-    setDrafts([null, null])
+    setBoxes(settled, settled)
     onInvalidChange(false)
   }
 
@@ -124,10 +127,10 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-min`}
         type="number"
         aria-label={`${label} minimum value`}
-        aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
+        aria-invalid={(draft.showInvalid && BoxText.guards.Typed(draft.start)) || undefined}
         data-slot="data-table-range-filter-min"
         inputMode="numeric"
-        placeholder={bounds?.[0]?.toString() ?? "Min"}
+        placeholder={O.match(bounds, { onNone: () => "Min", onSome: ([min]) => min.toString() })}
         className="w-full min-w-20"
         value={startInput}
         onChange={(event) => onDraftChange(0, event.target.value)}
@@ -140,10 +143,10 @@ export const DataTableRangeFilter = ({
         id={`${inputId}-max`}
         type="number"
         aria-label={`${label} maximum value`}
-        aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
+        aria-invalid={(draft.showInvalid && BoxText.guards.Typed(draft.end)) || undefined}
         data-slot="data-table-range-filter-max"
         inputMode="numeric"
-        placeholder={bounds?.[1]?.toString() ?? "Max"}
+        placeholder={O.match(bounds, { onNone: () => "Max", onSome: ([, max]) => max.toString() })}
         className="w-full min-w-20"
         value={endInput}
         onChange={(event) => onDraftChange(1, event.target.value)}

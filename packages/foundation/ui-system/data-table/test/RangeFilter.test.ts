@@ -35,10 +35,10 @@ describe("the slider's rules", () => {
       getRangeFilterBounds(["600", "10"], {}),
       getRangeFilterBounds(["", "x"], {})
     ]).toEqual([
-      [10, 500],
-      [0, 4869],
-      [10, 600],
-      [undefined, undefined]
+      [O.some(10), O.some(500)],
+      [O.some(0), O.some(4869)],
+      [O.some(10), O.some(600)],
+      [O.none(), O.none()]
     ])
   })
 
@@ -49,7 +49,7 @@ describe("the slider's rules", () => {
       getValidRangeFilterBounds(["10", "9000"], { bounds: [0, 4869] }),
       getValidRangeFilterBounds(["1e", ""], {}),
       getValidRangeFilterBounds(["", "7"], {})
-    ]).toEqual([O.some([10, 500]), O.none(), O.none(), O.none(), O.some([undefined, 7])])
+    ]).toEqual([O.some([O.some(10), O.some(500)]), O.none(), O.none(), O.none(), O.some([O.none(), O.some(7)])])
   })
 })
 

@@ -11,13 +11,16 @@ import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { isBlankText } from "./Text.rules.ts"
-
-const UNBOUNDED_RANGE: readonly [number, number] = [-Infinity, Infinity]
+import { BoxText } from "./values/BoundsDraft.value.ts"
 
 const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+
+// A day's text matched as its whole, its year, month and day, each read as a number.
+const readDayParts = S.decodeUnknownOption(S.Tuple([S.Unknown, S.Finite, S.Finite, S.Finite]))
 
 /**
  * The slider's step, as today's: 1 up to a span of 100, else the power of ten a hundredth of the span reaches.
@@ -51,6 +54,25 @@ export interface RangeFilterOptions {
   readonly bounds?: readonly [number, number] | undefined
 }
 
+// A number held inside the bounds, where there are any.
+const heldIn =
+  (options: RangeFilterOptions) =>
+  (number: number): number =>
+    O.match(O.fromUndefinedOr(options.bounds), {
+      onNone: () => number,
+      onSome: ([minimum, maximum]) => Num.clamp(number, { minimum, maximum })
+    })
+
+// Whether a number lies outside the bounds, where there are any.
+const outsideOf =
+  (options: RangeFilterOptions) =>
+  (number: number): boolean =>
+    O.exists(O.fromUndefinedOr(options.bounds), ([minimum, maximum]) => !Num.between(number, { minimum, maximum }))
+
+// Whether a start is after its end, both given.
+const isAfter = ([start, end]: readonly [O.Option<number>, O.Option<number>]): boolean =>
+  O.exists(start, (from) => O.exists(end, (to) => from > to))
+
 /**
  * The bounds two boxes give when they are committed, as today's: each read as a number and held inside the bounds,
  * an empty or unreadable box none, a start after its end swapped.
@@ -58,27 +80,18 @@ export interface RangeFilterOptions {
  * @category rules
  */
 export const getRangeFilterBounds: {
-  (
-    options: RangeFilterOptions
-  ): (values: readonly [string, string]) => readonly [number | undefined, number | undefined]
-  (values: readonly [string, string], options: RangeFilterOptions): readonly [number | undefined, number | undefined]
+  (options: RangeFilterOptions): (values: readonly [string, string]) => readonly [O.Option<number>, O.Option<number>]
+  (values: readonly [string, string], options: RangeFilterOptions): readonly [O.Option<number>, O.Option<number>]
 } = dual(
   2,
-  (
-    values: readonly [string, string],
-    { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
-  ): readonly [number | undefined, number | undefined] => {
-    const [start, end] = A.map(values, (value) =>
+  (values: readonly [string, string], options: RangeFilterOptions): readonly [O.Option<number>, O.Option<number>] => {
+    const read = (value: string): O.Option<number> =>
       Num.parse(value).pipe(
         O.filter((number) => !Number.isNaN(number)),
-        O.map((number) => {
-          const lowerBounded = Math.max(number, min)
-          return Math.min(lowerBounded, max)
-        }),
-        O.getOrUndefined
+        O.map(heldIn(options))
       )
-    )
-    return start !== undefined && end !== undefined && start > end ? [end, start] : [start, end]
+    const ends = [read(values[0]), read(values[1])] as const
+    return isAfter(ends) ? [ends[1], ends[0]] : ends
   }
 )
 
@@ -91,25 +104,82 @@ export const getRangeFilterBounds: {
 export const getValidRangeFilterBounds: {
   (
     options: RangeFilterOptions
-  ): (values: readonly [string, string]) => O.Option<readonly [number | undefined, number | undefined]>
+  ): (values: readonly [string, string]) => O.Option<readonly [O.Option<number>, O.Option<number>]>
   (
     values: readonly [string, string],
     options: RangeFilterOptions
-  ): O.Option<readonly [number | undefined, number | undefined]>
+  ): O.Option<readonly [O.Option<number>, O.Option<number>]>
 } = dual(
   2,
   (
     values: readonly [string, string],
-    { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
-  ): O.Option<readonly [number | undefined, number | undefined]> => {
-    const [start, end] = A.map(values, (value) => (isBlankText(value) ? undefined : Number(value)))
-    const outside = (bound: number | undefined) =>
-      bound !== undefined && (Number.isNaN(bound) || bound < min || bound > max)
-    if (outside(start) || outside(end)) return O.none()
-    if (start !== undefined && end !== undefined && start > end) return O.none()
-    return O.some([start, end] as const)
+    options: RangeFilterOptions
+  ): O.Option<readonly [O.Option<number>, O.Option<number>]> => {
+    const read = (value: string): O.Option<number> => (isBlankText(value) ? O.none() : O.some(Number(value)))
+    const ends = [read(values[0]), read(values[1])] as const
+    const outside = (bound: O.Option<number>) =>
+      O.exists(bound, (number) => Number.isNaN(number) || outsideOf(options)(number))
+    return outside(ends[0]) || outside(ends[1]) || isAfter(ends) ? O.none() : O.some(ends)
   }
 )
+
+/**
+ * What a box of a range filter shows: the text typed in it, or `held`, the end of the range the filter holds.
+ *
+ * @category rules
+ */
+export const boxText: {
+  (held: string): (box: BoxText) => string
+  (box: BoxText, held: string): string
+} = dual(2, (box: BoxText, held: string): string =>
+  BoxText.match(box, { Typed: ({ text }) => text, Settled: () => held })
+)
+
+/**
+ * The range a slider filter chooses from two ends over the span the slider is drawn over: an end left empty is the
+ * span's own, and the whole span chooses no range (today's `setRangeFilter`).
+ *
+ * @category rules
+ */
+export const chosenRange: {
+  (
+    span: readonly [number, number]
+  ): (ends: readonly [O.Option<number>, O.Option<number>]) => O.Option<readonly [number, number]>
+  (
+    ends: readonly [O.Option<number>, O.Option<number>],
+    span: readonly [number, number]
+  ): O.Option<readonly [number, number]>
+} = dual(
+  2,
+  (
+    [start, end]: readonly [O.Option<number>, O.Option<number>],
+    [min, max]: readonly [number, number]
+  ): O.Option<readonly [number, number]> =>
+    O.match(start, {
+      onNone: () =>
+        O.match(end, {
+          onNone: () => O.none(),
+          onSome: (to) => (to >= max ? O.none() : O.some([min, to] as const))
+        }),
+      onSome: (from) =>
+        O.match(end, {
+          onNone: () => (from <= min ? O.none() : O.some([from, max] as const)),
+          onSome: (to) => (from <= min && to >= max ? O.none() : O.some([from, to] as const))
+        })
+    })
+)
+
+/**
+ * The span a slider filter is drawn over: the column's lowest and highest value (one value spans to the next whole
+ * number), or 0 to 100 when no row has one, as today's.
+ *
+ * @category rules
+ */
+export const sliderSpan = (bounds: O.Option<readonly [number, number]>): readonly [number, number] =>
+  O.match(bounds, {
+    onNone: () => [0, 100] as const,
+    onSome: ([min, max]) => (min === max ? ([min, min + 1] as const) : ([min, max] as const))
+  })
 
 /**
  * A day as the calendar holds it: local midnight of that day (the calendar draws days in the browser's zone). None
@@ -118,20 +188,22 @@ export const getValidRangeFilterBounds: {
  * @category rules
  */
 export const dateOfDay = (day: string): O.Option<Date> =>
-  O.flatMap(O.fromNullishOr(CALENDAR_DATE_PATTERN.exec(day)), (match) => {
-    const [, year, month, date] = A.map(match, Number)
-    if (year === undefined || month === undefined || date === undefined || year < 100) return O.none()
-    const local = DateTime.makeUnsafe(0).pipe(
-      DateTime.mutate((draft) => {
-        draft.setHours(0, 0, 0, 0)
-        draft.setFullYear(year, month - 1, date)
-      }),
-      DateTime.toDateUtc
-    )
-    return local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date
-      ? O.some(local)
-      : O.none()
-  })
+  O.fromNullishOr(CALENDAR_DATE_PATTERN.exec(day)).pipe(
+    O.flatMap((match) => readDayParts(A.map(match, Number))),
+    O.filter(([, year]) => year >= 100),
+    O.flatMap(([, year, month, date]) => {
+      const local = DateTime.makeUnsafe(0).pipe(
+        DateTime.mutate((draft) => {
+          draft.setHours(0, 0, 0, 0)
+          draft.setFullYear(year, month - 1, date)
+        }),
+        DateTime.toDateUtc
+      )
+      return local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date
+        ? O.some(local)
+        : O.none()
+    })
+  )
 
 /**
  * The day the calendar chose, written year-month-day in the browser's zone, as today's `formatFilterDate`.
@@ -167,6 +239,7 @@ const dayInSentence = (day: string, locale: string): string =>
  *
  * ```ts
  * import * as O from "effect/Option"
+import * as S from "effect/Schema"
  * import { daysLabel } from "./RangeFilter.rules.ts"
  *
  * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "January 3, 2024 - February 1, 2024"
