@@ -114,10 +114,12 @@ import {
   isClosed,
   clampWidth,
   drawnEdge,
+  laidOutApart,
   moveColumn,
   pinColumn,
   placeHeld,
   reorderColumns,
+  resetColumns,
   resetWidth,
   resizeColumn,
   runOf,
@@ -640,6 +642,7 @@ const DerivedTable = <Row,>(props: {
                 O.map(reorderColumns(view, opened, A.map(listed, (id) => PropertyApiName.make(id))), (next) => setView(next))
               }
               coverage={{ label: totalsWords.coverage, on: view.coverage, onSwitch: () => setView(switchCoverage(view)) }}
+              {...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})}
             />
           </React.Suspense>
         }

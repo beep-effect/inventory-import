@@ -1,7 +1,8 @@
 /**
  * A person's gestures on a view, in any order: moving, pinning, unpinning, hiding, showing and sizing columns never
  * lose or repeat a column, keep the columns grouped by where they are held, leave a column the definition holds where
- * it was, and keep every width whole and from 48 to 800 pixels; the address reads back every view they reach.
+ * it was, and keep every width whole and from 48 to 800 pixels; the address reads back every view they reach. "Reset
+ * columns" after any of them gives the definition's layout with the columns shown as they were.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -17,9 +18,11 @@ import {
   heldByDefinition,
   hideColumn,
   initialView,
+  laidOutApart,
   moveColumn,
   pinColumn,
   reorderColumns,
+  resetColumns,
   resetWidth,
   resizeColumn,
   toggleColumn,
@@ -134,6 +137,39 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       })
     },
     { arbitrary: { runs: 60 } }
+  )
+
+  it.prop(
+    "reset to the definition's order, widths and pins, keeping which columns are shown, and write no layout key",
+    [Gestures],
+    ([gestures]) => {
+      const view = A.reduce(gestures, base, apply(base))
+      const reset = resetColumns(view, base)
+      const shown = (some: TableView, property: string) =>
+        O.map(A.findFirst(some.columns, (column) => column.property === property), (column) => column.hidden)
+      expect(A.map(reset.columns, (column) => [column.property, column.pin, column.width])).toEqual(
+        A.map(base.columns, (column) => [column.property, column.pin, column.width])
+      )
+      A.forEach(base.columns, (column) => expect(shown(reset, column.property)).toEqual(shown(view, column.property)))
+      expect([reset.groupBy, reset.closed, reset.coverage]).toEqual([view.groupBy, view.closed, view.coverage])
+      expect(laidOutApart(reset, base)).toBe(false)
+      expect(resetColumns(reset, base)).toEqual(reset)
+      // Offered exactly while the order, a width or a pin differs from the definition's.
+      const same =
+        view.columns.length === base.columns.length &&
+        A.every(view.columns, (column, index) => {
+          const defined = base.columns[index]!
+          return (
+            column.property === defined.property &&
+            column.pin === defined.pin &&
+            O.getOrUndefined(column.width) === O.getOrUndefined(defined.width)
+          )
+        })
+      expect(laidOutApart(view, base)).toBe(!same)
+      const keys = A.map(writeView(reset, { prefix: "", base }), ([key]) => key)
+      A.forEach(["order", "width", "pin"], (key) => expect(keys).not.toContain(key))
+    },
+    { arbitrary: { runs: 80 } }
   )
 
   it.prop(

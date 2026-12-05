@@ -13,10 +13,12 @@ import {
   hideColumn,
   initialView,
   inViewOrder,
+  laidOutApart,
   leavesRoom,
   moveColumn,
   pinColumn,
   reorderColumns,
+  resetColumns,
   resetWidth,
   resizeColumn,
   runOf,
@@ -227,5 +229,39 @@ describe("held columns in a narrower frame", () => {
     const drawn = heldInRoom(everyType, everyType, 10)
     expect(drawn.released).toEqual([])
     expect(drawn.view).toEqual(everyType)
+  })
+})
+
+// decisions/2026-12-04-view-offers-reset-columns-after-a-change.md
+describe("Reset columns", () => {
+  it("is not offered at rest, nor after a hide, a format or a grouping alone", () => {
+    expect(laidOutApart(items, items)).toBe(false)
+    expect(laidOutApart(hideColumn(items, name("sku")), items)).toBe(false)
+  })
+
+  it("is offered once a column is moved, pinned or sized, and not once each is undone", () => {
+    const moved = sure(moveColumn(items, items, name("sku"), "Right"))
+    const pinned = sure(pinColumn(items, items, name("unitCost"), room))
+    const sized = resizeColumn(items, name("unitCost"), 160, room)
+    expect([laidOutApart(moved, items), laidOutApart(pinned, items), laidOutApart(sized, items)]).toEqual([true, true, true])
+    expect(laidOutApart(sure(moveColumn(moved, items, name("sku"), "Left")), items)).toBe(false)
+    expect(laidOutApart(sure(unpinColumn(pinned, items, name("unitCost"))), items)).toBe(false)
+    expect(laidOutApart(resetWidth(sized, items, name("unitCost")), items)).toBe(false)
+  })
+
+  it("puts back the order, widths and pins, and leaves a hidden column hidden", () => {
+    const changed = moveColumn(items, items, name("sku"), "Right").pipe(
+      O.flatMap(pinColumn(items, name("uom"), room)),
+      sure,
+      (view) => hideColumn(view, name("category")),
+      (view) => resizeColumn(view, name("name"), 300, room)
+    )
+    const reset = resetColumns(changed, items)
+    expect(order(reset)).toEqual(order(items))
+    expect(pins(reset)).toEqual(pins(items))
+    expect(A.map(reset.columns, (column) => column.width)).toEqual(A.map(items.columns, (column) => column.width))
+    expect(A.map(reset.columns, (column) => column.hidden)).toEqual(
+      A.map(items.columns, (column) => column.property === "category" || column.hidden)
+    )
   })
 })

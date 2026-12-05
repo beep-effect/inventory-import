@@ -10,6 +10,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { FormatChoiceId } from "./FormatChoice.ts"
@@ -726,6 +727,51 @@ export const resetWidth: {
       )
     })
   )
+)
+
+// One column's place, width and pin, compared by value: what "Reset columns" puts back.
+const layoutOf = (column: ColumnView) => `${column.property}|${column.pin}|${O.getOrElse(column.width, () => 0)}`
+
+/**
+ * Whether the view's columns are laid out apart from the definition's: a column moved, pinned or unpinned, or sized,
+ * against the view the table opened with. Which columns are shown, their formats and calculations, the coverage line
+ * and the grouping are not the layout. While it holds, View offers "Reset columns" (decision
+ * view-offers-reset-columns-after-a-change); at rest it does not, and the View list is as it was.
+ *
+ * @category predicates
+ */
+export const laidOutApart: {
+  (base: TableView): (view: TableView) => boolean
+  (view: TableView, base: TableView): boolean
+} = dual(
+  2,
+  (view: TableView, base: TableView): boolean =>
+    !A.makeEquivalence(Str.Equivalence)(A.map(view.columns, layoutOf), A.map(base.columns, layoutOf))
+)
+
+/**
+ * "Reset columns": the definition's order, widths and pins, each column keeping whether it is shown, its format and
+ * its calculation; the coverage line and the grouping stay. A column the view holds that the definition does not
+ * (none today) keeps its place after them.
+ *
+ * @category rules
+ */
+export const resetColumns: {
+  (base: TableView): (view: TableView) => TableView
+  (view: TableView, base: TableView): TableView
+} = dual(2, (view: TableView, base: TableView): TableView =>
+  TableView.make({
+    ...view,
+    columns: A.appendAll(
+      A.map(base.columns, (defined) =>
+        O.match(A.findFirst(view.columns, (column) => column.property === defined.property), {
+          onNone: () => defined,
+          onSome: (column) => ColumnView.make({ ...column, pin: defined.pin, width: defined.width })
+        })
+      ),
+      A.filter(view.columns, (column) => !A.some(base.columns, (defined) => defined.property === column.property))
+    )
+  })
 )
 
 /**

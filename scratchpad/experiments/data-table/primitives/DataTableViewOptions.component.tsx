@@ -5,7 +5,9 @@
  * so in the table: not drawn until its item is hovered, so the list reads as today's when it opens. The grips are no
  * Tab stop: the list keeps today's one stop, its search box, and the arrows through the options; Ctrl+Up and Ctrl+Down
  * move the highlighted column a place. A column moves only within its run (pinned, not pinned), and each move, or
- * a refusal, is said by the column's label in a live region.
+ * a refusal, is said by the column's label in a live region. Once a column was moved, pinned or sized, the list ends
+ * with "Reset columns", apart, drawn as the faceted list's own footer action (Clear filters) is; at rest it is not
+ * there, and the list is today's.
  *
  * @packageDocumentation
  */
@@ -66,6 +68,8 @@ export interface DataTableViewOptionsProps {
     readonly on: boolean
     readonly onSwitch: () => void
   }
+  /** "Reset columns": the table's defined order, widths and pins; none offers no entry (nothing was moved, pinned or sized). */
+  readonly onReset?: () => void
   /** Today's word overrides. */
   readonly labels?: {
     readonly view: string
@@ -73,6 +77,7 @@ export interface DataTableViewOptionsProps {
     readonly dialog: string
     readonly search: string
     readonly empty: string
+    readonly reset: string
   }
 }
 
@@ -81,11 +86,13 @@ const english = {
   trigger: "View columns",
   dialog: "Columns",
   search: "Search columns...",
-  empty: "No columns found."
+  empty: "No columns found.",
+  reset: "Reset columns"
 }
 
-// The switch's value in the list: no column's name is written this way.
+// The switch's value and the reset's in the list: no column's name is written this way.
 const coverageValue = "\u0000coverage"
+const resetValue = "\u0000reset"
 
 // The keys a grip keeps from the list around it: the list would otherwise move its highlight or tick its item. While
 // a column is lifted they are marked handled, so the list leaves them and the drag (listening on the window) takes
@@ -324,6 +331,24 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
               <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
                 {coverage.label}
                 <FacetedItemIndicator />
+              </FacetedItem>
+            </FacetedGroup>
+          </>
+        )}
+        {props.onReset === undefined ? null : (
+          // The list's footer action, composed as `FacetedClear` draws Clear filters: apart, centred, and an action,
+          // so it says no ticked state.
+          <>
+            <FacetedSeparator />
+            <FacetedGroup>
+              <FacetedItem
+                value={resetValue}
+                keywords={[words.reset]}
+                onSelect={props.onReset}
+                aria-checked={undefined}
+                className="justify-center text-center"
+              >
+                {words.reset}
               </FacetedItem>
             </FacetedGroup>
           </>
