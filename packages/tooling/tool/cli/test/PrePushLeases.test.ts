@@ -1,8 +1,9 @@
 /**
  * The pre-push hook's leases (`PrePushLeases.schema.ts`, `PrePushLeases.service.ts`): a lease's name spells its
  * owner and nothing else decodes as one; an owner is gone only when its boot, pid or start time proves it; the mount
- * table tells a tmpfs from a disk; the sweep removes exactly the dead leases' folders and refs; a lease's folder and
- * ref go when its scope ends; and the old unmarked folders are attributed and kept by the decision's rules.
+ * table tells a tmpfs from a disk; the sweep removes exactly the dead leases' folders and refs; a lease's folder, ref
+ * and short TMPDIR go when its scope ends; a TMPDIR goes in a sweep only when its `.beep-lease` proves whose it is and
+ * that owner is gone; and the old unmarked folders are attributed and kept by the decision's rules.
  *
  * **Details**
  *
@@ -13,7 +14,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertFalse, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -26,7 +27,9 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import * as Random from "effect/Random"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -45,17 +48,22 @@ import {
 } from "../src/commands/Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { passLine } from "../src/commands/Ci/PrePush.task.ts"
-import type { LeaseHome } from "../src/commands/Ci/PrePushLeases.schema.ts"
+import type { HeldLease, LeaseHome } from "../src/commands/Ci/PrePushLeases.schema.ts"
 import {
   LegacyFolder,
   LegacyRef,
   PrePushLease,
   PrePushLeaseName,
+  fitsUnixSocket,
   isPushHook,
+  leaseNameOf,
   leaseVerdictOf,
+  leftoverLines,
   legacyKeptFor,
   legacyKindOf,
-  legacyRefKeptFor
+  legacyRefKeptFor,
+  tmpFolderOf,
+  tmpRootOf
 } from "../src/commands/Ci/PrePushLeases.schema.ts"
 import { PrePushLeases } from "../src/commands/Ci/PrePushLeases.service.ts"
 import type { FixtureProcess } from "./support/proc.ts"
@@ -130,6 +138,20 @@ describe("a lease's owner", () => {
     // Every machine's first PID namespace has the same inode, so only the home's machine key tells two machines apart.
     const laterBoot = O.some({ boot: "0badbeef", namespace })
     expect(leaseVerdictOf({ lease, here: laterBoot, owner: O.none(), gone: true, local: false }).state).toBe("Unknown")
+  })
+})
+
+describe("a lease's TMPDIR", () => {
+  it("holds a socket a step binds in a folder of its own under it, where the lease folder's tmp did not", () => {
+    const cache = "/people/someone/.cache"
+    const nonce = "k3x9q2"
+    const lease = leaseNameOf(PrePushLease.make({ boot, namespace, pid: 4194304, startTicks: 123456789, nonce }))
+    // As the PostgreSQL of a slow test names it: a folder made under TMPDIR, and the socket in it.
+    const socketUnder = (tmp: string) => `${tmp}/inventory-scim-AbC123/.s.PGSQL.5432`
+    const tmp = tmpFolderOf({ root: tmpRootOf(cache), nonce })
+    strictEqual(tmp, "/people/someone/.cache/beep/t/k3x9q2")
+    assertTrue(fitsUnixSocket(socketUnder(tmp)))
+    assertFalse(fitsUnixSocket(socketUnder(`${cache}/beep/pre-push/0123456789abcdef/${lease}/tmp`)))
   })
 })
 
@@ -317,11 +339,17 @@ type Needs = PrePushLeases | FileSystem.FileSystem | Path.Path | Scope.Scope
 /** How a case's body fails: a tool or the leases said so, or a file of the fixture could not be read or written. */
 type Failure = RepoError | PlatformError
 
-/** What one opened lease left: its name, whether its `tmp` was there, whether its folder outlived it, the refs left. */
+/**
+ * What one opened lease left: its name, its TMPDIR and what its `.beep-lease` held, whether the TMPDIR was there,
+ * whether its folder or TMPDIR outlived it, and the refs left.
+ */
 interface Opened {
   readonly name: string
+  readonly tmp: string
+  readonly holds: string
   readonly there: boolean
   readonly after: boolean
+  readonly tmpAfter: boolean
   readonly refs: string
 }
 
@@ -336,11 +364,13 @@ interface Fixture {
 /**
  * Runs `body` in a git repository of its own with a fixture `/proc` (with no boot id when `blind`, in `namespace` when
  * given), a machine id, a
- * cache in the fixture (on a tmpfs when `memoryCache`, on one disk with everything else otherwise), and the leases
- * over them; nothing of the host is read.
+ * cache in the fixture (on a tmpfs when `memoryCache`, only its `beep/t` on a tmpfs when `memoryTmp`, on one disk with
+ * everything else otherwise), and the leases over them; nothing of the host is read.
  */
 const withLeases = <A, E>(input: {
   readonly memoryCache: boolean
+  readonly memoryTmp?: boolean
+  readonly cacheSuffix?: string
   readonly blind?: boolean
   readonly namespace?: number
   readonly body: (fixture: Fixture) => Effect.Effect<A, E, Needs>
@@ -355,14 +385,18 @@ const withLeases = <A, E>(input: {
       const hostPath = yield* Config.String("PATH")
       const root = yield* fs.realPath(repo.root)
       const proc = path.join(root, ".fixture-proc")
-      const cache = path.join(root, ".fixture-cache")
+      // The fixture's leases have a usable socket budget even when tests inherit a nested TMPDIR from a hook.
+      const shortCache = yield* fs
+        .makeTempDirectoryScoped({ directory: "/tmp", prefix: "beep-" })
+        .pipe(Effect.flatMap(fs.realPath))
+      const cache = path.join(shortCache, input.cacheSuffix ?? "cache")
       const machineId = path.join(root, ".fixture-machine-id")
       yield* fs.makeDirectory(cache, { recursive: true })
       yield* fs.writeFileString(machineId, "0123456789abcdef0123456789abcdef\n")
-      const mountinfo: readonly [string, string] = [
-        "self/mountinfo",
-        input.memoryCache ? `${onDisk}40 22 0:40 / ${cache} rw - tmpfs tmpfs rw\n` : onDisk
-      ]
+      const cacheInMemory = input.memoryCache ? `40 22 0:40 / ${cache} rw - tmpfs tmpfs rw\n` : ""
+      const tmpInMemory =
+        input.memoryTmp === true ? `41 22 0:41 / ${path.join(cache, "beep", "t")} rw - tmpfs tmpfs rw\n` : ""
+      const mountinfo: readonly [string, string] = ["self/mountinfo", `${onDisk}${cacheInMemory}${tmpInMemory}`]
       const bootId: readonly [string, string] = ["sys/kernel/random/boot_id", `${boot}-1111-2222-3333-444455556666\n`]
       const ofHost: ReadonlyArray<readonly [string, string]> = input.blind === true ? [mountinfo] : [mountinfo, bootId]
       yield* writeProc({
@@ -484,6 +518,11 @@ describe("a lease's folder", () => {
         const refused = yield* Effect.flip(leases.home)
         expect(refused.message).toContain("is on a tmpfs, where a checkout is held in memory")
         expect(refused.message).toContain("Set XDG_CACHE_HOME to a folder on disk")
+        // The folder is named as the person types it, never by a path relative to the repository.
+        expect(refused.path).toBe("XDG_CACHE_HOME")
+        expect(refused.message).not.toContain("../")
+        const named = O.getOrElse(A.head(Str.split(" ")(refused.message)), () => "")
+        expect(named).toMatch(/^(\/|~\/).*\/beep\/pre-push\/[0-9a-f]{16}$/)
       })
     })
   )
@@ -503,30 +542,380 @@ describe("a lease's folder", () => {
     })
   )
 
-  it.effect("and its ref are gone when its scope ends, on success and on failure, and its name is its owner's", () =>
+  it.effect(
+    "its ref and its TMPDIR are gone when its scope ends, on success and on failure, and its name is its owner's",
+    () =>
+      withLeases({
+        memoryCache: false,
+        body: Effect.fnUntraced(function* ({ git, cache }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+          const fs = yield* FileSystem.FileSystem
+          const path = yield* Path.Path
+          const leases = yield* PrePushLeases
+          const opened = Effect.fnUntraced(function* (input: {
+            readonly fails: boolean
+          }): Effect.fn.Return<Opened, Failure> {
+            const scope = yield* Scope.make()
+            const lease = yield* Scope.provide(scope)(leases.open)
+            yield* git(["update-ref", lease.ref, "HEAD"])
+            const there = yield* fs.exists(lease.tmp)
+            const holds = yield* fs.readFileString(path.join(lease.tmp, ".beep-lease"))
+            yield* Scope.close(scope, input.fails ? Exit.fail("the push failed") : Exit.void)
+            const after = yield* fs.exists(lease.folder)
+            const tmpAfter = yield* fs.exists(lease.tmp)
+            const refs = yield* git(["for-each-ref", "--format=%(refname)", "refs/beep/pre-push/"])
+            return { name: lease.name, tmp: lease.tmp, holds, there, after, tmpAfter, refs }
+          })
+          const passed = yield* opened({ fails: false })
+          const failed = yield* opened({ fails: true })
+          expect([passed.there, passed.after, passed.tmpAfter, passed.refs]).toEqual([true, false, false, ""])
+          expect([failed.there, failed.after, failed.tmpAfter, failed.refs]).toEqual([true, false, false, ""])
+          const owner = O.getOrThrow(decodeName(passed.name))
+          expect([owner.pid, owner.startTicks, owner.boot, owner.namespace]).toEqual([100, 5000, boot, namespace])
+          // The TMPDIR is outside the lease folder, named by the lease's nonce, and holds the lease's name.
+          strictEqual(passed.tmp, path.join(cache, "beep", "t", owner.nonce))
+          strictEqual(passed.holds, passed.name)
+          strictEqual(failed.holds, failed.name)
+          const entries = yield* fs.readDirectory(tmpRootOf(cache))
+          const listed = yield* leases.leftovers({ legacyIn: [], measure: false })
+          deepStrictEqual(entries, [".steps-lock.sqlite"])
+          deepStrictEqual([listed.temporary, listed.strays], [[], []])
+        })
+      })
+  )
+
+  it.effect("is not opened when its TMPDIR would be on a tmpfs, and the refused open makes nothing", () =>
     withLeases({
       memoryCache: false,
-      body: Effect.fnUntraced(function* ({ git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+      memoryTmp: true,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
         const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const leases = yield* PrePushLeases
-        const opened = Effect.fnUntraced(function* (input: {
-          readonly fails: boolean
-        }): Effect.fn.Return<Opened, Failure> {
-          const scope = yield* Scope.make()
-          const lease = yield* Scope.provide(scope)(leases.open)
-          yield* git(["update-ref", lease.ref, "HEAD"])
-          const there = yield* fs.exists(lease.tmp)
-          yield* Scope.close(scope, input.fails ? Exit.fail("the push failed") : Exit.void)
-          const after = yield* fs.exists(lease.folder)
-          const refs = yield* git(["for-each-ref", "--format=%(refname)", "refs/beep/pre-push/"])
-          return { name: lease.name, there, after, refs }
+        const tmpRoot = path.join(cache, "beep", "t")
+        // The mount point is there, as a mounted folder is.
+        yield* fs.makeDirectory(tmpRoot, { recursive: true })
+        const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
+        assertTrue(Str.includes(`${tmpRoot} is on a tmpfs`)(refused.message))
+        assertTrue(Str.includes("Set XDG_CACHE_HOME to a folder on disk")(refused.message))
+        const homeMade = yield* fs.exists(path.join(cache, "beep", "pre-push"))
+        const inTmp = yield* fs.readDirectory(tmpRoot)
+        assertFalse(homeMade)
+        deepStrictEqual(inTmp, [])
+      })
+    })
+  )
+
+  it.effect("rejects a cache path beyond the UTF-8 socket budget before making the lease home or TMPDIR", () =>
+    withLeases({
+      memoryCache: false,
+      cacheSuffix: Str.repeat(25)("é"),
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
+        assertTrue(Str.includes(`${tmpRootOf(cache)} is too long`)(refused.message))
+        assertTrue(Str.includes("Set XDG_CACHE_HOME to a shorter folder on disk")(refused.message))
+        const cacheCreated = yield* fs.exists(path.join(cache, "beep"))
+        assertFalse(cacheCreated)
+      })
+    })
+  )
+
+  it.live("gives exactly one concurrent open a shared nonce and leaves the winner's TMPDIR intact", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const attempt = leases.open.pipe(Random.withSeed("same nonce"), Effect.result)
+        const outcomes = yield* Effect.all([attempt, attempt], { concurrency: 2 })
+        const successes = A.filter(outcomes, Result.isSuccess)
+        const failures = A.filter(outcomes, Result.isFailure)
+        strictEqual(A.length(successes), 1)
+        strictEqual(A.length(failures), 1)
+        const { success: lease } = O.getOrThrow(A.head(successes))
+        const { failure } = O.getOrThrow(A.head(failures))
+        assertTrue(Str.includes(`${lease.tmp} is already there`)(failure.message))
+        const marker = yield* fs.readFileString(path.join(lease.tmp, ".beep-lease"))
+        strictEqual(marker, lease.name)
+      })
+    })
+  )
+
+  it.effect("is not opened where its TMPDIR's name is taken, and the folder there is left as it is", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        // One seed draws one nonce: a first open learns it, and its TMPDIR is gone once its scope closes.
+        const first = yield* Effect.scoped(leases.open).pipe(Random.withSeed("taken"))
+        const nonce = O.getOrThrow(decodeName(first.name)).nonce
+        const taken = path.join(cache, "beep", "t", nonce)
+        yield* fs.makeDirectory(taken)
+        yield* fs.writeFileString(path.join(taken, "work"), "another session's\n")
+        const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip, Random.withSeed("taken"))
+        assertTrue(Str.includes(`${taken} is already there`)(refused.message))
+        const work = yield* fs.readFileString(path.join(taken, "work"))
+        const leaseFileMade = yield* fs.exists(path.join(taken, ".beep-lease"))
+        const leaseFolders = yield* fs.readDirectory(home.folder)
+        strictEqual(work, "another session's\n")
+        assertFalse(leaseFileMade)
+        deepStrictEqual(leaseFolders, [])
+      })
+    })
+  )
+
+  it.effect("refuses a linked coordination file before it creates the lease", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const tmpRoot = tmpRootOf(cache)
+        const elsewhere = path.join(cache, "elsewhere")
+        yield* fs.makeDirectory(tmpRoot, { recursive: true })
+        yield* fs.writeFileString(elsewhere, "someone's file")
+        yield* fs.symlink(elsewhere, path.join(tmpRoot, ".steps-lock.sqlite"))
+        const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
+        assertTrue(Str.includes("is not a regular file")(refused.message))
+        const linkedContent = yield* fs.readFileString(elsewhere)
+        strictEqual(linkedContent, "someone's file")
+        const leaseHomeCreated = yield* fs.exists(path.join(cache, "beep", "pre-push"))
+        assertFalse(leaseHomeCreated)
+      })
+    })
+  )
+
+  it.effect("is not opened where the folder of every TMPDIR is a link, which the sweep would never clean", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const elsewhere = path.join(cache, "elsewhere")
+        const tmpRoot = path.join(cache, "beep", "t")
+        yield* fs.makeDirectory(elsewhere)
+        yield* fs.makeDirectory(path.join(cache, "beep"), { recursive: true })
+        yield* fs.symlink(elsewhere, tmpRoot)
+        const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
+        assertTrue(Str.includes(`${tmpRoot} is not a folder itself`)(refused.message))
+        const inElsewhere = yield* fs.readDirectory(elsewhere)
+        const leaseFolders = yield* fs.readDirectory(home.folder)
+        deepStrictEqual(inElsewhere, [])
+        deepStrictEqual(leaseFolders, [])
+      })
+    })
+  )
+})
+
+describe("the steps' temporary folders", () => {
+  it.effect("go with a dead lease only when their .beep-lease names that lease, and a link is never followed", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, cache }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const tmpRoot = path.join(cache, "beep", "t")
+        const gone = `${boot}-${namespace}-300-5555-aa`
+        const namesAnother = `${boot}-${namespace}-300-5555-bb`
+        const linked = `${boot}-${namespace}-300-5555-cc`
+        const live = `${boot}-${namespace}-200-7000-k3`
+        const elsewhere = path.join(root, ".fixture-elsewhere")
+        yield* Effect.forEach([gone, namesAnother, linked], (name) => fs.makeDirectory(path.join(home.folder, name)), {
+          concurrency: 1,
+          discard: true
         })
-        const passed = yield* opened({ fails: false })
-        const failed = yield* opened({ fails: true })
-        expect([passed.there, passed.after, passed.refs]).toEqual([true, false, ""])
-        expect([failed.there, failed.after, failed.refs]).toEqual([true, false, ""])
-        const owner = O.getOrThrow(decodeName(passed.name))
-        expect([owner.pid, owner.startTicks, owner.boot, owner.namespace]).toEqual([100, 5000, boot, namespace])
+        yield* fs.makeDirectory(path.join(tmpRoot, "aa"), { recursive: true })
+        yield* fs.writeFileString(path.join(tmpRoot, "aa", ".beep-lease"), gone)
+        // Its .beep-lease names a live lease of another nonce: it is not the dead lease's, nor that one's.
+        yield* fs.makeDirectory(path.join(tmpRoot, "bb"))
+        yield* fs.writeFileString(path.join(tmpRoot, "bb", ".beep-lease"), live)
+        // A link to a folder that holds the dead lease's name: neither the link nor what it points at is removed.
+        yield* fs.makeDirectory(elsewhere)
+        yield* fs.writeFileString(path.join(elsewhere, ".beep-lease"), linked)
+        yield* fs.symlink(elsewhere, path.join(tmpRoot, "cc"))
+        const report = yield* leases.sweep
+        const left = yield* fs.readDirectory(tmpRoot)
+        const pointedAt = yield* fs.exists(path.join(elsewhere, ".beep-lease"))
+        deepStrictEqual(A.sort(left, Order.String), [".steps-lock.sqlite", "bb", "cc"])
+        assertTrue(pointedAt)
+        deepStrictEqual([report.leftovers, report.folders, report.kept.length], [3, 4, 2])
+        assertTrue(A.some(report.kept, Str.includes(`does not hold lease ${namesAnother}`)))
+        assertTrue(A.some(report.kept, Str.includes("is not a folder itself (a link, a file, or unread)")))
+      })
+    })
+  )
+
+  it.effect("retries an earlier-boot lease after Git fails and after the TMPDIR marker has been removed", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache, git, root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const name = `0badbeef-${namespace}-300-5555-aa`
+        const ref = `refs/beep/pre-push/${name}`
+        const locked = path.join(root, ".git", ref + ".lock")
+        const local = path.join(home.folder, name)
+        const tmpRoot = tmpRootOf(cache)
+        const staged = path.join(tmpRoot, `.lease-${name}`)
+        const reused = path.join(tmpRoot, "aa")
+        const live = `${boot}-${namespace}-200-7000-aa`
+        yield* fs.makeDirectory(local)
+        yield* git(["update-ref", ref, "HEAD"])
+        yield* fs.writeFileString(locked, "")
+        // An interrupted sweep has already staged the retired TMPDIR and deleted its marker.
+        yield* fs.makeDirectory(staged, { recursive: true })
+        yield* fs.writeFileString(path.join(staged, "remaining"), "old data")
+        yield* fs.makeDirectory(reused)
+        yield* fs.writeFileString(path.join(reused, ".beep-lease"), live)
+        const first = yield* leases.sweep
+        const retained = yield* fs.exists(local)
+        const stagedAfter = yield* fs.exists(staged)
+        deepStrictEqual([first.folders, first.refs, retained, stagedAfter], [1, 0, true, false])
+        assertTrue(A.some(first.kept, Str.includes(`${ref} could not be deleted`)))
+
+        yield* fs.remove(locked)
+        const retry = yield* leases.sweep
+        const remainingHome = yield* fs.exists(local)
+        const liveMarker = yield* fs.readFileString(path.join(reused, ".beep-lease"))
+        deepStrictEqual([retry.folders, retry.refs, remainingHome, liveMarker], [1, 1, false, live])
+      })
+    })
+  )
+
+  it.effect("keeps the earlier-boot home when the confirmed TMPDIR cannot be removed, then retries", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache, git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const name = `0badbeef-${namespace}-300-5555-aa`
+        const ref = `refs/beep/pre-push/${name}`
+        const local = path.join(home.folder, name)
+        const tmpRoot = tmpRootOf(cache)
+        const staged = path.join(tmpRoot, `.lease-${name}`)
+        const temporary = path.join(tmpRoot, "aa")
+        yield* fs.makeDirectory(local)
+        yield* git(["update-ref", ref, "HEAD"])
+        yield* fs.makeDirectory(temporary, { recursive: true })
+        yield* fs.writeFileString(path.join(temporary, ".beep-lease"), name)
+        yield* fs.writeFileString(staged, "a conflicting path blocks removal")
+        const first = yield* leases.sweep
+        deepStrictEqual([first.folders, first.refs], [0, 1])
+        const retainedLease = yield* fs.exists(local)
+        assertTrue(retainedLease)
+        const retainedTemporary = yield* fs.exists(temporary)
+        assertTrue(retainedTemporary)
+        yield* fs.remove(staged)
+        const retry = yield* leases.sweep
+        deepStrictEqual([retry.folders, retry.refs], [2, 0])
+        const leaseAfterRetry = yield* fs.exists(local)
+        assertFalse(leaseAfterRetry)
+        const temporaryAfterRetry = yield* fs.exists(temporary)
+        assertFalse(temporaryAfterRetry)
+      })
+    })
+  )
+
+  it.live("two sweeps retire one orphan even when both start at once", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const tmp = path.join(tmpRootOf(cache), "aa")
+        const name = `${boot}-${namespace}-300-5555-aa`
+        yield* fs.makeDirectory(tmp, { recursive: true })
+        yield* fs.writeFileString(path.join(tmp, ".beep-lease"), name)
+        const reports = yield* Effect.all([leases.sweep, leases.sweep], { concurrency: 2 })
+        deepStrictEqual(
+          A.sort(
+            A.map(reports, (report) => report.folders),
+            Order.Number
+          ),
+          [0, 1]
+        )
+        deepStrictEqual(
+          A.flatMap(reports, (report) => report.kept),
+          []
+        )
+        const temporaryAfterSweeps = yield* fs.exists(tmp)
+        assertFalse(temporaryAfterSweeps)
+      })
+    })
+  )
+
+  it.effect("with no lease are listed, and removed only when the lease they name is theirs and its owner is gone", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const tmpRoot = path.join(cache, "beep", "t")
+        const dead = `${boot}-${namespace}-300-5555-dd`
+        const running = `${boot}-${namespace}-200-7000-ee`
+        const otherNonce = `${boot}-${namespace}-300-5555-ff`
+        // Another boot: with no lease folder here it may be another machine's sharing the home, so it is doubted.
+        const otherBoot = `0badbeef-${namespace}-300-5555-zz`
+        const written = [
+          { folder: "dd", lease: O.some(dead) },
+          { folder: "ee", lease: O.some(running) },
+          { folder: "gg", lease: O.some(otherNonce) },
+          { folder: "hh", lease: O.none<string>() },
+          { folder: "zz", lease: O.some(otherBoot) }
+        ]
+        yield* Effect.forEach(
+          written,
+          (each) =>
+            fs.makeDirectory(path.join(tmpRoot, each.folder), { recursive: true }).pipe(
+              Effect.andThen(
+                O.match(each.lease, {
+                  onNone: () => Effect.void,
+                  onSome: (name) => fs.writeFileString(path.join(tmpRoot, each.folder, ".beep-lease"), name)
+                })
+              )
+            ),
+          { concurrency: 1, discard: true }
+        )
+        const found = yield* leases.leftovers({ legacyIn: [], measure: false })
+        const judged = A.map(
+          found.temporary,
+          (each) =>
+            `${path.basename(each.folder)}:${O.getOrElse(
+              O.map(each.verdict, (verdict) => verdict.state),
+              () => "none"
+            )}`
+        )
+        deepStrictEqual(A.sort(judged, Order.String), ["dd:Dead", "ee:Live", "gg:none", "hh:none", "zz:Unknown"])
+        const now = yield* DateTime.now
+        const lines = leftoverLines({ found, now })
+        assertTrue(A.some(lines, (line) => Str.startsWith("TEMP")(line) && Str.includes(`DEAD lease ${dead}`)(line)))
+        const report = yield* leases.sweep
+        const left = yield* fs.readDirectory(tmpRoot)
+        deepStrictEqual(A.sort(left, Order.String), [".steps-lock.sqlite", "ee", "gg", "hh", "zz"])
+        deepStrictEqual([report.leftovers, report.folders, report.kept.length], [1, 1, 1])
+        assertTrue(
+          A.every(
+            report.kept,
+            (line) => Str.includes(path.join(tmpRoot, "zz"))(line) && Str.includes("another boot")(line)
+          )
+        )
       })
     })
   )
