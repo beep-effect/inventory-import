@@ -60,11 +60,17 @@ describe("moving, pinning and sizing in the address", () => {
     expect([back.value, back.refused]).toEqual([view, []])
   })
 
-  it("keeps two pinned columns in the order they were pinned, from the pin key alone", () => {
+  it("keeps two pinned columns in the order they were pinned with the order key, since pin names a set", () => {
     const first = sure(pinColumn(base, base, name("unitCost"), room))
     const view = sure(pinColumn(first, base, name("sku"), room))
-    expect(writeView(view, options)).toEqual([["pin", "unitCost.start,sku.start"]])
+    expect(writeView(view, options)).toEqual([
+      ["pin", "unitCost.start,sku.start"],
+      ["order", "unitCost,sku,name,category,uom,quantityOnHand,reorderPoint,isActive,lotTracked,tags,firstReceivedOn,discontinuedOn,dimensions,vendors,createdAt"]
+    ])
     expect(order(readView(writeView(view, options), options).value).slice(0, 3)).toEqual(["unitCost", "sku", "name"])
+    // Pinned in the definition's order, the pins alone give it: no order key.
+    const inOrder = sure(pinColumn(sure(pinColumn(base, base, name("sku"), room)), base, name("unitCost"), room))
+    expect(writeView(inOrder, options)).toEqual([["pin", "sku.start,unitCost.start"]])
   })
 
   it("reads a link written before this build as it read then", () => {
@@ -72,6 +78,33 @@ describe("moving, pinning and sizing in the address", () => {
     expect(read.refused).toEqual([])
     expect(A.take(order(read.value), 2)).toEqual(["name", "sku"])
     expect(A.every(read.value.columns, (column, index) => O.getOrUndefined(column.width) === O.getOrUndefined(base.columns[index]!.width))).toBe(true)
+  })
+
+  // Each drawn as the reader at 9f4b6a91e (before order and width) read it, its columns then laid out by placeHeld:
+  // the shown columns in order, each with its pin, and what it refused. Captured from that commit's own reader.
+  const before: ReadonlyArray<{
+    readonly table: "items" | "every"
+    readonly entries: ReadonlyArray<readonly [string, string]>
+    readonly refused: ReadonlyArray<string>
+    readonly drawn: ReadonlyArray<string>
+  }> = [
+    { table: "items", entries: [["pin", "sku.start,name.start"]], refused: [], drawn: ["name:Start", "sku:Start", "category:None", "uom:None", "unitCost:None", "quantityOnHand:None", "isActive:None", "vendors:None"] },
+    { table: "items", entries: [["pin", "name.start,sku.start"]], refused: [], drawn: ["name:Start", "sku:Start", "category:None", "uom:None", "unitCost:None", "quantityOnHand:None", "isActive:None", "vendors:None"] },
+    { table: "items", entries: [["hide", "sku"], ["pin", "name.start"]], refused: [], drawn: ["name:Start", "category:None", "uom:None", "unitCost:None", "quantityOnHand:None", "reorderPoint:None", "isActive:None", "lotTracked:None", "tags:None", "firstReceivedOn:None", "discontinuedOn:None", "dimensions:None", "vendors:None", "createdAt:None"] },
+    { table: "items", entries: [["pin", "unitCost.start,uom.start"]], refused: [], drawn: ["uom:Start", "unitCost:Start", "name:None", "sku:None", "category:None", "quantityOnHand:None", "isActive:None", "vendors:None"] },
+    { table: "items", entries: [["pin", "uom.start,quantityOnHand.start,name.start"], ["hide", "category"]], refused: [], drawn: ["name:Start", "uom:Start", "quantityOnHand:Start", "sku:None", "unitCost:None", "reorderPoint:None", "isActive:None", "lotTracked:None", "tags:None", "firstReceivedOn:None", "discontinuedOn:None", "dimensions:None", "vendors:None", "createdAt:None"] },
+    { table: "items", entries: [["show", "tags,vendors"], ["pin", "vendors.start,tags.start"]], refused: [], drawn: ["tags:Start", "vendors:Start", "name:None", "sku:None", "category:None", "uom:None", "unitCost:None", "quantityOnHand:None", "isActive:None"] },
+    { table: "every", entries: [["pin", "boolean.start"]], refused: ['pin: "boolean.start"'], drawn: ["name:None", "flag:None", "byte:None", "short:None", "integer:None", "long:None", "float:None", "double:None", "decimal:None", "day:None", "instant:None", "tags:None", "size:None"] },
+    { table: "every", entries: [["pin", "integer.start,boolean.start"]], refused: ['pin: "boolean.start"'], drawn: ["integer:Start", "name:None", "flag:None", "byte:None", "short:None", "long:None", "float:None", "double:None", "decimal:None", "day:None", "instant:None", "tags:None", "size:None"] }
+  ]
+
+  it.each(before)("reads $entries as the reader before order and width did", ({ drawn, entries, refused, table }) => {
+    const opened = table === "items" ? base : initialView(everyTypeLayout, 1440, everyTypeAround)
+    const read = readView(entries, { prefix: "", base: opened })
+    expect(read.refused).toEqual(refused)
+    expect(
+      A.map(A.filter(read.value.columns, (column) => !column.hidden), (column) => `${column.property}:${column.pin}`)
+    ).toEqual(drawn)
   })
 
   it("puts a column the order leaves out after the ones it names, in the table's order", () => {

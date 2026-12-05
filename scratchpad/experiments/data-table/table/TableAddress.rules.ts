@@ -700,50 +700,31 @@ const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =
 const listKey = (prefix: string, key: ViewKey, list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
   A.isReadonlyArrayEmpty(list) ? [] : [[keyOf(prefix, key), A.join(list, ",")] as const]
 
-const pinRank: { readonly [K in ColumnPin]: number } = { Start: 0, None: 1, End: 2 }
-
-// The columns grouped by where they are held, the held ones in the order `listed` names them (a held column it does
-// not name after them, in its place), the rest in their own order: the order the `pin` key alone gives a view.
-const byPins = (columns: ReadonlyArray<ColumnView>, listed: ReadonlyArray<string>): ReadonlyArray<ColumnView> =>
-  A.map(
-    A.sort(
-      A.map(columns, (column, index) => [column, index] as const),
-      Order.combine(
-        Order.mapInput(Num.Order, ([column]: readonly [ColumnView, number]) => pinRank[column.pin]),
-        Order.mapInput(Num.Order, ([column, index]: readonly [ColumnView, number]) =>
-          ColumnPin.is.None(column.pin)
-            ? index
-            : O.getOrElse(A.findFirstIndex(listed, (name) => name === column.property), () => listed.length + index)
-        )
-      )
-    ),
-    ([column]) => column
-  )
-
 const namesIn = (columns: ReadonlyArray<ColumnView>): ReadonlyArray<string> =>
   A.map(columns, (column) => column.property)
 
-const heldNames = (view: TableView): ReadonlyArray<string> =>
-  namesIn(A.filter(view.columns, (column) => !ColumnPin.is.None(column.pin)))
-
-// The order the view's columns would have from the table's opening order and the view's `pin` key alone.
+// The order the view's columns would have from the table's opening order and the view's `pin` key alone: `pin` is a
+// set, so its columns keep the definition's order within their group, whatever order the key names them in. An
+// address written before `order` read so, and still does; an order the pins alone do not give is kept by `order`.
 const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> =>
   namesIn(
-    byPins(
-      A.map(base.columns, (column) =>
-        ColumnView.make({
-          ...column,
-          pin: O.getOrElse(
-            O.map(
-              A.findFirst(view.columns, (found) => found.property === column.property),
-              (found) => found.pin
-            ),
-            () => column.pin
-          )
-        })
-      ),
-      heldNames(view)
-    )
+    groupByPin(
+      TableView.make({
+        ...base,
+        columns: A.map(base.columns, (column) =>
+          ColumnView.make({
+            ...column,
+            pin: O.getOrElse(
+              O.map(
+                A.findFirst(view.columns, (found) => found.property === column.property),
+                (found) => found.pin
+              ),
+              () => column.pin
+            )
+          })
+        )
+      })
+    ).columns
   )
 
 // Each column sized apart from how the table opened as `<column>.<pixels>` (`unitCost.144`).
@@ -994,7 +975,9 @@ export const readView: {
     })
   )
   return {
-    value: arrangedView(
+    // Grouped by where the columns are held: in the `order` key's order where there is one, else in the definition's
+    // order, as an address written before `order` read (`pin` names a set, not an order).
+    value: groupByPin(
       TableView.make({
       columns: A.map(laidOut, (column) =>
         ColumnView.make({
@@ -1032,9 +1015,7 @@ export const readView: {
       coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on }),
       groupBy: O.getOrElse(grouped, () => options.base.groupBy),
       closed: O.getOrElse(closed, () => options.base.closed)
-      }),
-      O.isSome(ordering),
-      O.match(pinned, { onNone: () => heldNames(options.base), onSome: (found) => A.map(found, ([name]) => name) })
+      })
     ),
     refused: A.appendAll(
       A.appendAll(
@@ -1060,13 +1041,3 @@ export const readView: {
     )
   }
 })
-
-// A view read from the address, grouped by where its columns are held: kept in the `order` key's order where there is
-// one, else the held columns in the order the `pin` key names them.
-const arrangedView = (view: TableView, ordered: boolean, held: ReadonlyArray<string>): TableView =>
-  ordered
-    ? groupByPin(view)
-    : O.match(A.match(byPins(view.columns, held), { onEmpty: O.none, onNonEmpty: O.some }), {
-        onNone: () => view,
-        onSome: (columns) => TableView.make({ ...view, columns })
-      })
