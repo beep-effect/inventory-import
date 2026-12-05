@@ -1,0 +1,41 @@
+name: Dependency update rehearsal
+on:
+  push:
+    branches: [automation/deps-repin-12-05-26]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 85551a9115e27737c6ecfd4c53a8064590484fb0
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run beep vendor alchemy repin 489dac8 --no-full-check
+      - name: Save generated pin for the dependency PR
+        run: |
+          git add -u
+          git add -- vendor/alchemy
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(deps): repin the vendored Alchemy packages"
+          git branch generated-alchemy-pin HEAD
+          git bundle create "$RUNNER_TEMP/alchemy.bundle" refs/heads/generated-alchemy-pin ^HEAD^
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-alchemy-pin
+          path: ${{ runner.temp }}/alchemy.bundle
+          retention-days: 3
+      - name: Install ripgrep for the CLI packet-search test
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+      - run: bun run build
+      - run: bun run lint
+      - run: bun run check
