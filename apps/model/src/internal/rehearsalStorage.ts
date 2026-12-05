@@ -244,10 +244,9 @@ const validateSchema = (schema: ReadonlyArray<CatalogEntry>) => {
 }
 
 // Cloudflare reserves `_cf_` and the local runtime keeps its own `__miniflare_` tables: neither is user storage.
-const isRuntimeReserved = (table: string): boolean => {
-  const lower = Str.toLowerCase(table)
-  return Str.startsWith(lower, "_cf_") || Str.startsWith(lower, "__miniflare_")
-}
+// SQLite compares table names without case, so the prefixes are matched the same way.
+const runtimeReserved = /^(?:_cf_|__miniflare_)/i
+const isRuntimeReserved = (table: string): boolean => runtimeReserved.test(table)
 
 // The platform's own tables (KV and the alarm's metadata) are not user storage and are never copied.
 const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {

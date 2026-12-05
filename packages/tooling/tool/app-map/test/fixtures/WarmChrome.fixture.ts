@@ -8,6 +8,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as ManagedRuntime from "effect/ManagedRuntime"
 
 import { chromium } from "playwright-core"
 
@@ -22,9 +23,9 @@ const warmChrome = Effect.gen(function* () {
       Effect.promise(() => browser.newPage()).pipe(Effect.flatMap((page) => Effect.promise(() => page.close()))),
     (browser) => Effect.promise(() => browser.close())
   )
-}).pipe(Effect.provide(NodeServices.layer))
+})
 
 /** Vitest's global setup for the slow project: it starts Chrome once, opens and closes one page, and closes it. */
 export default function setup(): Promise<void> {
-  return Effect.runPromise(warmChrome)
+  return ManagedRuntime.make(NodeServices.layer).runPromise(warmChrome)
 }
