@@ -1,8 +1,8 @@
 /**
- * The scratchpad: a folder beside the workspaces, not one of them, whose experiments import every
- * package of the repository from the root's install. An idea is tried in a folder of its own
- * (named for it, in the scratchpad's `experiments` folder). The root check type-checks its TypeScript with the shared Effect profile
- * and checks imports, keys and home paths.
+ * The scratchpad: a folder beside the workspaces, not one of them, whose experiments import every package of the
+ * repository from the root's install. An idea is tried in a folder of its own (named for it, in the scratchpad's
+ * `experiments` folder). The root check type-checks its TypeScript with the shared Effect profile and checks
+ * imports, keys and home paths.
  *
  * **Details**
  *
