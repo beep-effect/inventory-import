@@ -33,12 +33,13 @@ import { stagedTableOf } from "./support.ts"
 const headings = ["SKU", "Name", "Category", "Unit", "Cost", "Vendors"]
 
 const reviewOf = (input: {
+  readonly headings?: ReadonlyArray<string>
   readonly lines: ReadonlyArray<Readonly<Record<string, string>>>
   readonly storedItems: ReadonlyArray<StoredItem>
 }) =>
   review({
     formatters: englishReviewFormatters,
-    table: stagedTableOf({ fileName: "stored.csv", headings, lines: input.lines }),
+    table: stagedTableOf({ fileName: "stored.csv", headings: input.headings ?? headings, lines: input.lines }),
     itemsOf: itemsOfRow,
     choices: [],
     createdIds: [],
@@ -93,6 +94,31 @@ it("names every field that differs, however many, each with both values", () => 
       stored: ComparedValue.cases.Dollars.make({ amount: BigDecimal.make(3n, 0) }),
       file: ComparedValue.cases.Dollars.make({ amount: BigDecimal.make(2n, 0) })
     })
+  )
+})
+
+it("keeps each quantity's unit and each tracking flag when comparing a file to the stored item", () => {
+  const line = { SKU: "BBB-0001", Name: "Oak Crate", Category: "packaging", Unit: "BX", Cost: "2" }
+  const current = reviewOf({
+    headings: [...headings, "Quantity on hand", "Lot tracked"],
+    lines: [{ ...line, Unit: "EA", "Quantity on hand": "12", "Lot tracked": "true" }],
+    storedItems: [storedAs(line)]
+  })
+  const reason = questionOf(current)
+  assertTrue(RowReason.guards.StoredDiffers(reason), "expected a stored item comparison")
+  expect(reason.differences).toEqual(
+    expect.arrayContaining([
+      {
+        field: "quantityOnHand",
+        stored: ComparedValue.cases.Quantity.make({ count: 0, unit: "BX" }),
+        file: ComparedValue.cases.Quantity.make({ count: 12, unit: "EA" })
+      },
+      {
+        field: "lotTracked",
+        stored: ComparedValue.cases.No.make({}),
+        file: ComparedValue.cases.Yes.make({})
+      }
+    ])
   )
 })
 
