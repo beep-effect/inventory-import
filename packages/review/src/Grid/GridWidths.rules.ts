@@ -266,7 +266,9 @@ export const xsButton: {
    * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * xsButton(false)("") // => 16
    * ```
    */
@@ -281,7 +283,9 @@ export const xsButton: {
    * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * xsButton("Save", true) - xsButton("Save", false) // => 2
    * ```
    */

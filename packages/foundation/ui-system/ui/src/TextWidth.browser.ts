@@ -74,7 +74,9 @@ export const textWidth: {
    * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * const measure = textWidth({ medium: true, mono: true })
    * measure("A123") // => 30
    * ```
@@ -90,7 +92,9 @@ export const textWidth: {
    * import { onTestFinished, vi } from "vitest"
    *
    * vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) })
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * textWidth("", { medium: false, mono: false }) // => 0
    * ```
    */

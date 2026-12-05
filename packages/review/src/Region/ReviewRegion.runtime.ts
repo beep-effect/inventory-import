@@ -381,6 +381,10 @@ export const makeRegion: {
    * import * as Atom from "effect/reactivity/Atom"
    * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
    *
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * vi.hoisted(() => { vi.stubGlobal("document", { cookie: "" }) })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
    * const decisions = Atom.make(proposing([]))
    * const input: RegionInput = {
@@ -408,6 +412,10 @@ export const makeRegion: {
    * import * as Atom from "effect/reactivity/Atom"
    * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
    *
+   * import { onTestFinished, vi } from "vitest"
+   *
+   * vi.hoisted(() => { vi.stubGlobal("document", { cookie: "" }) })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
    * const registry = AtomRegistry.make()
    * const decisions = Atom.make(proposing([]))
    * const input: RegionInput = {

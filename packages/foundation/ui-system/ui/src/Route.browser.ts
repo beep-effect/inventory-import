@@ -59,7 +59,9 @@ export const navigate: {
    * }
    *
    * vi.stubGlobal("window", { location: address, history })
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * navigate({ replace: true })("/items?page=2")
    * addressNow() // => "/items?page=2"
    * writes // => ["replace"]
@@ -84,7 +86,9 @@ export const navigate: {
    * }
    *
    * vi.stubGlobal("window", { location: address, history })
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * navigate("/items", { replace: false })
    * navigate("/items", { replace: false })
    * addressNow() // => "/items"
