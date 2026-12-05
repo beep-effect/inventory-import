@@ -11,11 +11,11 @@ import * as Eq from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
@@ -46,8 +46,6 @@ const isRow = QueuedCommand.guards.DecideRow
 const isUndoRow = QueuedCommand.guards.UndoRowStep
 const isUndoGroup = QueuedCommand.guards.UndoGroup
 const isRowCommand = QueuedCommand.isAnyOf(["DecideRow", "UndoRowStep"])
-const isGroupCount = S.is(GroupCounted.Event)
-const isGroupDecision = S.is(GroupDecided.Event)
 
 const withCommand = (command: QueuedReviewAct["command"]): QueuedReviewAct =>
   QueuedReviewAct.make({ commandId: RequestId.make(SecureRandom.uuidV4Unsafe()), command })
@@ -91,8 +89,10 @@ const groupsAfter = Effect.fnUntraced(function* ({
         top: 0
       }),
       (seen, event) => {
-        const decisions = isGroupDecision(event) ? HashMap.set(seen.decisions, event.change, event) : seen.decisions
-        if (!isGroupCount(event)) return { ...seen, decisions }
+        const decisions = GroupDecided.Event.is(event)
+          ? HashMap.set(seen.decisions, event.change, event)
+          : seen.decisions
+        if (!GroupCounted.Event.is(event)) return { ...seen, decisions }
         return {
           changes:
             event.change > command.sawGroup
@@ -148,15 +148,15 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
     return send(resent)
   }
   if (Outcome.is.HeldThenSentAgain(outcome) && isUndoRow(command)) {
-    if (S.is(UndoneSince)(rejection) && !O.contains(R.get(read.undone, command.row), rejection.change)) return hold
-    if (S.is(MatchedSince)(rejection) && matchingOf(read) < rejection.matching) return hold
+    if (UndoneSince.is(rejection) && !O.contains(R.get(read.undone, command.row), rejection.change)) return hold
+    if (MatchedSince.is(rejection) && matchingOf(read) < rejection.matching) return hold
     return send(redoRowUndo({ command, read }))
   }
-  if (Outcome.is.HeldThenSentAgain(outcome) && isUndoGroup(command) && S.is(ReviewMovedOn)(rejection)) {
+  if (Outcome.is.HeldThenSentAgain(outcome) && isUndoGroup(command) && ReviewMovedOn.is(rejection)) {
     if (read.place.change < rejection.last) return hold
     return send(withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })))
   }
-  if (Outcome.is.StaysUntil(outcome) && S.is(GroupedAfter)(rejection)) {
+  if (Outcome.is.StaysUntil(outcome) && GroupedAfter.is(rejection)) {
     if (read.place.change < rejection.last || A.some(read.groups, (group) => group.change === rejection.last))
       return hold
     if (isUndoRow(command)) return send(redoRowUndo({ command, read }))
@@ -164,7 +164,7 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
       return send(withCommand(UndoGroup.Command.make({ ...command, seen: read.place.change })))
     }
   }
-  if (Outcome.is.SentAgainWithout(outcome) && isRow(command) && S.is(MatchedSince)(rejection)) {
+  if (Outcome.is.SentAgainWithout(outcome) && isRow(command) && MatchedSince.is(rejection)) {
     if (matchingOf(read) < rejection.matching) return hold
     const before = A.findFirst(read.columnsAt, (at) => at.matching === command.madeOn)
     if (O.isNone(before)) return hold
@@ -172,19 +172,19 @@ export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
     const moved = A.filter(fields, (field) =>
       A.some(later, (at) => !Eq.equals(before.value.columns[field], at.columns[field]))
     )
-    const old = yield* S.decodeEffect(FlagsText)(command.flags)
+    const old = yield* FlagsText.decodeEffect(command.flags)
     const parts = A.filter(read.takenBack, (part) => part.rowId === command.row && part.matching > command.madeOn)
     const skuMoved = A.contains(moved, "sku")
-    const stripped = decisionOf({
+    const stripped = RowDecision.fromParts({
       accepted: A.filter(old.accepted, (field) => !A.contains(moved, field)),
       reverted: A.filter(old.reverted, (field) => !A.contains(moved, field)),
       edits: old.edits,
       stored:
-        skuMoved || A.some(parts, (part) => TakenBackKind.is.Stored(part.kind)) ? nothingDecided.stored : old.stored,
-      place: skuMoved && RowPlace.guards.Kept(old.place) ? nothingDecided.place : old.place
+        skuMoved || A.some(parts, (part) => TakenBackKind.is.Stored(part.kind)) ? RowDecision.empty.stored : old.stored,
+      place: skuMoved && RowPlace.guards.Kept(old.place) ? RowDecision.empty.place : old.place
     })
-    if (S.toEquivalence(FlagsText)(stripped, nothingDecided)) return drop
-    const flags = yield* S.encodeEffect(FlagsText)(stripped)
+    if (FlagsText.equivalence(stripped, RowDecision.empty)) return drop
+    const flags = yield* FlagsText.encodeEffect(stripped)
     return send(withCommand(DecideRow.Command.make({ ...command, flags, madeOn: matchingOf(read) })))
   }
   return hold
@@ -204,7 +204,7 @@ export const retryAfterRematch = ({
   readonly act: QueuedReviewAct
   readonly failure: O.Option<unknown>
 }): Effect.Effect<Retry> => {
-  const refused = O.filter(failure, S.is(QueuedActRefused))
+  const refused = O.filter(failure, QueuedActRefused.is)
   if (O.isNone(refused) || !Outcome.is.SentAgainWithout(refused.value.outcome)) return Effect.succeed(hold)
   return client.ImportReview({ importId: act.command.importId }).pipe(
     Effect.flatMap((read) => retryQueuedReviewAct({ client, act, refusal: refused.value, read })),

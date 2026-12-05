@@ -18,18 +18,26 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { location } from "@inventory/ui/Route.atoms"
 
 import { $I } from "../internal/identity.ts"
 
 const PublicClient = S.Struct({
   client_name: S.String.pipe(S.annotateKey({ description: "The name the client registered" }), S.optionalKey)
-}).pipe($I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }))
+}).pipe(
+  $I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }),
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
 const ConsentRedirect = S.Struct({
   redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
   url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
-}).pipe($I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }))
+}).pipe(
+  $I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }),
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
 /**
  * The client id on the consent address, when the authorization redirect put one there.

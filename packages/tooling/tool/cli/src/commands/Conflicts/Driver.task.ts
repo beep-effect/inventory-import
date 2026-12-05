@@ -26,7 +26,7 @@ import type { Line } from "../../Report.schema.ts"
 import { Stream, err, out } from "../../Report.schema.ts"
 import { DriverKind } from "./Conflicts.schema.ts"
 import { driverCommand, driverKindOf, driverName, driverWords } from "./Driver.data.ts"
-import { KeepaliveStep, keepaliveClause, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
+import { KeepaliveStep, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
 import { commonHeadings, cutPlan, keyedOnce, mergeRows, putBack } from "./PlanMerge.rules.ts"
 
 /** The three files git wrote, and the path of the file they are versions of. */
@@ -189,7 +189,7 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
         ]
       ] as const
   }
-  return [keepaliveClause(step), A.empty<Line>()] as const
+  return [KeepaliveStep.keepaliveClause(step), A.empty<Line>()] as const
 })
 
 /**

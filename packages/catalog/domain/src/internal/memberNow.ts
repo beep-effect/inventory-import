@@ -8,15 +8,11 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-
-const memberIdOf = S.decodeOption(MemberId)
-const organizationIdOf = S.decodeOption(OrganizationId)
 
 /**
  * The member record `sessions` holds now for `member`, or none. An event's ids are the actor's, which the model only
@@ -88,8 +84,14 @@ export const memberNow: {
     sessions: SessionLookupShape,
     member: { readonly id: string; readonly organizationId: string }
   ): Effect.Effect<O.Option<Member>, StorageUnavailable> =>
-    O.match(O.all({ id: memberIdOf(member.id), organizationId: organizationIdOf(member.organizationId) }), {
-      onNone: () => Effect.succeedNone,
-      onSome: (ids) => sessions.memberNow(ids)
-    })
+    O.match(
+      O.all({
+        id: MemberId.decodeOption(member.id),
+        organizationId: OrganizationId.decodeOption(member.organizationId)
+      }),
+      {
+        onNone: () => Effect.succeedNone,
+        onSome: (ids) => sessions.memberNow(ids)
+      }
+    )
 )

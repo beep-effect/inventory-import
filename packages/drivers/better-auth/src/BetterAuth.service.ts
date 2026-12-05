@@ -41,7 +41,6 @@ import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
-import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
 import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
 import type { AuthSession } from "./BetterAuth.schema.ts"
 import {
@@ -121,8 +120,6 @@ const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Ef
   return Redacted.make(Base64.encode(bytes))
 })
 
-const failedAt = (operation: BetterAuthOperation) => (cause: unknown) => BetterAuthError.make({ operation, cause })
-
 const parseUrl = S.decodeUnknownOption(S.URLFromString)
 
 interface TraceRoute {
@@ -148,7 +145,7 @@ const endpointTemplate: {
       O.filter(({ pathname }) => Str.startsWith(`${basePath}/`)(pathname)),
       O.map(({ pathname }) => Str.slice(Str.length(basePath))(pathname)),
       O.filter((suffix) => !Str.includes("//")(suffix)),
-      O.flatMap((suffix) => O.map(S.decodeOption(RoutePath)(suffix), (path) => ({ suffix, path }))),
+      O.flatMap((suffix) => O.map(RoutePath.decodeOption(suffix), (path) => ({ suffix, path }))),
       O.flatMap(({ suffix, path }) => {
         const trailingSlash = Str.endsWith("/")(suffix)
         const segments = Str.split("/")(path)
@@ -274,10 +271,13 @@ export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")
   options: { readonly issuer: string; readonly audience: string; readonly scope: string }
 ): Effect.fn.Return<McpBearerVerdict, BetterAuthError> {
   if (!isAccessToken(token)) return rejected(401)
-  const context = yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Handle") })
+  const context = yield* Effect.tryPromise({
+    try: () => auth.$context,
+    catch: BetterAuthError.fromOperationError("Handle")
+  })
   const rows = yield* Effect.tryPromise({
     try: () => context.adapter.findMany<StoredKey>({ model: "jwks" }),
-    catch: failedAt("Handle")
+    catch: BetterAuthError.fromOperationError("Handle")
   })
   const instant = yield* DateTime.now
   const now = DateTime.toEpochMillis(instant)
@@ -308,7 +308,10 @@ export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(fun
   auth: GrantStore,
   input: { readonly userId: string; readonly clientId: string; readonly referenceId: string }
 ): Effect.fn.Return<boolean, BetterAuthError> {
-  const context = yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Handle") })
+  const context = yield* Effect.tryPromise({
+    try: () => auth.$context,
+    catch: BetterAuthError.fromOperationError("Handle")
+  })
   const rows = yield* Effect.tryPromise({
     try: () =>
       context.adapter.findMany<{ readonly id?: string }>({
@@ -319,7 +322,7 @@ export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(fun
           { field: "referenceId", value: input.referenceId }
         ]
       }),
-    catch: failedAt("Handle")
+    catch: BetterAuthError.fromOperationError("Handle")
   })
   return A.isReadonlyArrayNonEmpty(O.fromNullishOr(rows).pipe(O.getOrElse(() => A.empty<{ readonly id?: string }>())))
 })
@@ -447,22 +450,22 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           )
           // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
-          yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Start") })
+          yield* Effect.tryPromise({ try: () => auth.$context, catch: BetterAuthError.fromOperationError("Start") })
           // The options read back are the ones `options(...)` gave it just above.
-          const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
+          const { basePath, skipTrailingSlashes } = yield* AuthDriverOptions.decodeEffect(auth.options).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(BetterAuthInvariant.make({ message: "The options given to Better Auth did not read back" }))
             )
           )
           const tracePrefix = parseUrl(auth.options.baseURL).pipe(
-            O.flatMap(({ pathname }) => S.decodeOption(RoutePath)(pathname)),
+            O.flatMap(({ pathname }) => RoutePath.decodeOption(pathname)),
             O.filter(Str.isNonEmpty),
             O.match({ onNone: () => basePath, onSome: identity })
           )
           const routes = A.filterMap(
             R.values(auth.api),
             Filter.fromPredicateOption((endpoint): O.Option<TraceRoute> => {
-              if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return O.none()
+              if (!P.hasProperty(endpoint, "path") || !AuthEndpoint.is(endpoint.path)) return O.none()
               const { options: routing } = endpoint
               if (
                 P.hasProperty(routing, "metadata") &&
@@ -471,7 +474,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               )
                 return O.none()
               const { method } = routing
-              return O.map(S.decodeOption(RoutePath)(endpoint.path), (path) => ({
+              return O.map(RoutePath.decodeOption(endpoint.path), (path) => ({
                 template: endpoint.path,
                 methods: A.isArray(method) ? method : [method],
                 trailingSlash: Str.endsWith("/")(endpoint.path),
@@ -494,7 +497,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             })
             const response = yield* Effect.tryPromise({
               try: () => auth.handler(request),
-              catch: failedAt("Handle")
+              catch: BetterAuthError.fromOperationError("Handle")
             }).pipe(
               Effect.catchTag("BetterAuthError", (failure) =>
                 auth.options.onAPIError?.throw === true
@@ -512,9 +515,9 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
             const answer = yield* Effect.tryPromise({
               try: () => auth.api.getSession({ headers }),
-              catch: failedAt("Session")
+              catch: BetterAuthError.fromOperationError("Session")
             })
-            const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("Session")))
+            const found = yield* authSessionOf(answer).pipe(BetterAuthError.mapError("Session"))
             yield* Span.note({ "auth.signed_in": O.isSome(found) })
             return found
           }, Span.outcome())

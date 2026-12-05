@@ -22,12 +22,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import {
-  ComponentNamesFinding,
-  componentNames,
-  componentNamesRead,
-  componentNamesSentence
-} from "../src/commands/Laws/ComponentNames.check.ts"
+import { ComponentNamesFinding, componentNames, componentNamesRead } from "../src/commands/Laws/ComponentNames.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { NameFault } from "../src/commands/Laws/internal/componentNamesCode.ts"
 import { ComponentNamesAt, namedFileOf, readComponentNames } from "../src/commands/Laws/internal/componentNamesCode.ts"
@@ -81,7 +76,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* componentNames()
-  return render(componentNamesSentence)(found)
+  return render(ComponentNamesFinding.componentNamesSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -368,7 +363,7 @@ export default ItemsTable
       (component: string, fault: NameFault, stem: string): ReadonlyArray<string>
     } = dual(3, (component: string, fault: NameFault, stem: string) =>
       printed(
-        render(componentNamesSentence)([
+        render(ComponentNamesFinding.componentNamesSentence)([
           ComponentNamesFinding.cases.At.make({ place: "packages/stock/web/src/a.tsx:3", stem, component, fault })
         ])
       )

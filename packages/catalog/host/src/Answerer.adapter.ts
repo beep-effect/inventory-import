@@ -13,10 +13,9 @@ import * as S from "effect/Schema"
 
 import * as Span from "@beep/observability/Span"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelAnswered, ModelPrompt, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
 
-import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { AnswererShape } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
@@ -62,14 +61,6 @@ export const answeredByModel = (answered: ModelAnswered): AiAnswer<unknown>["ans
   AnsweredBy.cases.Model.make({ provider: "OpenRouter", model: answered.model, fallback: answered.fallback })
 
 /**
- * A failure as the contract words it: the trouble, its sentence (`modelSentences`), and whether trying again helps.
- *
- * @category constructors
- */
-export const aiUnavailableOf = (error: ModelUnavailable): AiUnavailable =>
-  aiUnavailable({ kind: error.trouble, retryable: error.retryable })
-
-/**
  * What a model is asked through `askModel`: the question, the schema its answer decodes through, and its limits.
  *
  * @category models
@@ -86,7 +77,7 @@ const requestAnswer = Effect.fn("Model.ask")(
   }): Effect.fn.Return<AiAnswer<Sc["Type"]>, AiUnavailable> {
     const { router, prompt, schema } = request
     const question = yield* prompt
-    const answer = yield* router.generateObject(question, schema).pipe(Effect.mapError(aiUnavailableOf))
+    const answer = yield* router.generateObject(question, schema).pipe(AiUnavailable.mapError)
     return aiAnswer<Sc["Type"]>(schema).make({ value: answer.value, answeredBy: answeredByModel(answer.answered) })
   },
   <A, E, R>(effect: Effect.Effect<AiAnswer<A>, E, R>, request: { readonly name: string }) =>
@@ -162,7 +153,7 @@ export const askModel: {
   requestAnswer({
     router: self,
     name: options.name,
-    prompt: S.decodeEffect(ModelPrompt)(options).pipe(
+    prompt: ModelPrompt.decodeEffect(options).pipe(
       ownValue(`askModel: the question "${options.name}" did not read as the model's prompt`)
     ),
     schema: options.schema

@@ -15,10 +15,12 @@ import { setSessionCookie } from "better-auth/cookies"
 import { oneTimeToken } from "better-auth/plugins/one-time-token"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { newHandoffToken, withHandoffExpiry } from "./internal/handoffSession.ts"
+import { $I } from "./internal/identity.ts"
 
 /** Bind both actions to the public origin Better Auth resolved for the request. */
 const issuingRequest = ({
@@ -36,10 +38,13 @@ const issuingRequest = ({
     )
   )
 
-/** Include the issuing origin in the lookup even when two hostnames reach the same database. */
 /** The new session keeps the source's organization; the stored row says none as NULL. */
-const storedOrganization = S.encodeEffect(S.OptionFromNullOr(S.String))
+const StoredOrganization = S.OptionFromNullOr(S.String).pipe(
+  $I.annotate("StoredOrganization", { description: "The handed-off session's organization as its stored row says it" }),
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
 
+/** Include the issuing origin in the lookup even when two hostnames reach the same database. */
 const tokensAt = (origin: string) =>
   oneTimeToken({
     disableClientRequest: true,
@@ -53,6 +58,14 @@ const tokensAt = (origin: string) =>
         )
     }
   }).endpoints
+
+class HandoffOrganization extends S.Opaque<HandoffOrganization, { readonly brand: unique symbol }>()(
+  S.Struct({ activeOrganizationId: S.String }).pipe(
+    $I.annotate("HandoffOrganization", { description: "The active organization read from the handing-off session" })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 const handoffRefused = (error: unknown) =>
   isAPIError(error) && error.statusCode === 400
@@ -114,9 +127,11 @@ export const browserHandoff: AuthPluginDeclaration = {
                 catch: handoffRefused
               })
               const source = session.session
-              const scope = S.decodeUnknownOption(S.Struct({ activeOrganizationId: S.String }))(source)
+              const scope = HandoffOrganization.decodeUnknownOption(source)
               const organization = scope.pipe(O.map((value) => value.activeOrganizationId))
-              const activeOrganizationId = yield* storedOrganization(organization).pipe(Effect.mapError(handoffRefused))
+              const activeOrganizationId = yield* StoredOrganization.encodeEffect(organization).pipe(
+                Effect.mapError(handoffRefused)
+              )
               const independent = yield* Effect.tryPromise({
                 try: () =>
                   ctx.context.internalAdapter.createSession(

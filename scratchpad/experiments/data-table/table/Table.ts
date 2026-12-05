@@ -218,31 +218,33 @@ const definitionBuilder: {
         keep,
         derived: metadata.derived,
         columns: A.map(names, (property) => {
-          const given = HashMap.get(columns, property)
-          const options: ColumnOptions<string> = O.isSome(given) ? given.value : {}
-          const parameters = O.fromNullishOr(options.parameters)
-          const cell = O.fromUndefinedOr(options.cell)
-          const rule = O.fromUndefinedOr(options.format)
-          return {
-            property,
-            label: O.fromUndefinedOr(options.label),
-            access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
-            drawing: O.match(cell, {
-              onNone: () =>
-                O.match(rule, {
-                  onNone: () => byType,
-                  onSome: (format) => DrawingInput.Format({ rule: format })
-                }),
-              onSome: (name) =>
-                DrawingInput.Cell({
-                  name,
-                  ...O.match(rule, { onNone: () => ({}), onSome: (format) => ({ rule: format }) })
-                })
-            }),
-            parameters: O.isSome(parameters) ? parameters.value : noParameters,
-            without: { ...defaultRemovals, ...options.without },
-            opening: { ...defaultOpening, ...options.opening }
+          const inputOf = (options: ColumnOptions<string>) => {
+            const cell = O.fromUndefinedOr(options.cell)
+            const rule = O.fromUndefinedOr(options.format)
+            return {
+              property,
+              label: O.fromUndefinedOr(options.label),
+              access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
+              drawing: O.match(cell, {
+                onNone: () =>
+                  O.match(rule, {
+                    onNone: () => byType,
+                    onSome: (format) => DrawingInput.Format({ rule: format })
+                  }),
+                onSome: (name) =>
+                  DrawingInput.Cell({
+                    name,
+                    ...O.match(rule, { onNone: () => ({}), onSome: (format) => ({ rule: format }) })
+                  })
+              }),
+              // Each parameter left out takes its schema's starting value.
+              parameters: FormatParameters.make({ ...options.parameters }),
+              without: { ...defaultRemovals, ...options.without },
+              opening: { ...defaultOpening, ...options.opening }
+            }
           }
+          // A column the options do not name is drawn as one given no options.
+          return columns.pipe(HashMap.get(property), O.match({ onNone: () => inputOf({}), onSome: inputOf }))
         }),
         opening: {
           ...TableOpening.make({}),

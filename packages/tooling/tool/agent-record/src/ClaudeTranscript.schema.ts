@@ -10,6 +10,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -27,7 +28,9 @@ class RecordedUsage extends S.Opaque<RecordedUsage, { readonly brand: unique sym
     cache_read_input_tokens: S.Natural,
     cache_creation_input_tokens: S.Natural
   }).pipe($I.annotate("RecordedUsage", { description: "The token counters on a Claude Code reply" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(RecordedUsage)
+}
 class ToolInput extends S.Opaque<ToolInput, { readonly brand: unique symbol }>()(
   S.Struct({ skill: text, subagent_type: text, kind: S.optionalKey(S.Unknown), name: S.optionalKey(S.Unknown) }).pipe(
     $I.annotate("ToolInput", { description: "The recorded skill, sub-agent type, or briefing subject" })
@@ -55,7 +58,9 @@ class SpawnResult extends S.Opaque<SpawnResult, { readonly brand: unique symbol 
   S.Struct({ agentId: S.NonEmptyString }).pipe(
     $I.annotate("SpawnResult", { description: "A tool result that names its child" })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(SpawnResult)
+}
 class ChildProgress extends S.Opaque<ChildProgress, { readonly brand: unique symbol }>()(
   S.Struct({
     // literal-case: Claude Code writes these transcript progress types.
@@ -73,14 +78,19 @@ class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbo
     timestamp: S.DateTimeUtcFromString,
     data: ChildProgress
   }).pipe($I.annotate("ProgressLine", { description: "Child activity tied to its parent tool call" }))
-) {}
-const decodeProgress = S.decodeOption(S.fromJsonString(ProgressLine))
+) {
+  static readonly FromJson = S.fromJsonString(ProgressLine).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec)
+    }))
+  )
+}
 /**
  * Read a child update separately from the conversation's turns.
  *
  * @category converting
  */
-export const readProgress = (input: string) => decodeProgress(input)
+export const readProgress = (input: string) => ProgressLine.FromJson.decodeOption(input)
 /**
  * Child activity tied to its parent tool call
  *
@@ -106,24 +116,34 @@ class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique s
     message: S.optionalKey(Message),
     toolUseResult: S.optionalKey(S.Unknown)
   }).pipe($I.annotate("TranscriptLine", { description: "One dated record of a Claude Code transcript" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(TranscriptLine).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec)
+    }))
+  )
+
+  static readonly role = (line: TranscriptLine) =>
+    Role.match(line.type, {
+      user: () => "Person" as const,
+      assistant: () => "Agent" as const,
+      system: () => "System" as const
+    })
+
+  static readonly isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
+}
 /**
  * The sender the harness recorded on a transcript line.
  *
  * @category converting
  */
-export const roleOf = (line: TranscriptLine) =>
-  Role.match(line.type, {
-    user: () => "Person" as const,
-    assistant: () => "Agent" as const,
-    system: () => "System" as const
-  })
+export const roleOf = TranscriptLine.role
 /**
  * An assistant message can carry a model call.
  *
  * @category predicates
  */
-export const isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
+export const isAssistant = TranscriptLine.isAssistant
 
 /**
  * One dated record of a Claude Code transcript
@@ -131,24 +151,21 @@ export const isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type
  * @category models
  */
 export type { TranscriptLine }
-const decodeLine = S.decodeOption(S.fromJsonString(TranscriptLine))
-const decodeUsage = S.decodeUnknownOption(RecordedUsage)
-const decodeSpawn = S.decodeUnknownOption(SpawnResult)
 /**
  * Read a dated transcript record without retaining unrelated fields.
  *
  * @category converting
  */
-export const readTranscriptLine = (input: string) => decodeLine(input)
+export const readTranscriptLine = (input: string) => TranscriptLine.FromJson.decodeOption(input)
 /**
  * A partial usage record leaves the call unread while its tool events remain usable.
  *
  * @category converting
  */
-export const readUsage = (input: unknown) => decodeUsage(input)
+export const readUsage = (input: unknown) => RecordedUsage.decodeUnknownOption(input)
 /**
  * The tool result names the actual agent, whose ID can differ from the tool use ID.
  *
  * @category converting
  */
-export const readSpawn = (input: unknown) => decodeSpawn(input)
+export const readSpawn = (input: unknown) => SpawnResult.decodeUnknownOption(input)

@@ -21,7 +21,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
@@ -82,11 +81,11 @@ type Server = Context.Service.Shape<typeof CatalogServerApi.Client>
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
-  S.is(NotPermitted)(refusal)
+  NotPermitted.is(refusal)
     ? { refused: refusal._tag, required: refusal.required }
-    : S.is(ImportNotFound)(refusal)
+    : ImportNotFound.is(refusal)
       ? { refused: refusal._tag, reason: refusal.reason }
-      : S.is(NotSignedIn)(refusal)
+      : NotSignedIn.is(refusal)
         ? { refused: refusal._tag }
         : refusal
 
@@ -406,7 +405,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
       expect(
         A.filter(
           A.map(history.entries, (entry) => entry.event),
-          S.is(ImportTakenBack.Event)
+          ImportTakenBack.Event.is
         )
       ).toEqual([
         ImportTakenBack.Event.make({ change: 2, removed: 0, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })

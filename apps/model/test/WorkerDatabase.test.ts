@@ -19,7 +19,7 @@ import { vi } from "vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
-import { memberPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import { modelsWorker } from "@inventory/model-app/Models"
 
 import { modelServices } from "../src/ModelServices.layer.ts"
@@ -70,7 +70,7 @@ it.effect(
       expect(SQL.D1Layer).toHaveBeenCalledTimes(1)
       expect(prepare).not.toHaveBeenCalled()
       const scope = yield* Effect.scope
-      const member = yield* CatalogMemberApi.clientHttp(at(memberPathOf("catalog"))).pipe(
+      const member = yield* CatalogMemberApi.clientHttp(at(HostedModel.memberPath("catalog"))).pipe(
         Effect.provideService(HttpClient.HttpClient, throughBinding({ fetch, scope }))
       )
       const read = yield* member

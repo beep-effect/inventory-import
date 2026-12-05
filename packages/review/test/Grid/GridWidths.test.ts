@@ -4,10 +4,10 @@ import * as O from "effect/Option"
 
 import { vi } from "vitest"
 
-import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { kindsOf } from "@inventory/review/Draft/DraftWords.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import type { Entry } from "@inventory/review/Draft/values/Entry.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { actionsFit, statusFit } from "@inventory/review/Grid/GridWidths.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
@@ -25,7 +25,7 @@ const views = viewRows({
   fixable: fixableBy([]),
   rejects: false,
   rows: makeRows({ size: 178 }),
-  state: emptyState,
+  state: ReviewState.empty,
   recheck: O.some(recheck)
 })
 const asking: ReadonlyArray<Entry> = A.map(A.filter(views, RowView.guards.Needs), (view): Entry => ({

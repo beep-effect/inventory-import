@@ -11,6 +11,8 @@ options:
   - "Skill and CLAUDE.md text only"
 recommended: "Claude hook refuses the ask"
 answer: "Claude hook refuses the ask"
+governs:
+  - packages/tooling/tool/cli/src/commands/Hook/AskHook.rules.ts
 ---
 
 How is the rule that every question to Benjamin marks one recommended option, first, enforced in this repository?

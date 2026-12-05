@@ -55,7 +55,7 @@ const TeamLine = S.Struct({
 const RoleLine = S.Struct({
   role: DefinedRoleName,
   base: Role,
-  permission: S.fromJsonString(PluginPermissions)
+  permission: PluginPermissions.FromJson
 })
 
 const GrantLine = S.Struct({
@@ -102,7 +102,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
           .returning({ id: activity.id })
     })
     const record = (input: { readonly line: Activity; readonly fact: ActivityFact }) =>
-      S.encodeEffect(S.fromJsonString(ActivityFact))(input.fact).pipe(
+      ActivityFact.FromJson.encodeEffect(input.fact).pipe(
         Effect.orDie,
         Effect.flatMap((fact) => batch([note({ line: input.line, fact })])),
         writeRefused("GroupStore.activity")
@@ -358,7 +358,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         )
       }
       const at = yield* DateTime.now
-      const permission = yield* S.encodeEffect(S.fromJsonString(PluginPermissions))(
+      const permission = yield* PluginPermissions.FromJson.encodeEffect(
         PluginPermissions.make(input.role.permissions)
       ).pipe(Effect.mapError(() => refused("That role's permissions could not be stored.")))
       const [rows] = yield* batch([

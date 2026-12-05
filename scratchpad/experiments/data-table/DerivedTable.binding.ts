@@ -162,13 +162,12 @@ export const openingOf = <Row>(table: DefinedTable<Row>) => {
   } = dual(2, (plain: boolean, numeric: boolean): HeadingMode => (plain ? "Label" : numeric ? "MenuEnd" : "Menu"))
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
-    return (row: Row): string => {
-      const text = reader.pipe(
+    // The row's text in the property; a row holding no text there has none to give.
+    return (row: Row): string =>
+      reader.pipe(
         O.flatMap((found) => found.value(row)),
-        O.filter(P.isString)
+        O.match({ onNone: () => "", onSome: (value) => (P.isString(value) ? value : "") })
       )
-      return text.pipe(O.toArray, A.join(""))
-    }
   }
   return {
     quickFacets: definition.opening.quickFacets,

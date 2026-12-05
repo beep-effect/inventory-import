@@ -21,7 +21,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { atomBuilds, atomBuildsLedger, atomBuildsSentence, perKeyHome } from "../src/commands/Laws/AtomBuilds.check.ts"
+import { AtomBuildsFinding, atomBuilds, atomBuildsLedger, perKeyHome } from "../src/commands/Laws/AtomBuilds.check.ts"
 import {
   isBuildFile,
   isRuntimeSpecifier,
@@ -364,7 +364,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* atomBuilds()
-  return printed(render(atomBuildsSentence)(found))
+  return printed(render(AtomBuildsFinding.atomBuildsSentence)(found))
 })
 
 const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
@@ -522,7 +522,7 @@ describe("laws atom-builds, over a repository", () => {
           yield* repo.run("git", ["mv", file, moved])
           yield* repo.write(repo.join(repo.root, ledgerPart), json({ [moved]: 2 }))
           const found = yield* atomBuilds()
-          return printed(render(atomBuildsSentence)(found))
+          return printed(render(AtomBuildsFinding.atomBuildsSentence)(found))
         })
       )
       expect(followed).toEqual([expect.stringContaining("out: atom-builds:check OK  no new atom built")])

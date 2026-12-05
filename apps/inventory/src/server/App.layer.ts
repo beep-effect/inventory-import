@@ -186,7 +186,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
         list: (organizationId) =>
           imports.items(organizationId).pipe(
             Effect.flatMap((rows) =>
-              S.encodeEffect(S.Array(StoredItem))(rows).pipe(
+              StoredItem.Collection.encodeEffect(rows).pipe(
                 Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
                 Effect.catch(() =>
                   Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" }))

@@ -31,6 +31,8 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
@@ -80,14 +82,30 @@ export interface SecretVaultShape {
 export class SecretVault extends Context.Service<SecretVault, SecretVaultShape>()($I.id("SecretVault")) {}
 
 const OpId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/))
-const CreatedItem = S.fromJsonString(S.Struct({ id: OpId, vault: S.Struct({ id: OpId }) }))
-const GeneratedPassword = S.RedactedFromValue(S.String.check(S.isPattern(/^[!-~]{32}$/)))
+const CreatedItem = S.fromJsonString(S.Struct({ id: OpId, vault: S.Struct({ id: OpId }) })).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
+const GeneratedPassword = S.RedactedFromValue(S.String.check(S.isPattern(/^[!-~]{32}$/))).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 const TokenAnswer = S.fromJsonString(
   S.Struct({
     token: S.RedactedFromValue(S.String.check(S.isPattern(/^ghs_[A-Za-z0-9_.-]+$/)))
   })
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
-const JwtClaims = S.fromJsonString(S.Struct({ iss: S.String, iat: S.Int, exp: S.Int }))
+const JwtClaims = S.fromJsonString(S.Struct({ iss: S.String, iat: S.Int, exp: S.Int })).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const MintBody = S.fromJsonString(
   S.Struct({
     repositories: S.Tuple([S.String]),
@@ -96,6 +114,10 @@ const MintBody = S.fromJsonString(
       metadata: S.tag("read")
     })
   })
+).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 const PasswordItem = S.fromJsonString(
   S.Struct({
@@ -111,6 +133,10 @@ const PasswordItem = S.fromJsonString(
       })
     ])
   })
+).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 const TotpItem = S.fromJsonString(
   S.Struct({
@@ -125,12 +151,24 @@ const TotpItem = S.fromJsonString(
       })
     ])
   })
+).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 const PastedSecret = S.RedactedFromValue(
   S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 const EnrollmentUri = S.RedactedFromValue(
   S.String.check(S.isPattern(/^otpauth:\/\/totp\/[^\s?#]+\?[^\s#]+$/u), S.isMaxLength(4096))
+).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 const auth = (token: Redacted.Redacted<string>) => (request: HttpClientRequest.HttpClientRequest) =>
   pipe(
@@ -167,7 +205,7 @@ const runSecretProcess = Effect.fnUntraced(
 )
 
 const referenceOfCreated = (field: "password" | "otp") => (answer: string) =>
-  S.decodeEffect(CreatedItem)(answer).pipe(Effect.map((item) => `op://${item.vault.id}/${item.id}/${field}`))
+  CreatedItem.decodeEffect(answer).pipe(Effect.map((item) => `op://${item.vault.id}/${item.id}/${field}`))
 
 /**
  * Reads one TOTP enrollment QR from the supplied image and keeps the URI concealed.
@@ -194,7 +232,7 @@ export const decodeEnrollmentQr = Effect.fnUntraced(
         }
       )
     )
-    const value = yield* S.decodeEffect(EnrollmentUri)(Str.replace(/\r?\n$/u, "")(output))
+    const value = yield* EnrollmentUri.decodeEffect(Str.replace(/\r?\n$/u, "")(output))
     const uri = new URL(Redacted.value(value))
     const seeds = uri.searchParams.getAll("secret")
     const [seed] = seeds
@@ -235,7 +273,7 @@ export const readSecretPaste = (destination: PasswordDestination) =>
           { env, extendEnv: false, stdin: "ignore", stdout: "pipe", stderr: "ignore", forceKillAfter: "2 seconds" }
         )
       )
-      return yield* S.decodeEffect(PastedSecret)(Str.replace(/\r?\n$/u, "")(output))
+      return yield* PastedSecret.decodeEffect(Str.replace(/\r?\n$/u, "")(output))
     },
     secretFailure({
       path: "secrets paste",
@@ -264,8 +302,8 @@ export const secretVaultLive = Layer.effect(
       > {
         const field = kind === "Totp" ? "otp" : "password"
         const template = yield* field === "otp"
-          ? S.encodeEffect(TotpItem)({ fields: [{ id: "otp", type: "OTP", label: "one-time password", value }] })
-          : S.encodeEffect(PasswordItem)({
+          ? TotpItem.encodeEffect({ fields: [{ id: "otp", type: "OTP", label: "one-time password", value }] })
+          : PasswordItem.encodeEffect({
               fields: [{ id: "password", type: "CONCEALED", purpose: "PASSWORD", value }]
             })
         const answer = yield* runSecretProcess(
@@ -345,7 +383,7 @@ export const secretVaultLive = Layer.effect(
           })
         ).pipe(
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-          Effect.flatMap(S.decodeEffect(GeneratedPassword))
+          Effect.flatMap(GeneratedPassword.decodeEffect)
         )
         return yield* receiptOf(reference)(password)
       },
@@ -386,14 +424,14 @@ export const gitHubSecretProvider = Layer.effect(
           ChildProcess.make("op", ["read", request.keyRef], { stdin: "ignore", stdout: "pipe", stderr: "ignore" })
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner), Effect.map(Redacted.make))
         const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
-        const claims = yield* S.encodeEffect(JwtClaims)({ iss: request.appId, iat: now - 60, exp: now + 540 })
+        const claims = yield* JwtClaims.encodeEffect({ iss: request.appId, iat: now - 60, exp: now + 540 })
         const unsigned = `eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.${Base64Url.encode(claims)}`
         const pem = Redacted.value(key)
         const keyFormat = Str.includes("RSA PRIVATE KEY")(pem) ? KeyFormat.pkcs1 : KeyFormat.pkcs8
         const signingKey = yield* KeyFormat.decodePrivate(KeyFormat.pem(keyFormat), Signature.rsaPkcs1v15Sha256, pem)
         const signed = yield* signature.sign(signingKey, new TextEncoder().encode(unsigned))
         const jwt = Redacted.make(`${unsigned}.${Base64Url.encode(signed)}`)
-        const body = yield* S.encodeEffect(MintBody)({
+        const body = yield* MintBody.encodeEffect({
           repositories: [request.repository],
           permissions: { metadata: "read" }
         })
@@ -405,7 +443,7 @@ export const gitHubSecretProvider = Layer.effect(
         if (response.status !== 201)
           return yield* RepoError.make({ path: "github", message: "GitHub refused the token request." })
         const text = yield* response.text
-        const answer = yield* S.decodeEffect(TokenAnswer)(text)
+        const answer = yield* TokenAnswer.decodeEffect(text)
         return answer.token
       },
       Effect.timeout("45 seconds"),

@@ -254,6 +254,14 @@ describe("files already using the composer", () => {
 })
 
 describe("what the law does hold (control cases)", () => {
+  it("accepts an eager static schema view and refuses the same name in a repeated initializer", () => {
+    const view = 'S.fromJsonString(S.String).pipe($I.annotate("ValueFromJson", { description: "Text" }))'
+    const withMember = (member: string) => fileIn("Value.ts")(`${composer}class Value { ${member} }`)
+    expect(rulesOf([withMember(`static readonly FromJson = ${view}`)])).toStrictEqual([])
+    expect(rulesOf([withMember(`readonly FromJson = ${view}`)])).toContain("R3")
+    expect(rulesOf([withMember(`static readonly build = () => ${view}`)])).toContain("R3")
+  })
+
   it("a Context.Service named through $I.id with another name is R3", () => {
     expect(
       rulesOf([fileIn("A.ts")(`${composer}export class Svc extends Context.Service<Svc, {}>()($I.id("Other")) {}`)])
@@ -285,6 +293,13 @@ describe("what the law does hold (control cases)", () => {
         )
       ])
     ).toStrictEqual(["R1", "R5"])
+  })
+  it("recognises the schema utility export by origin after the name annotation", () => {
+    const named = 'S.String.pipe($I.annotate("Name", { description: "A name" }), attach(() => ({})))'
+    const from = (module: string) =>
+      fileIn("Name.ts")(`${composer}import { withStatics as attach } from "${module}"\nexport const Name = ${named}`)
+    expect(rulesOf([from("@beep/schema/SchemaUtils")])).toStrictEqual([])
+    expect(rulesOf([from("./unrelated.ts")])).toStrictEqual(["R7"])
   })
   it("a check after the composer's annotation, and .annotate($I.named(...)) on a schema, are R7", () => {
     expect(

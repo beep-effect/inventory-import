@@ -45,8 +45,8 @@ layer(real, { timeout: "120 seconds" })("docs model of catalog-domain", (it) => 
         const workspaceHash = yield* extractor.workspaceHash(packages)
         const hash = yield* extractor.inputHash({ packages: domain, workspaceHash })
         assertSome(model.inputHash, hash)
-        const json = yield* S.encodeEffect(DocModelJson)(model)
-        const again = yield* S.decodeEffect(DocModelJson)(json)
+        const json = yield* DocModelJson.encodeEffect(model)
+        const again = yield* DocModelJson.decodeEffect(json)
         expect(A.length(again.apis)).toBe(A.length(model.apis))
       },
       Effect.timeout("110 seconds"),

@@ -59,9 +59,6 @@ export interface JourneyShape {
   readonly launched: (executablePath: string) => Effect.Effect<Browser, StepThrew, Scope.Scope>
 }
 
-/** What a step threw, kept whole for the journey to word. */
-const threw = (thrown: unknown) => StepThrew.make({ thrown })
-
 /**
  * Wait for this process's ready message while continuing to drain its output for the whole scope.
  *
@@ -113,13 +110,11 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
 const make = Effect.gen(function* () {
   const app = yield* App
 
-  const browser: JourneyShape["browser"] = findSystemChrome(app.exists).pipe(
-    Effect.mapError((places) => BrowserMissing.make({ places }))
-  )
+  const browser: JourneyShape["browser"] = findSystemChrome(app.exists).pipe(BrowserMissing.mapError())
 
   const freePort: JourneyShape["freePort"] = Effect.scoped(
     Effect.gen(function* () {
-      const probe = yield* BunSocketServer.make({ port: 0, host: "127.0.0.1" }).pipe(Effect.mapError(threw))
+      const probe = yield* BunSocketServer.make({ port: 0, host: "127.0.0.1" }).pipe(StepThrew.mapError())
       return NetAddress.isInetAddress(probe.address)
         ? probe.address.port
         : yield* StepThrew.make({ thrown: "the system gave no port" })
@@ -153,7 +148,10 @@ const make = Effect.gen(function* () {
 
   const launched: JourneyShape["launched"] = (executablePath) =>
     Effect.acquireRelease(
-      Effect.tryPromise({ try: () => chromium.launch({ executablePath, args: ["--no-sandbox"] }), catch: threw }),
+      Effect.tryPromise({
+        try: () => chromium.launch({ executablePath, args: ["--no-sandbox"] }),
+        catch: StepThrew.fromCause
+      }),
       (opened) => Effect.promise(() => opened.close())
     )
 

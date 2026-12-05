@@ -22,7 +22,7 @@ import {
 } from "../../table/FilterMenu.rules.ts"
 import type { RowDraft } from "../../table/FilterMenu.ts"
 import { FilterMenuRow, RowKey } from "../../table/FilterMenu.ts"
-import { conditionKindOf, conditionsOf, joinOf, setFacet } from "../../table/QueryEdit.rules.ts"
+import { conditionsOf, joinOf, setFacet } from "../../table/QueryEdit.rules.ts"
 import { TableQuery } from "../../table/TableQuery.ts"
 
 const table = Result.getOrThrow(itemsTable)
@@ -182,7 +182,7 @@ describe("the fields the menu offers", () => {
   it("lists them in the table's column order, as the headings and the View list do", () => {
     const names = A.map(table.columns, (found) => found.property.name)
     const fields = A.map(
-      menuFields(table.columns, (found) => conditionKindOf(found.property.definition)),
+      menuFields(table.columns, () => O.none()),
       (field) => field.column.property.name
     )
     expect(fields).toEqual(A.filter(names, (found) => A.contains(fields, found)))

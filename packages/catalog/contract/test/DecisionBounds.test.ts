@@ -26,15 +26,17 @@ const runs = { arbitrary: { runs: 100 } }
 /** What a confirm sends besides its decisions: its press's id and what its screen named (`ImportView.press`). */
 const press = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "" }
 
-const confirm = S.decodeUnknownOption(ConfirmRequest)
-
 /** What a confirm that says this of its rows is read as saying; none where it is refused. */
 const read = (madeOn: Readonly<Record<string, number>>) =>
-  O.map(confirm({ ...press, revision: 1, madeOn, set: {}, clear: [] }), (request) => request.madeOn)
+  O.map(
+    ConfirmRequest.decodeUnknownOption({ ...press, revision: 1, madeOn, set: {}, clear: [] }),
+    (request) => request.madeOn
+  )
 
 const Revisions = S.Record(RowId, S.Natural).check(S.isMaxProperties(20))
-const isRowId = S.is(RowId)
-const NoRowId = S.String.check(S.makeFilter((text: string) => !isRowId(text), { expected: "a text that is no row id" }))
+const NoRowId = S.String.check(
+  S.makeFilter((text: string) => !RowId.is(text), { expected: "a text that is no row id" })
+)
 const isRevision = S.is(S.Natural)
 const NoRevision = S.Finite.check(S.makeFilter((n: number) => !isRevision(n), { expected: "a number no revision is" }))
 

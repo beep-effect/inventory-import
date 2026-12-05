@@ -25,6 +25,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
@@ -43,7 +44,21 @@ import { identifierName, isNode, readProgram, syntaxNodeTypes } from "./tryCode.
  * @category models
  */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
-  $I.annotate("PromiseUse", { description: "What use of a Promise appeared" })
+  $I.annotate("PromiseUse", { description: "What use of a Promise appeared" }),
+  withStatics((schema) => ({
+    insteadOf: schema.match({
+      Async: () =>
+        "an async function: write an Effect.fn, with Effect.tryPromise at the edge where a platform hands a Promise",
+      Await: () => "an await: yield* an Effect in an Effect.fn",
+      New: () => "a new Promise: write Effect.callback or a Deferred",
+      Static: () => "a call of Promise.*: write Effect.all, Effect.forEach, Effect.race or Effect.succeed",
+      Type: () => "a Promise type: type the Effect, and let only an entry point hand a Promise to the platform",
+      Chain: () => "a .then, .catch or .finally on a promise: write Effect.map, Effect.catch or Effect.ensuring",
+      Run: () => "an Effect run as a Promise: run it at an entry point (promiseEntryPoints), or yield* it",
+      Value: () =>
+        "Promise taken as a value, to be called or made under another name: write the Effect that does the work"
+    })
+  }))
 )
 export type PromiseUse = typeof PromiseUse.Type
 export declare namespace PromiseUse {

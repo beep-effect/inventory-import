@@ -9,6 +9,7 @@ import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Column } from "../Reading/values/Column.value.ts"
 import { CsvFormat } from "../Reading/values/CsvFormat.value.ts"
@@ -41,6 +42,10 @@ export declare namespace FileKind {
   export type Encoded = "Csv" | "Xlsx"
 }
 
+const Format = S.Union([CsvFormat, WorkbookFormat]).pipe(
+  withStatics(() => ({ match: Match.typeTags<CsvFormat | WorkbookFormat>() }))
+)
+
 /**
  * An uploaded file read into one table, whatever its format: columns, rows and notes.
  *
@@ -55,7 +60,7 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
   S.Struct({
     fileName: S.String,
     kind: FileKind,
-    format: S.Union([CsvFormat, WorkbookFormat]),
+    format: Format,
     headerRowNumber: S.Int.annotateKey({ description: "The row the column names were found on, as in Excel." }),
     columns: S.Array(Column),
     rows: S.Array(Row),
@@ -68,7 +73,7 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
     .check(
       S.makeFilter(
         ({ kind, format }) =>
-          Match.valueTags(format, { Csv: () => FileKind.is.Csv(kind), Xlsx: () => FileKind.is.Xlsx(kind) }),
+          Format.match({ Csv: () => FileKind.is.Csv(kind), Xlsx: () => FileKind.is.Xlsx(kind) })(format),
         {
           title: "A table's kind and its format agree",
           description: "A csv table has a csv format and an xlsx table a workbook format"
@@ -80,7 +85,12 @@ export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly bran
         description: "An uploaded file read into one table, whatever its format: columns, rows and notes."
       })
     )
-) {}
+) {
+  static readonly Format = Format
+
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 export declare namespace SpreadsheetTable {
   /**
    * The `SpreadsheetTable` shape as it is encoded.

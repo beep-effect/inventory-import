@@ -63,7 +63,10 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
         onNone: () => `${totalsWords.menuFor} ${props.label}`,
         onSome: (calculation) => `${totalsWords.menuFor} ${props.label}: ${totalsWords.calculations[calculation]}`
       })}
-      title={O.isSome(props.chosen) ? totalsWords.calculations[props.chosen.value] : undefined}
+      title={O.match(props.chosen, {
+        onNone: () => undefined,
+        onSome: (calculation) => totalsWords.calculations[calculation]
+      })}
       data-lines={props.twoLines ? "two" : "one"}
       className={cn(
         "group/total flex h-full w-full min-w-0 flex-col justify-end px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent",

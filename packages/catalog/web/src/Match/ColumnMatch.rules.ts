@@ -42,7 +42,7 @@ export const modelColumnMapping = (input: {
   readonly head: StagedHead
   readonly table: StagedTable
 }): O.Option<ReadonlyArray<ColumnMatch>> =>
-  O.map(S.decodeOption(ColumnsText)(input.state.columns), (columns) =>
+  O.map(ColumnsText.decodeOption(input.state.columns), (columns) =>
     matchColumns({ table: input.table, choices: choicesFor({ ...input, columns }) })
   )
 
@@ -59,7 +59,7 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
   readonly column: O.Option<number>
 }): Effect.fn.Return<MatchColumn.Command, S.SchemaError> {
   const { importId, state, head, field } = input
-  const before = yield* S.decodeEffect(ColumnsText)(state.columns)
+  const before = yield* ColumnsText.decodeEffect(state.columns)
   const column = O.filter(input.column, (index) => A.some(head.columns, (column) => column.index === index))
   const current = columnRead(before, { field, columnCount: head.columns.length })
   if (sameColumn(current, column)) {
@@ -77,6 +77,6 @@ export const modelColumnPick = Effect.fnUntraced(function* (input: {
   const cleared = A.flatMap(choices, (choice): ReadonlyArray<ColumnMatch> =>
     O.isNone(choice.column) ? [ColumnMatch.cases.Person.make({ field: choice.field, column: O.none() })] : []
   )
-  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf([...mapping, ...cleared]))
+  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([...mapping, ...cleared]))
   return MatchColumn.Command.make({ importId, columns, saw: state.matching, opening: state.confirms })
 })

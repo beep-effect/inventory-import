@@ -115,10 +115,12 @@ export const DataTableSortMenu = ({
 
   // Worked out in each draw: the columns not sorting the rows yet, as today's list offers them.
   const columns = A.filter(sortable, (column) => !A.some(sorting, (sort) => sort.id === column.id))
-  const labelOf = (sortId: string) => {
-    const match = A.findFirst(sortable, (column) => column.id === sortId)
-    return O.isSome(match) ? match.value.label : sortId
-  }
+  // A column by its heading; a sort on no column offered by its key.
+  const labelOf = (sortId: string) =>
+    O.match(
+      A.findFirst(sortable, (column) => column.id === sortId),
+      { onNone: () => sortId, onSome: (column) => column.label }
+    )
 
   function onSortAdd() {
     const firstColumn = A.head(columns)

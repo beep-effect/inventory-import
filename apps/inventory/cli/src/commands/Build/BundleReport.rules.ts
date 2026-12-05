@@ -15,6 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { CommandFailed } from "../../Cli.errors.ts"
 
 /** The parts of `rollup-plugin-visualizer`'s raw data the report reads; the rest of the file is ignored. */
@@ -37,7 +39,7 @@ const VisualizerData = S.fromJsonString(
       }).pipe(S.encodeKeys({ rendered: "renderedLength", brotli: "brotliLength" }))
     ).pipe(S.annotateKey({ description: "Every part of a module in a chunk, by its id, read as its sizes" }))
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** Bytes rendered and bytes after brotli. */
 interface Sizes {
@@ -130,7 +132,7 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
   readonly text: string
   readonly filter: string
 }): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {
-  const data = yield* S.decodeEffect(VisualizerData)(input.text).pipe(
+  const data = yield* VisualizerData.decodeEffect(input.text).pipe(
     Effect.mapError((cause) =>
       CommandFailed.make({
         file: bundleFolder,

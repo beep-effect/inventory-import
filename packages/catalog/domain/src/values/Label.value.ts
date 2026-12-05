@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -18,7 +20,10 @@ import { $I } from "../internal/identity.ts"
  * @category models
  */
 export const Label = S.String.check(S.isMaxLength(200)).pipe(
-  $I.annotate("Label", { description: "What an act is called on screen" })
+  $I.annotate("Label", { description: "What an act is called on screen" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type Label = typeof Label.Type
 export declare namespace Label {

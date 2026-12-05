@@ -285,13 +285,25 @@ const matchingType: {
   O.filter(entry, (found) => found.type.dataType === tag)
 )
 
-const offersFrom: {
-  (tag: PropertyTypeKind, entry: O.Option<ValueEntry>): (kit: Kit) => Offers
-  (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Offers
-} = dual(3, (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Offers => {
-  const offers = O.flatMap(entry, (found) => found.offers)
-  return O.isSome(offers) ? offers.value : kit.offersByDataType(tag)
-})
+// The offers a column inherits, with the level that gave them: its value type's own where its entry gives some, else
+// its data type's floor, which offers for every data type.
+interface Inherited {
+  readonly level: Level
+  readonly offers: Offers
+}
+
+const inheritFrom: {
+  (tag: PropertyTypeKind, entry: O.Option<ValueEntry>): (kit: Kit) => Inherited
+  (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Inherited
+} = dual(3, (kit: Kit, tag: PropertyTypeKind, entry: O.Option<ValueEntry>): Inherited =>
+  entry.pipe(
+    O.flatMap((found) => found.offers),
+    O.match({
+      onNone: (): Inherited => ({ level: Level.Enum.DataType, offers: kit.offersByDataType(tag) }),
+      onSome: (offers): Inherited => ({ level: Level.Enum.ValueType, offers })
+    })
+  )
+)
 
 /**
  * The offers a property inherits before a column takes any of them away.
@@ -303,7 +315,7 @@ export const inheritedOffers: {
   (kit: Kit, definition: PropertyDefinition): Offers
 } = dual(2, (kit: Kit, definition: PropertyDefinition): Offers => {
   const tag = definition.dataType.type
-  return offersFrom(kit, tag, matchingType(entryFor(kit, definition), tag))
+  return inheritFrom(kit, tag, matchingType(entryFor(kit, definition), tag)).offers
 })
 
 /**
@@ -355,8 +367,8 @@ export const resolveReader: {
         )
       : []
   )
-  const typeOffers = O.flatMap(byType, (entry) => entry.offers)
-  const lower = offersFrom(kit, tag, byType)
+  const inherited = inheritFrom(kit, tag, byType)
+  const lower = inherited.offers
   const required = property.definition.presence === "Required"
   // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
   // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed
@@ -536,10 +548,14 @@ export const resolveReader: {
             })
           )
   )
-  const label = O.orElse(O.fromUndefinedOr(override.label), () => property.definition.displayName)
+  // The labels a column may have, first wins: its own, the property's title, and its name in sentence case, always.
+  const labels = A.append(
+    A.getSomes([O.fromUndefinedOr(override.label), property.definition.displayName]),
+    defaultLabel(property.name)
+  )
   return {
     property,
-    label: O.isSome(label) ? label.value : defaultLabel(property.name),
+    label: A.headNonEmpty(labels),
     access: override.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
     draw,
     format,
@@ -563,12 +579,8 @@ export const resolveReader: {
     sortable: orderable[tag],
     from: {
       // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
-      cell: drawsItself || O.isSome(format) ? "Property" : O.isSome(typeOffers) ? "ValueType" : "DataType",
-      offers: O.isSome(O.fromUndefinedOr(override.without))
-        ? "Property"
-        : O.isSome(typeOffers)
-          ? "ValueType"
-          : "DataType"
+      cell: drawsItself || O.isSome(format) ? Level.Enum.Property : inherited.level,
+      offers: O.isSome(O.fromUndefinedOr(override.without)) ? Level.Enum.Property : inherited.level
     },
     problems
   }

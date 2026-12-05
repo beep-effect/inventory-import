@@ -35,12 +35,19 @@ export const theirValue: {
         EditValue.cases.String.make({
           value: O.match(options, {
             onNone: () => `${value} ${harnessWords.theirs}`,
-            onSome: (listed) => {
-              const next = A.findFirstIndex(listed, (option) => option === value).pipe(
-                O.flatMap((index) => A.get(listed, (index + 1) % listed.length))
-              )
-              return O.isSome(next) ? next.value : value
-            }
+            // The option after the stored one, round to the first; a value not among the options stays.
+            onSome: (listed) =>
+              A.match(listed, {
+                onEmpty: () => value,
+                onNonEmpty: (some) =>
+                  O.match(
+                    A.findFirstIndex(some, (option) => option === value),
+                    {
+                      onNone: () => value,
+                      onSome: (index) => A.headNonEmpty(A.rotate(some, -(index + 1)))
+                    }
+                  )
+              })
           })
         })
       )
