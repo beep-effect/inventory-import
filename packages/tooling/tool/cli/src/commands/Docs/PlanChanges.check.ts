@@ -97,7 +97,17 @@ export type PlanChangesFinding = typeof PlanChangesFinding.Type
 /** `PlanChangesFinding` on the wire. */
 export declare namespace PlanChangesFinding {
   export type RowChanged = Extract<PlanChangesFinding, { readonly _tag: "RowChanged" }>
+  /**
+   * The wire representation of the `RowChanged` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RowChanged {
+    /**
+     * The `RowChanged` case of `PlanChangesFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RowChanged"
       readonly file: string
@@ -106,7 +116,17 @@ export declare namespace PlanChangesFinding {
     }
   }
   export type RowRemoved = Extract<PlanChangesFinding, { readonly _tag: "RowRemoved" }>
+  /**
+   * The wire representation of the `RowRemoved` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RowRemoved {
+    /**
+     * The `RowRemoved` case of `PlanChangesFinding` in its serialized form, with `file`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RowRemoved"
       readonly file: string
@@ -114,7 +134,17 @@ export declare namespace PlanChangesFinding {
     }
   }
   export type TableRemoved = Extract<PlanChangesFinding, { readonly _tag: "TableRemoved" }>
+  /**
+   * The wire representation of the `TableRemoved` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableRemoved {
+    /**
+     * The `TableRemoved` case of `PlanChangesFinding` in its serialized form, with `file`, `heading`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableRemoved"
       readonly file: string
@@ -122,7 +152,17 @@ export declare namespace PlanChangesFinding {
     }
   }
   export type TableAdded = Extract<PlanChangesFinding, { readonly _tag: "TableAdded" }>
+  /**
+   * The wire representation of the `TableAdded` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableAdded {
+    /**
+     * The `TableAdded` case of `PlanChangesFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableAdded"
       readonly file: string
@@ -130,7 +170,17 @@ export declare namespace PlanChangesFinding {
     }
   }
   export type ProseAdded = Extract<PlanChangesFinding, { readonly _tag: "ProseAdded" }>
+  /**
+   * The wire representation of the `ProseAdded` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ProseAdded {
+    /**
+     * The `ProseAdded` case of `PlanChangesFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ProseAdded"
       readonly file: string
@@ -138,7 +188,17 @@ export declare namespace PlanChangesFinding {
     }
   }
   export type ProseRemoved = Extract<PlanChangesFinding, { readonly _tag: "ProseRemoved" }>
+  /**
+   * The wire representation of the `ProseRemoved` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ProseRemoved {
+    /**
+     * The `ProseRemoved` case of `PlanChangesFinding` in its serialized form, with `file`, `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ProseRemoved"
       readonly file: string
@@ -146,26 +206,61 @@ export declare namespace PlanChangesFinding {
     }
   }
   export type Uncompared = Extract<PlanChangesFinding, { readonly _tag: "Uncompared" }>
+  /**
+   * The wire representation of the `Uncompared` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncompared {
+    /**
+     * The `Uncompared` case of `PlanChangesFinding` in its serialized form, with `problem`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncompared"
       readonly problem: string
     }
   }
   export type NotCompared = Extract<PlanChangesFinding, { readonly _tag: "NotCompared" }>
+  /**
+   * The wire representation of the `NotCompared` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotCompared {
+    /**
+     * The `NotCompared` case of `PlanChangesFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotCompared"
       readonly why: string
     }
   }
   export type Held = Extract<PlanChangesFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PlanChangesFinding` in its serialized form, with `plans`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly plans: number
     }
   }
+  /**
+   * The encoded form accepted by the `PlanChangesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | RowChanged.Encoded
     | RowRemoved.Encoded

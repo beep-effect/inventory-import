@@ -25,6 +25,11 @@ export class TakenBackAt extends S.Opaque<TakenBackAt, { readonly brand: unique 
   )
 ) {}
 export declare namespace TakenBackAt {
+  /**
+   * The encoded form accepted by the `TakenBackAt` schema, with `revision`, `rows`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly rows: ReadonlyArray<string>

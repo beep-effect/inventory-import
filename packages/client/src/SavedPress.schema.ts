@@ -29,6 +29,11 @@ export class SavedPress extends S.Opaque<SavedPress, { readonly brand: unique sy
 ) {}
 
 export declare namespace SavedPress {
+  /**
+   * The encoded form accepted by the `SavedPress` schema, with `press`, `member`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly press: number
     readonly member: string

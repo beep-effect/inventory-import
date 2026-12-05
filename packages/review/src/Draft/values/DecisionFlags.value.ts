@@ -102,6 +102,11 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
  * @category models
  */
 export declare namespace DecisionFlags {
+  /**
+   * The encoded form accepted by the `DecisionFlags` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly out?: boolean
     readonly kept?: boolean

@@ -61,6 +61,11 @@ export class EvidencePage extends S.Opaque<EvidencePage, { readonly brand: uniqu
 ) {}
 
 export declare namespace EvidencePage {
+  /**
+   * The encoded form accepted by the `EvidencePage` schema, with `keys`, `cursor`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly keys: ReadonlyArray<string>
     readonly cursor?: string
@@ -83,6 +88,11 @@ export class WitnessGeneration extends S.Opaque<WitnessGeneration, { readonly br
 ) {}
 
 export declare namespace WitnessGeneration {
+  /**
+   * The encoded form accepted by the `WitnessGeneration` schema, with `generation`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly generation?: string
   }

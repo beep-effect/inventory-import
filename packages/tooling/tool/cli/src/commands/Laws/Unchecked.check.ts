@@ -102,6 +102,11 @@ export type UncheckedFinding = typeof UncheckedFinding.Type
  * @category models
  */
 export declare namespace UncheckedFinding {
+  /**
+   * The encoded form accepted by the `UncheckedFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }

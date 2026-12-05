@@ -50,6 +50,11 @@ export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
   }
 }
 export declare namespace Side {
+  /**
+   * The encoded form accepted by the `Side` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decision: O.Option<DecisionValue.Encoded>
     readonly madeOn: number

@@ -124,13 +124,33 @@ export type PrRun = typeof PrRun.Type
 /** `PrRun`'s cases and their wire forms. */
 export declare namespace PrRun {
   export type None = Extract<PrRun, { readonly kind: "None" }>
+  /**
+   * The wire representation of the `None` case of `PrRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `PrRun` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "None"
     }
   }
   export type Found = Extract<PrRun, { readonly kind: "Found" }>
+  /**
+   * The wire representation of the `Found` case of `PrRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Found {
+    /**
+     * The `Found` case of `PrRun` in its serialized form, with `runId`, `jobs`, `testedMain`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Found"
       readonly runId: number
@@ -138,6 +158,11 @@ export declare namespace PrRun {
       readonly testedMain?: string
     }
   }
+  /**
+   * The encoded form accepted by the `PrRun` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = None.Encoded | Found.Encoded
 }
 
@@ -179,13 +204,33 @@ export type MainRun = typeof MainRun.Type
 /** `MainRun`'s cases and their wire forms. */
 export declare namespace MainRun {
   export type None = Extract<MainRun, { readonly kind: "None" }>
+  /**
+   * The wire representation of the `None` case of `MainRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `MainRun` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "None"
     }
   }
   export type Found = Extract<MainRun, { readonly kind: "Found" }>
+  /**
+   * The wire representation of the `Found` case of `MainRun` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Found {
+    /**
+     * The `Found` case of `MainRun` in its serialized form, with `runId`, `head`, `jobs`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Found"
       readonly runId: number
@@ -193,6 +238,11 @@ export declare namespace MainRun {
       readonly jobs: ReadonlyArray<CiJob.Encoded>
     }
   }
+  /**
+   * The encoded form accepted by the `MainRun` schema.
+   *
+   * @category models
+   */
   export type Encoded = None.Encoded | Found.Encoded
 }
 
@@ -378,14 +428,34 @@ export type MergeVerdict = typeof MergeVerdict.Type
 /** `MergeVerdict`'s cases and their wire forms. */
 export declare namespace MergeVerdict {
   export type Merge = Extract<MergeVerdict, { readonly kind: "Merge" }>
+  /**
+   * The wire representation of the `Merge` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Merge {
+    /**
+     * The `Merge` case of `MergeVerdict` in its serialized form, with `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Merge"
       readonly sentence: string
     }
   }
   export type Wait = Extract<MergeVerdict, { readonly kind: "Wait" }>
+  /**
+   * The wire representation of the `Wait` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wait {
+    /**
+     * The `Wait` case of `MergeVerdict` in its serialized form, with `runId`, `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Wait"
       readonly runId: number
@@ -393,7 +463,17 @@ export declare namespace MergeVerdict {
     }
   }
   export type Recheck = Extract<MergeVerdict, { readonly kind: "Recheck" }>
+  /**
+   * The wire representation of the `Recheck` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Recheck {
+    /**
+     * The `Recheck` case of `MergeVerdict` in its serialized form, with `from`, `to`, `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Recheck"
       readonly from?: string
@@ -426,12 +506,27 @@ export declare namespace MergeVerdict {
     }
   }
   export type Refuse = Extract<MergeVerdict, { readonly kind: "Refuse" }>
+  /**
+   * The wire representation of the `Refuse` case of `MergeVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refuse {
+    /**
+     * The `Refuse` case of `MergeVerdict` in its serialized form, with `sentence`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Refuse"
       readonly sentence: string
     }
   }
+  /**
+   * The encoded form accepted by the `MergeVerdict` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Merge.Encoded | Wait.Encoded | Recheck.Encoded | Queue.Encoded | Refuse.Encoded
 }
 
@@ -481,25 +576,60 @@ export type RecheckOutcome = typeof RecheckOutcome.Type
 /** `RecheckOutcome`'s cases and their wire forms. */
 export declare namespace RecheckOutcome {
   export type Passed = Extract<RecheckOutcome, { readonly kind: "Passed" }>
+  /**
+   * The wire representation of the `Passed` case of `RecheckOutcome` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Passed {
+    /**
+     * The `Passed` case of `RecheckOutcome` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Passed"
     }
   }
   export type Conflict = Extract<RecheckOutcome, { readonly kind: "Conflict" }>
+  /**
+   * The wire representation of the `Conflict` case of `RecheckOutcome` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Conflict {
+    /**
+     * The `Conflict` case of `RecheckOutcome` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Conflict"
       readonly files: ReadonlyArray<string>
     }
   }
   export type Red = Extract<RecheckOutcome, { readonly kind: "Red" }>
+  /**
+   * The wire representation of the `Red` case of `RecheckOutcome` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Red {
+    /**
+     * The `Red` case of `RecheckOutcome` in its serialized form, with `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Red"
       readonly code: number
     }
   }
+  /**
+   * The encoded form accepted by the `RecheckOutcome` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Passed.Encoded | Conflict.Encoded | Red.Encoded
 }
 

@@ -121,25 +121,65 @@ export type StrictFinding = typeof StrictFinding.Type
 /** `StrictFinding` on the wire. */
 export declare namespace StrictFinding {
   export type NoPlugin = Extract<StrictFinding, { readonly _tag: "NoPlugin" }>
+  /**
+   * The wire representation of the `NoPlugin` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoPlugin {
+    /**
+     * The `NoPlugin` case of `StrictFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoPlugin"
     }
   }
   export type Drift = Extract<StrictFinding, { readonly _tag: "Drift" }>
+  /**
+   * The wire representation of the `Drift` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Drift {
+    /**
+     * The `Drift` case of `StrictFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Drift"
     }
   }
   export type NoCeilingFile = Extract<StrictFinding, { readonly _tag: "NoCeilingFile" }>
+  /**
+   * The wire representation of the `NoCeilingFile` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoCeilingFile {
+    /**
+     * The `NoCeilingFile` case of `StrictFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoCeilingFile"
     }
   }
   export type Ledger = Extract<StrictFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `StrictFinding` in its serialized form, with `rules`, `own`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly rules: ReadonlyArray<string>
@@ -147,7 +187,17 @@ export declare namespace StrictFinding {
     }
   }
   export type RuleCount = Extract<StrictFinding, { readonly _tag: "RuleCount" }>
+  /**
+   * The wire representation of the `RuleCount` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RuleCount {
+    /**
+     * The `RuleCount` case of `StrictFinding` in its serialized form, with `rule`, `count`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RuleCount"
       readonly rule: string
@@ -155,7 +205,17 @@ export declare namespace StrictFinding {
     }
   }
   export type At = Extract<StrictFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `StrictFinding` in its serialized form, with `file`, `line`, `column`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -164,14 +224,34 @@ export declare namespace StrictFinding {
     }
   }
   export type More = Extract<StrictFinding, { readonly _tag: "More" }>
+  /**
+   * The wire representation of the `More` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace More {
+    /**
+     * The `More` case of `StrictFinding` in its serialized form, with `count`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "More"
       readonly count: number
     }
   }
   export type Total = Extract<StrictFinding, { readonly _tag: "Total" }>
+  /**
+   * The wire representation of the `Total` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Total {
+    /**
+     * The `Total` case of `StrictFinding` in its serialized form, with `total`, `ceiling`, `seconds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Total"
       readonly total: number
@@ -180,20 +260,45 @@ export declare namespace StrictFinding {
     }
   }
   export type Above = Extract<StrictFinding, { readonly _tag: "Above" }>
+  /**
+   * The wire representation of the `Above` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Above {
+    /**
+     * The `Above` case of `StrictFinding` in its serialized form, with `by`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Above"
       readonly by: number
     }
   }
   export type Below = Extract<StrictFinding, { readonly _tag: "Below" }>
+  /**
+   * The wire representation of the `Below` case of `StrictFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Below {
+    /**
+     * The `Below` case of `StrictFinding` in its serialized form, with `total`, `ceilingFile`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Below"
       readonly total: number
       readonly ceilingFile: string
     }
   }
+  /**
+   * The encoded form accepted by the `StrictFinding` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded =
     | NoPlugin.Encoded
     | Drift.Encoded

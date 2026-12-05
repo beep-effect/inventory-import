@@ -79,6 +79,11 @@ export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Plain", { description: "A ledger line that is the file's number of places" }))
 ) {}
 export declare namespace Plain {
+  /**
+   * The encoded form accepted by the `Plain` schema, with `places`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Plain"
     readonly places: number
@@ -107,6 +112,11 @@ export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }
   )
 ) {}
 export declare namespace Carried {
+  /**
+   * The encoded form accepted by the `Carried` schema, with `places`, `from`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Carried"
     readonly places: number
@@ -130,6 +140,11 @@ export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: u
   }).pipe($I.annotate("CarriedWritten", { description: "A carried ledger line as its part writes it" }))
 ) {}
 export declare namespace CarriedWritten {
+  /**
+   * The encoded form accepted by the `CarriedWritten` schema, with `places`, `from`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly places: number
     readonly from: A.NonEmptyReadonlyArray<string>
@@ -177,6 +192,11 @@ export const LedgerLine = LedgerLineKind.mapMembers(() =>
 )
 export type LedgerLine = typeof LedgerLine.Type
 export declare namespace LedgerLine {
+  /**
+   * The encoded form accepted by the `LedgerLine` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = number | CarriedWritten.Encoded
 }
 
@@ -204,6 +224,11 @@ export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique 
   }).pipe($I.annotate("LedgerReads", { description: "Which rules of its law a ledger was written for" }))
 ) {}
 export declare namespace LedgerReads {
+  /**
+   * The encoded form accepted by the `LedgerReads` schema, with `reads`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reads: A.NonEmptyReadonlyArray<string>
   }
@@ -265,25 +290,60 @@ export type ReadsStanding = typeof ReadsStanding.Type
 /** The encoded value of `ReadsStanding`, written out, and each of its cases. */
 export declare namespace ReadsStanding {
   export type Holds = Extract<ReadsStanding, { readonly _tag: "Holds" }>
+  /**
+   * The wire representation of the `Holds` case of `ReadsStanding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Holds {
+    /**
+     * The `Holds` case of `ReadsStanding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Holds"
     }
   }
   export type Rises = Extract<ReadsStanding, { readonly _tag: "Rises" }>
+  /**
+   * The wire representation of the `Rises` case of `ReadsStanding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rises {
+    /**
+     * The `Rises` case of `ReadsStanding` in its serialized form, with `rules`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Rises"
       readonly rules: A.NonEmptyReadonlyArray<string>
     }
   }
   export type Refused = Extract<ReadsStanding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ReadsStanding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ReadsStanding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly said: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `ReadsStanding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Holds.Encoded | Rises.Encoded | Refused.Encoded
 }
 
@@ -492,13 +552,33 @@ export type Standing = typeof Standing.Type
 /** The encoded value of `Standing`, written out, and each of its cases. */
 export declare namespace Standing {
   export type Holds = Extract<Standing, { readonly _tag: "Holds" }>
+  /**
+   * The wire representation of the `Holds` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Holds {
+    /**
+     * The `Holds` case of `Standing` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Holds"
     }
   }
   export type Grew = Extract<Standing, { readonly _tag: "Grew" }>
+  /**
+   * The wire representation of the `Grew` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Grew {
+    /**
+     * The `Grew` case of `Standing` in its serialized form, with `now`, `held`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Grew"
       readonly now: number
@@ -506,7 +586,17 @@ export declare namespace Standing {
     }
   }
   export type Fell = Extract<Standing, { readonly _tag: "Fell" }>
+  /**
+   * The wire representation of the `Fell` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Fell {
+    /**
+     * The `Fell` case of `Standing` in its serialized form, with `now`, `held`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Fell"
       readonly now: number
@@ -514,11 +604,26 @@ export declare namespace Standing {
     }
   }
   export type Clean = Extract<Standing, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `Standing` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * The encoded form accepted by the `Standing` schema, with `file`, `now`.
+   *
+   * @category models
+   */
   export type Encoded = Holds.Encoded | Grew.Encoded | Fell.Encoded | Clean.Encoded
 }
 

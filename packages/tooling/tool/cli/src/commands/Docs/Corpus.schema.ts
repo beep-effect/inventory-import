@@ -89,6 +89,11 @@ export type CorpusFolder = typeof CorpusFolder.Type
 
 /** The encoded value of `CorpusFolder`, written out. */
 export declare namespace CorpusFolder {
+  /**
+   * The encoded form accepted by the `CorpusFolder` schema.
+   *
+   * @category models
+   */
   export type Encoded = "docs" | "goals" | "explorations" | "decisions"
 }
 
@@ -157,13 +162,33 @@ export type Frontmatter = typeof Frontmatter.Type
 /** `Frontmatter` and each case, written out. */
 export declare namespace Frontmatter {
   export type Absent = Extract<Frontmatter, { readonly _tag: "Absent" }>
+  /**
+   * The wire representation of the `Absent` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Absent {
+    /**
+     * The `Absent` case of `Frontmatter` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Absent"
     }
   }
   export type Mapping = Extract<Frontmatter, { readonly _tag: "Mapping" }>
+  /**
+   * The wire representation of the `Mapping` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Mapping {
+    /**
+     * The `Mapping` case of `Frontmatter` in its serialized form, with `fields`, `itemLines`, `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Mapping"
       readonly fields: { readonly [key: string]: unknown }
@@ -172,7 +197,17 @@ export declare namespace Frontmatter {
     }
   }
   export type NotMapping = Extract<Frontmatter, { readonly _tag: "NotMapping" }>
+  /**
+   * The wire representation of the `NotMapping` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotMapping {
+    /**
+     * The `NotMapping` case of `Frontmatter` in its serialized form, with `line`, `holds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotMapping"
       readonly line: number
@@ -180,13 +215,28 @@ export declare namespace Frontmatter {
     }
   }
   export type Unparsed = Extract<Frontmatter, { readonly _tag: "Unparsed" }>
+  /**
+   * The wire representation of the `Unparsed` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unparsed {
+    /**
+     * The `Unparsed` case of `Frontmatter` in its serialized form, with `line`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unparsed"
       readonly line: number
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `Frontmatter` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Absent.Encoded | Mapping.Encoded | NotMapping.Encoded | Unparsed.Encoded
 }
 
@@ -382,7 +432,17 @@ export type LinkTarget = typeof LinkTarget.Type
 /** `LinkTarget` and each case, written out. */
 export declare namespace LinkTarget {
   export type Document = Extract<LinkTarget, { readonly _tag: "Document" }>
+  /**
+   * The wire representation of the `Document` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Document {
+    /**
+     * The `Document` case of `LinkTarget` in its serialized form, with `path`, `anchor`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Document"
       readonly path: string
@@ -390,7 +450,17 @@ export declare namespace LinkTarget {
     }
   }
   export type File = Extract<LinkTarget, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `LinkTarget` in its serialized form, with `path`, `anchor`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
@@ -398,7 +468,17 @@ export declare namespace LinkTarget {
     }
   }
   export type Missing = Extract<LinkTarget, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `LinkTarget` in its serialized form, with `path`, `anchor`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly path: string
@@ -406,12 +486,27 @@ export declare namespace LinkTarget {
     }
   }
   export type External = Extract<LinkTarget, { readonly _tag: "External" }>
+  /**
+   * The wire representation of the `External` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace External {
+    /**
+     * The `External` case of `LinkTarget` in its serialized form, with `url`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "External"
       readonly url: string
     }
   }
+  /**
+   * The encoded form accepted by the `LinkTarget` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Document.Encoded | File.Encoded | Missing.Encoded | External.Encoded
 }
 
@@ -520,7 +615,17 @@ export type FieldTarget = typeof FieldTarget.Type
 /** Each outcome as written. */
 export declare namespace FieldTarget {
   export type Resolved = Extract<FieldTarget, { readonly _tag: "Resolved" }>
+  /**
+   * The wire representation of the `Resolved` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Resolved {
+    /**
+     * The `Resolved` case of `FieldTarget` in its serialized form, with `path`, `part`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Resolved"
       readonly path: string
@@ -529,33 +634,78 @@ export declare namespace FieldTarget {
     }
   }
   export type Missing = Extract<FieldTarget, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly reason: string
     }
   }
   export type WrongKind = Extract<FieldTarget, { readonly _tag: "WrongKind" }>
+  /**
+   * The wire representation of the `WrongKind` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongKind {
+    /**
+     * The `WrongKind` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongKind"
       readonly reason: string
     }
   }
   export type Legacy = Extract<FieldTarget, { readonly _tag: "Legacy" }>
+  /**
+   * The wire representation of the `Legacy` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Legacy {
+    /**
+     * The `Legacy` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Legacy"
       readonly reason: string
     }
   }
   export type Ambiguous = Extract<FieldTarget, { readonly _tag: "Ambiguous" }>
+  /**
+   * The wire representation of the `Ambiguous` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ambiguous {
+    /**
+     * The `Ambiguous` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ambiguous"
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `FieldTarget` schema.
+   *
+   * @category models
+   */
   export type Encoded = Resolved.Encoded | Missing.Encoded | WrongKind.Encoded | Legacy.Encoded | Ambiguous.Encoded
 }
 
@@ -589,7 +739,17 @@ export type Edge = typeof Edge.Type
 /** `Edge` and each case, written out. */
 export declare namespace Edge {
   export type Body = Extract<Edge, { readonly _tag: "Body" }>
+  /**
+   * The wire representation of the `Body` case of `Edge` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Body {
+    /**
+     * The `Body` case of `Edge` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Body"
       readonly from: string
@@ -599,7 +759,17 @@ export declare namespace Edge {
     }
   }
   export type Field = Extract<Edge, { readonly _tag: "Field" }>
+  /**
+   * The wire representation of the `Field` case of `Edge` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Field {
+    /**
+     * The `Field` case of `Edge` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Field"
       readonly from: string
@@ -609,6 +779,11 @@ export declare namespace Edge {
       readonly target: FieldTarget.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `Edge` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Body.Encoded | Field.Encoded
 }
 

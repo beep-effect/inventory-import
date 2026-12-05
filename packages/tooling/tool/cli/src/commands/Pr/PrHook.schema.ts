@@ -34,6 +34,11 @@ export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique 
  * @category models
  */
 export declare namespace PrHookInput {
+  /**
+   * The encoded form accepted by the `PrHookInput` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool_name: "Bash"
     readonly tool_input: { readonly command: string }
@@ -63,25 +68,60 @@ export type KeptRef = typeof KeptRef.Type
 /** `KeptRef` as it is written. */
 export declare namespace KeptRef {
   export type Main = Extract<KeptRef, { readonly _tag: "Main" }>
+  /**
+   * The wire representation of the `Main` case of `KeptRef` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Main {
+    /**
+     * The `Main` case of `KeptRef` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Main"
     }
   }
   export type ReleaseBranch = Extract<KeptRef, { readonly _tag: "ReleaseBranch" }>
+  /**
+   * The wire representation of the `ReleaseBranch` case of `KeptRef` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ReleaseBranch {
+    /**
+     * The `ReleaseBranch` case of `KeptRef` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ReleaseBranch"
       readonly branch: string
     }
   }
   export type Tag = Extract<KeptRef, { readonly _tag: "Tag" }>
+  /**
+   * The wire representation of the `Tag` case of `KeptRef` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Tag {
+    /**
+     * The `Tag` case of `KeptRef` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Tag"
       readonly name: string
     }
   }
+  /**
+   * The encoded form accepted by the `KeptRef` schema.
+   *
+   * @category models
+   */
   export type Encoded = Main.Encoded | ReleaseBranch.Encoded | Tag.Encoded
 }
 

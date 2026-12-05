@@ -42,6 +42,11 @@ export type ConflictKind = typeof ConflictKind.Type
  * @category models
  */
 export declare namespace ConflictKind {
+  /**
+   * The encoded form accepted by the `ConflictKind` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Log" | "Status" | "Generated" | "Registry" | "Source"
 }
 
@@ -85,6 +90,11 @@ export class ReplayedMerge extends S.Class<ReplayedMerge, { readonly brand: uniq
  * @category models
  */
 export declare namespace ReplayedMerge {
+  /**
+   * The encoded form accepted by the `ReplayedMerge` schema, with `commit`, `day`, `files`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly day: string
@@ -121,6 +131,11 @@ export type DriverKind = typeof DriverKind.Type
  * @category models
  */
 export declare namespace DriverKind {
+  /**
+   * The encoded form accepted by the `DriverKind` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Plan" | "Generated"
 }
 
@@ -152,6 +167,11 @@ export class MergedRows extends S.Class<MergedRows, { readonly brand: unique sym
  * @category models
  */
 export declare namespace MergedRows {
+  /**
+   * The encoded form accepted by the `MergedRows` schema, with `lines`, `conflicted`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lines: ReadonlyArray<string>
     readonly conflicted: ReadonlyArray<string>
@@ -188,6 +208,11 @@ export class CutPlan extends S.Class<CutPlan, { readonly brand: unique symbol }>
  * @category models
  */
 export declare namespace CutPlan {
+  /**
+   * The encoded form accepted by the `CutPlan` schema, with `skeleton`, `tables`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly skeleton: string
     readonly tables: ReadonlyArray<ReadonlyArray<string>>
@@ -216,6 +241,11 @@ export class GeneratedPage extends S.Opaque<GeneratedPage, { readonly brand: uni
  * @category models
  */
 export declare namespace GeneratedPage {
+  /**
+   * The encoded form accepted by the `GeneratedPage` schema, with `path`, `command`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly command: string

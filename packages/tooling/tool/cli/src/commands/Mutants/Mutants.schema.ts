@@ -297,6 +297,11 @@ export type TestStatus = typeof TestStatus.Type
 
 /** `TestStatus` as it is written. */
 export declare namespace TestStatus {
+  /**
+   * The encoded form accepted by the `TestStatus` schema.
+   *
+   * @category models
+   */
   export type Encoded = "passed" | "failed" | "skipped" | "pending" | "todo" | "disabled"
 }
 
@@ -481,7 +486,17 @@ export type Trial = typeof Trial.Type
 /** `Trial` as it is written, and each of its cases. */
 export declare namespace Trial {
   export type Rule = Extract<Trial, { readonly _tag: "Rule" }>
+  /**
+   * The wire representation of the `Rule` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rule {
+    /**
+     * The `Rule` case of `Trial` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Rule"
       readonly key: string
@@ -493,7 +508,17 @@ export declare namespace Trial {
     }
   }
   export type Proof = Extract<Trial, { readonly _tag: "Proof" }>
+  /**
+   * The wire representation of the `Proof` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Proof {
+    /**
+     * The `Proof` case of `Trial` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Proof"
       readonly key: string
@@ -504,7 +529,17 @@ export declare namespace Trial {
     }
   }
   export type Story = Extract<Trial, { readonly _tag: "Story" }>
+  /**
+   * The wire representation of the `Story` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Story {
+    /**
+     * The `Story` case of `Trial` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Story"
       readonly key: string
@@ -514,7 +549,17 @@ export declare namespace Trial {
     }
   }
   export type Neither = Extract<Trial, { readonly _tag: "Neither" }>
+  /**
+   * The wire representation of the `Neither` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Neither {
+    /**
+     * The `Neither` case of `Trial` in its serialized form, with `key`, `took`, `notes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Neither"
       readonly key: string
@@ -523,7 +568,17 @@ export declare namespace Trial {
     }
   }
   export type TimedOut = Extract<Trial, { readonly _tag: "TimedOut" }>
+  /**
+   * The wire representation of the `TimedOut` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TimedOut {
+    /**
+     * The `TimedOut` case of `Trial` in its serialized form, with `key`, `took`, `notes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TimedOut"
       readonly key: string
@@ -532,7 +587,17 @@ export declare namespace Trial {
     }
   }
   export type NotApplied = Extract<Trial, { readonly _tag: "NotApplied" }>
+  /**
+   * The wire representation of the `NotApplied` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotApplied {
+    /**
+     * The `NotApplied` case of `Trial` in its serialized form, with `key`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotApplied"
       readonly key: string
@@ -540,7 +605,17 @@ export declare namespace Trial {
     }
   }
   export type NoResult = Extract<Trial, { readonly _tag: "NoResult" }>
+  /**
+   * The wire representation of the `NoResult` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoResult {
+    /**
+     * The `NoResult` case of `Trial` in its serialized form, with `key`, `took`, `notes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoResult"
       readonly key: string
@@ -548,6 +623,11 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `Trial` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Rule.Encoded
     | Proof.Encoded

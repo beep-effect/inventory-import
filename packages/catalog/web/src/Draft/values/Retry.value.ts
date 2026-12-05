@@ -28,6 +28,11 @@ export const RetryKind = LiteralKit(["Hold", "Drop", "Send"]).pipe(
 )
 export type RetryKind = typeof RetryKind.Type
 export declare namespace RetryKind {
+  /**
+   * The encoded form accepted by the `RetryKind` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Hold" | "Drop" | "Send"
 }
 
@@ -44,6 +49,11 @@ export class RetryHold extends S.Opaque<RetryHold, { readonly brand: unique symb
   S.Struct({ kind: S.tag(RetryKind.Enum.Hold) }).pipe($I.annotate("RetryHold", { description: "The act stays held" }))
 ) {}
 export declare namespace RetryHold {
+  /**
+   * The encoded form accepted by the `RetryHold` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Hold"
   }
@@ -66,6 +76,11 @@ export class RetryDrop extends S.Opaque<RetryDrop, { readonly brand: unique symb
   )
 ) {}
 export declare namespace RetryDrop {
+  /**
+   * The encoded form accepted by the `RetryDrop` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Drop"
   }
@@ -87,6 +102,11 @@ export class RetrySend extends S.Opaque<RetrySend, { readonly brand: unique symb
   }).pipe($I.annotate("RetrySend", { description: "A command to send against the newer read" }))
 ) {}
 export declare namespace RetrySend {
+  /**
+   * The encoded form accepted by the `RetrySend` schema, with `act`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Send"
     readonly act: QueuedReviewAct.Encoded
@@ -108,5 +128,10 @@ export const Retry = RetryKind.mapMembers(() => Tuple.make(RetryHold, RetryDrop,
 )
 export type Retry = typeof Retry.Type
 export declare namespace Retry {
+  /**
+   * The encoded form accepted by the `Retry` schema.
+   *
+   * @category models
+   */
   export type Encoded = RetryHold.Encoded | RetryDrop.Encoded | RetrySend.Encoded
 }

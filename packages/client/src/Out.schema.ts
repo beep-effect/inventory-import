@@ -25,6 +25,11 @@ export class Out extends S.Opaque<Out, { readonly brand: unique symbol }>()(
 ) {}
 
 export declare namespace Out {
+  /**
+   * The encoded form accepted by the `Out` schema, with `at`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly at: DateTime.Utc
   }

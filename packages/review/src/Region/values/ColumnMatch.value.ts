@@ -98,8 +98,18 @@ export declare namespace ColumnMatch {
   export type Matched = Extract<ColumnMatch, { readonly state: "Matched" }>
   /** No file column was found for it. */
   export type Unmatched = Extract<ColumnMatch, { readonly state: "Unmatched" }>
+  /**
+   * The encoded form accepted by the `ColumnMatch` schema.
+   *
+   * @category models
+   */
   export type Encoded = Matched.Encoded | Unmatched.Encoded
   export namespace Matched {
+    /**
+     * The `Matched` case of `ColumnMatch` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly state: "Matched"
       readonly source: string
@@ -108,6 +118,11 @@ export declare namespace ColumnMatch {
     }
   }
   export namespace Unmatched {
+    /**
+     * The `Unmatched` case of `ColumnMatch` in its serialized form, with `state`, `candidates`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly state: "Unmatched"
       readonly candidates: ReadonlyArray<ColumnCandidate.Encoded>

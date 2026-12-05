@@ -72,14 +72,34 @@ export type ModelFinding = typeof ModelFinding.Type
 /** `ModelFinding` and each case, written out. */
 export declare namespace ModelFinding {
   export type Inputs = Extract<ModelFinding, { readonly _tag: "Inputs" }>
+  /**
+   * The wire representation of the `Inputs` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Inputs {
+    /**
+     * The `Inputs` case of `ModelFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Inputs"
       readonly output: string
     }
   }
   export type Written = Extract<ModelFinding, { readonly _tag: "Written" }>
+  /**
+   * The wire representation of the `Written` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case of `ModelFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly output: string
@@ -92,14 +112,34 @@ export declare namespace ModelFinding {
     }
   }
   export type Current = Extract<ModelFinding, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `ModelFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
       readonly output: string
     }
   }
   export type Unresolved = Extract<ModelFinding, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of the `Unresolved` case of `ModelFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * The `Unresolved` case of `ModelFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly file: string
@@ -108,6 +148,11 @@ export declare namespace ModelFinding {
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `ModelFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Inputs.Encoded | Written.Encoded | Current.Encoded | Unresolved.Encoded
 }
 

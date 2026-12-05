@@ -50,6 +50,11 @@ export type InternalsRule = typeof InternalsRule.Type
 
 /** The encoded value of `InternalsRule`, written out. */
 export declare namespace InternalsRule {
+  /**
+   * The encoded form accepted by the `InternalsRule` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "no-exports"
     | "exported-internal"
@@ -211,14 +216,34 @@ interface ClassCountsEncoded {
 /** The encoded value of `InternalsFinding`, written out, and each of its cases. */
 export declare namespace InternalsFinding {
   export type Read = Extract<InternalsFinding, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `InternalsFinding` in its serialized form, with `workspaces`.
+     *
+     * @category models
+     */
     export interface Encoded extends ClassCountsEncoded {
       readonly _tag: "Read"
       readonly workspaces: number
     }
   }
   export type Tally = Extract<InternalsFinding, { readonly _tag: "Tally" }>
+  /**
+   * The wire representation of the `Tally` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Tally {
+    /**
+     * The `Tally` case of `InternalsFinding` in its serialized form, with `rule`, `count`, `vendored`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Tally"
       readonly rule: InternalsRule.Encoded
@@ -227,14 +252,34 @@ export declare namespace InternalsFinding {
     }
   }
   export type Broken = Extract<InternalsFinding, { readonly _tag: "Broken" }>
+  /**
+   * The wire representation of the `Broken` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Broken {
+    /**
+     * The `Broken` case of `InternalsFinding` in its serialized form, with `at`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Broken"
       readonly at: Break.Encoded
     }
   }
   export type Workspace = Extract<InternalsFinding, { readonly _tag: "Workspace" }>
+  /**
+   * The wire representation of the `Workspace` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Workspace {
+    /**
+     * The `Workspace` case of `InternalsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded extends ClassCountsEncoded {
       readonly _tag: "Workspace"
       readonly dir: string
@@ -244,13 +289,28 @@ export declare namespace InternalsFinding {
     }
   }
   export type File = Extract<InternalsFinding, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `InternalsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `InternalsFinding` in its serialized form, with `file`, `is`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly file: string
       readonly is: FileClass.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `InternalsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Tally.Encoded | Broken.Encoded | Workspace.Encoded | File.Encoded
 }
 

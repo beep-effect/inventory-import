@@ -212,6 +212,11 @@ export class ReviewQueueNotKept extends S.TaggedError<ReviewQueueNotKept, { read
 )("ReviewQueueNotKept", {}, { description: "The browser refused to save a review act before sending it" }) {}
 
 export declare namespace ReviewQueueNotKept {
+  /**
+   * The encoded form accepted by the `ReviewQueueNotKept` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ReviewQueueNotKept"
   }

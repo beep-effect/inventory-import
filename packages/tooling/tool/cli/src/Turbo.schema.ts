@@ -44,14 +44,34 @@ export type TurboTask = typeof TurboTask.Type
 /** The encoded value of `TurboTask`, written out. */
 export declare namespace TurboTask {
   export type Root = Extract<TurboTask, { readonly _tag: "Root" }>
+  /**
+   * The wire representation of the `Root` case of `TurboTask` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Root {
+    /**
+     * The `Root` case of `TurboTask` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Root"
       readonly name: string
     }
   }
   export type InPackage = Extract<TurboTask, { readonly _tag: "InPackage" }>
+  /**
+   * The wire representation of the `InPackage` case of `TurboTask` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InPackage {
+    /**
+     * The `InPackage` case of `TurboTask` in its serialized form, with `package`, `task`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InPackage"
       readonly package: string
@@ -59,12 +79,27 @@ export declare namespace TurboTask {
     }
   }
   export type Every = Extract<TurboTask, { readonly _tag: "Every" }>
+  /**
+   * The wire representation of the `Every` case of `TurboTask` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Every {
+    /**
+     * The `Every` case of `TurboTask` in its serialized form, with `task`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Every"
       readonly task: string
     }
   }
+  /**
+   * The encoded form accepted by the `TurboTask` schema.
+   *
+   * @category models
+   */
   export type Encoded = Root.Encoded | InPackage.Encoded | Every.Encoded
 }
 
@@ -135,25 +170,60 @@ export type TurboGlob = typeof TurboGlob.Type
 /** The encoded value of `TurboGlob`, written out. */
 export declare namespace TurboGlob {
   export type Default = Extract<TurboGlob, { readonly _tag: "Default" }>
+  /**
+   * The wire representation of the `Default` case of `TurboGlob` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Default {
+    /**
+     * The `Default` case of `TurboGlob` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Default"
     }
   }
   export type FromRoot = Extract<TurboGlob, { readonly _tag: "FromRoot" }>
+  /**
+   * The wire representation of the `FromRoot` case of `TurboGlob` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace FromRoot {
+    /**
+     * The `FromRoot` case of `TurboGlob` in its serialized form, with `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "FromRoot"
       readonly glob: string
     }
   }
   export type Local = Extract<TurboGlob, { readonly _tag: "Local" }>
+  /**
+   * The wire representation of the `Local` case of `TurboGlob` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Local {
+    /**
+     * The `Local` case of `TurboGlob` in its serialized form, with `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Local"
       readonly glob: string
     }
   }
+  /**
+   * The encoded form accepted by the `TurboGlob` schema.
+   *
+   * @category models
+   */
   export type Encoded = Default.Encoded | FromRoot.Encoded | Local.Encoded
 }
 
@@ -178,19 +248,44 @@ export type TurboInput = typeof TurboInput.Type
 /** The encoded value of `TurboInput`, written out. */
 export declare namespace TurboInput {
   export type Reads = Extract<TurboInput, { readonly _tag: "Reads" }>
+  /**
+   * The wire representation of the `Reads` case of `TurboInput` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reads {
+    /**
+     * The `Reads` case of `TurboInput` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reads"
       readonly files: TurboGlob.Encoded
     }
   }
   export type TakesOut = Extract<TurboInput, { readonly _tag: "TakesOut" }>
+  /**
+   * The wire representation of the `TakesOut` case of `TurboInput` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TakesOut {
+    /**
+     * The `TakesOut` case of `TurboInput` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakesOut"
       readonly files: TurboGlob.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `TurboInput` schema.
+   *
+   * @category models
+   */
   export type Encoded = Reads.Encoded | TakesOut.Encoded
 }
 

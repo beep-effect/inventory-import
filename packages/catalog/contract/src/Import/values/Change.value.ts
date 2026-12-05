@@ -310,6 +310,11 @@ export const StoredJsonChange = S.Union([
 )
 export type StoredJsonChange = typeof StoredJsonChange.Type
 export declare namespace StoredJsonChange {
+  /**
+   * The encoded form accepted by the `StoredJsonChange` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly how: "AppliedByRule"

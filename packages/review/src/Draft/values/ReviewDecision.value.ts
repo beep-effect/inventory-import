@@ -68,6 +68,11 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
  * @category models
  */
 export declare namespace ReviewDecision {
+  /**
+   * The encoded form accepted by the `ReviewDecision` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly place: RowPlace.Encoded
     readonly accepted: ReadonlyArray<ColumnKey.Encoded>

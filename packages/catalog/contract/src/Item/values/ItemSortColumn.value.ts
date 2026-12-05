@@ -35,6 +35,11 @@ export const ItemSortColumn = LiteralKit(itemSortColumns).pipe(
 export type ItemSortColumn = typeof ItemSortColumn.Type
 /** The encoded value of `ItemSortColumn`, written out. */
 export declare namespace ItemSortColumn {
+  /**
+   * The encoded form accepted by the `ItemSortColumn` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "name"
     | "sku"

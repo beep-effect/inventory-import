@@ -134,6 +134,11 @@ export type AtomBuildsFinding = typeof AtomBuildsFinding.Type
  * @category models
  */
 export declare namespace AtomBuildsFinding {
+  /**
+   * The encoded form accepted by the `AtomBuildsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number; readonly home: string }
     | { readonly _tag: "Broken" }

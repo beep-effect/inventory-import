@@ -25,6 +25,11 @@ export class Flight extends S.Opaque<Flight, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Flight", { description: "A request in flight and the rows it carries" }))
 ) {}
 export declare namespace Flight {
+  /**
+   * The encoded form accepted by the `Flight` schema, with `id`, `rows`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: number
     readonly rows: Readonly<Record<string, Side.Encoded>>

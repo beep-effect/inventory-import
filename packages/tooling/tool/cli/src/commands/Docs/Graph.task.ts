@@ -105,7 +105,17 @@ export type GraphFinding = typeof GraphFinding.Type
 /** `GraphFinding` and each case, written out. */
 export declare namespace GraphFinding {
   export type Counted = Extract<GraphFinding, { readonly _tag: "Counted" }>
+  /**
+   * The wire representation of the `Counted` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` case of `GraphFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly documents: number
@@ -119,7 +129,17 @@ export declare namespace GraphFinding {
     }
   }
   export type Unparsed = Extract<GraphFinding, { readonly _tag: "Unparsed" }>
+  /**
+   * The wire representation of the `Unparsed` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unparsed {
+    /**
+     * The `Unparsed` case of `GraphFinding` in its serialized form, with `file`, `line`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unparsed"
       readonly file: string
@@ -128,7 +148,17 @@ export declare namespace GraphFinding {
     }
   }
   export type Missing = Extract<GraphFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `GraphFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
@@ -137,13 +167,28 @@ export declare namespace GraphFinding {
     }
   }
   export type Unread = Extract<GraphFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `GraphFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `GraphFinding` in its serialized form, with `file`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `GraphFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Counted.Encoded | Unparsed.Encoded | Missing.Encoded | Unread.Encoded
 }
 

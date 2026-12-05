@@ -31,6 +31,11 @@ export const ParserVersion = S.String.check(
 ).pipe(S.brand("ParserVersion"), $I.annotate("ParserVersion", { description: "A parser's name and version" }))
 export type ParserVersion = typeof ParserVersion.Type
 export declare namespace ParserVersion {
+  /**
+   * The encoded form accepted by the `ParserVersion` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -131,6 +136,11 @@ export const WitnessTable = LiteralKit([
 ]).pipe($I.annotate("WitnessTable", { description: "Which Witness table a row belongs to" }))
 export type WitnessTable = typeof WitnessTable.Type
 export declare namespace WitnessTable {
+  /**
+   * The encoded form accepted by the `WitnessTable` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = WitnessTable
 }
 
@@ -541,6 +551,11 @@ export const WitnessRow = WitnessTable.mapMembers(() =>
 ).pipe(S.toTaggedUnion("kind"), $I.annotate("WitnessRow", { description: "A row of the Witness tables" }))
 export type WitnessRow = typeof WitnessRow.Type
 export declare namespace WitnessRow {
+  /**
+   * The encoded form accepted by the `WitnessRow` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | WitnessSession.Encoded
     | WitnessTurn.Encoded

@@ -56,6 +56,11 @@ export type PlanStatus = typeof PlanStatus.Type
  * @category models
  */
 export declare namespace PlanStatus {
+  /**
+   * The encoded form accepted by the `PlanStatus` schema.
+   *
+   * @category models
+   */
   export type Encoded = "todo" | "doing" | "done" | "dropped"
 }
 
@@ -93,7 +98,17 @@ export type PlanStatusFinding = typeof PlanStatusFinding.Type
 /** `PlanStatusFinding` on the wire. */
 export declare namespace PlanStatusFinding {
   export type NotOneWord = Extract<PlanStatusFinding, { readonly _tag: "NotOneWord" }>
+  /**
+   * The wire representation of the `NotOneWord` case of `PlanStatusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOneWord {
+    /**
+     * The `NotOneWord` case of `PlanStatusFinding` in its serialized form, with `file`, `line`, `cell`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOneWord"
       readonly file: string
@@ -102,13 +117,28 @@ export declare namespace PlanStatusFinding {
     }
   }
   export type Held = Extract<PlanStatusFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PlanStatusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PlanStatusFinding` in its serialized form, with `plans`, `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly plans: number
       readonly rows: number
     }
   }
+  /**
+   * The encoded form accepted by the `PlanStatusFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = NotOneWord.Encoded | Held.Encoded
 }
 

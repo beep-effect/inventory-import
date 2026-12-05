@@ -210,32 +210,82 @@ export type PromiseFinding = typeof PromiseFinding.Type
 /** The encoded value of `PromiseFinding`, written out, and each of its cases. */
 export declare namespace PromiseFinding {
   export type Clean = Extract<PromiseFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `PromiseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Broken = Extract<PromiseFinding, { readonly _tag: "Broken" }>
+  /**
+   * The wire representation of the `Broken` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Broken {
+    /**
+     * The `Broken` case of `PromiseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Broken"
     }
   }
   export type Unfinished = Extract<PromiseFinding, { readonly _tag: "Unfinished" }>
+  /**
+   * The wire representation of the `Unfinished` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unfinished {
+    /**
+     * The `Unfinished` case of `PromiseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unfinished"
     }
   }
   export type Unlisted = Extract<PromiseFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `PromiseFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
   export type At = Extract<PromiseFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `PromiseFinding` in its serialized form, with `place`, `use`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
@@ -243,7 +293,17 @@ export declare namespace PromiseFinding {
     }
   }
   export type Typed = Extract<PromiseFinding, { readonly _tag: "Typed" }>
+  /**
+   * The wire representation of the `Typed` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Typed {
+    /**
+     * The `Typed` case of `PromiseFinding` in its serialized form, with `place`, `note`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Typed"
       readonly place: string
@@ -251,7 +311,17 @@ export declare namespace PromiseFinding {
     }
   }
   export type Checked = Extract<PromiseFinding, { readonly _tag: "Checked" }>
+  /**
+   * The wire representation of the `Checked` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Checked {
+    /**
+     * The `Checked` case of `PromiseFinding` in its serialized form, with `place`, `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Checked"
       readonly place: string
@@ -259,7 +329,17 @@ export declare namespace PromiseFinding {
     }
   }
   export type Unchecked = Extract<PromiseFinding, { readonly _tag: "Unchecked" }>
+  /**
+   * The wire representation of the `Unchecked` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchecked {
+    /**
+     * The `Unchecked` case of `PromiseFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchecked"
       readonly file: string
@@ -267,7 +347,17 @@ export declare namespace PromiseFinding {
     }
   }
   export type Silenced = Extract<PromiseFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `PromiseFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
@@ -275,14 +365,34 @@ export declare namespace PromiseFinding {
     }
   }
   export type Loosened = Extract<PromiseFinding, { readonly _tag: "Loosened" }>
+  /**
+   * The wire representation of the `Loosened` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Loosened {
+    /**
+     * The `Loosened` case of `PromiseFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Loosened"
       readonly why: string
     }
   }
   export type Skipped = Extract<PromiseFinding, { readonly _tag: "Skipped" }>
+  /**
+   * The wire representation of the `Skipped` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Skipped {
+    /**
+     * The `Skipped` case of `PromiseFinding` in its serialized form, with `handed`, `read`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Skipped"
       readonly handed: number
@@ -290,13 +400,28 @@ export declare namespace PromiseFinding {
     }
   }
   export type Unread = Extract<PromiseFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `PromiseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `PromiseFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `PromiseFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Broken.Encoded

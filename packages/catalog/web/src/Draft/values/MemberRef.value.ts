@@ -33,6 +33,11 @@ export class MemberRef extends S.Opaque<MemberRef, { readonly brand: unique symb
     MemberRef.make({ organizationId: member.organizationId, id: member.id })
 }
 export declare namespace MemberRef {
+  /**
+   * The encoded form accepted by the `MemberRef` schema, with `organizationId`, `id`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly organizationId: OrganizationId.Encoded
     readonly id: MemberId.Encoded

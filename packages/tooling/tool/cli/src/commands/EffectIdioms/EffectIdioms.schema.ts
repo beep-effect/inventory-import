@@ -56,6 +56,11 @@ export const EffectNeed = LiteralKit([
 
 export type EffectNeed = typeof EffectNeed.Type
 export declare namespace EffectNeed {
+  /**
+   * The encoded form accepted by the `EffectNeed` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded =
     | "time"
     | "resilience"
@@ -316,6 +321,11 @@ export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly 
   )
 ) {}
 export declare namespace EffectRootManifest {
+  /**
+   * The encoded form accepted by the `EffectRootManifest` schema, with `version`, `exports`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly exports: Readonly<Record<string, string | null | Readonly<Record<string, string>>>>
@@ -354,6 +364,11 @@ export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { rea
   )
 ) {}
 export declare namespace EffectPackageManifest {
+  /**
+   * The encoded form accepted by the `EffectPackageManifest` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: string
     readonly description?: string
@@ -464,33 +479,78 @@ export type TableProblem = typeof TableProblem.Type
 /** The encoded value of `TableProblem`, written out, and each of its cases. */
 export declare namespace TableProblem {
   export type Unplaced = Extract<TableProblem, { readonly _tag: "Unplaced" }>
+  /**
+   * The wire representation of the `Unplaced` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unplaced {
+    /**
+     * The `Unplaced` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unplaced"
       readonly specifier: string
     }
   }
   export type Doubled = Extract<TableProblem, { readonly _tag: "Doubled" }>
+  /**
+   * The wire representation of the `Doubled` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Doubled {
+    /**
+     * The `Doubled` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Doubled"
       readonly specifier: string
     }
   }
   export type Stale = Extract<TableProblem, { readonly _tag: "Stale" }>
+  /**
+   * The wire representation of the `Stale` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stale {
+    /**
+     * The `Stale` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stale"
       readonly specifier: string
     }
   }
   export type StaleOverlay = Extract<TableProblem, { readonly _tag: "StaleOverlay" }>
+  /**
+   * The wire representation of the `StaleOverlay` case of `TableProblem` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace StaleOverlay {
+    /**
+     * The `StaleOverlay` case of `TableProblem` in its serialized form, with `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "StaleOverlay"
       readonly specifier: string
     }
   }
+  /**
+   * The encoded form accepted by the `TableProblem` schema.
+   *
+   * @category models
+   */
   export type Encoded = Unplaced.Encoded | Doubled.Encoded | Stale.Encoded | StaleOverlay.Encoded
 }
 

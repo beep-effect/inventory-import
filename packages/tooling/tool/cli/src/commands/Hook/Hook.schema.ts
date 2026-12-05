@@ -28,6 +28,11 @@ export type EditHook = typeof EditHook.Type
 
 /** The encoded value of `EditHook`, written out. */
 export declare namespace EditHook {
+  /**
+   * The encoded form accepted by the `EditHook` schema.
+   *
+   * @category models
+   */
   export type Encoded = "defaults" | "shapes" | "idioms" | "schema-idiom"
 }
 
@@ -49,5 +54,10 @@ export type LawHook = typeof LawHook.Type
 
 /** The encoded value of `LawHook`, written out. */
 export declare namespace LawHook {
+  /**
+   * The encoded form accepted by the `LawHook` schema.
+   *
+   * @category models
+   */
   export type Encoded = "defaults" | "shapes" | "idioms"
 }

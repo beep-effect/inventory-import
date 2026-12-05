@@ -97,8 +97,18 @@ export declare namespace Entry {
   export type Rest = Extract<Entry, { readonly type: "Rest" }>
   /** One row. */
   export type Row = Extract<Entry, { readonly type: "Row" }>
+  /**
+   * The encoded form accepted by the `Entry` schema.
+   *
+   * @category models
+   */
   export type Encoded = Kind.Encoded | Group.Encoded | Rest.Encoded | Row.Encoded
   export namespace Kind {
+    /**
+     * The `Kind` case of `Entry` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Kind"
       readonly kind: ProblemKind.Encoded
@@ -108,6 +118,11 @@ export declare namespace Entry {
     }
   }
   export namespace Group {
+    /**
+     * The `Group` case of `Entry` in its serialized form, with `type`, `group`, `applied`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Group"
       readonly group: FixGroup.Encoded
@@ -115,12 +130,22 @@ export declare namespace Entry {
     }
   }
   export namespace Rest {
+    /**
+     * The `Rest` case of `Entry` in its serialized form, with `type`, `count`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Rest"
       readonly count: number
     }
   }
   export namespace Row {
+    /**
+     * The `Row` case of `Entry` in its serialized form, with `type`, `view`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Row"
       readonly view: RowView.Encoded

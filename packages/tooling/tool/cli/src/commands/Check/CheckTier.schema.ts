@@ -39,6 +39,11 @@ export type CheckTier = typeof CheckTier.Type
  * @category models
  */
 export declare namespace CheckTier {
+  /**
+   * The encoded form accepted by the `CheckTier` schema.
+   *
+   * @category models
+   */
   export type Encoded = "loop" | "ci" | "full"
 }
 

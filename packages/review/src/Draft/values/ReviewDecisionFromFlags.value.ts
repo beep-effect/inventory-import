@@ -47,5 +47,10 @@ export type ReviewDecisionFromFlags = typeof ReviewDecisionFromFlags.Type
  * @category models
  */
 export declare namespace ReviewDecisionFromFlags {
+  /**
+   * The encoded form accepted by the `ReviewDecisionFromFlags` schema.
+   *
+   * @category models
+   */
   export type Encoded = DecisionFlags.Encoded
 }

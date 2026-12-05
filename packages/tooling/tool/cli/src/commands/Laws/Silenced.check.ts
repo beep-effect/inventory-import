@@ -89,6 +89,11 @@ export type SilencedFinding = typeof SilencedFinding.Type
  * @category models
  */
 export declare namespace SilencedFinding {
+  /**
+   * The encoded form accepted by the `SilencedFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly read: number }
     | { readonly _tag: "Refused" }

@@ -30,6 +30,11 @@ export class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique sy
   )
 ) {}
 export declare namespace StoredLine {
+  /**
+   * The encoded form accepted by the `StoredLine` schema, with `sides`, `theirs`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sides: ReadonlyArray<StoredSide.Encoded>
     readonly theirs?: StoredDecision.Encoded

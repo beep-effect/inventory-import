@@ -102,6 +102,11 @@ export type UnionsFinding = typeof UnionsFinding.Type
  * @category models
  */
 export declare namespace UnionsFinding {
+  /**
+   * The encoded form accepted by the `UnionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }

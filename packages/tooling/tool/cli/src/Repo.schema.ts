@@ -42,6 +42,11 @@ export const Family = LiteralKit(["context", "drivers", "foundation", "tooling",
 export type Family = typeof Family.Type
 /** The encoded value of `Family`, written out. */
 export declare namespace Family {
+  /**
+   * The encoded form accepted by the `Family` schema.
+   *
+   * @category models
+   */
   export type Encoded = "context" | "drivers" | "foundation" | "tooling" | "ui-system"
 }
 
@@ -62,6 +67,11 @@ export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).
 export type Singleton = typeof Singleton.Type
 /** The encoded value of `Singleton`, written out. */
 export declare namespace Singleton {
+  /**
+   * The encoded form accepted by the `Singleton` schema.
+   *
+   * @category models
+   */
   export type Encoded = "kernel" | "infra" | "ontology" | "web-kit"
 }
 
@@ -91,6 +101,11 @@ export const FamilyName = LiteralKit([
 export type FamilyName = typeof FamilyName.Type
 /** The encoded value of `FamilyName`, written out. */
 export declare namespace FamilyName {
+  /**
+   * The encoded form accepted by the `FamilyName` schema.
+   *
+   * @category models
+   */
   export type Encoded = Family.Encoded | Singleton.Encoded | "app"
 }
 
@@ -110,6 +125,11 @@ export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pi
 export type ContextLayer = typeof ContextLayer.Type
 /** The encoded value of `ContextLayer`, written out. */
 export declare namespace ContextLayer {
+  /**
+   * The encoded form accepted by the `ContextLayer` schema.
+   *
+   * @category models
+   */
   export type Encoded = "contract" | "domain" | "host" | "web"
 }
 
@@ -130,6 +150,11 @@ export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
 export type UiSystemLayer = typeof UiSystemLayer.Type
 /** The encoded value of `UiSystemLayer`, written out. */
 export declare namespace UiSystemLayer {
+  /**
+   * The encoded form accepted by the `UiSystemLayer` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "review" | "library"
 }
 

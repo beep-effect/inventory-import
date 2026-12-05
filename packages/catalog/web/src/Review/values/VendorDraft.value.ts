@@ -43,6 +43,11 @@ export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique 
   )
 ) {}
 export declare namespace VendorDraft {
+  /**
+   * The encoded form accepted by the `VendorDraft` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly sku: string

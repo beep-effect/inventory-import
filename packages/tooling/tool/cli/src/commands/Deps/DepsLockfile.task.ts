@@ -122,26 +122,61 @@ export type LockfileFinding = typeof LockfileFinding.Type
 /** `LockfileFinding` on the wire. */
 export declare namespace LockfileFinding {
   export type Current = Extract<LockfileFinding, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `LockfileFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `LockfileFinding` in its serialized form, with `manifests`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
       readonly manifests: number
     }
   }
   export type Behind = Extract<LockfileFinding, { readonly _tag: "Behind" }>
+  /**
+   * The wire representation of the `Behind` case of `LockfileFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Behind {
+    /**
+     * The `Behind` case of `LockfileFinding` in its serialized form, with `changes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Behind"
       readonly changes: ReadonlyArray<string>
     }
   }
   export type Unresolved = Extract<LockfileFinding, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of the `Unresolved` case of `LockfileFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * The `Unresolved` case of `LockfileFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly output: string
     }
   }
+  /**
+   * The encoded form accepted by the `LockfileFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Current.Encoded | Behind.Encoded | Unresolved.Encoded
 }
 

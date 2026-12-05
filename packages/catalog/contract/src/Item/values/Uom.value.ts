@@ -31,5 +31,10 @@ export const uoms = Uom.literals
 export type Uom = typeof Uom.Type
 /** The encoded value of `Uom`, written out. */
 export declare namespace Uom {
+  /**
+   * The encoded form accepted by the `Uom` schema.
+   *
+   * @category models
+   */
   export type Encoded = "EA" | "BX" | "KG" | "M" | "L"
 }

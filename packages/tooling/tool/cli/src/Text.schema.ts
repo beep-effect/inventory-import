@@ -231,6 +231,11 @@ export type CodeExtension = typeof CodeExtension.Type
 
 /** The encoded value of `CodeExtension`, written out. */
 export declare namespace CodeExtension {
+  /**
+   * The encoded form accepted by the `CodeExtension` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs"
 }
 
@@ -540,19 +545,44 @@ export type PathCover = typeof PathCover.Type
 /** The encoded value of `PathCover` and of each member, written out. */
 export declare namespace PathCover {
   export type Folder = Extract<PathCover, { readonly _tag: "Folder" }>
+  /**
+   * The wire representation of the `Folder` case of `PathCover` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Folder {
+    /**
+     * The `Folder` case of `PathCover` in its serialized form, with `prefix`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Folder"
       readonly prefix: string
     }
   }
   export type File = Extract<PathCover, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `PathCover` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `PathCover` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
     }
   }
+  /**
+   * The encoded form accepted by the `PathCover` schema.
+   *
+   * @category models
+   */
   export type Encoded = Folder.Encoded | File.Encoded
 }
 

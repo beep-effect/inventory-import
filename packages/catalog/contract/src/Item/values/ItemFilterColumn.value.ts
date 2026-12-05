@@ -33,6 +33,11 @@ export const ItemFilterColumn = LiteralKit([
 export type ItemFilterColumn = typeof ItemFilterColumn.Type
 /** The encoded value of `ItemFilterColumn`, written out. */
 export declare namespace ItemFilterColumn {
+  /**
+   * The encoded form accepted by the `ItemFilterColumn` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "name"
     | "sku"

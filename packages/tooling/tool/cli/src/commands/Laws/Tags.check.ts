@@ -130,26 +130,66 @@ export type TagsFinding = typeof TagsFinding.Type
 /** The encoded value of `TagsFinding`, written out, and each of its cases. */
 export declare namespace TagsFinding {
   export type Clean = Extract<TagsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TagsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<TagsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TagsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type Unlisted = Extract<TagsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `TagsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
   export type At = Extract<TagsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TagsFinding` in its serialized form, with `place`, `how`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
@@ -157,13 +197,28 @@ export declare namespace TagsFinding {
     }
   }
   export type Unread = Extract<TagsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `TagsFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `TagsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
 

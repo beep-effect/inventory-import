@@ -99,24 +99,59 @@ export type ConflictMarkersFinding = typeof ConflictMarkersFinding.Type
 /** The encoded value of `ConflictMarkersFinding`, written out, and each of its cases. */
 export declare namespace ConflictMarkersFinding {
   export type Clean = Extract<ConflictMarkersFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `ConflictMarkersFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `ConflictMarkersFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<ConflictMarkersFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ConflictMarkersFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ConflictMarkersFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type At = Extract<ConflictMarkersFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `ConflictMarkersFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `ConflictMarkersFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * The encoded form accepted by the `ConflictMarkersFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 

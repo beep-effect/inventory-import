@@ -37,6 +37,11 @@ export const FilterOperator = LiteralKit([
 export type FilterOperator = typeof FilterOperator.Type
 /** The encoded value of `FilterOperator`, written out. */
 export declare namespace FilterOperator {
+  /**
+   * The encoded form accepted by the `FilterOperator` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "iLike"
     | "notILike"

@@ -37,6 +37,11 @@ export type SchemaWireType = typeof SchemaWireType.Type
 
 /** `SchemaWireType` as it is written. */
 export declare namespace SchemaWireType {
+  /**
+   * The encoded form accepted by the `SchemaWireType` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "string" | "number" | "bigint" | "date" | "other"
 }
 
@@ -332,6 +337,11 @@ export type SchemaIndexSlice = typeof SchemaIndexSlice.Type
 
 /** `SchemaIndexSlice` as it is written. */
 export declare namespace SchemaIndexSlice {
+  /**
+   * The encoded form accepted by the `SchemaIndexSlice` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "wire-string"
     | "wire-number"
@@ -369,5 +379,10 @@ export type SchemaIdiomsLookupTopic = typeof SchemaIdiomsLookupTopic.Type
 
 /** `SchemaIdiomsLookupTopic` as it is written. */
 export declare namespace SchemaIdiomsLookupTopic {
+  /**
+   * The encoded form accepted by the `SchemaIdiomsLookupTopic` schema.
+   *
+   * @category models
+   */
   export type Encoded = "string" | "number" | "bigint" | "date" | "other" | "collections" | "constructors" | "getters"
 }

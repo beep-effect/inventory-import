@@ -75,6 +75,11 @@ export declare namespace Patch {
   export type PutBack = Extract<Patch, { readonly kind: "PutBack" }>
   /** One fix taken out of force. */
   export type Revert = Extract<Patch, { readonly kind: "Revert" }>
+  /**
+   * The encoded form accepted by the `Patch` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Accept.Encoded
     | Edit.Encoded
@@ -83,6 +88,11 @@ export declare namespace Patch {
     | PutBack.Encoded
     | Revert.Encoded
   export namespace Accept {
+    /**
+     * The `Accept` case of `Patch` in its serialized form, with `column`, `lift`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Accept"
       readonly column: ColumnKey.Encoded
@@ -90,6 +100,11 @@ export declare namespace Patch {
     }
   }
   export namespace Edit {
+    /**
+     * The `Edit` case of `Patch` in its serialized form, with `column`, `value`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Edit"
       readonly column: ColumnKey.Encoded
@@ -97,21 +112,41 @@ export declare namespace Patch {
     }
   }
   export namespace LeaveOut {
+    /**
+     * The `LeaveOut` case of `Patch` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "LeaveOut"
     }
   }
   export namespace Keep {
+    /**
+     * The `Keep` case of `Patch` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Keep"
     }
   }
   export namespace PutBack {
+    /**
+     * The `PutBack` case of `Patch` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "PutBack"
     }
   }
   export namespace Revert {
+    /**
+     * The `Revert` case of `Patch` in its serialized form, with `column`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Revert"
       readonly column: ColumnKey.Encoded

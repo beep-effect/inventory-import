@@ -158,8 +158,18 @@ export declare namespace Act {
   export type Row = Extract<Act, { readonly type: "Row" }>
   /** One act on several rows, split by the exact patch each got. */
   export type Group = Extract<Act, { readonly type: "Group" }>
+  /**
+   * The encoded form accepted by the `Act` schema.
+   *
+   * @category models
+   */
   export type Encoded = Row.Encoded | Group.Encoded
   export namespace Row {
+    /**
+     * The `Row` case of `Act` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Row"
       readonly step: Step.Encoded
@@ -170,6 +180,11 @@ export declare namespace Act {
     }
   }
   export namespace Group {
+    /**
+     * The `Group` case of `Act` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Group"
       readonly step: Step.Encoded

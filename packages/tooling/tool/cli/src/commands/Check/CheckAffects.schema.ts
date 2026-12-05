@@ -119,7 +119,17 @@ export type AffectsVerdict = typeof AffectsVerdict.Type
 /** The encoded value of `AffectsVerdict` and of each member, written out. */
 export declare namespace AffectsVerdict {
   export type UnknownSubjects = Extract<AffectsVerdict, { readonly _tag: "UnknownSubjects" }>
+  /**
+   * The wire representation of the `UnknownSubjects` case of `AffectsVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownSubjects {
+    /**
+     * The `UnknownSubjects` case of `AffectsVerdict` in its serialized form, with `subjects`, `matches`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownSubjects"
       readonly subjects: A.NonEmptyReadonlyArray<string>
@@ -127,7 +137,17 @@ export declare namespace AffectsVerdict {
     }
   }
   export type Reached = Extract<AffectsVerdict, { readonly _tag: "Reached" }>
+  /**
+   * The wire representation of the `Reached` case of `AffectsVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reached {
+    /**
+     * The `Reached` case of `AffectsVerdict` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reached"
       readonly reached: ReadonlyArray<string>
@@ -137,7 +157,17 @@ export declare namespace AffectsVerdict {
     }
   }
   export type Skips = Extract<AffectsVerdict, { readonly _tag: "Skips" }>
+  /**
+   * The wire representation of the `Skips` case of `AffectsVerdict` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Skips {
+    /**
+     * The `Skips` case of `AffectsVerdict` in its serialized form, with `reached`, `changed`, `since`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Skips"
       readonly reached: ReadonlyArray<string>
@@ -145,6 +175,11 @@ export declare namespace AffectsVerdict {
       readonly since: string
     }
   }
+  /**
+   * The encoded form accepted by the `AffectsVerdict` schema.
+   *
+   * @category models
+   */
   export type Encoded = UnknownSubjects.Encoded | Reached.Encoded | Skips.Encoded
 }
 

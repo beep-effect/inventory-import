@@ -27,17 +27,42 @@ export const Keep = S.TaggedUnion({
 export type Keep = typeof Keep.Type
 export declare namespace Keep {
   export type Theirs = Extract<Keep, { readonly _tag: "Theirs" }>
+  /**
+   * The wire representation of the `Theirs` case of `Keep` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Theirs {
+    /**
+     * The `Theirs` case of `Keep` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Theirs"
     }
   }
   export type Side = Extract<Keep, { readonly _tag: "Side" }>
+  /**
+   * The wire representation of the `Side` case of `Keep` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Side {
+    /**
+     * The `Side` case of `Keep` in its serialized form, with `decision`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Side"
       readonly decision: O.Option<DecisionValue.Encoded>
     }
   }
+  /**
+   * The encoded form accepted by the `Keep` schema.
+   *
+   * @category models
+   */
   export type Encoded = Theirs.Encoded | Side.Encoded
 }

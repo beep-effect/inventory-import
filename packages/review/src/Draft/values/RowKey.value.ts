@@ -34,5 +34,10 @@ export type RowKey = typeof RowKey.Type
  * @category models
  */
 export declare namespace RowKey {
+  /**
+   * The encoded form accepted by the `RowKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

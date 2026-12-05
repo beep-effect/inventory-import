@@ -48,6 +48,11 @@ export type FenceMode = typeof FenceMode.Type
  * @category models
  */
 export declare namespace FenceMode {
+  /**
+   * The encoded form accepted by the `FenceMode` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Run" | "Check" | "Broken"
 }
 
@@ -81,6 +86,11 @@ export class DocFence extends S.Opaque<DocFence, { readonly brand: unique symbol
  * @category models
  */
 export declare namespace DocFence {
+  /**
+   * The encoded form accepted by the `DocFence` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly title: O.Option<string>
@@ -120,6 +130,11 @@ export class FenceModule extends S.Opaque<FenceModule, { readonly brand: unique 
  * @category models
  */
 export declare namespace FenceModule {
+  /**
+   * The encoded form accepted by the `FenceModule` schema, with `text`, `assertions`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly text: string
     readonly assertions: ReadonlyArray<string>
@@ -154,6 +169,11 @@ export class ExamplesRun extends S.Opaque<ExamplesRun, { readonly brand: unique 
  * @category models
  */
 export declare namespace ExamplesRun {
+  /**
+   * The encoded form accepted by the `ExamplesRun` schema, with `write`, `only`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly write: boolean
     readonly only: O.Option<string>
@@ -215,6 +235,11 @@ export type ExamplesFinding = typeof ExamplesFinding.Type
  * @category models
  */
 export declare namespace ExamplesFinding {
+  /**
+   * The encoded form accepted by the `ExamplesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Clean"

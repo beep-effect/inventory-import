@@ -68,6 +68,11 @@ export type PlanAction = typeof PlanAction.Type
 
 /** `PlanAction` as it is written. */
 export declare namespace PlanAction {
+  /**
+   * The encoded form accepted by the `PlanAction` schema.
+   *
+   * @category models
+   */
   export type Encoded = "create" | "update" | "adopted" | "replace" | "delete" | "orphaned" | "noop"
 }
 
@@ -117,33 +122,78 @@ export type PlanFinding = typeof PlanFinding.Type
 /** `PlanFinding` as it is written, and each of its cases. */
 export declare namespace PlanFinding {
   export type Keeps = Extract<PlanFinding, { readonly _tag: "Keeps" }>
+  /**
+   * The wire representation of the `Keeps` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Keeps {
+    /**
+     * The `Keeps` case of `PlanFinding` in its serialized form, with `resources`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Keeps"
       readonly resources: number
     }
   }
   export type LosesDatabase = Extract<PlanFinding, { readonly _tag: "LosesDatabase" }>
+  /**
+   * The wire representation of the `LosesDatabase` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LosesDatabase {
+    /**
+     * The `LosesDatabase` case of `PlanFinding` in its serialized form, with `action`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LosesDatabase"
       readonly action: PlanAction.Encoded
     }
   }
   export type LosesModels = Extract<PlanFinding, { readonly _tag: "LosesModels" }>
+  /**
+   * The wire representation of the `LosesModels` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LosesModels {
+    /**
+     * The `LosesModels` case of `PlanFinding` in its serialized form, with `action`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LosesModels"
       readonly action: PlanAction.Encoded
     }
   }
   export type Unreadable = Extract<PlanFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `PlanFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `PlanFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Keeps.Encoded | LosesDatabase.Encoded | LosesModels.Encoded | Unreadable.Encoded
 }
 

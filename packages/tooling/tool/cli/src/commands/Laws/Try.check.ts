@@ -95,26 +95,66 @@ export type TryFinding = typeof TryFinding.Type
 /** The encoded value of `TryFinding`, written out, and each of its cases. */
 export declare namespace TryFinding {
   export type Clean = Extract<TryFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<TryFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type Unlisted = Extract<TryFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `TryFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
   export type At = Extract<TryFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TryFinding` in its serialized form, with `place`, `form`, `inExample`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
@@ -123,7 +163,17 @@ export declare namespace TryFinding {
     }
   }
   export type Silenced = Extract<TryFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `TryFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
@@ -131,13 +181,28 @@ export declare namespace TryFinding {
     }
   }
   export type Unread = Extract<TryFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `TryFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `TryFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded

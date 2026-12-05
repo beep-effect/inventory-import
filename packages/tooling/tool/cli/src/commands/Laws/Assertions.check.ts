@@ -651,27 +651,67 @@ export type AssertionsFinding = typeof AssertionsFinding.Type
 /** The encoded value of `AssertionsFinding`, written out, and each of its cases. */
 export declare namespace AssertionsFinding {
   export type Clean = Extract<AssertionsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `AssertionsFinding` in its serialized form, with `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly listed: number
     }
   }
   export type Refused = Extract<AssertionsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `AssertionsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type Unreadable = Extract<AssertionsFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `AssertionsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
   export type Standing = Extract<AssertionsFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `AssertionsFinding` in its serialized form, with `file`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -679,21 +719,51 @@ export declare namespace AssertionsFinding {
     }
   }
   export type Uncounted = Extract<AssertionsFinding, { readonly _tag: "Uncounted" }>
+  /**
+   * The wire representation of the `Uncounted` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncounted {
+    /**
+     * The `Uncounted` case of `AssertionsFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncounted"
       readonly file: string
     }
   }
   export type Ledger = Extract<AssertionsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `AssertionsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
   export type Silenced = Extract<AssertionsFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `AssertionsFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
@@ -701,12 +771,27 @@ export declare namespace AssertionsFinding {
     }
   }
   export type Cast = Extract<AssertionsFinding, { readonly _tag: "Cast" }>
+  /**
+   * The wire representation of the `Cast` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Cast {
+    /**
+     * The `Cast` case of `AssertionsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Cast"
       readonly place: string
     }
   }
+  /**
+   * The encoded form accepted by the `AssertionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded

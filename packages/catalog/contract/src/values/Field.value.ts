@@ -46,6 +46,11 @@ export const fields = Field.literals
 export type Field = typeof Field.Type
 /** The encoded value of `Field`, written out. */
 export declare namespace Field {
+  /**
+   * The encoded form accepted by the `Field` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded =
     | "sku"
     | "name"

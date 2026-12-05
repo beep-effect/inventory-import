@@ -26,6 +26,11 @@ export const NoticesKept = Notice.pipe(
 )
 export type NoticesKept = typeof NoticesKept.Type
 export declare namespace NoticesKept {
+  /**
+   * The encoded form accepted by the `NoticesKept` schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<Notice.Encoded> | null
 }
 

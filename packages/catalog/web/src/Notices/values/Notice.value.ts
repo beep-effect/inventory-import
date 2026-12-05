@@ -63,7 +63,17 @@ export const Notice = S.TaggedUnion({
 export type Notice = typeof Notice.Type
 export declare namespace Notice {
   export type TakenUp = Extract<Notice, { readonly _tag: "TakenUp" }>
+  /**
+   * The wire representation of the `TakenUp` case of `Notice` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TakenUp {
+    /**
+     * The `TakenUp` case of `Notice` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenUp"
       readonly importId: string
@@ -74,7 +84,17 @@ export declare namespace Notice {
     }
   }
   export type Removed = Extract<Notice, { readonly _tag: "Removed" }>
+  /**
+   * The wire representation of the `Removed` case of `Notice` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Removed {
+    /**
+     * The `Removed` case of `Notice` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Removed"
       readonly importId: string
@@ -85,5 +105,10 @@ export declare namespace Notice {
       readonly at: number
     }
   }
+  /**
+   * The encoded form accepted by the `Notice` schema.
+   *
+   * @category models
+   */
   export type Encoded = TakenUp.Encoded | Removed.Encoded
 }

@@ -227,26 +227,66 @@ export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
 /** The encoded value of `OntologyTermsFinding`, written out, and each of its cases. */
 export declare namespace OntologyTermsFinding {
   export type Clean = Extract<OntologyTermsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<OntologyTermsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type Unlisted = Extract<OntologyTermsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `OntologyTermsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
   export type At = Extract<OntologyTermsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -256,7 +296,17 @@ export declare namespace OntologyTermsFinding {
     }
   }
   export type Unread = Extract<OntologyTermsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `OntologyTermsFinding` in its serialized form, with `file`, `line`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
@@ -264,6 +314,11 @@ export declare namespace OntologyTermsFinding {
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `OntologyTermsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
 

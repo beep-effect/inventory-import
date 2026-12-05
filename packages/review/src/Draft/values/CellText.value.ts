@@ -40,5 +40,10 @@ export type CellText = typeof CellText.Type
  * @category models
  */
 export declare namespace CellText {
+  /**
+   * The encoded form accepted by the `CellText` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

@@ -27,5 +27,10 @@ export const StoredWaiting = WaitingEntry.pipe(
 )
 export type StoredWaiting = typeof StoredWaiting.Type
 export declare namespace StoredWaiting {
+  /**
+   * The encoded form accepted by the `StoredWaiting` schema.
+   *
+   * @category models
+   */
   export type Encoded = WaitingEntry.Encoded | null
 }

@@ -50,7 +50,17 @@ export type RunnerLine = typeof RunnerLine.Type
 /** `RunnerLine` on the wire. */
 export declare namespace RunnerLine {
   export type Plain = Extract<RunnerLine, { readonly _tag: "Plain" }>
+  /**
+   * The wire representation of the `Plain` case of `RunnerLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Plain {
+    /**
+     * The `Plain` case of `RunnerLine` in its serialized form, with `name`, `value`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Plain"
       readonly name: string
@@ -58,13 +68,28 @@ export declare namespace RunnerLine {
     }
   }
   export type Secret = Extract<RunnerLine, { readonly _tag: "Secret" }>
+  /**
+   * The wire representation of the `Secret` case of `RunnerLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Secret {
+    /**
+     * The `Secret` case of `RunnerLine` in its serialized form, with `name`, `value`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Secret"
       readonly name: string
       readonly value: Redacted.Redacted<string>
     }
   }
+  /**
+   * The encoded form accepted by the `RunnerLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = Plain.Encoded | Secret.Encoded
 }
 
@@ -101,27 +126,62 @@ export type BaseCandidate = typeof BaseCandidate.Type
 /** `BaseCandidate` on the wire. */
 export declare namespace BaseCandidate {
   export type Missing = Extract<BaseCandidate, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `BaseCandidate` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `BaseCandidate` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly commit: string
     }
   }
   export type InHistory = Extract<BaseCandidate, { readonly _tag: "InHistory" }>
+  /**
+   * The wire representation of the `InHistory` case of `BaseCandidate` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InHistory {
+    /**
+     * The `InHistory` case of `BaseCandidate` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InHistory"
       readonly commit: string
     }
   }
   export type Apart = Extract<BaseCandidate, { readonly _tag: "Apart" }>
+  /**
+   * The wire representation of the `Apart` case of `BaseCandidate` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Apart {
+    /**
+     * The `Apart` case of `BaseCandidate` in its serialized form, with `commit`, `joined`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Apart"
       readonly commit: string
       readonly joined?: string
     }
   }
+  /**
+   * The encoded form accepted by the `BaseCandidate` schema.
+   *
+   * @category models
+   */
   export type Encoded = Missing.Encoded | InHistory.Encoded | Apart.Encoded
 }
 
@@ -145,19 +205,44 @@ export type StagingSaid = typeof StagingSaid.Type
 /** `StagingSaid` on the wire. */
 export declare namespace StagingSaid {
   export type Says = Extract<StagingSaid, { readonly _tag: "Says" }>
+  /**
+   * The wire representation of the `Says` case of `StagingSaid` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Says {
+    /**
+     * The `Says` case of `StagingSaid` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Says"
       readonly text: string
     }
   }
   export type Stops = Extract<StagingSaid, { readonly _tag: "Stops" }>
+  /**
+   * The wire representation of the `Stops` case of `StagingSaid` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stops {
+    /**
+     * The `Stops` case of `StagingSaid` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stops"
       readonly text: string
     }
   }
+  /**
+   * The encoded form accepted by the `StagingSaid` schema.
+   *
+   * @category models
+   */
   export type Encoded = Says.Encoded | Stops.Encoded
 }
 
@@ -191,14 +276,34 @@ export type LedgerBase = typeof LedgerBase.Type
 /** `LedgerBase` on the wire. */
 export declare namespace LedgerBase {
   export type Candidate = Extract<LedgerBase, { readonly _tag: "Candidate" }>
+  /**
+   * The wire representation of the `Candidate` case of `LedgerBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Candidate {
+    /**
+     * The `Candidate` case of `LedgerBase` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Candidate"
       readonly commit: string
     }
   }
   export type Joined = Extract<LedgerBase, { readonly _tag: "Joined" }>
+  /**
+   * The wire representation of the `Joined` case of `LedgerBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Joined {
+    /**
+     * The `Joined` case of `LedgerBase` in its serialized form, with `commit`, `candidate`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Joined"
       readonly commit: string
@@ -206,11 +311,26 @@ export declare namespace LedgerBase {
     }
   }
   export type LawsOwn = Extract<LedgerBase, { readonly _tag: "LawsOwn" }>
+  /**
+   * The wire representation of the `LawsOwn` case of `LedgerBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LawsOwn {
+    /**
+     * The `LawsOwn` case of `LedgerBase` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LawsOwn"
     }
   }
+  /**
+   * The encoded form accepted by the `LedgerBase` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Candidate.Encoded | Joined.Encoded | LawsOwn.Encoded
 }
 
@@ -393,7 +513,17 @@ export type ReleaseHead = typeof ReleaseHead.Type
 /** `ReleaseHead` on the wire. */
 export declare namespace ReleaseHead {
   export type Unknown = Extract<ReleaseHead, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `ReleaseHead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `ReleaseHead` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly branch: string
@@ -401,13 +531,33 @@ export declare namespace ReleaseHead {
     }
   }
   export type Current = Extract<ReleaseHead, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `ReleaseHead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `ReleaseHead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
     }
   }
   export type Replaced = Extract<ReleaseHead, { readonly _tag: "Replaced" }>
+  /**
+   * The wire representation of the `Replaced` case of `ReleaseHead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Replaced {
+    /**
+     * The `Replaced` case of `ReleaseHead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Replaced"
       readonly branch: string
@@ -417,6 +567,11 @@ export declare namespace ReleaseHead {
       readonly tagged: string
     }
   }
+  /**
+   * The encoded form accepted by the `ReleaseHead` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Unknown.Encoded | Current.Encoded | Replaced.Encoded
 }
 
@@ -591,19 +746,49 @@ export type StagingTurn = typeof StagingTurn.Type
 /** `StagingTurn` on the wire. */
 export declare namespace StagingTurn {
   export type Unknown = Extract<StagingTurn, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `StagingTurn` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
     }
   }
   export type Newest = Extract<StagingTurn, { readonly _tag: "Newest" }>
+  /**
+   * The wire representation of the `Newest` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Newest {
+    /**
+     * The `Newest` case of `StagingTurn` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Newest"
     }
   }
   export type Passed = Extract<StagingTurn, { readonly _tag: "Passed" }>
+  /**
+   * The wire representation of the `Passed` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Passed {
+    /**
+     * The `Passed` case of `StagingTurn` in its serialized form, with `checked`, `newer`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Passed"
       readonly checked: string
@@ -611,13 +796,28 @@ export declare namespace StagingTurn {
     }
   }
   export type Apart = Extract<StagingTurn, { readonly _tag: "Apart" }>
+  /**
+   * The wire representation of the `Apart` case of `StagingTurn` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Apart {
+    /**
+     * The `Apart` case of `StagingTurn` in its serialized form, with `checked`, `passed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Apart"
       readonly checked: string
       readonly passed: string
     }
   }
+  /**
+   * The encoded form accepted by the `StagingTurn` schema.
+   *
+   * @category models
+   */
   export type Encoded = Unknown.Encoded | Newest.Encoded | Passed.Encoded | Apart.Encoded
 }
 
@@ -666,14 +866,34 @@ export type ReferenceMove = typeof ReferenceMove.Type
 /** `ReferenceMove` on the wire. */
 export declare namespace ReferenceMove {
   export type Unknown = Extract<ReferenceMove, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `ReferenceMove` in its serialized form, with `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly checked: string
     }
   }
   export type NotOnMain = Extract<ReferenceMove, { readonly _tag: "NotOnMain" }>
+  /**
+   * The wire representation of the `NotOnMain` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOnMain {
+    /**
+     * The `NotOnMain` case of `ReferenceMove` in its serialized form, with `checked`, `main`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOnMain"
       readonly checked: string
@@ -681,14 +901,34 @@ export declare namespace ReferenceMove {
     }
   }
   export type Start = Extract<ReferenceMove, { readonly _tag: "Start" }>
+  /**
+   * The wire representation of the `Start` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Start {
+    /**
+     * The `Start` case of `ReferenceMove` in its serialized form, with `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Start"
       readonly checked: string
     }
   }
   export type Forward = Extract<ReferenceMove, { readonly _tag: "Forward" }>
+  /**
+   * The wire representation of the `Forward` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Forward {
+    /**
+     * The `Forward` case of `ReferenceMove` in its serialized form, with `from`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Forward"
       readonly from: string
@@ -696,7 +936,17 @@ export declare namespace ReferenceMove {
     }
   }
   export type Kept = Extract<ReferenceMove, { readonly _tag: "Kept" }>
+  /**
+   * The wire representation of the `Kept` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Kept {
+    /**
+     * The `Kept` case of `ReferenceMove` in its serialized form, with `reference`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Kept"
       readonly reference: string
@@ -704,13 +954,28 @@ export declare namespace ReferenceMove {
     }
   }
   export type Apart = Extract<ReferenceMove, { readonly _tag: "Apart" }>
+  /**
+   * The wire representation of the `Apart` case of `ReferenceMove` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Apart {
+    /**
+     * The `Apart` case of `ReferenceMove` in its serialized form, with `reference`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Apart"
       readonly reference: string
       readonly checked: string
     }
   }
+  /**
+   * The encoded form accepted by the `ReferenceMove` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Unknown.Encoded
     | NotOnMain.Encoded

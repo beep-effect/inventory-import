@@ -75,6 +75,11 @@ export type UnionsForm = typeof UnionsForm.Type
  * @category models
  */
 export declare namespace UnionsForm {
+  /**
+   * The encoded form accepted by the `UnionsForm` schema, with `line`, `form`.
+   *
+   * @category models
+   */
   export type Encoded = "Compare" | "Union"
 }
 

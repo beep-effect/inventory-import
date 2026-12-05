@@ -24,6 +24,11 @@ export class LinePick extends S.Opaque<LinePick, { readonly brand: unique symbol
   )
 ) {}
 export declare namespace LinePick {
+  /**
+   * The encoded form accepted by the `LinePick` schema, with `rowId`, `keep`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly keep: Keep.Encoded

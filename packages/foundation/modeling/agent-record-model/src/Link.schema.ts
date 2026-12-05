@@ -94,6 +94,11 @@ export const LinkTarget = TargetKind.mapMembers(() => Tuple.make(ToMerge, ToUnit
 )
 export type LinkTarget = typeof LinkTarget.Type
 export declare namespace LinkTarget {
+  /**
+   * The encoded form accepted by the `LinkTarget` schema.
+   *
+   * @category models
+   */
   export type Encoded = ToMerge.Encoded | ToUnit.Encoded
 }
 
@@ -112,6 +117,11 @@ export const EvidenceKind = LiteralKit(["GitFact", "Footer", "Crosswalk"]).pipe(
 )
 export type EvidenceKind = typeof EvidenceKind.Type
 export declare namespace EvidenceKind {
+  /**
+   * The encoded form accepted by the `EvidenceKind` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = EvidenceKind
 }
 
@@ -153,6 +163,11 @@ export const Confidence = S.Finite.check(
 ).pipe(S.brand("Confidence"), $I.annotate("Confidence", { description: "A confidence from 0 to 1" }))
 export type Confidence = typeof Confidence.Type
 export declare namespace Confidence {
+  /**
+   * The encoded form accepted by the `Confidence` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 

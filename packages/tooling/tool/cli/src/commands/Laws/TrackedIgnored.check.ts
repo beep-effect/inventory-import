@@ -54,24 +54,59 @@ export type TrackedIgnoredFinding = typeof TrackedIgnoredFinding.Type
 /** The encoded value of `TrackedIgnoredFinding`, written out, and each of its cases. */
 export declare namespace TrackedIgnoredFinding {
   export type Clean = Extract<TrackedIgnoredFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TrackedIgnoredFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TrackedIgnoredFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<TrackedIgnoredFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TrackedIgnoredFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TrackedIgnoredFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type At = Extract<TrackedIgnoredFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TrackedIgnoredFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TrackedIgnoredFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
     }
   }
+  /**
+   * The encoded form accepted by the `TrackedIgnoredFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 

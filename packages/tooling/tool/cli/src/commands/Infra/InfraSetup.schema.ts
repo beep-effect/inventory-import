@@ -38,6 +38,11 @@ export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pip
 )
 export type SetupSize = typeof SetupSize.Type
 export declare namespace SetupSize {
+  /**
+   * The encoded form accepted by the `SetupSize` schema.
+   *
+   * @category models
+   */
   export type Encoded = "test-stage" | "staging" | "production"
 }
 
@@ -57,6 +62,11 @@ export const Role = LiteralKit(["Preview", "Production"]).pipe(
 )
 export type Role = typeof Role.Type
 export declare namespace Role {
+  /**
+   * The encoded form accepted by the `Role` schema.
+   *
+   * @category models
+   */
   export type Encoded = "Preview" | "Production"
 }
 
@@ -82,6 +92,11 @@ export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe
 )
 export type Target = typeof Target.Type
 export declare namespace Target {
+  /**
+   * The encoded form accepted by the `Target` schema.
+   *
+   * @category models
+   */
   export type Encoded = "TestStage" | "Repository" | "Production"
 }
 
@@ -119,6 +134,11 @@ export type Step = typeof Step.Type
 export declare namespace Step {
   /** The Profile step: the account an Alchemy profile is for, and what else it must reach. */
   export type Profile = Extract<Step, { readonly _tag: "Profile" }>
+  /**
+   * The encoded form accepted by the `Step` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "PreviewPassword" }
     | { readonly _tag: "Cloudflare"; readonly roles: ReadonlyArray<Role.Encoded> }
@@ -143,6 +163,11 @@ export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
 )
 export type Provider = typeof Provider.Type
 export declare namespace Provider {
+  /**
+   * The encoded form accepted by the `Provider` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Cloudflare" | "GitHub" | "1Password"
 }
 
@@ -178,6 +203,11 @@ export class SetupStopped extends S.TaggedError<SetupStopped, { readonly brand: 
   { description: "An infra setup that stopped before finishing" }
 ) {}
 export declare namespace SetupStopped {
+  /**
+   * The encoded form accepted by the `SetupStopped` schema, with `message`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SetupStopped"
     readonly message: string
@@ -209,6 +239,11 @@ export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference
 )
 export type ReferenceState = typeof ReferenceState.Type
 export declare namespace ReferenceState {
+  /**
+   * The encoded form accepted by the `ReferenceState` schema.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Reference" | "NotAReference"
 }
 
@@ -240,25 +275,60 @@ export type TakenLine = typeof TakenLine.Type
 /** The cases of `TakenLine` and their encoded values, written out. */
 export declare namespace TakenLine {
   export type Missing = Extract<TakenLine, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `TakenLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `TakenLine` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
     }
   }
   export type Reference = Extract<TakenLine, { readonly _tag: "Reference" }>
+  /**
+   * The wire representation of the `Reference` case of `TakenLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reference {
+    /**
+     * The `Reference` case of `TakenLine` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reference"
       readonly file: string
     }
   }
   export type NotAReference = Extract<TakenLine, { readonly _tag: "NotAReference" }>
+  /**
+   * The wire representation of the `NotAReference` case of `TakenLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAReference {
+    /**
+     * The `NotAReference` case of `TakenLine` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAReference"
       readonly file: string
     }
   }
+  /**
+   * The encoded form accepted by the `TakenLine` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Missing.Encoded | Reference.Encoded | NotAReference.Encoded
 }
 
@@ -313,6 +383,11 @@ export type TestMode = typeof TestMode.Type
 
 /** The encoded value of `TestMode`, written out. */
 export declare namespace TestMode {
+  /**
+   * The encoded form accepted by the `TestMode` schema.
+   *
+   * @category models
+   */
   export type Encoded = "test"
 }
 
@@ -348,7 +423,17 @@ export type EnvLine = typeof EnvLine.Type
 /** The cases of `EnvLine` and their encoded values, written out. */
 export declare namespace EnvLine {
   export type Assignment = Extract<EnvLine, { readonly _tag: "Assignment" }>
+  /**
+   * The wire representation of the `Assignment` case of `EnvLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Assignment {
+    /**
+     * The `Assignment` case of `EnvLine` in its serialized form, with `name`, `value`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Assignment"
       readonly name: string
@@ -356,7 +441,17 @@ export declare namespace EnvLine {
     }
   }
   export type Commented = Extract<EnvLine, { readonly _tag: "Commented" }>
+  /**
+   * The wire representation of the `Commented` case of `EnvLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Commented {
+    /**
+     * The `Commented` case of `EnvLine` in its serialized form, with `name`, `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Commented"
       readonly name: string
@@ -364,12 +459,27 @@ export declare namespace EnvLine {
     }
   }
   export type Other = Extract<EnvLine, { readonly _tag: "Other" }>
+  /**
+   * The wire representation of the `Other` case of `EnvLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Other {
+    /**
+     * The `Other` case of `EnvLine` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Other"
       readonly text: string
     }
   }
+  /**
+   * The encoded form accepted by the `EnvLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = Assignment.Encoded | Commented.Encoded | Other.Encoded
 }
 
@@ -487,6 +597,11 @@ export const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
 )
 export type CloudflareId = typeof CloudflareId.Type
 export declare namespace CloudflareId {
+  /**
+   * The encoded form accepted by the `CloudflareId` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -505,6 +620,11 @@ export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pi
 )
 export type StageName = typeof StageName.Type
 export declare namespace StageName {
+  /**
+   * The encoded form accepted by the `StageName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -525,6 +645,11 @@ export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
 )
 export type OnePasswordId = typeof OnePasswordId.Type
 export declare namespace OnePasswordId {
+  /**
+   * The encoded form accepted by the `OnePasswordId` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -545,6 +670,11 @@ export class Account extends S.Class<Account, { readonly brand: unique symbol }>
   { description: "One Cloudflare account the logged-in person can use" }
 ) {}
 export declare namespace Account {
+  /**
+   * The encoded form accepted by the `Account` schema, with `id`, `name`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly name: string
@@ -569,6 +699,11 @@ export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", 
 )
 export type OnePasswordFailure = typeof OnePasswordFailure.Type
 export declare namespace OnePasswordFailure {
+  /**
+   * The encoded form accepted by the `OnePasswordFailure` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Unreachable" | "Held" | "Refused" | "Unclear"
 }
 
@@ -611,25 +746,60 @@ export type PreviewAccount = typeof PreviewAccount.Type
 /** The encoded value of `PreviewAccount` and of each member, written out. */
 export declare namespace PreviewAccount {
   export type ByToken = Extract<PreviewAccount, { readonly _tag: "ByToken" }>
+  /**
+   * The wire representation of the `ByToken` case of `PreviewAccount` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ByToken {
+    /**
+     * The `ByToken` case of `PreviewAccount` in its serialized form, with `subdomain`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ByToken"
       readonly subdomain: O.Option<string>
     }
   }
   export type Chosen = Extract<PreviewAccount, { readonly _tag: "Chosen" }>
+  /**
+   * The wire representation of the `Chosen` case of `PreviewAccount` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Chosen {
+    /**
+     * The `Chosen` case of `PreviewAccount` in its serialized form, with `account`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Chosen"
       readonly account: Account.Encoded
     }
   }
   export type Unchosen = Extract<PreviewAccount, { readonly _tag: "Unchosen" }>
+  /**
+   * The wire representation of the `Unchosen` case of `PreviewAccount` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchosen {
+    /**
+     * The `Unchosen` case of `PreviewAccount` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchosen"
     }
   }
+  /**
+   * The encoded form accepted by the `PreviewAccount` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = ByToken.Encoded | Chosen.Encoded | Unchosen.Encoded
 }
 

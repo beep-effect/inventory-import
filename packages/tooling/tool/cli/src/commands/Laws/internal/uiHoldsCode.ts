@@ -204,7 +204,17 @@ export type UiExport = typeof UiExport.Type
 /** The encoded value of `UiExport` and of each member, written out. */
 export declare namespace UiExport {
   export type Own = Extract<UiExport, { readonly _tag: "Own" }>
+  /**
+   * The wire representation of the `Own` case of `UiExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Own {
+    /**
+     * The `Own` case of `UiExport` in its serialized form, with `name`, `line`, `form`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Own"
       readonly name: string
@@ -213,7 +223,17 @@ export declare namespace UiExport {
     }
   }
   export type HandedOn = Extract<UiExport, { readonly _tag: "HandedOn" }>
+  /**
+   * The wire representation of the `HandedOn` case of `UiExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HandedOn {
+    /**
+     * The `HandedOn` case of `UiExport` in its serialized form, with `name`, `line`, `from`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HandedOn"
       readonly name: string
@@ -221,6 +241,11 @@ export declare namespace UiExport {
       readonly from: string
     }
   }
+  /**
+   * The encoded form accepted by the `UiExport` schema.
+   *
+   * @category models
+   */
   export type Encoded = Own.Encoded | HandedOn.Encoded
 }
 

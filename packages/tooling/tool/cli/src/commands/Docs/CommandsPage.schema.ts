@@ -178,7 +178,17 @@ export type CommandsPageFinding = typeof CommandsPageFinding.Type
 /** Each case of `CommandsPageFinding`, and the encoded values written out. */
 export declare namespace CommandsPageFinding {
   export type LawUnresolved = Extract<CommandsPageFinding, { readonly _tag: "LawUnresolved" }>
+  /**
+   * The wire representation of the `LawUnresolved` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LawUnresolved {
+    /**
+     * The `LawUnresolved` case of `CommandsPageFinding` in its serialized form, with `task`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LawUnresolved"
       readonly task: string
@@ -186,7 +196,17 @@ export declare namespace CommandsPageFinding {
     }
   }
   export type Stale = Extract<CommandsPageFinding, { readonly _tag: "Stale" }>
+  /**
+   * The wire representation of the `Stale` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stale {
+    /**
+     * The `Stale` case of `CommandsPageFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stale"
       readonly file: string
@@ -194,7 +214,17 @@ export declare namespace CommandsPageFinding {
     }
   }
   export type Written = Extract<CommandsPageFinding, { readonly _tag: "Written" }>
+  /**
+   * The wire representation of the `Written` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case of `CommandsPageFinding` in its serialized form, with `file`, `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly file: string
@@ -202,12 +232,27 @@ export declare namespace CommandsPageFinding {
     }
   }
   export type Current = Extract<CommandsPageFinding, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `CommandsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `CommandsPageFinding` in its serialized form, with `file`, `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
       readonly file: string
       readonly rows: number
     }
   }
+  /**
+   * The encoded form accepted by the `CommandsPageFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = LawUnresolved.Encoded | Stale.Encoded | Written.Encoded | Current.Encoded
 }

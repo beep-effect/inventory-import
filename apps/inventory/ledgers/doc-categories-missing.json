@@ -4,7 +4,6 @@
   "apps/inventory/src/api/v1/Api.contract.ts": 5,
   "apps/inventory/src/api/v1/Document.rules.ts": 2,
   "apps/inventory/src/api/v1/Version.data.ts": 2,
-  "apps/inventory/src/build/ReachableSources.service.ts": 2,
   "apps/inventory/src/server/AddressLimit.service.ts": 4,
   "apps/inventory/src/server/App.layer.ts": 7,
   "apps/inventory/src/server/Model.layer.ts": 3,

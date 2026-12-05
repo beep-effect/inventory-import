@@ -61,19 +61,49 @@ export type RegistryOrderFinding = typeof RegistryOrderFinding.Type
 /** The encoded value of `RegistryOrderFinding`, written out, and each of its cases. */
 export declare namespace RegistryOrderFinding {
   export type Clean = Extract<RegistryOrderFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `RegistryOrderFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<RegistryOrderFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `RegistryOrderFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type At = Extract<RegistryOrderFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `RegistryOrderFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `RegistryOrderFinding` in its serialized form, with `file`, `name`, `after`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -81,6 +111,11 @@ export declare namespace RegistryOrderFinding {
       readonly after: string
     }
   }
+  /**
+   * The encoded form accepted by the `RegistryOrderFinding` schema, with `file`, `names`.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 

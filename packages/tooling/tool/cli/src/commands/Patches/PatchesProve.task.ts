@@ -75,7 +75,17 @@ export type PatchesProveFinding = typeof PatchesProveFinding.Type
 /** `PatchesProveFinding` as it is written, and each of its cases. */
 export declare namespace PatchesProveFinding {
   export type Proved = Extract<PatchesProveFinding, { readonly _tag: "Proved" }>
+  /**
+   * The wire representation of the `Proved` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Proved {
+    /**
+     * The `Proved` case of `PatchesProveFinding` in its serialized form, with `patch`, `failed`, `onTop`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Proved"
       readonly patch: string
@@ -84,14 +94,34 @@ export declare namespace PatchesProveFinding {
     }
   }
   export type Held = Extract<PatchesProveFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PatchesProveFinding` in its serialized form, with `patches`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly patches: number
     }
   }
   export type PassesWithout = Extract<PatchesProveFinding, { readonly _tag: "PassesWithout" }>
+  /**
+   * The wire representation of the `PassesWithout` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PassesWithout {
+    /**
+     * The `PassesWithout` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PassesWithout"
       readonly patch: string
@@ -99,7 +129,17 @@ export declare namespace PatchesProveFinding {
     }
   }
   export type NotItsOwn = Extract<PatchesProveFinding, { readonly _tag: "NotItsOwn" }>
+  /**
+   * The wire representation of the `NotItsOwn` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotItsOwn {
+    /**
+     * The `NotItsOwn` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`, `onTop`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotItsOwn"
       readonly patch: string
@@ -108,7 +148,17 @@ export declare namespace PatchesProveFinding {
     }
   }
   export type DidNotRun = Extract<PatchesProveFinding, { readonly _tag: "DidNotRun" }>
+  /**
+   * The wire representation of the `DidNotRun` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DidNotRun {
+    /**
+     * The `DidNotRun` case of `PatchesProveFinding` in its serialized form, with `patch`, `test`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DidNotRun"
       readonly patch: string
@@ -117,19 +167,44 @@ export declare namespace PatchesProveFinding {
     }
   }
   export type Unread = Extract<PatchesProveFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `PatchesProveFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly folder: string
     }
   }
   export type Failed = Extract<PatchesProveFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `PatchesProveFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `PatchesProveFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesProveFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Proved.Encoded
     | Held.Encoded

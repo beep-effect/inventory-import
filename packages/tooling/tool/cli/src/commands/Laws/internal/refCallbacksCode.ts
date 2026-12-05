@@ -995,7 +995,17 @@ export type ScreenRefs = typeof ScreenRefs.Type
 /** The encoded value of `ScreenRefs`, written out, and each of its cases. */
 export declare namespace ScreenRefs {
   export type Read = Extract<ScreenRefs, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `ScreenRefs` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `ScreenRefs` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly refs: ReadonlyArray<{ readonly line: number; readonly as: string; readonly verdict: Verdict.Encoded }>
@@ -1010,7 +1020,17 @@ export declare namespace ScreenRefs {
     }
   }
   export type Stopped = Extract<ScreenRefs, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `ScreenRefs` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `ScreenRefs` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly line: number
@@ -1020,6 +1040,11 @@ export declare namespace ScreenRefs {
       readonly nestedMost: number
     }
   }
+  /**
+   * The encoded form accepted by the `ScreenRefs` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 

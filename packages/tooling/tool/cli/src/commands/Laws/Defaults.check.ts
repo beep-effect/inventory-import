@@ -537,7 +537,17 @@ export type DefaultsFinding = typeof DefaultsFinding.Type
 /** The encoded value of `DefaultsFinding`, written out, and each of its cases. */
 export declare namespace DefaultsFinding {
   export type Clean = Extract<DefaultsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `DefaultsFinding` in its serialized form, with `files`, `held`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly files: number
@@ -545,34 +555,84 @@ export declare namespace DefaultsFinding {
     }
   }
   export type Below = Extract<DefaultsFinding, { readonly _tag: "Below" }>
+  /**
+   * The wire representation of the `Below` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Below {
+    /**
+     * The `Below` case of `DefaultsFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Below"
       readonly files: number
     }
   }
   export type Wrote = Extract<DefaultsFinding, { readonly _tag: "Wrote" }>
+  /**
+   * The wire representation of the `Wrote` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wrote {
+    /**
+     * The `Wrote` case of `DefaultsFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wrote"
       readonly files: number
     }
   }
   export type NoWrite = Extract<DefaultsFinding, { readonly _tag: "NoWrite" }>
+  /**
+   * The wire representation of the `NoWrite` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoWrite {
+    /**
+     * The `NoWrite` case of `DefaultsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoWrite"
     }
   }
   export type Refused = Extract<DefaultsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `DefaultsFinding` in its serialized form, with `broken`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly broken: boolean
     }
   }
   export type Ledger = Extract<DefaultsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `DefaultsFinding` in its serialized form, with `said`, `grew`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
@@ -580,14 +640,34 @@ export declare namespace DefaultsFinding {
     }
   }
   export type Unlisted = Extract<DefaultsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `DefaultsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
   export type Unread = Extract<DefaultsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `DefaultsFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
@@ -595,7 +675,17 @@ export declare namespace DefaultsFinding {
     }
   }
   export type Over = Extract<DefaultsFinding, { readonly _tag: "Over" }>
+  /**
+   * The wire representation of the `Over` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Over {
+    /**
+     * The `Over` case of `DefaultsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Over"
       readonly file: string
@@ -606,13 +696,28 @@ export declare namespace DefaultsFinding {
     }
   }
   export type At = Extract<DefaultsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `DefaultsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `DefaultsFinding` in its serialized form, with `place`, `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly code: string
     }
   }
+  /**
+   * The encoded form accepted by the `DefaultsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Below.Encoded

@@ -29,5 +29,10 @@ export declare namespace QueueEntry {
   export type Group = Extract<QueueEntry, { readonly type: "Group" }>
   /** One row. */
   export type Row = Extract<QueueEntry, { readonly type: "Row" }>
+  /**
+   * The encoded form accepted by the `QueueEntry` schema.
+   *
+   * @category models
+   */
   export type Encoded = Entry.Group.Encoded | Entry.Row.Encoded
 }

@@ -70,13 +70,33 @@ export type PatchesCarryFinding = typeof PatchesCarryFinding.Type
 /** `PatchesCarryFinding` as it is written, and each of its cases. */
 export declare namespace PatchesCarryFinding {
   export type Nothing = Extract<PatchesCarryFinding, { readonly _tag: "Nothing" }>
+  /**
+   * The wire representation of the `Nothing` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Nothing {
+    /**
+     * The `Nothing` case of `PatchesCarryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Nothing"
     }
   }
   export type Carried = Extract<PatchesCarryFinding, { readonly _tag: "Carried" }>
+  /**
+   * The wire representation of the `Carried` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Carried {
+    /**
+     * The `Carried` case of `PatchesCarryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Carried"
       readonly folder: string
@@ -86,7 +106,17 @@ export declare namespace PatchesCarryFinding {
     }
   }
   export type Stopped = Extract<PatchesCarryFinding, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `PatchesCarryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly patch: string
@@ -96,12 +126,27 @@ export declare namespace PatchesCarryFinding {
     }
   }
   export type Unread = Extract<PatchesCarryFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `PatchesCarryFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly folder: string
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesCarryFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Nothing.Encoded | Carried.Encoded | Stopped.Encoded | Unread.Encoded
 }
 

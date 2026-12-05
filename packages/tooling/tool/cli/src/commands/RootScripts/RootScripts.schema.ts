@@ -57,6 +57,11 @@ export type KeptScript = typeof KeptScript.Type
  * @category models
  */
 export declare namespace KeptScript {
+  /**
+   * The encoded form accepted by the `KeptScript` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded =
     | "beep"
     | "build"
@@ -168,7 +173,17 @@ export type RewriteFinding = typeof RewriteFinding.Type
 /** Each case of `RewriteFinding`, and the encoded values written out. */
 export declare namespace RewriteFinding {
   export type Wrote = Extract<RewriteFinding, { readonly _tag: "Wrote" }>
+  /**
+   * The wire representation of the `Wrote` case of `RewriteFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wrote {
+    /**
+     * The `Wrote` case of `RewriteFinding` in its serialized form, with `file`, `mentions`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wrote"
       readonly file: string
@@ -176,7 +191,17 @@ export declare namespace RewriteFinding {
     }
   }
   export type Would = Extract<RewriteFinding, { readonly _tag: "Would" }>
+  /**
+   * The wire representation of the `Would` case of `RewriteFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Would {
+    /**
+     * The `Would` case of `RewriteFinding` in its serialized form, with `file`, `mentions`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Would"
       readonly file: string
@@ -184,11 +209,26 @@ export declare namespace RewriteFinding {
     }
   }
   export type Clean = Extract<RewriteFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `RewriteFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `RewriteFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly files: number
     }
   }
+  /**
+   * The encoded form accepted by the `RewriteFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Wrote.Encoded | Would.Encoded | Clean.Encoded
 }

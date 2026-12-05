@@ -30,6 +30,11 @@ export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }
   }).pipe($I.annotate("Applied", { description: "An assistant change with its label and inverse patch" }))
 ) {}
 export declare namespace Applied {
+  /**
+   * The encoded form accepted by the `Applied` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: ViewChange.Encoded
     readonly label: string

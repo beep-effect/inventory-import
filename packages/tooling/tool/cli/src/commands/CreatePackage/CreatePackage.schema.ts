@@ -64,6 +64,11 @@ export const LayerName = LiteralKit(["contract", "domain", "host", "web", "revie
 export type LayerName = typeof LayerName.Type
 /** The encoded value of `LayerName`, written out. */
 export declare namespace LayerName {
+  /**
+   * The encoded form accepted by the `LayerName` schema.
+   *
+   * @category models
+   */
   export type Encoded = ContextLayer.Encoded | UiSystemLayer.Encoded
 }
 
@@ -86,6 +91,11 @@ export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "t
 export type FoundationKind = typeof FoundationKind.Type
 /** The encoded value of `FoundationKind`, written out. */
 export declare namespace FoundationKind {
+  /**
+   * The encoded form accepted by the `FoundationKind` schema.
+   *
+   * @category models
+   */
   export type Encoded = "browser" | "modeling" | "primitive" | "testing" | "typing"
 }
 
@@ -564,7 +574,17 @@ export type CreatePackageFinding = typeof CreatePackageFinding.Type
 /** The encoded value of `CreatePackageFinding`, written out, and each of its cases. */
 export declare namespace CreatePackageFinding {
   export type Planned = Extract<CreatePackageFinding, { readonly _tag: "Planned" }>
+  /**
+   * The wire representation of the `Planned` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Planned {
+    /**
+     * The `Planned` case of `CreatePackageFinding` in its serialized form, with `name`, `folder`, `dryRun`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Planned"
       readonly name: string
@@ -573,7 +593,17 @@ export declare namespace CreatePackageFinding {
     }
   }
   export type File = Extract<CreatePackageFinding, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `CreatePackageFinding` in its serialized form, with `path`, `dryRun`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
@@ -581,7 +611,17 @@ export declare namespace CreatePackageFinding {
     }
   }
   export type Edit = Extract<CreatePackageFinding, { readonly _tag: "Edit" }>
+  /**
+   * The wire representation of the `Edit` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Edit {
+    /**
+     * The `Edit` case of `CreatePackageFinding` in its serialized form, with `file`, `what`, `dryRun`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Edit"
       readonly file: string
@@ -590,53 +630,128 @@ export declare namespace CreatePackageFinding {
     }
   }
   export type Then = Extract<CreatePackageFinding, { readonly _tag: "Then" }>
+  /**
+   * The wire representation of the `Then` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Then {
+    /**
+     * The `Then` case of `CreatePackageFinding` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Then"
       readonly text: string
     }
   }
   export type Formatted = Extract<CreatePackageFinding, { readonly _tag: "Formatted" }>
+  /**
+   * The wire representation of the `Formatted` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Formatted {
+    /**
+     * The `Formatted` case of `CreatePackageFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Formatted"
       readonly files: number
     }
   }
   export type FormatFailed = Extract<CreatePackageFinding, { readonly _tag: "FormatFailed" }>
+  /**
+   * The wire representation of the `FormatFailed` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace FormatFailed {
+    /**
+     * The `FormatFailed` case of `CreatePackageFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "FormatFailed"
       readonly output: string
     }
   }
   export type Synced = Extract<CreatePackageFinding, { readonly _tag: "Synced" }>
+  /**
+   * The wire representation of the `Synced` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Synced {
+    /**
+     * The `Synced` case of `CreatePackageFinding` in its serialized form, with `finding`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Synced"
       readonly finding: SyncFinding.Encoded
     }
   }
   export type Installed = Extract<CreatePackageFinding, { readonly _tag: "Installed" }>
+  /**
+   * The wire representation of the `Installed` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Installed {
+    /**
+     * The `Installed` case of `CreatePackageFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Installed"
     }
   }
   export type InstallFailed = Extract<CreatePackageFinding, { readonly _tag: "InstallFailed" }>
+  /**
+   * The wire representation of the `InstallFailed` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InstallFailed {
+    /**
+     * The `InstallFailed` case of `CreatePackageFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InstallFailed"
       readonly output: string
     }
   }
   export type Next = Extract<CreatePackageFinding, { readonly _tag: "Next" }>
+  /**
+   * The wire representation of the `Next` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Next {
+    /**
+     * The `Next` case of `CreatePackageFinding` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Next"
       readonly text: string
     }
   }
+  /**
+   * The encoded form accepted by the `CreatePackageFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Planned.Encoded
     | File.Encoded

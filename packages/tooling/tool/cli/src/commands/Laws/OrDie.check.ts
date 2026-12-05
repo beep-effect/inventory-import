@@ -102,6 +102,11 @@ export type OrDieFinding = typeof OrDieFinding.Type
  * @category models
  */
 export declare namespace OrDieFinding {
+  /**
+   * The encoded form accepted by the `OrDieFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }

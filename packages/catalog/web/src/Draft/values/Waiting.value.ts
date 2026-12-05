@@ -32,6 +32,11 @@ export class Waiting extends S.Opaque<Waiting, { readonly brand: unique symbol }
   }).pipe($I.annotate("Waiting", { description: "The unsent decisions and unresolved lines kept by this tab" }))
 ) {}
 export declare namespace Waiting {
+  /**
+   * The encoded form accepted by the `Waiting` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: Readonly<Record<string, Side.Encoded>>
     readonly lines: Readonly<Record<string, Line.Encoded>>

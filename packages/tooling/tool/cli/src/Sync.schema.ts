@@ -310,7 +310,17 @@ export type SyncFinding = typeof SyncFinding.Type
 /** The encoded value of `SyncFinding`, written out, and each of its cases. */
 export declare namespace SyncFinding {
   export type Agrees = Extract<SyncFinding, { readonly _tag: "Agrees" }>
+  /**
+   * The wire representation of the `Agrees` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Agrees {
+    /**
+     * The `Agrees` case of `SyncFinding` in its serialized form, with `command`, `checked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Agrees"
       readonly command: string
@@ -318,7 +328,17 @@ export declare namespace SyncFinding {
     }
   }
   export type Refused = Extract<SyncFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly command: string
@@ -328,7 +348,17 @@ export declare namespace SyncFinding {
     }
   }
   export type Differs = Extract<SyncFinding, { readonly _tag: "Differs" }>
+  /**
+   * The wire representation of the `Differs` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Differs {
+    /**
+     * The `Differs` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Differs"
       readonly file: string
@@ -339,7 +369,17 @@ export declare namespace SyncFinding {
     }
   }
   export type Wrote = Extract<SyncFinding, { readonly _tag: "Wrote" }>
+  /**
+   * The wire representation of the `Wrote` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wrote {
+    /**
+     * The `Wrote` case of `SyncFinding` in its serialized form, with `command`, `places`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wrote"
       readonly command: string
@@ -348,7 +388,17 @@ export declare namespace SyncFinding {
     }
   }
   export type Written = Extract<SyncFinding, { readonly _tag: "Written" }>
+  /**
+   * The wire representation of the `Written` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly file: string
@@ -359,7 +409,17 @@ export declare namespace SyncFinding {
     }
   }
   export type WouldWrite = Extract<SyncFinding, { readonly _tag: "WouldWrite" }>
+  /**
+   * The wire representation of the `WouldWrite` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WouldWrite {
+    /**
+     * The `WouldWrite` case of `SyncFinding` in its serialized form, with `command`, `places`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WouldWrite"
       readonly command: string
@@ -368,7 +428,17 @@ export declare namespace SyncFinding {
     }
   }
   export type Pending = Extract<SyncFinding, { readonly _tag: "Pending" }>
+  /**
+   * The wire representation of the `Pending` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Pending {
+    /**
+     * The `Pending` case of `SyncFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Pending"
       readonly file: string
@@ -379,14 +449,34 @@ export declare namespace SyncFinding {
     }
   }
   export type Installed = Extract<SyncFinding, { readonly _tag: "Installed" }>
+  /**
+   * The wire representation of the `Installed` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Installed {
+    /**
+     * The `Installed` case of `SyncFinding` in its serialized form, with `command`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Installed"
       readonly command: string
     }
   }
   export type InstallFailed = Extract<SyncFinding, { readonly _tag: "InstallFailed" }>
+  /**
+   * The wire representation of the `InstallFailed` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InstallFailed {
+    /**
+     * The `InstallFailed` case of `SyncFinding` in its serialized form, with `command`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InstallFailed"
       readonly command: string
@@ -394,13 +484,28 @@ export declare namespace SyncFinding {
     }
   }
   export type Unrepaired = Extract<SyncFinding, { readonly _tag: "Unrepaired" }>
+  /**
+   * The wire representation of the `Unrepaired` case of `SyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unrepaired {
+    /**
+     * The `Unrepaired` case of `SyncFinding` in its serialized form, with `file`, `message`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unrepaired"
       readonly file: string
       readonly message: string
     }
   }
+  /**
+   * The encoded form accepted by the `SyncFinding` schema, with `file`, `line`, `what`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Agrees.Encoded
     | Refused.Encoded

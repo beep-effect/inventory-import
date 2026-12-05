@@ -111,6 +111,11 @@ export declare namespace Suggestion {
    */
   export type Encoded = Name.Encoded | Category.Encoded | Column.Encoded
   export namespace Name {
+    /**
+     * The `Name` case of `Suggestion` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Name"
       readonly id: string
@@ -124,6 +129,11 @@ export declare namespace Suggestion {
     }
   }
   export namespace Category {
+    /**
+     * The `Category` case of `Suggestion` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Category"
       readonly id: string
@@ -137,6 +147,11 @@ export declare namespace Suggestion {
     }
   }
   export namespace Column {
+    /**
+     * The `Column` case of `Suggestion` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Column"
       readonly id: string

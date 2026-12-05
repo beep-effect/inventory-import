@@ -185,6 +185,11 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
   )
 ) {}
 export declare namespace Proposal {
+  /**
+   * The encoded form accepted by the `Proposal` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly field: Field.Encoded
     /** The kind of problem this change settles. */

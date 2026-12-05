@@ -56,6 +56,11 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
   }
 }
 export declare namespace Entry {
+  /**
+   * The encoded form accepted by the `Entry` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly prompt: string

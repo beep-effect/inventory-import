@@ -84,7 +84,17 @@ export type VendorSyncFinding = typeof VendorSyncFinding.Type
 /** `VendorSyncFinding` on the wire. */
 export declare namespace VendorSyncFinding {
   export type Vendored = Extract<VendorSyncFinding, { readonly _tag: "Vendored" }>
+  /**
+   * The wire representation of the `Vendored` case of `VendorSyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Vendored {
+    /**
+     * The `Vendored` case of `VendorSyncFinding` in its serialized form, with `name`, `sources`, `tests`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Vendored"
       readonly name: string
@@ -93,12 +103,27 @@ export declare namespace VendorSyncFinding {
     }
   }
   export type From = Extract<VendorSyncFinding, { readonly _tag: "From" }>
+  /**
+   * The wire representation of the `From` case of `VendorSyncFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace From {
+    /**
+     * The `From` case of `VendorSyncFinding` in its serialized form, with `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "From"
       readonly commit: string
     }
   }
+  /**
+   * The encoded form accepted by the `VendorSyncFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Vendored.Encoded | From.Encoded
 }
 

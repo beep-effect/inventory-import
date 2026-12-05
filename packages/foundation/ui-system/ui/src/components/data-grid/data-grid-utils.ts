@@ -133,6 +133,11 @@ export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly
 
 /** `GridActionFailed` as it is encoded. */
 export declare namespace GridActionFailed {
+  /**
+   * The encoded form accepted by the `GridActionFailed` schema, with `cause`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "GridActionFailed"
     readonly cause: S.Json

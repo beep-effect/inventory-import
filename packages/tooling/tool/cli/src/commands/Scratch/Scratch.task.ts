@@ -134,6 +134,11 @@ export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
 export type Status = typeof Status.Type
 /** `Status` on the wire. */
 export declare namespace Status {
+  /**
+   * The encoded form accepted by the `Status` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "open" | "graduated" | "dropped"
 }
 
@@ -223,18 +228,43 @@ export type Ending = typeof Ending.Type
 /** `Ending` on the wire. */
 export declare namespace Ending {
   export type Graduated = Extract<Ending, { readonly _tag: "Graduated" }>
+  /**
+   * The wire representation of the `Graduated` case of `Ending` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Graduated {
+    /**
+     * The `Graduated` case of `Ending` in its serialized form, with `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Graduated"
       readonly to: string
     }
   }
   export type Dropped = Extract<Ending, { readonly _tag: "Dropped" }>
+  /**
+   * The wire representation of the `Dropped` case of `Ending` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Dropped {
+    /**
+     * The `Dropped` case of `Ending` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Dropped"
     }
   }
+  /**
+   * The encoded form accepted by the `Ending` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Graduated.Encoded | Dropped.Encoded
 }
 
@@ -383,7 +413,17 @@ export type ScratchFinding = typeof ScratchFinding.Type
 /** `ScratchFinding` on the wire. */
 export declare namespace ScratchFinding {
   export type Created = Extract<ScratchFinding, { readonly _tag: "Created" }>
+  /**
+   * The wire representation of the `Created` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Created {
+    /**
+     * The `Created` case of `ScratchFinding` in its serialized form, with `name`, `template`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Created"
       readonly name: string
@@ -392,27 +432,67 @@ export declare namespace ScratchFinding {
     }
   }
   export type Next = Extract<ScratchFinding, { readonly _tag: "Next" }>
+  /**
+   * The wire representation of the `Next` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Next {
+    /**
+     * The `Next` case of `ScratchFinding` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Next"
       readonly text: string
     }
   }
   export type None = Extract<ScratchFinding, { readonly _tag: "None" }>
+  /**
+   * The wire representation of the `None` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `ScratchFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "None"
     }
   }
   export type Listed = Extract<ScratchFinding, { readonly _tag: "Listed" }>
+  /**
+   * The wire representation of the `Listed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Listed {
+    /**
+     * The `Listed` case of `ScratchFinding` in its serialized form, with `open`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Listed"
       readonly open: number
     }
   }
   export type Open = Extract<ScratchFinding, { readonly _tag: "Open" }>
+  /**
+   * The wire representation of the `Open` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Open {
+    /**
+     * The `Open` case of `ScratchFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Open"
       readonly name: string
@@ -423,7 +503,17 @@ export declare namespace ScratchFinding {
     }
   }
   export type Warned = Extract<ScratchFinding, { readonly _tag: "Warned" }>
+  /**
+   * The wire representation of the `Warned` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Warned {
+    /**
+     * The `Warned` case of `ScratchFinding` in its serialized form, with `name`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Warned"
       readonly name: string
@@ -431,14 +521,34 @@ export declare namespace ScratchFinding {
     }
   }
   export type Learned = Extract<ScratchFinding, { readonly _tag: "Learned" }>
+  /**
+   * The wire representation of the `Learned` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Learned {
+    /**
+     * The `Learned` case of `ScratchFinding` in its serialized form, with `ended`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Learned"
       readonly ended: Ended.Encoded
     }
   }
   export type Kept = Extract<ScratchFinding, { readonly _tag: "Kept" }>
+  /**
+   * The wire representation of the `Kept` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Kept {
+    /**
+     * The `Kept` case of `ScratchFinding` in its serialized form, with `experiments`, `dependencies`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Kept"
       readonly experiments: number
@@ -446,14 +556,34 @@ export declare namespace ScratchFinding {
     }
   }
   export type Refused = Extract<ScratchFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ScratchFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly problems: number
     }
   }
   export type Problem = Extract<ScratchFinding, { readonly _tag: "Problem" }>
+  /**
+   * The wire representation of the `Problem` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Problem {
+    /**
+     * The `Problem` case of `ScratchFinding` in its serialized form, with `where`, `message`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Problem"
       readonly where: string
@@ -461,14 +591,34 @@ export declare namespace ScratchFinding {
     }
   }
   export type Typed = Extract<ScratchFinding, { readonly _tag: "Typed" }>
+  /**
+   * The wire representation of the `Typed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Typed {
+    /**
+     * The `Typed` case of `ScratchFinding` in its serialized form, with `experiments`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Typed"
       readonly experiments: number
     }
   }
   export type TestsPassed = Extract<ScratchFinding, { readonly _tag: "TestsPassed" }>
+  /**
+   * The wire representation of the `TestsPassed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TestsPassed {
+    /**
+     * The `TestsPassed` case of `ScratchFinding` in its serialized form, with `name`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TestsPassed"
       readonly name: string
@@ -476,7 +626,17 @@ export declare namespace ScratchFinding {
     }
   }
   export type TestsFailed = Extract<ScratchFinding, { readonly _tag: "TestsFailed" }>
+  /**
+   * The wire representation of the `TestsFailed` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TestsFailed {
+    /**
+     * The `TestsFailed` case of `ScratchFinding` in its serialized form, with `name`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TestsFailed"
       readonly name: string
@@ -484,7 +644,17 @@ export declare namespace ScratchFinding {
     }
   }
   export type NoTests = Extract<ScratchFinding, { readonly _tag: "NoTests" }>
+  /**
+   * The wire representation of the `NoTests` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoTests {
+    /**
+     * The `NoTests` case of `ScratchFinding` in its serialized form, with `name`, `folder`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoTests"
       readonly name: string
@@ -493,14 +663,34 @@ export declare namespace ScratchFinding {
     }
   }
   export type TypeErrors = Extract<ScratchFinding, { readonly _tag: "TypeErrors" }>
+  /**
+   * The wire representation of the `TypeErrors` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TypeErrors {
+    /**
+     * The `TypeErrors` case of `ScratchFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TypeErrors"
       readonly output: string
     }
   }
   export type Over = Extract<ScratchFinding, { readonly _tag: "Over" }>
+  /**
+   * The wire representation of the `Over` case of `ScratchFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Over {
+    /**
+     * The `Over` case of `ScratchFinding` in its serialized form, with `ended`, `files`, `libraries`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Over"
       readonly ended: Ended.Encoded
@@ -508,6 +698,11 @@ export declare namespace ScratchFinding {
       readonly libraries: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `ScratchFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Created.Encoded
     | Next.Encoded

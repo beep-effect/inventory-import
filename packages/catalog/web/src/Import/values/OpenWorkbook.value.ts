@@ -26,6 +26,11 @@ export class OpenWorkbook extends S.Opaque<OpenWorkbook, { readonly brand: uniqu
   }).pipe($I.annotate("OpenWorkbook", { description: "A chosen workbook and its sheets, held in this tab" }))
 ) {}
 export declare namespace OpenWorkbook {
+  /**
+   * The encoded form accepted by the `OpenWorkbook` schema, with `file`.
+   *
+   * @category models
+   */
   export interface Encoded extends WorkbookDetails.Encoded {
     readonly file: File
   }

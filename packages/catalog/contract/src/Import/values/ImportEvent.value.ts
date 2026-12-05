@@ -62,8 +62,18 @@ export declare namespace ImportEvent {
   export type Confirmed = Extract<ImportEvent, { readonly _tag: "Confirmed" }>
   /** A take-back of one or more confirms. */
   export type TakenBack = Extract<ImportEvent, { readonly _tag: "TakenBack" }>
+  /**
+   * The encoded form accepted by the `ImportEvent` schema.
+   *
+   * @category models
+   */
   export type Encoded = Confirmed.Encoded | TakenBack.Encoded
   export namespace Confirmed {
+    /**
+     * The `Confirmed` case of `ImportEvent` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Confirmed"
       readonly batchId: string
@@ -76,6 +86,11 @@ export declare namespace ImportEvent {
     }
   }
   export namespace TakenBack {
+    /**
+     * The `TakenBack` case of `ImportEvent` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenBack"
       readonly batchId: string

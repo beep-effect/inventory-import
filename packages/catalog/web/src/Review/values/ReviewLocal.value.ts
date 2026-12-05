@@ -40,6 +40,11 @@ export class ReviewLocal extends S.Opaque<ReviewLocal, { readonly brand: unique 
   }).pipe($I.annotate("ReviewLocal", { description: "The review's local history and the last suggestions" }))
 ) {}
 export declare namespace ReviewLocal {
+  /**
+   * The encoded form accepted by the `ReviewLocal` schema, with `state`, `suggested`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly state: O.Option<ReviewState.Encoded>
     readonly suggested: O.Option<SuggestOutcome.Encoded>

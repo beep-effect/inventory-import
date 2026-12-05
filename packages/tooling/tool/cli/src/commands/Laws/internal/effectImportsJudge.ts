@@ -85,7 +85,17 @@ export type BoundName = typeof BoundName.Type
 /** The encoded value of `BoundName`, written out, and each of its cases. */
 export declare namespace BoundName {
   export type Namespace = Extract<BoundName, { readonly _tag: "Namespace" }>
+  /**
+   * The wire representation of the `Namespace` case of `BoundName` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Namespace {
+    /**
+     * The `Namespace` case of `BoundName` in its serialized form, with `local`, `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Namespace"
       readonly local: string
@@ -93,7 +103,17 @@ export declare namespace BoundName {
     }
   }
   export type Default = Extract<BoundName, { readonly _tag: "Default" }>
+  /**
+   * The wire representation of the `Default` case of `BoundName` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Default {
+    /**
+     * The `Default` case of `BoundName` in its serialized form, with `local`, `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Default"
       readonly local: string
@@ -101,7 +121,17 @@ export declare namespace BoundName {
     }
   }
   export type Named = Extract<BoundName, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `BoundName` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `BoundName` in its serialized form, with `imported`, `local`, `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly imported: string
@@ -109,6 +139,11 @@ export declare namespace BoundName {
       readonly type: boolean
     }
   }
+  /**
+   * The encoded form accepted by the `BoundName` schema, with `offset`, `fault`, `inComment`.
+   *
+   * @category models
+   */
   export type Encoded = Namespace.Encoded | Default.Encoded | Named.Encoded
 }
 

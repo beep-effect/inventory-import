@@ -34,19 +34,44 @@ export type HelpFinding = typeof HelpFinding.Type
 /** Each case of `HelpFinding`, and the encoded values written out. */
 export declare namespace HelpFinding {
   export type Lacks = Extract<HelpFinding, { readonly _tag: "Lacks" }>
+  /**
+   * The wire representation of the `Lacks` case of `HelpFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Lacks {
+    /**
+     * The `Lacks` case of `HelpFinding` in its serialized form, with `gap`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Lacks"
       readonly gap: HelpGap.Encoded
     }
   }
   export type Whole = Extract<HelpFinding, { readonly _tag: "Whole" }>
+  /**
+   * The wire representation of the `Whole` case of `HelpFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Whole {
+    /**
+     * The `Whole` case of `HelpFinding` in its serialized form, with `clis`, `commands`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Whole"
       readonly clis: number
       readonly commands: number
     }
   }
+  /**
+   * The encoded form accepted by the `HelpFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Lacks.Encoded | Whole.Encoded
 }

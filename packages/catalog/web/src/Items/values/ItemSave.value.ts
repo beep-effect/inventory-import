@@ -31,6 +31,11 @@ export class ItemSave extends S.Opaque<ItemSave, { readonly brand: unique symbol
 ) {}
 
 export declare namespace ItemSave {
+  /**
+   * The encoded form accepted by the `ItemSave` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly base: StoredItem.Encoded
     readonly edit: ItemEdit.Encoded

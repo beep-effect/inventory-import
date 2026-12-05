@@ -29,6 +29,11 @@ export const Sha256 = S.String.check(
 ).pipe(S.brand("Sha256"), $I.annotate("Sha256", { description: "A SHA-256 digest as 64 lower-case hex digits" }))
 export type Sha256 = typeof Sha256.Type
 export declare namespace Sha256 {
+  /**
+   * The encoded form accepted by the `Sha256` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -54,6 +59,11 @@ export const Harness = LiteralKit([
 ]).pipe($I.annotate("Harness", { description: "A coding-agent harness whose own files the record holds" }))
 export type Harness = typeof Harness.Type
 export declare namespace Harness {
+  /**
+   * The encoded form accepted by the `Harness` schema.
+   *
+   * @category models
+   */
   export type Encoded = Harness
 }
 
@@ -100,6 +110,11 @@ export const StoredHarness = S.Union([Harness, EarlierHarness]).pipe(
 )
 export type StoredHarness = typeof StoredHarness.Type
 export declare namespace StoredHarness {
+  /**
+   * The encoded form accepted by the `StoredHarness` schema.
+   *
+   * @category models
+   */
   export type Encoded = Harness | (typeof earlierHarnessWords)[number]
 }
 
@@ -118,6 +133,11 @@ export const RepositoryName = S.String.check(
 ).pipe(S.brand("RepositoryName"), $I.annotate("RepositoryName", { description: "A repository as owner/name" }))
 export type RepositoryName = typeof RepositoryName.Type
 export declare namespace RepositoryName {
+  /**
+   * The encoded form accepted by the `RepositoryName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -135,6 +155,11 @@ export const GitHubLogin = S.String.check(
 ).pipe(S.brand("GitHubLogin"), $I.annotate("GitHubLogin", { description: "A person, as their GitHub login" }))
 export type GitHubLogin = typeof GitHubLogin.Type
 export declare namespace GitHubLogin {
+  /**
+   * The encoded form accepted by the `GitHubLogin` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -152,6 +177,11 @@ export const MachineName = S.String.check(
 ).pipe(S.brand("MachineName"), $I.annotate("MachineName", { description: "A machine, as it enrolled" }))
 export type MachineName = typeof MachineName.Type
 export declare namespace MachineName {
+  /**
+   * The encoded form accepted by the `MachineName` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -228,6 +258,11 @@ export const TextSetting = SettingKind.mapMembers(() => Tuple.make(KnownText, Un
 )
 export type TextSetting = typeof TextSetting.Type
 export declare namespace TextSetting {
+  /**
+   * The encoded form accepted by the `TextSetting` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = KnownText.Encoded | UnknownSetting.Encoded
 }
 
@@ -274,6 +309,11 @@ export const FlagSetting = SettingKind.mapMembers(() => Tuple.make(KnownFlag, Un
 )
 export type FlagSetting = typeof FlagSetting.Type
 export declare namespace FlagSetting {
+  /**
+   * The encoded form accepted by the `FlagSetting` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = KnownFlag.Encoded | UnknownSetting.Encoded
 }
 

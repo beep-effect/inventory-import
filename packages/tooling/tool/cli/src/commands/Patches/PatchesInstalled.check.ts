@@ -56,14 +56,34 @@ export type PatchesInstalledFinding = typeof PatchesInstalledFinding.Type
 /** `PatchesInstalledFinding` as it is written, and each of its cases. */
 export declare namespace PatchesInstalledFinding {
   export type Held = Extract<PatchesInstalledFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PatchesInstalledFinding` in its serialized form, with `packages`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly packages: number
     }
   }
   export type NoFile = Extract<PatchesInstalledFinding, { readonly _tag: "NoFile" }>
+  /**
+   * The wire representation of the `NoFile` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoFile {
+    /**
+     * The `NoFile` case of `PatchesInstalledFinding` in its serialized form, with `key`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoFile"
       readonly key: string
@@ -71,7 +91,17 @@ export declare namespace PatchesInstalledFinding {
     }
   }
   export type NotInPlace = Extract<PatchesInstalledFinding, { readonly _tag: "NotInPlace" }>
+  /**
+   * The wire representation of the `NotInPlace` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotInPlace {
+    /**
+     * The `NotInPlace` case of `PatchesInstalledFinding` in its serialized form, with `name`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotInPlace"
       readonly name: string
@@ -79,12 +109,27 @@ export declare namespace PatchesInstalledFinding {
     }
   }
   export type Failed = Extract<PatchesInstalledFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `PatchesInstalledFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesInstalledFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Held.Encoded | NoFile.Encoded | NotInPlace.Encoded | Failed.Encoded
 }
 

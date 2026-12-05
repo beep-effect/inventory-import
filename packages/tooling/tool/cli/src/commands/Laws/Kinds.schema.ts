@@ -76,6 +76,11 @@ export type Layer = typeof Layer.Type
 
 /** The encoded value of `Layer`, written out. */
 export declare namespace Layer {
+  /**
+   * The encoded form accepted by the `Layer` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "contract"
     | "domain"
@@ -136,6 +141,11 @@ export type Importer = typeof Importer.Type
 
 /** The encoded value of `Importer`, written out. */
 export declare namespace Importer {
+  /**
+   * The encoded form accepted by the `Importer` schema.
+   *
+   * @category models
+   */
   export type Encoded = "contract" | "domain" | "host" | "web" | "app"
 }
 
@@ -165,6 +175,11 @@ export type Extension = typeof Extension.Type
 
 /** The encoded value of `Extension`, written out. */
 export declare namespace Extension {
+  /**
+   * The encoded form accepted by the `Extension` schema.
+   *
+   * @category models
+   */
   export type Encoded = "ts" | "tsx"
 }
 
@@ -1012,26 +1027,66 @@ export type Placement = typeof Placement.Type
 /** The encoded value of `Placement`, written out, and each of its cases. */
 export declare namespace Placement {
   export type Held = Extract<Placement, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `Placement` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
     }
   }
   export type NoEnding = Extract<Placement, { readonly _tag: "NoEnding" }>
+  /**
+   * The wire representation of the `NoEnding` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoEnding {
+    /**
+     * The `NoEnding` case of `Placement` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoEnding"
     }
   }
   export type Unknown = Extract<Placement, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `Placement` in its serialized form, with `ending`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly ending: string
     }
   }
   export type Renamed = Extract<Placement, { readonly _tag: "Renamed" }>
+  /**
+   * The wire representation of the `Renamed` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Renamed {
+    /**
+     * The `Renamed` case of `Placement` in its serialized form, with `ending`, `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Renamed"
       readonly ending: string
@@ -1039,7 +1094,17 @@ export declare namespace Placement {
     }
   }
   export type WrongLayer = Extract<Placement, { readonly _tag: "WrongLayer" }>
+  /**
+   * The wire representation of the `WrongLayer` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongLayer {
+    /**
+     * The `WrongLayer` case of `Placement` in its serialized form, with `ending`, `heldBy`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongLayer"
       readonly ending: string
@@ -1047,11 +1112,26 @@ export declare namespace Placement {
     }
   }
   export type Internal = Extract<Placement, { readonly _tag: "Internal" }>
+  /**
+   * The wire representation of the `Internal` case of `Placement` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Internal {
+    /**
+     * The `Internal` case of `Placement` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Internal"
     }
   }
+  /**
+   * The encoded form accepted by the `Placement` schema, with `file`, `layer`, `ui`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | NoEnding.Encoded

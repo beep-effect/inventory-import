@@ -95,6 +95,11 @@ export type LiteralCaseFinding = typeof LiteralCaseFinding.Type
  * @category models
  */
 export declare namespace LiteralCaseFinding {
+  /**
+   * The encoded form accepted by the `LiteralCaseFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Broken" }

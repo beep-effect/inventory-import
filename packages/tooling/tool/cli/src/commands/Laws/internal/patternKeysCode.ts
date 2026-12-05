@@ -59,14 +59,34 @@ export type PatternReading = typeof PatternReading.Type
 /** The encoded value of `PatternReading`, written out, and each of its cases. */
 export declare namespace PatternReading {
   export type Opened = Extract<PatternReading, { readonly _tag: "Opened" }>
+  /**
+   * The wire representation of the `Opened` case of `PatternReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Opened {
+    /**
+     * The `Opened` case of `PatternReading` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Opened"
       readonly kind: string
     }
   }
   export type WrongTarget = Extract<PatternReading, { readonly _tag: "WrongTarget" }>
+  /**
+   * The wire representation of the `WrongTarget` case of `PatternReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongTarget {
+    /**
+     * The `WrongTarget` case of `PatternReading` in its serialized form, with `wanted`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongTarget"
       readonly kind: string
@@ -74,11 +94,26 @@ export declare namespace PatternReading {
     }
   }
   export type NotOpened = Extract<PatternReading, { readonly _tag: "NotOpened" }>
+  /**
+   * The wire representation of the `NotOpened` case of `PatternReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOpened {
+    /**
+     * The `NotOpened` case of `PatternReading` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOpened"
     }
   }
+  /**
+   * The encoded form accepted by the `PatternReading` schema.
+   *
+   * @category models
+   */
   export type Encoded = Opened.Encoded | WrongTarget.Encoded | NotOpened.Encoded
 }
 
@@ -268,14 +303,34 @@ export type KeyReading = typeof KeyReading.Type
 /** The encoded value of `KeyReading`, written out, and each of its cases. */
 export declare namespace KeyReading {
   export type Kept = Extract<KeyReading, { readonly _tag: "Kept" }>
+  /**
+   * The wire representation of the `Kept` case of `KeyReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Kept {
+    /**
+     * The `Kept` case of `KeyReading` in its serialized form, with `as`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Kept"
       readonly as: KeptAs.Encoded
     }
   }
   export type Exact = Extract<KeyReading, { readonly _tag: "Exact" }>
+  /**
+   * The wire representation of the `Exact` case of `KeyReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Exact {
+    /**
+     * The `Exact` case of `KeyReading` in its serialized form, with `target`, `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Exact"
       readonly target: string
@@ -283,7 +338,17 @@ export declare namespace KeyReading {
     }
   }
   export type WrongTarget = Extract<KeyReading, { readonly _tag: "WrongTarget" }>
+  /**
+   * The wire representation of the `WrongTarget` case of `KeyReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongTarget {
+    /**
+     * The `WrongTarget` case of `KeyReading` in its serialized form, with `target`, `wanted`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongTarget"
       readonly target: string
@@ -291,17 +356,42 @@ export declare namespace KeyReading {
     }
   }
   export type NotOpened = Extract<KeyReading, { readonly _tag: "NotOpened" }>
+  /**
+   * The wire representation of the `NotOpened` case of `KeyReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOpened {
+    /**
+     * The `NotOpened` case of `KeyReading` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOpened"
     }
   }
   export type NotAPath = Extract<KeyReading, { readonly _tag: "NotAPath" }>
+  /**
+   * The wire representation of the `NotAPath` case of `KeyReading` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAPath {
+    /**
+     * The `NotAPath` case of `KeyReading` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAPath"
     }
   }
+  /**
+   * The encoded form accepted by the `KeyReading` schema.
+   *
+   * @category models
+   */
   export type Encoded = Kept.Encoded | Exact.Encoded | WrongTarget.Encoded | NotOpened.Encoded | NotAPath.Encoded
 }
 

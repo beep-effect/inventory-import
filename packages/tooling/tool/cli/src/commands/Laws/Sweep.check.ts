@@ -106,6 +106,11 @@ export type SweepFinding = typeof SweepFinding.Type
  * @category models
  */
 export declare namespace SweepFinding {
+  /**
+   * The encoded form accepted by the `SweepFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Place"; readonly check: string; readonly place: string }
     | {

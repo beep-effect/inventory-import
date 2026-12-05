@@ -59,6 +59,11 @@ export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { read
  * @category models
  */
 export declare namespace SourcesUnreachable {
+  /**
+   * The encoded form accepted by the `SourcesUnreachable` schema, with `message`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SourcesUnreachable"
     readonly message: string
@@ -90,6 +95,11 @@ export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
  * @category models
  */
 export declare namespace Walk {
+  /**
+   * The encoded form accepted by the `Walk` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: string
     readonly root: string

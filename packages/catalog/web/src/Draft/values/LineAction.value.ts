@@ -26,6 +26,11 @@ export class LineAction extends S.Opaque<LineAction, { readonly brand: unique sy
   )
 ) {}
 export declare namespace LineAction {
+  /**
+   * The encoded form accepted by the `LineAction` schema, with `keep`, `label`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly keep: Keep.Encoded
     readonly label: string

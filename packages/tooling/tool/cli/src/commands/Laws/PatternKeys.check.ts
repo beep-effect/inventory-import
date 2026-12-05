@@ -123,7 +123,17 @@ type LedgerStandingEncoded = Standing.Encoded
 /** The encoded value of `PatternKeysFinding`, written out, and each of its cases. */
 export declare namespace PatternKeysFinding {
   export type Clean = Extract<PatternKeysFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `PatternKeysFinding` in its serialized form, with `packages`, `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly packages: number
@@ -131,19 +141,49 @@ export declare namespace PatternKeysFinding {
     }
   }
   export type Broken = Extract<PatternKeysFinding, { readonly _tag: "Broken" }>
+  /**
+   * The wire representation of the `Broken` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Broken {
+    /**
+     * The `Broken` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Broken"
     }
   }
   export type Unheld = Extract<PatternKeysFinding, { readonly _tag: "Unheld" }>
+  /**
+   * The wire representation of the `Unheld` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unheld {
+    /**
+     * The `Unheld` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unheld"
     }
   }
   export type OneFileKey = Extract<PatternKeysFinding, { readonly _tag: "OneFileKey" }>
+  /**
+   * The wire representation of the `OneFileKey` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OneFileKey {
+    /**
+     * The `OneFileKey` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OneFileKey"
       readonly place: string
@@ -153,7 +193,17 @@ export declare namespace PatternKeysFinding {
     }
   }
   export type WrongTarget = Extract<PatternKeysFinding, { readonly _tag: "WrongTarget" }>
+  /**
+   * The wire representation of the `WrongTarget` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongTarget {
+    /**
+     * The `WrongTarget` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongTarget"
       readonly place: string
@@ -163,7 +213,17 @@ export declare namespace PatternKeysFinding {
     }
   }
   export type NotOpened = Extract<PatternKeysFinding, { readonly _tag: "NotOpened" }>
+  /**
+   * The wire representation of the `NotOpened` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOpened {
+    /**
+     * The `NotOpened` case of `PatternKeysFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOpened"
       readonly place: string
@@ -175,7 +235,17 @@ export declare namespace PatternKeysFinding {
     }
   }
   export type NotAPath = Extract<PatternKeysFinding, { readonly _tag: "NotAPath" }>
+  /**
+   * The wire representation of the `NotAPath` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAPath {
+    /**
+     * The `NotAPath` case of `PatternKeysFinding` in its serialized form, with `place`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAPath"
       readonly place: string
@@ -183,7 +253,17 @@ export declare namespace PatternKeysFinding {
     }
   }
   export type Standing = Extract<PatternKeysFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `PatternKeysFinding` in its serialized form, with `file`, `standing`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -192,12 +272,27 @@ export declare namespace PatternKeysFinding {
     }
   }
   export type Ledger = Extract<PatternKeysFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `PatternKeysFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `PatternKeysFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `PatternKeysFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Broken.Encoded

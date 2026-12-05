@@ -74,7 +74,7 @@
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-select-column.tsx": 1,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-state.ts": 8,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-types.ts": 38,
-  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 60,
+  "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-utils.ts": 59,
   "packages/foundation/ui-system/ui/src/components/data-grid/data-grid.tsx": 1,
   "packages/foundation/ui-system/ui/src/components/data-grid/use-badge-overflow.ts": 4,
   "packages/foundation/ui-system/ui/src/components/data-grid/use-data-grid.ts": 2,

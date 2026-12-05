@@ -73,7 +73,17 @@ export type CorpusFinding = typeof CorpusFinding.Type
 /** `CorpusFinding` and each case, written out. */
 export declare namespace CorpusFinding {
   export type NoMapping = Extract<CorpusFinding, { readonly _tag: "NoMapping" }>
+  /**
+   * The wire representation of the `NoMapping` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoMapping {
+    /**
+     * The `NoMapping` case of `CorpusFinding` in its serialized form, with `file`, `line`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoMapping"
       readonly file: string
@@ -82,7 +92,17 @@ export declare namespace CorpusFinding {
     }
   }
   export type Missing = Extract<CorpusFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `CorpusFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
@@ -91,7 +111,17 @@ export declare namespace CorpusFinding {
     }
   }
   export type Unread = Extract<CorpusFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `CorpusFinding` in its serialized form, with `file`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
@@ -99,13 +129,28 @@ export declare namespace CorpusFinding {
     }
   }
   export type Held = Extract<CorpusFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `CorpusFinding` in its serialized form, with `documents`, `links`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly documents: number
       readonly links: number
     }
   }
+  /**
+   * The encoded form accepted by the `CorpusFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = NoMapping.Encoded | Missing.Encoded | Unread.Encoded | Held.Encoded
 }
 

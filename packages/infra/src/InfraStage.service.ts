@@ -50,6 +50,11 @@ export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly
  * @category errors
  */
 export declare namespace StageNotDeployed {
+  /**
+   * The encoded form accepted by the `StageNotDeployed` schema, with `stage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "StageNotDeployed"
     readonly stage: string
@@ -87,6 +92,11 @@ export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly
  * @category errors
  */
 export declare namespace NotOnThisMachine {
+  /**
+   * The encoded form accepted by the `NotOnThisMachine` schema, with `stage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "NotOnThisMachine"
     readonly stage: string

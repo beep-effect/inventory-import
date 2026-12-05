@@ -20,5 +20,10 @@ export const StoredSeveral = StoredDecision.pipe(
 )
 export type StoredSeveral = typeof StoredSeveral.Type
 export declare namespace StoredSeveral {
+  /**
+   * The encoded form accepted by the `StoredSeveral` schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<StoredDecision.Encoded>
 }

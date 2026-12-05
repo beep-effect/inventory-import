@@ -66,26 +66,66 @@ export type ScreensFinding = typeof ScreensFinding.Type
 /** The encoded value of `ScreensFinding`, written out, and each of its cases. */
 export declare namespace ScreensFinding {
   export type Listed = Extract<ScreensFinding, { readonly _tag: "Listed" }>
+  /**
+   * The wire representation of the `Listed` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Listed {
+    /**
+     * The `Listed` case of `ScreensFinding` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Listed"
       readonly names: ReadonlyArray<string>
     }
   }
   export type Refused = Extract<ScreensFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ScreensFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type NoBlock = Extract<ScreensFinding, { readonly _tag: "NoBlock" }>
+  /**
+   * The wire representation of the `NoBlock` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoBlock {
+    /**
+     * The `NoBlock` case of `ScreensFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoBlock"
     }
   }
   export type NoSource = Extract<ScreensFinding, { readonly _tag: "NoSource" }>
+  /**
+   * The wire representation of the `NoSource` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoSource {
+    /**
+     * The `NoSource` case of `ScreensFinding` in its serialized form, with `name`, `where`, `add`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoSource"
       readonly name: string
@@ -94,7 +134,17 @@ export declare namespace ScreensFinding {
     }
   }
   export type NotListed = Extract<ScreensFinding, { readonly _tag: "NotListed" }>
+  /**
+   * The wire representation of the `NotListed` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotListed {
+    /**
+     * The `NotListed` case of `ScreensFinding` in its serialized form, with `name`, `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotListed"
       readonly name: string
@@ -102,7 +152,17 @@ export declare namespace ScreensFinding {
     }
   }
   export type NoPackage = Extract<ScreensFinding, { readonly _tag: "NoPackage" }>
+  /**
+   * The wire representation of the `NoPackage` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoPackage {
+    /**
+     * The `NoPackage` case of `ScreensFinding` in its serialized form, with `name`, `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoPackage"
       readonly name: string
@@ -110,12 +170,27 @@ export declare namespace ScreensFinding {
     }
   }
   export type NoFolder = Extract<ScreensFinding, { readonly _tag: "NoFolder" }>
+  /**
+   * The wire representation of the `NoFolder` case of `ScreensFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoFolder {
+    /**
+     * The `NoFolder` case of `ScreensFinding` in its serialized form, with `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoFolder"
       readonly where: string
     }
   }
+  /**
+   * The encoded form accepted by the `ScreensFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Listed.Encoded
     | Refused.Encoded

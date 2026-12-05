@@ -401,6 +401,11 @@ export type LedgerWritten = typeof LedgerWritten.Type
  * @category models
  */
 export declare namespace LedgerWritten {
+  /**
+   * The encoded form accepted by the `LedgerWritten` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Wrote"

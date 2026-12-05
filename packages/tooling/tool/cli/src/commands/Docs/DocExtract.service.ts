@@ -78,6 +78,11 @@ export class DocPackage extends S.Opaque<DocPackage, { readonly brand: unique sy
  * @category models
  */
 export declare namespace DocPackage {
+  /**
+   * The encoded form accepted by the `DocPackage` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dir: string
     readonly name: string

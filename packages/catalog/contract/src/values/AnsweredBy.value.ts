@@ -38,7 +38,17 @@ export type AnsweredBy = typeof AnsweredBy.Type
 /** The encoded value of `AnsweredBy`, and each of its cases with its own. */
 export declare namespace AnsweredBy {
   export type Model = Extract<AnsweredBy, { readonly _tag: "Model" }>
+  /**
+   * The wire representation of the `Model` case of `AnsweredBy` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Model {
+    /**
+     * The `Model` case of `AnsweredBy` in its serialized form, with `provider`, `model`, `fallback`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Model"
       readonly provider: AiProvider.Encoded
@@ -47,11 +57,26 @@ export declare namespace AnsweredBy {
     }
   }
   export type Rules = Extract<AnsweredBy, { readonly _tag: "Rules" }>
+  /**
+   * The wire representation of the `Rules` case of `AnsweredBy` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rules {
+    /**
+     * The `Rules` case of `AnsweredBy` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Rules"
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `AnsweredBy` schema.
+   *
+   * @category models
+   */
   export type Encoded = Model.Encoded | Rules.Encoded
 }

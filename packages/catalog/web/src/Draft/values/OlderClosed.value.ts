@@ -26,6 +26,11 @@ export class OlderClosed extends S.Opaque<OlderClosed, { readonly brand: unique 
   )
 ) {}
 export declare namespace OlderClosed {
+  /**
+   * The encoded form accepted by the `OlderClosed` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decision: StoredDecision.Encoded
     readonly madeOn: number

@@ -147,6 +147,11 @@ export declare namespace ImportChange {
   export type Accepted = Extract<ImportChange, { readonly how: "AcceptedProposal" }>
   /** A value a rule applied by itself. */
   export type Ruled = Extract<ImportChange, { readonly how: "AppliedByRule" }>
+  /**
+   * The encoded form accepted by the `ImportChange` schema.
+   *
+   * @category models
+   */
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded
   /**
    * What every case encodes beside its `how`, `source` and `decidedBy`.
@@ -161,6 +166,11 @@ export declare namespace ImportChange {
     readonly confidence: O.Option<Confidence.Encoded>
   }
   export namespace Typed {
+    /**
+     * The `Typed` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly how: "Typed"
       readonly source: "Person"
@@ -168,6 +178,11 @@ export declare namespace ImportChange {
     }
   }
   export namespace Accepted {
+    /**
+     * The `Accepted` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly how: "AcceptedProposal"
       readonly source: MarkSource.Encoded
@@ -175,6 +190,11 @@ export declare namespace ImportChange {
     }
   }
   export namespace Ruled {
+    /**
+     * The `Ruled` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly how: "AppliedByRule"
       readonly source: MarkSource.Encoded

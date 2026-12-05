@@ -47,6 +47,11 @@ export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol
   }).pipe($I.annotate("HeldBack", { description: "A confirm held until its newer picture has been read" }))
 ) {}
 export declare namespace HeldBack {
+  /**
+   * The encoded form accepted by the `HeldBack` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly read: boolean
     readonly apart: number

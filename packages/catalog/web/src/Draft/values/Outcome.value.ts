@@ -29,6 +29,11 @@ export const Outcome = LiteralKit([
 ]).pipe($I.annotate("Outcome", { description: "The queue's disposition for a review command refusal" }))
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The encoded form accepted by the `Outcome` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Held"
     | "HeldThenSentAgain"

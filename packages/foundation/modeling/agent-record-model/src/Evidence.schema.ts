@@ -117,6 +117,11 @@ export const CaptureMethod = CaptureKind.mapMembers(() => Tuple.make(AppendOnly,
 )
 export type CaptureMethod = typeof CaptureMethod.Type
 export declare namespace CaptureMethod {
+  /**
+   * The encoded form accepted by the `CaptureMethod` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = AppendOnly.Encoded | Rewritten.Encoded | SqliteChanges.Encoded
 }
 
@@ -249,6 +254,11 @@ export const Cursor = CursorKind.mapMembers(() => Tuple.make(ByteRange, WholeFil
 )
 export type Cursor = typeof Cursor.Type
 export declare namespace Cursor {
+  /**
+   * The encoded form accepted by the `Cursor` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = ByteRange.Encoded | WholeFile.Encoded | ChangeRange.Encoded
 }
 
@@ -314,6 +324,11 @@ export const SecretKind = LiteralKit([
 ]).pipe($I.annotate("SecretKind", { description: "A kind of secret the redactor replaces" }))
 export type SecretKind = typeof SecretKind.Type
 export declare namespace SecretKind {
+  /**
+   * The encoded form accepted by the `SecretKind` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = SecretKind
 }
 
@@ -528,6 +543,11 @@ export const Coverage = CoverageKind.mapMembers(() => Tuple.make(Covered, Idle, 
 )
 export type Coverage = typeof Coverage.Type
 export declare namespace Coverage {
+  /**
+   * The encoded form accepted by the `Coverage` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Covered.Encoded | Idle.Encoded | Unparsed.Encoded | Absent.Encoded
 }
 
@@ -669,6 +689,11 @@ export const Erased = ErasedKind.mapMembers(() => Tuple.make(ErasedSession, Eras
 )
 export type Erased = typeof Erased.Type
 export declare namespace Erased {
+  /**
+   * The encoded form accepted by the `Erased` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = ErasedSession.Encoded | ErasedSecret.Encoded
 }
 
@@ -726,6 +751,11 @@ export const ObjectKey = S.String.check(
 ).pipe(S.brand("ObjectKey"), $I.annotate("ObjectKey", { description: "The key of one stored object" }))
 export type ObjectKey = typeof ObjectKey.Type
 export declare namespace ObjectKey {
+  /**
+   * The encoded form accepted by the `ObjectKey` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

@@ -129,8 +129,18 @@ export declare namespace CellMark {
   export type Proposed = Extract<CellMark, { readonly state: "Proposed" }>
   /** A change in force. */
   export type Applied = Extract<CellMark, { readonly state: "Applied" }>
+  /**
+   * The encoded form accepted by the `CellMark` schema.
+   *
+   * @category models
+   */
   export type Encoded = Proposed.Encoded | Applied.Encoded
   export namespace Proposed {
+    /**
+     * The `Proposed` case of `CellMark` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly state: "Proposed"
       readonly from: string
@@ -140,6 +150,11 @@ export declare namespace CellMark {
     }
   }
   export namespace Applied {
+    /**
+     * The `Applied` case of `CellMark` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly state: "Applied"
       readonly from: string

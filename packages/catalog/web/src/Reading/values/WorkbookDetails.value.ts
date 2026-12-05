@@ -30,6 +30,11 @@ export class WorkbookDetails extends S.Opaque<WorkbookDetails, { readonly brand:
   )
 ) {}
 export declare namespace WorkbookDetails {
+  /**
+   * The encoded form accepted by the `WorkbookDetails` schema, with `sheets`, `chosen`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sheets: ReadonlyArray<SheetSummary.Encoded>
     readonly chosen: SheetChoice.Encoded
@@ -49,5 +54,10 @@ export const ReaderWorkbook = WorkbookDetails.pipe(
 )
 export type ReaderWorkbook = typeof ReaderWorkbook.Type
 export declare namespace ReaderWorkbook {
+  /**
+   * The encoded form accepted by the `ReaderWorkbook` schema.
+   *
+   * @category models
+   */
   export type Encoded = WorkbookDetails.Encoded | null
 }

@@ -71,6 +71,11 @@ export type ReservedName = typeof ReservedName.Type
 
 /** The encoded value of `ReservedName`, written out. */
 export declare namespace ReservedName {
+  /**
+   * The encoded form accepted by the `ReservedName` schema.
+   *
+   * @category models
+   */
   export type Encoded = "index.md" | "log.md"
 }
 
@@ -107,6 +112,11 @@ export type ConceptKey = typeof ConceptKey.Type
 
 /** The encoded value of `ConceptKey`, written out. */
 export declare namespace ConceptKey {
+  /**
+   * The encoded form accepted by the `ConceptKey` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "type"
     | "resource"
@@ -143,6 +153,11 @@ export type BundleTextKey = typeof BundleTextKey.Type
 
 /** The encoded value of `BundleTextKey`, written out. */
 export declare namespace BundleTextKey {
+  /**
+   * The encoded form accepted by the `BundleTextKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = "title" | "description" | "license"
 }
 
@@ -266,14 +281,34 @@ export type OkfFinding = typeof OkfFinding.Type
 /** `OkfFinding` and each case, written out. */
 export declare namespace OkfFinding {
   export type NoFrontmatter = Extract<OkfFinding, { readonly _tag: "NoFrontmatter" }>
+  /**
+   * The wire representation of the `NoFrontmatter` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoFrontmatter {
+    /**
+     * The `NoFrontmatter` case of `OkfFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoFrontmatter"
       readonly file: string
     }
   }
   export type NoType = Extract<OkfFinding, { readonly _tag: "NoType" }>
+  /**
+   * The wire representation of the `NoType` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoType {
+    /**
+     * The `NoType` case of `OkfFinding` in its serialized form, with `file`, `line`, `fault`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoType"
       readonly file: string
@@ -282,7 +317,17 @@ export declare namespace OkfFinding {
     }
   }
   export type ReservedFrontmatter = Extract<OkfFinding, { readonly _tag: "ReservedFrontmatter" }>
+  /**
+   * The wire representation of the `ReservedFrontmatter` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ReservedFrontmatter {
+    /**
+     * The `ReservedFrontmatter` case of `OkfFinding` in its serialized form, with `file`, `line`, `reserved`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ReservedFrontmatter"
       readonly file: string
@@ -291,7 +336,17 @@ export declare namespace OkfFinding {
     }
   }
   export type ConceptKeyInIndex = Extract<OkfFinding, { readonly _tag: "ConceptKeyInIndex" }>
+  /**
+   * The wire representation of the `ConceptKeyInIndex` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ConceptKeyInIndex {
+    /**
+     * The `ConceptKeyInIndex` case of `OkfFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ConceptKeyInIndex"
       readonly file: string
@@ -300,7 +355,17 @@ export declare namespace OkfFinding {
     }
   }
   export type WrongVersion = Extract<OkfFinding, { readonly _tag: "WrongVersion" }>
+  /**
+   * The wire representation of the `WrongVersion` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongVersion {
+    /**
+     * The `WrongVersion` case of `OkfFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongVersion"
       readonly file: string
@@ -309,7 +374,17 @@ export declare namespace OkfFinding {
     }
   }
   export type NotText = Extract<OkfFinding, { readonly _tag: "NotText" }>
+  /**
+   * The wire representation of the `NotText` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotText {
+    /**
+     * The `NotText` case of `OkfFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotText"
       readonly file: string
@@ -318,14 +393,34 @@ export declare namespace OkfFinding {
     }
   }
   export type NoSection = Extract<OkfFinding, { readonly _tag: "NoSection" }>
+  /**
+   * The wire representation of the `NoSection` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoSection {
+    /**
+     * The `NoSection` case of `OkfFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoSection"
       readonly file: string
     }
   }
   export type LogDate = Extract<OkfFinding, { readonly _tag: "LogDate" }>
+  /**
+   * The wire representation of the `LogDate` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LogDate {
+    /**
+     * The `LogDate` case of `OkfFinding` in its serialized form, with `file`, `line`, `heading`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LogDate"
       readonly file: string
@@ -334,7 +429,17 @@ export declare namespace OkfFinding {
     }
   }
   export type LogOrder = Extract<OkfFinding, { readonly _tag: "LogOrder" }>
+  /**
+   * The wire representation of the `LogOrder` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LogOrder {
+    /**
+     * The `LogOrder` case of `OkfFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LogOrder"
       readonly file: string
@@ -344,26 +449,61 @@ export declare namespace OkfFinding {
     }
   }
   export type NothingRead = Extract<OkfFinding, { readonly _tag: "NothingRead" }>
+  /**
+   * The wire representation of the `NothingRead` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NothingRead {
+    /**
+     * The `NothingRead` case of `OkfFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NothingRead"
     }
   }
   export type NoRootIndex = Extract<OkfFinding, { readonly _tag: "NoRootIndex" }>
+  /**
+   * The wire representation of the `NoRootIndex` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoRootIndex {
+    /**
+     * The `NoRootIndex` case of `OkfFinding` in its serialized form, with `folders`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoRootIndex"
       readonly folders: readonly [CorpusFolder.Encoded, ...ReadonlyArray<CorpusFolder.Encoded>]
     }
   }
   export type Held = Extract<OkfFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `OkfFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `OkfFinding` in its serialized form, with `folders`, `reserved`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly folders: ReadonlyArray<FolderCount.Encoded>
       readonly reserved: number
     }
   }
+  /**
+   * The encoded form accepted by the `OkfFinding` schema, with `keys`, `key`.
+   *
+   * @category models
+   */
   export type Encoded =
     | NoFrontmatter.Encoded
     | NoType.Encoded

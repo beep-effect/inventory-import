@@ -194,7 +194,17 @@ export type MapFinding = typeof MapFinding.Type
 /** Each case of `MapFinding`, and the encoded values written out. */
 export declare namespace MapFinding {
   export type CopyMissing = Extract<MapFinding, { readonly _tag: "CopyMissing" }>
+  /**
+   * The wire representation of the `CopyMissing` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CopyMissing {
+    /**
+     * The `CopyMissing` case of `MapFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CopyMissing"
       readonly kind: string
@@ -202,7 +212,17 @@ export declare namespace MapFinding {
     }
   }
   export type CopyOtherKind = Extract<MapFinding, { readonly _tag: "CopyOtherKind" }>
+  /**
+   * The wire representation of the `CopyOtherKind` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CopyOtherKind {
+    /**
+     * The `CopyOtherKind` case of `MapFinding` in its serialized form, with `file`, `ending`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CopyOtherKind"
       readonly kind: string
@@ -211,7 +231,17 @@ export declare namespace MapFinding {
     }
   }
   export type LawUnknown = Extract<MapFinding, { readonly _tag: "LawUnknown" }>
+  /**
+   * The wire representation of the `LawUnknown` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LawUnknown {
+    /**
+     * The `LawUnknown` case of `MapFinding` in its serialized form, with `law`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LawUnknown"
       readonly kind: string
@@ -219,21 +249,51 @@ export declare namespace MapFinding {
     }
   }
   export type LawReachMissing = Extract<MapFinding, { readonly _tag: "LawReachMissing" }>
+  /**
+   * The wire representation of the `LawReachMissing` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LawReachMissing {
+    /**
+     * The `LawReachMissing` case of `MapFinding` in its serialized form, with `law`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LawReachMissing"
       readonly law: string
     }
   }
   export type StandardReachMissing = Extract<MapFinding, { readonly _tag: "StandardReachMissing" }>
+  /**
+   * The wire representation of the `StandardReachMissing` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace StandardReachMissing {
+    /**
+     * The `StandardReachMissing` case of `MapFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "StandardReachMissing"
       readonly file: string
     }
   }
   export type Stale = Extract<MapFinding, { readonly _tag: "Stale" }>
+  /**
+   * The wire representation of the `Stale` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stale {
+    /**
+     * The `Stale` case of `MapFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stale"
       readonly file: string
@@ -241,7 +301,17 @@ export declare namespace MapFinding {
     }
   }
   export type Written = Extract<MapFinding, { readonly _tag: "Written" }>
+  /**
+   * The wire representation of the `Written` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Written {
+    /**
+     * The `Written` case of `MapFinding` in its serialized form, with `file`, `kinds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Written"
       readonly file: string
@@ -249,13 +319,28 @@ export declare namespace MapFinding {
     }
   }
   export type Current = Extract<MapFinding, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `MapFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `MapFinding` in its serialized form, with `file`, `kinds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
       readonly file: string
       readonly kinds: number
     }
   }
+  /**
+   * The encoded form accepted by the `MapFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | CopyMissing.Encoded
     | CopyOtherKind.Encoded

@@ -32,6 +32,11 @@ export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symb
   )
 ) {}
 export declare namespace LineGroup {
+  /**
+   * The encoded form accepted by the `LineGroup` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly asked: Asked.Encoded
     readonly lines: ReadonlyArray<{

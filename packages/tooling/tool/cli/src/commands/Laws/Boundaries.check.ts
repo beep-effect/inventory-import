@@ -234,20 +234,50 @@ export type BoundariesFinding = typeof BoundariesFinding.Type
 /** The encoded value of `BoundariesFinding`, written out, and each of its cases. */
 export declare namespace BoundariesFinding {
   export type Held = Extract<BoundariesFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `BoundariesFinding` in its serialized form, with `workspaces`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly workspaces: number
     }
   }
   export type Refused = Extract<BoundariesFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `BoundariesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type DeclaredAgainstRow = Extract<BoundariesFinding, { readonly _tag: "DeclaredAgainstRow" }>
+  /**
+   * The wire representation of the `DeclaredAgainstRow` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DeclaredAgainstRow {
+    /**
+     * The `DeclaredAgainstRow` case of `BoundariesFinding` in its serialized form, with `name`, `dependency`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DeclaredAgainstRow"
       readonly name: string
@@ -255,7 +285,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type IntoApps = Extract<BoundariesFinding, { readonly _tag: "IntoApps" }>
+  /**
+   * The wire representation of the `IntoApps` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace IntoApps {
+    /**
+     * The `IntoApps` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "IntoApps"
       readonly where: string
@@ -263,7 +303,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type Undeclared = Extract<BoundariesFinding, { readonly _tag: "Undeclared" }>
+  /**
+   * The wire representation of the `Undeclared` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Undeclared {
+    /**
+     * The `Undeclared` case of `BoundariesFinding` in its serialized form, with `where`, `imported`, `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Undeclared"
       readonly where: string
@@ -272,7 +322,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type UndeclaredThirdParty = Extract<BoundariesFinding, { readonly _tag: "UndeclaredThirdParty" }>
+  /**
+   * The wire representation of the `UndeclaredThirdParty` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UndeclaredThirdParty {
+    /**
+     * The `UndeclaredThirdParty` case of `BoundariesFinding` in its serialized form, with `where`, `imported`, `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UndeclaredThirdParty"
       readonly where: string
@@ -281,7 +341,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type TestOnly = Extract<BoundariesFinding, { readonly _tag: "TestOnly" }>
+  /**
+   * The wire representation of the `TestOnly` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TestOnly {
+    /**
+     * The `TestOnly` case of `BoundariesFinding` in its serialized form, with `where`, `imported`, `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TestOnly"
       readonly where: string
@@ -290,7 +360,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type ImportedAgainstRow = Extract<BoundariesFinding, { readonly _tag: "ImportedAgainstRow" }>
+  /**
+   * The wire representation of the `ImportedAgainstRow` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ImportedAgainstRow {
+    /**
+     * The `ImportedAgainstRow` case of `BoundariesFinding` in its serialized form, with `where`, `imported`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ImportedAgainstRow"
       readonly where: string
@@ -298,7 +378,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type ClosedKind = Extract<BoundariesFinding, { readonly _tag: "ClosedKind" }>
+  /**
+   * The wire representation of the `ClosedKind` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ClosedKind {
+    /**
+     * The `ClosedKind` case of `BoundariesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ClosedKind"
       readonly where: string
@@ -309,7 +399,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type ForeignHostFile = Extract<BoundariesFinding, { readonly _tag: "ForeignHostFile" }>
+  /**
+   * The wire representation of the `ForeignHostFile` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ForeignHostFile {
+    /**
+     * The `ForeignHostFile` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ForeignHostFile"
       readonly where: string
@@ -317,7 +417,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type DrizzleOutside = Extract<BoundariesFinding, { readonly _tag: "DrizzleOutside" }>
+  /**
+   * The wire representation of the `DrizzleOutside` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DrizzleOutside {
+    /**
+     * The `DrizzleOutside` case of `BoundariesFinding` in its serialized form, with `where`, `imported`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DrizzleOutside"
       readonly where: string
@@ -325,7 +435,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type DeclaresDrizzle = Extract<BoundariesFinding, { readonly _tag: "DeclaresDrizzle" }>
+  /**
+   * The wire representation of the `DeclaresDrizzle` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DeclaresDrizzle {
+    /**
+     * The `DeclaresDrizzle` case of `BoundariesFinding` in its serialized form, with `name`, `dependency`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DeclaresDrizzle"
       readonly name: string
@@ -333,7 +453,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type TableOutside = Extract<BoundariesFinding, { readonly _tag: "TableOutside" }>
+  /**
+   * The wire representation of the `TableOutside` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableOutside {
+    /**
+     * The `TableOutside` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`, `ending`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableOutside"
       readonly where: string
@@ -342,7 +472,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type TableReexport = Extract<BoundariesFinding, { readonly _tag: "TableReexport" }>
+  /**
+   * The wire representation of the `TableReexport` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableReexport {
+    /**
+     * The `TableReexport` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableReexport"
       readonly where: string
@@ -350,7 +490,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type DriverServerHalf = Extract<BoundariesFinding, { readonly _tag: "DriverServerHalf" }>
+  /**
+   * The wire representation of the `DriverServerHalf` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DriverServerHalf {
+    /**
+     * The `DriverServerHalf` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DriverServerHalf"
       readonly where: string
@@ -358,7 +508,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type HostOutside = Extract<BoundariesFinding, { readonly _tag: "HostOutside" }>
+  /**
+   * The wire representation of the `HostOutside` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HostOutside {
+    /**
+     * The `HostOutside` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HostOutside"
       readonly where: string
@@ -366,7 +526,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type BrowserServerHalf = Extract<BoundariesFinding, { readonly _tag: "BrowserServerHalf" }>
+  /**
+   * The wire representation of the `BrowserServerHalf` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BrowserServerHalf {
+    /**
+     * The `BrowserServerHalf` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BrowserServerHalf"
       readonly where: string
@@ -374,7 +544,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
+  /**
+   * The wire representation of the `OneFileKey` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OneFileKey {
+    /**
+     * The `OneFileKey` case of `BoundariesFinding` in its serialized form, with `where`, `key`, `layer`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OneFileKey"
       readonly where: string
@@ -383,7 +563,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type NotAKindPattern = Extract<BoundariesFinding, { readonly _tag: "NotAKindPattern" }>
+  /**
+   * The wire representation of the `NotAKindPattern` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAKindPattern {
+    /**
+     * The `NotAKindPattern` case of `BoundariesFinding` in its serialized form, with `where`, `key`, `layer`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAKindPattern"
       readonly where: string
@@ -392,7 +582,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type DeclaresScratchpad = Extract<BoundariesFinding, { readonly _tag: "DeclaresScratchpad" }>
+  /**
+   * The wire representation of the `DeclaresScratchpad` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DeclaresScratchpad {
+    /**
+     * The `DeclaresScratchpad` case of `BoundariesFinding` in its serialized form, with `name`, `dependency`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DeclaresScratchpad"
       readonly name: string
@@ -400,7 +600,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type IntoScratchpad = Extract<BoundariesFinding, { readonly _tag: "IntoScratchpad" }>
+  /**
+   * The wire representation of the `IntoScratchpad` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace IntoScratchpad {
+    /**
+     * The `IntoScratchpad` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "IntoScratchpad"
       readonly where: string
@@ -408,7 +618,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type OutOfPackage = Extract<BoundariesFinding, { readonly _tag: "OutOfPackage" }>
+  /**
+   * The wire representation of the `OutOfPackage` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OutOfPackage {
+    /**
+     * The `OutOfPackage` case of `BoundariesFinding` in its serialized form, with `where`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OutOfPackage"
       readonly where: string
@@ -416,7 +636,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type UnknownFamily = Extract<BoundariesFinding, { readonly _tag: "UnknownFamily" }>
+  /**
+   * The wire representation of the `UnknownFamily` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownFamily {
+    /**
+     * The `UnknownFamily` case of `BoundariesFinding` in its serialized form, with `name`, `word`, `accepted`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownFamily"
       readonly name: string
@@ -425,7 +655,17 @@ export declare namespace BoundariesFinding {
     }
   }
   export type UnknownLayer = Extract<BoundariesFinding, { readonly _tag: "UnknownLayer" }>
+  /**
+   * The wire representation of the `UnknownLayer` case of `BoundariesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownLayer {
+    /**
+     * The `UnknownLayer` case of `BoundariesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownLayer"
       readonly name: string
@@ -434,6 +674,11 @@ export declare namespace BoundariesFinding {
       readonly accepted: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `BoundariesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded

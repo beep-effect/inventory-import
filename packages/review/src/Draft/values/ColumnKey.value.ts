@@ -33,5 +33,10 @@ export type ColumnKey = typeof ColumnKey.Type
  * @category models
  */
 export declare namespace ColumnKey {
+  /**
+   * The encoded form accepted by the `ColumnKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

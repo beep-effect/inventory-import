@@ -32,6 +32,11 @@ export type SaidText = typeof SaidText.Type
  * @category models
  */
 export declare namespace SaidText {
+  /**
+   * The encoded form accepted by the `SaidText` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

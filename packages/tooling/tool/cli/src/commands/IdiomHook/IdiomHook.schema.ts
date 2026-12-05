@@ -50,6 +50,11 @@ export class IdiomEditHookInput extends S.Opaque<IdiomEditHookInput, { readonly 
  * @category models
  */
 export declare namespace IdiomEditHookInput {
+  /**
+   * The encoded form accepted by the `IdiomEditHookInput` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly session_id: string
     readonly tool_name: "Edit"
@@ -87,6 +92,11 @@ export class IdiomWriteHookInput extends S.Opaque<IdiomWriteHookInput, { readonl
  * @category models
  */
 export declare namespace IdiomWriteHookInput {
+  /**
+   * The encoded form accepted by the `IdiomWriteHookInput` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly session_id: string
     readonly tool_name: "Write"
@@ -118,6 +128,11 @@ export const IdiomHookInput = HookToolName.mapMembers(() =>
 )
 export type IdiomHookInput = typeof IdiomHookInput.Type
 export declare namespace IdiomHookInput {
+  /**
+   * The encoded form accepted by the `IdiomHookInput` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = IdiomEditHookInput.Encoded | IdiomWriteHookInput.Encoded
 }
 
@@ -151,6 +166,11 @@ export class IdiomHookOutput extends S.Opaque<IdiomHookOutput, { readonly brand:
  * @category models
  */
 export declare namespace IdiomHookOutput {
+  /**
+   * The encoded form accepted by the `IdiomHookOutput` schema, with `hookSpecificOutput`, `hookEventName`, `additionalContext`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly hookSpecificOutput: { readonly hookEventName: "PostToolUse"; readonly additionalContext: string }
   }
@@ -189,6 +209,11 @@ export class IdiomScanSource extends S.Opaque<IdiomScanSource, { readonly brand:
  * @category models
  */
 export declare namespace IdiomScanSource {
+  /**
+   * The encoded form accepted by the `IdiomScanSource` schema, with `file`, `text`, `written`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly text: string
@@ -213,6 +238,11 @@ export const IdiomHintKey = S.NonEmptyArray(S.String.pipe(S.annotateKey({ descri
 )
 export type IdiomHintKey = typeof IdiomHintKey.Type
 export declare namespace IdiomHintKey {
+  /**
+   * The encoded form accepted by the `IdiomHintKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = A.NonEmptyReadonlyArray<string>
 }
 
@@ -242,6 +272,11 @@ export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description:
 )
 export type IdiomSeenHints = typeof IdiomSeenHints.Type
 export declare namespace IdiomSeenHints {
+  /**
+   * The encoded form accepted by the `IdiomSeenHints` schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<string>
 }
 

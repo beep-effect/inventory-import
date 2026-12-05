@@ -116,34 +116,84 @@ export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
 /** The encoded value of `DiagnosticsFinding`, written out, and each of its cases. */
 export declare namespace DiagnosticsFinding {
   export type Clean = Extract<DiagnosticsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `DiagnosticsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<DiagnosticsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `DiagnosticsFinding` in its serialized form, with `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly directive: boolean
     }
   }
   export type Unlisted = Extract<DiagnosticsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `DiagnosticsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
   export type At = Extract<DiagnosticsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `DiagnosticsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
   export type Standing = Extract<DiagnosticsFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `DiagnosticsFinding` in its serialized form, with `file`, `grew`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -152,12 +202,27 @@ export declare namespace DiagnosticsFinding {
     }
   }
   export type Ledger = Extract<DiagnosticsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `DiagnosticsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `DiagnosticsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `DiagnosticsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded

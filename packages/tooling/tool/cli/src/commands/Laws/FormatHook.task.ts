@@ -44,6 +44,11 @@ export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand:
  * @category models
  */
 export declare namespace FormatHookInput {
+  /**
+   * The encoded form accepted by the `FormatHookInput` schema, with `tool_input`, `file_path`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool_input: { readonly file_path: string }
   }

@@ -30,6 +30,11 @@ export class Conversation extends S.Opaque<Conversation, { readonly brand: uniqu
   }).pipe($I.annotate("Conversation", { description: "The saved conversation and current column visibility" }))
 ) {}
 export declare namespace Conversation {
+  /**
+   * The encoded form accepted by the `Conversation` schema, with `version`, `entries`, `visibility`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: 2
     readonly entries: ReadonlyArray<Entry.Encoded>

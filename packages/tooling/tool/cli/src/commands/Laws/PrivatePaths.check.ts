@@ -85,24 +85,59 @@ export type PrivatePathsFinding = typeof PrivatePathsFinding.Type
 /** The encoded value of `PrivatePathsFinding`, written out, and each of its cases. */
 export declare namespace PrivatePathsFinding {
   export type Clean = Extract<PrivatePathsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `PrivatePathsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `PrivatePathsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<PrivatePathsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `PrivatePathsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `PrivatePathsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type At = Extract<PrivatePathsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `PrivatePathsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `PrivatePathsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
+  /**
+   * The encoded form accepted by the `PrivatePathsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 

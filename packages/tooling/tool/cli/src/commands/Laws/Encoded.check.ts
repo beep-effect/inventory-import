@@ -154,6 +154,11 @@ export type EncodedFinding = typeof EncodedFinding.Type
  * @category models
  */
 export declare namespace EncodedFinding {
+  /**
+   * The encoded form accepted by the `EncodedFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly packages: number; readonly schemas: number }
     | { readonly _tag: "Wrote"; readonly file: string }

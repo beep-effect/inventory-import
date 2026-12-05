@@ -162,7 +162,17 @@ export type ModelInputsFinding = typeof ModelInputsFinding.Type
 /** The encoded value of `ModelInputsFinding`, written out, and each of its cases. */
 export declare namespace ModelInputsFinding {
   export type Held = Extract<ModelInputsFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `ModelInputsFinding` in its serialized form, with `walked`, `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly walked: number
@@ -170,13 +180,33 @@ export declare namespace ModelInputsFinding {
     }
   }
   export type Refused = Extract<ModelInputsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type Unmatched = Extract<ModelInputsFinding, { readonly _tag: "Unmatched" }>
+  /**
+   * The wire representation of the `Unmatched` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unmatched {
+    /**
+     * The `Unmatched` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unmatched"
       readonly task: string
@@ -188,7 +218,17 @@ export declare namespace ModelInputsFinding {
     }
   }
   export type Outside = Extract<ModelInputsFinding, { readonly _tag: "Outside" }>
+  /**
+   * The wire representation of the `Outside` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Outside {
+    /**
+     * The `Outside` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Outside"
       readonly task: string
@@ -201,7 +241,17 @@ export declare namespace ModelInputsFinding {
     }
   }
   export type TakenOut = Extract<ModelInputsFinding, { readonly _tag: "TakenOut" }>
+  /**
+   * The wire representation of the `TakenOut` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TakenOut {
+    /**
+     * The `TakenOut` case of `ModelInputsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenOut"
       readonly task: string
@@ -213,7 +263,17 @@ export declare namespace ModelInputsFinding {
     }
   }
   export type Unresolved = Extract<ModelInputsFinding, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of the `Unresolved` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * The `Unresolved` case of `ModelInputsFinding` in its serialized form, with `file`, `specifier`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly file: string
@@ -221,7 +281,17 @@ export declare namespace ModelInputsFinding {
     }
   }
   export type NotAFile = Extract<ModelInputsFinding, { readonly _tag: "NotAFile" }>
+  /**
+   * The wire representation of the `NotAFile` case of `ModelInputsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAFile {
+    /**
+     * The `NotAFile` case of `ModelInputsFinding` in its serialized form, with `file`, `named`, `dir`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAFile"
       readonly file: string
@@ -229,6 +299,11 @@ export declare namespace ModelInputsFinding {
       readonly dir: string
     }
   }
+  /**
+   * The encoded form accepted by the `ModelInputsFinding` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded

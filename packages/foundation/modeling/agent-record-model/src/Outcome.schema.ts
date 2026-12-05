@@ -28,6 +28,11 @@ export const CommitId = S.String.check(
 ).pipe(S.brand("CommitId"), $I.annotate("CommitId", { description: "A commit, as its full hex id" }))
 export type CommitId = typeof CommitId.Type
 export declare namespace CommitId {
+  /**
+   * The encoded form accepted by the `CommitId` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -45,6 +50,11 @@ export const Conclusion = LiteralKit(["Success", "Failure", "Cancelled", "Skippe
 )
 export type Conclusion = typeof Conclusion.Type
 export declare namespace Conclusion {
+  /**
+   * The encoded form accepted by the `Conclusion` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Conclusion
 }
 
@@ -285,5 +295,10 @@ export const Outcome = OutcomeKind.mapMembers(() =>
 ).pipe(S.toTaggedUnion("kind"), $I.annotate("Outcome", { description: "A row of the Outcome layer" }))
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The encoded form accepted by the `Outcome` schema.
+   *
+   * @category models
+   */
   export type Encoded = Merge.Encoded | Rework.Encoded | Revert.Encoded | UnitOfWork.Encoded | DecisionOutcome.Encoded
 }

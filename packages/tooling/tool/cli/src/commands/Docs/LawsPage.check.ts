@@ -64,7 +64,17 @@ export type LawsPageFinding = typeof LawsPageFinding.Type
 /** `LawsPageFinding` on the wire. */
 export declare namespace LawsPageFinding {
   export type OutOfOrder = Extract<LawsPageFinding, { readonly _tag: "OutOfOrder" }>
+  /**
+   * The wire representation of the `OutOfOrder` case of `LawsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OutOfOrder {
+    /**
+     * The `OutOfOrder` case of `LawsPageFinding` in its serialized form, with `line`, `name`, `before`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OutOfOrder"
       readonly line: number
@@ -73,13 +83,28 @@ export declare namespace LawsPageFinding {
     }
   }
   export type Held = Extract<LawsPageFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `LawsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `LawsPageFinding` in its serialized form, with `lists`, `items`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly lists: number
       readonly items: number
     }
   }
+  /**
+   * The encoded form accepted by the `LawsPageFinding` schema, with `line`, `name`.
+   *
+   * @category models
+   */
   export type Encoded = OutOfOrder.Encoded | Held.Encoded
 }
 

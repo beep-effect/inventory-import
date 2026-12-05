@@ -901,7 +901,17 @@ export type TagsRead = typeof TagsRead.Type
 /** The encoded value of `TagsRead`, written out, and each of its cases. */
 export declare namespace TagsRead {
   export type Read = Extract<TagsRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `TagsRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `TagsRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{ readonly line: number; readonly how: HowKind }>
@@ -911,7 +921,17 @@ export declare namespace TagsRead {
     }
   }
   export type Stopped = Extract<TagsRead, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `TagsRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `TagsRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly line: number
@@ -921,6 +941,11 @@ export declare namespace TagsRead {
       readonly nestedMost: number
     }
   }
+  /**
+   * The encoded form accepted by the `TagsRead` schema, with `file`, `source`, `budget`.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Stopped.Encoded
 }
 

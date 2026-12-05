@@ -108,19 +108,44 @@ export type RuleClosing = typeof RuleClosing.Type
 /** Each case of `RuleClosing`, and the encoded values written out. */
 export declare namespace RuleClosing {
   export type Check = Extract<RuleClosing, { readonly _tag: "Check" }>
+  /**
+   * The wire representation of the `Check` case of `RuleClosing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Check {
+    /**
+     * The `Check` case of `RuleClosing` in its serialized form, with `commands`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Check"
       readonly commands: readonly [string, ...ReadonlyArray<string>]
     }
   }
   export type Judged = Extract<RuleClosing, { readonly _tag: "Judged" }>
+  /**
+   * The wire representation of the `Judged` case of `RuleClosing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Judged {
+    /**
+     * The `Judged` case of `RuleClosing` in its serialized form, with `by`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Judged"
       readonly by: string
     }
   }
+  /**
+   * The encoded form accepted by the `RuleClosing` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Check.Encoded | Judged.Encoded
 }
 
@@ -202,7 +227,17 @@ export type RuleChecksFinding = typeof RuleChecksFinding.Type
 /** Each case of `RuleChecksFinding`, and the encoded values written out. */
 export declare namespace RuleChecksFinding {
   export type Missing = Extract<RuleChecksFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `RuleChecksFinding` in its serialized form, with `file`, `line`, `rule`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
@@ -211,7 +246,17 @@ export declare namespace RuleChecksFinding {
     }
   }
   export type Several = Extract<RuleChecksFinding, { readonly _tag: "Several" }>
+  /**
+   * The wire representation of the `Several` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Several {
+    /**
+     * The `Several` case of `RuleChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Several"
       readonly file: string
@@ -221,7 +266,17 @@ export declare namespace RuleChecksFinding {
     }
   }
   export type NotLast = Extract<RuleChecksFinding, { readonly _tag: "NotLast" }>
+  /**
+   * The wire representation of the `NotLast` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotLast {
+    /**
+     * The `NotLast` case of `RuleChecksFinding` in its serialized form, with `file`, `line`, `rule`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotLast"
       readonly file: string
@@ -230,7 +285,17 @@ export declare namespace RuleChecksFinding {
     }
   }
   export type Malformed = Extract<RuleChecksFinding, { readonly _tag: "Malformed" }>
+  /**
+   * The wire representation of the `Malformed` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Malformed {
+    /**
+     * The `Malformed` case of `RuleChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Malformed"
       readonly file: string
@@ -240,7 +305,17 @@ export declare namespace RuleChecksFinding {
     }
   }
   export type UnknownCommand = Extract<RuleChecksFinding, { readonly _tag: "UnknownCommand" }>
+  /**
+   * The wire representation of the `UnknownCommand` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownCommand {
+    /**
+     * The `UnknownCommand` case of `RuleChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownCommand"
       readonly file: string
@@ -250,7 +325,17 @@ export declare namespace RuleChecksFinding {
     }
   }
   export type Held = Extract<RuleChecksFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `RuleChecksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `RuleChecksFinding` in its serialized form, with `standards`, `checked`, `judged`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly standards: number
@@ -258,6 +343,11 @@ export declare namespace RuleChecksFinding {
       readonly judged: number
     }
   }
+  /**
+   * The encoded form accepted by the `RuleChecksFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Missing.Encoded
     | Several.Encoded

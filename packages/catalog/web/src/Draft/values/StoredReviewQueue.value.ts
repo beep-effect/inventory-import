@@ -27,5 +27,10 @@ export const StoredReviewQueue = ReviewActEntry.pipe(
 )
 export type StoredReviewQueue = typeof StoredReviewQueue.Type
 export declare namespace StoredReviewQueue {
+  /**
+   * The encoded form accepted by the `StoredReviewQueue` schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<ReviewActEntry.Encoded> | null
 }

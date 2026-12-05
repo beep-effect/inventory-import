@@ -58,6 +58,11 @@ export const Group = LiteralKit([
 export type Group = typeof Group.Type
 /** The encoded value of `Group`, written out. */
 export declare namespace Group {
+  /**
+   * The encoded form accepted by the `Group` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "agents"
     | "app"

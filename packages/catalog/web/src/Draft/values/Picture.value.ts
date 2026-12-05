@@ -26,6 +26,11 @@ export class Picture extends S.Opaque<Picture, { readonly brand: unique symbol }
   }).pipe($I.annotate("Picture", { description: "A snapshot of the server decisions and the revision they belong to" }))
 ) {}
 export declare namespace Picture {
+  /**
+   * The encoded form accepted by the `Picture` schema, with `revision`, `decisions`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly decisions: SavedDecisions.Encoded

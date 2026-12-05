@@ -28,6 +28,11 @@ export class ReviewActSend extends S.Opaque<ReviewActSend, { readonly brand: uni
 ) {}
 
 export declare namespace ReviewActSend {
+  /**
+   * The encoded form accepted by the `ReviewActSend` schema, with `act`, `queue`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
     readonly queue: ReadonlyArray<ReviewActEntry.Encoded>

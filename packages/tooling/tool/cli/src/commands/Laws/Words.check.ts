@@ -107,6 +107,11 @@ export type WordsFinding = typeof WordsFinding.Type
  * @category models
  */
 export declare namespace WordsFinding {
+  /**
+   * The encoded form accepted by the `WordsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }

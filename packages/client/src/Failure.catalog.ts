@@ -57,6 +57,11 @@ export const FailureText = S.TaggedUnion({
 }).pipe($I.annotate("FailureText", { description: "Messages for client, transport and request failures." }))
 export type FailureText = typeof FailureText.Type
 export declare namespace FailureText {
+  /**
+   * The encoded form accepted by the `FailureText` schema, with `label`, `count`, `id`.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "MissingImport" }
     | { readonly _tag: "Unhandled" }

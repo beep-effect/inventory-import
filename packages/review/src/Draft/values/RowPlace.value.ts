@@ -38,6 +38,11 @@ export type RowPlaceKind = typeof RowPlaceKind.Type
  * @category models
  */
 export declare namespace RowPlaceKind {
+  /**
+   * The encoded form accepted by the `RowPlaceKind` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Kept" | "LeftOut"
 }
 
@@ -92,18 +97,38 @@ export declare namespace RowPlace {
   export type Kept = Extract<RowPlace, { readonly kind: "Kept" }>
   /** Left out by the person. */
   export type LeftOut = Extract<RowPlace, { readonly kind: "LeftOut" }>
+  /**
+   * The encoded form accepted by the `RowPlace` schema.
+   *
+   * @category models
+   */
   export type Encoded = Open.Encoded | Kept.Encoded | LeftOut.Encoded
   export namespace Open {
+    /**
+     * The `Open` case of `RowPlace` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Open"
     }
   }
   export namespace Kept {
+    /**
+     * The `Kept` case of `RowPlace` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Kept"
     }
   }
   export namespace LeftOut {
+    /**
+     * The `LeftOut` case of `RowPlace` in its serialized form, with `wasKept`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "LeftOut"
       readonly wasKept: boolean

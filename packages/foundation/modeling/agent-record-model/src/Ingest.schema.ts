@@ -26,6 +26,11 @@ export const WriterToken = S.RedactedFromValue(S.String.check(S.isPattern(/^[a-f
 )
 export type WriterToken = typeof WriterToken.Type
 export declare namespace WriterToken {
+  /**
+   * The encoded form accepted by the `WriterToken` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -44,6 +49,11 @@ export const RunName = S.String.check(S.isPattern(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d
 )
 export type RunName = typeof RunName.Type
 export declare namespace RunName {
+  /**
+   * The encoded form accepted by the `RunName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -61,6 +71,11 @@ export const EvidenceFile = S.String.check(
 ).pipe(S.brand("EvidenceFile"), $I.annotate("EvidenceFile", { description: "An evidence file within a run" }))
 export type EvidenceFile = typeof EvidenceFile.Type
 export declare namespace EvidenceFile {
+  /**
+   * The encoded form accepted by the `EvidenceFile` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -84,6 +99,11 @@ export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique 
   }).pipe($I.annotate("WriterGrant", { description: "A writer credential's active grant" }))
 ) {}
 export declare namespace WriterGrant {
+  /**
+   * The encoded form accepted by the `WriterGrant` schema, with `enrollment`, `harnesses`, `issuedAt`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly enrollment: Enrollment.Encoded
     readonly harnesses?: A.NonEmptyReadonlyArray<StoredHarness.Encoded>

@@ -60,6 +60,11 @@ export class SecretReferencesError extends S.TaggedError<SecretReferencesError, 
  * @category errors
  */
 export declare namespace SecretReferencesError {
+  /**
+   * The encoded form accepted by the `SecretReferencesError` schema, with `cause`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SecretReferencesError"
     readonly cause: S.Json
@@ -100,6 +105,11 @@ export class ReferenceFileUnreadable extends S.TaggedError<ReferenceFileUnreadab
  * @category errors
  */
 export declare namespace ReferenceFileUnreadable {
+  /**
+   * The encoded form accepted by the `ReferenceFileUnreadable` schema, with `file`, `cause`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ReferenceFileUnreadable"
     readonly file: string

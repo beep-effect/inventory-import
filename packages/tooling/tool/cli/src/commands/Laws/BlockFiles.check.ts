@@ -231,7 +231,17 @@ type LedgerStandingEncoded = Standing.Encoded
 /** The encoded value of `BlockFilesFinding`, written out, and each of its cases. */
 export declare namespace BlockFilesFinding {
   export type Held = Extract<BlockFilesFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `BlockFilesFinding` in its serialized form, with `files`, `packages`, `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly files: number
@@ -240,13 +250,33 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Refused = Extract<BlockFilesFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type Misplaced = Extract<BlockFilesFinding, { readonly _tag: "Misplaced" }>
+  /**
+   * The wire representation of the `Misplaced` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Misplaced {
+    /**
+     * The `Misplaced` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Misplaced"
       readonly file: string
@@ -257,7 +287,17 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Unfilled = Extract<BlockFilesFinding, { readonly _tag: "Unfilled" }>
+  /**
+   * The wire representation of the `Unfilled` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unfilled {
+    /**
+     * The `Unfilled` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unfilled"
       readonly file: string
@@ -267,7 +307,17 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Unread = Extract<BlockFilesFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `BlockFilesFinding` in its serialized form, with `file`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
@@ -275,7 +325,17 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Unshaped = Extract<BlockFilesFinding, { readonly _tag: "Unshaped" }>
+  /**
+   * The wire representation of the `Unshaped` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unshaped {
+    /**
+     * The `Unshaped` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unshaped"
       readonly file: string
@@ -285,7 +345,17 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Unkind = Extract<BlockFilesFinding, { readonly _tag: "Unkind" }>
+  /**
+   * The wire representation of the `Unkind` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unkind {
+    /**
+     * The `Unkind` case of `BlockFilesFinding` in its serialized form, with `file`, `says`, `write`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unkind"
       readonly file: string
@@ -294,7 +364,17 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Unexported = Extract<BlockFilesFinding, { readonly _tag: "Unexported" }>
+  /**
+   * The wire representation of the `Unexported` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unexported {
+    /**
+     * The `Unexported` case of `BlockFilesFinding` in its serialized form, with `file`, `name`, `write`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unexported"
       readonly file: string
@@ -303,7 +383,17 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Unheld = Extract<BlockFilesFinding, { readonly _tag: "Unheld" }>
+  /**
+   * The wire representation of the `Unheld` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unheld {
+    /**
+     * The `Unheld` case of `BlockFilesFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unheld"
       readonly file: string
@@ -315,7 +405,17 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Standing = Extract<BlockFilesFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `BlockFilesFinding` in its serialized form, with `file`, `standing`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -324,12 +424,27 @@ export declare namespace BlockFilesFinding {
     }
   }
   export type Ledger = Extract<BlockFilesFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `BlockFilesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `BlockFilesFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `BlockFilesFinding` schema, with `block`, `beside`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded

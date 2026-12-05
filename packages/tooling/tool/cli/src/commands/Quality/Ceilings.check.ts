@@ -56,7 +56,17 @@ export type CeilingsFinding = typeof CeilingsFinding.Type
 /** `CeilingsFinding` on the wire. */
 export declare namespace CeilingsFinding {
   export type Ceiling = Extract<CeilingsFinding, { readonly _tag: "Ceiling" }>
+  /**
+   * The wire representation of the `Ceiling` case of `CeilingsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ceiling {
+    /**
+     * The `Ceiling` case of `CeilingsFinding` in its serialized form, with `where`, `ceiling`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ceiling"
       readonly where: string
@@ -64,7 +74,17 @@ export declare namespace CeilingsFinding {
     }
   }
   export type Sum = Extract<CeilingsFinding, { readonly _tag: "Sum" }>
+  /**
+   * The wire representation of the `Sum` case of `CeilingsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Sum {
+    /**
+     * The `Sum` case of `CeilingsFinding` in its serialized form, with `sum`, `cap`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Sum"
       readonly sum: number
@@ -72,13 +92,28 @@ export declare namespace CeilingsFinding {
     }
   }
   export type AboveCap = Extract<CeilingsFinding, { readonly _tag: "AboveCap" }>
+  /**
+   * The wire representation of the `AboveCap` case of `CeilingsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace AboveCap {
+    /**
+     * The `AboveCap` case of `CeilingsFinding` in its serialized form, with `sum`, `cap`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "AboveCap"
       readonly sum: number
       readonly cap: number
     }
   }
+  /**
+   * The encoded form accepted by the `CeilingsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Ceiling.Encoded | Sum.Encoded | AboveCap.Encoded
 }
 

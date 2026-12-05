@@ -96,6 +96,11 @@ export type ReadmeKey = typeof ReadmeKey.Type
 
 /** The encoded value of `ReadmeKey`, written out. */
 export declare namespace ReadmeKey {
+  /**
+   * The encoded form accepted by the `ReadmeKey` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "status" | "stage"
 }
 
@@ -190,7 +195,17 @@ export type TypeFinding = typeof TypeFinding.Type
 /** `TypeFinding` and each case, written out. */
 export declare namespace TypeFinding {
   export type UnknownType = Extract<TypeFinding, { readonly _tag: "UnknownType" }>
+  /**
+   * The wire representation of the `UnknownType` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownType {
+    /**
+     * The `UnknownType` case of `TypeFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownType"
       readonly file: string
@@ -199,7 +214,17 @@ export declare namespace TypeFinding {
     }
   }
   export type TermDefinition = Extract<TypeFinding, { readonly _tag: "TermDefinition" }>
+  /**
+   * The wire representation of the `TermDefinition` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TermDefinition {
+    /**
+     * The `TermDefinition` case of `TypeFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TermDefinition"
       readonly file: string
@@ -207,7 +232,17 @@ export declare namespace TypeFinding {
     }
   }
   export type MisplacedTerm = Extract<TypeFinding, { readonly _tag: "MisplacedTerm" }>
+  /**
+   * The wire representation of the `MisplacedTerm` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MisplacedTerm {
+    /**
+     * The `MisplacedTerm` case of `TypeFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MisplacedTerm"
       readonly file: string
@@ -215,7 +250,17 @@ export declare namespace TypeFinding {
     }
   }
   export type UndeclaredKey = Extract<TypeFinding, { readonly _tag: "UndeclaredKey" }>
+  /**
+   * The wire representation of the `UndeclaredKey` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UndeclaredKey {
+    /**
+     * The `UndeclaredKey` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UndeclaredKey"
       readonly file: string
@@ -227,7 +272,17 @@ export declare namespace TypeFinding {
     }
   }
   export type MissingKey = Extract<TypeFinding, { readonly _tag: "MissingKey" }>
+  /**
+   * The wire representation of the `MissingKey` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MissingKey {
+    /**
+     * The `MissingKey` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MissingKey"
       readonly file: string
@@ -238,7 +293,17 @@ export declare namespace TypeFinding {
     }
   }
   export type WrongShape = Extract<TypeFinding, { readonly _tag: "WrongShape" }>
+  /**
+   * The wire representation of the `WrongShape` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongShape {
+    /**
+     * The `WrongShape` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongShape"
       readonly file: string
@@ -250,7 +315,17 @@ export declare namespace TypeFinding {
     }
   }
   export type ReadmeWords = Extract<TypeFinding, { readonly _tag: "ReadmeWords" }>
+  /**
+   * The wire representation of the `ReadmeWords` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ReadmeWords {
+    /**
+     * The `ReadmeWords` case of `TypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ReadmeWords"
       readonly folder: ReadmeFolder.Encoded
@@ -261,12 +336,27 @@ export declare namespace TypeFinding {
     }
   }
   export type Held = Extract<TypeFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `TypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `TypeFinding` in its serialized form, with `types`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly types: ReadonlyArray<TypeHeld.Encoded>
     }
   }
+  /**
+   * The encoded form accepted by the `TypeFinding` schema, with `required`, `expected`.
+   *
+   * @category models
+   */
   export type Encoded =
     | TermDefinition.Encoded
     | MisplacedTerm.Encoded

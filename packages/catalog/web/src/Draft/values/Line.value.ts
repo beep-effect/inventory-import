@@ -31,6 +31,11 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   )
 ) {}
 export declare namespace Line {
+  /**
+   * The encoded form accepted by the `Line` schema, with `sides`, `theirs`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sides: ReadonlyArray<Side.Encoded>
     readonly theirs: O.Option<O.Option<DecisionValue.Encoded>>

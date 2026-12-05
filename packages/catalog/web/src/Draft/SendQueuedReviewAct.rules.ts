@@ -62,6 +62,11 @@ export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly
 ) {}
 
 export declare namespace QueuedActRefused {
+  /**
+   * The encoded form accepted by the `QueuedActRefused` schema, with `outcome`, `rejection`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "QueuedActRefused"
     readonly outcome: Outcome.Encoded

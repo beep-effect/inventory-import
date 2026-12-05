@@ -106,32 +106,77 @@ export type RefCallbacksFinding = typeof RefCallbacksFinding.Type
 /** The encoded value of `RefCallbacksFinding`, written out, and each of its cases. */
 export declare namespace RefCallbacksFinding {
   export type Clean = Extract<RefCallbacksFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `RefCallbacksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<RefCallbacksFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `RefCallbacksFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
   export type Unlisted = Extract<RefCallbacksFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `RefCallbacksFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
   export type At = Extract<RefCallbacksFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `RefCallbacksFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `RefCallbacksFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `RefCallbacksFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded
 }
 

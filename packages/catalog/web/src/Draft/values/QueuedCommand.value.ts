@@ -33,6 +33,11 @@ export const QueuedCommand = S.Union([
 )
 export type QueuedCommand = typeof QueuedCommand.Type
 export declare namespace QueuedCommand {
+  /**
+   * The encoded form accepted by the `QueuedCommand` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | DecideRow.Command.Encoded
     | UndoRowStep.Command.Encoded

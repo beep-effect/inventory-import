@@ -57,6 +57,11 @@ export const ReviewNotice = S.TaggedUnion({
 
 export type ReviewNotice = typeof ReviewNotice.Type
 export declare namespace ReviewNotice {
+  /**
+   * The encoded form accepted by the `ReviewNotice` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "DownloadRow" }
     | { readonly _tag: "DownloadReason" }

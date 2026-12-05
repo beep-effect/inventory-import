@@ -114,6 +114,11 @@ export type EventPropsFinding = typeof EventPropsFinding.Type
  * @category models
  */
 export declare namespace EventPropsFinding {
+  /**
+   * The encoded form accepted by the `EventPropsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }

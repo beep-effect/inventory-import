@@ -31,6 +31,11 @@ export class Owed extends S.Opaque<Owed, { readonly brand: unique symbol }>()(
 ) {}
 
 export declare namespace Owed {
+  /**
+   * The encoded form accepted by the `Owed` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: number
     readonly keys: ReadonlyArray<unknown> | Readonly<Record<string, ReadonlyArray<unknown>>>

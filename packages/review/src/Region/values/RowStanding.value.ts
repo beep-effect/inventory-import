@@ -93,13 +93,28 @@ export declare namespace RowStanding {
   export type LeftOut = Extract<RowStanding, { readonly kind: "LeftOut" }>
   /** Already stored. */
   export type Stored = Extract<RowStanding, { readonly kind: "Stored" }>
+  /**
+   * The encoded form accepted by the `RowStanding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Open.Encoded | Problem.Encoded | LeftOut.Encoded | Stored.Encoded
   export namespace Open {
+    /**
+     * The `Open` case of `RowStanding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Open"
     }
   }
   export namespace Problem {
+    /**
+     * The `Problem` case of `RowStanding` in its serialized form, with `problem`, `blocked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Problem"
       readonly problem: ProblemEncoded
@@ -107,6 +122,11 @@ export declare namespace RowStanding {
     }
   }
   export namespace LeftOut {
+    /**
+     * The `LeftOut` case of `RowStanding` in its serialized form, with `reason`, `problem`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "LeftOut"
       readonly reason: string
@@ -114,6 +134,11 @@ export declare namespace RowStanding {
     }
   }
   export namespace Stored {
+    /**
+     * The `Stored` case of `RowStanding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Stored"
     }

@@ -26,11 +26,21 @@ export const FilterRestore = S.TaggedUnion({
 export type FilterRestore = typeof FilterRestore.Type
 export declare namespace FilterRestore {
   export namespace None {
+    /**
+     * The `None` case of `FilterRestore` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "None"
     }
   }
   export namespace Column {
+    /**
+     * The `Column` case of `FilterRestore` in its serialized form, with `column`, `filters`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Column"
       readonly column: string
@@ -38,10 +48,20 @@ export declare namespace FilterRestore {
     }
   }
   export namespace All {
+    /**
+     * The `All` case of `FilterRestore` in its serialized form, with `filters`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "All"
       readonly filters: ReadonlyArray<ViewFilter.Encoded>
     }
   }
+  /**
+   * The encoded form accepted by the `FilterRestore` schema.
+   *
+   * @category models
+   */
   export type Encoded = None.Encoded | Column.Encoded | All.Encoded
 }

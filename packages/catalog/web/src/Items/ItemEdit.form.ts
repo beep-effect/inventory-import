@@ -358,6 +358,11 @@ export class ItemSaving extends S.Opaque<ItemSaving, { readonly brand: unique sy
 ) {}
 
 export declare namespace ItemSaving {
+  /**
+   * The encoded form accepted by the `ItemSaving` schema, with `edited`, `typed`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly edited: EditedItem.Encoded
     readonly typed: ItemBoxes.Encoded

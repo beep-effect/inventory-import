@@ -59,6 +59,11 @@ export const Trust = LiteralKit(["Recorded", "Derived", "Inferred"]).pipe(
 )
 export type Trust = typeof Trust.Type
 export declare namespace Trust {
+  /**
+   * The encoded form accepted by the `Trust` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Trust
 }
 
@@ -210,5 +215,10 @@ export const Claim = ClaimKind.mapMembers(() => Tuple.make(SameRun, PartOf, Spaw
 )
 export type Claim = typeof Claim.Type
 export declare namespace Claim {
+  /**
+   * The encoded form accepted by the `Claim` schema.
+   *
+   * @category models
+   */
   export type Encoded = SameRun.Encoded | PartOf.Encoded | SpawnedBy.Encoded
 }

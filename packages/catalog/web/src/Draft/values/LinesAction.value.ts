@@ -26,6 +26,11 @@ export class LinesAction extends S.Opaque<LinesAction, { readonly brand: unique 
   )
 ) {}
 export declare namespace LinesAction {
+  /**
+   * The encoded form accepted by the `LinesAction` schema, with `label`, `picks`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: string
     readonly picks: ReadonlyArray<LinePick.Encoded>

@@ -136,6 +136,11 @@ export declare namespace Action {
   export type Undo = Extract<Action, { readonly type: "Undo" }>
   /** Put the last step taken back in force again. */
   export type Redo = Extract<Action, { readonly type: "Redo" }>
+  /**
+   * The encoded form accepted by the `Action` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Accept.Encoded
     | AcceptGroup.Encoded
@@ -149,12 +154,22 @@ export declare namespace Action {
     | Undo.Encoded
     | Redo.Encoded
   export namespace Accept {
+    /**
+     * The `Accept` case of `Action` in its serialized form, with `type`, `rowIds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Accept"
       readonly rowIds: ReadonlyArray<string>
     }
   }
   export namespace AcceptGroup {
+    /**
+     * The `AcceptGroup` case of `Action` in its serialized form, with `type`, `groupId`, `except`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "AcceptGroup"
       readonly groupId: string
@@ -162,6 +177,11 @@ export declare namespace Action {
     }
   }
   export namespace ChooseGroup {
+    /**
+     * The `ChooseGroup` case of `Action` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "ChooseGroup"
       readonly groupId: string
@@ -170,24 +190,44 @@ export declare namespace Action {
     }
   }
   export namespace Keep {
+    /**
+     * The `Keep` case of `Action` in its serialized form, with `type`, `rowId`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Keep"
       readonly rowId: string
     }
   }
   export namespace LeaveOut {
+    /**
+     * The `LeaveOut` case of `Action` in its serialized form, with `type`, `rowIds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "LeaveOut"
       readonly rowIds: ReadonlyArray<string>
     }
   }
   export namespace PutBack {
+    /**
+     * The `PutBack` case of `Action` in its serialized form, with `type`, `rowId`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "PutBack"
       readonly rowId: string
     }
   }
   export namespace Edit {
+    /**
+     * The `Edit` case of `Action` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Edit"
       readonly rowId: string
@@ -196,12 +236,22 @@ export declare namespace Action {
     }
   }
   export namespace RevertGroup {
+    /**
+     * The `RevertGroup` case of `Action` in its serialized form, with `type`, `groupId`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "RevertGroup"
       readonly groupId: string
     }
   }
   export namespace Revert {
+    /**
+     * The `Revert` case of `Action` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Revert"
       readonly rowId: string
@@ -210,11 +260,21 @@ export declare namespace Action {
     }
   }
   export namespace Undo {
+    /**
+     * The `Undo` case of `Action` in its serialized form, with `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Undo"
     }
   }
   export namespace Redo {
+    /**
+     * The `Redo` case of `Action` in its serialized form, with `type`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Redo"
     }

@@ -88,7 +88,17 @@ export type VendorCheckFinding = typeof VendorCheckFinding.Type
 /** `VendorCheckFinding` on the wire. */
 export declare namespace VendorCheckFinding {
   export type Matched = Extract<VendorCheckFinding, { readonly _tag: "Matched" }>
+  /**
+   * The wire representation of the `Matched` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Matched {
+    /**
+     * The `Matched` case of `VendorCheckFinding` in its serialized form, with `files`, `packages`, `againstSource`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Matched"
       readonly files: number
@@ -97,7 +107,17 @@ export declare namespace VendorCheckFinding {
     }
   }
   export type Patched = Extract<VendorCheckFinding, { readonly _tag: "Patched" }>
+  /**
+   * The wire representation of the `Patched` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Patched {
+    /**
+     * The `Patched` case of `VendorCheckFinding` in its serialized form, with `file`, `patches`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Patched"
       readonly file: string
@@ -106,14 +126,34 @@ export declare namespace VendorCheckFinding {
     }
   }
   export type Missing = Extract<VendorCheckFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
     }
   }
   export type NoProvenance = Extract<VendorCheckFinding, { readonly _tag: "NoProvenance" }>
+  /**
+   * The wire representation of the `NoProvenance` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoProvenance {
+    /**
+     * The `NoProvenance` case of `VendorCheckFinding` in its serialized form, with `file`, `expected`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoProvenance"
       readonly file: string
@@ -121,7 +161,17 @@ export declare namespace VendorCheckFinding {
     }
   }
   export type Changed = Extract<VendorCheckFinding, { readonly _tag: "Changed" }>
+  /**
+   * The wire representation of the `Changed` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Changed {
+    /**
+     * The `Changed` case of `VendorCheckFinding` in its serialized form, with `file`, `sha256`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Changed"
       readonly file: string
@@ -129,35 +179,85 @@ export declare namespace VendorCheckFinding {
     }
   }
   export type HashDiffers = Extract<VendorCheckFinding, { readonly _tag: "HashDiffers" }>
+  /**
+   * The wire representation of the `HashDiffers` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HashDiffers {
+    /**
+     * The `HashDiffers` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HashDiffers"
       readonly file: string
     }
   }
   export type PatchEqualsUpstream = Extract<VendorCheckFinding, { readonly _tag: "PatchEqualsUpstream" }>
+  /**
+   * The wire representation of the `PatchEqualsUpstream` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchEqualsUpstream {
+    /**
+     * The `PatchEqualsUpstream` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchEqualsUpstream"
       readonly file: string
     }
   }
   export type PatchWithoutReason = Extract<VendorCheckFinding, { readonly _tag: "PatchWithoutReason" }>
+  /**
+   * The wire representation of the `PatchWithoutReason` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchWithoutReason {
+    /**
+     * The `PatchWithoutReason` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchWithoutReason"
       readonly file: string
     }
   }
   export type PatchUnsaid = Extract<VendorCheckFinding, { readonly _tag: "PatchUnsaid" }>
+  /**
+   * The wire representation of the `PatchUnsaid` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchUnsaid {
+    /**
+     * The `PatchUnsaid` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchUnsaid"
       readonly file: string
     }
   }
   export type SourceHashWrong = Extract<VendorCheckFinding, { readonly _tag: "SourceHashWrong" }>
+  /**
+   * The wire representation of the `SourceHashWrong` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SourceHashWrong {
+    /**
+     * The `SourceHashWrong` case of `VendorCheckFinding` in its serialized form, with `file`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SourceHashWrong"
       readonly file: string
@@ -165,26 +265,61 @@ export declare namespace VendorCheckFinding {
     }
   }
   export type Stray = Extract<VendorCheckFinding, { readonly _tag: "Stray" }>
+  /**
+   * The wire representation of the `Stray` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stray {
+    /**
+     * The `Stray` case of `VendorCheckFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stray"
       readonly file: string
     }
   }
   export type ExportsDiffer = Extract<VendorCheckFinding, { readonly _tag: "ExportsDiffer" }>
+  /**
+   * The wire representation of the `ExportsDiffer` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ExportsDiffer {
+    /**
+     * The `ExportsDiffer` case of `VendorCheckFinding` in its serialized form, with `where`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ExportsDiffer"
       readonly where: string
     }
   }
   export type Failed = Extract<VendorCheckFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `VendorCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `VendorCheckFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `VendorCheckFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Matched.Encoded
     | Patched.Encoded

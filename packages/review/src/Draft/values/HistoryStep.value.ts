@@ -31,6 +31,11 @@ export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique 
 ) {}
 
 export declare namespace HistoryStep {
+  /**
+   * The encoded form accepted by the `HistoryStep` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly step: string
     readonly change: number

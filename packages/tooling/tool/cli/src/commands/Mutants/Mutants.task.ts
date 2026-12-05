@@ -195,7 +195,17 @@ export type MutantsFinding = typeof MutantsFinding.Type
 /** `MutantsFinding` as it is written, and each of its cases. */
 export declare namespace MutantsFinding {
   export type Listed = Extract<MutantsFinding, { readonly _tag: "Listed" }>
+  /**
+   * The wire representation of the `Listed` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Listed {
+    /**
+     * The `Listed` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Listed"
       readonly key: string
@@ -206,14 +216,34 @@ export declare namespace MutantsFinding {
     }
   }
   export type LeftOut = Extract<MutantsFinding, { readonly _tag: "LeftOut" }>
+  /**
+   * The wire representation of the `LeftOut` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeftOut {
+    /**
+     * The `LeftOut` case of `MutantsFinding` in its serialized form, with `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "LeftOut"
       readonly keys: ReadonlyArray<string>
     }
   }
   export type NotRun = Extract<MutantsFinding, { readonly _tag: "NotRun" }>
+  /**
+   * The wire representation of the `NotRun` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotRun {
+    /**
+     * The `NotRun` case of `MutantsFinding` in its serialized form, with `key`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotRun"
       readonly key: string
@@ -221,7 +251,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type Starting = Extract<MutantsFinding, { readonly _tag: "Starting" }>
+  /**
+   * The wire representation of the `Starting` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Starting {
+    /**
+     * The `Starting` case of `MutantsFinding` in its serialized form, with `mutants`, `jobs`, `load`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Starting"
       readonly mutants: number
@@ -230,7 +270,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type BaselinePasses = Extract<MutantsFinding, { readonly _tag: "BaselinePasses" }>
+  /**
+   * The wire representation of the `BaselinePasses` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaselinePasses {
+    /**
+     * The `BaselinePasses` case of `MutantsFinding` in its serialized form, with `proof`, `took`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaselinePasses"
       readonly proof: O.Option<string>
@@ -238,7 +288,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type BaselineFails = Extract<MutantsFinding, { readonly _tag: "BaselineFails" }>
+  /**
+   * The wire representation of the `BaselineFails` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaselineFails {
+    /**
+     * The `BaselineFails` case of `MutantsFinding` in its serialized form, with `proof`, `took`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaselineFails"
       readonly proof: O.Option<string>
@@ -247,7 +307,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type Ran = Extract<MutantsFinding, { readonly _tag: "Ran" }>
+  /**
+   * The wire representation of the `Ran` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ran {
+    /**
+     * The `Ran` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ran"
       readonly key: string
@@ -258,7 +328,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type Counted = Extract<MutantsFinding, { readonly _tag: "Counted" }>
+  /**
+   * The wire representation of the `Counted` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` case of `MutantsFinding` in its serialized form, with `label`, `counts`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly label: string
@@ -266,7 +346,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type TargetCounted = Extract<MutantsFinding, { readonly _tag: "TargetCounted" }>
+  /**
+   * The wire representation of the `TargetCounted` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TargetCounted {
+    /**
+     * The `TargetCounted` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TargetCounted"
       readonly target: string
@@ -281,7 +371,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type Wall = Extract<MutantsFinding, { readonly _tag: "Wall" }>
+  /**
+   * The wire representation of the `Wall` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wall {
+    /**
+     * The `Wall` case of `MutantsFinding` in its serialized form, with `took`, `before`, `after`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wall"
       readonly took: Duration.Duration
@@ -290,14 +390,34 @@ export declare namespace MutantsFinding {
     }
   }
   export type Improved = Extract<MutantsFinding, { readonly _tag: "Improved" }>
+  /**
+   * The wire representation of the `Improved` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Improved {
+    /**
+     * The `Improved` case of `MutantsFinding` in its serialized form, with `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Improved"
       readonly keys: ReadonlyArray<string>
     }
   }
   export type Failed = Extract<MutantsFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly key: string
@@ -310,7 +430,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type Unknown = Extract<MutantsFinding, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `MutantsFinding` in its serialized form, with `what`, `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly what: string
@@ -318,7 +448,17 @@ export declare namespace MutantsFinding {
     }
   }
   export type Duplicated = Extract<MutantsFinding, { readonly _tag: "Duplicated" }>
+  /**
+   * The wire representation of the `Duplicated` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Duplicated {
+    /**
+     * The `Duplicated` case of `MutantsFinding` in its serialized form, with `keys`, `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Duplicated"
       readonly keys: ReadonlyArray<string>
@@ -326,25 +466,60 @@ export declare namespace MutantsFinding {
     }
   }
   export type NothingLeft = Extract<MutantsFinding, { readonly _tag: "NothingLeft" }>
+  /**
+   * The wire representation of the `NothingLeft` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NothingLeft {
+    /**
+     * The `NothingLeft` case of `MutantsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NothingLeft"
     }
   }
   export type NoVitest = Extract<MutantsFinding, { readonly _tag: "NoVitest" }>
+  /**
+   * The wire representation of the `NoVitest` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoVitest {
+    /**
+     * The `NoVitest` case of `MutantsFinding` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoVitest"
       readonly path: string
     }
   }
   export type Usage = Extract<MutantsFinding, { readonly _tag: "Usage" }>
+  /**
+   * The wire representation of the `Usage` case of `MutantsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Usage {
+    /**
+     * The `Usage` case of `MutantsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Usage"
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `MutantsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Listed.Encoded
     | LeftOut.Encoded

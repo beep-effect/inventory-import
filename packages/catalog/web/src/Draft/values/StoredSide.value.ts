@@ -38,6 +38,11 @@ export class StoredSide extends S.Opaque<StoredSide, { readonly brand: unique sy
   )
 ) {}
 export declare namespace StoredSide {
+  /**
+   * The encoded form accepted by the `StoredSide` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly decision: StoredDecision.Encoded
     readonly madeOn: number

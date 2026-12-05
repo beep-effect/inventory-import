@@ -52,6 +52,11 @@ export type LogName = typeof LogName.Type
 
 /** The encoded value of `LogName`, written out. */
 export declare namespace LogName {
+  /**
+   * The encoded form accepted by the `LogName` schema.
+   *
+   * @category models
+   */
   export type Encoded = "DECISIONS.md" | "VERDICTS.md"
 }
 
@@ -111,6 +116,11 @@ export type DecisionState = typeof DecisionState.Type
  * @category models
  */
 export declare namespace DecisionState {
+  /**
+   * The encoded form accepted by the `DecisionState` schema.
+   *
+   * @category models
+   */
   export type Encoded = "open" | "answered" | "superseded"
 }
 
@@ -368,6 +378,11 @@ export type LinkKey = typeof LinkKey.Type
 
 /** The encoded value of `LinkKey`, written out. */
 export declare namespace LinkKey {
+  /**
+   * The encoded form accepted by the `LinkKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = "supersedes" | "superseded_by"
 }
 
@@ -391,6 +406,11 @@ export type UnfrozenKey = typeof UnfrozenKey.Type
 
 /** The encoded value of `UnfrozenKey`, written out. */
 export declare namespace UnfrozenKey {
+  /**
+   * The encoded form accepted by the `UnfrozenKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = "governs"
 }
 
@@ -424,6 +444,11 @@ export type WhoChose = typeof WhoChose.Type
 
 /** The encoded value of `WhoChose`, written out. */
 export declare namespace WhoChose {
+  /**
+   * The encoded form accepted by the `WhoChose` schema.
+   *
+   * @category models
+   */
   export type Encoded = "benjamin" | "orchestrator"
 }
 
@@ -458,6 +483,11 @@ export type HowAsked = typeof HowAsked.Type
 
 /** The encoded value of `HowAsked`, written out. */
 export declare namespace HowAsked {
+  /**
+   * The encoded form accepted by the `HowAsked` schema.
+   *
+   * @category models
+   */
   export type Encoded = "dialog" | "chat" | "delegated"
 }
 
@@ -482,6 +512,11 @@ export type ChoiceKey = typeof ChoiceKey.Type
 
 /** The encoded value of `ChoiceKey`, written out. */
 export declare namespace ChoiceKey {
+  /**
+   * The encoded form accepted by the `ChoiceKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = "chose" | "asked" | "options" | "recommended" | "answer"
 }
 
@@ -787,6 +822,11 @@ export class Decision extends S.Class<Decision, { readonly brand: unique symbol 
  * @category models
  */
 export declare namespace Decision {
+  /**
+   * The encoded form accepted by the `Decision` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly title: string
@@ -973,6 +1013,11 @@ export type LegacyKey = typeof LegacyKey.Type
 
 /** The encoded value of `LegacyKey`, written out. */
 export declare namespace LegacyKey {
+  /**
+   * The encoded form accepted by the `LegacyKey` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "supersedes"
 }
 
@@ -1101,7 +1146,17 @@ export type DecisionsFinding = typeof DecisionsFinding.Type
  */
 export declare namespace DecisionsFinding {
   export type Misplaced = Extract<DecisionsFinding, { readonly _tag: "Misplaced" }>
+  /**
+   * The wire representation of the `Misplaced` case of `DecisionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Misplaced {
+    /**
+     * The `Misplaced` case of `DecisionsFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Misplaced"
       readonly file: string
@@ -1109,14 +1164,34 @@ export declare namespace DecisionsFinding {
     }
   }
   export type IrregularPath = Extract<DecisionsFinding, { readonly _tag: "IrregularPath" }>
+  /**
+   * The wire representation of the `IrregularPath` case of `DecisionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace IrregularPath {
+    /**
+     * The `IrregularPath` case of `DecisionsFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "IrregularPath"
       readonly file: string
     }
   }
   export type ConfirmationRefused = Extract<DecisionsFinding, { readonly _tag: "ConfirmationRefused" }>
+  /**
+   * The wire representation of the `ConfirmationRefused` case of `DecisionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ConfirmationRefused {
+    /**
+     * The `ConfirmationRefused` case of `DecisionsFinding` in its serialized form, with `file`, `line`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ConfirmationRefused"
       readonly file: string
@@ -1124,6 +1199,11 @@ export declare namespace DecisionsFinding {
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `DecisionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "FrozenChanged"; readonly file: string }
     | { readonly _tag: "FrozenMissing"; readonly file: string }
@@ -1269,7 +1349,17 @@ export type FreezeFinding = typeof FreezeFinding.Type
  */
 export declare namespace FreezeFinding {
   export type ChoiceAdded = Extract<FreezeFinding, { readonly _tag: "ChoiceAdded" }>
+  /**
+   * The wire representation of the `ChoiceAdded` case of `FreezeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ChoiceAdded {
+    /**
+     * The `ChoiceAdded` case of `FreezeFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ChoiceAdded"
       readonly file: string
@@ -1278,13 +1368,28 @@ export declare namespace FreezeFinding {
     }
   }
   export type ConfirmationAdded = Extract<FreezeFinding, { readonly _tag: "ConfirmationAdded" }>
+  /**
+   * The wire representation of the `ConfirmationAdded` case of `FreezeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ConfirmationAdded {
+    /**
+     * The `ConfirmationAdded` case of `FreezeFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ConfirmationAdded"
       readonly file: string
       readonly line: number
     }
   }
+  /**
+   * The encoded form accepted by the `FreezeFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "BodyChanged"
@@ -1394,7 +1499,17 @@ export type ChoiceFinding = typeof ChoiceFinding.Type
  */
 export declare namespace ChoiceFinding {
   export type Missing = Extract<ChoiceFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `ChoiceFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
@@ -1404,7 +1519,17 @@ export declare namespace ChoiceFinding {
     }
   }
   export type Unread = Extract<ChoiceFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `ChoiceFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly state: DecisionState.Encoded
@@ -1415,7 +1540,17 @@ export declare namespace ChoiceFinding {
     }
   }
   export type NotOffered = Extract<ChoiceFinding, { readonly _tag: "NotOffered" }>
+  /**
+   * The wire representation of the `NotOffered` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOffered {
+    /**
+     * The `NotOffered` case of `ChoiceFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOffered"
       readonly state: DecisionState.Encoded
@@ -1426,7 +1561,17 @@ export declare namespace ChoiceFinding {
     }
   }
   export type OpenCarries = Extract<ChoiceFinding, { readonly _tag: "OpenCarries" }>
+  /**
+   * The wire representation of the `OpenCarries` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OpenCarries {
+    /**
+     * The `OpenCarries` case of `ChoiceFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OpenCarries"
       readonly file: string
@@ -1435,7 +1580,17 @@ export declare namespace ChoiceFinding {
     }
   }
   export type Mismatched = Extract<ChoiceFinding, { readonly _tag: "Mismatched" }>
+  /**
+   * The wire representation of the `Mismatched` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Mismatched {
+    /**
+     * The `Mismatched` case of `ChoiceFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Mismatched"
       readonly file: string
@@ -1445,27 +1600,62 @@ export declare namespace ChoiceFinding {
     }
   }
   export type Uncompared = Extract<ChoiceFinding, { readonly _tag: "Uncompared" }>
+  /**
+   * The wire representation of the `Uncompared` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncompared {
+    /**
+     * The `Uncompared` case of `ChoiceFinding` in its serialized form, with `problem`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncompared"
       readonly problem: string
     }
   }
   export type NotCompared = Extract<ChoiceFinding, { readonly _tag: "NotCompared" }>
+  /**
+   * The wire representation of the `NotCompared` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotCompared {
+    /**
+     * The `NotCompared` case of `ChoiceFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotCompared"
       readonly why: string
     }
   }
   export type Held = Extract<ChoiceFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `ChoiceFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `ChoiceFinding` in its serialized form, with `fresh`, `carrying`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly fresh: number
       readonly carrying: number
     }
   }
+  /**
+   * The encoded form accepted by the `ChoiceFinding` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Missing.Encoded
     | Unread.Encoded
@@ -1552,6 +1742,11 @@ export type SupersedeFinding = typeof SupersedeFinding.Type
  * @category models
  */
 export declare namespace SupersedeFinding {
+  /**
+   * The encoded form accepted by the `SupersedeFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly _tag: "Marked"
@@ -1601,6 +1796,11 @@ export type MoveFinding = typeof MoveFinding.Type
  * @category models
  */
 export declare namespace MoveFinding {
+  /**
+   * The encoded form accepted by the `MoveFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Moved"; readonly from: string; readonly to: string }
     | { readonly _tag: "Unmovable"; readonly file: string; readonly text: string }
@@ -1634,6 +1834,11 @@ export type Frozen = typeof Frozen.Type
  * @category models
  */
 export declare namespace Frozen {
+  /**
+   * The encoded form accepted by the `Frozen` schema.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [file: string]: string }
 }
 

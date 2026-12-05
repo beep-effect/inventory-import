@@ -71,6 +71,11 @@ export type ScriptsKind = typeof ScriptsKind.Type
  * @category models
  */
 export declare namespace ScriptsKind {
+  /**
+   * The encoded form accepted by the `ScriptsKind` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "ScriptFile"
     | "ScriptsFolder"

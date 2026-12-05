@@ -67,6 +67,11 @@ export const OutcomeReason = S.Union([
 )
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
+  /**
+   * The encoded form accepted by the `OutcomeReason` schema, with `reasons`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Extract<
         ReviewFailure.Encoded,
@@ -174,22 +179,42 @@ export declare namespace RowOutcome {
     readonly name: string
   }
   export namespace Created {
+    /**
+     * The `Created` case of `RowOutcome` in its serialized form, with `outcome`.
+     *
+     * @category models
+     */
     export interface Encoded extends Row {
       readonly outcome: "Created"
     }
   }
   export namespace Updated {
+    /**
+     * The `Updated` case of `RowOutcome` in its serialized form, with `outcome`.
+     *
+     * @category models
+     */
     export interface Encoded extends Row {
       readonly outcome: "Updated"
     }
   }
   export namespace Already {
+    /**
+     * The `Already` case of `RowOutcome` in its serialized form, with `outcome`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded extends Row {
       readonly outcome: "Already"
       readonly reason: OutcomeReason.Encoded
     }
   }
   export namespace NotImported {
+    /**
+     * The `NotImported` case of `RowOutcome` in its serialized form, with `outcome`, `reason`, `decidedBy`.
+     *
+     * @category models
+     */
     export interface Encoded extends Row {
       readonly outcome: "NotImported"
       readonly reason: OutcomeReason.Encoded
@@ -197,6 +222,11 @@ export declare namespace RowOutcome {
     }
   }
   export namespace TakenBack {
+    /**
+     * The `TakenBack` case of `RowOutcome` in its serialized form, with `outcome`.
+     *
+     * @category models
+     */
     export interface Encoded extends Row {
       readonly outcome: "TakenBack"
     }

@@ -72,32 +72,77 @@ export type ModuleRead = typeof ModuleRead.Type
 /** The encoded value of `ModuleRead`, written out, and each of its cases. */
 export declare namespace ModuleRead {
   export type Whole = Extract<ModuleRead, { readonly _tag: "Whole" }>
+  /**
+   * The wire representation of the `Whole` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Whole {
+    /**
+     * The `Whole` case of `ModuleRead` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Whole"
       readonly name: string
     }
   }
   export type Picked = Extract<ModuleRead, { readonly _tag: "Picked" }>
+  /**
+   * The wire representation of the `Picked` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Picked {
+    /**
+     * The `Picked` case of `ModuleRead` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Picked"
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
   export type HandedOn = Extract<ModuleRead, { readonly _tag: "HandedOn" }>
+  /**
+   * The wire representation of the `HandedOn` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HandedOn {
+    /**
+     * The `HandedOn` case of `ModuleRead` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HandedOn"
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
   export type Spread = Extract<ModuleRead, { readonly _tag: "Spread" }>
+  /**
+   * The wire representation of the `Spread` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Spread {
+    /**
+     * The `Spread` case of `ModuleRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Spread"
     }
   }
+  /**
+   * The encoded form accepted by the `ModuleRead` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Whole.Encoded | Picked.Encoded | HandedOn.Encoded | Spread.Encoded
 }
 

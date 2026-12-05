@@ -142,7 +142,17 @@ export type ComponentExport = typeof ComponentExport.Type
 export declare namespace ComponentExport {
   /** A named export, under the name it is exported as. */
   export type Named = Extract<ComponentExport, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `ComponentExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `ComponentExport` in its serialized form, with `as`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly as: string
@@ -150,11 +160,26 @@ export declare namespace ComponentExport {
   }
   /** The default export. */
   export type Default = Extract<ComponentExport, { readonly _tag: "Default" }>
+  /**
+   * The wire representation of the `Default` case of `ComponentExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Default {
+    /**
+     * The `Default` case of `ComponentExport` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Default"
     }
   }
+  /**
+   * The encoded form accepted by the `ComponentExport` schema.
+   *
+   * @category models
+   */
   export type Encoded = Named.Encoded | Default.Encoded
 }
 
@@ -192,7 +217,17 @@ export type PropsType = typeof PropsType.Type
 export declare namespace PropsType {
   /** A named type, a qualified one with its dots. */
   export type Named = Extract<PropsType, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `PropsType` in its serialized form, with `name`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly name: string
@@ -201,7 +236,17 @@ export declare namespace PropsType {
   }
   /** An inline type literal. */
   export type Inline = Extract<PropsType, { readonly _tag: "Inline" }>
+  /**
+   * The wire representation of the `Inline` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Inline {
+    /**
+     * The `Inline` case of `PropsType` in its serialized form, with `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Inline"
       readonly written: string
@@ -209,7 +254,17 @@ export declare namespace PropsType {
   }
   /** Another type: an intersection, a union, ... */
   export type Other = Extract<PropsType, { readonly _tag: "Other" }>
+  /**
+   * The wire representation of the `Other` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Other {
+    /**
+     * The `Other` case of `PropsType` in its serialized form, with `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Other"
       readonly written: string
@@ -217,11 +272,26 @@ export declare namespace PropsType {
   }
   /** No type on the first parameter. */
   export type None = Extract<PropsType, { readonly _tag: "None" }>
+  /**
+   * The wire representation of the `None` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `PropsType` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "None"
     }
   }
+  /**
+   * The encoded form accepted by the `PropsType` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Named.Encoded | Inline.Encoded | Other.Encoded | None.Encoded
 }
 
@@ -278,6 +348,11 @@ export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
 )
 export type CapitalName = typeof CapitalName.Type
 export declare namespace CapitalName {
+  /**
+   * The encoded form accepted by the `CapitalName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

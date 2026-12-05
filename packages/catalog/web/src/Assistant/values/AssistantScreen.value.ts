@@ -25,6 +25,11 @@ export class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand:
   )
 ) {}
 export declare namespace AssistantScreen {
+  /**
+   * The encoded form accepted by the `AssistantScreen` schema, with `table`, `drawing`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly table: string
     readonly drawing: number

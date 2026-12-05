@@ -30,6 +30,11 @@ export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Stray", { description: "A save that stopped being awaited and the rows it still owes" }))
 ) {}
 export declare namespace Stray {
+  /**
+   * The encoded form accepted by the `Stray` schema, with `rows`, `owed`, `closedAt`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: Readonly<Record<string, Side.Encoded>>
     readonly owed: ReadonlyArray<string>

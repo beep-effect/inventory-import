@@ -121,6 +121,11 @@ export type PropsTypesFinding = typeof PropsTypesFinding.Type
  * @category models
  */
 export declare namespace PropsTypesFinding {
+  /**
+   * The encoded form accepted by the `PropsTypesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }

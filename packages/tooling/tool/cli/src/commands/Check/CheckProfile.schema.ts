@@ -86,7 +86,17 @@ export type AlwaysRunPath = typeof AlwaysRunPath.Type
 /** The cases of `AlwaysRunPath` and their encoded values, written out. */
 export declare namespace AlwaysRunPath {
   export type File = Extract<AlwaysRunPath, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `AlwaysRunPath` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `AlwaysRunPath` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
@@ -94,7 +104,17 @@ export declare namespace AlwaysRunPath {
     }
   }
   export type Folder = Extract<AlwaysRunPath, { readonly _tag: "Folder" }>
+  /**
+   * The wire representation of the `Folder` case of `AlwaysRunPath` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Folder {
+    /**
+     * The `Folder` case of `AlwaysRunPath` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Folder"
       readonly path: string
@@ -102,13 +122,28 @@ export declare namespace AlwaysRunPath {
     }
   }
   export type Named = Extract<AlwaysRunPath, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `AlwaysRunPath` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `AlwaysRunPath` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly name: string
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `AlwaysRunPath` schema.
+   *
+   * @category models
+   */
   export type Encoded = File.Encoded | Folder.Encoded | Named.Encoded
 }
 
@@ -264,6 +299,11 @@ export type ProfileJob = typeof ProfileJob.Type
 
 /** The encoded value of `ProfileJob`, written out. */
 export declare namespace ProfileJob {
+  /**
+   * The encoded form accepted by the `ProfileJob` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "rest"
     | "web"
@@ -318,14 +358,34 @@ export type ChangeKind = typeof ChangeKind.Type
 /** The cases of `ChangeKind` and their encoded values, written out. */
 export declare namespace ChangeKind {
   export type Unreadable = Extract<ChangeKind, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `ChangeKind` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
   export type Rules = Extract<ChangeKind, { readonly _tag: "Rules" }>
+  /**
+   * The wire representation of the `Rules` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rules {
+    /**
+     * The `Rules` case of `ChangeKind` in its serialized form, with `file`, `entry`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Rules"
       readonly file: string
@@ -334,26 +394,61 @@ export declare namespace ChangeKind {
     }
   }
   export type Unknown = Extract<ChangeKind, { readonly _tag: "Unknown" }>
+  /**
+   * The wire representation of the `Unknown` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unknown {
+    /**
+     * The `Unknown` case of `ChangeKind` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unknown"
       readonly file: string
     }
   }
   export type Documents = Extract<ChangeKind, { readonly _tag: "Documents" }>
+  /**
+   * The wire representation of the `Documents` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Documents {
+    /**
+     * The `Documents` case of `ChangeKind` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Documents"
       readonly files: number
     }
   }
   export type Code = Extract<ChangeKind, { readonly _tag: "Code" }>
+  /**
+   * The wire representation of the `Code` case of `ChangeKind` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Code {
+    /**
+     * The `Code` case of `ChangeKind` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Code"
       readonly files: number
     }
   }
+  /**
+   * The encoded form accepted by the `ChangeKind` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = Unreadable.Encoded | Rules.Encoded | Unknown.Encoded | Documents.Encoded | Code.Encoded
 }
 
@@ -466,7 +561,17 @@ export type TaskRead = typeof TaskRead.Type
 /** The cases of `TaskRead` and their encoded values, written out. */
 export declare namespace TaskRead {
   export type One = Extract<TaskRead, { readonly _tag: "One" }>
+  /**
+   * The wire representation of the `One` case of `TaskRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace One {
+    /**
+     * The `One` case of `TaskRead` in its serialized form, with `reader`, `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "One"
       readonly reader: string
@@ -474,12 +579,27 @@ export declare namespace TaskRead {
     }
   }
   export type Every = Extract<TaskRead, { readonly _tag: "Every" }>
+  /**
+   * The wire representation of the `Every` case of `TaskRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Every {
+    /**
+     * The `Every` case of `TaskRead` in its serialized form, with `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Every"
       readonly glob: string
     }
   }
+  /**
+   * The encoded form accepted by the `TaskRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = One.Encoded | Every.Encoded
 }
 
@@ -512,25 +632,60 @@ export type JobRule = typeof JobRule.Type
 /** The encoded value of `JobRule`, written out. */
 export declare namespace JobRule {
   export type RootLaws = Extract<JobRule, { readonly _tag: "RootLaws" }>
+  /**
+   * The wire representation of the `RootLaws` case of `JobRule` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RootLaws {
+    /**
+     * The `RootLaws` case of `JobRule` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RootLaws"
     }
   }
   export type EveryCodeChange = Extract<JobRule, { readonly _tag: "EveryCodeChange" }>
+  /**
+   * The wire representation of the `EveryCodeChange` case of `JobRule` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace EveryCodeChange {
+    /**
+     * The `EveryCodeChange` case of `JobRule` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "EveryCodeChange"
     }
   }
   export type Reaches = Extract<JobRule, { readonly _tag: "Reaches" }>
+  /**
+   * The wire representation of the `Reaches` case of `JobRule` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reaches {
+    /**
+     * The `Reaches` case of `JobRule` in its serialized form, with `subjects`, `scripts`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reaches"
       readonly subjects: ReadonlyArray<string>
       readonly scripts: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `JobRule` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = RootLaws.Encoded | EveryCodeChange.Encoded | Reaches.Encoded
 }
 

@@ -163,7 +163,17 @@ export const ProposalEvidence = S.Union([
 export type ProposalEvidence = typeof ProposalEvidence.Type
 export declare namespace ProposalEvidence {
   export type TrimSpaces = Extract<ProposalEvidence, { readonly _tag: "TrimSpaces" }>
+  /**
+   * The wire representation of the `TrimSpaces` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TrimSpaces {
+    /**
+     * The `TrimSpaces` case of `ProposalEvidence` in its serialized form, with `cell`, `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TrimSpaces"
       readonly cell: CaseText.Encoded
@@ -171,7 +181,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type EquivalentSpelling = Extract<ProposalEvidence, { readonly _tag: "EquivalentSpelling" }>
+  /**
+   * The wire representation of the `EquivalentSpelling` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace EquivalentSpelling {
+    /**
+     * The `EquivalentSpelling` case of `ProposalEvidence` in its serialized form, with `cell`, `rows`, `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "EquivalentSpelling"
       readonly cell: CaseText.Encoded
@@ -180,7 +200,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type OtherRowsSay = Extract<ProposalEvidence, { readonly _tag: "OtherRowsSay" }>
+  /**
+   * The wire representation of the `OtherRowsSay` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OtherRowsSay {
+    /**
+     * The `OtherRowsSay` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OtherRowsSay"
       readonly cell: CaseText.Encoded
@@ -190,7 +220,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type DollarSign = Extract<ProposalEvidence, { readonly _tag: "DollarSign" }>
+  /**
+   * The wire representation of the `DollarSign` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DollarSign {
+    /**
+     * The `DollarSign` case of `ProposalEvidence` in its serialized form, with `cell`, `rows`, `writing`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DollarSign"
       readonly cell: CaseText.Encoded
@@ -199,7 +239,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type CanonicalTags = Extract<ProposalEvidence, { readonly _tag: "CanonicalTags" }>
+  /**
+   * The wire representation of the `CanonicalTags` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CanonicalTags {
+    /**
+     * The `CanonicalTags` case of `ProposalEvidence` in its serialized form, with `cell`, `rows`, `quotedTo`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CanonicalTags"
       readonly cell: CaseText.Encoded
@@ -208,7 +258,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type CapitalSku = Extract<ProposalEvidence, { readonly _tag: "CapitalSku" }>
+  /**
+   * The wire representation of the `CapitalSku` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CapitalSku {
+    /**
+     * The `CapitalSku` case of `ProposalEvidence` in its serialized form, with `cell`, `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CapitalSku"
       readonly cell: CaseText.Encoded
@@ -216,7 +276,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type CapitalSkuShared = Extract<ProposalEvidence, { readonly _tag: "CapitalSkuShared" }>
+  /**
+   * The wire representation of the `CapitalSkuShared` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CapitalSkuShared {
+    /**
+     * The `CapitalSkuShared` case of `ProposalEvidence` in its serialized form, with `cell`, `to`, `rivals`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CapitalSkuShared"
       readonly cell: CaseText.Encoded
@@ -225,7 +295,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type NearCategory = Extract<ProposalEvidence, { readonly _tag: "NearCategory" }>
+  /**
+   * The wire representation of the `NearCategory` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NearCategory {
+    /**
+     * The `NearCategory` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NearCategory"
       readonly cell: CaseText.Encoded
@@ -236,7 +316,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type PossibleCommaReadings = Extract<ProposalEvidence, { readonly _tag: "PossibleCommaReadings" }>
+  /**
+   * The wire representation of the `PossibleCommaReadings` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PossibleCommaReadings {
+    /**
+     * The `PossibleCommaReadings` case of `ProposalEvidence` in its serialized form, with `cell`, `digits`, `decimal`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PossibleCommaReadings"
       readonly cell: CaseText.Encoded
@@ -245,7 +335,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type ThousandsCost = Extract<ProposalEvidence, { readonly _tag: "ThousandsCost" }>
+  /**
+   * The wire representation of the `ThousandsCost` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ThousandsCost {
+    /**
+     * The `ThousandsCost` case of `ProposalEvidence` in its serialized form, with `cell`, `clippedDigits`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ThousandsCost"
       readonly cell: CaseText.Encoded
@@ -253,7 +353,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type DecimalCommaCost = Extract<ProposalEvidence, { readonly _tag: "DecimalCommaCost" }>
+  /**
+   * The wire representation of the `DecimalCommaCost` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DecimalCommaCost {
+    /**
+     * The `DecimalCommaCost` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DecimalCommaCost"
       readonly cell: CaseText.Encoded
@@ -263,7 +373,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type ThousandsCount = Extract<ProposalEvidence, { readonly _tag: "ThousandsCount" }>
+  /**
+   * The wire representation of the `ThousandsCount` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ThousandsCount {
+    /**
+     * The `ThousandsCount` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ThousandsCount"
       readonly cell: CaseText.Encoded
@@ -273,7 +393,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type UnknownBoolean = Extract<ProposalEvidence, { readonly _tag: "UnknownBoolean" }>
+  /**
+   * The wire representation of the `UnknownBoolean` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnknownBoolean {
+    /**
+     * The `UnknownBoolean` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnknownBoolean"
       readonly cell: CaseText.Encoded
@@ -283,21 +413,51 @@ export declare namespace ProposalEvidence {
     }
   }
   export type DayFirst = Extract<ProposalEvidence, { readonly _tag: "DayFirst" }>
+  /**
+   * The wire representation of the `DayFirst` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DayFirst {
+    /**
+     * The `DayFirst` case of `ProposalEvidence` in its serialized form, with `dates`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DayFirst"
       readonly dates: number
     }
   }
   export type MonthFirst = Extract<ProposalEvidence, { readonly _tag: "MonthFirst" }>
+  /**
+   * The wire representation of the `MonthFirst` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MonthFirst {
+    /**
+     * The `MonthFirst` case of `ProposalEvidence` in its serialized form, with `dates`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MonthFirst"
       readonly dates: number
     }
   }
   export type AmbiguousDate = Extract<ProposalEvidence, { readonly _tag: "AmbiguousDate" }>
+  /**
+   * The wire representation of the `AmbiguousDate` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace AmbiguousDate {
+    /**
+     * The `AmbiguousDate` case of `ProposalEvidence` in its serialized form, with `cell`, `monthFirst`, `dayFirst`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "AmbiguousDate"
       readonly cell: CaseText.Encoded
@@ -306,21 +466,51 @@ export declare namespace ProposalEvidence {
     }
   }
   export type DiscontinuedImplicit = Extract<ProposalEvidence, { readonly _tag: "DiscontinuedImplicit" }>
+  /**
+   * The wire representation of the `DiscontinuedImplicit` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DiscontinuedImplicit {
+    /**
+     * The `DiscontinuedImplicit` case of `ProposalEvidence` in its serialized form, with `date`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DiscontinuedImplicit"
       readonly date: string
     }
   }
   export type DiscontinuedActive = Extract<ProposalEvidence, { readonly _tag: "DiscontinuedActive" }>
+  /**
+   * The wire representation of the `DiscontinuedActive` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DiscontinuedActive {
+    /**
+     * The `DiscontinuedActive` case of `ProposalEvidence` in its serialized form, with `date`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DiscontinuedActive"
       readonly date: string
     }
   }
   export type PreferredChoice = Extract<ProposalEvidence, { readonly _tag: "PreferredChoice" }>
+  /**
+   * The wire representation of the `PreferredChoice` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PreferredChoice {
+    /**
+     * The `PreferredChoice` case of `ProposalEvidence` in its serialized form, with `count`, `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PreferredChoice"
       readonly count: number
@@ -328,40 +518,100 @@ export declare namespace ProposalEvidence {
     }
   }
   export type MonthFirstLabel = Extract<ProposalEvidence, { readonly _tag: "MonthFirstLabel" }>
+  /**
+   * The wire representation of the `MonthFirstLabel` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MonthFirstLabel {
+    /**
+     * The `MonthFirstLabel` case of `ProposalEvidence` in its serialized form, with `date`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MonthFirstLabel"
       readonly date: string
     }
   }
   export type DayFirstLabel = Extract<ProposalEvidence, { readonly _tag: "DayFirstLabel" }>
+  /**
+   * The wire representation of the `DayFirstLabel` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DayFirstLabel {
+    /**
+     * The `DayFirstLabel` case of `ProposalEvidence` in its serialized form, with `date`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DayFirstLabel"
       readonly date: string
     }
   }
   export type NotActive = Extract<ProposalEvidence, { readonly _tag: "NotActive" }>
+  /**
+   * The wire representation of the `NotActive` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotActive {
+    /**
+     * The `NotActive` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotActive"
     }
   }
   export type NoDiscontinuedDate = Extract<ProposalEvidence, { readonly _tag: "NoDiscontinuedDate" }>
+  /**
+   * The wire representation of the `NoDiscontinuedDate` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoDiscontinuedDate {
+    /**
+     * The `NoDiscontinuedDate` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoDiscontinuedDate"
     }
   }
   export type PreferredLabel = Extract<ProposalEvidence, { readonly _tag: "PreferredLabel" }>
+  /**
+   * The wire representation of the `PreferredLabel` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PreferredLabel {
+    /**
+     * The `PreferredLabel` case of `ProposalEvidence` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PreferredLabel"
       readonly name: CaseText.Encoded
     }
   }
   export type NameFirstWords = Extract<ProposalEvidence, { readonly _tag: "NameFirstWords" }>
+  /**
+   * The wire representation of the `NameFirstWords` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NameFirstWords {
+    /**
+     * The `NameFirstWords` case of `ProposalEvidence` in its serialized form, with `row`, `description`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NameFirstWords"
       readonly row: number
@@ -369,7 +619,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type NameFromDescription = Extract<ProposalEvidence, { readonly _tag: "NameFromDescription" }>
+  /**
+   * The wire representation of the `NameFromDescription` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NameFromDescription {
+    /**
+     * The `NameFromDescription` case of `ProposalEvidence` in its serialized form, with `row`, `description`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NameFromDescription"
       readonly row: number
@@ -377,7 +637,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type NameOtherWords = Extract<ProposalEvidence, { readonly _tag: "NameOtherWords" }>
+  /**
+   * The wire representation of the `NameOtherWords` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NameOtherWords {
+    /**
+     * The `NameOtherWords` case of `ProposalEvidence` in its serialized form, with `row`, `description`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NameOtherWords"
       readonly row: number
@@ -385,7 +655,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type CategoryNoPeers = Extract<ProposalEvidence, { readonly _tag: "CategoryNoPeers" }>
+  /**
+   * The wire representation of the `CategoryNoPeers` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CategoryNoPeers {
+    /**
+     * The `CategoryNoPeers` case of `ProposalEvidence` in its serialized form, with `written`, `row`, `count`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CategoryNoPeers"
       readonly written: CaseText.Encoded
@@ -394,7 +674,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type CategoryPeers = Extract<ProposalEvidence, { readonly _tag: "CategoryPeers" }>
+  /**
+   * The wire representation of the `CategoryPeers` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CategoryPeers {
+    /**
+     * The `CategoryPeers` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CategoryPeers"
       readonly written: CaseText.Encoded
@@ -407,7 +697,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type ColumnEvidence = Extract<ProposalEvidence, { readonly _tag: "ColumnEvidence" }>
+  /**
+   * The wire representation of the `ColumnEvidence` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ColumnEvidence {
+    /**
+     * The `ColumnEvidence` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ColumnEvidence"
       readonly fieldLabel: Field.Encoded
@@ -417,7 +717,17 @@ export declare namespace ProposalEvidence {
     }
   }
   export type ColumnExamples = Extract<ProposalEvidence, { readonly _tag: "ColumnExamples" }>
+  /**
+   * The wire representation of the `ColumnExamples` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ColumnExamples {
+    /**
+     * The `ColumnExamples` case of `ProposalEvidence` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ColumnExamples"
       readonly fieldLabel: Field.Encoded
@@ -428,12 +738,27 @@ export declare namespace ProposalEvidence {
     }
   }
   export type Legacy = Extract<ProposalEvidence, { readonly _tag: "Legacy" }>
+  /**
+   * The wire representation of the `Legacy` case of `ProposalEvidence` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Legacy {
+    /**
+     * The `Legacy` case of `ProposalEvidence` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Legacy"
       readonly text: string
     }
   }
+  /**
+   * The encoded form accepted by the `ProposalEvidence` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | TrimSpaces.Encoded
     | EquivalentSpelling.Encoded

@@ -25,5 +25,10 @@ export const StagedRows = S.Array(StagedRow).pipe(
 )
 export type StagedRows = typeof StagedRows.Type
 export declare namespace StagedRows {
+  /**
+   * The encoded form accepted by the `StagedRows` schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<StagedRow.Encoded>
 }

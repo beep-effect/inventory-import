@@ -205,6 +205,11 @@ export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: un
  * @category models
  */
 export declare namespace HookRefused {
+  /**
+   * The encoded form accepted by the `HookRefused` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HookRefused"
   }

@@ -43,7 +43,17 @@ export type PatchesBuildFinding = typeof PatchesBuildFinding.Type
 /** `PatchesBuildFinding` as it is written, and each of its cases. */
 export declare namespace PatchesBuildFinding {
   export type Built = Extract<PatchesBuildFinding, { readonly _tag: "Built" }>
+  /**
+   * The wire representation of the `Built` case of `PatchesBuildFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Built {
+    /**
+     * The `Built` case of `PatchesBuildFinding` in its serialized form, with `built`, `patches`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Built"
       readonly built: string
@@ -51,12 +61,27 @@ export declare namespace PatchesBuildFinding {
     }
   }
   export type Unchanged = Extract<PatchesBuildFinding, { readonly _tag: "Unchanged" }>
+  /**
+   * The wire representation of the `Unchanged` case of `PatchesBuildFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchanged {
+    /**
+     * The `Unchanged` case of `PatchesBuildFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchanged"
       readonly files: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesBuildFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Built.Encoded | Unchanged.Encoded
 }
 

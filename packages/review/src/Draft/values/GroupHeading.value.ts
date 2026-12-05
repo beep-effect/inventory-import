@@ -66,19 +66,39 @@ export declare namespace GroupHeading {
   export type Labelled = Extract<GroupHeading, { readonly kind: "Labelled" }>
   /** Named by no value. */
   export type Mixed = Extract<GroupHeading, { readonly kind: "Mixed" }>
+  /**
+   * The encoded form accepted by the `GroupHeading` schema.
+   *
+   * @category models
+   */
   export type Encoded = Value.Encoded | Labelled.Encoded | Mixed.Encoded
   export namespace Value {
+    /**
+     * The `Value` case of `GroupHeading` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Value"
     }
   }
   export namespace Labelled {
+    /**
+     * The `Labelled` case of `GroupHeading` in its serialized form, with `label`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Labelled"
       readonly label: string
     }
   }
   export namespace Mixed {
+    /**
+     * The `Mixed` case of `GroupHeading` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Mixed"
     }

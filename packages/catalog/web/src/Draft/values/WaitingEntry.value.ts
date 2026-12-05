@@ -44,6 +44,11 @@ export class WaitingEntry extends S.Opaque<WaitingEntry, { readonly brand: uniqu
   )
 ) {}
 export declare namespace WaitingEntry {
+  /**
+   * The encoded form accepted by the `WaitingEntry` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly waits?: Readonly<Record<string, StoredSide.Encoded>>
     readonly lines?: Readonly<Record<string, StoredLine.Encoded>>

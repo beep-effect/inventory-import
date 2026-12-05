@@ -55,6 +55,11 @@ export const ProblemKindId = LiteralKit(A.map(problemKinds, (kind) => kind.id)).
 )
 export type ProblemKindId = typeof ProblemKindId.Type
 export declare namespace ProblemKindId {
+  /**
+   * The encoded form accepted by the `ProblemKindId` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Missing"
     | "Column"

@@ -113,6 +113,11 @@ export type ThrowFinding = typeof ThrowFinding.Type
  * @category models
  */
 export declare namespace ThrowFinding {
+  /**
+   * The encoded form accepted by the `ThrowFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Refused" }

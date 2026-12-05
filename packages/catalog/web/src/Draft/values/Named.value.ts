@@ -42,6 +42,11 @@ export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
   )
 ) {}
 export declare namespace Named {
+  /**
+   * The encoded form accepted by the `Named` schema, with `rows`, `beside`, `theirs`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
     readonly beside: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>

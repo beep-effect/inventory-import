@@ -29,6 +29,11 @@ export class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symb
   )
 ) {}
 export declare namespace AskedFrom {
+  /**
+   * The encoded form accepted by the `AskedFrom` schema, with `member`, `screen`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly member: string
     readonly screen: O.Option<AssistantScreen.Encoded>

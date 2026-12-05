@@ -157,6 +157,11 @@ export type ScriptsFinding = typeof ScriptsFinding.Type
  * @category models
  */
 export declare namespace ScriptsFinding {
+  /**
+   * The encoded form accepted by the `ScriptsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Refused"; readonly broken: boolean }
@@ -331,6 +336,11 @@ export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly bran
  * @category models
  */
 export declare namespace ScriptsHookInput {
+  /**
+   * The encoded form accepted by the `ScriptsHookInput` schema, with `tool_name`, `tool_input`, `file_path`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool_name: "Write"
     readonly tool_input: { readonly file_path: string }

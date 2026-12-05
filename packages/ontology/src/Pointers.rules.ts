@@ -495,6 +495,11 @@ export class ConceptName extends S.Opaque<ConceptName, { readonly brand: unique 
 
 /** `ConceptName` on the wire. */
 export declare namespace ConceptName {
+  /**
+   * The encoded form accepted by the `ConceptName` schema, with `scheme`, `notation`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly scheme: string
     readonly notation: string

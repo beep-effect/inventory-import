@@ -418,7 +418,17 @@ export type DepsFinding = typeof DepsFinding.Type
 /** `DepsFinding` on the wire. */
 export declare namespace DepsFinding {
   export type Summary = Extract<DepsFinding, { readonly _tag: "Summary" }>
+  /**
+   * The wire representation of the `Summary` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Summary {
+    /**
+     * The `Summary` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Summary"
       readonly packages: number
@@ -430,7 +440,17 @@ export declare namespace DepsFinding {
     }
   }
   export type Held = Extract<DepsFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `DepsFinding` in its serialized form, with `name`, `spec`, `latest`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly name: string
@@ -439,21 +459,51 @@ export declare namespace DepsFinding {
     }
   }
   export type HeldBecause = Extract<DepsFinding, { readonly _tag: "HeldBecause" }>
+  /**
+   * The wire representation of the `HeldBecause` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HeldBecause {
+    /**
+     * The `HeldBecause` case of `DepsFinding` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HeldBecause"
       readonly reason: string
     }
   }
   export type HeldMoves = Extract<DepsFinding, { readonly _tag: "HeldMoves" }>
+  /**
+   * The wire representation of the `HeldMoves` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HeldMoves {
+    /**
+     * The `HeldMoves` case of `DepsFinding` in its serialized form, with `how`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HeldMoves"
       readonly how: string
     }
   }
   export type Skipped = Extract<DepsFinding, { readonly _tag: "Skipped" }>
+  /**
+   * The wire representation of the `Skipped` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Skipped {
+    /**
+     * The `Skipped` case of `DepsFinding` in its serialized form, with `name`, `spec`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Skipped"
       readonly name: string
@@ -462,7 +512,17 @@ export declare namespace DepsFinding {
     }
   }
   export type Together = Extract<DepsFinding, { readonly _tag: "Together" }>
+  /**
+   * The wire representation of the `Together` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Together {
+    /**
+     * The `Together` case of `DepsFinding` in its serialized form, with `family`, `versions`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Together"
       readonly family: string
@@ -470,7 +530,17 @@ export declare namespace DepsFinding {
     }
   }
   export type Move = Extract<DepsFinding, { readonly _tag: "Move" }>
+  /**
+   * The wire representation of the `Move` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Move {
+    /**
+     * The `Move` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Move"
       readonly name: string
@@ -481,7 +551,17 @@ export declare namespace DepsFinding {
     }
   }
   export type Patched = Extract<DepsFinding, { readonly _tag: "Patched" }>
+  /**
+   * The wire representation of the `Patched` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Patched {
+    /**
+     * The `Patched` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Patched"
       readonly name: string
@@ -491,20 +571,50 @@ export declare namespace DepsFinding {
     }
   }
   export type PatchesUnread = Extract<DepsFinding, { readonly _tag: "PatchesUnread" }>
+  /**
+   * The wire representation of the `PatchesUnread` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchesUnread {
+    /**
+     * The `PatchesUnread` case of `DepsFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchesUnread"
       readonly folder: string
     }
   }
   export type Installed = Extract<DepsFinding, { readonly _tag: "Installed" }>
+  /**
+   * The wire representation of the `Installed` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Installed {
+    /**
+     * The `Installed` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Installed"
     }
   }
   export type InstallFailed = Extract<DepsFinding, { readonly _tag: "InstallFailed" }>
+  /**
+   * The wire representation of the `InstallFailed` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InstallFailed {
+    /**
+     * The `InstallFailed` case of `DepsFinding` in its serialized form, with `files`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InstallFailed"
       readonly files: number
@@ -512,12 +622,27 @@ export declare namespace DepsFinding {
     }
   }
   export type Synced = Extract<DepsFinding, { readonly _tag: "Synced" }>
+  /**
+   * The wire representation of the `Synced` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Synced {
+    /**
+     * The `Synced` case of `DepsFinding` in its serialized form, with `line`, `to`, `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Synced"
       readonly line: { readonly to: Stream; readonly text: string }
     }
   }
+  /**
+   * The encoded form accepted by the `DepsFinding` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Summary.Encoded
     | Held.Encoded

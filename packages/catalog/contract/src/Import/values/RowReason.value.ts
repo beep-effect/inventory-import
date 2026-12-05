@@ -33,6 +33,11 @@ export class RowLocation extends S.Opaque<RowLocation, { readonly brand: unique 
   }).pipe($I.annotate("RowLocation", { description: "A spreadsheet row and its optional item label" }))
 ) {}
 export declare namespace RowLocation {
+  /**
+   * The encoded form accepted by the `RowLocation` schema, with `rowNumber`, `label`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowNumber: RowNumber.Encoded
     readonly label?: CaseText.Encoded
@@ -56,6 +61,11 @@ export const MeasurementKey = S.Literals(["length", "width", "height"]).pipe(
 )
 export type MeasurementKey = typeof MeasurementKey.Type
 export declare namespace MeasurementKey {
+  /**
+   * The encoded form accepted by the `MeasurementKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = "length" | "width" | "height"
 }
 
@@ -177,39 +187,129 @@ export const RowReason = S.TaggedUnion({
 export type RowReason = typeof RowReason.Type
 export declare namespace RowReason {
   export type NoColumn = Extract<RowReason, { readonly _tag: "NoColumn" }>
+  /**
+   * The wire representation of the `NoColumn` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoColumn {
+    /**
+     * The `NoColumn` case of `RowReason` in its serialized form, with `field`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "NoColumn"; readonly field: Field.Encoded }
   }
   export type Missing = Extract<RowReason, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `RowReason` in its serialized form, with `field`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "Missing"; readonly field: Field.Encoded }
   }
   export type DiscontinuedImplicit = Extract<RowReason, { readonly _tag: "DiscontinuedImplicit" }>
+  /**
+   * The wire representation of the `DiscontinuedImplicit` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DiscontinuedImplicit {
+    /**
+     * The `DiscontinuedImplicit` case of `RowReason` in its serialized form, with `date`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "DiscontinuedImplicit"; readonly date: CaseText.Encoded }
   }
   export type DiscontinuedActive = Extract<RowReason, { readonly _tag: "DiscontinuedActive" }>
+  /**
+   * The wire representation of the `DiscontinuedActive` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DiscontinuedActive {
+    /**
+     * The `DiscontinuedActive` case of `RowReason` in its serialized form, with `date`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "DiscontinuedActive"; readonly date: CaseText.Encoded }
   }
   export type Spaces = Extract<RowReason, { readonly _tag: "Spaces" }>
+  /**
+   * The wire representation of the `Spaces` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Spaces {
+    /**
+     * The `Spaces` case of `RowReason` in its serialized form, with `field`, `cell`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "Spaces"; readonly field: Field.Encoded; readonly cell: CaseText.Encoded }
   }
   export type InvalidSku = Extract<RowReason, { readonly _tag: "InvalidSku" }>
+  /**
+   * The wire representation of the `InvalidSku` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidSku {
+    /**
+     * The `InvalidSku` case of `RowReason` in its serialized form, with `cell`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "InvalidSku"; readonly cell: CaseText.Encoded }
   }
   export type LongName = Extract<RowReason, { readonly _tag: "LongName" }>
+  /**
+   * The wire representation of the `LongName` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LongName {
+    /**
+     * The `LongName` case of `RowReason` in its serialized form, with `length`, `maximum`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "LongName"; readonly length: number; readonly maximum: number }
   }
   export type InvalidCategory = Extract<RowReason, { readonly _tag: "InvalidCategory" }>
+  /**
+   * The wire representation of the `InvalidCategory` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidCategory {
+    /**
+     * The `InvalidCategory` case of `RowReason` in its serialized form, with `cell`, `count`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "InvalidCategory"; readonly cell: CaseText.Encoded; readonly count: number }
   }
   export type InvalidUnit = Extract<RowReason, { readonly _tag: "InvalidUnit" }>
+  /**
+   * The wire representation of the `InvalidUnit` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidUnit {
+    /**
+     * The `InvalidUnit` case of `RowReason` in its serialized form, with `cell`, `units`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "InvalidUnit"
       readonly cell: CaseText.Encoded
@@ -217,19 +317,59 @@ export declare namespace RowReason {
     }
   }
   export type NegativeCost = Extract<RowReason, { readonly _tag: "NegativeCost" }>
+  /**
+   * The wire representation of the `NegativeCost` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NegativeCost {
+    /**
+     * The `NegativeCost` case of `RowReason` in its serialized form, with `cell`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "NegativeCost"; readonly cell: CaseText.Encoded }
   }
   export type CostPrecision = Extract<RowReason, { readonly _tag: "CostPrecision" }>
+  /**
+   * The wire representation of the `CostPrecision` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CostPrecision {
+    /**
+     * The `CostPrecision` case of `RowReason` in its serialized form, with `cell`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "CostPrecision"; readonly cell: CaseText.Encoded }
   }
   export type InvalidCost = Extract<RowReason, { readonly _tag: "InvalidCost" }>
+  /**
+   * The wire representation of the `InvalidCost` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidCost {
+    /**
+     * The `InvalidCost` case of `RowReason` in its serialized form, with `cell`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "InvalidCost"; readonly cell: CaseText.Encoded }
   }
   export type FractionalCount = Extract<RowReason, { readonly _tag: "FractionalCount" }>
+  /**
+   * The wire representation of the `FractionalCount` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace FractionalCount {
+    /**
+     * The `FractionalCount` case of `RowReason` in its serialized form, with `field`, `cell`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "FractionalCount"
       readonly field: Field.Encoded
@@ -237,7 +377,17 @@ export declare namespace RowReason {
     }
   }
   export type NegativeCount = Extract<RowReason, { readonly _tag: "NegativeCount" }>
+  /**
+   * The wire representation of the `NegativeCount` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NegativeCount {
+    /**
+     * The `NegativeCount` case of `RowReason` in its serialized form, with `field`, `cell`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "NegativeCount"
       readonly field: Field.Encoded
@@ -245,7 +395,17 @@ export declare namespace RowReason {
     }
   }
   export type InvalidCount = Extract<RowReason, { readonly _tag: "InvalidCount" }>
+  /**
+   * The wire representation of the `InvalidCount` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidCount {
+    /**
+     * The `InvalidCount` case of `RowReason` in its serialized form, with `field`, `cell`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "InvalidCount"
       readonly field: Field.Encoded
@@ -253,7 +413,17 @@ export declare namespace RowReason {
     }
   }
   export type InvalidBoolean = Extract<RowReason, { readonly _tag: "InvalidBoolean" }>
+  /**
+   * The wire representation of the `InvalidBoolean` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidBoolean {
+    /**
+     * The `InvalidBoolean` case of `RowReason` in its serialized form, with `field`, `cell`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "InvalidBoolean"
       readonly field: Field.Encoded
@@ -261,11 +431,31 @@ export declare namespace RowReason {
     }
   }
   export type InvalidTags = Extract<RowReason, { readonly _tag: "InvalidTags" }>
+  /**
+   * The wire representation of the `InvalidTags` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidTags {
+    /**
+     * The `InvalidTags` case of `RowReason` in its serialized form, with `cell`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "InvalidTags"; readonly cell: CaseText.Encoded }
   }
   export type ImpossibleDay = Extract<RowReason, { readonly _tag: "ImpossibleDay" }>
+  /**
+   * The wire representation of the `ImpossibleDay` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ImpossibleDay {
+    /**
+     * The `ImpossibleDay` case of `RowReason` in its serialized form, with `field`, `cell`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "ImpossibleDay"
       readonly field: Field.Encoded
@@ -273,11 +463,31 @@ export declare namespace RowReason {
     }
   }
   export type ShortYear = Extract<RowReason, { readonly _tag: "ShortYear" }>
+  /**
+   * The wire representation of the `ShortYear` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ShortYear {
+    /**
+     * The `ShortYear` case of `RowReason` in its serialized form, with `field`, `raw`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "ShortYear"; readonly field: Field.Encoded; readonly raw: string }
   }
   export type InvalidDay = Extract<RowReason, { readonly _tag: "InvalidDay" }>
+  /**
+   * The wire representation of the `InvalidDay` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidDay {
+    /**
+     * The `InvalidDay` case of `RowReason` in its serialized form, with `field`, `cell`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "InvalidDay"
       readonly field: Field.Encoded
@@ -285,38 +495,118 @@ export declare namespace RowReason {
     }
   }
   export type UnreadableDimensions = Extract<RowReason, { readonly _tag: "UnreadableDimensions" }>
+  /**
+   * The wire representation of the `UnreadableDimensions` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnreadableDimensions {
+    /**
+     * The `UnreadableDimensions` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "UnreadableDimensions" }
   }
   export type MissingMeasurements = Extract<RowReason, { readonly _tag: "MissingMeasurements" }>
+  /**
+   * The wire representation of the `MissingMeasurements` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MissingMeasurements {
+    /**
+     * The `MissingMeasurements` case of `RowReason` in its serialized form, with `missing`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "MissingMeasurements"
       readonly missing: readonly [MeasurementKey.Encoded, ...ReadonlyArray<MeasurementKey.Encoded>]
     }
   }
   export type NonpositiveMeasurement = Extract<RowReason, { readonly _tag: "NonpositiveMeasurement" }>
+  /**
+   * The wire representation of the `NonpositiveMeasurement` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NonpositiveMeasurement {
+    /**
+     * The `NonpositiveMeasurement` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "NonpositiveMeasurement" }
   }
   export type InvalidDimensionUnit = Extract<RowReason, { readonly _tag: "InvalidDimensionUnit" }>
+  /**
+   * The wire representation of the `InvalidDimensionUnit` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InvalidDimensionUnit {
+    /**
+     * The `InvalidDimensionUnit` case of `RowReason` in its serialized form, with `cell`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "InvalidDimensionUnit"; readonly cell: CaseText.Encoded }
   }
   export type UnreadableVendors = Extract<RowReason, { readonly _tag: "UnreadableVendors" }>
+  /**
+   * The wire representation of the `UnreadableVendors` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnreadableVendors {
+    /**
+     * The `UnreadableVendors` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "UnreadableVendors" }
   }
   export type TooManyVendors = Extract<RowReason, { readonly _tag: "TooManyVendors" }>
+  /**
+   * The wire representation of the `TooManyVendors` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TooManyVendors {
+    /**
+     * The `TooManyVendors` case of `RowReason` in its serialized form, with `count`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "TooManyVendors"; readonly count: number }
   }
   export type VendorNameMissing = Extract<RowReason, { readonly _tag: "VendorNameMissing" }>
+  /**
+   * The wire representation of the `VendorNameMissing` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace VendorNameMissing {
+    /**
+     * The `VendorNameMissing` case of `RowReason` in its serialized form, with `position`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "VendorNameMissing"; readonly position: number }
   }
   export type VendorCostMissing = Extract<RowReason, { readonly _tag: "VendorCostMissing" }>
+  /**
+   * The wire representation of the `VendorCostMissing` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace VendorCostMissing {
+    /**
+     * The `VendorCostMissing` case of `RowReason` in its serialized form, with `position`, `name`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "VendorCostMissing"
       readonly position: number
@@ -324,7 +614,17 @@ export declare namespace RowReason {
     }
   }
   export type VendorCostInvalid = Extract<RowReason, { readonly _tag: "VendorCostInvalid" }>
+  /**
+   * The wire representation of the `VendorCostInvalid` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace VendorCostInvalid {
+    /**
+     * The `VendorCostInvalid` case of `RowReason` in its serialized form, with `position`, `name`, `written`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "VendorCostInvalid"
       readonly position: number
@@ -333,7 +633,17 @@ export declare namespace RowReason {
     }
   }
   export type VendorLeadInvalid = Extract<RowReason, { readonly _tag: "VendorLeadInvalid" }>
+  /**
+   * The wire representation of the `VendorLeadInvalid` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace VendorLeadInvalid {
+    /**
+     * The `VendorLeadInvalid` case of `RowReason` in its serialized form, with `position`, `name`, `days`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "VendorLeadInvalid"
       readonly position: number
@@ -342,7 +652,17 @@ export declare namespace RowReason {
     }
   }
   export type VendorLeadTooLong = Extract<RowReason, { readonly _tag: "VendorLeadTooLong" }>
+  /**
+   * The wire representation of the `VendorLeadTooLong` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace VendorLeadTooLong {
+    /**
+     * The `VendorLeadTooLong` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "VendorLeadTooLong"
       readonly position: number
@@ -352,18 +672,48 @@ export declare namespace RowReason {
     }
   }
   export type PreferredVendors = Extract<RowReason, { readonly _tag: "PreferredVendors" }>
+  /**
+   * The wire representation of the `PreferredVendors` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PreferredVendors {
+    /**
+     * The `PreferredVendors` case of `RowReason` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "PreferredVendors"
       readonly names: readonly [CaseText.Encoded, ...ReadonlyArray<CaseText.Encoded>]
     }
   }
   export type SkuInUse = Extract<RowReason, { readonly _tag: "SkuInUse" }>
+  /**
+   * The wire representation of the `SkuInUse` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SkuInUse {
+    /**
+     * The `SkuInUse` case of `RowReason` in its serialized form, with `sku`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "SkuInUse"; readonly sku: CaseText.Encoded }
   }
   export type CopyOfRows = Extract<RowReason, { readonly _tag: "CopyOfRows" }>
+  /**
+   * The wire representation of the `CopyOfRows` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CopyOfRows {
+    /**
+     * The `CopyOfRows` case of `RowReason` in its serialized form, with `rivals`, `places`, `remaining`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "CopyOfRows"
       readonly rivals: {
@@ -373,7 +723,17 @@ export declare namespace RowReason {
     }
   }
   export type ClashingRows = Extract<RowReason, { readonly _tag: "ClashingRows" }>
+  /**
+   * The wire representation of the `ClashingRows` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ClashingRows {
+    /**
+     * The `ClashingRows` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "ClashingRows"
       readonly sku: CaseText.Encoded
@@ -390,6 +750,11 @@ export declare namespace RowReason {
       readonly stored: ComparedValue.Encoded
       readonly file: ComparedValue.Encoded
     }
+    /**
+     * The `StoredDiffers` case of `RowReason` in its serialized form, with `sku`, `differences`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "StoredDiffers"
       readonly sku: CaseText.Encoded
@@ -397,15 +762,45 @@ export declare namespace RowReason {
     }
   }
   export type LeftOut = Extract<RowReason, { readonly _tag: "LeftOut" }>
+  /**
+   * The wire representation of the `LeftOut` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeftOut {
+    /**
+     * The `LeftOut` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "LeftOut" }
   }
   export type KeptCopy = Extract<RowReason, { readonly _tag: "KeptCopy" }>
+  /**
+   * The wire representation of the `KeptCopy` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace KeptCopy {
+    /**
+     * The `KeptCopy` case of `RowReason` in its serialized form, with `kept`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "KeptCopy"; readonly kept: RowLocation.Encoded }
   }
   export type KeptClash = Extract<RowReason, { readonly _tag: "KeptClash" }>
+  /**
+   * The wire representation of the `KeptClash` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace KeptClash {
+    /**
+     * The `KeptClash` case of `RowReason` in its serialized form, with `sku`, `kept`.
+     *
+     * @category models
+     */
     export type Encoded = {
       readonly _tag: "KeptClash"
       readonly sku: CaseText.Encoded
@@ -413,21 +808,66 @@ export declare namespace RowReason {
     }
   }
   export type PreviouslyImported = Extract<RowReason, { readonly _tag: "PreviouslyImported" }>
+  /**
+   * The wire representation of the `PreviouslyImported` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PreviouslyImported {
+    /**
+     * The `PreviouslyImported` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "PreviouslyImported" }
   }
   export type KeptStored = Extract<RowReason, { readonly _tag: "KeptStored" }>
+  /**
+   * The wire representation of the `KeptStored` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace KeptStored {
+    /**
+     * The `KeptStored` case of `RowReason` in its serialized form, with `sku`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "KeptStored"; readonly sku: CaseText.Encoded }
   }
   export type AlreadyThere = Extract<RowReason, { readonly _tag: "AlreadyThere" }>
+  /**
+   * The wire representation of the `AlreadyThere` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace AlreadyThere {
+    /**
+     * The `AlreadyThere` case of `RowReason` in its serialized form, with `sku`.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "AlreadyThere"; readonly sku: CaseText.Encoded }
   }
   export type UnreadableValue = Extract<RowReason, { readonly _tag: "UnreadableValue" }>
+  /**
+   * The wire representation of the `UnreadableValue` case of `RowReason` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnreadableValue {
+    /**
+     * The `UnreadableValue` case of `RowReason` in its serialized form.
+     *
+     * @category models
+     */
     export type Encoded = { readonly _tag: "UnreadableValue" }
   }
+  /**
+   * The encoded form accepted by the `RowReason` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | NoColumn.Encoded
     | Missing.Encoded

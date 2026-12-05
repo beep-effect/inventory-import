@@ -44,6 +44,11 @@ export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: uni
  * @category models
  */
 export declare namespace EnvAssignment {
+  /**
+   * The encoded form accepted by the `EnvAssignment` schema, with `name`, `value`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly value: string
@@ -85,6 +90,11 @@ export type EnvLine = typeof EnvLine.Type
  * @category models
  */
 export declare namespace EnvLine {
+  /**
+   * The encoded form accepted by the `EnvLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -140,6 +150,11 @@ export type ReferenceValue = typeof ReferenceValue.Type
  * @category models
  */
 export declare namespace ReferenceValue {
+  /**
+   * The encoded form accepted by the `ReferenceValue` schema, with `text`, `names`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 

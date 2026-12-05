@@ -139,6 +139,11 @@ export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettin
  * @category errors
  */
 export declare namespace IncompleteCacheSettings {
+  /**
+   * The encoded form accepted by the `IncompleteCacheSettings` schema, with `missing`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "IncompleteCacheSettings"
     readonly missing: readonly [CacheVariable.Encoded] | readonly [CacheVariable.Encoded, CacheVariable.Encoded]

@@ -164,6 +164,11 @@ export declare namespace RowView {
   export type Out = Extract<RowView, { readonly status: "Out" }>
   /** Already stored. */
   export type Stored = Extract<RowView, { readonly status: "Stored" }>
+  /**
+   * The encoded form accepted by the `RowView` schema.
+   *
+   * @category models
+   */
   export type Encoded = Needs.Encoded | Cannot.Encoded | Ready.Encoded | Out.Encoded | Stored.Encoded
   interface Common {
     readonly row: ReviewRow.Encoded
@@ -173,6 +178,11 @@ export declare namespace RowView {
     readonly marks: { readonly [column: string]: CellMark.Encoded }
   }
   export namespace Needs {
+    /**
+     * The `Needs` case of `RowView` in its serialized form, with `status`, `problem`, `blocked`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Needs"
       readonly problem: Problem.Encoded
@@ -180,18 +190,33 @@ export declare namespace RowView {
     }
   }
   export namespace Cannot {
+    /**
+     * The `Cannot` case of `RowView` in its serialized form, with `status`, `problem`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Cannot"
       readonly problem: Problem.Encoded
     }
   }
   export namespace Ready {
+    /**
+     * The `Ready` case of `RowView` in its serialized form, with `status`, `decided`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Ready"
       readonly decided: O.Option<Decided.Encoded>
     }
   }
   export namespace Out {
+    /**
+     * The `Out` case of `RowView` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Out"
       readonly problem: O.Option<Problem.Encoded>
@@ -201,6 +226,11 @@ export declare namespace RowView {
     }
   }
   export namespace Stored {
+    /**
+     * The `Stored` case of `RowView` in its serialized form, with `status`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly status: "Stored"
     }

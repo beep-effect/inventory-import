@@ -28,6 +28,11 @@ export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique 
   }).pipe($I.annotate("ReadRequest", { description: "A file and sheet crossing to the reader worker" }))
 ) {}
 export declare namespace ReadRequest {
+  /**
+   * The encoded form accepted by the `ReadRequest` schema, with `file`, `sheet`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: File
     readonly sheet: string | null

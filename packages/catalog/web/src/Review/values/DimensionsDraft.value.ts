@@ -41,6 +41,11 @@ export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand:
   )
 ) {}
 export declare namespace DimensionsDraft {
+  /**
+   * The encoded form accepted by the `DimensionsDraft` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly length: string
     readonly width: string

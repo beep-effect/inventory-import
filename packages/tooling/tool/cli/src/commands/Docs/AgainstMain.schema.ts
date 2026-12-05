@@ -53,7 +53,17 @@ export type MainBase = typeof MainBase.Type
 /** `MainBase` and each case, written out. */
 export declare namespace MainBase {
   export type Found = Extract<MainBase, { readonly _tag: "Found" }>
+  /**
+   * The wire representation of the `Found` case of `MainBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Found {
+    /**
+     * The `Found` case of `MainBase` in its serialized form, with `base`, `changed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Found"
       readonly base: string
@@ -61,18 +71,43 @@ export declare namespace MainBase {
     }
   }
   export type NotCompared = Extract<MainBase, { readonly _tag: "NotCompared" }>
+  /**
+   * The wire representation of the `NotCompared` case of `MainBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotCompared {
+    /**
+     * The `NotCompared` case of `MainBase` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotCompared"
       readonly why: string
     }
   }
   export type Uncompared = Extract<MainBase, { readonly _tag: "Uncompared" }>
+  /**
+   * The wire representation of the `Uncompared` case of `MainBase` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncompared {
+    /**
+     * The `Uncompared` case of `MainBase` in its serialized form, with `problem`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncompared"
       readonly problem: string
     }
   }
+  /**
+   * The encoded form accepted by the `MainBase` schema.
+   *
+   * @category models
+   */
   export type Encoded = Found.Encoded | NotCompared.Encoded | Uncompared.Encoded
 }

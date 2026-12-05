@@ -72,6 +72,11 @@ export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: 
  * @category errors
  */
 export declare namespace UnknownStage {
+  /**
+   * The encoded form accepted by the `UnknownStage` schema, with `stage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UnknownStage"
     readonly stage: string
@@ -202,6 +207,11 @@ export type PreviewSettingStage = typeof PreviewSettingStage.Type
  * @category models
  */
 export declare namespace PreviewSettingStage {
+  /**
+   * The encoded form accepted by the `PreviewSettingStage` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = StageName.Encoded | EveryPreview.Encoded
 }
 
@@ -244,6 +254,11 @@ export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword
  * @category errors
  */
 export declare namespace MissingPreviewPassword {
+  /**
+   * The encoded form accepted by the `MissingPreviewPassword` schema, with `stage`, `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingPreviewPassword"
     readonly stage: PreviewSettingStage.Encoded
@@ -370,6 +385,11 @@ export class MissingSignUpList extends S.TaggedError<MissingSignUpList, { readon
  * @category errors
  */
 export declare namespace MissingSignUpList {
+  /**
+   * The encoded form accepted by the `MissingSignUpList` schema, with `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingSignUpList"
     readonly variable: VariableName.Encoded
@@ -422,6 +442,11 @@ export type AccessRefusal = typeof AccessRefusal.Type
  * @category models
  */
 export declare namespace AccessRefusal {
+  /**
+   * The encoded form accepted by the `AccessRefusal` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Unset" | "Unreadable"
 }
 
@@ -470,6 +495,11 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
  * @category errors
  */
 export declare namespace MissingPreviewAccess {
+  /**
+   * The encoded form accepted by the `MissingPreviewAccess` schema, with `stage`, `variable`, `reason`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingPreviewAccess"
     readonly stage: PreviewSettingStage.Encoded
@@ -592,6 +622,11 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
  * @category errors
  */
 export declare namespace UnreadableCollector {
+  /**
+   * The encoded form accepted by the `UnreadableCollector` schema, with `stage`, `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UnreadableCollector"
     readonly stage: StageName.Encoded
@@ -732,6 +767,11 @@ export class MissingPreviewToken extends S.TaggedError<MissingPreviewToken, { re
  * @category errors
  */
 export declare namespace MissingPreviewToken {
+  /**
+   * The encoded form accepted by the `MissingPreviewToken` schema, with `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingPreviewToken"
     readonly variable: VariableName.Encoded
@@ -802,6 +842,11 @@ export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly b
  * @category errors
  */
 export declare namespace MissingModelKey {
+  /**
+   * The encoded form accepted by the `MissingModelKey` schema, with `stage`, `variable`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "MissingModelKey"
     readonly stage: StageName.Encoded

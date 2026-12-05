@@ -70,13 +70,28 @@ export declare namespace AppliedHow {
   export type Accepted = Extract<AppliedHow, { readonly kind: "Accepted" }>
   /** A fix a rule put in force. */
   export type Ruled = Extract<AppliedHow, { readonly kind: "Ruled" }>
+  /**
+   * The encoded form accepted by the `AppliedHow` schema.
+   *
+   * @category models
+   */
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded
   export namespace Typed {
+    /**
+     * The `Typed` case of `AppliedHow` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Typed"
     }
   }
   export namespace Accepted {
+    /**
+     * The `Accepted` case of `AppliedHow` in its serialized form, with `by`, `fix`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Accepted"
       readonly by: MarkSource.Encoded
@@ -84,6 +99,11 @@ export declare namespace AppliedHow {
     }
   }
   export namespace Ruled {
+    /**
+     * The `Ruled` case of `AppliedHow` in its serialized form, with `by`, `fix`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Ruled"
       readonly by: MarkSource.Encoded

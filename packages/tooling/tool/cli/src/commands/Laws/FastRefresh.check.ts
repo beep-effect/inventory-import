@@ -127,34 +127,84 @@ export type FastRefreshFinding = typeof FastRefreshFinding.Type
 /** The encoded value of `FastRefreshFinding`, written out, and each of its cases. */
 export declare namespace FastRefreshFinding {
   export type Clean = Extract<FastRefreshFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `FastRefreshFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
   export type Refused = Extract<FastRefreshFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `FastRefreshFinding` in its serialized form, with `broken`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly broken: boolean
     }
   }
   export type Unreadable = Extract<FastRefreshFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `FastRefreshFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
   export type At = Extract<FastRefreshFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `FastRefreshFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
     }
   }
   export type Standing = Extract<FastRefreshFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `FastRefreshFinding` in its serialized form, with `file`, `grew`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
@@ -163,20 +213,45 @@ export declare namespace FastRefreshFinding {
     }
   }
   export type Ledger = Extract<FastRefreshFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `FastRefreshFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
   export type Silenced = Extract<FastRefreshFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `FastRefreshFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `FastRefreshFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * The encoded form accepted by the `FastRefreshFinding` schema, with `file`, `line`.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded

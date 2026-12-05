@@ -29,7 +29,17 @@ export type ReadFrame = typeof ReadFrame.Type
 
 export declare namespace ReadFrame {
   export type Entry = Extract<ReadFrame, { readonly _tag: "Entry" }>
+  /**
+   * The wire representation of the `Entry` case of `ReadFrame` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Entry {
+    /**
+     * The `Entry` case of `ReadFrame` in its serialized form, with `commandId`, `seq`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Entry"
       readonly commandId: string
@@ -37,11 +47,26 @@ export declare namespace ReadFrame {
     }
   }
   export type CaughtUp = Extract<ReadFrame, { readonly _tag: "CaughtUp" }>
+  /**
+   * The wire representation of the `CaughtUp` case of `ReadFrame` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CaughtUp {
+    /**
+     * The `CaughtUp` case of `ReadFrame` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CaughtUp"
     }
   }
+  /**
+   * The encoded form accepted by the `ReadFrame` schema, with `envelope`, `commandId`, `seq`.
+   *
+   * @category models
+   */
   export type Encoded = Entry.Encoded | CaughtUp.Encoded
 }
 

@@ -30,6 +30,11 @@ export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]
 )
 export type ReviewActState = typeof ReviewActState.Type
 export declare namespace ReviewActState {
+  /**
+   * The encoded form accepted by the `ReviewActState` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Waiting" | "Sent" | "Held" | "NotSaved"
 }
 
@@ -56,6 +61,11 @@ export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique sy
   )
 ) {}
 export declare namespace ActWaiting {
+  /**
+   * The encoded form accepted by the `ActWaiting` schema, with `act`, `state`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
     readonly state: "Waiting"
@@ -79,6 +89,11 @@ export class ActSent extends S.Opaque<ActSent, { readonly brand: unique symbol }
   )
 ) {}
 export declare namespace ActSent {
+  /**
+   * The encoded form accepted by the `ActSent` schema, with `act`, `state`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
     readonly state: "Sent"
@@ -102,6 +117,11 @@ export class ActHeld extends S.Opaque<ActHeld, { readonly brand: unique symbol }
   )
 ) {}
 export declare namespace ActHeld {
+  /**
+   * The encoded form accepted by the `ActHeld` schema, with `act`, `refusal`, `state`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
     readonly refusal?: QueuedActRefused.Encoded
@@ -126,6 +146,11 @@ export class ActNotSaved extends S.Opaque<ActNotSaved, { readonly brand: unique 
   )
 ) {}
 export declare namespace ActNotSaved {
+  /**
+   * The encoded form accepted by the `ActNotSaved` schema, with `act`, `refusal`, `state`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly act: QueuedReviewAct.Encoded
     readonly refusal?: QueuedActRefused.Encoded
@@ -147,5 +172,10 @@ export const ReviewActEntry = ReviewActState.mapMembers(() =>
 ).pipe($I.annotate("ReviewActEntry", { description: "One entry of the tab's review queue" }), S.toTaggedUnion("state"))
 export type ReviewActEntry = typeof ReviewActEntry.Type
 export declare namespace ReviewActEntry {
+  /**
+   * The encoded form accepted by the `ReviewActEntry` schema.
+   *
+   * @category models
+   */
   export type Encoded = ActWaiting.Encoded | ActSent.Encoded | ActHeld.Encoded | ActNotSaved.Encoded
 }

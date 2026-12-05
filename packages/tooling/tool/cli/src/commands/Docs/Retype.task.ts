@@ -58,7 +58,17 @@ export type RetypeFinding = typeof RetypeFinding.Type
 /** `RetypeFinding` and each case, written out. */
 export declare namespace RetypeFinding {
   export type Retyped = Extract<RetypeFinding, { readonly _tag: "Retyped" }>
+  /**
+   * The wire representation of the `Retyped` case of `RetypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Retyped {
+    /**
+     * The `Retyped` case of `RetypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Retyped"
       readonly file: string
@@ -68,13 +78,28 @@ export declare namespace RetypeFinding {
     }
   }
   export type Unchanged = Extract<RetypeFinding, { readonly _tag: "Unchanged" }>
+  /**
+   * The wire representation of the `Unchanged` case of `RetypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchanged {
+    /**
+     * The `Unchanged` case of `RetypeFinding` in its serialized form, with `from`, `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchanged"
       readonly from: ReadonlyArray<string>
       readonly to: DocumentTypeName.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `RetypeFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Retyped.Encoded | Unchanged.Encoded
 }
 

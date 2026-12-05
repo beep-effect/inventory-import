@@ -28,6 +28,11 @@ export class ReviewHistory extends S.Opaque<ReviewHistory, { readonly brand: uni
 ) {}
 
 export declare namespace ReviewHistory {
+  /**
+   * The encoded form accepted by the `ReviewHistory` schema, with `undo`, `redo`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly undo: ReadonlyArray<HistoryStep.Encoded>
     readonly redo: ReadonlyArray<HistoryStep.Encoded>

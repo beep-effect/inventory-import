@@ -36,6 +36,11 @@ export class GovernsEntry extends S.Opaque<GovernsEntry, { readonly brand: uniqu
   )
 ) {}
 export declare namespace GovernsEntry {
+  /**
+   * The encoded form accepted by the `GovernsEntry` schema, with `file`, `declaration`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly declaration?: string

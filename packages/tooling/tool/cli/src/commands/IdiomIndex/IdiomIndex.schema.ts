@@ -40,6 +40,11 @@ export class IdiomIndexDirectory extends S.Opaque<IdiomIndexDirectory, { readonl
  * @category models
  */
 export declare namespace IdiomIndexDirectory {
+  /**
+   * The encoded form accepted by the `IdiomIndexDirectory` schema, with `repoRoot`, `directory`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly repoRoot: string
     readonly directory: string
@@ -74,6 +79,11 @@ export class IdiomIndexFile extends S.Opaque<IdiomIndexFile, { readonly brand: u
  * @category models
  */
 export declare namespace IdiomIndexFile {
+  /**
+   * The encoded form accepted by the `IdiomIndexFile` schema, with `file`, `entries`, `content`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly entries: number
@@ -98,6 +108,11 @@ export const IdiomIndexDriftChange = LiteralKit(["Missing", "Changed", "Extra"])
 )
 export type IdiomIndexDriftChange = typeof IdiomIndexDriftChange.Type
 export declare namespace IdiomIndexDriftChange {
+  /**
+   * The encoded form accepted by the `IdiomIndexDriftChange` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Changed" | "Extra"
 }
 
@@ -136,6 +151,11 @@ export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand:
  * @category models
  */
 export declare namespace IdiomIndexDrift {
+  /**
+   * The encoded form accepted by the `IdiomIndexDrift` schema, with `file`, `change`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly change: IdiomIndexDriftChange.Encoded

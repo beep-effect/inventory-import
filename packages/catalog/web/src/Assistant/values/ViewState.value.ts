@@ -28,6 +28,11 @@ export class ViewState extends S.Opaque<ViewState, { readonly brand: unique symb
   }).pipe($I.annotate("ViewState", { description: "The sorting, filters, visibility and search of the table" }))
 ) {}
 export declare namespace ViewState {
+  /**
+   * The encoded form accepted by the `ViewState` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sorting: ReadonlyArray<Sort.Encoded>
     readonly filters: ReadonlyArray<ViewFilter.Encoded>

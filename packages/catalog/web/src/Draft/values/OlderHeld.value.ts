@@ -29,6 +29,11 @@ export class OlderHeld extends S.Opaque<OlderHeld, { readonly brand: unique symb
   }).pipe($I.annotate("OlderHeld", { description: "One of the person's rows on hold, as an older page kept it" }))
 ) {}
 export declare namespace OlderHeld {
+  /**
+   * The encoded form accepted by the `OlderHeld` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mine: StoredDecision.Encoded
     readonly madeOn: number

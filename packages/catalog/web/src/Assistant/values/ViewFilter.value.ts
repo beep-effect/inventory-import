@@ -34,6 +34,11 @@ export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique sy
   }).pipe($I.annotate("ViewFilter", { description: "A table filter captured for the assistant and its undo patches" }))
 ) {}
 export declare namespace ViewFilter {
+  /**
+   * The encoded form accepted by the `ViewFilter` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly value: string | ReadonlyArray<string>

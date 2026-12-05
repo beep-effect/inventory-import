@@ -54,6 +54,11 @@ export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: 
  * @category models
  */
 export declare namespace LookupFailed {
+  /**
+   * The encoded form accepted by the `LookupFailed` schema, with `lookup`, `reason`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LookupFailed"
     readonly lookup: string
@@ -85,6 +90,11 @@ export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol
  * @category models
  */
 export declare namespace T3Thread {
+  /**
+   * The encoded form accepted by the `T3Thread` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly threadId: string
     readonly title?: string | null
@@ -115,6 +125,11 @@ export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: uniqu
  * @category models
  */
 export declare namespace T3ThreadShow {
+  /**
+   * The encoded form accepted by the `T3ThreadShow` schema, with `thread`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly thread: T3Thread.Encoded
   }
@@ -143,6 +158,11 @@ export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique 
  * @category models
  */
 export declare namespace ClaudeIndex {
+  /**
+   * The encoded form accepted by the `ClaudeIndex` schema, with `sessionId`, `name`, `entrypoint`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sessionId: string
     readonly name?: string | null
@@ -171,6 +191,11 @@ export class ClaudeCustomTitle extends S.Opaque<ClaudeCustomTitle, { readonly br
  * @category models
  */
 export declare namespace ClaudeCustomTitle {
+  /**
+   * The encoded form accepted by the `ClaudeCustomTitle` schema, with `customTitle`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly customTitle: string
   }
@@ -202,6 +227,11 @@ export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { reado
  * @category models
  */
 export declare namespace ClaudeTranscriptLine {
+  /**
+   * The encoded form accepted by the `ClaudeTranscriptLine` schema, with `type`, `message`, `model`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: string
     readonly message?: { readonly model?: string | null } | null
@@ -233,6 +263,11 @@ export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: u
  * @category models
  */
 export declare namespace CodexThreadRow {
+  /**
+   * The encoded form accepted by the `CodexThreadRow` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly name?: string | null
@@ -263,6 +298,11 @@ export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: u
  * @category models
  */
 export declare namespace CodexIndexLine {
+  /**
+   * The encoded form accepted by the `CodexIndexLine` schema, with `id`, `thread_name`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly thread_name?: string | null
@@ -294,6 +334,11 @@ export class PullRequest extends S.Opaque<PullRequest, { readonly brand: unique 
  * @category models
  */
 export declare namespace PullRequest {
+  /**
+   * The encoded form accepted by the `PullRequest` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly url: string

@@ -239,14 +239,34 @@ export type CheckFinding = typeof CheckFinding.Type
 /** `CheckFinding` on the wire. */
 export declare namespace CheckFinding {
   export type NoRun = Extract<CheckFinding, { readonly _tag: "NoRun" }>
+  /**
+   * The wire representation of the `NoRun` case of `CheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoRun {
+    /**
+     * The `NoRun` case of `CheckFinding` in its serialized form, with `runs`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoRun"
       readonly runs: string
     }
   }
   export type TaskFailed = Extract<CheckFinding, { readonly _tag: "TaskFailed" }>
+  /**
+   * The wire representation of the `TaskFailed` case of `CheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TaskFailed {
+    /**
+     * The `TaskFailed` case of `CheckFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TaskFailed"
       readonly task: string
@@ -258,13 +278,28 @@ export declare namespace CheckFinding {
     }
   }
   export type Counted = Extract<CheckFinding, { readonly _tag: "Counted" }>
+  /**
+   * The wire representation of the `Counted` case of `CheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Counted {
+    /**
+     * The `Counted` case of `CheckFinding` in its serialized form, with `attempted`, `failed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Counted"
       readonly attempted: number
       readonly failed: number
     }
   }
+  /**
+   * The encoded form accepted by the `CheckFinding` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = NoRun.Encoded | TaskFailed.Encoded | Counted.Encoded
 }
 

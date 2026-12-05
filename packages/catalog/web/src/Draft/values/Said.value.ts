@@ -46,47 +46,117 @@ export const Said = S.TaggedUnion({
 export type Said = typeof Said.Type
 export declare namespace Said {
   export type NotSaved = Extract<Said, { readonly _tag: "NotSaved" }>
+  /**
+   * The wire representation of the `NotSaved` case of `Said` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotSaved {
+    /**
+     * The `NotSaved` case of `Said` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotSaved"
     }
   }
   export type SignedOut = Extract<Said, { readonly _tag: "SignedOut" }>
+  /**
+   * The wire representation of the `SignedOut` case of `Said` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SignedOut {
+    /**
+     * The `SignedOut` case of `Said` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SignedOut"
     }
   }
   export type Refused = Extract<Said, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `Said` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `Said` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly reason: string
     }
   }
   export type AcceptsTakenBack = Extract<Said, { readonly _tag: "AcceptsTakenBack" }>
+  /**
+   * The wire representation of the `AcceptsTakenBack` case of `Said` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace AcceptsTakenBack {
+    /**
+     * The `AcceptsTakenBack` case of `Said` in its serialized form, with `accepts`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "AcceptsTakenBack"
       readonly accepts: ReadonlyArray<StaleAccept.Encoded>
     }
   }
   export type DecidedSince = Extract<Said, { readonly _tag: "DecidedSince" }>
+  /**
+   * The wire representation of the `DecidedSince` case of `Said` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DecidedSince {
+    /**
+     * The `DecidedSince` case of `Said` in its serialized form, with `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DecidedSince"
       readonly rows: ReadonlyArray<string>
     }
   }
   export type SavedOtherwise = Extract<Said, { readonly _tag: "SavedOtherwise" }>
+  /**
+   * The wire representation of the `SavedOtherwise` case of `Said` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SavedOtherwise {
+    /**
+     * The `SavedOtherwise` case of `Said` in its serialized form, with `rows`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SavedOtherwise"
       readonly rows: ReadonlyArray<string>
     }
   }
   export type Outlived = Extract<Said, { readonly _tag: "Outlived" }>
+  /**
+   * The wire representation of the `Outlived` case of `Said` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Outlived {
+    /**
+     * The `Outlived` case of `Said` in its serialized form, with `rows`, `beside`, `theirs`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Outlived"
       readonly rows: Named.Encoded["rows"]
@@ -94,6 +164,11 @@ export declare namespace Said {
       readonly theirs: Named.Encoded["theirs"]
     }
   }
+  /**
+   * The encoded form accepted by the `Said` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | NotSaved.Encoded
     | SignedOut.Encoded

@@ -129,6 +129,11 @@ export type PreviewStageName = typeof PreviewStageName.Type
  * @category models
  */
 export declare namespace PreviewStageName {
+  /**
+   * The encoded form accepted by the `PreviewStageName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -158,6 +163,11 @@ export type TestStageName = typeof TestStageName.Type
  * @category models
  */
 export declare namespace TestStageName {
+  /**
+   * The encoded form accepted by the `TestStageName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -187,6 +197,11 @@ export type PersonalStageName = typeof PersonalStageName.Type
  * @category models
  */
 export declare namespace PersonalStageName {
+  /**
+   * The encoded form accepted by the `PersonalStageName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -223,6 +238,11 @@ export type StageName = typeof StageName.Type
  * @category models
  */
 export declare namespace StageName {
+  /**
+   * The encoded form accepted by the `StageName` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | ProductionStageName.Encoded
     | StagingStageName.Encoded
@@ -258,6 +278,11 @@ export type Hostname = typeof Hostname.Type
  * @category models
  */
 export declare namespace Hostname {
+  /**
+   * The encoded form accepted by the `Hostname` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -287,6 +312,11 @@ export type VariableName = typeof VariableName.Type
  * @category models
  */
 export declare namespace VariableName {
+  /**
+   * The encoded form accepted by the `VariableName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -318,6 +348,11 @@ export type StageKind = typeof StageKind.Type
  * @category models
  */
 export declare namespace StageKind {
+  /**
+   * The encoded form accepted by the `StageKind` schema.
+   *
+   * @category models
+   */
   export type Encoded = "Personal" | "Test" | "Preview" | "Staging" | "AuthIntegration" | "Production"
 }
 
@@ -380,6 +415,11 @@ export type TestPassword = typeof TestPassword.Type
  * @category models
  */
 export declare namespace TestPassword {
+  /**
+   * The encoded form accepted by the `TestPassword` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "None" | "Minted" | "Given"
 }
 
@@ -404,6 +444,11 @@ export class OnWorkersDev extends S.Opaque<OnWorkersDev, { readonly brand: uniqu
  * @category models
  */
 export declare namespace OnWorkersDev {
+  /**
+   * The encoded form accepted by the `OnWorkersDev` schema, with `at`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly at: "WorkersDev"
   }
@@ -432,6 +477,11 @@ export class OnHostname extends S.Opaque<OnHostname, { readonly brand: unique sy
  * @category models
  */
 export declare namespace OnHostname {
+  /**
+   * The encoded form accepted by the `OnHostname` schema, with `at`, `hostname`, `zone`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly at: "Hostname"
     readonly hostname: Hostname.Encoded
@@ -483,6 +533,11 @@ export type StageAddress = typeof StageAddress.Type
  * @category models
  */
 export declare namespace StageAddress {
+  /**
+   * The encoded form accepted by the `StageAddress` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = OnWorkersDev.Encoded | OnHostname.Encoded | IntegrationHostname.Encoded
 }
 
@@ -507,6 +562,11 @@ export class NotGiven extends S.Opaque<NotGiven, { readonly brand: unique symbol
  * @category models
  */
 export declare namespace NotGiven {
+  /**
+   * The encoded form accepted by the `NotGiven` schema, with `from`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: "Nowhere"
   }
@@ -599,6 +659,11 @@ export class SendsNothing extends S.Opaque<SendsNothing, { readonly brand: uniqu
  * @category models
  */
 export declare namespace SendsNothing {
+  /**
+   * The encoded form accepted by the `SendsNothing` schema, with `to`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly to: "Nowhere"
   }
@@ -634,6 +699,11 @@ export class ToCollector extends S.Opaque<ToCollector, { readonly brand: unique 
  * @category models
  */
 export declare namespace ToCollector {
+  /**
+   * The encoded form accepted by the `ToCollector` schema, with `to`, `address`, `authorization`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly to: "Collector"
     // literal-case: an environment variable name the deploy reads
@@ -672,6 +742,11 @@ export type TelemetrySource = typeof TelemetrySource.Type
  * @category models
  */
 export declare namespace TelemetrySource {
+  /**
+   * The encoded form accepted by the `TelemetrySource` schema.
+   *
+   * @category models
+   */
   export type Encoded = SendsNothing.Encoded | ToCollector.Encoded
 }
 
@@ -728,6 +803,11 @@ export type CollectorAddress = typeof CollectorAddress.Type
  * @category models
  */
 export declare namespace CollectorAddress {
+  /**
+   * The encoded form accepted by the `CollectorAddress` schema, with `traces`, `logs`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -839,6 +919,11 @@ export type AccessEmails = typeof AccessEmails.Type
  * @category models
  */
 export declare namespace AccessEmails {
+  /**
+   * The encoded form accepted by the `AccessEmails` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -904,6 +989,11 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
  * @category models
  */
 export declare namespace ProductionPlan {
+  /**
+   * The encoded form accepted by the `ProductionPlan` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Production"
     // literal-case: the stage name people supply to Alchemy's --stage option
@@ -998,6 +1088,11 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
  * @category models
  */
 export declare namespace StagingPlan {
+  /**
+   * The encoded form accepted by the `StagingPlan` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Staging"
     // literal-case: the stage name people supply to Alchemy's --stage option
@@ -1051,6 +1146,11 @@ export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique 
  * @category models
  */
 export declare namespace PreviewPlan {
+  /**
+   * The encoded form accepted by the `PreviewPlan` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Preview"
     readonly stage: PreviewStageName.Encoded
@@ -1089,6 +1189,11 @@ export class TestPlan extends S.Opaque<TestPlan, { readonly brand: unique symbol
  * @category models
  */
 export declare namespace TestPlan {
+  /**
+   * The encoded form accepted by the `TestPlan` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Test"
     readonly stage: TestStageName.Encoded
@@ -1126,6 +1231,11 @@ export class PersonalPlan extends S.Opaque<PersonalPlan, { readonly brand: uniqu
  * @category models
  */
 export declare namespace PersonalPlan {
+  /**
+   * The encoded form accepted by the `PersonalPlan` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Personal"
     readonly stage: PersonalStageName.Encoded
@@ -1166,6 +1276,11 @@ export type StagePlan = typeof StagePlan.Type
  * @category models
  */
 export declare namespace StagePlan {
+  /**
+   * The encoded form accepted by the `StagePlan` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | PersonalPlan.Encoded
     | TestPlan.Encoded
@@ -1207,6 +1322,11 @@ export type PlanSource = typeof PlanSource.Type
  * @category models
  */
 export declare namespace PlanSource {
+  /**
+   * The encoded form accepted by the `PlanSource` schema, with `from`, `variable`.
+   *
+   * @category models
+   */
   export type Encoded = { readonly from: "Nowhere" } | { readonly from: "Environment"; readonly variable: string }
 }
 

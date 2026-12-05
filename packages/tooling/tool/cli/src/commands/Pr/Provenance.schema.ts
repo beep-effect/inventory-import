@@ -84,6 +84,11 @@ export type TitleText = typeof TitleText.Type
  * @category models
  */
 export declare namespace TitleText {
+  /**
+   * The encoded form accepted by the `TitleText` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -114,6 +119,11 @@ export type Title = typeof Title.Type
  * @category models
  */
 export declare namespace Title {
+  /**
+   * The encoded form accepted by the `Title` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -143,6 +153,11 @@ export type SessionKey = typeof SessionKey.Type
  * @category models
  */
 export declare namespace SessionKey {
+  /**
+   * The encoded form accepted by the `SessionKey` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -197,6 +212,11 @@ export type Slug = typeof Slug.Type
  * @category models
  */
 export declare namespace Slug {
+  /**
+   * The encoded form accepted by the `Slug` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -226,6 +246,11 @@ export type NamedSlug = typeof NamedSlug.Type
  * @category models
  */
 export declare namespace NamedSlug {
+  /**
+   * The encoded form accepted by the `NamedSlug` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -256,6 +281,11 @@ export type KnownSlug = typeof KnownSlug.Type
  * @category models
  */
 export declare namespace KnownSlug {
+  /**
+   * The encoded form accepted by the `KnownSlug` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -286,6 +316,11 @@ export type Place = typeof Place.Type
  * @category models
  */
 export declare namespace Place {
+  /**
+   * The encoded form accepted by the `Place` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -315,6 +350,11 @@ export type NamedPlace = typeof NamedPlace.Type
  * @category models
  */
 export declare namespace NamedPlace {
+  /**
+   * The encoded form accepted by the `NamedPlace` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -345,6 +385,11 @@ export type KnownPlace = typeof KnownPlace.Type
  * @category models
  */
 export declare namespace KnownPlace {
+  /**
+   * The encoded form accepted by the `KnownPlace` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -370,6 +415,11 @@ export type PrNumber = typeof PrNumber.Type
  * @category models
  */
 export declare namespace PrNumber {
+  /**
+   * The encoded form accepted by the `PrNumber` schema.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -399,6 +449,11 @@ export type Harness = typeof Harness.Type
  * @category models
  */
 export declare namespace Harness {
+  /**
+   * The encoded form accepted by the `Harness` schema.
+   *
+   * @category models
+   */
   export type Encoded = "ClaudeCode" | "Codex" | "Unknown"
 }
 
@@ -478,6 +533,11 @@ export type Role = typeof Role.Type
  * @category models
  */
 export declare namespace Role {
+  /**
+   * The encoded form accepted by the `Role` schema.
+   *
+   * @category models
+   */
   export type Encoded = "Opened" | "Pushed"
 }
 
@@ -536,6 +596,11 @@ export type PacketRoot = typeof PacketRoot.Type
  * @category models
  */
 export declare namespace PacketRoot {
+  /**
+   * The encoded form accepted by the `PacketRoot` schema, with `brand`.
+   *
+   * @category models
+   */
   export type Encoded = "goals" | "explorations"
 }
 
@@ -563,6 +628,11 @@ export class Packet extends S.Opaque<Packet, { readonly brand: unique symbol }>(
  * @category models
  */
 export declare namespace Packet {
+  /**
+   * The encoded form accepted by the `Packet` schema, with `root`, `slug`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly root: PacketRoot.Encoded
     readonly slug: string
@@ -664,6 +734,11 @@ export class SessionFacts extends S.Opaque<SessionFacts, { readonly brand: uniqu
  * @category models
  */
 export declare namespace SessionFacts {
+  /**
+   * The encoded form accepted by the `SessionFacts` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly threadId?: string
     readonly sessionId?: string
@@ -698,6 +773,11 @@ export class Session extends S.Opaque<Session, { readonly brand: unique symbol }
  * @category models
  */
 export declare namespace Session {
+  /**
+   * The encoded form accepted by the `Session` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly threadId?: string
     readonly sessionId?: string
@@ -737,6 +817,11 @@ export class Footer extends S.Opaque<Footer, { readonly brand: unique symbol }>(
  * @category models
  */
 export declare namespace Footer {
+  /**
+   * The encoded form accepted by the `Footer` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly schemaVersion: 1
     readonly pr?: number

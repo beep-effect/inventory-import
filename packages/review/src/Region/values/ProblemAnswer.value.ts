@@ -86,8 +86,18 @@ export declare namespace ProblemAnswer {
   export type Type = Extract<ProblemAnswer, { readonly kind: "Type" }>
   /** Nothing on this screen. */
   export type None = Extract<ProblemAnswer, { readonly kind: "None" }>
+  /**
+   * The encoded form accepted by the `ProblemAnswer` schema.
+   *
+   * @category models
+   */
   export type Encoded = Proposal.Encoded | Pick.Encoded | Type.Encoded | None.Encoded
   export namespace Proposal {
+    /**
+     * The `Proposal` case of `ProblemAnswer` in its serialized form, with `fix`, `column`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Fix"
       readonly fix: Fix.Encoded
@@ -95,6 +105,11 @@ export declare namespace ProblemAnswer {
     }
   }
   export namespace Pick {
+    /**
+     * The `Pick` case of `ProblemAnswer` in its serialized form, with `column`, `choices`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Pick"
       readonly column: ColumnKey.Encoded
@@ -102,12 +117,22 @@ export declare namespace ProblemAnswer {
     }
   }
   export namespace Type {
+    /**
+     * The `Type` case of `ProblemAnswer` in its serialized form, with `column`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Type"
       readonly column: ColumnKey.Encoded
     }
   }
   export namespace None {
+    /**
+     * The `None` case of `ProblemAnswer` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "None"
     }

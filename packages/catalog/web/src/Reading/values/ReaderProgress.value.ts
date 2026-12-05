@@ -57,6 +57,11 @@ export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: u
     )
 ) {}
 export declare namespace ReaderProgress {
+  /**
+   * The encoded form accepted by the `ReaderProgress` schema, with `rowsRead`, `rowsAbout`, `exact`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowsRead: number
     readonly rowsAbout: number | null

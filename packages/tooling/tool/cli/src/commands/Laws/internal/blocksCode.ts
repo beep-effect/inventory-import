@@ -155,7 +155,17 @@ export type BlocksRead = typeof BlocksRead.Type
 /** The encoded value of `BlocksRead`, written out, and each of its cases. */
 export declare namespace BlocksRead {
   export type Read = Extract<BlocksRead, { readonly _tag: "Read" }>
+  /**
+   * The wire representation of the `Read` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Read {
+    /**
+     * The `Read` case of `BlocksRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Read"
       readonly found: ReadonlyArray<{
@@ -170,12 +180,27 @@ export declare namespace BlocksRead {
     }
   }
   export type Unread = Extract<BlocksRead, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `BlocksRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `BlocksRead` in its serialized form, with `complaint`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly complaint: string
     }
   }
+  /**
+   * The encoded form accepted by the `BlocksRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 

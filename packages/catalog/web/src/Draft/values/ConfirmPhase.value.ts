@@ -24,5 +24,10 @@ export const ConfirmPhase = LiteralKit(["Idle", "Waiting", "Out"]).pipe(
 )
 export type ConfirmPhase = typeof ConfirmPhase.Type
 export declare namespace ConfirmPhase {
+  /**
+   * The encoded form accepted by the `ConfirmPhase` schema.
+   *
+   * @category models
+   */
   export type Encoded = "Idle" | "Waiting" | "Out"
 }
