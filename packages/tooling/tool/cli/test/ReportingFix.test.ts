@@ -226,13 +226,19 @@ describe("SafeFixes with the registry's laws, reporting among them", () => {
     return yield* fixes.fixFile(input)
   })
 
-  it("lists the reporting law after the three before it", () => {
+  it("lists the reporting law after the four before it", () => {
     expect(
       A.take(
         A.map(safeFixSpecs, (spec) => spec.check),
-        4
+        5
       )
-    ).toEqual(["option-identity:check", "test-bodies:check", "hazards:check", "reporting:check"])
+    ).toEqual([
+      "option-identity:check",
+      "test-bodies:check",
+      "hazards:check",
+      "module-headers:check",
+      "reporting:check"
+    ])
   })
 
   it.effect(
