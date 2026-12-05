@@ -20,6 +20,8 @@ export type ReferenceLineProps = { readonly reference: O.Option<string> }
  * Shows the complete trace ID in monospace on a separate line below the failure message. An absent reference
  * produces no line.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-reference-on-its-own-line
  *
  * @category constructors
