@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import type { PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
+import type { PropertyMetricKind } from "@beep/table-schema/Aggregation"
 import type { Calculation } from "@beep/table-schema/Totals"
 
 /**

@@ -16,7 +16,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { cannotHoldWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { heldRepresentation } from "../table/Classify.rules.ts"

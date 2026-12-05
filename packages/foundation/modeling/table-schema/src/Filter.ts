@@ -9,9 +9,9 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { PropertySelector } from "./Property.model.ts"
+import { PropertySelector } from "./Property.ts"
 import { RecursiveArraySizeHint } from "./RecursionHint.ts"
-import { ScalarValue } from "./Value.model.ts"
+import { ScalarValue } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -447,9 +447,9 @@ const PropertyFilterKind = ObjectFilterKind.omit(["And", "Or", "Not"])
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
- * import { PropertyByName } from "@beep/table-schema/Property.model"
- * import { And, GreaterThan, PropertyFilter } from "@beep/table-schema/Filter.model"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
+ * import { PropertyByName } from "@beep/table-schema/Property"
+ * import { And, GreaterThan, PropertyFilter } from "@beep/table-schema/Filter"
  *
  * const older = GreaterThan.make({ property: PropertyByName.make({ apiName: PropertyApiName.make("age") }), value: 21 })
  * const isLeaf = S.is(PropertyFilter)

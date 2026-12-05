@@ -16,7 +16,7 @@ import { FilterMenuRow } from "./FilterMenu.ts"
 import { draftOf, rowFrom } from "./FilterMenu.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import { TableQuery } from "@beep/table-schema/TableQuery"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 const table = Result.getOrThrow(everyTypeTable)
 const rows = Result.getOrThrow(everyTypeRows)

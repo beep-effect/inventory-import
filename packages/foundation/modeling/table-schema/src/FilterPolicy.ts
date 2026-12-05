@@ -14,14 +14,14 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { PropertyTypeKind } from "./DataType.values.ts"
-import { foldFilter } from "./Filter.behavior.ts"
-import { ObjectFilter, PropertyFilter } from "./Filter.model.ts"
-import type { PropertyApiName } from "./Identifier.model.ts"
-import { operandType, selectedType } from "./Property.behavior.ts"
-import type { PropertyDefinition } from "./Property.model.ts"
-import { PropertySelector, PropertyType } from "./Property.model.ts"
-import type { ScalarValue } from "./Value.model.ts"
+import { PropertyTypeKind } from "./DataTypeValues.ts"
+import { ObjectFilter, PropertyFilter } from "./Filter.ts"
+import { foldFilter } from "./FilterBehavior.ts"
+import type { PropertyApiName } from "./Identifier.ts"
+import type { PropertyDefinition } from "./Property.ts"
+import { PropertySelector, PropertyType } from "./Property.ts"
+import { operandType, selectedType } from "./PropertyBehavior.ts"
+import type { ScalarValue } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -82,7 +82,7 @@ export declare namespace FilterOperator {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { PropertyOperator } from "@beep/table-schema/Filter.policy"
+ * import { PropertyOperator } from "@beep/table-schema/FilterPolicy"
  *
  * const isPropertyOperator = S.is(PropertyOperator)
  * const verdicts = [isPropertyOperator("Eq"), isPropertyOperator("And"), PropertyOperator.literals.length]
@@ -125,7 +125,7 @@ export declare namespace PropertyOperator {
  * **Example** (List the comparison operators)
  *
  * ```ts
- * import { ComparisonOperator } from "@beep/table-schema/Filter.policy"
+ * import { ComparisonOperator } from "@beep/table-schema/FilterPolicy"
  *
  * ComparisonOperator.literals // => ["Lt", "Gt", "Lte", "Gte", "Eq"]
  * ```
@@ -155,7 +155,7 @@ export declare namespace ComparisonOperator {
  * **Example** (List the membership operators)
  *
  * ```ts
- * import { MembershipOperator } from "@beep/table-schema/Filter.policy"
+ * import { MembershipOperator } from "@beep/table-schema/FilterPolicy"
  *
  * MembershipOperator.literals // => ["In", "IsNull", "Contains"]
  * ```
@@ -185,7 +185,7 @@ export declare namespace MembershipOperator {
  * **Example** (List the text operators)
  *
  * ```ts
- * import { TextOperator } from "@beep/table-schema/Filter.policy"
+ * import { TextOperator } from "@beep/table-schema/FilterPolicy"
  *
  * TextOperator.literals // => ["ContainsText", "StartsWith", "EndsWith"]
  * ```
@@ -215,7 +215,7 @@ export declare namespace TextOperator {
  * **Example** (List the logical operators)
  *
  * ```ts
- * import { LogicalOperator } from "@beep/table-schema/Filter.policy"
+ * import { LogicalOperator } from "@beep/table-schema/FilterPolicy"
  *
  * LogicalOperator.literals // => ["And", "Or", "Not"]
  * ```
@@ -258,7 +258,7 @@ const structOperators = ["IsNull"] as const
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { allowedOperators } from "@beep/table-schema/Filter.policy"
+ * import { allowedOperators } from "@beep/table-schema/FilterPolicy"
  *
  * const allows = (operators: ReadonlyArray<string>, operator: string) => A.contains(operators, operator)
  * const verdicts = [
@@ -312,9 +312,9 @@ export type OperatorOf<T extends PropertyTypeKind> = (typeof allowedOperators)[T
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { IntegerType } from "@beep/table-schema/DataType.model"
- * import { ArrayType } from "@beep/table-schema/Property.model"
- * import { operatorsOf } from "@beep/table-schema/Filter.policy"
+ * import { IntegerType } from "@beep/table-schema/DataType"
+ * import { ArrayType } from "@beep/table-schema/Property"
+ * import { operatorsOf } from "@beep/table-schema/FilterPolicy"
  *
  * const operators = operatorsOf(ArrayType.make({ elementType: IntegerType.make({}) }))
  * const verdicts = [A.contains(operators, "Contains"), A.contains(operators, "Lt"), A.contains(operators, "Regex")]
@@ -338,7 +338,7 @@ export const operatorsOf = (type: PropertyType): ReadonlyArray<PropertyOperator>
  * **Example** (List the operand families)
  *
  * ```ts
- * import { OperandFamily } from "@beep/table-schema/Filter.policy"
+ * import { OperandFamily } from "@beep/table-schema/FilterPolicy"
  *
  * OperandFamily.literals // => ["Text", "Number", "Boolean"]
  * ```
@@ -368,7 +368,7 @@ export declare namespace OperandFamily {
  * **Example** (Classify operands by their JSON form)
  *
  * ```ts
- * import { operandFamily } from "@beep/table-schema/Filter.policy"
+ * import { operandFamily } from "@beep/table-schema/FilterPolicy"
  *
  * const families = [operandFamily("Ishmael"), operandFamily("2021-01-04"), operandFamily(3.5), operandFamily(true)]
  * families // => ["Text", "Text", "Number", "Boolean"]
@@ -415,9 +415,9 @@ export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<
  * **Example** (An array of longs compares as a long does)
  *
  * ```ts
- * import { LongType } from "@beep/table-schema/DataType.model"
- * import { ArrayType } from "@beep/table-schema/Property.model"
- * import { operandsOf } from "@beep/table-schema/Filter.policy"
+ * import { LongType } from "@beep/table-schema/DataType"
+ * import { ArrayType } from "@beep/table-schema/Property"
+ * import { operandsOf } from "@beep/table-schema/FilterPolicy"
  *
  * operandsOf(ArrayType.make({ elementType: LongType.make({}) })) // => ["Text", "Number"]
  * ```
@@ -574,7 +574,7 @@ export declare namespace EmptyCombinator {
  * **Example** (Explain a violation in words)
  *
  * ```ts
- * import { EmptyCombinator, FilterViolation } from "@beep/table-schema/Filter.policy"
+ * import { EmptyCombinator, FilterViolation } from "@beep/table-schema/FilterPolicy"
  *
  * const explain = FilterViolation.match({
  *   UnknownProperty: ({ operator }) => `${operator} tests an undeclared property`,
@@ -700,11 +700,11 @@ export const checkFilter: {
    * ```ts
    * import * as A from "effect/Array"
    * import { pipe } from "effect/Function"
-   * import { BooleanType, StringType } from "@beep/table-schema/DataType.model"
-   * import { gt } from "@beep/table-schema/Filter.behavior"
-   * import { checkFilter } from "@beep/table-schema/Filter.policy"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { BooleanType, StringType } from "@beep/table-schema/DataType"
+   * import { gt } from "@beep/table-schema/FilterBehavior"
+   * import { checkFilter } from "@beep/table-schema/FilterPolicy"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const properties = {
    *   [PropertyApiName.make("name")]: PropertyDefinition.make({ dataType: StringType.make({}) }),
@@ -721,11 +721,11 @@ export const checkFilter: {
    * **Example** (Admit a test on a name)
    *
    * ```ts
-   * import { BooleanType, StringType } from "@beep/table-schema/DataType.model"
-   * import { eq } from "@beep/table-schema/Filter.behavior"
-   * import { checkFilter } from "@beep/table-schema/Filter.policy"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { BooleanType, StringType } from "@beep/table-schema/DataType"
+   * import { eq } from "@beep/table-schema/FilterBehavior"
+   * import { checkFilter } from "@beep/table-schema/FilterPolicy"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const properties = {
    *   [PropertyApiName.make("name")]: PropertyDefinition.make({ dataType: StringType.make({}) }),

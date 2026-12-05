@@ -9,7 +9,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import { checkOrdering } from "@beep/table-schema/Ordering.policy"
+import { checkOrdering } from "@beep/table-schema/OrderingPolicy"
 import { compileFilter } from "./Evaluate.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import { orderFor, sortRows } from "./Order.rules.ts"

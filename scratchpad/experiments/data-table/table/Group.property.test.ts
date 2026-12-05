@@ -11,7 +11,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { GroupedValue } from "@beep/table-schema/Group"
 import type { LevelReader } from "./Group.rules.ts"
 import { groupTree } from "./Group.rules.ts"

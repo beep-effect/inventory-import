@@ -24,11 +24,11 @@ import {
   ShortType,
   StringType,
   TimestampType
-} from "./DataType.model.ts"
-import { ValueTypeKind } from "./DataType.values.ts"
-import { PropertyApiName, ValueTypeApiName } from "./Identifier.model.ts"
+} from "./DataType.ts"
+import { ValueTypeKind } from "./DataTypeValues.ts"
+import { PropertyApiName, ValueTypeApiName } from "./Identifier.ts"
 import { RecursiveArraySizeHint } from "./RecursionHint.ts"
-import { ScalarValue } from "./Value.model.ts"
+import { ScalarValue } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 const suspendedFieldType = S.suspend(
@@ -72,7 +72,7 @@ const suspendedConstraint = S.suspend(
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { StructFieldName } from "@beep/table-schema/ValueType.model"
+ * import { StructFieldName } from "@beep/table-schema/ValueType"
  *
  * const isFieldName = S.is(StructFieldName)
  * const verdicts = [isFieldName("street"), isFieldName("")]
@@ -113,7 +113,7 @@ export declare namespace StructFieldName {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { ValueTypeVersion } from "@beep/table-schema/ValueType.model"
+ * import { ValueTypeVersion } from "@beep/table-schema/ValueType"
  *
  * const isVersion = S.is(ValueTypeVersion)
  * const verdicts = [isVersion("1.0.0"), isVersion("draft"), isVersion("")]
@@ -279,8 +279,8 @@ export declare namespace ValueTypeStruct {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { StringType } from "@beep/table-schema/DataType.model"
- * import { ValueTypeArray, ValueTypeFieldType } from "@beep/table-schema/ValueType.model"
+ * import { StringType } from "@beep/table-schema/DataType"
+ * import { ValueTypeArray, ValueTypeFieldType } from "@beep/table-schema/ValueType"
  *
  * const isComposite = ValueTypeFieldType.isAnyOf(["Array", "Struct"])
  * const tags = ValueTypeArray.make({ elementType: O.some(StringType.make({})) })
@@ -347,7 +347,7 @@ export declare namespace ValueTypeFieldType {
  * **Example** (List the constraint kinds in wire order)
  *
  * ```ts
- * import { ValueTypeConstraintKind } from "@beep/table-schema/ValueType.model"
+ * import { ValueTypeConstraintKind } from "@beep/table-schema/ValueType"
  *
  * const kinds = ValueTypeConstraintKind.literals
  * kinds // => ["Struct", "Regex", "Array", "Length", "Range", "Enum"]
@@ -497,7 +497,7 @@ export declare namespace ArrayConstraint {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { LengthConstraint } from "@beep/table-schema/ValueType.model"
+ * import { LengthConstraint } from "@beep/table-schema/ValueType"
  *
  * const encode = S.encodeEffect(LengthConstraint)
  * const wire = await Effect.runPromise(
@@ -605,7 +605,7 @@ export declare namespace LengthConstraint {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { ValueRangeConstraint } from "@beep/table-schema/ValueType.model"
+ * import { ValueRangeConstraint } from "@beep/table-schema/ValueType"
  *
  * const encode = S.encodeEffect(ValueRangeConstraint)
  * const wire = await Effect.runPromise(
@@ -773,9 +773,9 @@ export declare namespace ValueTypeConstraint {
  * **Example** (Declare a constrained text type)
  *
  * ```ts
- * import { StringType } from "@beep/table-schema/DataType.model"
- * import { ValueTypeApiName } from "@beep/table-schema/Identifier.model"
- * import { LengthConstraint, OntologyValueType, RegexConstraint, ValueTypeVersion } from "@beep/table-schema/ValueType.model"
+ * import { StringType } from "@beep/table-schema/DataType"
+ * import { ValueTypeApiName } from "@beep/table-schema/Identifier"
+ * import { LengthConstraint, OntologyValueType, RegexConstraint, ValueTypeVersion } from "@beep/table-schema/ValueType"
  *
  * const emailAddress = OntologyValueType.make({
  *   apiName: ValueTypeApiName.make("emailAddress"),

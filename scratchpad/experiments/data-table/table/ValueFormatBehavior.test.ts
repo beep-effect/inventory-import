@@ -10,12 +10,12 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
 import { formatMoney } from "../primitives/CellFormat.rules.ts"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import { Day } from "@beep/table-schema/Value.model"
-import type { FormatContext, FormatInput as FormatInputType } from "@beep/table-schema/ValueFormat.behavior"
-import type { NumberFormat as NumberFormatType } from "@beep/table-schema/ValueFormat.model"
-import { Affix, DatetimeFormat, DatetimeTimezone, DurationFormatStyle, NumberFormat, NumberFormatOptions, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
-import { FormatInput, FormatRefused, formatValue, siblingText } from "@beep/table-schema/ValueFormat.behavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { Day } from "@beep/table-schema/Value"
+import type { FormatContext, FormatInput as FormatInputType } from "@beep/table-schema/ValueFormatBehavior"
+import type { NumberFormat as NumberFormatType } from "@beep/table-schema/ValueFormat"
+import { Affix, DatetimeFormat, DatetimeTimezone, DurationFormatStyle, NumberFormat, NumberFormatOptions, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
+import { FormatInput, FormatRefused, formatValue, siblingText } from "@beep/table-schema/ValueFormatBehavior"
 
 const uom = PropertyApiName.make("uom")
 const zone = PropertyApiName.make("zone")

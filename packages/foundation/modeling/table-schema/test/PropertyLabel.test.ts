@@ -3,10 +3,10 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import { propertyLabel } from "@beep/table-schema/Property.behavior"
-import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property.model"
+import { IntegerType, StringType } from "@beep/table-schema/DataType"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property"
+import { propertyLabel } from "@beep/table-schema/PropertyBehavior"
 
 // What a label says, read with the union's own match.
 const said = PropertyLabel.match({

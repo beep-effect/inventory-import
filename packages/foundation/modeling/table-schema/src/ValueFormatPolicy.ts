@@ -15,19 +15,19 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { PropertyTypeKind } from "./DataType.values.ts"
-import { PropertyApiName } from "./Identifier.model.ts"
-import type { PropertyDefinition } from "./Property.model.ts"
-import { PropertyType } from "./Property.model.ts"
-import type { ValueFormat } from "./ValueFormat.model.ts"
+import { PropertyTypeKind } from "./DataTypeValues.ts"
+import { PropertyApiName } from "./Identifier.ts"
+import type { PropertyDefinition } from "./Property.ts"
+import { PropertyType } from "./Property.ts"
+import type { ValueFormat } from "./ValueFormat.ts"
 import {
   DatetimeFormat,
   DatetimeTimezone,
   NumberFormat,
   PropertyOrConstant,
   ValueFormat as ValueFormatSchema
-} from "./ValueFormat.model.ts"
-import { DatetimePreset, NumberFormatKind, ValueFormatKind } from "./ValueFormat.values.ts"
+} from "./ValueFormat.ts"
+import { DatetimePreset, NumberFormatKind, ValueFormatKind } from "./ValueFormatValues.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -46,7 +46,7 @@ const noFormats = [] as const
  * **Example** (Look up the rules of a type tag)
  *
  * ```ts
- * import { allowedFormats } from "@beep/table-schema/ValueFormat.policy"
+ * import { allowedFormats } from "@beep/table-schema/ValueFormatPolicy"
  *
  * const facts = [allowedFormats.Integer, allowedFormats.Array]
  * facts // => [["Number"], []]
@@ -72,7 +72,7 @@ export const allowedFormats = {
 
 const everyNumberFormat = NumberFormatKind.literals
 
-// Fixed values label integer keys (`ValueFormat.model.ts`, `FixedValueKey`): a number with a fraction has no label.
+// Fixed values label integer keys (`ValueFormat.ts`, `FixedValueKey`): a number with a fraction has no label.
 const fractionalNumberFormats = A.filter(everyNumberFormat, (kind) => kind !== "FixedValues")
 
 /**
@@ -409,10 +409,10 @@ export const checkFormatSibling: {
    *
    * ```ts
    * import { pipe } from "effect/Function"
-   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
-   * import { checkFormatSibling } from "@beep/table-schema/ValueFormat.policy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { checkFormatSibling } from "@beep/table-schema/ValueFormatPolicy"
    *
    * const quantity = PropertyApiName.make("quantityOnHand")
    * const uom = PropertyApiName.make("uom")
@@ -433,10 +433,10 @@ export const checkFormatSibling: {
    *
    * ```ts
    * import * as A from "effect/Array"
-   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
-   * import { checkFormatSibling } from "@beep/table-schema/ValueFormat.policy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { checkFormatSibling } from "@beep/table-schema/ValueFormatPolicy"
    *
    * const quantity = PropertyApiName.make("quantityOnHand")
    * const uom = PropertyApiName.make("uom")
@@ -478,11 +478,11 @@ export const checkFormat: {
    *
    * ```ts
    * import { pipe } from "effect/Function"
-   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
-   * import { NumberFormat, NumberValueFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
-   * import { checkFormat } from "@beep/table-schema/ValueFormat.policy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { NumberFormat, NumberValueFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
+   * import { checkFormat } from "@beep/table-schema/ValueFormatPolicy"
    *
    * const quantity = PropertyApiName.make("quantityOnHand")
    * const uom = PropertyApiName.make("uom")
@@ -512,11 +512,11 @@ export const checkFormat: {
    *
    * ```ts
    * import * as A from "effect/Array"
-   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
-   * import { NumberFormat, NumberValueFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
-   * import { checkFormat } from "@beep/table-schema/ValueFormat.policy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { NumberFormat, NumberValueFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
+   * import { checkFormat } from "@beep/table-schema/ValueFormatPolicy"
    *
    * const quantity = PropertyApiName.make("quantityOnHand")
    * const uom = PropertyApiName.make("uom")

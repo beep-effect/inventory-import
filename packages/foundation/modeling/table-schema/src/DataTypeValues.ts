@@ -18,7 +18,7 @@ import { $I } from "./internal/identity.ts"
  * **Example** (Derive a universe from the master vocabulary)
  *
  * ```ts
- * import { DataTypeKind, PropertyTypeKind } from "@beep/table-schema/DataType.values"
+ * import { DataTypeKind, PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
  *
  * const sizes = [DataTypeKind.literals.length, PropertyTypeKind.literals.length]
  * sizes // => [13, 13]
@@ -191,7 +191,7 @@ export declare namespace ValueTypeKind {
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { NumericKind } from "@beep/table-schema/DataType.values"
+ * import { NumericKind } from "@beep/table-schema/DataTypeValues"
  *
  * const travelsAsText = NumericKind.match({
  *   Byte: () => false,
@@ -236,7 +236,7 @@ export declare namespace NumericKind {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { TemporalKind } from "@beep/table-schema/DataType.values"
+ * import { TemporalKind } from "@beep/table-schema/DataTypeValues"
  *
  * const isTemporal = S.is(TemporalKind)
  * const verdicts = [isTemporal("Date"), isTemporal("Timestamp"), isTemporal("datetime")]
@@ -278,7 +278,7 @@ export declare namespace TemporalKind {
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { NumericKind, PrimaryKeyKind } from "@beep/table-schema/DataType.values"
+ * import { NumericKind, PrimaryKeyKind } from "@beep/table-schema/DataTypeValues"
  *
  * const neverKeys = A.difference(NumericKind.literals, PrimaryKeyKind.literals)
  * neverKeys // => ["Float", "Decimal"]
@@ -333,7 +333,7 @@ export declare namespace PrimaryKeyKind {
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { PropertyTypeKind, SharedValueKind } from "@beep/table-schema/DataType.values"
+ * import { PropertyTypeKind, SharedValueKind } from "@beep/table-schema/DataTypeValues"
  *
  * const ownRows = A.difference(PropertyTypeKind.literals, SharedValueKind.literals)
  * ownRows // => ["Array", "Struct"]

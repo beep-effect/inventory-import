@@ -12,13 +12,13 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { AggregationKind } from "./Aggregation.model.ts"
-import { Aggregation, GroupBy, GroupByKind, PropertyMetricKind } from "./Aggregation.model.ts"
-import { PropertyTypeKind } from "./DataType.values.ts"
-import type { PropertyApiName } from "./Identifier.model.ts"
-import { selectedType } from "./Property.behavior.ts"
-import type { PropertyDefinition } from "./Property.model.ts"
-import { PropertySelector, PropertyType } from "./Property.model.ts"
+import type { AggregationKind } from "./Aggregation.ts"
+import { Aggregation, GroupBy, GroupByKind, PropertyMetricKind } from "./Aggregation.ts"
+import { PropertyTypeKind } from "./DataTypeValues.ts"
+import type { PropertyApiName } from "./Identifier.ts"
+import type { PropertyDefinition } from "./Property.ts"
+import { PropertySelector, PropertyType } from "./Property.ts"
+import { selectedType } from "./PropertyBehavior.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -45,7 +45,7 @@ const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "
  * **Example** (Look up the metrics of a type tag)
  *
  * ```ts
- * import { allowedMetrics } from "@beep/table-schema/Aggregation.policy"
+ * import { allowedMetrics } from "@beep/table-schema/AggregationPolicy"
  *
  * const facts = [allowedMetrics.Timestamp, allowedMetrics.String]
  * facts // => [["Filled", "ExactDistinct", "Min", "Max"], ["Filled", "ExactDistinct"]]
@@ -83,9 +83,9 @@ export type MetricOf<T extends PropertyTypeKind> = (typeof allowedMetrics)[T][nu
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { metricsFor } from "@beep/table-schema/Aggregation.policy"
- * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
- * import { ArrayType } from "@beep/table-schema/Property.model"
+ * import { metricsFor } from "@beep/table-schema/AggregationPolicy"
+ * import { IntegerType, StringType } from "@beep/table-schema/DataType"
+ * import { ArrayType } from "@beep/table-schema/Property"
  *
  * const scores = ArrayType.make({ elementType: IntegerType.make({}) })
  * const facts = [A.contains(metricsFor(scores), "Sum"), A.contains(metricsFor(StringType.make({})), "Sum")]
@@ -143,9 +143,9 @@ export type GroupingOf<T extends PropertyTypeKind> = (typeof allowedGroupings)[T
  * **Example** (Read the groupings of an array of strings)
  *
  * ```ts
- * import { groupingsFor } from "@beep/table-schema/Aggregation.policy"
- * import { StringType } from "@beep/table-schema/DataType.model"
- * import { ArrayType } from "@beep/table-schema/Property.model"
+ * import { groupingsFor } from "@beep/table-schema/AggregationPolicy"
+ * import { StringType } from "@beep/table-schema/DataType"
+ * import { ArrayType } from "@beep/table-schema/Property"
  *
  * const tags = ArrayType.make({ elementType: StringType.make({}) })
  * groupingsFor(tags) // => ["Exact"]
@@ -172,7 +172,7 @@ export const groupingsFor = (type: PropertyType): ReadonlyArray<GroupByKind> =>
  * **Example** (Describe a result kind)
  *
  * ```ts
- * import { MetricResultKind } from "@beep/table-schema/Aggregation.policy"
+ * import { MetricResultKind } from "@beep/table-schema/AggregationPolicy"
  *
  * const describe = MetricResultKind.match({
  *   Integer: () => "a whole number",
@@ -207,7 +207,7 @@ export declare namespace MetricResultKind {
  * **Example** (Tell which metrics keep the property's type)
  *
  * ```ts
- * import { metricResultKind } from "@beep/table-schema/Aggregation.policy"
+ * import { metricResultKind } from "@beep/table-schema/AggregationPolicy"
  *
  * const facts = [metricResultKind.Count, metricResultKind.Avg, metricResultKind.Max]
  * facts // => ["Integer", "Numeric", "SameAsProperty"]
@@ -347,9 +347,9 @@ export declare namespace GroupingNotAllowed {
  * **Example** (Explain a violation in words)
  *
  * ```ts
- * import { AggregationViolation, MetricNotAllowed } from "@beep/table-schema/Aggregation.policy"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
- * import { PropertyByName } from "@beep/table-schema/Property.model"
+ * import { AggregationViolation, MetricNotAllowed } from "@beep/table-schema/AggregationPolicy"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
+ * import { PropertyByName } from "@beep/table-schema/Property"
  *
  * const explain = AggregationViolation.match({
  *   UnknownProperty: ({ operation }) => `${operation} reads an undeclared property`,
@@ -463,12 +463,12 @@ export const checkAggregation: {
    * ```ts
    * import * as A from "effect/Array"
    * import { pipe } from "effect/Function"
-   * import { sum } from "@beep/table-schema/Aggregation.behavior"
-   * import { AggregateRequest } from "@beep/table-schema/Aggregation.model"
-   * import { checkAggregation } from "@beep/table-schema/Aggregation.policy"
-   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { sum } from "@beep/table-schema/AggregationBehavior"
+   * import { AggregateRequest } from "@beep/table-schema/Aggregation"
+   * import { checkAggregation } from "@beep/table-schema/AggregationPolicy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const quantity = PropertyApiName.make("quantity")
    * const name = PropertyApiName.make("name")
@@ -492,12 +492,12 @@ export const checkAggregation: {
    * **Example** (Admit the sum of a quantity)
    *
    * ```ts
-   * import { sum } from "@beep/table-schema/Aggregation.behavior"
-   * import { AggregateRequest } from "@beep/table-schema/Aggregation.model"
-   * import { checkAggregation } from "@beep/table-schema/Aggregation.policy"
-   * import { IntegerType, StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { sum } from "@beep/table-schema/AggregationBehavior"
+   * import { AggregateRequest } from "@beep/table-schema/Aggregation"
+   * import { checkAggregation } from "@beep/table-schema/AggregationPolicy"
+   * import { IntegerType, StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const quantity = PropertyApiName.make("quantity")
    * const name = PropertyApiName.make("name")

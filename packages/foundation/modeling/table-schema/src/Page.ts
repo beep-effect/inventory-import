@@ -28,7 +28,7 @@ import { $I } from "./internal/identity.ts"
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { PageToken } from "@beep/table-schema/Page.model"
+ * import { PageToken } from "@beep/table-schema/Page"
  *
  * const isToken = S.is(PageToken)
  * const verdicts = [isToken(PageToken.make("v1.000000000000000a")), isToken("")]
@@ -69,7 +69,7 @@ export declare namespace PageToken {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { PageSize } from "@beep/table-schema/Page.model"
+ * import { PageSize } from "@beep/table-schema/Page"
  *
  * const isPageSize = S.is(PageSize)
  * const verdicts = [isPageSize(100), isPageSize(0), isPageSize(2.5)]
@@ -119,7 +119,7 @@ export declare namespace PageSize {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { TotalCount } from "@beep/table-schema/Page.model"
+ * import { TotalCount } from "@beep/table-schema/Page"
  *
  * const count = await Effect.runPromise(S.decodeEffect(TotalCount)("9007199254740993"))
  * const wire = await Effect.runPromise(S.encodeEffect(TotalCount)(count))
@@ -132,7 +132,7 @@ export declare namespace PageSize {
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { TotalCount } from "@beep/table-schema/Page.model"
+ * import { TotalCount } from "@beep/table-schema/Page"
  *
  * const decode = S.decodeOption(TotalCount)
  * const accepted = A.map(["0", "42", "-1", "1.5", "many"], (wire) => O.isSome(decode(wire)))
@@ -184,7 +184,7 @@ export declare namespace TotalCount {
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { PageRequest } from "@beep/table-schema/Page.model"
+ * import { PageRequest } from "@beep/table-schema/Page"
  *
  * const first = PageRequest.make({ pageSize: O.some(50) })
  * const wire = await Effect.runPromise(S.encodeEffect(PageRequest)(first))
@@ -257,7 +257,7 @@ export declare namespace PageRequest {
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { Page } from "@beep/table-schema/Page.model"
+ * import { Page } from "@beep/table-schema/Page"
  *
  * const NamePage = Page(S.NonEmptyString)
  * const page = await Effect.runPromise(

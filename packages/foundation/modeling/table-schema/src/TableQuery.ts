@@ -8,8 +8,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { ObjectFilter } from "./Filter.model.ts"
-import { PropertyOrdering } from "./Ordering.model.ts"
+import { ObjectFilter } from "./Filter.ts"
+import { PropertyOrdering } from "./Ordering.ts"
 import { WithinRange } from "./RelativeRange.ts"
 import { $I } from "./internal/identity.ts"
 

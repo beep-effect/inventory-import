@@ -15,7 +15,7 @@ import { widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
-import * as Filter from "@beep/table-schema/Filter.behavior"
+import * as Filter from "@beep/table-schema/FilterBehavior"
 import { itemsKeep, selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
 import { headingArrowWidth, itemsLayout, itemsMetadata, itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
 import { openingOf } from "./DerivedTable.binding.ts"

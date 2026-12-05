@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 
-import { filled, median } from "@beep/table-schema/Aggregation.behavior"
-import { AggregateRequest } from "@beep/table-schema/Aggregation.model"
-import { checkAggregation, metricResultKind } from "@beep/table-schema/Aggregation.policy"
-import { DateType, IntegerType, StringType, TimestampType } from "@beep/table-schema/DataType.model"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import { PropertyDefinition } from "@beep/table-schema/Property.model"
+import { AggregateRequest } from "@beep/table-schema/Aggregation"
+import { filled, median } from "@beep/table-schema/AggregationBehavior"
+import { checkAggregation, metricResultKind } from "@beep/table-schema/AggregationPolicy"
+import { DateType, IntegerType, StringType, TimestampType } from "@beep/table-schema/DataType"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyDefinition } from "@beep/table-schema/Property"
 
 const quantity = PropertyApiName.make("quantity")
 const name = PropertyApiName.make("name")

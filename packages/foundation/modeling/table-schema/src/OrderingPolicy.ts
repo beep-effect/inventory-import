@@ -13,10 +13,10 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { PropertyTypeKind } from "./DataType.values.ts"
-import { PropertyApiName } from "./Identifier.model.ts"
-import type { PropertyOrdering } from "./Ordering.model.ts"
-import type { PropertyDefinition } from "./Property.model.ts"
+import { PropertyTypeKind } from "./DataTypeValues.ts"
+import { PropertyApiName } from "./Identifier.ts"
+import type { PropertyOrdering } from "./Ordering.ts"
+import type { PropertyDefinition } from "./Property.ts"
 import { $I } from "./internal/identity.ts"
 
 // Every type that holds one value sorts; a list and a group of fields do not, as today's Items offers no sort on them
@@ -28,7 +28,7 @@ import { $I } from "./internal/identity.ts"
  * **Example** (Ask whether two types sort)
  *
  * ```ts
- * import { orderable } from "@beep/table-schema/Ordering.policy"
+ * import { orderable } from "@beep/table-schema/OrderingPolicy"
  *
  * const verdicts = [orderable.Decimal, orderable.Array]
  * verdicts // => [true, false]
@@ -165,11 +165,11 @@ export const checkOrdering: {
    * ```ts
    * import * as A from "effect/Array"
    * import { pipe } from "effect/Function"
-   * import { StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
-   * import { checkOrdering } from "@beep/table-schema/Ordering.policy"
-   * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { checkOrdering } from "@beep/table-schema/OrderingPolicy"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const name = PropertyApiName.make("name")
    * const properties = { [name]: PropertyDefinition.make({ dataType: StringType.make({}) }) }
@@ -186,11 +186,11 @@ export const checkOrdering: {
    *
    * ```ts
    * import * as A from "effect/Array"
-   * import { StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { ArrayType, PropertyDefinition } from "@beep/table-schema/Property.model"
-   * import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
-   * import { checkOrdering } from "@beep/table-schema/Ordering.policy"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ArrayType, PropertyDefinition } from "@beep/table-schema/Property"
+   * import { PropertyOrdering } from "@beep/table-schema/Ordering"
+   * import { checkOrdering } from "@beep/table-schema/OrderingPolicy"
    *
    * const tags = PropertyApiName.make("tags")
    * const list = ArrayType.make({ elementType: StringType.make({}) })

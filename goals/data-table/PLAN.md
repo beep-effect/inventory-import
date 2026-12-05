@@ -31,22 +31,25 @@ each from `main` as it then is and naming `goals/data-table`. Status is `todo`, 
 Moved into `@beep/table-schema`, one file a module under its own export key:
 
 - The pruned port, flat: `Aggregation`, `DataType`, `Filter`, `Identifier`, `ObjectType`, `Ordering`, `Page`,
-  `Property`, `Value`, `ValueFormat` and `ValueType`, each as its `.model`, `.behavior`, `.policy` and `.values`
-  files. Also `RecursionHint`, public because the recursive schemas name it.
+  `Property`, `Value`, `ValueFormat` and `ValueType`, each as its model, behavior, policy and values files, named
+  as a library names them, without a kind ending
+  ([decision](../../explorations/data-table/decisions/2026-12-05-the-schemas-packages-files-drop-their-kind-endings.md)):
+  `X.ts`, `XBehavior.ts`, `XPolicy.ts` and `XValues.ts`. Also `RecursionHint`, public because the recursive
+  schemas name it.
 - The table's schemas: `TableDefinition` (with `DefinitionProblem`, `DefinitionNote` and the column and opening
   schemas), `TableAnnotations` (`ColumnAnnotation`, `TableAnnotation`, `ColumnName`, `SymbolKeys` and the
   `effect/Schema` augmentation), and the pure modules these read: `Condition`, `Edit`, `Facet`, `FormatChoice`,
   `Group`, `HeldRepresentation`, `Offers`, `QueryRefused`, `RelativeRange`, `TableAddress`, `TableQuery`,
   `TableView`, `Totals` and `UntypedField.schema`.
 - Their tests and the Items definition fixture, into the package's `test/`.
-- The experiment's `Day` stays in `Value.model.ts` until step 2 brands `CalendarDay`.
+- The experiment's `Day` stays in `Value.ts` until step 2 brands `CalendarDay`.
 
 Stayed in the experiment, for step 3:
 
 - `definitionFromAnnotations`, `Metadata`, `Classify`, the `ValueType` registries, `Resolve` (`ColumnProblem`),
   `TableWrite` (`SaveRefused`), the kit, `NamedCell`, the primitives and the source. Each reads React, the kit or a
   registry.
-- `ValueFormat.behavior.test`, `TableAnnotations.test` and `Edit.property.test`, because they import that code.
+- `ValueFormatBehavior.test`, `TableAnnotations.test` and `Edit.property.test`, because they import that code.
   `DataTable.test`, `Definition.test` and `Edit.definition.test` read the package's fixture by a relative path
   until they move.
 
@@ -71,8 +74,6 @@ Left for Benjamin before the pull request:
 
 - `locale-format` (3): the port's number, date and relative-time printing calls `Intl` with the rule's own options,
   which `@beep/locale`'s `Formatters` does not offer.
-- `block-files` (23): a library's file is named for its module with no ending, and the port's files end `.model`,
-  `.behavior`, `.policy` and `.values`.
 
 ## Step 7's list
 

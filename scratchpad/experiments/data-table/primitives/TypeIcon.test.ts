@@ -3,7 +3,7 @@ import * as A from "effect/Array"
 
 import { Braces, Calendar, CalendarClock, CaseSensitive, Hash, List, ToggleLeft } from "lucide-react"
 
-import { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { typeIcon } from "./TypeIcon.rules.ts"
 
 describe("a heading's type icon", () => {

@@ -35,7 +35,7 @@ import { $I } from "./internal/identity.ts"
  * **Example** (List the kinds of formatting rule)
  *
  * ```ts
- * import { ValueFormatKind } from "@beep/table-schema/ValueFormat.values"
+ * import { ValueFormatKind } from "@beep/table-schema/ValueFormatValues"
  *
  * const kinds = ValueFormatKind.literals
  * kinds // => ["Number", "Timestamp", "Date", "Boolean", "KnownType"]
@@ -70,7 +70,7 @@ export declare namespace ValueFormatKind {
  * **Example** (Pick the number formats that carry a unit)
  *
  * ```ts
- * import { NumberFormatKind } from "@beep/table-schema/ValueFormat.values"
+ * import { NumberFormatKind } from "@beep/table-schema/ValueFormatValues"
  *
  * const UnitKind = NumberFormatKind.pick(["Currency", "StandardUnit", "CustomUnit"])
  * const kinds = UnitKind.literals
@@ -135,7 +135,7 @@ export declare namespace NumberFormatKind {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { NumberNotation } from "@beep/table-schema/ValueFormat.values"
+ * import { NumberNotation } from "@beep/table-schema/ValueFormatValues"
  *
  * const notation = await Effect.runPromise(S.decodeEffect(NumberNotation)("Scientific"))
  * notation // => "Scientific"
@@ -172,7 +172,7 @@ export declare namespace NumberNotation {
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { NumberRoundingMode } from "@beep/table-schema/ValueFormat.values"
+ * import { NumberRoundingMode } from "@beep/table-schema/ValueFormatValues"
  *
  * const round = NumberRoundingMode.match({
  *   Ceil: () => Math.ceil,
@@ -218,7 +218,7 @@ export declare namespace NumberRoundingMode {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { CurrencyStyle } from "@beep/table-schema/ValueFormat.values"
+ * import { CurrencyStyle } from "@beep/table-schema/ValueFormatValues"
  *
  * const style = await Effect.runPromise(S.decodeEffect(CurrencyStyle)("Compact"))
  * style // => "Compact"
@@ -254,7 +254,7 @@ export declare namespace CurrencyStyle {
  * **Example** (Find the divisor of a scale)
  *
  * ```ts
- * import { NumberScale } from "@beep/table-schema/ValueFormat.values"
+ * import { NumberScale } from "@beep/table-schema/ValueFormatValues"
  *
  * const divisorOf = NumberScale.match({
  *   Thousands: () => 1e3,
@@ -298,7 +298,7 @@ export declare namespace NumberScale {
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { NumberRatio } from "@beep/table-schema/ValueFormat.values"
+ * import { NumberRatio } from "@beep/table-schema/ValueFormatValues"
  *
  * const multiplierOf = NumberRatio.match({
  *   Percentage: () => 100,
@@ -344,7 +344,7 @@ export declare namespace NumberRatio {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DurationPrecision } from "@beep/table-schema/ValueFormat.values"
+ * import { DurationPrecision } from "@beep/table-schema/ValueFormatValues"
  *
  * const precision = await Effect.runPromise(S.decodeEffect(DurationPrecision)("Minutes"))
  * precision // => "Minutes"
@@ -375,7 +375,7 @@ export declare namespace DurationPrecision {
  * **Example** (Convert a stored duration to milliseconds)
  *
  * ```ts
- * import { DurationInputUnit } from "@beep/table-schema/ValueFormat.values"
+ * import { DurationInputUnit } from "@beep/table-schema/ValueFormatValues"
  *
  * const millisPer = DurationInputUnit.match({ Seconds: () => 1000, Milliseconds: () => 1 })
  * const millis = 90 * millisPer("Seconds")

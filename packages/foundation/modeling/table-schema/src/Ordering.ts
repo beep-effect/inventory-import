@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { PropertyApiName } from "./Identifier.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -24,7 +24,7 @@ import { $I } from "./internal/identity.ts"
  * **Example** (Flip a sort direction)
  *
  * ```ts
- * import { SortDirection } from "@beep/table-schema/Ordering.model"
+ * import { SortDirection } from "@beep/table-schema/Ordering"
  *
  * const flip = SortDirection.match({ Asc: () => SortDirection.Enum.Desc, Desc: () => SortDirection.Enum.Asc })
  * flip("Asc") // => "Desc"

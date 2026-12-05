@@ -14,8 +14,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type { MenuBinding, MenuColumn } from "./DerivedTable.binding.ts"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import type { ScalarValue } from "@beep/table-schema/Value.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { ScalarValue } from "@beep/table-schema/Value"
 import { DataTableDateFilter } from "./primitives/DataTableDateFilter.component.tsx"
 import type { FilterMenuColumn } from "./primitives/DataTableFilterMenu.component.tsx"
 import { DataTableFilterMenu } from "./primitives/DataTableFilterMenu.component.tsx"
@@ -36,7 +36,7 @@ import { groups } from "./table/Group.rules.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { groupRowsBy } from "./table/TableView.rules.ts"
 import type { TableView } from "@beep/table-schema/TableView"
-import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
 import {
   chooseOrder,
   conditionKindOf,

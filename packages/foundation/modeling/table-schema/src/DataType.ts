@@ -27,7 +27,7 @@ import { $I } from "./internal/identity.ts"
  * **Example** (Construct a tag record)
  *
  * ```ts
- * import { BooleanType } from "@beep/table-schema/DataType.model"
+ * import { BooleanType } from "@beep/table-schema/DataType"
  *
  * const tag = BooleanType.make({})
  * tag.type // => "Boolean"

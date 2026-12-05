@@ -7,7 +7,7 @@
 import type { LucideIcon } from "lucide-react"
 import { Braces, Calendar, CalendarClock, CaseSensitive, Hash, List, ToggleLeft } from "lucide-react"
 
-import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 
 // One entry for each data type, keyed by its tag: a data type added to the core with no icon here fails the
 // type-check, so none is forgotten. A number of any width or precision is one family, as the menus offer it.

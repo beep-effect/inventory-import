@@ -6,8 +6,8 @@
 
 import * as S from "effect/Schema"
 
-import { PropertyTypeKind } from "./DataType.values.ts"
-import { ValueTypeApiName } from "./Identifier.model.ts"
+import { PropertyTypeKind } from "./DataTypeValues.ts"
+import { ValueTypeApiName } from "./Identifier.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

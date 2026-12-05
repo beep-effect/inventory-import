@@ -21,7 +21,7 @@ import { day, when } from "@inventory/ui/Dates.rules"
 import * as ReactDOMServer from "react-dom/server"
 
 import { inUom, itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
-import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
 import * as Cell from "./primitives/Cell.component.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"

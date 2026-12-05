@@ -24,13 +24,13 @@ import {
   ShortType,
   StringType,
   TimestampType
-} from "./DataType.model.ts"
-import { SharedValueKind } from "./DataType.values.ts"
-import type { PropertyApiName, StructFieldApiName } from "./Identifier.model.ts"
-import type { PropertyDefinition, StructFieldType } from "./Property.model.ts"
-import { PropertyLabel, PropertySelector, PropertyType } from "./Property.model.ts"
-import { isValue, sharedCodec } from "./Value.behavior.ts"
-import { ScalarValue } from "./Value.model.ts"
+} from "./DataType.ts"
+import { SharedValueKind } from "./DataTypeValues.ts"
+import type { PropertyApiName, StructFieldApiName } from "./Identifier.ts"
+import type { PropertyDefinition, StructFieldType } from "./Property.ts"
+import { PropertyLabel, PropertySelector, PropertyType } from "./Property.ts"
+import { ScalarValue } from "./Value.ts"
+import { isValue, sharedCodec } from "./ValueBehavior.ts"
 import { structCodec } from "./internal/projectedCodec.ts"
 
 /**
@@ -41,8 +41,8 @@ import { structCodec } from "./internal/projectedCodec.ts"
  * ```ts
  * import * as A from "effect/Array"
  * import * as R from "effect/Record"
- * import { leafCodec } from "@beep/table-schema/Property.behavior"
- * import { sharedCodec } from "@beep/table-schema/Value.behavior"
+ * import { leafCodec } from "@beep/table-schema/PropertyBehavior"
+ * import { sharedCodec } from "@beep/table-schema/ValueBehavior"
  *
  * const tags: ReadonlyArray<string> = R.keys(leafCodec)
  * const facts = [tags.length, A.contains(tags, "vector"), leafCodec.Date === sharedCodec.Date]
@@ -59,7 +59,7 @@ export const leafCodec = sharedCodec
  * **Example** (Build the property type a scalar tag names)
  *
  * ```ts
- * import { scalarPropertyType } from "@beep/table-schema/Property.behavior"
+ * import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
  *
  * const tags = [scalarPropertyType("Decimal").type, scalarPropertyType("Date").type]
  * tags // => ["Decimal", "Date"]
@@ -89,9 +89,9 @@ export const scalarPropertyType: (tag: SharedValueKind) => PropertyType = Shared
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { TimestampType } from "@beep/table-schema/DataType.model"
- * import { ArrayType } from "@beep/table-schema/Property.model"
- * import { valueCodec } from "@beep/table-schema/Property.behavior"
+ * import { TimestampType } from "@beep/table-schema/DataType"
+ * import { ArrayType } from "@beep/table-schema/Property"
+ * import { valueCodec } from "@beep/table-schema/PropertyBehavior"
  *
  * const codec = valueCodec(ArrayType.make({ elementType: TimestampType.make({}) }))
  * const decoded = await Effect.runPromise(S.decodeEffect(codec)(["2021-01-04T05:00:00Z"]))
@@ -118,8 +118,8 @@ export const valueCodec: (type: PropertyType) => S.Codec<unknown, unknown> = Pro
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { StringType } from "@beep/table-schema/DataType.model"
- * import { fieldCodec } from "@beep/table-schema/Property.behavior"
+ * import { StringType } from "@beep/table-schema/DataType"
+ * import { fieldCodec } from "@beep/table-schema/PropertyBehavior"
  *
  * const Row = S.Struct({ nickname: fieldCodec(StringType.make({})) })
  * const row = await Effect.runPromise(S.decodeEffect(Row)({}))
@@ -147,9 +147,9 @@ export const fieldCodec = (type: PropertyType) => S.OptionFromOptionalNullOr(val
  * **Example** (Look through an array of arrays to what its operands are compared with)
  *
  * ```ts
- * import { DateType, StringType } from "@beep/table-schema/DataType.model"
- * import { ArrayType } from "@beep/table-schema/Property.model"
- * import { operandType } from "@beep/table-schema/Property.behavior"
+ * import { DateType, StringType } from "@beep/table-schema/DataType"
+ * import { ArrayType } from "@beep/table-schema/Property"
+ * import { operandType } from "@beep/table-schema/PropertyBehavior"
  *
  * const calendar = ArrayType.make({ elementType: ArrayType.make({ elementType: DateType.make({}) }) })
  * const tags = [operandType(calendar).type, operandType(StringType.make({})).type]
@@ -174,9 +174,9 @@ export const operandType = (type: PropertyType): PropertyType =>
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { DateType, LongType } from "@beep/table-schema/DataType.model"
- * import { ArrayType } from "@beep/table-schema/Property.model"
- * import { operandCodec } from "@beep/table-schema/Property.behavior"
+ * import { DateType, LongType } from "@beep/table-schema/DataType"
+ * import { ArrayType } from "@beep/table-schema/Property"
+ * import { operandCodec } from "@beep/table-schema/PropertyBehavior"
  *
  * const badge = await Effect.runPromise(S.decodeEffect(operandCodec(LongType.make({})))("9007199254740993"))
  * const hired = operandCodec(ArrayType.make({ elementType: DateType.make({}) }))
@@ -244,10 +244,10 @@ export const selectedType: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
-   * import { IntegerType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { selectedType } from "@beep/table-schema/Property.behavior"
-   * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { selectedType } from "@beep/table-schema/PropertyBehavior"
+   * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const quantity = PropertyApiName.make("quantity")
    * const properties = { [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
@@ -271,10 +271,10 @@ export const selectedType: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { IntegerType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { selectedType } from "@beep/table-schema/Property.behavior"
-   * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property.model"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { selectedType } from "@beep/table-schema/PropertyBehavior"
+   * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const quantity = PropertyApiName.make("quantity")
    * const properties = { [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
@@ -315,10 +315,10 @@ const fieldConforms: {
  * **Example** (Hold a list and a group of fields to their element and field types)
  *
  * ```ts
- * import { DoubleType } from "@beep/table-schema/DataType.model"
- * import { StructFieldApiName } from "@beep/table-schema/Identifier.model"
- * import { ArrayType, StructFieldType, StructType } from "@beep/table-schema/Property.model"
- * import { isValueOf } from "@beep/table-schema/Property.behavior"
+ * import { DoubleType } from "@beep/table-schema/DataType"
+ * import { StructFieldApiName } from "@beep/table-schema/Identifier"
+ * import { ArrayType, StructFieldType, StructType } from "@beep/table-schema/Property"
+ * import { isValueOf } from "@beep/table-schema/PropertyBehavior"
  *
  * const lengths = ArrayType.make({ elementType: DoubleType.make({}) })
  * const box = StructType.make({
@@ -365,10 +365,10 @@ export const propertyLabel: {
    *
    * ```ts
    * import { pipe } from "effect/Function"
-   * import { IntegerType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { propertyLabel } from "@beep/table-schema/Property.behavior"
-   * import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property.model"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { propertyLabel } from "@beep/table-schema/PropertyBehavior"
+   * import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property"
    *
    * const quantity = PropertyDefinition.make({ dataType: IntegerType.make({}) })
    * const label = pipe(quantity, propertyLabel(PropertyApiName.make("quantityOnHand")))
@@ -383,10 +383,10 @@ export const propertyLabel: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { StringType } from "@beep/table-schema/DataType.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import { propertyLabel } from "@beep/table-schema/Property.behavior"
-   * import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property.model"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { propertyLabel } from "@beep/table-schema/PropertyBehavior"
+   * import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property"
    *
    * const sku = PropertyDefinition.make({ dataType: StringType.make({}), displayName: O.some("SKU") })
    * const label = propertyLabel(sku, PropertyApiName.make("sku"))

@@ -18,7 +18,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 import { itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "../primitives/CellEdit.state.ts"
 import type { State as CellState } from "../primitives/CellEdit.state.ts"
 import { HeldItems } from "../source/HeldItems.service.ts"

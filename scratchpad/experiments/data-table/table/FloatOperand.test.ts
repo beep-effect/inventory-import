@@ -8,7 +8,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { FilterMenuRow } from "./FilterMenu.ts"
 import { rowFrom } from "./FilterMenu.rules.ts"
 import { interpret } from "./Interpret.rules.ts"

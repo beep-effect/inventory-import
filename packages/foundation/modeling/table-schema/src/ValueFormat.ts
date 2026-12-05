@@ -13,7 +13,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as R from "@beep/utils/Record"
 
-import { PropertyApiName } from "./Identifier.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
 import {
   CurrencyStyle,
   DatetimePreset,
@@ -26,7 +26,7 @@ import {
   NumberRoundingMode,
   NumberScale,
   ValueFormatKind
-} from "./ValueFormat.values.ts"
+} from "./ValueFormatValues.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -112,8 +112,8 @@ export declare namespace PropertyLookup {
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  * import * as R from "effect/Record"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
- * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
+ * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
  *
  * const row: Record<string, string> = { currency: "EUR" }
  * const resolve = PropertyOrConstant.match({
@@ -167,7 +167,7 @@ export declare namespace PropertyOrConstant {
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { NumberFormatOptions } from "@beep/table-schema/ValueFormat.model"
+ * import { NumberFormatOptions } from "@beep/table-schema/ValueFormat"
  *
  * const options = NumberFormatOptions.make({ maximumFractionDigits: O.some(2), notation: O.some("Compact") })
  * const wire = await Effect.runPromise(S.encodeEffect(NumberFormatOptions)(options))
@@ -272,7 +272,7 @@ const isOrdered: {
  * ```ts
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { IntlDigitBounds, NumberFormatOptions } from "@beep/table-schema/ValueFormat.model"
+ * import { IntlDigitBounds, NumberFormatOptions } from "@beep/table-schema/ValueFormat"
  *
  * const isRenderable = S.is(NumberFormatOptions.check(IntlDigitBounds))
  * const verdicts = [
@@ -350,7 +350,7 @@ const BaseFormatOptions = NumberFormatOptions.pipe(
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { Affix, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+ * import { Affix, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
  *
  * const total = Affix.make({ postfix: O.some(PropertyOrConstant.cases.Constant.make({ value: " total" })) })
  * const sides = [O.isSome(total.prefix), O.isSome(total.postfix)]
@@ -466,7 +466,7 @@ export declare namespace TimecodeDuration {
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { DurationFormatStyle } from "@beep/table-schema/ValueFormat.model"
+ * import { DurationFormatStyle } from "@beep/table-schema/ValueFormat"
  *
  * const style = DurationFormatStyle.cases.HumanReadable.make({ showFullUnits: O.some(true) })
  * const wire = await Effect.runPromise(S.encodeEffect(DurationFormatStyle)(style))
@@ -850,7 +850,7 @@ export declare namespace NumberFormatRatio {
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { NumberFormat } from "@beep/table-schema/ValueFormat.model"
+ * import { NumberFormat } from "@beep/table-schema/ValueFormat"
  *
  * const replacesNumber = NumberFormat.isAnyOf(["FixedValues", "Duration"])
  * const formats = [
@@ -1056,7 +1056,7 @@ export declare namespace UserTimezone {
  *
  * ```ts
  * import * as A from "effect/Array"
- * import { DatetimeTimezone, PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+ * import { DatetimeTimezone, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
  *
  * const zones = [
  *   DatetimeTimezone.cases.User.make({}),
@@ -1262,7 +1262,7 @@ export declare namespace KnownTypeValueFormat {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { ValueFormat } from "@beep/table-schema/ValueFormat.model"
+ * import { ValueFormat } from "@beep/table-schema/ValueFormat"
  *
  * const rule = await Effect.runPromise(
  *   S.decodeEffect(ValueFormat)({

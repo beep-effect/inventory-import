@@ -23,11 +23,11 @@ import {
   ShortType,
   StringType,
   TimestampType
-} from "./DataType.model.ts"
-import { PropertyTypeKind } from "./DataType.values.ts"
-import { PropertyApiName, StructFieldApiName, ValueTypeApiName } from "./Identifier.model.ts"
+} from "./DataType.ts"
+import { PropertyTypeKind } from "./DataTypeValues.ts"
+import { PropertyApiName, StructFieldApiName, ValueTypeApiName } from "./Identifier.ts"
 import { RecursiveArraySizeHint } from "./RecursionHint.ts"
-import { ValueFormat } from "./ValueFormat.model.ts"
+import { ValueFormat } from "./ValueFormat.ts"
 import { $I } from "./internal/identity.ts"
 
 const suspendedPropertyType = S.suspend(
@@ -200,8 +200,8 @@ export declare namespace StructType {
  * **Example** (Describe a property type with one exhaustive match)
  *
  * ```ts
- * import { StringType } from "@beep/table-schema/DataType.model"
- * import { ArrayType, PropertyType } from "@beep/table-schema/Property.model"
+ * import { StringType } from "@beep/table-schema/DataType"
+ * import { ArrayType, PropertyType } from "@beep/table-schema/Property"
  *
  * const isCollection = PropertyType.isAnyOf(["Array", "Struct"])
  * const tags = ArrayType.make({ elementType: StringType.make({}) })
@@ -274,8 +274,8 @@ export declare namespace PropertyType {
  * **Example** (A titled property and a named one)
  *
  * ```ts
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
- * import { PropertyLabel } from "@beep/table-schema/Property.model"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
+ * import { PropertyLabel } from "@beep/table-schema/Property"
  *
  * const sku = PropertyLabel.cases.Titled.make({ title: "SKU" })
  * const quantity = PropertyLabel.cases.Named.make({ name: PropertyApiName.make("quantityOnHand") })
@@ -319,8 +319,8 @@ export declare namespace PropertyLabel {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { StringType } from "@beep/table-schema/DataType.model"
- * import { PropertyDefinition } from "@beep/table-schema/Property.model"
+ * import { StringType } from "@beep/table-schema/DataType"
+ * import { PropertyDefinition } from "@beep/table-schema/Property"
  *
  * const fullName = PropertyDefinition.make({
  *   dataType: StringType.make({}),
@@ -491,8 +491,8 @@ export declare namespace PrimaryKeyProperty {
  * **Example** (Address a struct field and the title)
  *
  * ```ts
- * import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifier.model"
- * import { PropertySelector, StructFieldOfProperty, TitleProperty } from "@beep/table-schema/Property.model"
+ * import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifier"
+ * import { PropertySelector, StructFieldOfProperty, TitleProperty } from "@beep/table-schema/Property"
  *
  * const path = PropertySelector.match({
  *   Property: ({ apiName }) => apiName,

@@ -1,7 +1,7 @@
 /** The layout and facet requests read from a checked table's opening. */
 import * as A from "effect/Array"
 
-import { NumericKind } from "@beep/table-schema/DataType.values"
+import { NumericKind } from "@beep/table-schema/DataTypeValues"
 import { FacetRequest } from "@beep/table-schema/Facet"
 import type { DefinedTable } from "./Table.ts"
 import type { TableDefinition } from "@beep/table-schema/TableDefinition"

@@ -17,10 +17,10 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { PropertyApiName } from "./Identifier.model.ts"
-import { sharedCodec } from "./Value.behavior.ts"
-import type { BooleanValue, DateValue, IntegerValue, StringValue } from "./Value.model.ts"
-import { DecimalText } from "./Value.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
+import type { BooleanValue, DateValue, IntegerValue, StringValue } from "./Value.ts"
+import { DecimalText } from "./Value.ts"
+import { sharedCodec } from "./ValueBehavior.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------

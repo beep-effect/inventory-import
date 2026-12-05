@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import type { FormatParameters } from "./FormatChoice.ts"
-import { PropertyApiName } from "./Identifier.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
 import type { ColumnDrawing, ColumnOpening, OfferRemovals } from "./TableDefinition.ts"
 import { ColumnDefinition, TableOpening } from "./TableDefinition.ts"
 import { $I } from "./internal/identity.ts"

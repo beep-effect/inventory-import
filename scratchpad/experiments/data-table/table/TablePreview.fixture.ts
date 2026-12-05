@@ -2,9 +2,9 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import type { ObjectType } from "@beep/table-schema/ObjectType.model"
-import { checkFormat } from "@beep/table-schema/ValueFormat.policy"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { ObjectType } from "@beep/table-schema/ObjectType"
+import { checkFormat } from "@beep/table-schema/ValueFormatPolicy"
 import type { Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"

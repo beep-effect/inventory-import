@@ -8,7 +8,7 @@ import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { Derived } from "./Derived.ts"
 import type { PropertySpec, RowOf } from "./Metadata.ts"
 import { DerivationName, DerivedProperty } from "@beep/table-schema/TableDefinition"

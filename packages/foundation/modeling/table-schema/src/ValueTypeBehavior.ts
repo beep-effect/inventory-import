@@ -21,10 +21,10 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 
-import { ValueTypeKind } from "./DataType.values.ts"
-import type { ScalarValue } from "./Value.model.ts"
-import type { EnumConstraint, LengthConstraint, RegexConstraint, ValueRangeConstraint } from "./ValueType.model.ts"
-import { ValueTypeConstraint } from "./ValueType.model.ts"
+import { ValueTypeKind } from "./DataTypeValues.ts"
+import type { ScalarValue } from "./Value.ts"
+import type { EnumConstraint, LengthConstraint, RegexConstraint, ValueRangeConstraint } from "./ValueType.ts"
+import { ValueTypeConstraint } from "./ValueType.ts"
 
 // Base kinds whose domain value is a JSON number, so a numeric bound compares with it directly.
 const isNumberKind = S.is(ValueTypeKind.pick(["Byte", "Short", "Integer", "Float", "Double"]))
@@ -195,8 +195,8 @@ export const constraintCheck: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
-   * import { constraintCheck } from "@beep/table-schema/ValueType.behavior"
-   * import { LengthConstraint } from "@beep/table-schema/ValueType.model"
+   * import { constraintCheck } from "@beep/table-schema/ValueTypeBehavior"
+   * import { LengthConstraint } from "@beep/table-schema/ValueType"
    *
    * pipe(LengthConstraint.atLeast(1), constraintCheck("String"), O.isSome) // => true
    * ```
@@ -209,8 +209,8 @@ export const constraintCheck: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { constraintCheck } from "@beep/table-schema/ValueType.behavior"
-   * import { LengthConstraint } from "@beep/table-schema/ValueType.model"
+   * import { constraintCheck } from "@beep/table-schema/ValueTypeBehavior"
+   * import { LengthConstraint } from "@beep/table-schema/ValueType"
    *
    * O.isNone(constraintCheck(LengthConstraint.atLeast(1), "Date")) // => true
    * ```

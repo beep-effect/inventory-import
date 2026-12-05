@@ -10,8 +10,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { Affix, PropertyOrConstant, ValueFormat } from "./ValueFormat.model.ts"
-import { DurationInputUnit } from "./ValueFormat.values.ts"
+import { Affix, PropertyOrConstant, ValueFormat } from "./ValueFormat.ts"
+import { DurationInputUnit } from "./ValueFormatValues.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

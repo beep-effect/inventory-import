@@ -12,9 +12,9 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
-import { Day } from "@beep/table-schema/Value.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { Day } from "@beep/table-schema/Value"
 import { $I } from "../internal/identity.ts"
 import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
 import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"

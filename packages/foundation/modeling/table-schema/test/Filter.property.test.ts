@@ -1,7 +1,7 @@
 import { describe, it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { ContainsText, EndsWith, StartsWith } from "@beep/table-schema/Filter.model"
+import { ContainsText, EndsWith, StartsWith } from "@beep/table-schema/Filter"
 
 describe("the text leaves of the port's filter tree as schemas", () => {
   it.each([

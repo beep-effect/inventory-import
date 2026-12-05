@@ -5,7 +5,7 @@ import * as O from "effect/Option"
 
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import {
   drawnEdge,
   groupByPin,

@@ -6,8 +6,8 @@
  */
 import * as S from "effect/Schema"
 
-import { ObjectFilter } from "@beep/table-schema/Filter.model"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { ObjectFilter } from "@beep/table-schema/Filter"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { $I } from "../internal/identity.ts"
 import { ConditionOperator, Join } from "@beep/table-schema/Condition"
 

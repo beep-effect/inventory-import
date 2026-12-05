@@ -11,8 +11,8 @@ import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
 import {
   CellName,
   ColumnDefinition,
@@ -26,7 +26,7 @@ import {
   TableDefinition,
   TableOpening
 } from "@beep/table-schema/TableDefinition"
-import { Affix } from "@beep/table-schema/ValueFormat.model"
+import { Affix } from "@beep/table-schema/ValueFormat"
 
 import { itemsDefinitionJson as itemsJson } from "./TableDefinition.fixture.ts"
 

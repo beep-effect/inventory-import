@@ -7,14 +7,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import * as FilterModel from "@beep/table-schema/Filter.model"
-import * as FilterBehavior from "@beep/table-schema/Filter.behavior"
-import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifier.model"
-import { StructFieldOfProperty } from "@beep/table-schema/Property.model"
-import { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifier"
+import { StructFieldOfProperty } from "@beep/table-schema/Property"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
 import { itemsMetadata, itemsSearch, itemsTable } from "../DataTable.data.tsx"
 import { everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
-import type { ScalarValue } from "@beep/table-schema/Value.model"
+import type { ScalarValue } from "@beep/table-schema/Value"
 import {
   Condition,
   ConditionOperator,

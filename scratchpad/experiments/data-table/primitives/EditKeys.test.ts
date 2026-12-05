@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemReadingOf } from "../source/ItemReadings.data.ts"
 import { editorOf } from "../table/Edit.policy.ts"
 import { CellAt, EditProblem, EditValue, RecordKey } from "@beep/table-schema/Edit"

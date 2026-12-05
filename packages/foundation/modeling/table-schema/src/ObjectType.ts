@@ -22,10 +22,10 @@ import {
   ShortType,
   StringType,
   TimestampType
-} from "./DataType.model.ts"
-import { PrimaryKeyKind } from "./DataType.values.ts"
-import { ObjectTypeApiName, PropertyApiName } from "./Identifier.model.ts"
-import { PropertyDefinition } from "./Property.model.ts"
+} from "./DataType.ts"
+import { PrimaryKeyKind } from "./DataTypeValues.ts"
+import { ObjectTypeApiName, PropertyApiName } from "./Identifier.ts"
+import { PropertyDefinition } from "./Property.ts"
 import { $I } from "./internal/identity.ts"
 
 const objectTypeFields = {
@@ -158,8 +158,8 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      * import { pipe } from "effect/Function"
      * import * as O from "effect/Option"
      * import * as S from "effect/Schema"
-     * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-     * import { ObjectType } from "@beep/table-schema/ObjectType.model"
+     * import { PropertyApiName } from "@beep/table-schema/Identifier"
+     * import { ObjectType } from "@beep/table-schema/ObjectType"
      *
      * const office = await Effect.runPromise(
      *   S.decodeUnknownEffect(ObjectType)({
@@ -183,8 +183,8 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      * import * as Effect from "effect/Effect"
      * import * as O from "effect/Option"
      * import * as S from "effect/Schema"
-     * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-     * import { ObjectType } from "@beep/table-schema/ObjectType.model"
+     * import { PropertyApiName } from "@beep/table-schema/Identifier"
+     * import { ObjectType } from "@beep/table-schema/ObjectType"
      *
      * const office = await Effect.runPromise(
      *   S.decodeUnknownEffect(ObjectType)({
@@ -220,7 +220,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
-   * import { ObjectType } from "@beep/table-schema/ObjectType.model"
+   * import { ObjectType } from "@beep/table-schema/ObjectType"
    *
    * const employee = await Effect.runPromise(
    *   S.decodeUnknownEffect(ObjectType)({
@@ -260,7 +260,7 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
-   * import { ObjectType } from "@beep/table-schema/ObjectType.model"
+   * import { ObjectType } from "@beep/table-schema/ObjectType"
    *
    * const employee = await Effect.runPromise(
    *   S.decodeUnknownEffect(ObjectType)({

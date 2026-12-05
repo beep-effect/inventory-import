@@ -9,8 +9,8 @@ import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { PropertyApiName } from "./Identifier.model.ts"
-import { ScalarValue } from "./Value.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
+import { ScalarValue } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

@@ -12,8 +12,8 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import type { PropertyTypeKind } from "./DataType.values.ts"
-import { SharedValueKind } from "./DataType.values.ts"
+import type { PropertyTypeKind } from "./DataTypeValues.ts"
+import { SharedValueKind } from "./DataTypeValues.ts"
 import {
   BooleanValue,
   ByteValue,
@@ -26,7 +26,7 @@ import {
   ShortValue,
   StringValue,
   TimestampValue
-} from "./Value.model.ts"
+} from "./Value.ts"
 
 /**
  * The codec of one value of each shared tag: wire JSON on the encoded side, domain value on the type side.
@@ -36,7 +36,7 @@ import {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { sharedCodec } from "@beep/table-schema/Value.behavior"
+ * import { sharedCodec } from "@beep/table-schema/ValueBehavior"
  *
  * const badge = await Effect.runPromise(S.decodeEffect(sharedCodec.Long)("9007199254740993"))
  * const wire = await Effect.runPromise(S.encodeEffect(sharedCodec.Long)(badge + BigInt(1)))
@@ -100,7 +100,7 @@ const isFields = (input: unknown): input is { readonly [field: string]: unknown 
  * **Example** (Hold a value to its tag)
  *
  * ```ts
- * import { isValue } from "@beep/table-schema/Value.behavior"
+ * import { isValue } from "@beep/table-schema/ValueBehavior"
  *
  * const verdicts = [isValue.Integer(2 ** 40), isValue.Integer(1.5), isValue.Date("SHH-9574"), isValue.Struct([])]
  * verdicts // => [true, false, false, false]

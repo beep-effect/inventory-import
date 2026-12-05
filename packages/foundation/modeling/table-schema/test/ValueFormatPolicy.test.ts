@@ -3,17 +3,10 @@ import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import {
-  BooleanType,
-  DateType,
-  DecimalType,
-  IntegerType,
-  StringType,
-  TimestampType
-} from "@beep/table-schema/DataType.model"
-import type { PropertyTypeKind } from "@beep/table-schema/DataType.values"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import { PropertyDefinition } from "@beep/table-schema/Property.model"
+import { BooleanType, DateType, DecimalType, IntegerType, StringType, TimestampType } from "@beep/table-schema/DataType"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyDefinition } from "@beep/table-schema/Property"
 import {
   DatetimeFormat,
   DatetimeTimezone,
@@ -22,7 +15,7 @@ import {
   PropertyOrConstant,
   TimestampValueFormat,
   ValueFormat
-} from "@beep/table-schema/ValueFormat.model"
+} from "@beep/table-schema/ValueFormat"
 import {
   FormatNotAllowed,
   FormatViolation,
@@ -34,8 +27,8 @@ import {
   allowedFormats,
   allowedNumberFormats,
   checkFormat
-} from "@beep/table-schema/ValueFormat.policy"
-import { DatetimePreset } from "@beep/table-schema/ValueFormat.values"
+} from "@beep/table-schema/ValueFormatPolicy"
+import { DatetimePreset } from "@beep/table-schema/ValueFormatValues"
 
 const quantity = PropertyApiName.make("quantityOnHand")
 const uom = PropertyApiName.make("uom")

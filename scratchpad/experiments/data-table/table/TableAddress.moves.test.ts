@@ -5,7 +5,7 @@ import * as Result from "effect/Result"
 
 import { itemsLayout, itemsTable } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout, everyTypeTable } from "../EveryType.data.tsx"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { readQuery, readView, writeView } from "./TableAddress.rules.ts"
 import { QueryKey, ViewKey } from "@beep/table-schema/TableAddress"
 import {

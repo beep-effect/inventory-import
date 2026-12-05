@@ -11,8 +11,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { NumericKind, PropertyTypeKind } from "@beep/table-schema/DataType.values"
-import type { PropertyType } from "@beep/table-schema/Property.model"
+import { NumericKind, PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import type { PropertyType } from "@beep/table-schema/Property"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 

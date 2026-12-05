@@ -1,7 +1,7 @@
 import { describe, it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { NotOrderable, OrderingViolation, UnknownSortProperty } from "@beep/table-schema/Ordering.policy"
+import { NotOrderable, OrderingViolation, UnknownSortProperty } from "@beep/table-schema/OrderingPolicy"
 
 describe("the ordering policy's violations as schemas", () => {
   it.each([

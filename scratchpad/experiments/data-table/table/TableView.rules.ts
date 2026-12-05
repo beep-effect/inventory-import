@@ -14,7 +14,7 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { FormatChoiceId } from "@beep/table-schema/FormatChoice"
 import type { GroupPath } from "@beep/table-schema/Group"
 import type { ColumnLayout } from "@beep/table-schema/TableView"

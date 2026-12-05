@@ -13,13 +13,13 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { AggregationKind } from "./Aggregation.model.ts"
-import { PropertyTypeKind } from "./DataType.values.ts"
+import { AggregationKind } from "./Aggregation.ts"
+import { PropertyTypeKind } from "./DataTypeValues.ts"
 import { RowCount } from "./Facet.ts"
 import { GroupLevel, GroupedValue } from "./Group.ts"
-import { PropertyApiName } from "./Identifier.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
 import { RecursiveArraySizeHint } from "./RecursionHint.ts"
-import { Day } from "./Value.model.ts"
+import { Day } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

@@ -19,18 +19,18 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { PropertyApiName } from "./Identifier.model.ts"
-import { Day } from "./Value.model.ts"
-import type { NumberFormatDuration, NumberFormatOptions, ValueFormat } from "./ValueFormat.model.ts"
+import type { PropertyApiName } from "./Identifier.ts"
+import { Day } from "./Value.ts"
+import type { NumberFormatDuration, NumberFormatOptions, ValueFormat } from "./ValueFormat.ts"
 import {
   DatetimeFormat,
   DatetimeTimezone,
   DurationFormatStyle,
   NumberFormat,
   PropertyOrConstant
-} from "./ValueFormat.model.ts"
-import { ValueFormat as ValueFormatSchema } from "./ValueFormat.model.ts"
-import { DatetimePreset } from "./ValueFormat.values.ts"
+} from "./ValueFormat.ts"
+import { ValueFormat as ValueFormatSchema } from "./ValueFormat.ts"
+import { DatetimePreset } from "./ValueFormatValues.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -301,9 +301,9 @@ export const siblingText: {
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
-   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
-   * import { siblingText } from "@beep/table-schema/ValueFormat.behavior"
-   * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
+   * import { siblingText } from "@beep/table-schema/ValueFormatBehavior"
+   * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
    *   locale: "en-US",
@@ -324,10 +324,10 @@ export const siblingText: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
-   * import { siblingText } from "@beep/table-schema/ValueFormat.behavior"
-   * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
+   * import { siblingText } from "@beep/table-schema/ValueFormatBehavior"
+   * import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
    *   locale: "en-US",
@@ -829,10 +829,10 @@ export const formatValue: {
    * import * as O from "effect/Option"
    * import { pipe } from "effect/Function"
    * import * as Result from "effect/Result"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
-   * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormat.behavior"
-   * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
+   * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
+   * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
    *   locale: "en-US",
@@ -863,10 +863,10 @@ export const formatValue: {
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import * as Result from "effect/Result"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
-   * import type { FormatContext } from "@beep/table-schema/ValueFormat.behavior"
-   * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormat.behavior"
-   * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat.model"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
+   * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
+   * import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
    *
    * const context: FormatContext = {
    *   locale: "en-US",

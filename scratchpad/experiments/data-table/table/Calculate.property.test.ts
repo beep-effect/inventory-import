@@ -8,7 +8,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { IntegerType } from "@beep/table-schema/DataType.model"
+import { IntegerType } from "@beep/table-schema/DataType"
 import { calculate } from "./Calculate.rules.ts"
 import { TotalValue } from "@beep/table-schema/Totals"
 

@@ -46,7 +46,7 @@ const acceptingNumericString = <Numeric extends S.Codec<number, number>>(numeric
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { BooleanValue } from "@beep/table-schema/Value.model"
+ * import { BooleanValue } from "@beep/table-schema/Value"
  *
  * const decode = S.decodeUnknownEffect(BooleanValue)
  * const values = await Effect.runPromise(Effect.all([decode(true), decode("false")], { concurrency: 1 }))
@@ -106,7 +106,7 @@ const ByteRange = S.Int.check(
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { ByteValue } from "@beep/table-schema/Value.model"
+ * import { ByteValue } from "@beep/table-schema/Value"
  *
  * const isByte = S.is(ByteValue)
  * const verdicts = [isByte(-128), isByte(127), isByte(128), isByte(255)]
@@ -153,7 +153,7 @@ const ShortRange = S.Int.check(
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { ShortValue } from "@beep/table-schema/Value.model"
+ * import { ShortValue } from "@beep/table-schema/Value"
  *
  * const decode = S.decodeUnknownEffect(ShortValue)
  * const value = await Effect.runPromise(decode("32767"))
@@ -194,7 +194,7 @@ const IntegerRange = S.Int
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { IntegerValue } from "@beep/table-schema/Value.model"
+ * import { IntegerValue } from "@beep/table-schema/Value"
  *
  * const isInteger = S.is(IntegerValue)
  * const verdicts = [isInteger(238940), isInteger(2 ** 40), isInteger(1.5)]
@@ -241,7 +241,7 @@ const Int64FromString = S.BigIntFromString.check(
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { LongValue } from "@beep/table-schema/Value.model"
+ * import { LongValue } from "@beep/table-schema/Value"
  *
  * const value = await Effect.runPromise(S.decodeEffect(LongValue)("9007199254740993"))
  * const next = value + BigInt(1)
@@ -297,7 +297,7 @@ const Float32Range = S.Finite.check(
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { FloatValue } from "@beep/table-schema/Value.model"
+ * import { FloatValue } from "@beep/table-schema/Value"
  *
  * const isFloat = S.is(FloatValue)
  * const verdicts = [isFloat(0.1), isFloat(3.4e38), isFloat(3.5e38)]
@@ -333,7 +333,7 @@ export declare namespace FloatValue {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DoubleValue } from "@beep/table-schema/Value.model"
+ * import { DoubleValue } from "@beep/table-schema/Value"
  *
  * const decode = S.decodeUnknownEffect(DoubleValue)
  * const value = await Effect.runPromise(decode("1e3"))
@@ -458,7 +458,7 @@ export declare namespace DecimalText {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DecimalValue } from "@beep/table-schema/Value.model"
+ * import { DecimalValue } from "@beep/table-schema/Value"
  *
  * const roundTrip = (text: string) =>
  *   S.decodeEffect(DecimalValue)(text).pipe(Effect.flatMap(S.encodeEffect(DecimalValue)))
@@ -509,7 +509,7 @@ export declare namespace DecimalValue {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { StringValue } from "@beep/table-schema/Value.model"
+ * import { StringValue } from "@beep/table-schema/Value"
  *
  * const isText = S.is(StringValue)
  * const verdicts = [isText(""), isText("Ishmael"), isText(42)]
@@ -572,7 +572,7 @@ export declare namespace Day {
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { DateValue } from "@beep/table-schema/Value.model"
+ * import { DateValue } from "@beep/table-schema/Value"
  *
  * const decode = S.decodeUnknownEffect(DateValue)
  * const date = await Effect.runPromise(decode("2024-02-29"))
@@ -632,7 +632,7 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
  * import * as DateTime from "effect/DateTime"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { TimestampValue } from "@beep/table-schema/Value.model"
+ * import { TimestampValue } from "@beep/table-schema/Value"
  *
  * const instant = await Effect.runPromise(S.decodeEffect(TimestampValue)("2021-01-04T05:00:00Z"))
  * DateTime.toEpochMillis(instant) // => 1609736400000
@@ -677,7 +677,7 @@ export declare namespace TimestampValue {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { ScalarValue } from "@beep/table-schema/Value.model"
+ * import { ScalarValue } from "@beep/table-schema/Value"
  *
  * const isOperand = S.is(ScalarValue)
  * const scalars = [isOperand("2021-01-04"), isOperand(3.5), isOperand(true)]

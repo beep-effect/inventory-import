@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import type { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { Facet } from "@beep/table-schema/Facet"
 import { FacetRequest } from "@beep/table-schema/Facet"
 import { facetBounds, facetValues } from "./Facet.rules.ts"

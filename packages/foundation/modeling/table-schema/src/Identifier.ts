@@ -19,7 +19,7 @@ import { $I } from "./internal/identity.ts"
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { ObjectTypeApiName } from "@beep/table-schema/Identifier.model"
+ * import { ObjectTypeApiName } from "@beep/table-schema/Identifier"
  *
  * const employee = ObjectTypeApiName.make("Employee")
  * const accepted = S.is(ObjectTypeApiName)(employee)

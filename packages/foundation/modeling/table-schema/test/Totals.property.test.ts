@@ -6,7 +6,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { AggregationKind } from "@beep/table-schema/Aggregation.model"
+import { AggregationKind } from "@beep/table-schema/Aggregation"
 import {
   Calculation,
   ColumnCoverage,

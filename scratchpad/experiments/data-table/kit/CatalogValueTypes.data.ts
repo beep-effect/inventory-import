@@ -17,7 +17,7 @@ import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/Un
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 
-import { Day } from "@beep/table-schema/Value.model"
+import { Day } from "@beep/table-schema/Value"
 import { catalogUnreadWords } from "../primitives/EditWords.data.ts"
 import { ValueType, ValueTypes } from "../table/ValueType.ts"
 
@@ -33,7 +33,7 @@ export const unitCostType = ValueType.of(UnitCost, { dataType: "Decimal" }).with
   unread: (column) => `${column} ${catalogUnreadWords.cost}`
 })
 
-// This bridge rests on the Day brand in `core/Value/Value.model.ts`, local to the experiment until graduation
+// This bridge rests on the Day brand in `core/Value/Value.ts`, local to the experiment until graduation
 // (explorations/data-table/decisions/2026-12-04-the-day-brand-stays-local-until-graduation.md): the catalog's
 // IsoDate decodes to midnight UTC on the written day (a `DateTime.Utc`), and the table's Date is the branded Day. So
 // the catalog's day is read as a Day here, under IsoDate's own identifier read from its decoded side: a field of

@@ -13,7 +13,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { FormatChoiceId } from "./FormatChoice.ts"
 import { GroupPath } from "./Group.ts"
-import { PropertyApiName } from "./Identifier.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
 import { Calculation } from "./Totals.ts"
 import { $I } from "./internal/identity.ts"
 

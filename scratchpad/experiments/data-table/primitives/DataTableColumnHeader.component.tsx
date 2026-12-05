@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
 
-import type { SortDirection } from "@beep/table-schema/Ordering.model"
+import type { SortDirection } from "@beep/table-schema/Ordering"
 import { columnWords } from "./ColumnWords.data.ts"
 import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"

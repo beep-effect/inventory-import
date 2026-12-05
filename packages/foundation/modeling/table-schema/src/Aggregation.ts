@@ -13,9 +13,9 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ObjectFilter } from "./Filter.model.ts"
-import { PropertyApiName } from "./Identifier.model.ts"
-import { PropertySelector } from "./Property.model.ts"
+import { ObjectFilter } from "./Filter.ts"
+import { PropertyApiName } from "./Identifier.ts"
+import { PropertySelector } from "./Property.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -61,7 +61,7 @@ export declare namespace OrderDirection {
  * **Example** (Separate the metrics that read a property)
  *
  * ```ts
- * import { AggregationKind, PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
+ * import { AggregationKind, PropertyMetricKind } from "@beep/table-schema/Aggregation"
  *
  * const sizes = [AggregationKind.literals.length, PropertyMetricKind.literals.length]
  * sizes // => [8, 7]
@@ -106,7 +106,7 @@ export declare namespace AggregationKind {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { PropertyMetricKind } from "@beep/table-schema/Aggregation.model"
+ * import { PropertyMetricKind } from "@beep/table-schema/Aggregation"
  *
  * const isPropertyMetric = S.is(PropertyMetricKind)
  * const verdicts = [isPropertyMetric("Avg"), isPropertyMetric("Count")]
@@ -560,7 +560,7 @@ export declare namespace Aggregation {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { GroupDefaultValue } from "@beep/table-schema/Aggregation.model"
+ * import { GroupDefaultValue } from "@beep/table-schema/Aggregation"
  *
  * const isDefault = S.is(GroupDefaultValue)
  * const verdicts = [isDefault("0"), isDefault("unknown"), isDefault(0), isDefault(false)]
@@ -692,9 +692,9 @@ const keepsNullGroup = GroupBy.match({
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { Aggregation, AggregationOrderingChecks, GroupBy } from "@beep/table-schema/Aggregation.model"
- * import { count, exact, ordered } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { Aggregation, AggregationOrderingChecks, GroupBy } from "@beep/table-schema/Aggregation"
+ * import { count, exact, ordered } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const Envelope = S.Struct({
  *   aggregations: S.Array(Aggregation),
@@ -940,8 +940,8 @@ export declare namespace PropertyMetricKey {
  * **Example** (Describe a metric key)
  *
  * ```ts
- * import { MetricKey, PropertyMetricKey } from "@beep/table-schema/Aggregation.model"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { MetricKey, PropertyMetricKey } from "@beep/table-schema/Aggregation"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const describe = MetricKey.match({
  *   Count: () => "number of objects",

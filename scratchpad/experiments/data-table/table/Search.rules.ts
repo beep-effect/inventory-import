@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import { PropertyType } from "@beep/table-schema/Property.model"
+import { PropertyType } from "@beep/table-schema/Property"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 

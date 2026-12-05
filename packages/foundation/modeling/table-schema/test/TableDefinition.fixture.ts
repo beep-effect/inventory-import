@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
 
 import { TableKeep } from "@beep/table-schema/TableAddress"
 import { CellName, ColumnDrawing } from "@beep/table-schema/TableDefinition"
-import { ValueFormat } from "@beep/table-schema/ValueFormat.model"
+import { ValueFormat } from "@beep/table-schema/ValueFormat"
 
 // Each tagged part is built with its case's constructor and encoded, so the JSON is what the schema writes. A fixture
 // that cannot be built is a broken test, so it throws when the module loads.

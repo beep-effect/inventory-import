@@ -13,11 +13,11 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 
-import type { SharedValueKind } from "@beep/table-schema/DataType.values"
-import { orderable } from "@beep/table-schema/Ordering.policy"
-import type { PropertyOrdering } from "@beep/table-schema/Ordering.model"
-import { PropertyType } from "@beep/table-schema/Property.model"
-import { isValue } from "@beep/table-schema/Value.behavior"
+import type { SharedValueKind } from "@beep/table-schema/DataTypeValues"
+import { orderable } from "@beep/table-schema/OrderingPolicy"
+import type { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { PropertyType } from "@beep/table-schema/Property"
+import { isValue } from "@beep/table-schema/ValueBehavior"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 
@@ -237,7 +237,7 @@ export const byWords: {
  * ```ts
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
- * import { BooleanType } from "@beep/table-schema/DataType.model"
+ * import { BooleanType } from "@beep/table-schema/DataType"
  * import { groupOrder, valueOrder } from "./Order.rules.ts"
  *
  * const type = BooleanType.make({})

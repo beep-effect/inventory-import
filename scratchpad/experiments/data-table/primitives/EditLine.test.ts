@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { itemsTable } from "../DataTable.data.tsx"
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { loadSampleItems } from "../source/SampleItems.layer.ts"
 import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"

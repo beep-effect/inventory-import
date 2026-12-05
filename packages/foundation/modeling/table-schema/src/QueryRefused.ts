@@ -10,17 +10,17 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { GroupingNotAllowed, MetricNotAllowed } from "./Aggregation.policy.ts"
+import { GroupingNotAllowed, MetricNotAllowed } from "./AggregationPolicy.ts"
 import {
   EmptyCombinator,
   OperandMismatch,
   OperatorNotAllowed,
   PropertyOperator,
   UnknownProperty
-} from "./Filter.policy.ts"
-import { NotOrderable, UnknownSortProperty } from "./Ordering.policy.ts"
-import { PropertySelector } from "./Property.model.ts"
-import { ScalarValue } from "./Value.model.ts"
+} from "./FilterPolicy.ts"
+import { NotOrderable, UnknownSortProperty } from "./OrderingPolicy.ts"
+import { PropertySelector } from "./Property.ts"
+import { ScalarValue } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

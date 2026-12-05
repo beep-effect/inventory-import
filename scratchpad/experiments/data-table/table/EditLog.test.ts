@@ -11,7 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
-import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
 import { sampleItemsLayer } from "../source/SampleItems.layer.ts"
 import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"

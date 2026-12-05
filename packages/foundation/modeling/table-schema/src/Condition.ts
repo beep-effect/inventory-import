@@ -11,8 +11,8 @@ import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { PropertyApiName } from "./Identifier.model.ts"
-import { ScalarValue } from "./Value.model.ts"
+import { PropertyApiName } from "./Identifier.ts"
+import { ScalarValue } from "./Value.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

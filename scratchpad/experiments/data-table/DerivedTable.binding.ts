@@ -16,8 +16,8 @@ import type * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
 
-import type { PropertyApiName } from "@beep/table-schema/Identifier.model"
-import type { PropertyOrdering } from "@beep/table-schema/Ordering.model"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { PropertyOrdering } from "@beep/table-schema/Ordering"
 import { $I } from "./internal/identity.ts"
 import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"

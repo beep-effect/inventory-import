@@ -9,10 +9,10 @@ import * as A from "effect/Array"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { GroupByKind, PropertyMetricKind } from "./Aggregation.model.ts"
-import type { PropertyTypeKind } from "./DataType.values.ts"
-import type { OperatorOf, PropertyOperator } from "./Filter.policy.ts"
-import { allowedOperators } from "./Filter.policy.ts"
+import type { GroupByKind, PropertyMetricKind } from "./Aggregation.ts"
+import type { PropertyTypeKind } from "./DataTypeValues.ts"
+import type { OperatorOf, PropertyOperator } from "./FilterPolicy.ts"
+import { allowedOperators } from "./FilterPolicy.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

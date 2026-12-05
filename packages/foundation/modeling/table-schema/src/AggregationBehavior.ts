@@ -16,7 +16,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import type { AggregateResponse, AggregationRow, OrderDirection } from "./Aggregation.model.ts"
+import type { AggregateResponse, AggregationRow, OrderDirection } from "./Aggregation.ts"
 import {
   Aggregation,
   AverageAggregation,
@@ -35,9 +35,9 @@ import {
   PropertyMetricKind,
   PropertyMetricValues,
   SumAggregation
-} from "./Aggregation.model.ts"
-import type { PropertyApiName } from "./Identifier.model.ts"
-import { PropertyByName, PropertySelector } from "./Property.model.ts"
+} from "./Aggregation.ts"
+import type { PropertyApiName } from "./Identifier.ts"
+import { PropertyByName, PropertySelector } from "./Property.ts"
 import { $I } from "./internal/identity.ts"
 
 // -----------------------------------------------------------------------------
@@ -89,8 +89,8 @@ const formatMetricKey = Match.type<MetricKey.Encoded>().pipe(
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { MetricKey } from "@beep/table-schema/Aggregation.model"
- * import { MetricKeyFromName } from "@beep/table-schema/Aggregation.behavior"
+ * import { MetricKey } from "@beep/table-schema/Aggregation"
+ * import { MetricKeyFromName } from "@beep/table-schema/AggregationBehavior"
  *
  * const key = await Effect.runPromise(S.decodeEffect(MetricKeyFromName)("address.zip.Max"))
  * const parts = MetricKey.match(key, {
@@ -150,9 +150,9 @@ const keyOfPropertyMetric = ({
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { max, metricKeyOf } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
- * import { TitleProperty } from "@beep/table-schema/Property.model"
+ * import { max, metricKeyOf } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
+ * import { TitleProperty } from "@beep/table-schema/Property"
  *
  * const byName = O.isSome(metricKeyOf(max(PropertyApiName.make("salary"))))
  * const byRole = O.isSome(metricKeyOf(max(TitleProperty.make({}))))
@@ -213,9 +213,9 @@ const placeMetric: {
  * import * as O from "effect/Option"
  * import * as R from "effect/Record"
  * import * as S from "effect/Schema"
- * import { AggregationRow } from "@beep/table-schema/Aggregation.model"
- * import { regroupMetrics } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { AggregationRow } from "@beep/table-schema/Aggregation"
+ * import { regroupMetrics } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const row = await Effect.runPromise(
  *   S.decodeEffect(AggregationRow)({
@@ -254,9 +254,9 @@ export const regroupMetrics = (row: AggregationRow): MetricLookup =>
  * import { pipe } from "effect/Function"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { AggregationRow, CountKey, PropertyMetricKey } from "@beep/table-schema/Aggregation.model"
- * import { metricValue, regroupMetrics } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { AggregationRow, CountKey, PropertyMetricKey } from "@beep/table-schema/Aggregation"
+ * import { metricValue, regroupMetrics } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const row = await Effect.runPromise(
  *   S.decodeEffect(AggregationRow)({ group: {}, metrics: [{ name: "Count", value: 3 }, { name: "age.Min" }] })
@@ -281,8 +281,8 @@ export const metricValue: {
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
-   * import { metricValue, regroupMetrics } from "@beep/table-schema/Aggregation.behavior"
-   * import { AggregationRow, CountKey } from "@beep/table-schema/Aggregation.model"
+   * import { metricValue, regroupMetrics } from "@beep/table-schema/AggregationBehavior"
+   * import { AggregationRow, CountKey } from "@beep/table-schema/Aggregation"
    *
    * const row = await Effect.runPromise(S.decodeEffect(AggregationRow)({ group: {}, metrics: [{ name: "Count", value: 3 }] }))
    * const total = pipe(regroupMetrics(row), metricValue(CountKey.make({})), O.getOrNull)
@@ -299,9 +299,9 @@ export const metricValue: {
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
-   * import { metricValue, regroupMetrics } from "@beep/table-schema/Aggregation.behavior"
-   * import { AggregationRow, PropertyMetricKey } from "@beep/table-schema/Aggregation.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { metricValue, regroupMetrics } from "@beep/table-schema/AggregationBehavior"
+   * import { AggregationRow, PropertyMetricKey } from "@beep/table-schema/Aggregation"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
    *
    * const row = await Effect.runPromise(S.decodeEffect(AggregationRow)({ group: {}, metrics: [{ name: "Count", value: 3 }] }))
    * const lookup = regroupMetrics(row)
@@ -326,8 +326,8 @@ export const metricValue: {
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
- * import { AggregateResponse } from "@beep/table-schema/Aggregation.model"
- * import { ungroupedRow } from "@beep/table-schema/Aggregation.behavior"
+ * import { AggregateResponse } from "@beep/table-schema/Aggregation"
+ * import { ungroupedRow } from "@beep/table-schema/AggregationBehavior"
  *
  * const decode = S.decodeUnknownEffect(AggregateResponse)
  * const row = { group: {}, metrics: [{ name: "Count", value: 3 }] }
@@ -364,8 +364,8 @@ const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): M
  * ```ts
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
- * import { Aggregation } from "@beep/table-schema/Aggregation.model"
- * import { count } from "@beep/table-schema/Aggregation.behavior"
+ * import { Aggregation } from "@beep/table-schema/Aggregation"
+ * import { count } from "@beep/table-schema/AggregationBehavior"
  *
  * const wire = await Effect.runPromise(S.encodeEffect(Aggregation)(count()))
  * wire // => { type: "Count", name: "Count" }
@@ -390,8 +390,8 @@ export const sum = (property: PropertySelector | PropertyApiName): SumAggregatio
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { avg } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { avg } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const metric = avg(PropertyApiName.make("salary"))
  * const facts = [metric.type, metric.name.pipe(O.map(String), O.getOrNull)]
@@ -410,8 +410,8 @@ export const avg = (property: PropertySelector | PropertyApiName): AverageAggreg
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { min } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { min } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const metric = min(PropertyApiName.make("hiredOn"))
  * const facts = [metric.type, metric.name.pipe(O.map(String), O.getOrNull)]
@@ -438,8 +438,8 @@ export const max = (property: PropertySelector | PropertyApiName): MaxAggregatio
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { exactDistinct } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { exactDistinct } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const metric = exactDistinct(PropertyApiName.make("office"))
  * O.getOrNull(metric.name) // => "office.ExactDistinct"
@@ -465,8 +465,8 @@ export const filled = (property: PropertySelector | PropertyApiName): FilledAggr
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { median } from "@beep/table-schema/Aggregation.behavior"
- * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+ * import { median } from "@beep/table-schema/AggregationBehavior"
+ * import { PropertyApiName } from "@beep/table-schema/Identifier"
  *
  * const metric = median(PropertyApiName.make("salary"))
  * const facts = [metric.type, metric.percentile, metric.name.pipe(O.map(String), O.getOrNull)]
@@ -492,8 +492,8 @@ export const named: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
-   * import { count, named } from "@beep/table-schema/Aggregation.behavior"
-   * import { MetricName } from "@beep/table-schema/Aggregation.model"
+   * import { count, named } from "@beep/table-schema/AggregationBehavior"
+   * import { MetricName } from "@beep/table-schema/Aggregation"
    *
    * const headcount = pipe(count(), named(MetricName.make("headcount")))
    * O.getOrNull(headcount.name) // => "headcount"
@@ -507,9 +507,9 @@ export const named: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { named, sum } from "@beep/table-schema/Aggregation.behavior"
-   * import { MetricName } from "@beep/table-schema/Aggregation.model"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { named, sum } from "@beep/table-schema/AggregationBehavior"
+   * import { MetricName } from "@beep/table-schema/Aggregation"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
    *
    * const payroll = named(sum(PropertyApiName.make("salary")), MetricName.make("payroll"))
    * O.getOrNull(payroll.name) // => "payroll"
@@ -541,8 +541,8 @@ export const ordered: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
-   * import { ordered, sum } from "@beep/table-schema/Aggregation.behavior"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { ordered, sum } from "@beep/table-schema/AggregationBehavior"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
    *
    * const largest = pipe(sum(PropertyApiName.make("salary")), ordered("Desc"))
    * O.getOrNull(largest.direction) // => "Desc"
@@ -556,7 +556,7 @@ export const ordered: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { count, ordered } from "@beep/table-schema/Aggregation.behavior"
+   * import { count, ordered } from "@beep/table-schema/AggregationBehavior"
    *
    * const fewest = ordered(count(), "Asc")
    * O.getOrNull(fewest.direction) // => "Asc"
@@ -593,8 +593,8 @@ export const exact: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
-   * import { exact } from "@beep/table-schema/Aggregation.behavior"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { exact } from "@beep/table-schema/AggregationBehavior"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
    *
    * const byOffice = pipe(PropertyApiName.make("office"), exact({ maxGroupCount: O.some(10) }))
    * const facts = [byOffice.type, O.getOrNull(byOffice.maxGroupCount)]
@@ -611,8 +611,8 @@ export const exact: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { exact } from "@beep/table-schema/Aggregation.behavior"
-   * import { PropertyApiName } from "@beep/table-schema/Identifier.model"
+   * import { exact } from "@beep/table-schema/AggregationBehavior"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
    *
    * const byOffice = exact(PropertyApiName.make("office"), { includeNullValues: O.some(true) })
    * O.getOrNull(byOffice.includeNullValues) // => true
