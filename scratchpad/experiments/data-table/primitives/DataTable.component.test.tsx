@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import * as ReactDOMServer from "react-dom/server"
 
@@ -40,7 +41,7 @@ describe("today's frame, carried", () => {
         </>
       }
     >
-      <DataTableRow>
+      <DataTableRow line="item:washer">
         <DataTableCell column={nameColumn} refused={false}>
           Washer
         </DataTableCell>
@@ -59,14 +60,27 @@ describe("today's frame, carried", () => {
   })
 
   it("gives each cell its column's width and today's classes, a refused one tinted", () => {
-    expect(html).toContain('overflow-hidden bg-danger text-danger-foreground" style="position:relative;width:104px">Missing')
+    expect(html).toContain(
+      'overflow-hidden bg-danger text-danger-foreground" style="position:relative;width:104px" tabindex="-1" data-grid-column="sku">Missing'
+    )
   })
 
   it("holds a pinned column at its edge over the row's background, as today's pinning does", () => {
     expect(html).toContain(
       'overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]'
     )
-    expect(html).toContain('style="inset-inline-start:0px;position:sticky;width:200px;z-index:20">Washer')
+    expect(html).toContain(
+      'style="inset-inline-start:0px;position:sticky;width:200px;z-index:20" tabindex="-1" data-grid-column="name">Washer'
+    )
+  })
+
+  it("marks each row with its line and each cell with its column, makes no cell a Tab stop of its own and adds no role", () => {
+    expect(html).toContain('data-grid-line="heading" data-grid-kind="Heading"')
+    expect(html).toContain('data-grid-line="item:washer" data-grid-kind="Item"')
+    expect(A.length(Str.split(html, 'data-grid-column="'))).toBe(5)
+    // The grid's one stop is set by the region once the table is drawn; the markup holds none.
+    expect(html).not.toContain('tabindex="0"')
+    expect(html).not.toMatch(/role="(grid|row|gridcell|columnheader|rowheader)"/)
   })
 
   it("pads the scrolling region by the held columns' widths, so a cell scrolled into view is never under them", () => {

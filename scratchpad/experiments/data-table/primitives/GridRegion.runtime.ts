@@ -1,0 +1,327 @@
+/**
+ * The table's scrolling region as a grid a person moves through with the keys: what it reads from the drawn table
+ * (its lines and columns, in order, from the `data-grid-*` marks the frame puts on rows and cells), what it hands to
+ * the pure rules (`GridMove.rules.ts`), and what it does with their answer: focus a cell and scroll it clear of the held
+ * heading, columns and totals, open or close a group, or keep a key from the browser. The cell with the tab stop lives
+ * in the grid's atom; the one element with `tabindex="0"` is that cell's control (a heading's or a total's menu, a
+ * group's button) or the cell itself. Each draw that adds or removes rows or cells settles the stop again, and hands
+ * focus on when the focused cell went while focus was in the grid.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import type * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type * as React from "react"
+
+import type { GridCell, GridFocus, GridLine, GridOutline } from "./GridMove.ts"
+import { GridIntent, GridLine as Line, GridState } from "./GridMove.ts"
+import { gridIntent, gridKeyOf, pageLines, revealDelta, settle } from "./GridMove.rules.ts"
+import { getIsEditableTarget } from "./MenuKeys.rules.ts"
+
+/**
+ * The marks the frame puts on the drawn table, read here.
+ *
+ * - `line`, `kind` and `open` on a row: its line key, its kind (`Heading`, `Group`, `Item`, `Totals`) and, on a group's
+ *   row, whether it is open.
+ * - `column` on a cell: its column's id.
+ * - `target` on a cell's control: what focus goes to in that cell (on a group's row, its button).
+ *
+ * @category constants
+ */
+export const gridMarks = {
+  line: "data-grid-line",
+  kind: "data-grid-kind",
+  open: "data-grid-open",
+  column: "data-grid-column",
+  target: "data-grid-target"
+} as const
+
+const handleSelector = "[data-slot=column-resize-handle]"
+const lineSelector = `tr[${gridMarks.line}]`
+const targetSelector = `[${gridMarks.target}]`
+
+// The height a row is drawn at until one is measured (36 px of cell and the row's 1 px line).
+const estimatedLine = 37
+
+const lineOf = (row: Element): O.Option<GridLine> => {
+  const key = row.getAttribute(gridMarks.line) ?? ""
+  switch (row.getAttribute(gridMarks.kind)) {
+    case "Heading":
+      return O.some(Line.cases.Heading.make({}))
+    case "Totals":
+      return O.some(Line.cases.Totals.make({}))
+    case "Group":
+      return O.some(Line.cases.Group.make({ key, open: row.getAttribute(gridMarks.open) === "true" }))
+    case "Item":
+      return O.some(Line.cases.Item.make({ key }))
+    default:
+      return O.none()
+  }
+}
+
+const heightOf = (element: Element | null): number => (element === null ? 0 : element.getBoundingClientRect().height)
+
+const rows = (region: Element): ReadonlyArray<Element> => A.fromIterable(region.querySelectorAll(lineSelector))
+
+/**
+ * The grid as drawn in `region`: its lines in order (the heading, the body's groups and rows, the totals), the
+ * heading row's columns in order, and the lines one screen holds; none while no heading row is drawn.
+ *
+ * @category effects
+ */
+export const readOutline = (region: Element): O.Option<GridOutline> => {
+  const drawn = rows(region)
+  const lines = A.getSomes(A.map(drawn, lineOf))
+  const heading = A.findFirst(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading")
+  const columns = O.getOrElse(
+    O.map(heading, (row) =>
+      A.getSomes(A.map(A.fromIterable(row.children), (cell) => O.fromNullishOr(cell.getAttribute(gridMarks.column))))
+    ),
+    () => []
+  )
+  const body = A.findFirst(drawn, (row) => {
+    const kind = row.getAttribute(gridMarks.kind)
+    return kind === "Item" || kind === "Group"
+  })
+  const room = region.clientHeight - heightOf(region.querySelector("thead")) - heightOf(region.querySelector("tfoot"))
+  const line = O.getOrElse(
+    O.filter(O.map(body, heightOf), (height) => height > 0),
+    () => estimatedLine
+  )
+  return A.isReadonlyArrayNonEmpty(lines) && A.isReadonlyArrayNonEmpty(columns)
+    ? O.some({ lines, columns, page: pageLines(room, line) })
+    : O.none()
+}
+
+const escape = (value: string): string => CSS.escape(value)
+
+const rowOf = (region: Element, line: string): O.Option<Element> =>
+  O.fromNullishOr(region.querySelector(`tr[${gridMarks.line}="${escape(line)}"]`))
+
+const cellIn = (row: Element, column: string): O.Option<HTMLElement> =>
+  O.fromNullishOr(row.querySelector<HTMLElement>(`:scope > [${gridMarks.column}="${escape(column)}"]`))
+
+// The element that takes focus for `cell`: a group's button on a group's row, else the cell's control where it has one
+// (a heading's or a total's menu), else the cell itself.
+const targetOf = (region: Element, cell: GridCell): O.Option<HTMLElement> =>
+  O.flatMap(rowOf(region, cell.line), (row) =>
+    row.getAttribute(gridMarks.kind) === "Group"
+      ? O.fromNullishOr(row.querySelector<HTMLElement>(targetSelector))
+      : O.map(cellIn(row, cell.column), (found) => found.querySelector<HTMLElement>(targetSelector) ?? found)
+  )
+
+// The cell a focused element is in, and that cell's element; none outside the grid's cells.
+const cellAt = (
+  region: Element,
+  target: Element
+): O.Option<{ readonly cell: GridCell; readonly element: HTMLElement; readonly group: boolean }> =>
+  O.flatMap(O.fromNullishOr(target.closest<HTMLElement>(`[${gridMarks.column}]`)), (element) =>
+    O.flatMap(O.fromNullishOr(element.closest(lineSelector)), (row) =>
+      region.contains(row)
+        ? O.some({
+            cell: { line: row.getAttribute(gridMarks.line) ?? "", column: element.getAttribute(gridMarks.column) ?? "" },
+            element,
+            group: row.getAttribute(gridMarks.kind) === "Group"
+          })
+        : O.none()
+    )
+  )
+
+// The one element with tabindex 0: the stop's; every other cell and control keeps the -1 it is drawn with.
+const markStop = (region: Element, target: HTMLElement): void => {
+  A.forEach(A.fromIterable(region.querySelectorAll<HTMLElement>('[tabindex="0"]')), (element) => {
+    if (element !== target && (element.hasAttribute(gridMarks.column) || element.hasAttribute(gridMarks.target)))
+      element.tabIndex = -1
+  })
+  target.tabIndex = 0
+}
+
+const px = (value: string): number => {
+  const parsed = Number.parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+// Scrolls `region` so the cell `target` is in shows clear of the held heading row (and the coverage line under it), the
+// held totals row and the held columns; a held heading, total or column is not scrolled for.
+const reveal = (region: HTMLElement, target: HTMLElement): void =>
+  O.match(O.fromNullishOr(target.closest<HTMLElement>("td,th")), {
+    onNone: () => undefined,
+    onSome: (cell) => {
+      const box = region.getBoundingClientRect()
+      const rtl = getComputedStyle(region).direction === "rtl"
+      const start = px(region.style.scrollPaddingInlineStart)
+      const end = px(region.style.scrollPaddingInlineEnd)
+      const top = box.top + region.clientTop
+      const left = box.left + region.clientLeft
+      const port = {
+        top: top + heightOf(region.querySelector("thead")),
+        bottom: top + region.clientHeight - heightOf(region.querySelector("tfoot")),
+        left: left + (rtl ? end : start),
+        right: left + region.clientWidth - (rtl ? start : end)
+      }
+      const drawn = cell.getBoundingClientRect()
+      const delta = revealDelta({
+        cell: { top: drawn.top, bottom: drawn.bottom, left: drawn.left, right: drawn.right },
+        port,
+        held: { x: cell.style.position === "sticky", y: cell.closest("thead,tfoot") !== null }
+      })
+      if (delta.x !== 0 || delta.y !== 0) region.scrollBy({ left: delta.x, top: delta.y })
+    }
+  })
+
+const focusCell = (region: HTMLElement, cell: GridCell): void =>
+  O.match(targetOf(region, cell), {
+    onNone: () => undefined,
+    onSome: (target) => {
+      target.focus({ preventScroll: true })
+      reveal(region, target)
+    }
+  })
+
+const sameFocus = (a: O.Option<GridFocus>, b: GridFocus): boolean =>
+  O.exists(
+    a,
+    (found) =>
+      found.line === b.line &&
+      found.column === b.column &&
+      found.cell.line === b.cell.line &&
+      found.cell.column === b.cell.column
+  )
+
+const isLost = (): boolean => document.activeElement === null || document.activeElement === document.body
+
+/**
+ * What the frame's scrolling region takes from the grid: its DOM ref (which settles the stop on each draw that adds or
+ * removes rows or cells), and its key and focus listeners.
+ *
+ * @category models
+ */
+export interface GridRegionKit {
+  readonly ref: (region: HTMLDivElement | null) => (() => void) | undefined
+  readonly onKeyDownCapture: (event: React.KeyboardEvent<HTMLDivElement>) => void
+  readonly onFocus: (event: React.FocusEvent<HTMLDivElement>) => void
+  readonly onBlur: (event: React.FocusEvent<HTMLDivElement>) => void
+}
+
+/**
+ * The grid of one frame, over its state in `registry`.
+ *
+ * The key listener runs in the capture phase, before a heading's menu button sees the key (Radix opens its menu on
+ * Down), and acts only on a key pressed on a cell, its control or its resize handle: a key from a menu that a heading
+ * opened (drawn outside the region, though React passes its keys through) or from any other control is left alone.
+ * The focus listeners follow focus in the grid and into the menus opened from it (React passes their focus through
+ * too), so a cell that goes while focus is on it, or on its menu, hands focus to the cell the rules settle on.
+ *
+ * @category effects
+ */
+export const gridRegion: {
+  (state: Atom.Writable<GridState>): (registry: AtomRegistry.AtomRegistry) => GridRegionKit
+  (registry: AtomRegistry.AtomRegistry, state: Atom.Writable<GridState>): GridRegionKit
+} = dual(2, (registry: AtomRegistry.AtomRegistry, state: Atom.Writable<GridState>): GridRegionKit => {
+  const update = (change: (now: GridState) => GridState) => registry.set(state, change(registry.get(state)))
+  // The cell focus is in: a group's row is one stop, its button in the first column, so on it the stop keeps the
+  // column it was entered from (Down then goes on in that column).
+  const cellOf = (at: { readonly cell: GridCell; readonly group: boolean }): GridCell =>
+    O.getOrElse(
+      O.map(
+        O.filter(registry.get(state).stop, (stop) => at.group && stop.cell.line === at.cell.line),
+        (stop) => stop.cell
+      ),
+      () => at.cell
+    )
+  const take = (region: Element, focus: GridFocus) =>
+    O.map(targetOf(region, focus.cell), (target) => {
+      markStop(region, target)
+      return target
+    })
+  const settleIn = (region: HTMLElement) =>
+    O.map(readOutline(region), (outline) => {
+      const now = registry.get(state)
+      const next = settle(outline, now.stop)
+      O.map(take(region, next), (target) => {
+        if (now.holding && isLost()) {
+          target.focus({ preventScroll: true })
+          reveal(region, target)
+        }
+      })
+      if (!sameFocus(now.stop, next)) update((current) => GridState.make({ ...current, stop: O.some(next) }))
+    })
+  return {
+    ref: (region) => {
+      if (region === null) return undefined
+      settleIn(region)
+      const observer = new MutationObserver(() => settleIn(region))
+      observer.observe(region, { childList: true, subtree: true })
+      return () => observer.disconnect()
+    },
+    onKeyDownCapture: (event) => {
+      const region = event.currentTarget
+      const target = event.target
+      if (!(target instanceof HTMLElement) || !region.contains(target) || getIsEditableTarget(target)) return
+      O.map(
+        O.all({ key: gridKeyOf(event), at: cellAt(region, target), outline: readOutline(region) }),
+        ({ key, at, outline }) => {
+          const handle = target.matches(handleSelector)
+          const control = target.hasAttribute(gridMarks.target)
+          if (!handle && !control && target !== at.element) return
+          const focus = settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+          GridIntent.match(gridIntent(outline, { focus, control, handle }, key), {
+            Pass: () => undefined,
+            Stay: () => event.preventDefault(),
+            Focus: ({ cell }) => {
+              event.preventDefault()
+              // The stop first, so focus on a group's button keeps the column the key came from.
+              const next = settle(outline, O.some({ cell, line: 0, column: 0 }))
+              update((now) => GridState.make({ ...now, stop: O.some(next) }))
+              focusCell(region, cell)
+            },
+            Open: ({ line }) => {
+              event.preventDefault()
+              O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+            },
+            Close: ({ line }) => {
+              event.preventDefault()
+              O.map(targetOf(region, { line, column: at.cell.column }), (button) => button.click())
+            }
+          })
+        }
+      )
+    },
+    onFocus: (event) => {
+      const region = event.currentTarget
+      const target = event.target
+      O.match(
+        O.flatMap(target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none(), (at) =>
+          O.map(readOutline(region), (outline) => settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 })))
+        ),
+        {
+          // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.
+          onNone: () => update((now) => GridState.make({ ...now, holding: true })),
+          onSome: (focus) => {
+            take(region, focus)
+            update(() => GridState.make({ stop: O.some(focus), holding: true }))
+          }
+        }
+      )
+    },
+    onBlur: (event) => {
+      const left = event.target
+      const next = event.relatedTarget
+      if (next !== null) {
+        // To another cell the focus listener follows; elsewhere the grid lets go (a menu's focus takes it back).
+        if (!event.currentTarget.contains(next)) update((now) => GridState.make({ ...now, holding: false }))
+        return
+      }
+      // Focus went nowhere: the focused cell was taken out of the page (the grid hands focus on), the window lost
+      // focus (focus is still on the cell), or a click on nothing let it go.
+      requestAnimationFrame(() => {
+        if (left.isConnected && isLost()) update((now) => GridState.make({ ...now, holding: false }))
+      })
+    }
+  }
+})
+

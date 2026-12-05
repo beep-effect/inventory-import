@@ -5,11 +5,15 @@
  * background, the row's hover colour mixed in, no edge shadow). The classes are today's; the paging and the selection
  * are not here (the page footer is the one removal, and no list today selects rows). Added: a second heading row held
  * with the headings (the coverage line), the totals row held at the foot of the region over a hairline, and a group's
- * row: its button in the first column, indented a step a level, its subtotals under the other columns; and a handle on
- * a heading's trailing edge that sizes its column, drawn only while hovered, focused or dragged.
+ * row: its button in the first column, indented a step a level, its subtotals under the other columns; a handle on a
+ * heading's trailing edge that sizes its column, drawn only while hovered, focused or dragged; and the table is one tab
+ * stop that the arrow keys move through, cell by cell, over the headings, the groups, the rows and the totals
+ * (`GridMove.rules.ts`), each row and cell marked with its line and column for it. The table keeps its table semantics:
+ * no grid role is added.
  *
  * @packageDocumentation
  */
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -33,6 +37,9 @@ import {
 import { ColumnPin } from "../table/TableView.ts"
 import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
 import { resizeKey } from "./ColumnResize.rules.ts"
+import { GridScope } from "./GridFocus.atoms.ts"
+import { headingLine, totalsLine } from "./GridMove.rules.ts"
+import { gridMarks } from "./GridRegion.runtime.ts"
 
 /**
  * A shown column's place in the frame: its id, its width in pixels, where it is held and how far from that edge it
@@ -114,6 +121,28 @@ export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSPro
   scrollPaddingInlineEnd: `${heldWidth(columns, "End")}px`
 })
 
+// A cell the keys can focus: never a Tab stop of its own (the grid's one stop is set as focus moves), its ring the
+// theme's, drawn inside the cell as a heading's menu draws its own.
+const cellFocus =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+
+// The scrolling region: the grid's keys and focus are followed here, and each draw settles the tab stop.
+const GridRegion = (props: { readonly columns: ReadonlyArray<FrameColumn>; readonly children: React.ReactNode }) => {
+  const grid = useAtomValue(GridScope.use())
+  return (
+    <div
+      ref={grid.ref}
+      onKeyDownCapture={grid.onKeyDownCapture}
+      onFocus={grid.onFocus}
+      onBlur={grid.onBlur}
+      className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible"
+      style={scrollPadding(props.columns)}
+    >
+      {props.children}
+    </div>
+  )
+}
+
 /**
  * The frame: the toolbar, then the table in its bordered, scrolling region, its heading row held at the top.
  *
@@ -122,27 +151,31 @@ export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSPro
 export const DataTable = (props: DataTableProps) => (
   <div data-slot="data-table" dir={useDirection()} className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}>
     {props.toolbar}
-    <div className="isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible"
-      style={scrollPadding(props.columns)}
-    >
+    <GridScope.Provider>
+    <GridRegion columns={props.columns}>
       <Table
         className="table-fixed"
         aria-label={props.label}
         style={{ minWidth: `${A.reduce(props.columns, 0, (sum, column) => Num.sum(sum, column.width))}px` }}
       >
         <TableHeader className="sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0">
-          <TableRow className="group/row">{props.head}</TableRow>
+          <TableRow className="group/row" {...{ [gridMarks.line]: headingLine, [gridMarks.kind]: "Heading" }}>
+            {props.head}
+          </TableRow>
           {props.subhead === undefined ? null : <TableRow className="hover:bg-transparent">{props.subhead}</TableRow>}
         </TableHeader>
         <TableBody>{props.children}</TableBody>
         {props.foot === undefined ? null : (
           // Held at the foot as the headings are at the top: a hairline above it, no colour of its own.
           <TableFooter className="sticky bottom-0 z-30 border-t-0 bg-background font-normal [&_td]:shadow-[inset_0_1px_0_var(--border)] [&>tr]:border-b-0">
-            <TableRow className="hover:bg-transparent">{props.foot}</TableRow>
+            <TableRow className="hover:bg-transparent" {...{ [gridMarks.line]: totalsLine, [gridMarks.kind]: "Totals" }}>
+              {props.foot}
+            </TableRow>
           </TableFooter>
         )}
       </Table>
-    </div>
+    </GridRegion>
+    </GridScope.Provider>
   </div>
 )
 
@@ -167,7 +200,7 @@ export interface ColumnResize {
 }
 
 const handleSlot = "column-resize-handle"
-const triggerSelector = "[data-slot=dropdown-menu-trigger]"
+const targetSelector = `[${gridMarks.target}]`
 
 // The frame's inner width: the table's container, as wide as the scrolling region inside its border.
 const frameWidth = (from: Element): number =>
@@ -176,14 +209,19 @@ const frameWidth = (from: Element): number =>
     () => 0
   )
 
+// Focuses what the selector finds in a cell, else the cell itself (a heading with no menu).
 const focusIn = (cell: Element | null, selector: string): void =>
-  O.match(O.fromNullishOr(cell?.querySelector<HTMLElement>(selector)), { onNone: () => undefined, onSome: (found) => found.focus() })
+  O.match(O.fromNullishOr(cell?.querySelector<HTMLElement>(selector) ?? (cell instanceof HTMLElement ? cell : null)), {
+    onNone: () => undefined,
+    onSome: (found) => found.focus()
+  })
 
 /**
  * A heading's resize handle: a strip on its trailing edge that is not drawn at rest, shown while hovered, focused or
  * dragged in the theme's ring colour. It is a separator named for its column ("Resize Unit cost") whose value is the
  * width ("104 pixels"); Left and Right size it a step, Enter or a double click return it to its defined width, F2 or
- * Escape go back to the heading. It is not a Tab stop: F2 on the heading's menu reaches it.
+ * Escape go back to the heading. It is not a Tab stop: F2 on the heading reaches it. These keys are the handle's own:
+ * the grid's rule passes them here and keeps every other key it reads from moving off the handle.
  *
  * @category components
  */
@@ -222,7 +260,7 @@ export const DataTableResizeHandle = (props: { readonly resize: ColumnResize }) 
           event.stopPropagation()
           if (key === "Narrow" || key === "Widen") resize.onStep(key === "Narrow" ? -1 : 1)
           if (key === "Reset") resize.onReset()
-          if (key === "Leave") focusIn(event.currentTarget.parentElement, triggerSelector)
+          if (key === "Leave") focusIn(event.currentTarget.parentElement, targetSelector)
         })
       }
       onKeyUp={(event) => {
@@ -248,21 +286,23 @@ export interface DataTableHeadProps {
 }
 
 /**
- * One heading cell; a heading that is a sort menu fills it, as today's does. A column that may be sized has its handle
- * on the trailing edge, and F2 on the heading's menu reaches it.
+ * One heading cell; a heading that is a sort menu fills it, as today's does, and takes the keys' focus for it. A
+ * column that may be sized has its handle on the trailing edge, and F2 on the heading reaches it.
  *
  * @category components
  */
 export const DataTableHead = (props: DataTableHeadProps) => (
   <TableHead
     aria-sort={props.sort}
-    className={cn(placeClass(props.column), "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    className={cn(placeClass(props.column), cellFocus, "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
+    tabIndex={-1}
+    {...{ [gridMarks.column]: props.column.id }}
     {...(props.resize === undefined
       ? {}
       : {
           onKeyDown: (event: React.KeyboardEvent<HTMLTableCellElement>) => {
-            if (event.target instanceof Element && event.target.matches(triggerSelector))
+            if (event.target === event.currentTarget || (event.target instanceof Element && event.target.matches(targetSelector)))
               O.map(resizeKey(event.key, "Heading"), () => {
                 event.preventDefault()
                 focusIn(event.currentTarget, `[data-slot=${handleSlot}]`)
@@ -281,6 +321,8 @@ export const DataTableHead = (props: DataTableHeadProps) => (
  * @category models
  */
 export interface DataTableRowProps {
+  /** The row's line key (`itemLine`), which the keys move by. */
+  readonly line: string
   readonly children: React.ReactNode
 }
 
@@ -289,7 +331,11 @@ export interface DataTableRowProps {
  *
  * @category components
  */
-export const DataTableRow = (props: DataTableRowProps) => <TableRow className="group/row">{props.children}</TableRow>
+export const DataTableRow = (props: DataTableRowProps) => (
+  <TableRow className="group/row" {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Item" }}>
+    {props.children}
+  </TableRow>
+)
 
 /**
  * What {@link DataTableCell} takes.
@@ -310,8 +356,10 @@ export interface DataTableCellProps {
  */
 export const DataTableCell = (props: DataTableCellProps) => (
   <TableCell
-    className={cn(placeClass(props.column), props.refused && "bg-danger text-danger-foreground")}
+    className={cn(cellFocus, placeClass(props.column), props.refused && "bg-danger text-danger-foreground")}
     style={placeStyle(props.column)}
+    tabIndex={-1}
+    {...{ [gridMarks.column]: props.column.id }}
   >
     {props.children}
   </TableCell>
@@ -384,8 +432,10 @@ export interface DataTableFootCellProps {
 export const DataTableFootCell = (props: DataTableFootCellProps) => (
   <TableCell
     // Words in a cell that holds no menu sit on the lower line, as a calculation's result does when the row is two high.
-    className={cn(placeClass(props.column), "align-bottom has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    className={cn(placeClass(props.column), cellFocus, "align-bottom has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
     style={placeStyle(props.column)}
+    tabIndex={-1}
+    {...{ [gridMarks.column]: props.column.id }}
   >
     {props.children}
   </TableCell>
@@ -416,6 +466,8 @@ export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
   <Button
     variant="ghost"
     size="sm"
+    tabIndex={-1}
+    {...{ [gridMarks.target]: "" }}
     aria-expanded={props.open}
     onClick={props.onToggle}
     // It may shrink, its value truncating, so the first column's subtotal beside it is never cut.
@@ -434,6 +486,10 @@ export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
  * @category models
  */
 export interface DataTableGroupRowProps {
+  /** The group's line key (`groupLine`), which the keys move by. */
+  readonly line: string
+  /** Whether the group is open: Left closes it and Right opens it. */
+  readonly open: boolean
   readonly columns: ReadonlyArray<FrameColumn>
   /** How deep the group is: 0 outermost. */
   readonly depth: number
@@ -453,11 +509,17 @@ export interface DataTableGroupRowProps {
  */
 export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
   // Tinted open or closed alike (the row's own tint marks only an open one, as it marks an open menu), held cells too.
-  <TableRow className="group/row">
+  <TableRow
+    className="group/row"
+    {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Group", [gridMarks.open]: String(props.open) }}
+  >
     {A.map(props.columns, (column, index) => (
       <TableCell
         key={column.id}
+        tabIndex={-1}
+        {...{ [gridMarks.column]: column.id }}
         className={cn(
+          cellFocus,
           placeClass(column),
           "bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] py-1 tabular-nums",
           props.end[index] === true && "text-end"

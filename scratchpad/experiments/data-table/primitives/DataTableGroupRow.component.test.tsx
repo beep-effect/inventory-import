@@ -57,6 +57,8 @@ describe("a group's row, its button and its heading", () => {
       <table>
         <tbody>
           <DataTableGroupRow
+            line="group:packaging"
+            open
             columns={[nameColumn, costColumn]}
             depth={1}
             toggle={toggle(true)}
@@ -67,6 +69,9 @@ describe("a group's row, its button and its heading", () => {
       </table>
     )
     expect(html).toContain("padding-inline-start:1rem")
+    // One stop for the keys: the row names its line and whether it is open, and its button is what focus goes to.
+    expect(html).toContain('data-grid-line="group:packaging" data-grid-kind="Group" data-grid-open="true"')
+    expect(html).toContain('tabindex="-1" data-grid-target=""')
     expect(html).toContain("$205.67")
     expect(A.length(Str.split(html, "<td"))).toBe(3)
   })
@@ -76,6 +81,8 @@ describe("a group's row, its button and its heading", () => {
       <table>
         <tbody>
           <DataTableGroupRow
+            line="group:packaging"
+            open
             columns={[nameColumn, costColumn]}
             depth={0}
             toggle={toggle(true)}

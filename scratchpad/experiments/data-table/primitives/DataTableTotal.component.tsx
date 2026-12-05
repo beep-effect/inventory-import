@@ -52,6 +52,9 @@ export interface DataTableTotalProps {
 export const DataTableTotal = (props: DataTableTotalProps) => (
   <DropdownMenu>
     <DropdownMenuTrigger
+      // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
+      tabIndex={-1}
+      data-grid-target=""
       // The chosen calculation's name is said by the menu's name and on hover, whether or not the cell has room for it.
       aria-label={O.match(props.chosen, {
         onNone: () => `${totalsWords.menuFor} ${props.label}`,

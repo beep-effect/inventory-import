@@ -66,6 +66,7 @@ import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.t
 import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
 import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
+import { groupLine, itemLine } from "./primitives/GridMove.rules.ts"
 import { groupIconAlone } from "./primitives/GroupMenu.rules.ts"
 import { groupWords } from "./primitives/GroupWords.data.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
@@ -843,7 +844,6 @@ const DerivedTable = <Row,>(props: {
             )
           )
         )
-  const groupKey = (path: GroupPath) => `group:${A.join(path, "\u001f")}`
   // A card's heading is the table's title column where it is shown, else the first column drawn; its lines are the
   // other columns in the table's order, so a moved or pinned column moves its line.
   // PROVISIONAL (build 3's rule 2, the critique's F9): a person's move or pin reorders a card's lines and never makes
@@ -882,7 +882,7 @@ const DerivedTable = <Row,>(props: {
             (entry): CardRow | CardGroup =>
               entry.kind === "Row"
                 ? card(entry.row)
-                : { key: groupKey(entry.path), depth: entry.depth, heading: toggleOf(entry) }
+                : { key: groupLine(entry.path), depth: entry.depth, heading: toggleOf(entry) }
           )}
         />
       </div>
@@ -903,7 +903,9 @@ const DerivedTable = <Row,>(props: {
         A.map(entries, (entry) =>
           entry.kind === "Group" ? (
             <DataTableGroupRow
-              key={groupKey(entry.path)}
+              key={groupLine(entry.path)}
+              line={groupLine(entry.path)}
+              open={entry.open}
               columns={A.map(slots, place)}
               depth={entry.depth}
               toggle={toggleOf(entry)}
@@ -911,7 +913,7 @@ const DerivedTable = <Row,>(props: {
               end={A.map(slots, (slot) => slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType))}
             />
           ) : (
-            <DataTableRow key={binding.rowKey(entry.row)}>
+            <DataTableRow key={binding.rowKey(entry.row)} line={itemLine(binding.rowKey(entry.row))}>
               {A.map(slots, (slot) => {
                 const row = entry.row
                 const refused =

@@ -195,6 +195,9 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   ) : (
     <DropdownMenu>
       <DropdownMenuTrigger
+        // The grid's keys reach it (the table is one tab stop): never a Tab stop of its own.
+        tabIndex={-1}
+        data-grid-target=""
         className={cn(
           "flex h-full min-h-9 w-full min-w-0 items-center justify-between gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent rtl:flex-row-reverse [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
           props.className
