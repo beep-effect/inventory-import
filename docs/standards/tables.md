@@ -459,7 +459,9 @@ Check: `bun run test`
 ### TB-18. What stays hand-written SQL is listed here, with its reason
 
 Drizzle cannot declare everything we store, and some statements it cannot build. Each one stays hand-written and is
-listed below with its reason. Step 14 adds what each store keeps raw.
+listed below with its reason: what a migration writes by hand, and the parts of a store's Drizzle-built statements
+written as SQL text that are a statement or a source of their own. An expression inside a Drizzle-built statement
+(a comparison, a `CASE`, a JSON function on a column) is Drizzle's `sql` template, not a statement, and is not listed.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/drizzle a reader who did not build it
 
@@ -475,6 +477,11 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 | `d1_migrations`, `__alchemy_migrations`, `__drizzle_migrations` | Migration tools | Wrangler, Alchemy and drizzle-kit own their respective ledgers. Generating a migration never creates a ledger. |
 | `modelCall` | Usage | Unused and scheduled for removal by the Alchemy uptake goal. Accounted for by name until the migration that removes it lands ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-migration-check-accounts-for-modelcall-by-name.md)). |
 | Every table rebuild | a `--custom` migration | TB-14 |
+| A one-row source, `(SELECT 1)`, under an `INSERT … SELECT` that writes only when its `WHERE` holds | `ConfirmPlanStore`, `DraftStore`, `ImportBatchStore` and `ItemRowStore`; `importConfirm`, `importLists`, `importRemoving`, `importTakeBack` and `importUploads` in `catalog-host`'s `internal/` | Drizzle builds a select only from a source (`from`), and a guarded write must write nothing in the same statement when its guard fails |
+| A one-row source carrying a bound value, `(SELECT ? AS actor) AS a`, beside a list's pieces | `importLists` | The same: the value is read inside the select that writes the rows |
+| `json_each(?)` as a source: a list's rows or keys bound as one JSON value | `ImportBatchStore`, `ItemStore`; `importConfirm`, `importLists` (with `importRows` and `pieces`, which make the value) | Drizzle has no table-valued function, and one bound value keeps a long list under D1's 100 bound values a statement (`D1BoundValuesLimit`) |
+| `IN (SELECT value FROM json_each(?))` and its `NOT IN` | `ItemRowStore`, `ItemStore`; `importConfirm`, `importFailed`, `importReads` and `importTakeBack` | `inArray` binds one value a member, and D1 takes 100 bound values a statement |
+| `MATCH` against `itemSearch`, as a `rowid IN (…)` filter and as an `EXISTS` for each phrase | `ItemStore` | Drizzle has neither the FTS5 table nor `MATCH` |
 
 ## The steps that build the checks
 
