@@ -38,6 +38,7 @@ import {
   UndoRefused
 } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyType } from "@beep/table-schema/Property"
 
 import { initial } from "./CellEdit.data.ts"
 import { update } from "./CellEdit.rules.ts"
@@ -237,12 +238,11 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
     )
   const choicesOf = (column: ResolvedColumn<Row>): ReadonlyArray<Choice> => {
     const definition = column.property.definition
-    const values: ReadonlyArray<EditValue> =
-      definition.dataType.type === "Boolean"
-        ? [EditValue.cases.Boolean.make({ value: true }), EditValue.cases.Boolean.make({ value: false })]
-        : A.map(definition.options.pipe(O.getOrElse((): ReadonlyArray<string> => [])), (value) =>
-            EditValue.cases.String.make({ value })
-          )
+    const values: ReadonlyArray<EditValue> = PropertyType.guards.Boolean(definition.dataType)
+      ? [EditValue.cases.Boolean.make({ value: true }), EditValue.cases.Boolean.make({ value: false })]
+      : A.map(definition.options.pipe(O.getOrElse((): ReadonlyArray<string> => [])), (value) =>
+          EditValue.cases.String.make({ value })
+        )
     return A.map(values, (value) => {
       const held = O.getOrElse(heldOf(value), () => "")
       return { value, key: String(held), words: wordsOf(column, held) }

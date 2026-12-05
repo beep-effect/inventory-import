@@ -17,15 +17,14 @@ import * as React from "react"
 
 import type { GroupByKind, PropertyMetricKind } from "@beep/table-schema/Aggregation"
 import { DecimalType, DoubleType, IntegerType, LongType } from "@beep/table-schema/DataType"
-import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { ColumnAccess } from "@beep/table-schema/Edit"
 import type { FormatChoice, FormatParameters } from "@beep/table-schema/FormatChoice"
 import type { ValueTypeApiName } from "@beep/table-schema/Identifier"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { FilterInput, Offers } from "@beep/table-schema/Offers"
 import { orderable } from "@beep/table-schema/OrderingPolicy"
-import type { PropertyType } from "@beep/table-schema/Property"
-import { PropertyDefinition, PropertyLabel } from "@beep/table-schema/Property"
+import { PropertyDefinition, PropertyLabel, PropertyType } from "@beep/table-schema/Property"
 import { isValueOf, propertyLabel } from "@beep/table-schema/PropertyBehavior"
 import type { ValueFormat } from "@beep/table-schema/ValueFormat"
 
@@ -197,12 +196,12 @@ export interface ResolvedColumn<Row> {
 const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>> => {
   const entryOf = (identity: O.Option<ValueTypeApiName>) =>
     O.flatMap(identity, (found) => HashMap.get(kit.byValueType, found))
-  const container = (inner: PropertyType) => inner.type === "Array" || inner.type === "Struct"
-  return type.type === "Array"
+  const container = PropertyType.isAnyOf(["Array", "Struct"])
+  return PropertyType.guards.Array(type)
     ? type.elementValueTypeApiName.pipe(entryOf, O.isSome) || container(type.elementType)
       ? O.some(A.append(path, "[]"))
       : nestedNotDrawn(kit, type.elementType, A.append(path, "[]"))
-    : type.type === "Struct"
+    : PropertyType.guards.Struct(type)
       ? A.findFirst(type.fields, (field) => {
           const at = A.append(path, field.apiName)
           return field.valueTypeApiName.pipe(entryOf, O.isSome) || container(field.dataType)
@@ -219,20 +218,17 @@ const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyAr
 
 // The data types a total is drawn as when it is not the column's own (a sum of bytes is a whole number, an average a
 // decimal, a sum of floats a double): the floor's cell of that type holds the value to it.
-const drawnAs = (as: PropertyTypeKind): O.Option<PropertyType> => {
-  switch (as) {
-    case "Integer":
-      return O.some(IntegerType.make({}))
-    case "Long":
-      return O.some(LongType.make({}))
-    case "Decimal":
-      return O.some(DecimalType.make({}))
-    case "Double":
-      return O.some(DoubleType.make({}))
-    default:
-      return O.none()
-  }
-}
+const drawnAs = (as: PropertyTypeKind): O.Option<PropertyType> =>
+  PropertyTypeKind.matchOrElse(
+    as,
+    {
+      Integer: () => O.some(IntegerType.make({})),
+      Long: () => O.some(LongType.make({})),
+      Decimal: () => O.some(DecimalType.make({})),
+      Double: () => O.some(DoubleType.make({}))
+    },
+    () => O.none()
+  )
 
 const entryFor = (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry> =>
   O.flatMap(definition.valueTypeApiName, (identity) => HashMap.get(kit.byValueType, identity))

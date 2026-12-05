@@ -20,7 +20,7 @@ import * as React from "react"
 import * as Formatters from "@beep/locale/Formatters"
 import { Reader } from "@beep/locale/Reader"
 import { CalendarDay } from "@beep/schema/LocalDate"
-import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat"
 import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
 import { FormatInput, FormatRefused, formatValue } from "@beep/table-schema/ValueFormatBehavior"
@@ -41,38 +41,32 @@ const number = (value: O.Option<BigDecimal.BigDecimal>): O.Option<FormatInput> =
 export const formatInputOf: {
   (value: unknown): (tag: PropertyTypeKind) => O.Option<FormatInput>
   (tag: PropertyTypeKind, value: unknown): O.Option<FormatInput>
-} = dual(2, (tag: PropertyTypeKind, value: unknown): O.Option<FormatInput> => {
-  switch (tag) {
-    case "Byte":
-    case "Short":
-    case "Integer":
-    case "Double":
-      return P.isNumber(value) ? number(BigDecimal.fromNumber(value)) : O.none()
-    case "Float":
-      return P.isNumber(value) ? number(BigDecimal.fromNumber(shortestFloat(value))) : O.none()
-    case "Long":
-      return P.isBigInt(value)
-        ? pipe(value, BigDecimal.fromBigInt, O.some, number)
-        : P.isNumber(value)
-          ? number(BigDecimal.fromNumber(value))
-          : O.none()
-    case "Decimal":
-      return BigDecimal.isBigDecimal(value) ? pipe(value, O.some, number) : O.none()
-    case "Date":
-      return O.map(S.decodeUnknownOption(CalendarDay)(value), (day) => FormatInput.cases.Day.make({ value: day }))
-    case "Timestamp":
-      return DateTime.isDateTime(value)
-        ? O.some(FormatInput.cases.Instant.make({ value: DateTime.toUtc(value) }))
-        : O.none()
-    case "Boolean":
-      return P.isBoolean(value) ? O.some(FormatInput.cases.Flag.make({ value })) : O.none()
-    case "String":
-      return P.isString(value) ? O.some(FormatInput.cases.Text.make({ value })) : O.none()
-    case "Array":
-    case "Struct":
-      return O.none()
-  }
-})
+} = dual(2, (tag: PropertyTypeKind, value: unknown): O.Option<FormatInput> =>
+  PropertyTypeKind.matchOrElse(
+    tag,
+    {
+      Float: () => (P.isNumber(value) ? number(BigDecimal.fromNumber(shortestFloat(value))) : O.none()),
+      Long: () =>
+        P.isBigInt(value)
+          ? pipe(value, BigDecimal.fromBigInt, O.some, number)
+          : P.isNumber(value)
+            ? number(BigDecimal.fromNumber(value))
+            : O.none(),
+      Decimal: () => (BigDecimal.isBigDecimal(value) ? pipe(value, O.some, number) : O.none()),
+      Date: () => O.map(S.decodeUnknownOption(CalendarDay)(value), (day) => FormatInput.cases.Day.make({ value: day })),
+      Timestamp: () =>
+        DateTime.isDateTime(value)
+          ? O.some(FormatInput.cases.Instant.make({ value: DateTime.toUtc(value) }))
+          : O.none(),
+      Boolean: () => (P.isBoolean(value) ? O.some(FormatInput.cases.Flag.make({ value })) : O.none()),
+      String: () => (P.isString(value) ? O.some(FormatInput.cases.Text.make({ value })) : O.none()),
+      Array: () => O.none(),
+      Struct: () => O.none()
+    },
+    // A byte, a short, a whole number or a double: its exact decimal digits.
+    () => (P.isNumber(value) ? number(BigDecimal.fromNumber(value)) : O.none())
+  )
+)
 
 // A sibling's text: a text, or a present option of one; an empty text is none (PF1, in `siblingText`).
 const textOf = (value: unknown): O.Option<string> =>
@@ -198,36 +192,44 @@ export const everyDigit: {
   const digits = decimalsOf(input)
   const number = rule.format
   const remade = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
-  switch (number.type) {
-    case "Standard":
-      return remade(
-        NumberFormat.cases.Standard.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
-      )
-    case "Currency":
-      return remade(
-        NumberFormat.cases.Currency.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 2) })
-      )
-    case "StandardUnit":
-      return remade(
-        NumberFormat.cases.StandardUnit.make({
-          ...number,
-          baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
-        })
-      )
-    case "CustomUnit":
-      return remade(
-        NumberFormat.cases.CustomUnit.make({
-          ...number,
-          baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
-        })
-      )
-    case "Affix":
-      return remade(
-        NumberFormat.cases.Affix.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
-      )
-    default:
-      return rule
-  }
+  return NumberFormat.matchOrElse(
+    number,
+    {
+      Standard: (number) =>
+        remade(
+          NumberFormat.cases.Standard.make({
+            ...number,
+            baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
+          })
+        ),
+      Currency: (number) =>
+        remade(
+          NumberFormat.cases.Currency.make({
+            ...number,
+            baseFormatOptions: widened(number.baseFormatOptions, digits, 2)
+          })
+        ),
+      StandardUnit: (number) =>
+        remade(
+          NumberFormat.cases.StandardUnit.make({
+            ...number,
+            baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
+          })
+        ),
+      CustomUnit: (number) =>
+        remade(
+          NumberFormat.cases.CustomUnit.make({
+            ...number,
+            baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
+          })
+        ),
+      Affix: (number) =>
+        remade(
+          NumberFormat.cases.Affix.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+        )
+    },
+    () => rule
+  )
 })
 
 /**

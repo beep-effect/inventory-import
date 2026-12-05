@@ -12,6 +12,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
@@ -46,18 +47,15 @@ const estimatedLine = 37
 
 const lineOf = (row: Element): O.Option<GridLine> => {
   const key = row.getAttribute(gridMarks.line) ?? ""
-  switch (row.getAttribute(gridMarks.kind)) {
-    case "Heading":
-      return O.some(Line.cases.Heading.make({}))
-    case "Totals":
-      return O.some(Line.cases.Totals.make({}))
-    case "Group":
-      return O.some(Line.cases.Group.make({ key, open: row.getAttribute(gridMarks.open) === "true" }))
-    case "Item":
-      return O.some(Line.cases.Item.make({ key }))
-    default:
-      return O.none()
-  }
+  return Match.value(row.getAttribute(gridMarks.kind)).pipe(
+    Match.when("Heading", () => O.some(Line.cases.Heading.make({}))),
+    Match.when("Totals", () => O.some(Line.cases.Totals.make({}))),
+    Match.when("Group", () =>
+      O.some(Line.cases.Group.make({ key, open: row.getAttribute(gridMarks.open) === "true" }))
+    ),
+    Match.when("Item", () => O.some(Line.cases.Item.make({ key }))),
+    Match.orElse(() => O.none<GridLine>())
+  )
 }
 
 const heightOf = (element: Element | null): number => (element === null ? 0 : element.getBoundingClientRect().height)

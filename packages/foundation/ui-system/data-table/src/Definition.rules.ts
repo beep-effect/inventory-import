@@ -22,6 +22,7 @@ import { PropertyType } from "@beep/table-schema/Property"
 import { isAddressKey } from "@beep/table-schema/TableAddress"
 import type { ColumnDefinition, DerivedProperty } from "@beep/table-schema/TableDefinition"
 import { ColumnDrawing, DefinitionNote, DefinitionProblem, TableDefinition } from "@beep/table-schema/TableDefinition"
+import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
 import { checkFormat, checkFormatSibling } from "@beep/table-schema/ValueFormatPolicy"
 
 import type { HeldField } from "./Classify.rules.ts"
@@ -149,7 +150,7 @@ const columnProblems = (
       O.flatMap(parameters.affix, (affix) => affix.prefix),
       O.flatMap(parameters.affix, (affix) => affix.postfix)
     ]),
-    (source) => (source.type === "PropertyType" ? [source.propertyApiName] : [])
+    (source) => (PropertyOrConstant.guards.PropertyType(source) ? [source.propertyApiName] : [])
   )
 
   return [

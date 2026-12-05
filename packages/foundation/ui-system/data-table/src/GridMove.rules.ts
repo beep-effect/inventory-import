@@ -22,8 +22,8 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { headingLine, totalsLine } from "./GridMove.data.ts"
-import type { GridAt, GridBox, GridKey, GridLine, GridOutline } from "./values/GridState.value.ts"
-import { GridFocus, GridIntent, GridLine as Line } from "./values/GridState.value.ts"
+import type { GridAt, GridBox, GridLine, GridOutline } from "./values/GridState.value.ts"
+import { GridFocus, GridIntent, GridKey, GridLine as Line } from "./values/GridState.value.ts"
 
 /**
  * An item's line key, from the row's key.
@@ -208,39 +208,29 @@ export const gridIntent: {
       O.getOrElse(() => stay)
     )
   }
-  switch (key) {
-    case "Up":
-      return to(Num.max(0, here.line - 1), here.column)
-    case "Down":
-      return to(Num.min(lastLine, here.line + 1), here.column)
-    case "Left":
-      return O.match(group, {
+  return GridKey.match(key, {
+    Up: () => to(Num.max(0, here.line - 1), here.column),
+    Down: () => to(Num.min(lastLine, here.line + 1), here.column),
+    Left: () =>
+      O.match(group, {
         onNone: () => to(here.line, Num.max(0, here.column - 1)),
         onSome: (found) => (found.open ? GridIntent.cases.Close.make({ line: found.key }) : stay)
-      })
-    case "Right":
-      return O.match(group, {
+      }),
+    Right: () =>
+      O.match(group, {
         onNone: () => to(here.line, Num.min(lastColumn, here.column + 1)),
         onSome: (found) => (found.open ? stay : GridIntent.cases.Open.make({ line: found.key }))
-      })
-    case "Home":
-      return O.isSome(group) ? stay : to(here.line, 0)
-    case "End":
-      return O.isSome(group) ? stay : to(here.line, lastColumn)
-    case "GridHome":
-      return to(0, 0)
-    case "GridEnd":
-      return to(lastLine, lastColumn)
-    case "PageUp":
-      return page(-1)
-    case "PageDown":
-      return page(1)
-    case "Enter":
-    case "Space":
-      return at.control ? pass : stay
-    case "Escape":
-      return pass
-  }
+      }),
+    Home: () => (O.isSome(group) ? stay : to(here.line, 0)),
+    End: () => (O.isSome(group) ? stay : to(here.line, lastColumn)),
+    GridHome: () => to(0, 0),
+    GridEnd: () => to(lastLine, lastColumn),
+    PageUp: () => page(-1),
+    PageDown: () => page(1),
+    Enter: () => (at.control ? pass : stay),
+    Space: () => (at.control ? pass : stay),
+    Escape: () => pass
+  })
 })
 
 // How far one axis scrolls so the span from `low` to `high` shows between `portLow` and `portHigh`: none when it

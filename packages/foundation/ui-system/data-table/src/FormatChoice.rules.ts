@@ -19,14 +19,15 @@ import type { FormatParameters } from "@beep/table-schema/FormatChoice"
 import { FormatChoice, FormatChoiceId } from "@beep/table-schema/FormatChoice"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { PropertyDefinition } from "@beep/table-schema/Property"
+import { PropertyType } from "@beep/table-schema/Property"
 import type { TableView } from "@beep/table-schema/TableView"
-import type { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
 import {
   DatetimeFormat,
   DatetimeTimezone,
   DurationFormatStyle,
   NumberFormat,
   NumberFormatOptions,
+  PropertyOrConstant,
   ValueFormat
 } from "@beep/table-schema/ValueFormat"
 import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
@@ -47,7 +48,7 @@ const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
 // A choice's words with its parameter: a constant is named ("Currency (USD)"); a sibling is not, since the preview
 // beside the words shows the row's own value.
 const withSource = (words: string, source: PropertyOrConstant): string =>
-  source.type === "Constant" ? `${words} (${source.value})` : words
+  PropertyOrConstant.guards.Constant(source) ? `${words} (${source.value})` : words
 
 const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
 
@@ -214,7 +215,7 @@ const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoic
     ...A.map(readsTheZone(format) ? O.toArray(parameters.zone) : [], (zoneId) =>
       choice(
         `Timestamp.${id}.Zone`,
-        zoneId.type === "Constant"
+        PropertyOrConstant.guards.Constant(zoneId)
           ? `${words}, ${formatWords.inZone} ${zoneId.value}`
           : `${words}, ${formatWords.inItsZone}`,
         ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.Static.make({ zoneId }) })
@@ -260,16 +261,15 @@ export const formatChoicesFor: {
     properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
   ): ReadonlyArray<FormatChoice> => {
     const type = property.definition.dataType
-    const candidates: ReadonlyArray<FormatChoice> =
-      type.type === "Boolean"
-        ? flagChoices(parameters)
-        : type.type === "Date"
-          ? dayChoices(parameters)
-          : type.type === "Timestamp"
-            ? instantChoices(parameters)
-            : type.type === "String" || type.type === "Array" || type.type === "Struct"
-              ? []
-              : numberChoices(parameters)
+    const candidates: ReadonlyArray<FormatChoice> = PropertyType.guards.Boolean(type)
+      ? flagChoices(parameters)
+      : PropertyType.guards.Date(type)
+        ? dayChoices(parameters)
+        : PropertyType.guards.Timestamp(type)
+          ? instantChoices(parameters)
+          : PropertyType.isAnyOf(["String", "Array", "Struct"])(type)
+            ? []
+            : numberChoices(parameters)
     const name = PropertyApiName.make(property.name)
     return A.filter(candidates, (found) => A.isReadonlyArrayEmpty(checkFormat(found.rule, { name, type }, properties)))
   }
@@ -345,7 +345,7 @@ const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
 // declared words is said in them by the facet list and the filter menu too, as its cells, cards and group headings draw
 // it. A yes-or-no rule is the one choice that names a column's words; every other keeps the column's own.
 const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<string>> =>
-  rule.type === "Boolean"
+  ValueFormat.guards.Boolean(rule)
     ? O.some((value: unknown) => (P.isBoolean(value) ? O.some(value ? rule.valueIfTrue : rule.valueIfFalse) : O.none()))
     : O.none()
 

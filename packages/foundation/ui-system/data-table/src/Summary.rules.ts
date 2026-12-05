@@ -17,15 +17,19 @@ import * as Str from "effect/String"
 import type { Aggregation, PropertyMetricKind } from "@beep/table-schema/Aggregation"
 import { AggregateRequest } from "@beep/table-schema/Aggregation"
 import { avg, exactDistinct, filled, max, median, min, sum } from "@beep/table-schema/AggregationBehavior"
-import { MetricNotAllowed, allowedMetrics, checkAggregation } from "@beep/table-schema/AggregationPolicy"
+import {
+  AggregationViolation,
+  MetricNotAllowed,
+  allowedMetrics,
+  checkAggregation
+} from "@beep/table-schema/AggregationPolicy"
 import { UnknownProperty } from "@beep/table-schema/FilterPolicy"
 import type { PropertyApiName } from "@beep/table-schema/Identifier"
 import { PropertyByName } from "@beep/table-schema/Property"
 import type { Refusal } from "@beep/table-schema/QueryRefused"
 import { TableQuery } from "@beep/table-schema/TableQuery"
-import type { Calculation } from "@beep/table-schema/Totals"
 import type { SummaryRequest, TotalRequest } from "@beep/table-schema/Totals"
-import { ColumnCoverage, ColumnTotal, TableSummary } from "@beep/table-schema/Totals"
+import { Calculation, ColumnCoverage, ColumnTotal, TableSummary } from "@beep/table-schema/Totals"
 
 import type { TotalCell } from "./Calculate.rules.ts"
 import { calculate, coverageOf } from "./Calculate.rules.ts"
@@ -43,26 +47,17 @@ const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Ref
   A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" }))
 
 // The port's metric a calculation is held to; Count reads no property and is always offered.
-const metricOf = (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation> => {
-  switch (calculation) {
-    case "Count":
-      return O.none()
-    case "Sum":
-      return O.some(sum(property))
-    case "Avg":
-      return O.some(avg(property))
-    case "Min":
-      return O.some(min(property))
-    case "Max":
-      return O.some(max(property))
-    case "ExactDistinct":
-      return O.some(exactDistinct(property))
-    case "Filled":
-      return O.some(filled(property))
-    case "Median":
-      return O.some(median(property))
-  }
-}
+const metricOf = (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation> =>
+  Calculation.match(calculation, {
+    Count: () => O.none(),
+    Sum: () => O.some(sum(property)),
+    Avg: () => O.some(avg(property)),
+    Min: () => O.some(min(property)),
+    Max: () => O.some(max(property)),
+    ExactDistinct: () => O.some(exactDistinct(property)),
+    Filled: () => O.some(filled(property)),
+    Median: () => O.some(median(property))
+  })
 
 // A sibling's text, as a format reads a unit: a present text that is not empty.
 const textOf = (value: O.Option<unknown>): O.Option<string> =>
@@ -79,7 +74,7 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
           const checked = A.map(
             checkAggregation(AggregateRequest.make({ aggregations: [metric] }), held.metadata.objectType.properties),
             (violation): Refusal =>
-              violation.type === "MetricNotAllowed" ? violation : unknownProperty(request.property)[0]
+              AggregationViolation.guards.MetricNotAllowed(violation) ? violation : unknownProperty(request.property)[0]
           )
           // The port's check reads a list by its element (a list of numbers admits Sum); a column's calculation is
           // held to the policy row of the column's own type, as a grouping is, so a list admits Filled and Distinct.

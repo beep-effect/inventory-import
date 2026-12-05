@@ -16,7 +16,7 @@ import type { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { TableView } from "@beep/table-schema/TableView"
 import type { Calculation } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalRequest } from "@beep/table-schema/Totals"
-import type { PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
 
 import { groups } from "./Group.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
@@ -42,7 +42,7 @@ export const calculationsOf = (metrics: ReadonlyArray<PropertyMetricKind>): A.No
   )
 
 const siblingOf = (text: PropertyOrConstant): O.Option<PropertyApiName> =>
-  text.type === "PropertyType" ? O.some(text.propertyApiName) : O.none()
+  PropertyOrConstant.guards.PropertyType(text) ? O.some(text.propertyApiName) : O.none()
 
 /**
  * The sibling a format reads its unit from: a unit's or a currency's, when it is read from the row; none for a constant
@@ -51,17 +51,17 @@ const siblingOf = (text: PropertyOrConstant): O.Option<PropertyApiName> =>
  * @category getters
  */
 export const unitSiblingOf = (format: ValueFormat): O.Option<PropertyApiName> => {
-  if (format.type !== "Number") return O.none()
+  if (!ValueFormat.guards.Number(format)) return O.none()
   const number = format.format
-  switch (number.type) {
-    case "CustomUnit":
-    case "StandardUnit":
-      return siblingOf(number.unit)
-    case "Currency":
-      return siblingOf(number.currencyCode)
-    default:
-      return O.none()
-  }
+  return NumberFormat.matchOrElse(
+    number,
+    {
+      CustomUnit: (number) => siblingOf(number.unit),
+      StandardUnit: (number) => siblingOf(number.unit),
+      Currency: (number) => siblingOf(number.currencyCode)
+    },
+    () => O.none()
+  )
 }
 
 /**

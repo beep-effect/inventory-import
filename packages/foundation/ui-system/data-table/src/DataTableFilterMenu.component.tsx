@@ -19,8 +19,8 @@ import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "
 import * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
-import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
+import type { ConditionOperator, Join } from "@beep/table-schema/Condition"
+import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 import { Badge } from "@inventory/ui/components/badge"
@@ -619,7 +619,7 @@ function FilterValueInput(props: FilterValueInputProps) {
 // One typed value, filtering after today's pause; keyed by its field and comparison where it is drawn.
 function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }: FilterValueInputProps) {
   const pause = useAtomValue(oneTimer(React.useId()))
-  const isText = column.kind === "Text"
+  const isText = ConditionKind.is.Text(column.kind)
   return (
     <Input
       id={inputId}

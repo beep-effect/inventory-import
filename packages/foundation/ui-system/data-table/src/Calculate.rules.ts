@@ -21,8 +21,7 @@ import { CalendarDay } from "@beep/schema/LocalDate"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { PropertyType } from "@beep/table-schema/Property"
 import { isValueOf } from "@beep/table-schema/PropertyBehavior"
-import type { Calculation } from "@beep/table-schema/Totals"
-import { TotalScalar, TotalValue } from "@beep/table-schema/Totals"
+import { Calculation, TotalScalar, TotalValue } from "@beep/table-schema/Totals"
 
 import { isBlankFor, sortable } from "./Order.rules.ts"
 
@@ -150,7 +149,7 @@ const wholeDigits = (value: BigDecimal.BigDecimal): number => {
 // A decimal sum leaves its type's range only where the column's decimal type states a precision (M1): more whole
 // digits than precision less scale. With none stated, a decimal sum is exact and has no range to leave.
 const decimalFits = (type: PropertyType, value: BigDecimal.BigDecimal): boolean =>
-  type.type !== "Decimal" ||
+  !PropertyType.guards.Decimal(type) ||
   O.match(type.precision, {
     onNone: () => true,
     onSome: (precision) => wholeDigits(value) <= precision - O.getOrElse(type.scale, () => 0)
@@ -197,7 +196,8 @@ const halfEven = (numerator: bigint, divisor: bigint): bigint => {
 // An average of a decimal whose type states the most decimals its values may hold (a unit cost's, read from its value
 // type's schema) is rounded once, half to even, to those decimals, as
 // the decision "an average of money keeps the columns decimals" says.
-const statedDecimals = (type: PropertyType): O.Option<number> => (type.type === "Decimal" ? type.scale : O.none())
+const statedDecimals = (type: PropertyType): O.Option<number> =>
+  PropertyType.guards.Decimal(type) ? type.scale : O.none()
 
 // An average of a column whose type states no decimals is exact division rounded once, half to even, at two decimals
 // more than the most any value holds (an Integer's to 2; of floats and doubles, a double, printed with every digit it
@@ -412,14 +412,12 @@ export const calculate: {
           onSuccess: (unit) => read(values, unit)
         })
       : TotalValue.cases.NotSet.make({})
-  switch (calculation) {
-    case "Count":
-      return counted(cells.length, O.none())
-    case "Filled":
-      return counted(filled.length, O.some(cells.length))
-    case "ExactDistinct":
-      // A column that reads a unit counts each number in each unit once (PG1, `sameInItsUnit`), as its groups do.
-      return counted(
+  return Calculation.match(calculation, {
+    Count: () => counted(cells.length, O.none()),
+    Filled: () => counted(filled.length, O.some(cells.length)),
+    // A column that reads a unit counts each number in each unit once (PG1, `sameInItsUnit`), as its groups do.
+    ExactDistinct: () =>
+      counted(
         column.readsUnit
           ? A.dedupeWith(
               A.map(filled, (cell) => ({ value: O.getOrUndefined(cell.value), unit: cell.unit })),
@@ -427,16 +425,11 @@ export const calculate: {
             ).length
           : distinctOf(column, values),
         O.none()
-      )
-    case "Sum":
-      return ofValues((found, unit) => sumOf(column.type, found, unit))
-    case "Avg":
-      return ofValues((found, unit) => averageOf(column.type, found, unit))
-    case "Min":
-      return ofValues((found, unit) => extremeOf(column, found, unit, false))
-    case "Max":
-      return ofValues((found, unit) => extremeOf(column, found, unit, true))
-    case "Median":
-      return ofValues((found, unit) => medianOf(column, found, unit))
-  }
+      ),
+    Sum: () => ofValues((found, unit) => sumOf(column.type, found, unit)),
+    Avg: () => ofValues((found, unit) => averageOf(column.type, found, unit)),
+    Min: () => ofValues((found, unit) => extremeOf(column, found, unit, false)),
+    Max: () => ofValues((found, unit) => extremeOf(column, found, unit, true)),
+    Median: () => ofValues((found, unit) => medianOf(column, found, unit))
+  })
 })
