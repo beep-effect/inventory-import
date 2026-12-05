@@ -37,6 +37,7 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import { namedOperators } from "./AccountRecovery.config.ts"
 import { authSettings } from "./Auth.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
@@ -73,6 +74,7 @@ export const signIn = (options: {
   Layer.unwrap(
     Effect.gen(function* () {
       const registry = yield* Effect.serviceOption(UsernameDirectory)
+      const operators = yield* namedOperators
       const settings = yield* authSettings({ production: options.production })
       const context = yield* Effect.context()
       return BetterAuth.layer(
@@ -111,7 +113,8 @@ export const signIn = (options: {
               challenge: O.none(),
               usernames: O.map(registry, ({ client }) => client),
               signInCodes: options.signInCodes,
-              directory: O.none()
+              directory: O.none(),
+              operators
             })
           })
           return options.configureReference(composed)

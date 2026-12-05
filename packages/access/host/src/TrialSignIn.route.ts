@@ -65,6 +65,12 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/account-recovery/activity",
   "/api/auth/account-recovery/reset",
   "/api/auth/account-recovery/review",
+  "/api/auth/admin/ban-user",
+  "/api/auth/admin/unban-user",
+  "/api/auth/admin/revoke-user-session",
+  "/api/auth/admin/revoke-user-sessions",
+  "/api/auth/admin/impersonate-user",
+  "/api/auth/admin/stop-impersonating",
   "/api/auth/browser-accounts/list",
   "/api/auth/browser-accounts/remember",
   "/api/auth/browser-accounts/select",
@@ -126,6 +132,7 @@ export const trialSignIn = (input: {
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
               ...(directory ? {} : { recovery: accountRecovery({ pool, operators }) }),
+              operators,
               ...O.getSomesStruct({
                 passkeySite: O.filter(settings.publicUrl, (site) => !directory && site.protocol === "https:")
               }),
