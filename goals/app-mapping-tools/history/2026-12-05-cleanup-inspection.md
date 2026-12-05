@@ -17,3 +17,13 @@ A loopback HTTP fixture accepted one POST, stored the generated name and recorde
 Recovery requires an exhaustive result for the original operation, one whole-name match, an unused ID and evidence of the creation version. An adapter with only the current version must leave the request pending. The [journal service](../../../packages/tooling/tool/app-map/src/RecordJournal.service.ts) holds the same write permit during reconciliation and atomically persists the receipt.
 
 Step 8 remains open for wiring these operations to the guarded capture session and running conditional deletion on the own app. Its acceptance requires a run that keeps a record another writer edited.
+
+## Inventory draft deletion
+
+A disposable Inventory worker ran with a fresh migrated database in a loopback-only network namespace. An editor uploaded two model-backed, unconfirmed drafts. Another editor rematched columns on one draft. Its `press.seen` advanced from 0 to 1 while `revision` stayed at 0. Deleting it with the original `seen: 0` returned HTTP 409 (`DraftMoved`). A subsequent ID read found the edited draft. Sending the recorded version for the unchanged draft returned an empty HTTP 204. Its subsequent ID read returned HTTP 404 (`ImportNotFound`). A viewer's delete returned HTTP 403. These requests exercised the app's transport directly.
+
+An upload-finish retry on the edited draft returned the current version. The open-drafts list returned the newest five, with `older: 1` when there were six drafts. A filtered URL returned the same window. Recovery must leave the create pending when only that window or a current version is available. The 46 raw response bodies from the loopback run have a local SHA-256 manifest with digest `fdeeb5f80df5b6910ef44e3984e4d38fa73bee5fc1334993ddb600551a480c8a`.
+
+## Conditional cleanup through the journal
+
+A second loopback trial ran the [cleanup task](../../../packages/tooling/tool/app-map/src/Cleanup.task.ts) against four records. It read all four through the guard. The record with a changed name and the record with a changed version received no DELETE. The unchanged record received a conditional DELETE and returned HTTP 204. For the fourth record, the server advanced the version immediately after returning its read snapshot. Its conditional DELETE returned HTTP 409 and the record survived. The journal recorded one confirmed removal and retained the conflicting intent. The local receipt digest was `a4eaeece9705f51c0fa213fa7fee4f54e0b5f445a3eb58943d78e8357f876749`. The guarded capture session and normal cleanup CLI still need a combined run on Inventory.

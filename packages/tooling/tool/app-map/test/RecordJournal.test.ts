@@ -14,6 +14,7 @@ import * as Fiber from "effect/Fiber"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { cleanupRecord } from "../src/Cleanup.task.ts"
 import { pass, refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { RecordJournal } from "../src/RecordJournal.service.ts"
@@ -138,6 +139,93 @@ describe("RecordJournal", () => {
       expect(yield* readDisk(target)).toEqual(finished)
       const stat = yield* Effect.promise(() => Fs.stat(target.folders.records ?? ""))
       expect(stat.mode & 0o777).toBe(0o600)
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("uses the last confirmed version for cleanup and retains a racing edit", () =>
+    Effect.gen(function* () {
+      const base = yield* fixture
+      const action = Target.action.cases.Delete.make({ idField: "route.id" })
+      const target = Target.make({
+        ...base,
+        rules: [
+          ...base.rules,
+          {
+            address: Target.address.cases.Http.make({ method: "DELETE", route: "/items/:id" }),
+            action,
+            fields: ["route.id", "body.seen"],
+            idFields: []
+          }
+        ]
+      })
+      yield* Effect.gen(function* () {
+        const journal = yield* RecordJournal
+        for (const id of ["changed", "renamed", "clean", "raced"])
+          yield* journal.write(
+            create({
+              target,
+              requestId: "create-" + id,
+              send: () => Effect.succeed([{ id, version: "0" }])
+            })
+          )
+        const sent: Array<string> = []
+        const clean = (id: string) =>
+          cleanupRecord({
+            target,
+            id,
+            action,
+            operation: "Delete item",
+            requestId: "delete-" + id,
+            prepareRead: (records) => ({
+              decision: guard({
+                target,
+                records,
+                req: GuardRequest.make({
+                  url: "https://fixture.test/items/" + id,
+                  method: "GET",
+                  headers: {},
+                  socket: false,
+                  apiRequestsLastMinute: 0
+                })
+              }),
+              read: Effect.succeed({
+                id,
+                name: id === "renamed" ? "other" : "Fixture1-" + id,
+                version: id === "changed" ? "1" : "0"
+              })
+            }),
+            prepareConditionalDelete: (records, receipt) => ({
+              decision: guard({
+                target,
+                records,
+                req: GuardRequest.make({
+                  url: "https://fixture.test/items/" + id,
+                  method: "DELETE",
+                  headers: { "content-type": "application/json" },
+                  body: S.encodeSync(S.fromJsonString(S.Json))({ seen: receipt.version }),
+                  socket: false,
+                  apiRequestsLastMinute: 0
+                })
+              }),
+              send: Effect.gen(function* () {
+                sent.push(id)
+                expect((yield* readDisk(target)).entries.at(-1)).toMatchObject({ _tag: "Pending", ids: [id] })
+                const serverVersion = id === "raced" ? "1" : "0"
+                if (serverVersion !== receipt.version) return yield* Effect.fail("DraftMoved")
+              })
+            })
+          })
+        expect(yield* clean("changed")).toBe("version-changed")
+        expect(yield* clean("renamed")).toBe("name-changed")
+        expect(yield* clean("clean")).toBe("removed")
+        expect(yield* Effect.result(clean("raced"))).toMatchObject({ _tag: "Failure", failure: "DraftMoved" })
+        expect(sent).toEqual(["clean", "raced"])
+        expect((yield* journal.read).entries.slice(-3)).toMatchObject([
+          { _tag: "Pending", ids: ["clean"] },
+          { _tag: "Removed", id: "clean" },
+          { _tag: "Pending", ids: ["raced"] }
+        ])
+      }).pipe(Effect.provide(RecordJournal.layer(target)))
     }).pipe(Effect.scoped)
   )
 
