@@ -130,6 +130,7 @@ export const ledgerLawCases = {
  */
 export const listedPlaces = {
   listed: S.Int.pipe(
+    $I.annotate("Listed", { description: "The number of files with places held in the ledger" }),
     S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
   )
 }

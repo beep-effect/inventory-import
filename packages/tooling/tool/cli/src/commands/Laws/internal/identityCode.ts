@@ -68,7 +68,7 @@ import {
   wrappers
 } from "./identitySyntax.ts"
 import type { Node } from "./tryCode.ts"
-import { child as field, children, isNode, syntaxNodeTypes } from "./tryCode.ts"
+import { children, child as field, isNode, syntaxNodeTypes } from "./tryCode.ts"
 
 export const quoted = (name: string): string => `"${name}"`
 

@@ -15,7 +15,7 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
-import { child as field, children, nodes, syntaxNodeTypes } from "./tryCode.ts"
+import { children, child as field, nodes, syntaxNodeTypes } from "./tryCode.ts"
 
 export const list: {
   (key: string): (node: Node) => ReadonlyArray<Node>
