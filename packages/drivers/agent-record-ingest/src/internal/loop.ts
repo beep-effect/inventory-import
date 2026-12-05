@@ -122,7 +122,9 @@ export const loopHandlers = (env: IngestBindings) => {
           )
           if (O.isNone(object)) return yield* HttpApiError.NotFound.make({})
           const text = yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
-          return yield* S.decodeEffect(CandidateJson)(text).pipe(Effect.mapError(failed))
+          const candidate = yield* S.decodeEffect(CandidateJson)(text).pipe(Effect.mapError(failed))
+          if (yield* erased(candidate)) return yield* HttpApiError.NotFound.make({})
+          return candidate
         })
       )
   )

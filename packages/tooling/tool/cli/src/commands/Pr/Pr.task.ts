@@ -17,6 +17,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { loopLabel } from "@beep/agent-record-model/LoopProposal"
+
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -236,6 +238,11 @@ class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol 
     bodyFile: S.Option(S.String).pipe(S.annotateKey({ description: "Body file relative to the starting directory" })),
     base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
     draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" })),
+    agentLoop: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether this is a new proposal from the agent loop" }),
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.withDecodingDefaultKey(Effect.succeed(false))
+    ),
     sweep: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the pull request is a sweep, which opens only while no other is open" })
     ),
@@ -304,6 +311,11 @@ export const openPr = Effect.fn("Pr.open")(function* (
 ): Effect.fn.Return<PrOutcome, RepoError, Repo | GitHub | SessionSources> {
   const github = yield* GitHub
   const branch = yield* currentBranch
+  if (request.agentLoop && (request.base !== "main" || !/^agent-loop\/proposal-[a-f0-9]{40}$/.test(branch)))
+    return yield* RepoError.make({
+      path: branch,
+      message: "Open a loop proposal into main from its prepared branch through agents loop-proposal."
+    })
   yield* pushed(branch)
   if (!request.revert) yield* notReverting(`origin/${request.base}`)
   if (request.sweep) yield* oneSweep(branch)
@@ -334,7 +346,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
       base: request.base,
       head: branch,
       draft: request.draft,
-      labels: request.sweep ? [SWEEP_LABEL] : []
+      labels: [...(request.sweep ? [SWEEP_LABEL] : []), ...(request.agentLoop ? [loopLabel] : [])]
     })
   )
   const created = yield* github.view(number)

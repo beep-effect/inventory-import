@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -29,12 +30,13 @@ import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { CandidateStore } from "@beep/agent-record-model/CandidateStore"
 import { Harness } from "@beep/agent-record-model/Common"
 import { Redactor } from "@beep/agent-record-model/Redactor"
+import { candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
 import type { LedgerUnreadable, OutboxUnwritable, TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
-import { CaptureStopped, EnrollmentUnreadable, RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
 import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
@@ -46,6 +48,8 @@ import { eraseCommand } from "./Erase.command.ts"
 import { makeGrokReader } from "./GrokReader.service.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { LoopAssessment, assessLoop } from "./LoopProposal.task.ts"
+import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
 import { workerStore } from "./LoopStore.service.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
@@ -53,6 +57,7 @@ import { sweep } from "./Outcomes.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { machineSecrets, makeRedactor } from "./Redaction.service.ts"
 import { cutLines, replayCandidates } from "./ReplayCut.task.ts"
+import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { publishSharedRebuild, sharedRebuild } from "./SharedRebuild.task.ts"
 import { makeT3CodeReader } from "./T3CodeReader.service.ts"
@@ -385,6 +390,91 @@ const replayCandidatesCommand = Command.make(
   })
 )
 
+const loopProposalCommand = Command.make(
+  "loop-proposal",
+  {
+    ...mergeReportArgs,
+    assessment: Flag.String("assessment").pipe(
+      Flag.withDescription("Private JSON file of assessed replay cases and the prepared change")
+    ),
+    worker: Flag.String("worker").pipe(
+      Flag.withDescription("The ingest Worker origin (default the enrollment's, then AGENT_RECORD_WORKER)"),
+      Flag.optional
+    ),
+    publish: Flag.Boolean("publish").pipe(
+      Flag.withDescription("Push the verified proposal commit and open its labelled pull request"),
+      Flag.withDefault(false)
+    )
+  },
+  (args) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const cwd = path.resolve(".")
+      const input = yield* mergeReportInput(args)
+      const enrolled = A.findFirst(input.enrollment.repositories, (row) => row.repository === input.repository)
+      if (O.isNone(enrolled)) return yield* TransferStopped.make({ reason: "Repository is outside enrollment." })
+      const repository = enrolled.value.repository
+      if (args.publish) {
+        if (repository !== "beep-effect/inventory-import")
+          return yield* TransferStopped.make({
+            reason: "The repository's publication command only publishes to Inventory Import."
+          })
+        const occupied = yield* loopOpenRefusal(cwd)
+        if (O.isSome(occupied)) return yield* Console.log(occupied.value)
+      }
+
+      const refused = (reason: string) => () => TransferStopped.make({ reason })
+      const assessment = yield* fs
+        .readFileString(args.assessment)
+        .pipe(
+          Effect.flatMap(S.decodeEffect(S.fromJsonString(LoopAssessment))),
+          Effect.mapError(refused("Could not read the private loop assessment."))
+        )
+      const origin =
+        O.getOrUndefined(args.worker) ?? input.enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+      const url = yield* urlOf(origin)
+      const credential = yield* Config.Redacted("AGENT_LOOP")
+      const store = yield* workerStore({ url, credential })
+      const pointer = path.resolve(input.data, "tables")
+      const tables = yield* fs.realPath(pointer)
+      const sessions = yield* Effect.scoped(repositorySessions({ tables, repository }))
+      const keys = yield* store
+        .keys(repository)
+        .pipe(Effect.mapError(refused("Could not list private replay candidates.")))
+      const candidates = yield* Effect.forEach(
+        A.dedupe(keys),
+        (key) =>
+          store
+            .get(key)
+            .pipe(
+              Effect.map(O.filter((candidate) => candidateKey(candidate) === key)),
+              Effect.mapError(refused("Could not read a private replay candidate."))
+            ),
+        { concurrency: 4 }
+      ).pipe(Effect.map(A.getSomes))
+      if ((yield* fs.realPath(pointer)) !== tables)
+        return yield* TransferStopped.make({ reason: "Witness generation changed during the read. Retry the command." })
+      const now = yield* DateTime.now
+      const result = assessLoop({ repository, sessions, candidates, assessment, now })
+      yield* Console.log(
+        `Read ${result.sessionsRead} sessions and ${result.candidatesRead} replay candidates. Pattern: ${result.reworked} reworked, ${result.reverted} reverted, ${result.spanDays} days. Sessions not judged: ${result.notJudged}.`
+      )
+      if (O.isNone(result.proposal))
+        return yield* Console.log("No valid proposal meets the evidence bar. This run opens none.")
+      if (!args.publish) return yield* Console.log("The proposal clears the evidence bar. This run opens none.")
+      yield* publishLoopProposal({ cwd, proposal: result.proposal.value, candidates }).pipe(Effect.flatMap(Console.log))
+    })
+).pipe(
+  Command.withDescription(
+    "Count private replay cases of one assessed pattern against current Witness records and optionally publish the one checked change."
+  ),
+  example({
+    words: "octocat/example --assessment /private/assessment.json",
+    does: "Prints the pattern's counts and the days it spans"
+  })
+)
+
 /** The agent record's CLI, `bun run beep agents`. */
 export const agentsCommand = Command.make("agents").pipe(
   Command.withDescription("Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record"),
@@ -405,6 +495,7 @@ export const agentsCommand = Command.make("agents").pipe(
       linksCommand,
       ratesCommand,
       replayCandidatesCommand,
+      loopProposalCommand,
       helpTreeCommand({ root: (): Command.Command.Any => agentsCommand, door })
     )
   )
