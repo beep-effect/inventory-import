@@ -30,7 +30,7 @@ import { $I } from "../../../internal/identity.ts"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
+import { children, isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
 
 const nodeAt: {
   (key: string): (node: Node) => O.Option<Node>
@@ -479,18 +479,8 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       })
     )
   }
-  const constants = R.fromEntries(
-    Iterable.flatMap(
-      preorder([program], (node) =>
-        A.reverse(
-          A.flatMap(R.toEntries(node), ([key, value]) =>
-            key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-          )
-        )
-      ),
-      constantEntries
-    )
-  )
+  const constantNodes = preorder<Node>([program], (node) => A.reverse(children(node)))
+  const constants = R.fromEntries(Iterable.flatMap(constantNodes, constantEntries))
   const lookup: Lookup = (name) => R.get(constants, name)
   /** The helper an expression names, if it names one: its own name here, `Namespace.helper` or `Namespace["helper"]`. */
   const helperOf = (node: Node): O.Option<{ readonly helper: string; readonly from: string }> => {

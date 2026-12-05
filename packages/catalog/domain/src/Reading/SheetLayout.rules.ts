@@ -366,16 +366,16 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   if (O.isNone(start)) return yield* Effect.die(Invariant.make({ message: "the header row is not in the grid" }))
   const width = lastColumn - firstColumn + 1
   const under = A.drop(grid.rows, start.value + 1)
-  const tableStart = A.findFirstIndex(under, (row, index) => {
-    return (
+  const tableStart = A.findFirstIndex(
+    under,
+    (row, index) =>
       O.exists(A.get(under, index - 1), isBlank)
       && filledCount(row) >= 2
       && A.every(
         row.cells,
         (cell) => CellType.is.Empty(cell.type) || (CellType.is.Text(cell.type) && !hasDigit(cell.text))
       )
-    )
-  })
+  )
   const secondTable = O.flatMap(tableStart, (index) =>
     O.flatMap(A.get(under, index), (row) =>
       O.map(
