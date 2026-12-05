@@ -1,4 +1,4 @@
-name: Measure review table options, boundary contracts and ontology
+name: Compare catalog proposal decoders on identical saved keys
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,26 +7,13 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        include:
-          - owner: packages/review
-            name: review-options
-            source: 06790ca7aa69f1b66e0d3ba0941b7874c46297ee
-          - owner: packages/access/contract
-            name: access-contract
-            source: 96a00c8d07f6e34cf888e242d1fe7c52ee5bd376
-          - owner: packages/catalog/contract
-            name: catalog-contract
-            source: 96a00c8d07f6e34cf888e242d1fe7c52ee5bd376
-          - owner: packages/ontology
-            name: ontology
-            source: 96a00c8d07f6e34cf888e242d1fe7c52ee5bd376
+        source: [505395b021d4163f0d8244b3fad61d30ce53d050, c584c111f35e74ea7bf1b597b9d479f3a82839ce]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,19 +26,15 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
+      - working-directory: packages/catalog/contract
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/Import/values/Proposal*.value.ts' --coverage.reportsDirectory="$RUNNER_TEMP/proposal"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/proposal" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: measured-${{ matrix.name }}
+          name: proposal-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/proposal/coverage-final.json
