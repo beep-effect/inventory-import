@@ -36,6 +36,7 @@ one you can run yourself, to put open decisions to him as questions.
 | Before deleting an export, a file or a dependency; checking what a change adds in dead code, cycles, clones or complexity | `fallow` (`fallow-setup` for its config), with the `fallow` MCP server | Both skills point at the full skill in `node_modules/fallow/skills/`, the version the root catalog pins. Run `bunx fallow audit --base origin/main --format json --quiet` on a change, and `bunx fallow dead-code --trace <file>:<export>` or `--trace-dependency <name>` before deleting. Never `fallow fix`, `fallow watch` or the MCP `fix_apply`. fallow's boundary rules stay off: `laws boundaries` owns them ([laws](laws.md)). Decisions in `explorations/fallow/DECISIONS.md` |
 | After editing TypeScript and before committing it; when Benjamin states a reusable coding preference | `traits`, with the `traits` MCP server | Call `check_traits` on the files you changed; a finding is advice, read against the code and named in the hand-back, and fails nothing. Never save a trait with `derive_trait`: draft it, ask Benjamin, then write the file and its decision. The five rules and how they are checked are in [standards/traits.md](standards/traits.md); decisions in `explorations/traits/decisions/` |
 | Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package |
+| OAuth callbacks on named local dev URLs | `oauth` | Provider-specific callback setup for Portless. Follow the origin rules in [auth.md](auth.md). |
 | Named local dev URLs | `portless` | `bun run --cwd apps/inventory dev:portless` serves the app as `inventory` |
 | Ontology work (classes, mappings, SPARQL) | the `ontology-*` skills, `sparql-expert` | For `explorations/erp-ontology` only, not the app. Each reads `.agents/skills/_shared/project-profile.md` first: it holds this repository's ontology decisions and wins over skill text |
 | Cutting filler from prose | `unslop` | On documents and messages, never on code |
@@ -46,6 +47,38 @@ one you can run yourself, to put open decisions to him as questions.
 | Closing a goal | `/quality-review-fix-loop` | Read-only reviewers in parallel, then fixes by file ownership. Product findings come to Benjamin, not to a fixer |
 | Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
+
+## Query local telemetry from an agent
+
+Start the local Grafana stack with `bun run beep app telemetry up`. Before the first session, run
+`docker pull grafana/mcp-grafana:2.5.0` so fetching the image finishes before MCP initialization begins. Open a
+fresh session in this checkout. Reconnect the harness after recreating the telemetry container.
+Trust the checkout or approve its `grafana` server when the harness asks. The project registrations start
+`grafana/mcp-grafana:2.5.0` in the `inventory-telemetry` container's network namespace. The MCP connection uses
+stdio, and Grafana is reached at loopback inside that namespace. The server exposes read-only tools for dashboards,
+datasources, Prometheus, Loki and Tempo. It uses the local stack's development access and carries no credentials.
+
+| Harness | Project configuration |
+| --- | --- |
+| Claude Code | [`.mcp.json`](../.mcp.json) |
+| Codex | [`.codex/config.toml`](../.codex/config.toml) |
+| Grok CLI | [`.grok/config.toml`](../.grok/config.toml) |
+| Cursor agent | [`.cursor/mcp.json`](../.cursor/mcp.json) |
+| Junie | [`.junie/mcp/mcp.json`](../.junie/mcp/mcp.json) |
+| Antigravity | [`.agents/mcp_config.json`](../.agents/mcp_config.json) |
+| Gemini CLI | [`.gemini/settings.json`](../.gemini/settings.json) |
+| OpenCode | [`opencode.jsonc`](../opencode.jsonc) |
+
+T3 Code used a project override for Inventory Import in the local audit. To recreate it in another T3 environment,
+ask an agent in the Inventory Import project to copy the `mcpServers.grafana` object from [`.mcp.json`](../.mcp.json)
+to `projectSettingsOverrides[projectId].mcpServers.grafana` in that environment's `<t3-home>/userdata/settings.json`
+(`~/.t3/userdata/settings.json` by default). Use the ID of the Inventory Import project in that environment.
+Open a fresh T3 agent session to load the override. [T3 Code project MCP settings](https://t3.codes/docs/tools#per-project)
+
+To check the connection, run `query_prometheus` with datasource UID `prometheus`, query type `instant` and
+expression `vector(1)`. It should return one sample whose value is `1`. Use `get_tempo_trace` with the
+reference shown for a failed operation, or use `query_loki_logs` to examine the surrounding logs. See the
+[telemetry standard](standards/config-and-logs.md) for the signal vocabulary and what may appear in telemetry.
 
 ## Review a package’s documentation
 

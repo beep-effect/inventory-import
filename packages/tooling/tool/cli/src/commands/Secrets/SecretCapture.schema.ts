@@ -11,6 +11,30 @@ import { $I } from "../../internal/identity.ts"
 const GitHubId = S.String.check(S.isPattern(/^[1-9][0-9]*$/))
 
 /**
+ * Public arguments to generate and store one password
+ *
+ * @category models
+ */
+export class PasswordDestination extends S.Opaque<PasswordDestination, { readonly brand: unique symbol }>()(
+  S.Struct({
+    vault: S.NonEmptyString.annotateKey({ description: "Destination agent vault" }),
+    title: S.NonEmptyString.annotateKey({ description: "Title of the new item" })
+  }).pipe($I.annotate("PasswordDestination", { description: "Public arguments to generate and store one password" }))
+) {}
+
+export declare namespace PasswordDestination {
+  /**
+   * The command-line spelling of the password destination.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly vault: string
+    readonly title: string
+  }
+}
+
+/**
  * Public arguments to mint and store one installation token
  *
  * @category models
@@ -25,8 +49,7 @@ export class GitHubMint extends S.Opaque<GitHubMint, { readonly brand: unique sy
     keyRef: S.String.check(S.isPattern(/^op:\/\/[^/\r\n]+\/[^/\r\n]+\/.+$/)).annotateKey({
       description: "1Password reference for the App private key"
     }),
-    vault: S.NonEmptyString.annotateKey({ description: "Destination agent vault" }),
-    title: S.NonEmptyString.annotateKey({ description: "Title of the new item" })
+    ...PasswordDestination.fields
   }).pipe($I.annotate("GitHubMint", { description: "Public arguments to mint and store one installation token" }))
 ) {}
 
@@ -53,11 +76,11 @@ export declare namespace GitHubMint {
  */
 export class SecretReceipt extends S.Opaque<SecretReceipt, { readonly brand: unique symbol }>()(
   S.Struct({
-    reference: S.String.check(S.isPattern(/^op:\/\/[a-z0-9]{26}\/[a-z0-9]{26}\/password$/)).annotateKey({
+    reference: S.String.check(S.isPattern(/^op:\/\/[a-z0-9]{26}\/[a-z0-9]{26}\/(?:password|otp)$/)).annotateKey({
       description: "1Password reference to the stored field"
     }),
     length: S.Int.check(S.isGreaterThan(0)).annotateKey({ description: "Length of the value" }),
-    prefix: S.NonEmptyString.annotateKey({ description: "Public provider token marker" }),
+    prefix: S.NonEmptyString.annotateKey({ description: "First four characters of the stored value" }),
     hash: S.String.check(S.isPattern(/^[a-f0-9]{8}$/)).annotateKey({
       description: "First eight hex digits of the value's SHA-256"
     })

@@ -66,7 +66,7 @@ const guarding = Effect.promise(() => import("./commands/Guard/RunGuard.service.
 
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
-const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
+const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =>
   withRepo(
     Effect.flatMap(
       Effect.promise(() => import("./commands/Forward/Forward.task.ts")),
@@ -154,6 +154,7 @@ const groups = {
   // The coding-agent record's own CLI.
   agents: forwarded("agents"),
   app: forwarded("app"),
+  map: forwarded("map"),
   // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`), and records each run
   // (`CheckRecorder.service.ts`).
   check: (call: Call) =>

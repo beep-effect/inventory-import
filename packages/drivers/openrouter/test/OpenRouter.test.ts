@@ -562,14 +562,15 @@ describe("AI off", () => {
 const measured = (asked: ModelId) => {
   const model = { "gen_ai.request.model": asked }
   const answers = { ...model, "app.outcome": "Ok" }
+  const fallback = { ...model, "app.ai.fallback": "true" }
   return Effect.map(
     Effect.all(
       [
         Meter.read(modelCalls, { ...answers, "app.ai.fallback": "true" }),
         Meter.read(modelCalls, { ...answers, "app.ai.fallback": "false" }),
-        Meter.read(modelTokens, { ...model, "gen_ai.token.type": "input" }),
-        Meter.read(modelTokens, { ...model, "gen_ai.token.type": "output" }),
-        Meter.read(modelCost, model)
+        Meter.read(modelTokens, { ...fallback, "gen_ai.token.type": "input" }),
+        Meter.read(modelTokens, { ...fallback, "gen_ai.token.type": "output" }),
+        Meter.read(modelCost, fallback)
       ],
       { concurrency: 1 }
     ),

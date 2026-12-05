@@ -112,6 +112,9 @@ export const ReviewScreen = S.TaggedUnion({
   SuggestionFailed: {},
   DownloadFailed: {},
   ImportRefused: {},
+  TakeBackChecking: {},
+  TakeBackWriting: {},
+  TakeBackUnavailable: {},
   Length: {},
   Width: {},
   Height: {},
@@ -324,6 +327,9 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "SuggestionFailed" }
     | { readonly _tag: "DownloadFailed" }
     | { readonly _tag: "ImportRefused" }
+    | { readonly _tag: "TakeBackChecking" }
+    | { readonly _tag: "TakeBackWriting" }
+    | { readonly _tag: "TakeBackUnavailable" }
     | { readonly _tag: "Length" }
     | { readonly _tag: "Width" }
     | { readonly _tag: "Height" }
@@ -554,6 +560,9 @@ export const reviewScreen = {
     SuggestionFailed: "No suggestions were made.",
     DownloadFailed: "The file was not saved.",
     ImportRefused: "That did not work",
+    TakeBackChecking: "Checking whether this import can be taken back.",
+    TakeBackWriting: "Wait for the items to finish saving before taking back this import.",
+    TakeBackUnavailable: "Could not check whether this import can be taken back. Reload to try again.",
     Length: "Length",
     Width: "Width",
     Height: "Height",
@@ -2072,6 +2081,27 @@ export const reviewScreen = {
       sourceHash: "93a20328f104fcc5979f1523a32c40fd35e4f97a6d70ce175bcac37940762e35",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
+      reviewed: false
+    }),
+    TakeBackChecking: modelEntry({
+      text: "Estamos comprobando si se puede retirar esta importación.",
+      sourceHash: "6edc9e406f90b33721eecd56c26364eef22f0ba44997995b34f7965fd68e28d7",
+      model: "openai/gpt-6.2-sol",
+      on: "2026-12-05",
+      reviewed: false
+    }),
+    TakeBackWriting: modelEntry({
+      text: "Espera a que se terminen de guardar los artículos antes de retirar esta importación.",
+      sourceHash: "3cf228c8e75989ca8c627fe62c56a32f249617fdbc55ed0b2325a8b0965e95da",
+      model: "openai/gpt-6.2-sol",
+      on: "2026-12-05",
+      reviewed: false
+    }),
+    TakeBackUnavailable: modelEntry({
+      text: "No pudimos comprobar si se puede retirar esta importación. Vuelve a cargar la página para intentarlo de nuevo.",
+      sourceHash: "cc05aed1728d8471913290c6861de2e7a481b025f1d6d66cc9f07141339aabc2",
+      model: "openai/gpt-6.2-sol",
+      on: "2026-12-05",
       reviewed: false
     }),
     RowsOfFileLoading: modelEntry({

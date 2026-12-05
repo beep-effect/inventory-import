@@ -60,7 +60,7 @@ More on these lines:
 - **`bun run beep ontology write`**: Writes the three files under `packages/ontology/generated/` (the OWL and SKOS Turtle and the thread's graph) from the vocabulary module. They are committed: after a change to the vocabulary, run it and commit what it wrote, or `bun run check` fails and names the first line that differs. A second run changes nothing
 - **`bun run db:reset`**: Deletes plain Vite's local database (`apps/inventory/.wrangler/state`) and re-applies migrations. `bun run dev`'s data is under `.alchemy/` at the root: stop it, delete `.alchemy/state` and `.alchemy/local`, start it again
 - **`bun run start`**: Builds and serves the production build on http://localhost:4173, with security headers, compressed (brotli, else gzip) as Cloudflare serves it; `PREVIEW_COMPRESSION=off` for the raw bytes
-- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends the Worker's and the browser's traces, metrics and logs to it. Never part of `bun run dev`; `telemetry:down` stops it
+- **`bun run beep app telemetry up`**: Optional (needs Docker): Grafana's LGTM stack, then `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` sends traces, metrics and logs from the browser, site and model Workers to it. Never part of `bun run dev`; `telemetry:down` stops it
 - **`bun run --cwd apps/inventory test test/server/Telemetry.test.ts`**: Site Worker OTLP tests against a stand-in collector, including all three signals' authorization, the trace rate and the background flush deadline
 
 ## The laws of `bun run check`
@@ -190,6 +190,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep leftovers` | List the dev stacks, the worktrees merged into origin/main and the turbo run records older than a week, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, and run records older than a week. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s. |
 | `bun run beep lint` | The lint's fixers |
 | `bun run beep mutants` | Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works) |
+| `bun run beep map` | Run the app mapping tools with a target file. |
 | `bun run beep ontology` | The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands. |
 | `bun run beep patches` | The repository's patches to its dependencies |
 | `bun run beep pr` | Pull requests with a provenance footer naming the session that owns them |
@@ -244,6 +245,7 @@ The workflows' steps that were inline shell or script, as commands (`goals/comma
 | `bun run beep ci release-head` | Production's guard (`deploy.yml`, job `production`), after the approval: exit 0 only while the commit is still the head of its release branch on origin and still carries its tag, exit 1 with a sentence otherwise, or when git cannot say. |
 | `bun run beep ci reference` | `reference.yml`, after CI's push run of `main` passed: moves the reference point, the branch `reference` (`docs/reference.md`), forward to the commit, never back, by a push never forced; makes it the first time; leaves it where it is when it already holds the commit (an older run that passed second); exit 1 when `main`'s history does not hold the commit, when the branch was moved off `main`'s history, or when git refuses the push. |
 | `bun run beep ci security` | `fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it. |
+| `bun run beep ci fallow-tests` | Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits. |
 | `bun run beep ci nightly-failed` | `proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run's address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. |
 | `bun run beep ci pre-push` | Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs); its steps' TMPDIR is a short folder of the lease's own, `~/.cache/beep/t/<nonce>`, so a socket bound under it fits a Unix socket's path. It first removes the leases whose process is gone, and its own lease is removed when it ends. |
 | `bun run beep ci preflight` | Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took. |
@@ -566,7 +568,10 @@ Write secrets directly to 1Password and print their receipts.
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
+| `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
+| `bun run beep secrets paste` | Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
 
@@ -609,6 +614,8 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents links` | Print private session-to-merge coverage first, followed by each link with its evidence and confidence. |
 | `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
 | `bun run beep agents replay-candidates` | Cut a replay candidate from each session linked to a merge the outcomes mark reworked or reverted, and keep it on the loop's prefix of the private bucket with AGENT_LOOP. Prints the sessions read, the candidates written, and each merge it could not judge or cut, with the reason |
+| `bun run beep agents loop-proposal` | Count private replay cases of one assessed pattern against current Witness records and optionally publish the one checked change. |
+| `bun run beep agents loop-weekly` | Run the weekly private review for an enrolled repository and publish a qualifying proposal. |
 
 ## `bun run beep app`
 
@@ -647,6 +654,7 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 
 ### `bun run beep app dev`
 
@@ -671,7 +679,7 @@ What runs after the build
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils |
 | `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
 | `bun run beep app build startup` | Profile the built Website Worker with Wrangler and record active CPU time in the job summary when run in CI |
@@ -704,6 +712,14 @@ The app played in a real browser
 | `bun run beep app journey two-reviewers` | Play two reviewers on one draft in Chromium and judge both screens after a reload |
 | `bun run beep app journey item-editor` | Refuse an item edit, reopen its marked box, then save a correction |
 
+## `bun run beep map`
+
+Guard application mapping requests and scrub captures
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep map scrub` | Read a JSON object with har, streams and secrets from stdin. Print the checked bundle only after every file passes. |
+
 ## `bun run beep ontology`
 
 The ontology's own commands: write its generated files, run the reasoner and print vocabulary definitions
@@ -721,7 +737,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | --- | --- |
 | `bun run --cwd apps/inventory auth:schema` | `bun run beep app auth schema`: Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run --cwd apps/inventory build:report` | `BUNDLE_REPORT=1 vite build`; then `bun run beep app build report`: Say what each chunk of the browser's build is made of, largest first |
-| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity or a test layer |
+| `bun run --cwd apps/inventory build` | `tsc -b --builders 2 --checkers 1`; then `vite build`; then `bun run beep app build identity`: Fail when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils |
 | `bun run --cwd apps/inventory check` | Runs `tsrs -b --fast` |
 | `bun run --cwd apps/inventory db:check` | `bun run beep app db make-migrations --check`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |
 | `bun run --cwd apps/inventory db:make-migrations` | `bun run beep app db make-migrations`: Generate a named migration or check that the declarations, snapshot and migrated database agree. |

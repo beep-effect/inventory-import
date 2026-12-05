@@ -11,10 +11,12 @@
 
 import * as A from "effect/Array"
 import type * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, flow, memoize } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -22,19 +24,29 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
 import type { GenericEndpointContext } from "@better-auth/core"
+import { i18n } from "@better-auth/i18n"
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { verifyPassword } from "better-auth/crypto"
+import { lastLoginMethod } from "better-auth/plugins"
 import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
+import { lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
-import { Shipped } from "@beep/locale/LocaleTag"
+import type { Translation } from "@beep/locale/Catalog"
+import * as Formatters from "@beep/locale/Formatters"
+import type { Translated } from "@beep/locale/LocaleTag"
+import { Shipped, readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
 
-import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
+import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.catalog"
+import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
+import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
@@ -42,6 +54,8 @@ import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 
+import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
+import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /** The configured sign-in address is invalid. */
@@ -182,6 +196,107 @@ export const organizationRoles = { admin: ownerAc, editor: memberAc, viewer: mem
   Role,
   typeof ownerAc | typeof memberAc
 >
+
+/** A stored organization's default language, as Better Auth's adapter reads the row. */
+class OrganizationLanguage extends S.Opaque<OrganizationLanguage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    defaultLanguage: Shipped.pipe(S.annotateKey({ description: "The organization's default language" }))
+  }).pipe($I.annotate("OrganizationLanguage", { description: "A stored organization's default language" }))
+) {}
+
+/** An organization row at the schema boundary. */
+declare namespace OrganizationLanguage {
+  export interface Encoded {
+    readonly defaultLanguage: Shipped.Encoded
+  }
+}
+
+/** The organization a request's session works in, when it names one. */
+const activeOrganization = (session: Readonly<Record<string, unknown>>): O.Option<string> =>
+  S.decodeUnknownOption(S.String)(session["activeOrganizationId"])
+
+/**
+ * The settings a refused request's session holds: the person's language, and their active organization's default.
+ * None without a session (a sign-in, a sign-up), so the browser's languages decide.
+ */
+const storedLanguages = Effect.fnUntraced(function* (
+  context: GenericEndpointContext
+): Effect.fn.Return<O.Option<ReaderSettings>> {
+  const signedIn = O.fromNullishOr(context.context.session)
+  if (O.isNone(signedIn)) return O.none()
+  const { session, user } = signedIn.value
+  const organization = yield* O.match(activeOrganization(session), {
+    onNone: () => Effect.succeed(O.none<OrganizationLanguage>()),
+    onSome: (organizationId) =>
+      authCall({
+        call: "BetterAuth.organizationLanguage",
+        run: () =>
+          context.context.adapter.findOne<unknown>({
+            model: "organization",
+            where: [{ field: "id", value: organizationId }]
+          })
+      }).pipe(Effect.map((row) => O.flatMap(O.fromNullishOr(row), S.decodeUnknownOption(OrganizationLanguage))))
+  })
+  return O.some(
+    ReaderSettings.make({
+      language: S.decodeUnknownOption(Shipped)(user["language"]),
+      defaultLanguage: O.map(organization, ({ defaultLanguage }) => defaultLanguage),
+      timeZone: O.none()
+    })
+  )
+})
+
+/**
+ * The language a refusal is said in, chosen as the app chooses a reader's (`ReaderSettings.resolve`): the person's
+ * own, then their organization's default, then the browser's `Accept-Language`, then English.
+ */
+const refusalLanguage = (context: GenericEndpointContext): Effect.Effect<Shipped> =>
+  Effect.map(
+    storedLanguages(context),
+    (stored) =>
+      ReaderSettings.preferences({
+        stored,
+        acceptLanguage: context.headers?.get("accept-language"),
+        browserZone: undefined
+      }).tag
+  )
+
+/** The book's translations, each language's as a record any code may be looked up in. */
+const refusalEntries: { readonly [Language in Translated]: Translation<typeof AuthRefusalCode> } = authRefusalBook
+
+/**
+ * Better Auth's refusals in `tag`, by code: each code the book has words for in that language (in Mexican Spanish,
+ * its own or the Spanish). A code it lacks is left out, so its message stays the English Better Auth wrote.
+ */
+const formatRefusals = memoize(({ tag }: { readonly tag: Translated }): Record<string, string> => {
+  const words = wordsFor(Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeNamedUnsafe("UTC") })))
+  const translated = (code: AuthRefusalCode) =>
+    P.hasProperty(refusalEntries[tag], code) || P.hasProperty(refusalEntries.es, code)
+  return R.fromEntries(
+    A.map(A.filter(AuthRefusalCode.literals, translated), (code) => [code, words.say(code, authRefusalBook)])
+  )
+})
+
+// Each getter uses the same key so its formatted catalog is built only on the first refusal.
+const spanish = { tag: readerTags.spanish } as const
+const mexicanSpanish = { tag: readerTags.mexicanSpanish } as const
+
+/**
+ * Better Auth's refusals in each language the app ships, by code. English, the default, holds none: an English
+ * caller reads the message Better Auth wrote, with any detail it gave, and a code another language lacks falls back
+ * to it.
+ *
+ * @category constants
+ */
+export const refusalTranslations = {
+  en: {},
+  get es() {
+    return formatRefusals(spanish)
+  },
+  get [readerTags.mexicanSpanish]() {
+    return formatRefusals(mexicanSpanish)
+  }
+} satisfies Record<Shipped, Record<string, string>>
 
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)
@@ -384,7 +499,7 @@ export const authRules = (input: AuthRulesInput) => {
           // request. They switch with the plugin's `set-active`, which checks membership on the server.
           before: (session, context) =>
             hook(
-              O.match(O.fromNullOr(context), {
+              O.match(O.fromNullishOr(context), {
                 // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
                 onNone: () => Effect.undefined,
                 onSome: ({ context: { adapter } }) =>
@@ -443,6 +558,18 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
         }
+      }),
+      // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
+      // session, so a refused sign-in leaves it as it was. It takes the session cookie's path, SameSite and Secure, is
+      // readable by the page and lasts 30 days. Nothing is stored in the database.
+      lastLoginMethod({ cookieName: lastLoginMethodCookie }),
+      // Better Auth's refusals in the reader's language: the code stays, and `message` is said in the language the app
+      // would read the person in (`refusalLanguage`). Screens never show it; they say the app's sentence for the code.
+      i18n({
+        translations: refusalTranslations,
+        defaultLocale: Shipped.Enum.en,
+        detection: ["callback"],
+        getLocale: flow(refusalLanguage, hook)
       })
     ]
   } satisfies Omit<BetterAuthOptions, "database" | "secret">
@@ -588,18 +715,17 @@ const verifiedAccountsOnly = {
 /** Everything of Better Auth's configuration but its database and its secret. */
 type AuthRules = ReturnType<typeof authRules>
 
-/** The configuration `rules` with the email-code plugin and its closed routes added. */
-const signInCodesAdded = <Rules extends AuthRules>({
-  rules,
-  delivery
-}: {
-  readonly rules: Rules
-  readonly delivery: SignInCodeDeliveryShape
-}) => ({
-  ...rules,
-  disabledPaths: [...rules.disabledPaths, ...signInCodeClosedPaths],
+/**
+ * Sign-in by emailed code, delivered through `delivery`, as one declaration: the email-code plugin, the hook that holds
+ * it to verified accounts, and the plugin's routes this app does not serve. No tables of its own (codes are
+ * `verification` rows), so it runs on both stores.
+ *
+ * @category constructors
+ */
+export const signInCodes = (delivery: SignInCodeDeliveryShape): AuthPluginDeclaration => ({
+  id: "email-otp",
+  stores: PluginStores.Enum.Both,
   plugins: [
-    ...rules.plugins,
     emailOTP({
       sendVerificationOTP: (data, context) =>
         hook(
@@ -619,8 +745,18 @@ const signInCodesAdded = <Rules extends AuthRules>({
       changeEmail: { enabled: false }
     }),
     verifiedAccountsOnly
-  ]
+  ],
+  disabledPaths: signInCodeClosedPaths
 })
+
+/** The configuration `rules` with the email-code plugin and its closed routes added. */
+const signInCodesAdded = <Rules extends AuthRules>({
+  rules,
+  delivery
+}: {
+  readonly rules: Rules
+  readonly delivery: SignInCodeDeliveryShape
+}) => withDeclared({ rules, declared: [signInCodes(delivery)] })
 
 /** Better Auth's configuration with sign-in by emailed code added. */
 type WithSignInCodes<Rules extends AuthRules> = ReturnType<typeof signInCodesAdded<Rules>>

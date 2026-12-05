@@ -7,17 +7,55 @@
 import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import type { Snapshot } from "@inventory/client/Model.runtime"
 import { whenShort } from "@inventory/ui/Dates.rules"
 
 import { ResultFilter } from "./values/ResultFilter.value.ts"
 
 /** An item count as it appears in the history and the take-back confirmation. */
 export const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`
+
+const takeBackFromSnapshot = (input: {
+  readonly view: ImportView
+  readonly state: ImportState.Open | ImportState.Imported | ImportState.TakenBack
+}) => {
+  const { view, state } = input
+  const press = O.exists(view.press, ({ seen }) => seen === state.changes) ? "Ready" : "Refresh"
+  // The model can accept the take-back before D1 finishes. A fresh Result that still has batches
+  // in force can retry the D1 write through the existing handler's NotImported branch.
+  if (state.standing === 0 && state.tookBackAt > 0) return press
+  const confirm = A.last(view.takeBack.confirms)
+  if (!O.exists(confirm, (id) => O.contains(state.confirmedPlan, id))) return "Refresh"
+  return state.writtenAt === state.confirmedAt ? press : "Writing"
+}
+
+/**
+ * Whether the Result has a current press for a finished confirm. The last standing D1 batch and
+ * model plan share the confirm command id. Check both that id and the change named by the press:
+ * a snapshot of the previous confirm can still say its writes finished.
+ *
+ * @category getters
+ */
+export const takeBackAvailability = (input: {
+  readonly view: ImportView
+  readonly status: AsyncResult.AsyncResult<Snapshot<ImportState.State>, unknown>
+}) => {
+  const { view, status } = input
+  // Imports staged before the model use the existing D1 take-back path.
+  if (view.legacyReview) return "Ready"
+  if (status.waiting || AsyncResult.isInitial(status)) return "Checking"
+  if (AsyncResult.isFailure(status)) return "Unavailable"
+  const state = O.filter(O.fromNullOr(status.value.state), ImportState.isAnyOf(["Open", "Imported", "TakenBack"]))
+  if (O.isNone(state)) return "Unavailable"
+  return takeBackFromSnapshot({ view, state: state.value })
+}
 
 /** One line of the import's history, from what its confirms and take-backs stored. */
 export const eventLine = (now: DateTime.Utc): ((event: ImportEvent) => string) =>

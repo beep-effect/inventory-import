@@ -1,21 +1,25 @@
 /**
- * Mints a GitHub installation token and prints its receipt after vault verification.
+ * Stores GitHub installation tokens, generated passwords and explicit local inputs in 1Password.
  *
  * @packageDocumentation
  */
 
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { withPrivateClipboard } from "./PrivateClipboard.task.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
-import { GitHubMint, SecretReceipt } from "./SecretCapture.schema.ts"
-import { GitHubSecretProvider, SecretVault } from "./SecretCapture.service.ts"
+import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
+import { GitHubSecretProvider, SecretVault, decodeEnrollmentQr, readSecretPaste } from "./SecretCapture.service.ts"
 
 const ReceiptJson = S.fromJsonString(SecretReceipt)
 
@@ -70,6 +74,110 @@ export const mintGitHub = Effect.fnUntraced(function* (
   yield* Console.log(document)
 }, Effect.withTracerEnabled(false))
 
+/**
+ * Generates a password in 1Password and prints its four-field receipt after read-back.
+ *
+ * @category programs
+ */
+export const generatePassword = Effect.fnUntraced(function* (
+  input: PasswordDestination.Encoded
+): Effect.fn.Return<void, RepoError, SecretVault | Digest.Digest> {
+  const destination = yield* S.decodeEffect(PasswordDestination)(input).pipe(
+    secretFailure({
+      path: "secrets generate-password",
+      message: "Supply the destination 1Password agent vault and the new item title."
+    })
+  )
+  const vault = yield* SecretVault
+  const document = yield* Effect.suspend(() => vault.generate(destination)).pipe(
+    Effect.flatMap(S.encodeEffect(ReceiptJson)),
+    secretFailure({
+      path: "secrets generate-password",
+      message: "Could not produce a password receipt. Run op-doctor and inspect the requested vault before retrying."
+    })
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+const destinationFlags = {
+  vault: Flag.String("vault").pipe(Flag.withDescription("Destination 1Password agent vault")),
+  title: Flag.String("title").pipe(Flag.withDescription("Title of the new 1Password item"))
+}
+
+/**
+ * Stores an enrollment QR or a submitted paste and prints the receipt after read-back.
+ *
+ * @category programs
+ */
+export const importLocalSecret = Effect.fnUntraced(function* (
+  input: PasswordDestination.Encoded &
+    ({ readonly image: string; readonly source?: never } | { readonly source: string; readonly image?: never })
+): Effect.fn.Return<
+  void,
+  RepoError,
+  SecretVault | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Path.Path | FileSystem.FileSystem
+> {
+  const destination = yield* S.decodeEffect(PasswordDestination)({ vault: input.vault, title: input.title }).pipe(
+    secretFailure({
+      path: "secrets",
+      message: "Supply the destination 1Password agent vault and the new item title."
+    })
+  )
+  const vault = yield* SecretVault
+  const value = yield* input.source === undefined
+    ? decodeEnrollmentQr(input.image)
+    : withPrivateClipboard(input.source)(readSecretPaste(destination))
+  const document = yield* Effect.suspend(() =>
+    vault.store({ destination, value, kind: input.image === undefined ? undefined : "Totp" })
+  ).pipe(
+    Effect.flatMap((reference) => receiptOf(reference)(value)),
+    Effect.flatMap(S.encodeEffect(ReceiptJson)),
+    secretFailure({
+      path: "op",
+      message:
+        "Could not confirm the vault write and receipt. Run op-doctor and inspect the requested vault before retrying."
+    })
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+const importQr = Command.make(
+  "import-qr",
+  { ...destinationFlags, image: Flag.String("image").pipe(Flag.withDescription("Path to the enrollment QR image")) },
+  importLocalSecret
+).pipe(
+  Command.withDescription("Store a TOTP enrollment QR from a local image, then print its receipt after read-back."),
+  example({
+    words: '--image "./enrollment.png" --vault Agent --title "Service one-time password"',
+    does: "Decodes the supplied image and stores its enrollment URI in a new Login item"
+  })
+)
+
+const paste = Command.make(
+  "paste",
+  {
+    ...destinationFlags,
+    source: Flag.String("source").pipe(Flag.withDescription("HTTPS page to open in a private browser"))
+  },
+  importLocalSecret
+).pipe(
+  Command.withDescription(
+    "Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt."
+  ),
+  example({
+    words: '--source https://example.com/ --vault Agent --title "Service token"',
+    does: "Opens the source and a masked prompt on a private display for a single paste"
+  })
+)
+
+const generate = Command.make("generate-password", destinationFlags, generatePassword).pipe(
+  Command.withDescription("Generate and store a password in 1Password, then print its receipt after read-back."),
+  example({
+    words: '--vault Agent --title "Service password"',
+    does: "Stores a 32-character password and prints its reference, length, four-character prefix and hash"
+  })
+)
+
 const mint = Command.make(
   "mint-github",
   {
@@ -77,8 +185,7 @@ const mint = Command.make(
     installationId: Flag.String("installation-id").pipe(Flag.withDescription("Numeric GitHub App installation ID")),
     repository: Flag.String("repository").pipe(Flag.withDescription("One repository name within the installation")),
     keyRef: Flag.String("key-ref").pipe(Flag.withDescription("op:// reference for the App signing key")),
-    vault: Flag.String("vault").pipe(Flag.withDescription("Destination 1Password agent vault")),
-    title: Flag.String("title").pipe(Flag.withDescription("Title of the new 1Password item"))
+    ...destinationFlags
   },
   mintGitHub
 ).pipe(
@@ -100,5 +207,5 @@ const mint = Command.make(
 export const secretsCommand = Command.make("secrets").pipe(
   Command.withDescription("Write secrets directly to 1Password and print their receipts."),
   example({ words: "--help", does: "Lists the secret capture commands" }),
-  Command.withSubcommands([mint])
+  Command.withSubcommands([generate, importQr, mint, paste])
 )

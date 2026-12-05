@@ -21,7 +21,7 @@ import { decisionsCommand } from "./commands/Decisions/Decisions.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
-import { agentsCommand, appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
+import { agentsCommand, appCommand, mapCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
 import { goalsCommand } from "./commands/Goals/Goals.command.ts"
 import { guardCommand } from "./commands/Guard/Guard.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
@@ -78,6 +78,7 @@ export const rootCommand = Command.make("beep").pipe(
     leftoversCommand,
     lintCommand,
     mutantsCommand,
+    mapCommand,
     ontologyCommand,
     patchesCommand,
     prCommand,

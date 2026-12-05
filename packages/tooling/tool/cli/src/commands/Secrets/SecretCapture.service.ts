@@ -1,5 +1,5 @@
 /**
- * GitHub token exchange and the PATH op transport. Response bodies and
+ * Local input, GitHub token exchange and the PATH op transport. Response bodies and
  * process output are consumed here, where failures have fixed messages.
  *
  * @packageDocumentation
@@ -11,6 +11,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
@@ -18,6 +19,7 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as CryptoError from "effect/crypto/CryptoError"
+import type * as Digest from "effect/crypto/Digest"
 import * as KeyFormat from "effect/crypto/KeyFormat"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Signature from "effect/crypto/Signature"
@@ -31,8 +33,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
-import { secretFailure } from "./SecretCapture.rules.ts"
-import type { GitHubMint } from "./SecretCapture.schema.ts"
+import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
+import type { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 /**
  * Mints a GitHub installation token with access to one repository.
  *
@@ -55,16 +57,19 @@ export class GitHubSecretProvider extends Context.Service<GitHubSecretProvider, 
 ) {}
 
 /**
- * Stores a redacted value in 1Password and verifies its reference.
+ * Stores or generates a secret in 1Password and verifies its reference.
  *
  * @category services
  */
 export interface SecretVaultShape {
-  /** Write a concealed password field and read back the reference without output. */
+  /** Write a concealed password or TOTP field and read back the reference without output. */
   readonly store: (input: {
-    readonly destination: Pick<GitHubMint, "vault" | "title">
+    readonly destination: PasswordDestination.Encoded
     readonly value: Redacted.Redacted<string>
+    readonly kind?: "Totp" | undefined
   }) => Effect.Effect<string, RepoError>
+  /** Generate a password in 1Password and return its receipt after read-back. */
+  readonly generate: (destination: PasswordDestination) => Effect.Effect<SecretReceipt, RepoError, Digest.Digest>
 }
 
 /**
@@ -76,6 +81,7 @@ export class SecretVault extends Context.Service<SecretVault, SecretVaultShape>(
 
 const OpId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/))
 const CreatedItem = S.fromJsonString(S.Struct({ id: OpId, vault: S.Struct({ id: OpId }) }))
+const GeneratedPassword = S.RedactedFromValue(S.String.check(S.isPattern(/^[!-~]{32}$/)))
 const TokenAnswer = S.fromJsonString(
   S.Struct({
     token: S.RedactedFromValue(S.String.check(S.isPattern(/^ghs_[A-Za-z0-9_.-]+$/)))
@@ -106,6 +112,26 @@ const PasswordItem = S.fromJsonString(
     ])
   })
 )
+const TotpItem = S.fromJsonString(
+  S.Struct({
+    fields: S.Tuple([
+      S.Struct({
+        // literal-case: 1Password defines this template field value.
+        id: S.tag("otp"),
+        // literal-case: 1Password defines this template field value.
+        type: S.tag("OTP"),
+        label: S.String,
+        value: S.RedactedFromValue(S.NonEmptyString)
+      })
+    ])
+  })
+)
+const PastedSecret = S.RedactedFromValue(
+  S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
+)
+const EnrollmentUri = S.RedactedFromValue(
+  S.String.check(S.isPattern(/^otpauth:\/\/totp\/[^\s?#]+\?[^\s#]+$/u), S.isMaxLength(4096))
+)
 const auth = (token: Redacted.Redacted<string>) => (request: HttpClientRequest.HttpClientRequest) =>
   pipe(
     request,
@@ -117,7 +143,7 @@ const auth = (token: Redacted.Redacted<string>) => (request: HttpClientRequest.H
     })
   )
 
-const runOp = Effect.fnUntraced(
+const runSecretProcess = Effect.fnUntraced(
   function* (
     command: ChildProcess.Command
   ): Effect.fn.Return<
@@ -133,15 +159,93 @@ const runOp = Effect.fnUntraced(
         concurrency: "unbounded"
       }
     )
-    if (code !== 0) return yield* RepoError.make({ path: "op", message: "The 1Password command failed." })
+    if (code !== 0) return yield* RepoError.make({ path: "secrets", message: "The local command failed." })
     return stdout
   },
   Effect.scoped,
   Effect.timeout("30 seconds")
 )
 
+const referenceOfCreated = (field: "password" | "otp") => (answer: string) =>
+  S.decodeEffect(CreatedItem)(answer).pipe(Effect.map((item) => `op://${item.vault.id}/${item.id}/${field}`))
+
 /**
- * Runs the fixed op commands with captured output and discards the verification read.
+ * Reads one TOTP enrollment QR from the supplied image and keeps the URI concealed.
+ *
+ * @category programs
+ */
+export const decodeEnrollmentQr = Effect.fnUntraced(
+  function* (
+    image: string
+  ): Effect.fn.Return<
+    Redacted.Redacted<string>,
+    RepoError | PlatformError.PlatformError | Cause.TimeoutError | S.SchemaError,
+    ChildProcessSpawner.ChildProcessSpawner | Path.Path
+  > {
+    const path = yield* Path.Path
+    const output = yield* runSecretProcess(
+      ChildProcess.make(
+        "zbarimg",
+        ["--quiet", "--raw", "--nodbus", "-Sdisable", "-Sqrcode.enable", path.resolve(image)],
+        {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "ignore"
+        }
+      )
+    )
+    const value = yield* S.decodeEffect(EnrollmentUri)(Str.replace(/\r?\n$/u, "")(output))
+    const uri = new URL(Redacted.value(value))
+    const seeds = uri.searchParams.getAll("secret")
+    const [seed] = seeds
+    if (seeds.length !== 1 || !/^[A-Z2-7]+={0,6}$/iu.test(seed ?? "")) {
+      return yield* RepoError.make({ path: "zbarimg", message: "The enrollment URI needs one Base32 seed." })
+    }
+    return value
+  },
+  secretFailure({
+    path: "secrets import-qr",
+    message: "Supply an image file with exactly one TOTP enrollment QR. Check that zbarimg is installed."
+  })
+)
+
+/**
+ * Accepts one explicitly submitted paste in a masked local dialog.
+ *
+ * @category programs
+ */
+export const readSecretPaste = (destination: PasswordDestination) =>
+  Effect.fnUntraced(
+    function* (
+      env: Readonly<Record<string, string>>
+    ): Effect.fn.Return<
+      Redacted.Redacted<string>,
+      RepoError | PlatformError.PlatformError | Cause.TimeoutError | S.SchemaError,
+      ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const output = yield* runSecretProcess(
+        ChildProcess.make(
+          "kdialog",
+          [
+            "--title",
+            "Store a new secret in 1Password",
+            "--password",
+            `Paste one new secret of at least five characters for vault “${destination.vault}”, item “${destination.title}”. Copy and paste only inside this private session.`
+          ],
+          { env, extendEnv: false, stdin: "ignore", stdout: "pipe", stderr: "ignore", forceKillAfter: "2 seconds" }
+        )
+      )
+      return yield* S.decodeEffect(PastedSecret)(Str.replace(/\r?\n$/u, "")(output))
+    },
+    secretFailure({
+      path: "secrets paste",
+      message:
+        "The private dialog did not return a single-line secret of at least five characters within 30 seconds. Check kdialog before retrying."
+    })
+  )
+
+/**
+ * Runs the 1Password commands and keeps verification output within the vault service.
  *
  * @category layers
  */
@@ -152,18 +256,34 @@ export const secretVaultLive = Layer.effect(
     const store: SecretVaultShape["store"] = Effect.fnUntraced(
       function* ({
         destination: { title, vault },
-        value
+        value,
+        kind
       }: Parameters<SecretVaultShape["store"]>[0]): Effect.fn.Return<
         string,
         S.SchemaError | RepoError | PlatformError.PlatformError | Cause.TimeoutError
       > {
-        const template = yield* S.encodeEffect(PasswordItem)({
-          fields: [{ id: "password", type: "CONCEALED", purpose: "PASSWORD", value }]
-        })
-        const answer = yield* runOp(
+        const field = kind === "Totp" ? "otp" : "password"
+        const template = yield* field === "otp"
+          ? S.encodeEffect(TotpItem)({ fields: [{ id: "otp", type: "OTP", label: "one-time password", value }] })
+          : S.encodeEffect(PasswordItem)({
+              fields: [{ id: "password", type: "CONCEALED", purpose: "PASSWORD", value }]
+            })
+        const answer = yield* runSecretProcess(
           ChildProcess.make(
             "op",
-            ["item", "create", "-", "--category", "password", "--title", title, "--vault", vault, "--format", "json"],
+            [
+              "item",
+              "create",
+              "-",
+              "--category",
+              field === "otp" ? "login" : "password",
+              "--title",
+              title,
+              "--vault",
+              vault,
+              "--format",
+              "json"
+            ],
             {
               stdin: Stream.make(template).pipe(Stream.encodeText),
               stdout: "pipe",
@@ -171,8 +291,7 @@ export const secretVaultLive = Layer.effect(
             }
           )
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner))
-        const item = yield* S.decodeEffect(CreatedItem)(answer)
-        const reference = `op://${item.vault.id}/${item.id}/password`
+        const reference = yield* referenceOfCreated(field)(answer)
         const code = yield* spawner
           .exitCode(
             ChildProcess.make("op", ["read", reference], { stdin: "ignore", stdout: "ignore", stderr: "ignore" })
@@ -187,7 +306,56 @@ export const secretVaultLive = Layer.effect(
           "1Password could not confirm the write and read-back. Run op-doctor and inspect the requested vault before retrying."
       })
     )
-    return SecretVault.of({ store })
+    const generate: SecretVaultShape["generate"] = Effect.fnUntraced(
+      function* ({
+        title,
+        vault
+      }: PasswordDestination): Effect.fn.Return<
+        SecretReceipt,
+        S.SchemaError | RepoError | PlatformError.PlatformError | Cause.TimeoutError,
+        Digest.Digest
+      > {
+        const reference = yield* runSecretProcess(
+          ChildProcess.make(
+            "op",
+            [
+              "item",
+              "create",
+              "--category",
+              "password",
+              "--generate-password=letters,digits,symbols,32",
+              "--title",
+              title,
+              "--vault",
+              vault,
+              "--format",
+              "json"
+            ],
+            { stdin: "ignore", stdout: "pipe", stderr: "ignore" }
+          )
+        ).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.flatMap(referenceOfCreated("password"))
+        )
+        const password = yield* runSecretProcess(
+          ChildProcess.make("op", ["read", reference, "--no-newline"], {
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore"
+          })
+        ).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.flatMap(S.decodeEffect(GeneratedPassword))
+        )
+        return yield* receiptOf(reference)(password)
+      },
+      secretFailure({
+        path: "op",
+        message:
+          "1Password could not confirm password generation and read-back. Run op-doctor and inspect the requested vault before retrying."
+      })
+    )
+    return SecretVault.of({ store, generate })
   })
 )
 
@@ -214,7 +382,7 @@ export const gitHubSecretProvider = Layer.effect(
         | HttpClientError.HttpClientError
         | CryptoError.CryptoError
       > {
-        const key = yield* runOp(
+        const key = yield* runSecretProcess(
           ChildProcess.make("op", ["read", request.keyRef], { stdin: "ignore", stdout: "pipe", stderr: "ignore" })
         ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner), Effect.map(Redacted.make))
         const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)

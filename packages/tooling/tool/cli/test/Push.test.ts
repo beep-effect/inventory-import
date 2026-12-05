@@ -107,6 +107,33 @@ it.effect.each([
   })
 )
 
+const httpsChecked = [branchReply, answer(1)(), answer(0)("https://github.com/beep-effect/inventory-import.git\n")]
+const missingUsername = toolAnswer({
+  code: 128,
+  bytes: new Uint8Array(),
+  stdout: "",
+  stderr: "fatal: could not read Username for 'https://github.com': No such device or address"
+})
+
+it.effect.each([
+  { stage: "remote lookup", replies: [...httpsChecked, missingUsername] },
+  { stage: "push", replies: [...httpsChecked, answer(2)(), localHead, missingUsername] },
+  { stage: "verification", replies: [...httpsChecked, answer(2)(), localHead, answer(0)(), missingUsername] }
+])(
+  "gives clone-scoped credential commands when Git cannot read a username during $stage",
+  Effect.fnUntraced(function* ({
+    replies
+  }: {
+    readonly replies: ReadonlyArray<ToolAnswer>
+  }): Effect.fn.Return<void, RepoError> {
+    const { value } = yield* pushFeatureBranch(true).pipe(Effect.result, gitCases(replies))
+    const message = value.pipe(Result.getFailure, O.getOrThrow).message
+    expect(message).toContain("git config --local --replace-all credential.https://github.com.helper ''")
+    expect(message).toContain("git config --local --add credential.https://github.com.helper '!gh auth git-credential'")
+    expect(message).not.toContain("merge any remote changes")
+  })
+)
+
 it.effect(
   "pushes an existing fast-forward branch and verifies it at the push URL",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

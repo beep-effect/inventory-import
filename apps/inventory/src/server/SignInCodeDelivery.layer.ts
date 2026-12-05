@@ -5,15 +5,16 @@
  */
 
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import type { SendEmail } from "@cloudflare/workers-types/experimental"
+import * as Resend from "@distilled.cloud/resend"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -32,19 +33,19 @@ const resendDelivery = ({
   readonly key: Redacted.Redacted<string>
   readonly http: HttpClient.HttpClient
 }): SignInCodeDeliveryShape => {
+  const provider = Context.make(HttpClient.HttpClient, http).pipe(
+    Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
+    Context.add(Resend.Retry.Retry, { while: () => false })
+  )
   const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("Resend.deliver")((message) => {
     const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
     if (Redacted.value(message.to) !== recipient) return Effect.fail(refused())
-    const request = HttpClientRequest.post("https://api.resend.com/emails").pipe(
-      HttpClientRequest.bearerToken(key),
-      HttpClientRequest.bodyJsonUnsafe({
-        from,
-        to: [recipient],
-        subject: "Your Inventory sign-in code",
-        text: signInText(message.code)
-      })
-    )
-    return HttpClient.filterStatusOk(http).execute(request).pipe(Effect.asVoid, Effect.mapError(refused))
+    return Resend.createEmail({
+      from,
+      to: [recipient],
+      subject: "Your Inventory sign-in code",
+      text: signInText(message.code)
+    }).pipe(Effect.provideContext(provider), Effect.asVoid, Effect.mapError(refused))
   })
   return { deliver }
 }
