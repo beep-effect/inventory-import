@@ -12,7 +12,7 @@
  * a member of what `useAtomValue` gave, through a namespace import too); a member of either; an element of a list that
  * is itself steady. A hook is a `use…` name imported from react, react-dom, the Effect React atom package, or a module the
  * repository names as one of hooks by its exact path (an export of a package whose file is a `*.hook.ts` or sits in
- * its `src/hooks`, as the vendored kit's do; a `*.hook.ts` file imported by its path): a function merely named `use…`,
+ * its source's `hooks` folder, as the vendored kit's do; a `*.hook.ts` file imported by its path): a function merely named `use…`,
  * or one from a module that only sits in a `hooks` or `components` folder, is judged by what it returns.
  * What is refused: a function written where it is handed over; a call (a function returned from a call, `.bind`, a
  * `use…` helper that is not a hook); a choice by a condition (a ref switched on and off is an effect on that
@@ -28,7 +28,7 @@
  * to a ref, at any depth (`ref={props.measure}`, `ref={props.on.measure}`), is the caller's to keep steady: every
  * attribute of that name, in every screen, is judged the same way, and so is a list a prop hands in.
  * A file whose names lead into each other past the steps its length allows, one nested too deep, one too large, or
- * one the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in
+ * one the parser reads with errors (the shared parse budget) is refused as a whole, once, at the line being read, in
  * words that say which: never read without end, never passed in silence.
  *
  * **Gotchas**
@@ -210,7 +210,7 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
 })
 
 /**
- * A `package.json` export's target that is a hook module: a `.hook.ts(x)` file, or one under `src/hooks/`.
+ * A `package.json` export's target that is a hook module: a `.hook.ts(x)` file, or one in its source's `hooks` folder.
  *
  * @category schemas
  */
@@ -225,7 +225,7 @@ const isHookTarget = S.is(HookTarget)
  * The modules of the repository whose `use…` exports are hooks, each by the specifier a screen imports it by:
  * an export of a package whose file is a `*.hook.ts` (an exact key, or a pattern key such as `@inventory/review/*.hook`,
  * which `isHookModule` matches by its start and end) or sits in the package's
- * `src/hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
+ * source `hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
  * taken for a hook because of where it lives or what it is named.
  *
  * **Example** (Mapping a published UI hook to its import name)

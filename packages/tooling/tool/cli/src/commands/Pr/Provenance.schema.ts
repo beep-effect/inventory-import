@@ -1,6 +1,6 @@
 /**
- * The provenance footer of a pull request, version 1 of this repository's own shape (DECISIONS, 2026-11-29, "pull
- * request provenance"): the workspace, the branch, the packets its diff touches and the sessions that opened or
+ * The provenance footer of a pull request, version 1 of this repository's own shape ("pull request provenance"): the
+ * workspace, the branch, the packets its diff touches and the sessions that opened or
  * pushed it, newest first.
  *
  * **Details**
@@ -485,7 +485,7 @@ export declare namespace PacketRoot {
  *
  * **Details**
  *
- * A packet the branch's diff touches: `goals/<slug>` or `explorations/<slug>`.
+ * A packet the branch's diff touches: a slug's folder under the goals root or the explorations root.
  *
  * @category models
  */
@@ -510,7 +510,7 @@ export declare namespace Packet {
   }
 }
 
-/** The first two folders of a path, as a packet is named by them: `goals` and `x` of `goals/x/PLAN.md`. */
+/** The first two folders of a path, as a packet is named by them: `goals` and `x` of the `PLAN.md` in `x` of `goals`. */
 class PathHead extends S.Opaque<PathHead, { readonly brand: unique symbol }>()(
   S.Struct({
     root: S.String.pipe(S.annotateKey({ description: "The path's first folder" })),
@@ -531,8 +531,8 @@ declare namespace PathHead {
  *
  * **Details**
  *
- * A changed path read for the packet it is in: `goals/<slug>/…` or `explorations/<slug>/…`, with something under the
- * packet's folder. Read one way: a packet is not written back as a path.
+ * A changed path read for the packet it is in: a path under a slug's folder of the goals root or the explorations
+ * root, with something under the packet's folder. Read one way: a packet is not written back as a path.
  *
  * **Example** (Finding the goal that owns a changed plan)
  *

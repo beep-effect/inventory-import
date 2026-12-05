@@ -1,6 +1,6 @@
 /**
  * The mutants of a patch that teaches the prover something, as `beep mutants patches` reads them: a `mutants.json`
- * beside a patch's test (`packages/patches/test/<package>/<patch>/mutants.json`), naming the installed package and
+ * beside a patch's test (in the patches package's test folder for that package and patch), naming the installed package and
  * each wrong reading, one text replaced in one of its files; and what a run of them finds, one line each.
  *
  * @packageDocumentation

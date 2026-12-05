@@ -1,10 +1,10 @@
 /**
- * The empty shell passes the laws (goals/create-package, step 3; round two, "How is the generator held?"): one package
+ * The empty shell passes the laws (round two, "How is the generator held?"): one package
  * of every family and layer or kind is made through the command's own task, with its root registration, and then the
  * repository's laws, `config-sync --check`, the formatter's check, and each package's own `check`, `lint` and `test`
  * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of thirteen packages. The
  * web and review packages are made with a first module, as a package with module folders is, and their shells write
- * its data file (decisions of 2026-11-30): `laws module-folders` and the other laws of the UI grammar pass them clean.
+ * its data file: `laws module-folders` and the other laws of the UI grammar pass them clean.
  *
  * The packages are made in a temporary repository, not in this one: its root holds the configuration the packages
  * name (the compiler profile, vitest's shared limits, the lint and format settings) copied from this repository, an
@@ -164,7 +164,7 @@ const root = {
   }),
   // The other place the scripts law excepts by name, which must hold a file for the exception to stand.
   ".agents/skills/example/SKILL.md": "# example\n",
-  // The app's src/web/ has module folders, and lists none.
+  // The app's web folder has module folders, and lists none.
   "apps/inventory/package.json": json({
     name: "@inventory/app",
     private: true,
@@ -177,7 +177,7 @@ const root = {
   // does not otherwise.
   "packages/foundation/ui-system/ui/src/theme.css": "\n",
   // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
-  // @beep/browser (packages/foundation/browser/browser/src/PerKey.runtime.ts), which the temporary one does not hold,
+  // @beep/browser (its `PerKey` runtime file), which the temporary one does not hold,
   // so a stand-in at the same path declares it as that file does. The browser shell the test makes is named clipboard,
   // so its folder does not meet this one. Its body reads a stored atom without the O.match whose onSome gives its value
   // back, which the real file keeps by its line in defaults-baseline.json and the temporary repository has no line for.

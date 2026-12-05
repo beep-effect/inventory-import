@@ -1,8 +1,7 @@
 /**
  * The `hook` group run through the command line, as Claude Code starts it (`Command.runWith`, standard error read
  * through `TestConsole`, standard input and output through a stand-in `Stdio`): what each hook says, on which stream,
- * and how it ends, for each case the old-against-new proof of step 4 compared (goals/commands-only/PLAN.md, "Step 4,
- * as built"). A refusal is `HookRefused`, which the CLI's ending turns into exit 2; anything else ends well, with exit
+ * and how it ends, for each case the old-against-new proof compared when the hooks became commands. A refusal is `HookRefused`, which the CLI's ending turns into exit 2; anything else ends well, with exit
  * 0. A file an edit hook judges is planted under this checkout's git-ignored `.scratch/`, so the laws run here, in
  * this process, as they do for an edit in the checkout the program is in; it is removed when the case ends.
  *

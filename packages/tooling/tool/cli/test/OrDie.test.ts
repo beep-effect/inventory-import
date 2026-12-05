@@ -79,7 +79,7 @@ describe("laws or-die", () => {
     const at = (source: string) => readOrDie({ file: "packages/x/src/a.ts", source }).found
     expect(at(orDieSource)).toEqual([2, 4, 6])
     expect(at(namedSource)).toEqual([])
-    // Another module's orDie, and a computed member, are not read (internal/orDieCode.ts).
+    // Another module's orDie, and a computed member, are not read by the orDie law's reader.
     expect(at('export const L = layer.pipe(Layer.orDie)\nexport const C = Effect["orDie"](read)\n')).toEqual([])
   })
 

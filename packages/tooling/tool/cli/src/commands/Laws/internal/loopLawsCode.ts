@@ -1,6 +1,5 @@
 /**
- * How the package quality loop's four laws read a file (explorations/ideal-architecture, decision of 2026-12-01, "four
- * law candidates start as laws"). Each reads the syntax tree alone and gives the offset of each place that breaks its
+ * How the package quality loop's four laws read a file (four law candidates the loop found start as laws). Each reads the syntax tree alone and gives the offset of each place that breaks its
  * rule: a test that narrows a `Result`, an `Exit` or an `Option` by hand; `O.match` with an identity `onSome`; a type
  * alias that is a union of string literals; and an arrow test body that returns `Effect.gen`. What each reads, and
  * what it leaves, is said beside it.
@@ -40,7 +39,7 @@ const callOf = (node: Node): O.Option<{ readonly callee: Node; readonly args: Re
       }))
     : O.none()
 
-/** The modules whose `is…` guards a test narrows by hand, each under its one name (`docs/standards/effect-imports.md`). */
+/** The modules whose `is…` guards a test narrows by hand, each under its one name (the Effect imports standard). */
 const narrowedModules: ReadonlyArray<string> = ["Result", "Exit", "O", "Option"]
 /** The guards whose result a test asserts true or false by hand, of the modules above. */
 const narrowingGuards: ReadonlyArray<string> = ["isSuccess", "isFailure", "isSome", "isNone"]
@@ -168,7 +167,7 @@ const onSomeOf = (handlers: Node): O.Option<Node> =>
 /**
  * Whether a node is `O.match(x, { onNone, onSome })`, or its data-last `O.match({ onNone, onSome })`, whose `onSome`
  * gives its value back: `identity`, `F.identity` or `(a) => a`. That is `O.getOrElse(x, onNone)`, a fallback the
- * defaults law counts as one (decision of 2026-12-01, "an O.match identity is a fallback").
+ * defaults law counts as one: an `O.match` identity is a fallback.
  *
  * **Example** (Recognizing an identity handler for Some)
  *

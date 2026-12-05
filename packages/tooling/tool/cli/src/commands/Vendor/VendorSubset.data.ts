@@ -102,7 +102,7 @@ export const RewriteTarget = Data.taggedEnum<RewriteTarget>()
 /**
  * Import rewrites applied to copied tests only. beep-effect's instrumented runner (`@beep/test-runner`) and run-count
  * helper (`@beep/fc-runs`) are not vendored: the runner's `it` is a drop-in for `@effect/vitest`'s, and the run count
- * comes from `test/support/fcRuns.ts`. Internal modules are imported by relative path, never through an export.
+ * comes from the test support's `fcRuns`. Internal modules are imported by relative path, never through an export.
  * Each entry: the specifier, and what replaces it: a fixed specifier, or a file of the package the test reaches by
  * relative path.
  *

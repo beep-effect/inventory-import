@@ -1,8 +1,8 @@
 /**
- * Cuts a release, as Benjamin decided (2026-11-22, "releases and deploys"): work lands on `main`; a release is a
+ * Cuts a release, as the release and deploy decision says: work lands on `main`; a release is a
  * branch `release/<major>.<minor>` cut from `main`, and a tag `v<major>.<minor>.<patch>` on that branch is what
  * deploys production. A fix to a released version lands on `main` first and is cherry-picked onto its branch, then
- * tagged with the next patch. One version, the app's (`apps/inventory/package.json`); the packages are internal.
+ * tagged with the next patch. One version, the one in the app's `package.json`; the packages are internal.
  *
  * **Details**
  *
@@ -811,7 +811,7 @@ interface Beyond {
  * - `missing`: a commit whose change main does not hold and that names no commit of main. Always refused.
  * - `changed`: a commit whose change differs from main's (`git cherry` compares each commit's change, so a pick that
  *   applied as it was is not here) and whose message carries `git cherry-pick -x`'s line naming a commit that is on
- *   `origin/main`. By Benjamin's decision of 2026-11-22 ("Accept, and name it") it counts, and is named wherever
+ *   `origin/main`. It is accepted and named: it counts, and is named wherever
  *   the release is. What is checked is that line and nothing else: the commit it names is on main, and the
  *   line stands alone on a line of the message, as `-x` writes it. Nothing compares the two changes, so a release
  *   says that a commit differs and which commit of main it names, and the approver reads the commit itself.
@@ -1852,8 +1852,8 @@ export const verifyTag = Effect.fn("Release.verifyTag")(function* (
 })
 
 /**
- * Whether the commit CI just passed on, on a release branch, may deploy production (Benjamin's decision of
- * 2026-11-22, "After CI on the release branch"). The deploy workflow runs this from `main`'s copy of the code, so a
+ * Whether the commit CI just passed on, on a release branch, may deploy production: production deploys
+ * after CI on the release branch. The deploy workflow runs this from `main`'s copy of the code, so a
  * release branch cannot bring its own guard:
  *
  * **Details**

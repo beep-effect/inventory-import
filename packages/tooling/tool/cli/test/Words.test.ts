@@ -244,7 +244,7 @@ describe("laws words, over a repository", () => {
     "sends a table in a layer that holds no .data.ts to the web package that shows it, and names no .data.ts there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       // The client's layer holds no .data.ts (Kinds.schema.ts), so `laws block-files` would refuse the file the web
-      // package's sentence names: Benjamin, 2026-11-30, the client holds no word tables.
+      // package's sentence names: the client holds no word tables.
       const client = "packages/x/client"
       const report = yield* inTree(
         {

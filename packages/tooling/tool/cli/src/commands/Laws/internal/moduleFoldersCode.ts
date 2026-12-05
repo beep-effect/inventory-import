@@ -1,26 +1,26 @@
 /**
- * Where a file of a package with module folders may sit, read from its path alone (`ModuleFolders.check.ts`): no file
+ * Where a file of a package with module folders may sit, read from its path alone (the module-folders law): no file
  * is opened. The one thing a reader must not break: a path is judged against the package's own list of modules
  * (`beep.modules` in its `package.json`) and its context, never against a folder this code names, so a module is
- * placed the day its package lists it (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30).
+ * placed the day its package lists it.
  *
  * **Details**
  *
- * Under the package's source root (a package's `src/`, the app's `src/web/`) a file sits in one of these places:
+ * Under the package's source root (a package's `src/`, the app's `web` source folder) a file sits in one of these places:
  *
- * - `<Module>/<Stem>.<kind>.<ext>`, for a listed module, and `<Module>/values/<Name>.value.ts`: a module is laid out
+ * - `<Module>/<Stem>.<kind>.<ext>`, for a listed module, and `<Name>.value.ts` in its `values/` folder: a module is laid out
  *   as a module of the domain is, and nothing sits deeper;
  * - at the root, only the context's own files: a file whose stem is the package's context (`Catalog.runtime.ts`,
  *   `Access.data.ts`), and for the app its entry (`web.main.tsx`, `index.css`). Everything else goes into a module
- *   (decision of 2026-11-30), so the package keeps no `src/values/` of its own: that folder is a flat package's.
+ *   so the package keeps no `values/` folder at its source root: that folder is a flat package's.
  *
  * A `.value.ts` sits in a `values/` folder and a `values/` folder holds `.value.ts` files only. A file under an
- * `internal/` folder is not read: block-files holds that folder (`src/internal/` holds `identity.ts` and nothing else),
+ * `internal/` folder is not read: block-files holds that folder (the `internal/` folder at the source root holds `identity.ts` and nothing else),
  * so no file is refused twice for one reason. A test (`*.test.ts`, `*.test.tsx`, the `.fold`, `.slow` and other test
- * projects included) sits under the test root in `test/<Module>/` for a listed module, at any depth; any other file
- * of the test root (in `test/support/`, `test/fixtures/`, a helper beside the tests) is no test and is not read. A
- * `*.test.ts` under `test/support/` is one vitest runs, so it is read as a test. The drift test a package's `encoded:write`
- * writes at `test/Encoded.types.test.ts` is not read: that command fixes its place, and git ignores it.
+ * projects included) sits under the test root in its listed module's own folder, at any depth; any other file of the
+ * test root (in its `support/` or `fixtures/` folder, a helper beside the tests) is no test and is not read. A
+ * `*.test.ts` in the test root's `support/` folder is one vitest runs, so it is read as a test. The drift test a
+ * package's `encoded:write` writes at the test root, `Encoded.types.test.ts`, is not read: that command fixes its place, and git ignores it.
  *
  * Where a misplaced file goes is said as a path when the path alone makes it plain: a `.value.ts` to its `values/`,
  * a file one level too deep to its module's folder, a file whose stem starts with a listed module's name to that
@@ -50,8 +50,8 @@ import type { UiPackage } from "./uiPackages.ts"
  * **Details**
  *
  * What is wrong with where a file sits: at the root without the context's stem, in a folder that is no listed module,
- * below its module's folder, a value outside `values/`, a file in `values/` that is no value, or a test outside
- * `test/<Module>/`.
+ * below its module's folder, a value outside `values/`, a file in `values/` that is no value, or a test outside its
+ * module's folder under the test root.
  *
  * @category models
  */
@@ -171,7 +171,7 @@ const valuesFolder = "values"
 /** The folder block-files holds, which this law does not read. */
 const internalFolder = "internal"
 
-/** The layers whose package has module folders: a slice's web package, the review region, the app's `src/web/`. */
+/** The layers whose package has module folders: a slice's web package, the review region, the app's `web` folder. */
 const moduleLayers: ReadonlyArray<Layer> = ["web", "review", "app"]
 
 /**
@@ -488,7 +488,7 @@ export const placeSource: {
 })
 
 /**
- * Where a test sits wrong in its package, if it does: none for a test in `test/<Module>/` of a listed module. The
+ * Where a test sits wrong in its package, if it does: none for a test in a listed module's folder under the test root. The
  * file is one `readsTest` reads.
  *
  * @category getters

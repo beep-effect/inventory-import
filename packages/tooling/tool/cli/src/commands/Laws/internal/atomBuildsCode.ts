@@ -1,7 +1,7 @@
 /**
  * What the law of where an atom is built (`AtomBuilds.check.ts`) reads in one file, from its syntax tree alone: no other
- * file is opened and no type is asked for (explorations/module-taxonomy/decisions/2026-11-29-atoms-are-built-only-in-an-
- * atoms-file.md, as refined after the dry run, and 2026-11-29-perkey-is-the-one-way-to-key-an-atom.md). The one thing a
+ * file is opened and no type is asked for (atoms are built only in an atoms file, as refined after the dry run, and
+ * `perKey` is the one way to key an atom). The one thing a
  * reader must not break: a call is a build by what the file's own imports and declarations say it is, never by its
  * name alone, so `Effect.fn`, `vi.fn` and a `Schema`'s `make` are never builds.
  *
@@ -10,7 +10,7 @@
  * A build is a reference to one of these, called or handed on as a value (`atoms.map(Atom.make)` builds when it is
  * called), read through a namespace import of its module or a name picked out of it (a type import binds nothing):
  *
- * - `effect/reactivity/Atom` (effect 4.1.7, `src/reactivity/Atom.ts`), each export that answers a new atom, a runtime
+ * - `effect/reactivity/Atom` (effect 4.1.7), each export that answers a new atom, a runtime
  *   or a runtime factory: the constructors `make`, `readable`, `writable`, `fn`, `fnSync`, `pull`, `family`,
  *   `subscriptionRef`, `kvs`, `searchParam`, `context` and `runtime`, and the combinators that answer a copy of an atom
  *   or a new one over it: `transform`, `map`, `mapResult`, `debounce`, `withRefresh`, `swr`, `optimistic`,

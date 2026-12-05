@@ -1,5 +1,5 @@
 /**
- * The deploy workflow as decided ("releases and deploys", docs/releasing.md), read from the file GitHub runs and
+ * The deploy workflow as decided ("releases and deploys", "Releasing and deploying"), read from the file GitHub runs and
  * parsed as YAML, so a line that is commented out is not there and a job is found by its name whatever its name is.
  * It holds what starts the workflow, which job runs on which event, in which environment, with which secrets, and
  * every step of every job in order: each action with its version and what it is given, each command and each guard's
@@ -100,8 +100,7 @@ const each: {
 const deploys = ["preview", "staging", "production"] as const
 
 /**
- * How long a deploy waits for a backfill, in seconds, as the model's Worker states it (`backfillWait` in
- * `apps/model/src/BackfillWait.data.ts`, which its platform is given as `backfillTimeout`); none when it states none.
+ * How long a deploy waits for a backfill, in seconds, as the model's Worker states it (`backfillWait`, which its platform is given as `backfillTimeout`); none when it states none.
  */
 const statedWait = (source: string) =>
   O.flatMap(Str.match(/export const backfillWait = Duration\.minutes\((\d+)\)/)(source), (found) =>
@@ -650,7 +649,7 @@ layer(here)("the deploy workflow", (it) => {
     "gives each of the three deploy jobs 45 minutes, longer than a deploy waits for the model's views to be filled, and the removal and the release's guard their own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
-      // Benjamin, 2026-11-26, "Deploy jobs to 45 minutes" (explorations/alchemy-domain/DECISIONS.md).
+      // Decision "Deploy jobs to 45 minutes".
       expect(each(jobs, (job) => job["timeout-minutes"])).toEqual({
         preview: 45,
         cleanup: 20,

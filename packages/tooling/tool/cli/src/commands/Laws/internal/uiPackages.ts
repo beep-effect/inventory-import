@@ -1,6 +1,6 @@
 /**
- * The one answer to "which files are UI" and "which are vendored", for every law that reads the UI grammar
- * (goals/ui-grammar, step 6). The one thing a reader must not break: a law asks here, and never writes a folder of
+ * The one answer to "which files are UI" and "which are vendored", for every law that reads the UI grammar.
+ * The one thing a reader must not break: a law asks here, and never writes a folder of
  * its own, so a new slice's web package is UI the day its `package.json` says so, and the vendored folders are
  * named once.
  *
@@ -8,13 +8,14 @@
  *
  * - UI: a workspace whose layer (`layerOf`, from its folder and the `beep` block of its `package.json`) is a slice's
  *   `web`, the `client` or the `review` kit, or whose family is `ui-system` (the kit and the form package: their
- *   layer, `library`, is also modeling's, so the family tells them apart); and an app's `src/web/`, never its
- *   `src/server`, `src/api` or `src/build`, where the app has one. A package's whole folder is UI, its tests included;
- *   a law that reads only `src/` or leaves tests out says so itself. An app's UI is `src/web/` alone, so its web tests
- *   (`apps/inventory/test/web/`) are not UI files here, while a UI package's `test/` is.
- * - Vendored: the kit's `src/components/` and `src/hooks/`, from the shadcn registry. The six house-written files
- *   inside them stay there and are exempt by path with the rest (explorations/ideal-architecture/decisions/
- *   2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md), so the list is the two folders whole.
+ *   layer, `library`, is also modeling's, so the family tells them apart); and an app's `web` source folder, never
+ *   its `server`, `api` or `build` source folders, where the app has one. A package's whole folder is UI, its tests
+ *   included; a law that reads only `src/` or leaves tests out says so itself. An app's UI is its `web` source folder
+ *   alone, so its web tests (the `web` folder of the app's tests) are not UI files here, while a UI package's `test/`
+ *   is.
+ * - Vendored: the kit's `components` and `hooks` source folders, from the shadcn registry. The six house-written
+ *   files inside them stay there and are exempt by path with the rest (the decision "the kit's house files get
+ *   pattern keys, the vendored files stay"), so the list is the two folders whole.
  *
  * @packageDocumentation
  */
@@ -54,7 +55,7 @@ export const formFolder = "packages/foundation/ui-system/form"
  * **Details**
  *
  * The kinds one UI package opens to other packages, as its own row: the kinds another package reads of it
- * (explorations/ideal-architecture, 2026-11-30, each UI package opens the kinds others read of it). Its layer's row
+ * (each UI package opens the kinds others read of it). Its layer's row
  * in the registry (`exportedBy`) is the most it may open; this row is what it does.
  *
  * @category models
@@ -79,7 +80,7 @@ export declare namespace PackageOpens {
 }
 
 /**
- * The rows of the two libraries, counted at step 8 of goals/ui-grammar: the kit opens component, atoms, rules,
+ * The rows of the two libraries, as counted when the rows came: the kit opens component, atoms, rules,
  * browser, data and hook (the vendored sonner reads `useTheme` through its key); the form package opens rules, value,
  * runtime, atoms and browser. Both are of layer `library`, whose row in the registry is the union of the two, so a
  * key of a kind only the other opens (the form package's `./*.component`, the kit's `./*.value`) is refused by this
@@ -145,11 +146,10 @@ export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (fold
 export const isVendoredUi = (file: string): boolean => A.some(vendoredFolders, (folder) => Str.startsWith(folder)(file))
 
 /**
- * The folders of screen code the fast-refresh ban reads, from the root: the app's `src/web/` and four packages, each
- * under `src/`. It is that law's own list as of 2026-11-30, written out, not derived from `uiPackages`: the build's
- * `screenPackages` (`apps/inventory/vite.config.ts`) names five packages, the form package
- * (`packages/foundation/ui-system/form`, which holds `Form.component.tsx`) among them, and this list does not read
- * it, nor the client. Whether it should is a change to what the law finds, left for its own pull request.
+ * The folders of screen code the fast-refresh ban reads, from the root: the app's `web` source folder and four
+ * packages, each under `src/`. It is that law's own list, written out, not derived from `uiPackages`: the build's
+ * `screenPackages` (in the app's Vite configuration) names five packages, the form package (`formFolder`, which holds
+ * `Form.component.tsx`) among them, and this list does not read it, nor the client. Whether it should is a change to what the law finds, left for its own pull request.
  *
  * @category constants
  */
@@ -214,7 +214,7 @@ export declare namespace UiPackage {
 
 /**
  * The UI package a workspace is, if it is one, from its folder (from the root) and its `beep` block. An app is given
- * its `src/web/` whether or not it has one; `uiPackages` keeps it only where it does.
+ * its `web` source folder whether or not it has one; `uiPackages` keeps it only where it does.
  *
  * **Example** (Finding the source folder of a web workspace)
  *
@@ -244,7 +244,7 @@ export const uiPackageOf = (workspace: {
   )
 
 /**
- * Where a UI package's source is, from the root: an app's `src/web/` (its UI folder already), a package's `src/`.
+ * Where a UI package's source is, from the root: an app's `web` source folder (its UI folder already), a package's `src/`.
  *
  * **Example** (Resolving a review package’s source root)
  *
@@ -263,7 +263,7 @@ const byFolder: Order.Order<UiPackage> = Order.mapInput(Order.String, (ui: UiPac
 
 /**
  * Every UI package of the repository, in the order of their folders, read from what the workspaces declare. An app
- * with no `src/web/` holds no UI and is left out.
+ * with no `web` source folder holds no UI and is left out.
  *
  * @category programs
  */

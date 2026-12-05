@@ -3,7 +3,7 @@
  * stand-in reads the copied package it is given, as the patch's test would, and fails a test when the guard it reads
  * says yes to everything. Every other step is the real one: the mutants files are found and read, the package and the
  * test folder copied, the change made and parsed with `node --check`, the report read and the line printed. What is
- * held, line for line as `packages/patches/mutants/run.py` printed them: the list, an unknown key (exit 1), a baseline
+ * held, line for line as the patches package's old Python runner printed them: the list, an unknown key (exit 1), a baseline
  * that fails (exit 2), and a run with a mutant held, one let through, one that does not apply and one that is no
  * longer code (exit 1).
  *

@@ -32,7 +32,7 @@ import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
 
 /**
  * Environment variable naming the file that remembers which hints a session has already seen;
- * `beep hook schema-idiom` reads it, and names one per checkout when it is not set (`commands/Hook/EditHook.task.ts`).
+ * `beep hook schema-idiom` reads it, and names one per checkout when it is not set (the edit hook's task).
  *
  * @category constants
  */

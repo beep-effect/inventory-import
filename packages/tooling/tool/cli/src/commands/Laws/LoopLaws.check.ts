@@ -1,15 +1,15 @@
 /**
  * The package quality loop's four laws. The loop saw each pattern in three packages or more. Each law
- * reads the syntax tree of every code file, as the shape-rules laws do (`internal/listed.ts`), and prints the fix. Each
- * has a ledger of the places when it came, one part a package, and that number only falls (`internal/ledger.ts`).
+ * reads the syntax tree of every code file, as the shape-rules laws do (`ListedSpec`), and prints the fix. Each
+ * has a ledger of the places when it came, one part a package, and that number only falls (`ledgerOnMain`).
  *
  * **Details**
  *
  * - `test-asserts:check`: a test narrows a `Result`, an `Exit` or an `Option` with an `effect/vitest` assert that
  *   names the expected value, never `assertTrue(Result.isSuccess(x))` and its kin, nor
  *   `expect(O.isSome(x)).toBe(true)`. Only test files are read.
- * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: packages/tooling, the kit's
- *   vendored folders, apps/inventory/cli), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match`
+ * - `option-identity:check`: where the defaults law does not read (`defaultsReads`: the tooling packages, the kit's
+ *   vendored folders, the app's own CLI), an `Option` with a fallback is `O.getOrElse(x, () => y)`, never `O.match`
  *   whose `onSome` gives its value back. Everywhere else the defaults law reads, and counts both as a fallback: an
  *   `O.match` identity is a fallback.
  * - `literal-aliases:check`: a named set of words is a `LiteralKit` of `@beep/schema` and its type, never a type alias

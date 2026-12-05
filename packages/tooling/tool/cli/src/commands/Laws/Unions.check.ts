@@ -1,5 +1,5 @@
 /**
- * A union is told apart by its own `.match`, never by hand (`docs/standards/schema-first.md`, SF-6). The law refuses,
+ * A union is told apart by its own `.match`, never by hand (the Schema first standard, SF-6). The law refuses,
  * in every code file git would commit under `apps/` and `packages/` that is not a test, two forms: a discriminator (`kind`, `type`, `status`, `state`,
  * `mode`, `variant`, `step`, `outcome`) compared by hand with a word, and an `S.Union` of structs that no
  * `S.toTaggedUnion` closes. Each place is 1.
@@ -7,11 +7,11 @@
  * **Details**
  *
  * A test is not read: a test compares what it is handed on purpose. How a file is read, and what that reading cannot
- * see, is in `internal/unionsCode.ts`. Not read: the vendored ui components and hooks (`uiPackages.ts`), and the
+ * see, is in its own module of readings, `unionsCode`. Not read: the vendored ui components and hooks (`uiPackages.ts`), and the
  * files of beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`).
  *
- * `ledgers/unions.json`, in each package: the files that held places when the law came, each with how many, which only
- * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
+ * The `unions` ledger, in each package: the files that held places when the law came, each with how many, which only
+ * falls (the ledger module, compared with the ledger where the branch left main); a file not listed is refused for
  * its first place. A file's line comes off in the commit that moves its package to the rule.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.

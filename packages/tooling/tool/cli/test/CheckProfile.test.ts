@@ -1,5 +1,5 @@
 /**
- * The one always-run list and the one documents table (goals/change-classification, step 1): what each holds, that
+ * The one always-run list and the one documents table: what each holds, that
  * `check changed` takes a change to a tool pin or a patch as a change to every package, that only markdown in the
  * documents folders or at the root is a document, and that no other file of the commands keeps a list of its own.
  *
@@ -380,7 +380,7 @@ layer(here)("on this repository", (it) => {
       )
       expect(taskReads).toContainEqual(TaskRead.cases.Every.make({ glob: "vitest.shared.ts" }))
       // The laws of the tooling package run on every change, as the root's did: what they read decides nothing, so a
-      // document a law reads (`imports:check` reads `docs/**/*.md`) is no input of the CLI's.
+      // document a law reads (`imports:check` reads the markdown of the documents folder) is no input of the CLI's.
       expect(taskReads).not.toContainEqual(TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "docs/**/*.md" }))
     })
   )

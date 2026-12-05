@@ -1,7 +1,6 @@
 /**
  * A ledger line follows a split, or a move git does not see, by naming the files on main its places came from
- * (`internal/ledger.ts`, `carriedAgainst`; Benjamin, 2026-11-29: a moved or split file's entries follow it, and the
- * count never grows). Each rule runs through a law that keeps a plain ledger (`laws diagnostics`), in a repository
+ * (`carriedAgainst`: a moved or split file's entries follow it, and the count never grows). Each rule runs through a law that keeps a plain ledger (`laws diagnostics`), in a repository
  * whose main holds the file before the split, as `Diagnostics.test.ts` builds one.
  *
  * @packageDocumentation

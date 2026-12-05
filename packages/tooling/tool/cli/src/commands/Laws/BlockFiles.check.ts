@@ -12,9 +12,9 @@
  * `.middleware.ts`, and a file with one of those endings holds that block alone, but for three second kinds the
  * library's own templates write beside it, each only in a file that holds its block: a `Domain.Event` beside the view
  * that emits it (`Statement.view.ts`, the example in `@alchemy.run/domain/src/View.ts`, "Emitting events") and beside
- * the stream whose entries it is (`AccountCard.stream.ts`, `references/building-blocks.md`, "Stream"), and a
+ * the stream whose entries it is (`AccountCard.stream.ts`, the library's building-blocks reference, "Stream"), and a
  * `Domain.Rejection` beside the saga that fails with it (the example in `@alchemy.run/domain/src/Saga.ts`, "Declaring a
- * saga"). No other template does: `src/Decision.ts`'s example writes a whole model in one block of code, and
+ * saga"). No other template does: the example of the library's `Decision` module writes a whole model in one block of code, and
  * `building-blocks.md`, "Decision", puts the same in a file each. A `Domain.Model` sits in `.model.ts`, with the
  * `Domain.Relation`s it lists; a `Domain.Aggregate` in `.aggregate.ts`, a `Domain.Decision` in `.decision.ts`; a
  * `Domain.Command`, its `Domain.Event`s and its `Domain.Rejection`s in `.command.ts` (the layout's
@@ -55,14 +55,14 @@
  * ending alone. A library's file with no ending is named for its module and is held, and one vendored from
  * beep-effect is not asked. The registry names no file by its path, so every file outside `internal/` is asked.
  *
- * In a UI package (`internal/uiPackages.ts`: a slice's web package, the client, the review kit, the kit and the form
- * package, and an app's `src/web/` alone) `internal/` is no exemption, and `src/internal/` holds `identity.ts` and
- * nothing else: every other file under an `internal/`
+ * In a UI package (`uiPackages`: a slice's web package, the client, the review kit, the kit and the form package,
+ * and an app's `web` source folder alone) `internal/` is no exemption, and the `internal/` folder at the source root
+ * holds `identity.ts` and nothing else: every other file under an `internal/`
  * folder there, a nested one and a nested `identity.ts` included, is refused once and told to move to its module's
  * folder with the ending of its kind. A domain, a contract, a host, the kernel, a driver, a tool, the infrastructure,
- * the ontology and a modeling library keep the exemption, and so do an app's `src/server`, `src/api` and `src/build`.
+ * the ontology and a modeling library keep the exemption, and so do an app's `server`, `api` and `build` source folders.
  *
- * `ledgers/block-files.json`, one part a package (`internal/ledger.ts`), names the files that break the law today,
+ * The block-files ledger, one part a package (`ledgerShard`), names the files that break the law today,
  * each with how many of the law's lines name it; the number only falls, held against the files there are and against
  * main. Every line that names a file counts toward that file's number, whatever rule said it, so a rule added later
  * adds to the same number; a file the parser could not read is never listed, and a folder's line (`foldered`) names
@@ -80,7 +80,7 @@
  * in `values/` by the same rule, each exports the name its file is named for, and an id's file holds one id (decisions
  * 22 and 23c).
  *
- * The blocks are read from each file's syntax tree (`internal/blocksCode.ts`), never from its text, so a comment, a
+ * The blocks are read from each file's syntax tree (`BlocksRead`), never from its text, so a comment, a
  * string or a fixture that names one is not taken for it, and a callee is read through what only wraps it
  * (parentheses, `!`, `as`, `satisfies`, an optional chain, a sequence's last expression); a namespace bound by
  * `import Domain = require("@alchemy.run/domain")` is read like `import * as`. Its limits: a maker reached through a
@@ -130,7 +130,7 @@ import { OwnForm, isHandedOn, refusedIn, uiExportsIn } from "./internal/uiHoldsC
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 /**
- * The ledger's file, from each package's folder (`internal/ledger.ts`).
+ * The ledger's file, from each package's folder (`ledgerShard`).
  *
  * @category constants
  */
@@ -138,8 +138,7 @@ export const blockFilesLedger = ledgerShard("block-files")
 
 /**
  * The rules of the law that its ledger counts, in the order they joined it, handed to the ledger so it says which it
- * was written for (`internal/ledger.ts`, `readsAgainst`): `internal`, a UI package's `internal/` (pull request 404, the
- * ledger's first rule), `state`, a web state file's machine read whole (this file's `machined` and `readWhole`), and
+ * was written for (`readsAgainst`): `internal`, a UI package's `internal/` (the ledger's first rule), `state`, a web state file's machine read whole (this file's `machined` and `readWhole`), and
  * `holds`, what each UI file exports against its kind's row (`holdsIn`) and a UI library's file with no ending.
  * A rule that adds lines to the ledger is added here, so the ledger's one rise is seen in this file's diff.
  *
@@ -934,8 +933,7 @@ const pickedByName: {
 )
 
 /**
- * What the decision of 2026-11-29 asks of a web `.state.ts` (explorations/module-taxonomy, "a web state file has one
- * shape"): it is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and its own cases and
+ * What the decision "a web state file has one shape" asks of a web `.state.ts`: it is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`, and its own cases and
  * guards beside them, so only a missing name is refused, one line each.
  */
 const machined: {
@@ -956,8 +954,8 @@ const machined: {
 /**
  * What the same decision asks of every file of a web package, its tests included, that reads a web state file
  * (`stateOf` says which one a specifier opens): it is read whole, under `<Stem>State`, never by its names, nor handed
- * on by them or flat (`export * from`), each hand-on counting as a named pick (Benjamin, 2026-11-30:
- * explorations/module-taxonomy, "a hand-on of a web state file counts as a named pick"). One line a statement.
+ * on by them or flat (`export * from`), each hand-on counting as a named pick (the decision "a hand-on of a web
+ * state file counts as a named pick"). One line a statement.
  *
  * @category getters
  */
@@ -1120,9 +1118,9 @@ const maybes: ReadonlyArray<readonly [kind: string, what: string]> = [
 
 /**
  * Where a refused export goes, as its refusal says it: the file of the first kind its layer holds that holds it, beside
- * this one (a shape in its own `values/<Name>.value.ts` of the same module); a hand-on is read where it is declared. None
+ * this one (a shape in its own `<Name>.value.ts` in the `values` folder of the same module); a hand-on is read where it is declared. None
  * when no kind the layer holds takes it: the refusal then says the layer holds no kind for it, and that it moves to
- * the package that uses it (Benjamin, 2026-11-30, "an export its layer holds no kind for is refused").
+ * the package that uses it (the decision "an export its layer holds no kind for is refused").
  */
 const goesTo: {
   (at: {
@@ -1170,7 +1168,7 @@ const goesTo: {
   }
 )
 
-/** A slice's root runtime file: `src/<Context>.runtime.ts` of a web package, with its context's name. */
+/** A slice's root runtime file: `<Context>.runtime.ts` at a web package's source root, with its context's name. */
 interface RootRuntime {
   readonly file: string
   readonly context: string
@@ -1468,7 +1466,7 @@ const keptByContract: {
 
 /**
  * The findings of one contract file. `model` is the folder of the domain package beside the contract that the file's
- * own folder matches (`packages/shop/model/src/Basket` for `packages/shop/contract/src/Basket/Watch.view.ts`), when
+ * own folder matches (the shop model's `Basket` folder for the shop contract's `Basket` view `Watch.view.ts`), when
  * the context has one.
  */
 const inContract: {
@@ -1749,7 +1747,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       RepoError
     > {
       const src = repo.join(workspace.dir, "src")
-      // A slice's root runtime file, `src/<Context>.runtime.ts` of a web package, for rule `holds`.
+      // A slice's root runtime file, `<Context>.runtime.ts` at a web package's source root, for rule `holds`.
       const root = workspace.manifest.beep.pipe(
         O.flatMap((block) => block.context),
         O.filter(() => Layer.is.web(workspace.layer)),
@@ -1760,8 +1758,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
       )
       // A foundation package of the kind browser (`@beep/browser`): every UI package imports its `.browser.ts` and
       // `.runtime.ts` files, so rule `holds` reads those two kinds of it, though it is a library and no UI package
-      // (Benjamin, 2026-11-30, "rule holds reads the browser package's browser and runtime files").
-      // Known by its folder, `packages/foundation/browser/<name>/`, as create-package places the kind.
+      // (the decision "rule holds reads the browser package's browser and runtime files").
+      // Known by its folder, a package of the foundation's `browser` folder, as `create-package` places the kind.
       const isBrowserKindFile = (file: string): boolean =>
         /^packages\/foundation\/browser\/[^/]+\/src\/.*\.(browser|runtime)\.ts$/.test(file)
       // Rule `holds`' lines of one file: what a UI file outside internal/ exports against its kind's row.

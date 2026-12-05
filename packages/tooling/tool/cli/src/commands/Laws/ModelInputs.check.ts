@@ -2,18 +2,18 @@
  * A model's tasks name what they read, or turbo replays an old pass: a file a model's blocks import from outside a
  * task's inputs can change and leave that task green on the model as it was (CLAUDE.md, "A model's task names what
  * it reads"). For every workspace whose `beep.layer` is `domain`, and
- * every other with a `mutants/mutants.json` (a contract, the review), this holds each of these tasks its `turbo.json`
- * declares: `verify`, `mutants` and `mutants:sample`, which read the whole model, from every `src/**\/*.model.ts` and
- * `src/**\/*.api.ts`; and `prove`, which reads the blocks a proof runs, from every `src/**\/*.aggregate.ts` and
- * `src/**\/*.decision.ts`. Each task's walk also starts from every code file of the
+ * every other with a `mutants.json` in its mutants folder (a contract, the review), this holds each of these tasks its
+ * `turbo.json` declares: `verify`, `mutants` and `mutants:sample`, which read the whole model, from every `.model.ts`
+ * and `.api.ts` under the package's source; and `prove`, which reads the blocks a proof runs, from every
+ * `.aggregate.ts` and `.decision.ts` there. Each task's walk also starts from every code file of the
  * package (`.ts`, `.tsx`, `.mts`, `.cts`; its `node_modules` and dot folders left out) that the task's own inputs
  * read: its tests, its proofs' helpers, its mutants, its vitest config, so what they import is held too. The walks of
- * `mutants` and `mutants:sample` start as well from the package's `mutants/mutants.json` and every file it names (its
+ * `mutants` and `mutants:sample` start as well from the package's `mutants.json` and every file it names (its
  * story files, and each mutant's proof and the file it changes), since the runner runs those whether or not an input
  * names them; a name that is no file of the package is refused. From each
  * start it walks the relative imports, file to file, anywhere they lead (the package's `src`, a folder beside it,
  * another package by a relative path), and refuses every file reached that no input glob of the task matches, naming
- * the task, the file and the glob to add: the file's ending under its top folder (`src/**\/*.view.ts`), the file
+ * the task, the file and the glob to add: the file's ending under its top folder (every `.view.ts` under the source folder), the file
  * itself when its name has no ending, or the file under `$TURBO_ROOT$/` when it is outside the package. When a `!`
  * glob is what takes the file out, the refusal names that glob, to remove or narrow, since no glob added can help. A
  * relative import that names no file is refused too.
@@ -28,12 +28,12 @@
  * file one reaches outside the package is refused, naming the inputs to write. A workspace the package declares does
  * not bring its files: turbo folds another package's files into a task's hash only through a task it depends on
  * (`transit`), and this does not read `dependsOn`, so such a file is named under `$TURBO_ROOT$/` too. A relative
- * import is found as the bundler finds it: its `?query` or `#hash` cut off (`./a.csv?raw` names `./a.csv`), then as
+ * import is found as the bundler finds it: its `?query` or `#hash` cut off (`a.csv?raw` names `a.csv`), then as
  * written, a `.js`, `.jsx`, `.mjs` or `.cjs` written for its `.ts`, `.tsx`, `.mts` or `.cts`, with `.ts` or `.tsx`
  * added, or a folder's `index.ts`. What it does not follow: an import of
  * a package by its name (the kernel, the contract: their folders are listed whole, by hand), and an import whose path
- * is built at run time (a template with nothing put into it, `import(\`./x.ts\`)`, is followed). Type-only imports
- * are followed, the type `import("./x.ts")` included: what a block's types read is what its proofs read.
+ * is built at run time (a template with nothing put into it, a dynamic `import` of a fixed relative file, is
+ * followed). Type-only imports are followed, a type written as an `import` of a relative file included: what a block's types read is what its proofs read.
  *
  * @packageDocumentation
  */

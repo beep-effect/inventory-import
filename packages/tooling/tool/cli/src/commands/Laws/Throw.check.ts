@@ -19,8 +19,7 @@
  * it refuses a comment that turns a linter's rule against `throw` off.
  *
  * What is not read, each by name and each a named exception (`throwLeftOut`): `.agents/` and `scratchpad/`, as for the
- * `try` law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`,
- * `packages/foundation/ui-system/ui/src/hooks/`), whose throws fire only on a mistake the first render shows; the
+ * `try` law; the kit's vendored components and hooks (`vendoredFolders`), whose throws fire only on a mistake the first render shows; the
  * kit's local defect helper for builder misuse during module definition, and the helper a test double calls.
  *
  * @packageDocumentation

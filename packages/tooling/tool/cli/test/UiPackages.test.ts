@@ -1,7 +1,7 @@
 /**
- * Which files are UI and which are vendored (`internal/uiPackages.ts`, goals/ui-grammar step 6): a UI package is read
+ * Which files are UI and which are vendored (`uiPackages`): a UI package is read
  * from what its workspace declares, so a new slice's web package is UI with no edit here, the kit and the form package
- * are told from modeling by their family, an app is UI in its `src/web/` only, and the kit's vendored folders are one
+ * are told from modeling by their family, an app is UI in its `web` source folder only, and the kit's vendored folders are one
  * list every law that leaves them out reads.
  *
  * @packageDocumentation
@@ -61,7 +61,7 @@ describe("ui packages, from what the workspaces declare", () => {
     expect(of("packages/stock/domain", "context", { layer: "domain" })).toEqual(O.none())
     expect(of("packages/drivers/d1", "drivers", {})).toEqual(O.none())
     expect(of("packages/kernel", "kernel", {})).toEqual(O.none())
-    // An app by its folder: its src/web/ alone.
+    // An app by its folder: its `web` source folder alone.
     expect(of("apps/shop", "app", {})).toEqual(O.some("apps/shop/src/web/"))
   })
 
@@ -125,7 +125,7 @@ describe("the kit's vendored folders, said once", () => {
       ":!packages/foundation/ui-system/ui/src/components",
       ":!packages/foundation/ui-system/ui/src/hooks"
     ])
-    // A house-written file inside them is exempt by path with the rest (the kit's decision of 2026-11-29).
+    // A house-written file inside them is exempt by path with the rest (the kit's decision "the kit's house files get pattern keys, the vendored files stay").
     expect(isVendoredUi("packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts")).toBe(true)
     expect(isVendoredUi("packages/foundation/ui-system/ui/src/PageHeader.component.tsx")).toBe(false)
   })

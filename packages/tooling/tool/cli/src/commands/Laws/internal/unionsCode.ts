@@ -1,6 +1,5 @@
 /**
- * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6; goals/schema-and-unions,
- * step 3). Two forms, each a place at its line:
+ * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6). Two forms, each a place at its line:
  *
  * **Details**
  *
@@ -9,7 +8,7 @@
  *   or a template with no `${}`, on either side. The file hands back each with its word, and the words its own schemas
  *   declare as members (`LiteralKit([...])`, `S.Literal`, `S.Literals`, `S.tag`, `S.TaggedStruct`'s tag); the law keeps
  *   a compare only when a schema of some file it reads declares the word. Parser readers use ESTree constants where a node type
- *   has the same spelling as a domain member (PLAN.md, step 3).
+ *   has the same spelling as a domain member.
  * - `Union`: an `S.Union([...])` with a struct or class member that no `S.toTaggedUnion` closes. A member is a struct
  *   or a class when it is written as one there (`S.Struct`, `S.TaggedStruct`, `S.Class`, `S.TaggedClass`,
  *   `S.ErrorClass`, `S.TaggedErrorClass`, each with its `.pipe(…)`), or a name the file declares as one (a class, or a

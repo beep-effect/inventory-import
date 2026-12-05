@@ -1,7 +1,7 @@
 /**
  * `create-package` derives a package's name, folder, identity and first module from its flags, and refuses a request
- * it cannot make with a sentence that says what to write instead (goals/create-package, step 1; a package with module
- * folders names its first module, explorations/ideal-architecture decision of 2026-11-30).
+ * it cannot make with a sentence that says what to write instead (a package with module folders names its first
+ * module).
  *
  * @packageDocumentation
  */

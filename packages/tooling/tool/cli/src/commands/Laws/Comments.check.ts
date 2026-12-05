@@ -59,7 +59,7 @@ import {
   provenanceOffsets
 } from "./internal/commentsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
-import { ledgerOnMain, ledgerPartsIn, ledgerShard, writeLedger } from "./internal/ledger.ts"
+import { ledgerOnMain, ledgerPartsIn, writeLedger } from "./internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import {
   ListedFinding,
@@ -91,7 +91,7 @@ export const provenanceSpec = (goals: ReadonlyArray<string>): ListedSpec => ({
   check: "provenance:check",
   rule: "every comment is free of dates, people's names, goals' paths and names, plan steps and pull request numbers",
   instead: `a comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step or a pull request number): keep the why and drop the who and when, which the decision and git hold; where a decision explains the line, write a line of its own, decision: <slug>, naming a file of a decisions/ folder; see ${standard}`,
-  ledger: O.some(ledgerShard("provenance")),
+  ledger: O.none(),
   leftOut: commentsLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<number> =>
@@ -109,7 +109,7 @@ export const commentPathsSpec: ListedSpec = {
   check: "comment-paths:check",
   rule: "every comment names code by its identifier, never by a repository path",
   instead: `a comment names a repository path: name the code in backticks by its identifier (\`readLedger\`), or link it in a doc block with @see {@link readLedger}, which the checker resolves; a document is named by its title; see ${standard}`,
-  ledger: O.some(ledgerShard("comment-paths")),
+  ledger: O.none(),
   leftOut: commentsLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (_program: Node, read: ListedSource): ReadonlyArray<number> => pathOffsets(read.comments)),

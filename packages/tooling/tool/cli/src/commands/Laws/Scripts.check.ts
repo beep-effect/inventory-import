@@ -1,6 +1,6 @@
 /**
  * Every runnable thing in this repository is an effect/cli command on a CLI's `bin.main.ts`: no `.mjs` or `.sh`
- * script where an effect/cli module can stand in its place (`docs/standards/commands-only.md`). The law refuses four
+ * script where an effect/cli module can stand in its place (the standard "Commands only, never a script"). The law refuses four
  * kinds of place, each counted in the file it is in:
  *
  * **Details**
@@ -8,12 +8,12 @@
  * 1. A script file, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,
  *    `.py`, `.d.mts` or `.d.cts`, and every file with a folder (or a name) `scripts` on its path. Each is 1 place.
  * 2. A line of a `package.json`'s scripts that starts a command with `node`, `bash`, `sh`, `zsh`, `python` or
- *    `python3`, or with `bun` on a code file that is not a `bin.main.ts`, or with `bun -e`. `bun <…>/bin.main.ts`,
+ *    `python3`, or with `bun` on a code file that is not a `bin.main.ts`, or with `bun -e`. `bun` on a CLI's `bin.main.ts`,
  *    `bun run <name>` and a tool's own binary pass. Each refused line is 1 place in that `package.json`.
- * 3. Inline script in a workflow (`.github/workflows/*.yml` and `*.yaml`): a step that uses `actions/github-script`, a
+ * 3. Inline script in a workflow (each `*.yml` and `*.yaml` of GitHub's workflows folder): a step that uses `actions/github-script`, a
  *    `run:` with `node -e`, `bun -e`, `python -c` or `python3 -c`, and a `run:` block of more than 5 lines, blank
  *    lines and comments not counted. Each is 1 place in that workflow. How a workflow and a line are read, and what
- *    that reading cannot see, is in `internal/scriptsCode.ts`.
+ *    that reading cannot see, is in the header of the scripts reader, `scriptsCode`.
  * 4. A script of the root `package.json` whose name is not one of `KeptScript`'s: the list is closed, and every
  *    other command is reached through `bun run beep`. Each extra name is 1 place in that `package.json`.
  *
@@ -76,8 +76,8 @@ export interface ScriptsException {
 }
 
 /**
- * The paths that keep their scripts on purpose, each Benjamin's decision (2026-11-29). Nothing else is excepted: a
- * file that is third-party or that a tool wants is refused until he decides.
+ * The paths that keep their scripts on purpose, each a recorded product decision. Nothing else is excepted: a file
+ * that is third-party or that a tool wants is refused until an exception is decided.
  *
  * @category constants
  */

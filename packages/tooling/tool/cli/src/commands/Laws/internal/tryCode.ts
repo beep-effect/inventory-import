@@ -158,8 +158,8 @@ class StringValued extends S.Opaque<StringValued, { readonly brand: unique symbo
 const decodeStringValued = S.decodeUnknownOption(StringValued)
 
 /**
- * The text `value` of a node, read through its schema; none when the node holds no text there (goals/schema-and-unions,
- * step 7: the one reader of a node's value, so no law writes its own typeof wall).
+ * The text `value` of a node, read through its schema; none when the node holds no text there (the one
+ * reader of a node's value, so no law writes its own typeof wall).
  *
  * @category getters
  */

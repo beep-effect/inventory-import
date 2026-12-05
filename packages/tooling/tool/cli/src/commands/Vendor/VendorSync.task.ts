@@ -1,6 +1,6 @@
 /**
  * Copies the used subset of beep-effect's private kit packages (`@beep/types`, `@beep/schema`,
- * `@beep/utils`) into `packages/foundation/`, from one beep-effect commit, and records every file's source hash in
+ * `@beep/utils`) into the foundation packages, from one beep-effect commit, and records every file's source hash in
  * the package's `vendor.json`. `vendor check` then fails whenever a vendored file stops matching its source.
  *
  * **Details**
@@ -777,12 +777,12 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
       )
     }
 
-    /** `./package.json`, which every vendored package exports first. */
+    /** The export key of the package's own `package.json`, which every vendored package exports first. */
     const packageJsonExport = ["./package.json", "./package.json"] as const
 
     /**
      * The copied subpaths a package exports, in order: the upstream subpath of every vendored module that has one; a
-     * module without one is internal. `./package.json` is not among them.
+     * module without one is internal. The `package.json` key is not among them.
      */
     const exportsMapOf: {
       (sources: ReadonlyArray<string>): (pkg: KitPackage) => Record<string, string>

@@ -1,12 +1,12 @@
 /**
  * What `laws pattern-keys` (`PatternKeys.check.ts`) reads in one UI package's `exports`, with no file opened: each key
- * against the registry of kinds (explorations/ideal-architecture, 2026-11-29, a UI package exports one pattern key per
- * kind; 2026-11-30, a slice's web package opens the kinds the app reads). A key is kept when it is `./package.json`, a
+ * against the registry of kinds (a UI package exports one pattern key per kind, and a slice's web package opens the
+ * kinds the app reads). A key is kept when it is the package's own manifest key, a
  * named exception (`patternKeysExceptions`), a key into the kit's vendored folders (`laws exports` holds those), or the
  * pattern key the registry's maker writes (`patternKey`) for a kind whose `exportedBy` names the package's layer and,
  * for a package with its own row (`libraryOpens`: the kit and the form package), a kind that row names, or a `null`
- * that closes an `internal/` folder (`"./internal/*": null`, one for each such folder: Benjamin, 2026-12-03, answer A1
- * of goals/public-surface).
+ * that closes an `internal/` folder (`"./internal/*": null`, one for each such folder: a null key closes each
+ * internal folder).
  * Every other key is one of four: a key that names one file (an exact key, which the law's ledger may list), a pattern
  * of an opened kind with another target, a pattern of no kind the layer opens, or a target that is not one path.
  *
@@ -174,8 +174,8 @@ export const readPatternKey = ({
  * **Details**
  *
  * A key a UI package keeps although it names one file and opens no kind, by the decision that names it: the kit's
- * stylesheets and its test helper, catalog-web's test fixtures, and review's fixtures (2026-11-29, the kit's house
- * files get pattern keys, the vendored files stay). The key and its target are both held: a key re-pointed is no
+ * stylesheets and its test helper, catalog-web's test fixtures, and review's fixtures (the kit's house files get
+ * pattern keys, the vendored files stay). The key and its target are both held: a key re-pointed is no
  * longer the exception.
  *
  * @category models
@@ -211,11 +211,10 @@ const stylesheet = "a stylesheet, which is no kind"
 const fixture = "a test fixture another package's tests or tools read"
 
 /**
- * The named exceptions, each by the decision of 2026-11-29 on the kit's house files: the kit's two stylesheets and
+ * The named exceptions, each by the decision on the kit's house files: the kit's two stylesheets and
  * its test helper `StorageTwin`, catalog-web's two parity fixtures, which the app's CLI reads, and review's fixtures,
- * which the app's gallery reads. The client's `./TestWorld`, which catalog-web's tests read, is one by the decision
- * of 2026-11-30 (explorations/ideal-architecture/decisions, "The client's TestWorld is a named exception"). Adding
- * one is Benjamin's decision.
+ * which the app's gallery reads. The client's `TestWorld` key, which catalog-web's tests read, is one by the decision
+ * "The client's TestWorld is a named exception". Adding one is the owner's decision.
  *
  * @category constants
  */
@@ -264,7 +263,7 @@ export const patternKeysExceptions: ReadonlyArray<PatternKeysException> = [
  *
  * **Details**
  *
- * Why a key is kept: `./package.json`, a named exception, a key into the kit's vendored folders, the pattern key of a
+ * Why a key is kept: the package's own manifest key, a named exception, a key into the kit's vendored folders, the pattern key of a
  * kind the layer opens, or a `null` that closes an `internal/` folder.
  *
  * @category models

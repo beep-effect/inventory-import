@@ -1,8 +1,7 @@
 /**
  * What the law of event props (`EventProps.check.ts`) reads in one file, from its syntax tree: each prop named `on`
  * and a capital letter (`onSave`, `onState`; never `onboarding` or `online`) whose declared type is not a function
- * (explorations/module-taxonomy, decision of 2026-11-29 "four smaller conventions join the ui-grammar goal": "a prop
- * named `on<X>` is always a function; a prop that takes an atom is named for the atom"). The one thing a reader must
+ * (a prop named `on<X>` is always a function; a prop that takes an atom is named for the atom). The one thing a reader must
  * not break: only what the file itself writes is read, with no type checker, so the answer never depends on another
  * file.
  *
@@ -11,8 +10,8 @@
  * A prop is a member (a property signature) of one of these, declared in the file:
  *
  * - a type alias or an interface at the top of the module whose name ends `Props`, exported or not, in a `.ts` file
- *   too (the review region's props were declared in a `.ts` of their own until step 10 of goals/ui-grammar put them
- *   in the component's file);
+ *   too (the review region's props were once declared in a `.ts` of their own, before they moved into the
+ *   component's file);
  * - a component's first parameter's type, as the components' finder gives it (`uiComponentsCode.ts`, at any depth):
  *   an inline type literal, the literals of an intersection or a union, and a type the file itself declares under any
  *   name, followed through its aliases;
@@ -33,7 +32,7 @@
  *
  * What it does not see, each passed: a name the file does not declare (a type imported from another file, such as
  * `React.MouseEventHandler`, or a global one outside the two lists above), a type parameter, `typeof x`, a mapped or conditional type, and a chain
- * longer than 8 steps. Not one prop named `on<X>` in the UI packages' source had such a type on 2026-11-30, so passing
+ * longer than 8 steps. Not one prop named `on<X>` in the UI packages' source had such a type when the law came, so passing
  * them lets nothing through today; refusing them would ask for a function type written out where an imported handler
  * type says the same. Not read either: an object type that is not a props type (a state's fields, `Draft.onScreen`; an
  * atom family's input, `RegionInput`; TanStack Form's `errorMap`), an object literal (`O.match(x, { onNone, onSome })`),

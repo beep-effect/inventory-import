@@ -1,7 +1,6 @@
 /**
- * The registry of kinds, read alone. It began as the scratchpad's `kind-registry` experiment (explorations/
- * module-taxonomy, experiment 3; graduated on 2026-11-29 by decision 36): its table is `Kinds.schema.ts` since
- * goals/module-kinds step 1, and what the experiment asked of it is asked here. `laws block-files` and
+ * The registry of kinds, read alone. It began as the scratchpad's `kind-registry` experiment of the module
+ * taxonomy, since graduated: its table is `Kinds.schema.ts`, and what the experiment asked of it is asked here. `laws block-files` and
  * `laws boundaries` read the registry over whole trees in their own tests.
  *
  * @packageDocumentation
@@ -58,8 +57,8 @@ describe("the registry of kinds", () => {
     expect(place({ file: "src/Text.ts", layer: "library", ui: false })).toEqual(Placement.cases.Held.make({}))
   })
 
-  // In a UI package internal/ is no exemption, and src/internal/ holds identity.ts and nothing else (explorations/
-  // ideal-architecture, decisions of 2026-11-29).
+  // In a UI package `internal` is no exemption, and the source's own `internal` folder holds `identity.ts` and
+  // nothing else.
   it("refuses a UI package's internal files but src/internal/identity.ts, and leaves the others' alone", () => {
     expect(place({ file: "packages/review/src/internal/parts.tsx", layer: "review", ui: true })).toEqual(
       Placement.cases.Internal.make({})
@@ -114,8 +113,7 @@ describe("the registry of kinds", () => {
     expect(importedBy("form")).toEqual(O.some(["web", "app"]))
   })
 
-  // explorations/ideal-architecture, decisions of 2026-12-03: a table is its own kind, and tables live in each context's
-  // host. Its relations are a kind beside it. Only a host holds either, and a host or the app loads one.
+  // A table is its own kind, and tables live in each context's host. Its relations are a kind beside it. Only a host holds either, and a host or the app loads one.
   it("holds a Drizzle table and its relations in a host and in no other layer", () => {
     expect(endingOf("packages/catalog/host/src/ItemRow.table.ts")).toEqual(O.some("table"))
     expect(place({ file: "src/ItemRow.table.ts", layer: "host", ui: false })).toEqual(Placement.cases.Held.make({}))
@@ -133,8 +131,7 @@ describe("the registry of kinds", () => {
     expect(importedBy("relations")).toEqual(O.some(["host", "app"]))
   })
 
-  // The UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29; the app's two, 2026-11-30): no new kind,
-  // more holders. Each holder it adds, and a layer it leaves out of each row, which still refuses the file.
+  // The UI layers' batch of kinds, and the app's two: no new kind, more holders. Each holder it adds, and a layer it leaves out of each row, which still refuses the file.
   const batch: ReadonlyArray<readonly [file: string, joins: ReadonlyArray<Layer>, refuses: Layer]> = [
     ["src/Items/ItemsTable.component.tsx", ["web"], "domain"],
     ["src/Items/values/Filter.value.ts", ["web", "review", "app", "library"], "client"],
@@ -143,7 +140,7 @@ describe("the registry of kinds", () => {
     ["src/Review.runtime.ts", ["review", "library"], "kernel"],
     ["src/Units.data.ts", ["library"], "driver"],
     ["src/Reader.main.ts", ["web"], "review"],
-    // The review region's shapes are all values since step 10 of goals/ui-grammar: it holds no schema file.
+    // The review region's shapes are all values: it holds no schema file.
     ["src/Review.schema.ts", ["client", "library"], "review"]
   ]
 
@@ -196,9 +193,9 @@ describe("the registry of kinds", () => {
     expect(said("runtime", "library")).toEqual(O.some(aRuntime))
   })
 
-  // A slice's web package opens the kinds the app reads of it (explorations/ideal-architecture, 2026-11-30); a library
-  // opens the kinds others read of the kit and the form package (goals/ui-grammar, step 8); the client the five others
-  // read of it (step 9); the review region the seven others read of it (step 10). The app opens nothing.
+  // A slice's web package opens the kinds the app reads of it; a library opens the kinds others read of the kit and
+  // the form package; the client the five others read of it; the review region the seven others read of it. The app
+  // opens nothing.
   it("opens from a web package the nine kinds the app reads, from a library the kit's and the form's, from the client five, from the review region seven, and nothing from the app", () => {
     const openedBy = (layer: Layer): ReadonlyArray<string> =>
       A.sort(
@@ -233,7 +230,7 @@ describe("the registry of kinds", () => {
     expect(O.map(R.get(kinds, "state"), (kind) => kind.exportedBy)).toEqual(O.some(["domain", "web"]))
   })
 
-  // goals/ui-grammar, step 6, rule holds: what each UI row's file holds, as a word the law reads (`uiHolds`).
+  // Rule holds: what each UI row's file holds, as a word the law reads (`uiHolds`).
   const uiRows = {
     value: "Shape",
     state: "Machine",
@@ -286,7 +283,7 @@ describe("the registry of kinds", () => {
     expect(patternKey("event")).toEqual(["./*.event", "./src/*.event.ts"])
   })
 
-  // goals/ui-grammar, step 6: the pilot's key in packages/catalog/web/package.json is exactly what the maker writes.
+  // The pilot's key in the catalog web package's `package.json` is exactly what the maker writes.
   it("writes a .tsx target for a kind whose file draws JSX, a screen and a component, and .ts for every other", () => {
     expect(patternKey("component")).toEqual(["./*.component", "./src/*.component.tsx"])
     expect(patternKey("screen")).toEqual(["./*.screen", "./src/*.screen.tsx"])

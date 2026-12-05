@@ -1,5 +1,5 @@
 /**
- * The mutants' Vitest service on a real process: a stand-in `node_modules/vitest/vitest.mjs` in a temporary
+ * The mutants' Vitest service on a real process: a stand-in for vitest's installed entry in a temporary
  * repository, started as the runner starts vitest, writes its report as vitest's JSON reporter does, or prints and
  * never ends. What is held: the report is read; a run past its limit is stopped with its process, and what it printed
  * before is kept in `vitest.log` and in the answer's tail, since that is what says why a slow mutant gave no result.

@@ -1,7 +1,7 @@
 /**
- * The merge gate, told as the merges of step 2's table: it merges at once when the pull request's run tested the
+ * The merge gate, told as the merges of the plan's table: it merges at once when the pull request's run tested the
  * `main` there is now, waits for a run only when asked, refuses on a red `main` unless the pull request mends it,
- * checks the head merged with a `main` that moved (#451 and #452, which met on one line), and checks again when
+ * checks the head merged with a `main` that moved (two pull requests once met on one line that way), and checks again when
  * `main` moves under it. Where `main` has a merge queue, the gate adds the head to it with GitHub's enqueue and never
  * merges it itself, a `main` that moved is the queue's to check, not the workstation's, a pull request already in the
  * queue is left there, and one pushed since is refused naming both heads. GitHub and the workstation are stand-ins, so
@@ -251,7 +251,7 @@ describe("the merge gate", () => {
   it.effect(
     "#451 and #452: main moved since #452's run, the check here goes red, and nothing is merged",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      // #452's run started before #451 merged, so it tested main without #451. Both added `byName` to one
+      // The second pull request's run started before the first merged, so it tested main without it. Both added `byName` to one
       // GroupDecided.Event.make; merged, the catalog's type check stops on TS1117, an affected task here.
       const seen = yield* gate({
         world: {

@@ -1,11 +1,11 @@
 /**
- * `mutants patches`: runs each registered dependency patch mutation against the patch's test (`packages/patches`, docs/patches.md). It replaces the Python script the package ran before (goals/commands-only, step 7),
- * and says what it said, on standard output, with the same exit codes.
+ * `mutants patches`: runs each registered dependency patch mutation against the patch's test (the patches package, "Patching a dependency"). It replaces the Python script the package ran
+ * before, and says what it said, on standard output, with the same exit codes.
  *
  * **Details**
  *
  * Each mutation changes one part of a patched dependency's behavior. For each mutant the installed package is copied to
- * `packages/patches/.mutants/<key>/node_modules/<package>`, the change is made in the copy, the patch's test folder is
+ * a folder of its own, named by the mutant's key, under the patches package's `.mutants`, the change is made in the copy, the patch's test folder is
  * copied beside it, and vitest runs that copy with the package's own configuration. A mutant is **held** when a test
  * fails there, and **let through** when every test passes.
  *

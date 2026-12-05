@@ -26,7 +26,7 @@
  * and a sentence that names one handed on as words (a message, a key, the message an expectation says when it fails).
  *
  * A file whose names lead into each other past the steps its length allows, one nested too deep, one too large, or
- * one the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in
+ * one the parser reads with errors (the read budget, `unreadSentence`) is refused as a whole, once, at the line being read, in
  * words that say which: never read without end, never passed in silence.
  *
  * Where: every file of our own code and every test, the screens' and the server's, the model's, the host's and the
@@ -63,7 +63,7 @@ import { vendoredPathspecs } from "./internal/uiPackages.ts"
  * the patterns below never reach and which is named here so that it stays out if they widen: an experiment is held
  * to this when it graduates into a package. Each is a glob pathspec:
  * without the magic git reads `**` as `*`, so a pattern missed every file straight under its folder
- * (`apps/inventory/src/web/Shell/App.component.tsx`).
+ * (the app shell's own `App.component.tsx`).
  */
 const ownCode = A.appendAll(
   A.map(

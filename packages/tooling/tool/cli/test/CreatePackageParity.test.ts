@@ -1,11 +1,11 @@
 /**
- * Each family's file plan and manifest keys equal a real sibling's (goals/create-package, step 2): the files outside
- * `src/`, `test/` and `ledgers/` that git holds in the sibling's folder, and the top-level keys, script names and
+ * Each family's file plan and manifest keys equal a real sibling's: the files outside its source, test and ledger
+ * folders that git holds in the sibling's folder, and the top-level keys, script names and
  * `beep` keys of its `package.json` (a package with module folders lists `beep.modules`, and so does its shell). A
  * sibling's entry the empty shell does not have is named with its reason, and so is one only the shell has; nothing
  * else may differ. Sources are not compared: a sibling's code is its own, and what its modules hold changes as its
- * screens are built. So the first module's data file a web or review shell writes (`src/<Module>/<Module>.data.ts`,
- * decision of 2026-11-30) is held here by no sibling: `test/CreatePackage.test.ts` holds that it is written, and the
+ * screens are built. So the first module's data file a web or review shell writes (`<Module>.data.ts` in the module's
+ * folder) is held here by no sibling: the create-package test holds that it is written, and the
  * slow test that a made package passes the laws, `module-folders` and `block-files` among them.
  *
  * @packageDocumentation
@@ -115,7 +115,7 @@ const cases: ReadonlyArray<Case> = [
   },
   {
     label: "foundation browser",
-    // The sibling was made by this command (step 7 of goals/ui-grammar), not by hand, so this case pins the shell
+    // The sibling was made by this command, not by hand, so this case pins the shell
     // against a later change to the command; it does not hold the command to an older practice.
     request: { name: "clipboard", family: "foundation", kind: "browser" },
     sibling: "packages/foundation/browser/browser",
@@ -202,8 +202,8 @@ const listedIn =
     A.some(R.keys(listed), (entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
 
 /**
- * A file of the package's shell: not its source or tests, nor its laws' ledgers (`ledgers/<law>.json`), which a law
- * writes for the files it counts, and which a new package, counted at nothing, never has (goals/merge-conflicts, step 4).
+ * A file of the package's shell: not its source or tests, nor its laws' ledgers (one JSON file a law), which a law
+ * writes for the files it counts, and which a new package, counted at nothing, never has.
  */
 const isShell = (path: string): boolean =>
   !Str.startsWith("src/")(path) && !Str.startsWith("test/")(path) && !Str.startsWith("ledgers/")(path)
@@ -280,7 +280,7 @@ layer(real)("create-package parity", (it) => {
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
         const shell = yield* S.encodeEffect(PackageJson)(manifestOf({ target, description: O.none() }))
         expect(shell.dependencies["@beep/identity"]).toBe("workspace:*")
-        // A law's script line is the repository CLI's alone (goals/root-scripts): each law its turbo.json declares,
+        // A law's script line is the repository CLI's alone: each law its turbo.json declares,
         // named by that rule and not one by one.
         const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()
         const siblingKeys = {

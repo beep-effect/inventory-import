@@ -1,7 +1,7 @@
 /**
  * `release cut <major|minor|patch>` cuts a release and tags it, and never pushes; `release verify-head <branch>
  * <commit>` is the production deploy's guard, and `release verify <tag>` asks the same of one tag by hand
- * (`docs/releasing.md`).
+ * (the Releasing page).
  *
  * @packageDocumentation
  */

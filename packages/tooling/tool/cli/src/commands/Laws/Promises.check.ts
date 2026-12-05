@@ -33,7 +33,7 @@
  * () => … })`, `Effect.promise(() => …)`, `lazy(() => import(…))`) and, since React 19's `ReactNode` includes a
  * Promise, every component that returns one; the name half refuses `async` already.
  *
- * The third half reads every expression's type with TypeScript's own checker (`internal/promiseTypes.ts`), so a Promise
+ * The third half reads every expression's type with TypeScript's own checker (`checkedPromises`), so a Promise
  * no name says and nothing leaves floating is refused too: one a function of ours returns, one bound to a name, passed
  * as an argument, put in an object, or returned by an arrow's `void` body (a `void requestAvailable(…).then(…)` arrow
  * once passed both other halves). It passes a Promise returned into a slot whose own
@@ -45,7 +45,7 @@
  * Two lists govern what the law reads and what it allows. `promisesLeftOut` names the folders it leaves out.
  * `promiseEntryPoints` names where a platform calls in and takes a Promise. Only those files may run an Effect as a
  * Promise and name its type. All three halves read every code file in scope, including the components and hooks
- * under `packages/foundation/ui-system/ui/`.
+ * of the kit's vendored ui folder.
  *
  * As for the `try` law, a file nested too deep, too large, or one the parser reads with errors is refused as a whole,
  * once, at the line being read; and "every file git would commit" is git's answer, so this asks git.

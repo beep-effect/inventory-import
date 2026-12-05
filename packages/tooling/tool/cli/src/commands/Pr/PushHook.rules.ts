@@ -1,6 +1,6 @@
 /**
- * What the `PreToolUse` hook on Bash refuses of `git push` (DECISIONS, 2026-11-29, "the push guard: agents push their own branches without asking"): the pushes
- * CLAUDE.md keeps for Benjamin. Those are a force push (`--force`, `-f`, `--force-with-lease`, a `+` refspec), a push
+ * What the `PreToolUse` hook on Bash refuses of `git push` (agents push their own branches without asking): the
+ * pushes the agents' instructions keep for the repository's owner. Those are a force push (`--force`, `-f`, `--force-with-lease`, a `+` refspec), a push
  * of every branch or tag (`--mirror`, `--all`, `--branches`, `--tags`, `--follow-tags`, `--prune`), and a push to
  * `main`, to a `release/*` branch or of a tag (`refs/tags/…`, or a name such as `v0.7.0`), deletions included. Every
  * other push runs without asking, which is what lets an agent push the branch it works on.

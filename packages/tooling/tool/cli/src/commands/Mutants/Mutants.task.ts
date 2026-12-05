@@ -1,16 +1,16 @@
 /**
  * `mutants <package>`: runs a domain package's mutants, each one change to its source made in a copy of the package,
  * against the mutant's proof and the package's story files, and says whether each is still noticed as its first run
- * found (the package's `mutants/README.md` says what each class means).
+ * found (the README of the package's mutants folder says what each class means).
  *
  * **Details**
  *
- * Nothing about a package is written here. Each domain package keeps its own `mutants/mutants.json`: its story files,
+ * Nothing about a package is written here. Each domain package keeps its own `mutants.json` in its mutants folder: its story files,
  * its sample with the reason for each, and its mutants, each naming its own proof.
  *
  * For each mutant chosen, the package's `src`, `test`, `package.json`, `tsconfig*.json` and `vitest.config.ts` are
  * copied under the repository's `.scratch` (git ignores it), in a folder exactly as deep as the package, so every
- * relative path that leaves the package (`../../../vitest.shared.ts`) reaches the same file from the copy, and the
+ * relative path that leaves the package (the root's shared vitest settings) reaches the same file from the copy, and the
  * packages resolve from the root's `node_modules` as they do for the package. The change is made there, vitest runs
  * the proof and the stories in that copy, and the copy is removed when its run ends, however it ends (`--keep` keeps
  * it). No file of the package is ever written.
@@ -864,7 +864,7 @@ const baselineName = (proof: O.Option<string>): string =>
 /** What the proof said broke, in two lists: the rules violated, and what failed that is no rule. */
 const whyProof = (messages: ReadonlyArray<string>) => {
   const text = A.join(messages, "\n")
-  // The report printed beside a failure (`whatBroke` in a model's test/proving.ts): a line "✗ <rule>" for each rule
+  // The report printed beside a failure (`whatBroke` in a model's proving tests): a line "✗ <rule>" for each rule
   // not proved, and under it "    ✗ <command>: <how it stands>" for the import's rules. A "✗" line that names no rule
   // ("✗ DecideGroup is never accepted") is the report's own, and no rule.
   interface Walk {
@@ -964,8 +964,8 @@ interface Asked {
 
 /**
  * Reads vitest's report of a mutant's proof and story files. A file is matched by its whole path in the copy: vitest
- * runs every file whose path holds a filter it is given, so `test/a.prove.test.ts` also runs
- * `test/other/test/a.prove.test.ts`, and such a file is no file asked for, read for nothing.
+ * runs every file whose path holds a filter it is given, so a filter for `a.prove.test.ts` also runs a file of that
+ * name in a deeper test folder, and such a file is no file asked for, read for nothing.
  *
  * @category rules
  */
@@ -1302,7 +1302,7 @@ export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
     })
   }
   const slug = A.join(parts, "-")
-  // Two deep (packages/review): each copy is made in `.scratch` itself, one folder below the root as the package is.
+  // Two deep (the review package): each copy is made in `.scratch` itself, one folder below the root as the package is.
   if (parts.length === 2) return repo.join(repo.root, ".scratch")
   return parts.length === 3
     ? repo.join(repo.root, ".scratch", `mutants-${slug}`)
@@ -1531,7 +1531,7 @@ export const mutants: {
     })
     const ready = A.filter(chosen, (m) => !A.some(problems, (p) => p.mutant.key === m.key))
     // The mutants this run does not take must still apply, so a change that moves code a mutant names fails the pull
-    // request's sample, not the night's run of every mutant (on 2026-11-30, 26 of the catalog's no longer applied).
+    // request's sample, not the night's run of every mutant (26 of the catalog's once no longer applied).
     // One left out to be run apart is checked by its own run.
     const aside = A.filter(file.mutants, (m) => !A.some(chosen, (c) => c.key === m.key) && !A.contains(leftOut, m.key))
     const appliedAside = yield* Effect.forEach(
@@ -1559,7 +1559,7 @@ export const mutants: {
     // The copy goes however its run ends; the folder of copies stays, as the run's `results.tsv` is written there.
     // Removing it once it held nothing raced the next job: between that job's `mkdir -p` and its `mktemp`, a copy
     // just removed left the folder empty, the `rmdir` took it, and `mktemp` failed with no folder to make the copy in
-    // (main's CI, usage-domain's sample, 2026-12-03).
+    // (seen in main's CI, on usage-domain's sample).
     const removed = (copy: string) =>
       repo.remove(copy).pipe(Effect.ignore({ log: "Debug", message: "A mutant's copy could not be removed" }))
 

@@ -330,7 +330,7 @@ export function List(props: { id: string }) {
 }
 `
 
-/** The workspaces whose exports name modules of hooks: the vendored kit's `src/hooks`, a `*.hook.ts` file, and the
+/** The workspaces whose exports name modules of hooks: the vendored kit's `hooks` folder, a `*.hook.ts` file, and the
  * pattern key of a package's hook files. */
 const hookPackages = {
   "packages/foundation/ui-system/ui/package.json": json({
@@ -536,7 +536,7 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  // Since the kit's batch 4 (goals/atoms, 2026-11-29) the vendored kit is held like our own screens.
+  // Since the kit's fourth batch the vendored kit is held like our own screens.
   it.effect(
     "reads the vendored kit too",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

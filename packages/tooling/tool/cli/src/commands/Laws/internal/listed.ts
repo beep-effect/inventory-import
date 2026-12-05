@@ -41,7 +41,7 @@ export type ListedRead = LawRead<number>
 
 /**
  * A file that may hold a number of places that break a law's rule for good, with the reason: code that cannot follow
- * the rule without changing what it does. Adding one is Benjamin's decision ("shape rules, round four").
+ * the rule without changing what it does. Adding one is the owner's decision ("shape rules, round four").
  *
  * @category models
  */

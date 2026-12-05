@@ -1,6 +1,6 @@
 /**
- * `laws encoded --package`: a package's own turbo task writes its drift test and no other package's (goals/ci-cache,
- * step 7), and a folder that holds no package is said.
+ * `laws encoded --package`: a package's own turbo task writes its drift test and no other package's, and a
+ * folder that holds no package is said.
  *
  * @packageDocumentation
  */

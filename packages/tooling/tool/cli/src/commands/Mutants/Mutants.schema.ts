@@ -1,5 +1,5 @@
 /**
- * A domain package's mutants, as `beep mutants` reads them: the package's own `mutants/mutants.json`, which names its
+ * A domain package's mutants, as `beep mutants` reads them: the package's own `mutants.json` in its mutants folder, which names its
  * story files, its sample and every mutant, each one text replaced in one file of its `src`; vitest's JSON report of
  * one run; and what one run of a mutant found.
  *
@@ -244,7 +244,7 @@ export declare namespace SampleEntry {
  *
  * **Details**
  *
- * A package's `mutants/mutants.json`: the story files every mutant runs beside its proof, the sample `--sample`
+ * A package's `mutants.json`, in its mutants folder: the story files every mutant runs beside its proof, the sample `--sample`
  * runs, and the mutants.
  *
  * @category models

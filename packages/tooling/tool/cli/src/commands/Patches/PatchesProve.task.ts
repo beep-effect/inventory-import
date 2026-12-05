@@ -1,5 +1,5 @@
 /**
- * `patches prove`: each patch's test fails without that patch (docs/patches.md).
+ * `patches prove`: each patch's test fails without that patch ("Patching a dependency").
  *
  * **Details**
  *

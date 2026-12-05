@@ -12,9 +12,9 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 // Decision T7: one entry, and a budget. Every package's check starts the CLI, so a command that does nothing must start
-// fast. Loading the whole tree grew from about 185 ms of processor time to about 330 ms over 2026-12-01's merges, and
-// a CI runner measured 705 ms against this budget; so `src/bin.main.ts` answers `--version` alone from a bare root,
-// loading no command and no service, as beep-effect's fast path does.
+// fast. Loading the whole tree grew from about 185 ms of processor time to about 330 ms over one day's merges, and
+// a CI runner measured 705 ms against this budget; so the CLI's `bin.main` entry answers `--version` alone from a
+// bare root, loading no command and no service, as beep-effect's fast path does.
 //
 // What is held to the budget is the processor time the start used (user and system, as bash's `time` reports them for
 // the one process it started), not the time on the clock. The clock measures the machine as much as the CLI: on a
@@ -22,19 +22,19 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 // one start took 19 s on the clock for 0.13 s of work. Processor time does not grow while a process waits its turn.
 //
 // Measured, with the fast path: about 85 ms on the clock and 120 to 135 ms of processor time on an idle machine (five
-// starts on 2026-12-01; the whole tree took about 210 ms and 320 to 350 ms there). Bun starts several threads, so its
+// starts; the whole tree took about 210 ms and 320 to 350 ms there). Bun starts several threads, so its
 // processor time is above its clock time. The budget was 400 ms on the clock, 3.6 times the start; it is the same
 // multiple in processor time, which also leaves room for a runner's slower cores. The fastest of up to five starts is
 // what is held to it, and the test stops at the first start within it.
 const budgetCpu = Duration.millis(700)
 
 // A second budget, on a command that does work: `laws --help`. The root check starts some sixty `laws` commands, each
-// a start of its own, and since 2026-12-01 a call loads only the group its first word names (`src/Groups.command.ts`),
-// so a `laws` command loads the laws and the repository and no other group. Measured on 2026-12-01, five starts on an
+// a start of its own, and a call loads only the group its first word names (the groups command module), so a `laws`
+// command loads the laws and the repository and no other group. Measured with five starts on an
 // idle machine: 224 to 232 ms of processor time, about 145 ms on the clock (the whole tree, as every call loaded it
 // before, took 290 to 307 ms there). The budget is the same 3.6 times the slowest of those, rounded up to ten, so it
 // holds what the first one holds, a start grown well past what it was, and not a few milliseconds' drift: the whole
-// tree is within it too (goals/quality-shortlist-build, the decision of 2026-12-01 on a second start-up budget).
+// tree is within it too (the decision on a second start-up budget).
 const lawsBudgetCpu = Duration.millis(840)
 
 /** Read Bash's user and system CPU seconds and the command exit status. */

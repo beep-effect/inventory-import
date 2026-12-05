@@ -1,5 +1,5 @@
 /**
- * The finder of the components a `.tsx` file declares (`internal/uiComponentsCode.ts`, goals/ui-grammar step 6), which
+ * The finder of the components a `.tsx` file declares (its own module, `uiComponentsCode`), which
  * the props-types, event-props and component-names laws read: what counts as a component, how it is exported, its line
  * and its props' type as written, on small sources and on two real files of the repository.
  *
@@ -90,7 +90,7 @@ export function Outer() {
     expect(names(source)).toEqual(Result.succeed(["Outer"]))
   })
 
-  // Benjamin, 2026-11-30: a capitalised function drawn as JSX is a component whether or not its own body draws JSX.
+  // A capitalised function drawn as JSX is a component whether or not its own body draws JSX.
   // Each source is the real case, cut down: where it is and how it is used, never its file's path.
   it("counts every capitalised function at the top of the module, whatever its body draws: the six of 2026-11-30", () => {
     const one = (source: string) =>

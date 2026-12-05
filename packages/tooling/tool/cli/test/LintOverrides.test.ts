@@ -1,7 +1,6 @@
 /**
  * The atoms rule's two exceptions, each an `overrides` entry of one package's `.oxlintrc.json` instead of a comment on
- * the line it lets through (reference-grade, step 7; decision "the form reads TanStack's store by an override",
- * 2026-12-01). An override restates the rule's whole list, since oxlint replaces a rule's options rather than merging
+ * the line it lets through (the decision "the form reads TanStack's store by an override"). An override restates the rule's whole list, since oxlint replaces a rule's options rather than merging
  * them, so the restated list could drift from the rule's and let an import through by accident. This holds each one
  * equal to `.oxlintrc.atoms.jsonc`'s list but for its one exception, and holds the exception to be there to lift.
  *

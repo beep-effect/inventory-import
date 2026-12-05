@@ -1,7 +1,7 @@
 /**
- * A ledger may rise once, in the change that adds a rule to its law (`internal/ledger.ts`, `readsAgainst`;
- * explorations/ideal-architecture, decision of 2026-11-30, "a ledger may rise once"). The law hands its rules to
- * `ledgerAgainst`, with the places each finds in each file, the ledger says in `ledgers/<law>.reads.json` which it was
+ * A ledger may rise once, in the change that adds a rule to its law (`readsAgainst`; the decision "a ledger may
+ * rise once"). The law hands its rules to `ledgerAgainst`, with the places each finds in each file, the ledger says in
+ * its `<law>.reads.json` which it was
  * written for, and it rises only while the one base it is compared with was written for fewer, and only by the new
  * rule's places. Each rule runs through `ledgerAgainst` itself, for a ledger kept in one package's part, in a
  * repository whose main holds the ledger before the change.

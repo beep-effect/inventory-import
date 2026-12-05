@@ -1,6 +1,6 @@
 /**
  * `vendor`: the kit packages copied from beep-effect, and the proof that they still are what was copied; and
- * `vendor alchemy`, the Alchemy packages kept as files (`../Alchemy/Alchemy.command.ts`).
+ * `vendor alchemy`, the Alchemy packages kept as files (the `alchemy` group's own command).
  *
  * @packageDocumentation
  */

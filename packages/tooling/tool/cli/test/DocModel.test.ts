@@ -1,5 +1,5 @@
 /**
- * The documentation model's schema: a hand-written model (`fixtures/DocModel.fixture.json`, one module as
+ * The documentation model's schema: a hand-written model (the fixture `DocModel.fixture.json`, one module as
  * `@inventory/kernel/Role` is written) decodes, keeps a module record, a dual's two overloads, a schema with its twins
  * folded in, its annotation, its facets and its links, and encodes back to the same JSON; a model that breaks one
  * rule is refused, a rule of one field or one that joins records (a dual's overloads, a value's twins, a schema's

@@ -42,7 +42,7 @@ import { MergeCheckLive } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 /**
  * `check affects`: which changes reach a set of workspaces. On a small graph, then on this repository's own
- * workspaces with the subjects of the two-reviewer job (goals/repository-acceptance, step 4), taken from the table of
+ * workspaces with the subjects of the two-reviewer job, taken from the table of
  * jobs `check profile` answers from, which is what the CI job asks: a change to the review, to where a draft is
  * kept, to sign-in and to a package they depend on two steps down selects it; a change to the ontology or the docs
  * does not.

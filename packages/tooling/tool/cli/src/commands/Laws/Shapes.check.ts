@@ -1,5 +1,5 @@
 /**
- * Two rules on how code is shaped, each held by a law (`internal/listed.ts`).
+ * Two rules on how code is shaped, each held by a law (`ListedSpec`).
  *
  * **Details**
  *
@@ -21,14 +21,14 @@
  *   `declare module "…"`, whose shape is not ours; a `declare namespace` of our own is read.
  *
  * Not read by either, each by name: vendored code that another check holds byte for byte to its source (each file a
- * kit manifest under `packages/foundation/` hashes, read from the manifests, `bun run beep vendor check`; a manifest's
+ * kit manifest of the foundation packages hashes, read from the manifests, `bun run beep vendor check`; a manifest's
  * `local` files are read; the Alchemy packages under `vendor/`, `bun run beep vendor alchemy check`), the agent skills (`.agents/`,
  * `.codex/`), and the scratchpad, where the laws apply when an experiment graduates. The components and hooks under
- * `packages/foundation/ui-system/ui/` came from registries, but every one has been changed here since it was first
+ * the UI kit (`@inventory/ui`) came from registries, but every one has been changed here since it was first
  * committed and nothing holds it to its registry, so they are read and listed like any other file.
  *
- * The readonly law's ledger (`ledgers/readonly.json`) names a file with the number of places it breaks its rule,
- * which only falls, held against the files there are and against main (`internal/ledger.ts`). The dual law's ledger
+ * The readonly law's ledger (`readonly.json` in each package's ledgers) names a file with the number of places it
+ * breaks its rule, which only falls, held against the files there are and against main (`ledgerOnMain`). The dual law's ledger
  * was emptied and deleted once every place was fixed, so it refuses every place.
  *
  * @packageDocumentation

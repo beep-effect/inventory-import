@@ -204,7 +204,7 @@ export const atomNamesCommand = Command.make("atom-names", {}, () =>
 
 /**
  * `laws block-files`: every block of a model is in the file its ending names, the reserved endings are freed, and in a
- * UI package src/internal/ holds identity.ts and nothing else, but in the files its ledger names.
+ * UI package the source's `internal` folder holds `identity.ts` and nothing else, but in the files its ledger names.
  *
  * @category programs
  */
@@ -239,8 +239,8 @@ export const boundariesCommand = Command.make("boundaries", {}, () =>
 )
 
 /**
- * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template
- * (goals/failures-said). Given files it reads only those.
+ * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template.
+ * Given files it reads only those.
  *
  * @category programs
  */
@@ -371,7 +371,7 @@ export const diagnosticsCommand = Command.make("diagnostics", {}, () =>
 )
 
 /**
- * `laws die [file...]`: a defect is a tagged error, never a text given to `Effect.die` (goals/failures-said). It
+ * `laws die [file...]`: a defect is a tagged error, never a text given to `Effect.die`. It
  * reads tests too. Given files it reads only those.
  *
  * @category programs
@@ -581,7 +581,7 @@ export const identityCommand = Command.make(
 
 /**
  * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
- * import as `docs/standards/imports.md` writes it.
+ * import as the imports standard writes it.
  *
  * @category programs
  */
@@ -602,8 +602,8 @@ export const importsCommand = Command.make("imports", { write, check, files }, (
 )
 
 /**
- * `laws internals`: each place a workspace breaks a rule of docs/standards/internals.md. The reader of
- * goals/public-surface: it refuses each break in an owned file.
+ * `laws internals`: each place a workspace breaks a rule of the public surface standard. It refuses
+ * each break in an owned file.
  *
  * @category programs
  */
@@ -649,8 +649,8 @@ export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(),
 )
 
 /**
- * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger (goals/rich-telemetry,
- * step 1). Given files it reads only those.
+ * `laws loggers [file...]`: a `Logger.layer` outside the browser keeps the tracer's logger, so a log line
+ * stays an event on its span. Given files it reads only those.
  *
  * @category programs
  */
@@ -683,7 +683,7 @@ export const loggingPrivacyCommand = Command.make("logging-privacy", { files }, 
 )
 
 /**
- * `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all (goals/shape-rules, step 7).
+ * `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all.
  *
  * @category programs
  */
@@ -696,7 +696,7 @@ export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweep
 
 /**
  * `laws metrics [file...]`: a metric is declared in a `.metrics.ts` file and labelled through
- * `@beep/observability/Meter`, whose labels are the allowed subset (goals/rich-telemetry, step 4). Given files it
+ * `@beep/observability/Meter`, whose labels are the allowed subset. Given files it
  * reads only those.
  *
  * @category programs
@@ -1190,7 +1190,7 @@ export const registryOrderCommand = Command.make("registry-order", {}, () =>
 
 /**
  * `laws reporting [file...]`: every error class with a 4xx status declares how it is reported, Warn for a 409 and a
- * 429 and Info for the rest (goals/failures-said). Given files it reads only those.
+ * 429 and Info for the rest. Given files it reads only those.
  *
  * @category programs
  */
@@ -1204,8 +1204,8 @@ export const reportingCommand = Command.make("reporting", { files }, (flags) =>
 )
 
 /**
- * `laws runs [file...]`: browser code runs an Effect on the page's runtime, never through a global `Effect.run*`
- * (goals/failures-said, step 5), the reader worker's entry excepted. Given files it reads only those.
+ * `laws runs [file...]`: browser code runs an Effect on the page's runtime, never through a global `Effect.run*`,
+ * the reader worker's entry excepted. Given files it reads only those.
  *
  * @category programs
  */
@@ -1236,7 +1236,7 @@ export const schemaTypesCommand = Command.make("schema-types", {}, () =>
 
 /**
  * `laws scopes [file...]`: a scope opened by hand (`Scope.make` of `effect/Scope`) has, in its file, the guard that
- * closes it on every exit (goals/rich-telemetry, step 6). Given files it reads only those.
+ * closes it on every exit. Given files it reads only those.
  *
  * @category programs
  */
@@ -1321,7 +1321,7 @@ export const shapesCommand = Command.make("shapes", { files }, (flags) =>
 
 /**
  * `laws span-keys [file...]`: a span attribute is written through `@beep/observability/Span`, whose keys are the
- * registry's (goals/rich-telemetry, step 2). Given files it reads only those.
+ * registry's. Given files it reads only those.
  *
  * @category programs
  */
@@ -1333,7 +1333,7 @@ export const spanKeysCommand = Command.make("span-keys", { files }, (flags) =>
 )
 
 /**
- * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash` (goals/failures-said). Given
+ * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash`. Given
  * files it reads only those, which is how an edit is answered at once.
  *
  * @category programs
@@ -1351,7 +1351,7 @@ export const squashCommand = Command.make("squash", { files }, (flags) =>
 )
 
 /**
- * `laws swallow [file...]`: a failure dropped on purpose names its log level (goals/failures-said). Given files it
+ * `laws swallow [file...]`: a failure dropped on purpose names its log level. Given files it
  * reads only those.
  *
  * @category programs

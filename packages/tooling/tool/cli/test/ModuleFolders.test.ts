@@ -144,7 +144,8 @@ describe("laws module-folders, one path", () => {
     expect(at("Upload/Upload.test.ts")).toBe(`Test ${chooseTest("packages/catalog/web/test/")}`)
     expect(at("support/Notices.test.ts")).toBe("Test to packages/catalog/web/test/Notices/Notices.test.ts")
     expect(tested(appWeb)("apps/shop/test/web/Shell/Frame.test.tsx")).toBe("placed")
-    // The app's tests go under its test/web/, the root the law reads, never a bare test/<Module>/.
+    // The app's tests go under the web folder of its tests, the root the law reads, never a module folder straight
+    // under its tests.
     expect(tested(appWeb)("apps/shop/test/web/form.test.ts")).toBe(`Test ${chooseTest("apps/shop/test/web/")}`)
   })
 
@@ -290,7 +291,8 @@ describe("laws module-folders, over a repository", () => {
       expect(said).toEqual([
         refused,
         `err: apps/shop/src/web/lib/Api.runtime.ts  sits in a folder that is not one of the modules listed in beep.modules of apps/shop/package.json: move it ${choose}, or list its module there; see ${standard}`,
-        // The app lists no module yet: its test goes under test/web/, into a module made and listed first.
+        // The app lists no module yet: its test goes under the web folder of its tests, into a module made and listed
+        // first.
         `err: apps/shop/test/web/failures.test.ts  is a test outside the test folder of a listed module: move it ${chooseTest("apps/shop/test/web/")}, once you make that module's folder and list it in beep.modules of apps/shop/package.json, which lists none yet; see ${standard}`,
         rootWords(file),
         `err: packages/catalog/web/test/Upload.test.ts  is a test outside the test folder of a listed module: move it ${chooseTest("packages/catalog/web/test/")}, one of the modules listed in beep.modules of packages/catalog/web/package.json; see ${standard}`,

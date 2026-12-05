@@ -1,8 +1,8 @@
 /**
- * What `laws block-files`' rule `state` reads (explorations/module-taxonomy, decisions of 2026-11-29, "a web state
- * file has one shape", and 2026-11-30, "the web state shape is a law from step 6"): a web `.state.ts` is one machine,
+ * What `laws block-files`' rule `state` reads (the decisions "a web state file has one shape" and "the web state
+ * shape is a law"): a web `.state.ts` is one machine,
  * exporting `State`, `Message`, `Intent`, `initial` and `update` at least, the state's own cases and guards beside
- * them, and it is read whole, as `<Stem>State` (`import * as DraftState from "./Draft.state.ts"`, then
+ * them, and it is read whole, as `<Stem>State` (`import * as DraftState from` the file `Draft.state.ts`, then
  * `DraftState.State`), the way the domain reads `ImportState`.
  *
  * **Details**
@@ -11,8 +11,7 @@
  * (`import * as X`, `import type * as X`, `export * as X from`), by its names (`import { A }`, `import type { A }`, a
  * default import, read as the name `default`), handed on by its names (`export { A } from`, `export type { A }
  * from`), or handed on flat (`export * from "x"`, every name, so a reader of the barrel picks them by name). Each
- * hand-on counts as a named pick (Benjamin, 2026-11-30: explorations/module-taxonomy, "a hand-on of a web state file
- * counts as a named pick"). A side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
+ * hand-on counts as a named pick (the decision "a hand-on of a web state file counts as a named pick"). A side-effect import (`import "x"`) names nothing and is not read, nor are a dynamic `import("x")` and a type's
  * `import("x")`. Which file a specifier opens is resolved without the disk: a relative one
  * from the importer's folder, a package's name through that package's `exports` as node reads it with `resolveExport`.
  *
@@ -50,7 +49,7 @@ export const machineNames: A.NonEmptyReadonlyArray<string> = ["State", "Message"
  *
  * How one statement reads a module: whole under one name, by its names, handing its names on, or handing every name
  * on flat (`export * from`), which lets a reader of the barrel pick them by name. Rule `state` counts both hand-ons as
- * it counts a pick (the decision of 2026-11-30, "a hand-on of a web state file counts as a named pick").
+ * it counts a pick (the decision "a hand-on of a web state file counts as a named pick").
  *
  * @category models
  */
@@ -287,13 +286,13 @@ export const readModuleImports = (input: {
   )
 }
 
-/** A path from the root with each `.` and `..` worked out: `packages/x/src/a/../b.ts` is `packages/x/src/b.ts`. */
+/** A path from the root with each `.` and `..` worked out: `x/src/a/../b` is `x/src/b`. */
 const normalised = (path: string): string =>
   A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
     part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
   ).pipe(Chunk.reverse, A.join("/"))
 
-/** The folder of a path from the root: `packages/x/src` of `packages/x/src/a.ts`. */
+/** The folder of a path from the root: `x/src` of `x/src/a`. */
 const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(path), 1), "/")
 
 /**

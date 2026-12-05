@@ -2,9 +2,9 @@
  * The places one file settles absence, a starting value or a clean-up in its own code, read from its syntax tree and
  * from nothing else: no types, no flow, no judgement of what the code means. Four things are found, each by how it is
  * written: a fallback (`??`, `??=`, `||` and `||=` before a value written out, `getOrElse`, an `O.match` whose `onSome`
- * gives its value back (decision of 2026-12-01, "an O.match identity is a fallback"), and outside a `.tsx` file a
+ * gives its value back ("an O.match identity is a fallback"), and outside a `.tsx` file a
  * parameter or a destructured name given a default: in a `.tsx` file that is where a component's optional prop takes
- * its default, Benjamin's decision of 2026-11-23, and the reader cannot tell a component from another function),
+ * its default, as decided, and the reader cannot tell a component from another function),
  * a comparison with `null` or `undefined`, a test if/ternary guarded by Option/Result/Exit, and in contract/domain/host
  * an onNone arrow returning a number, empty string/array/object, null or undefined, or an unwrapped optionalKey;
  * Result.getOrThrow and Effect.runSync calls (direct or piped) in src outside tests; an Option turned back into a missing

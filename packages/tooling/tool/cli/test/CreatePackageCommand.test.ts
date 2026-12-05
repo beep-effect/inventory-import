@@ -1,8 +1,7 @@
 /**
  * `create-package` refuses a `--layer` or `--kind` outside its closed list before anything runs, naming the values
  * there are, and a `--module` missing for a package with module folders, given to any other, one laws module-folders
- * would refuse, or one too long to name the module's data file; a refused run writes nothing (goals/create-package,
- * step 1; decisions of 2026-11-30).
+ * would refuse, or one too long to name the module's data file; a refused run writes nothing.
  *
  * @packageDocumentation
  */

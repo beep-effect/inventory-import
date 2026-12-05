@@ -8,7 +8,7 @@
  *
  * The rules, each named by its number in the report:
  *
- * - 1: an export on the enrolment list (`packages/ontology/enrolment.json`) whose declaration carries no helper call,
+ * - 1: an export on the ontology's enrolment list (`enrolment.json`) whose declaration carries no helper call,
  *   in its own text or in a constant of the same file it reads by name. A `collection` entry is exempt.
  * - 1b: in a file under a workspace's `src`, a helper call that is in neither: a mark no gate checks.
  * - 3: in a file under a workspace's `src`, a helper whose argument is not the literal form its position takes, or a
@@ -20,7 +20,7 @@
  *   (`Pointer.ts` of the helpers' package), that package's tests, and each folder of the vendored kit, which
  *   has a `term` annotation of its own. The rest of the helpers' package is read.
  * - 7: a value import, a value re-export or a dynamic import that resolves to the vocabulary module, from any file
- *   outside `packages/ontology`. A specifier is resolved, not matched: a relative path, a package's `exports`, a
+ *   outside the ontology's package. A specifier is resolved, not matched: a relative path, a package's `exports`, a
  *   tsconfig `paths` alias and a `package.json` `imports` alias each lead to a file, and the rule is on that file.
  *   Only a whole-statement `import type` or `export type` passes: `import { type X }` still loads the module.
  *

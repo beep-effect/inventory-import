@@ -8,7 +8,7 @@
  *
  * **Details**
  *
- * What it does not see, each passed as no place (whether to refuse any of them is Benjamin's decision):
+ * What it does not see, each passed as no place (whether to refuse any of them is a product decision still to make):
  *
  * - `Effect.sleep` or `DateTime.nowUnsafe` picked out of its module by name (a bare `sleep(1)`), or reached through
  *   the module under another name (`E.sleep`): `imports:check` refuses both imports.

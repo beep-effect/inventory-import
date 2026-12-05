@@ -1,5 +1,5 @@
 /**
- * What the idiom-rules laws read in a file (goals/idiom-rules, I2 and I3; Benjamin, 2026-11-29). The one thing a
+ * What the idiom-rules laws read in a file (I2 and I3). The one thing a
  * reader must not break: both read syntax only, so each place they name is one a person reads once, and neither
  * guesses at a type.
  *
@@ -14,7 +14,7 @@
  *   (a TypeScript directive, `/// <reference …>`, `// oxlint-…`, `// eslint-…`), before any statement. A `//` or a `/* *\/` there is
  *   a break in any file. In a source module, no comment there is a break, and so is a JSDoc block with no
  *   `@packageDocumentation`. A comment after an opening `"use client"` is read as a header written in the wrong
- *   place. A header with no blank line after it is a break too (`docs/standards/imports.md`, IM-2): oxfmt keeps a
+ *   place. A header with no blank line after it is a break too (the imports standard, IM-2): oxfmt keeps a
  *   comment with the import under it, so the header would move down when its first import does.
  * - ID-3, a native array method `@effect/tsgo` does not flag: a call of `.includes`, `.slice`, `.at`, `.indexOf`,
  *   `.lastIndexOf`, `.sort`, `.reverse` or `.concat` on any value, and `Array.from(…)` or `Array.of(…)`. The string

@@ -1,5 +1,5 @@
 /**
- * The shape rules R1 to R6, each held by a law (`internal/listed.ts`). Their ledgers were emptied and deleted once
+ * The shape rules R1 to R6, each held by a law (`listedLawOf`). Their ledgers were emptied and deleted once
  * every place was fixed, so each refuses every place outside a named exception:
  *
  * **Details**
@@ -47,7 +47,7 @@ import type { Node } from "./internal/tryCode.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
- * Adding one is Benjamin's decision ("shape rules", rounds four to seven).
+ * Adding one is the owner's decision ("shape rules", rounds four to seven).
  *
  * @category constants
  */
@@ -138,7 +138,7 @@ const patchTest: {
 
 /**
  * R6's exceptions: a struct that cannot be an Opaque class without changing what the code does. Adding one is
- * Benjamin's decision ("shape rules, round four").
+ * the owner's decision ("shape rules, round four").
  *
  * @category constants
  */
@@ -149,7 +149,7 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
   patchTest("05-a-structs-defaults/Listed.aggregate.ts", 1),
   patchTest("05-a-structs-defaults/Meter.aggregate.ts", 3),
   // The per-press structs of the review region, carried from ReviewRegion.schema.ts (11 places) when it split into a
-  // file for each shape (goals/ui-grammar, step 10).
+  // file for each shape.
   ...A.map(
     [
       ["Draft/values/CellMark.value.ts", 2],
@@ -171,7 +171,7 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
 
 /**
  * R2's exceptions: a generator whose source text a lock stores, so stating its return type would change a proved
- * rule. Adding one is Benjamin's decision ("shape rules", rounds five and six).
+ * rule. Adding one is the owner's decision ("shape rules", rounds five and six).
  *
  * @category constants
  */
@@ -243,7 +243,7 @@ export const fnReturnSpec: ListedSpec = {
 }
 
 /**
- * R2's other half (Benjamin's standing rule, "functions returning effect generators always use Effect.fn or
+ * R2's other half (the standing rule "functions returning effect generators always use Effect.fn or
  * Effect.fnUntraced"): a plain function that returns `Effect.gen(…)` is a generator written the long way round, and
  * the half above never reads it, so a wrapped generator without a stated return type could pass.
  *
@@ -279,10 +279,10 @@ export const dualGeneratorsSpec: ListedSpec = {
 }
 
 /**
- * What "dual, widened" adds to the dual law (Benjamin, 2026-11-29): a plain function given a name at module scope, of
- * two values or more, whatever its values are called, but a React hook. goals/dual-everywhere emptied and deleted its
- * ledger. "Dual covers class statics" (2026-11-30) adds a class's static method, or static field holding a function,
- * of two values or more, on a class at module scope. "Dual covers every function but a hook" (2026-11-30) adds a
+ * What "dual, widened" adds to the dual law: a plain function given a name at module scope, of two values or more,
+ * whatever its values are called, but a React hook. Its ledger was emptied and deleted. "Dual covers class statics"
+ * adds a class's static method, or static field holding a function, of two values or more, on a class at module
+ * scope. "Dual covers every function but a hook" adds a
  * function type we declare with one signature (a member, an alias, a typed `const`), a function declared inside
  * another, an own object's member and a class's instance member; a callback handed to a call stays free.
  *

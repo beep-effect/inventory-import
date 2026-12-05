@@ -502,7 +502,7 @@ export const another = next
   )
 
   // The comments are matched as text, so the words in a string or in a sentence are refused though oxlint ignores them
-  // there: the law errs on the side of the rule, and docs/standards/deprecated-apis.md says so.
+  // there: the law errs on the side of the rule, and "Deprecated APIs" says so.
   it.effect(
     "refuses the same words in a string or in a sentence of a comment, where they turn nothing off",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -529,7 +529,7 @@ export const value = next
     patience
   )
 
-  // Pinned so a new engine that sees one of these fails here, and the list in docs/standards/deprecated-apis.md is put
+  // Pinned so a new engine that sees one of these fails here, and the list in "Deprecated APIs" is put
   // right with it. Each is a use a person would call one.
   it.effect(
     "finds the deprecated parameter default and leaves untyped uses alone",

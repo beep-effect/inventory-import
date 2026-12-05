@@ -1,5 +1,5 @@
 /**
- * What `laws block-files`' rule `holds` reads in one UI file (goals/ui-grammar, step 6): the values its top level
+ * What `laws block-files`' rule `holds` reads in one UI file: the values its top level
  * exports, each told by its syntax alone, held to what its kind's row of the registry says the file holds
  * (`Kind.uiHolds`, `Kinds.schema.ts`). The one thing a reader must not break: only what the one file's syntax tree
  * says is read. No import is resolved and no type is asked for, so where the syntax cannot tell what an export is, the
@@ -10,8 +10,7 @@
  * Each exported value is one of these, the first that holds:
  *
  * - `Error`: a class whose superclass is made by a `TaggedError` (`S.TaggedError<X>()("X", {})`). It passes in every
- *   kind: a tagged error of a UI package sits beside the code that fails with it (Benjamin, 2026-11-30,
- *   explorations/module-taxonomy, "a UI tagged error sits beside the code that fails with it").
+ *   kind: a tagged error of a UI package sits beside the code that fails with it.
  * - `HandedOn`: a value re-exported from another module (`export { a } from`, `export * from`, `export * as n from`, or
  *   an imported name exported again), judged by the kind in the import specifier. A re-export passes if the
  *   specifier names the same kind or omits the kind. A different kind is refused. The `state` rule handles
@@ -45,22 +44,20 @@
  *   exported under. Which
  *   components a file declares and their names are component-names', and their props props-types'.
  * - `Atoms`: a component, a hook, a constant, a schema, JSX. Whether a function or a call answers an atom needs the type-checker.
- * - `Runtime`: a hook, JSX, a component (2026-11-30, "a module's runtime file holds free-named registry functions"),
- *   a literal constant and a schema (2026-11-30, "a runtime file refuses a literal constant and a schema").
- *   Whether a function works through the registry needs the type-checker. A slice's root runtime file
- *   (`src/<Context>.runtime.ts`) exports `<Context>Client` and `<context>Api` (`holdsIn`, `BlockFiles.check.ts`).
+ * - `Runtime`: a hook, JSX, a component (a module's runtime file holds free-named registry functions), a literal
+ *   constant and a schema. Whether a function works through the registry needs the type-checker. A slice's root
+ *   runtime file (`<Context>.runtime.ts` at the top of its source) exports `<Context>Client` and `<context>Api` (`holdsIn`, `BlockFiles.check.ts`).
  * - `Shape` (a UI `.value.ts`): a hook, JSX, a component; and the file exports its stem (`Unexported`). Whether a
  *   second exported schema is "a shape another file imports" needs every other file, and passes.
  * - `Functions` (`.rules.ts`): a constant, a schema, a hook, JSX. Whether a function asks for no service, and whether a
  *   call makes a function, need the type-checker.
- * - `Constants` (`.data.ts`): a function, a schema, a hook, JSX (2026-11-30, "a table's cells are named components a
- *   data file names": a data file names a component and never draws one). A function inside a table (a column's
+ * - `Constants` (`.data.ts`): a function, a schema, a hook, JSX (a table's cells are named components a data file
+ *   names: a data file names a component and never draws one). A function inside a table (a column's
  *   accessor) is not read.
  * - `Browser`: a constant, a schema, a hook, JSX. Whether a function answers an Option or an Effect needs the
  *   type-checker.
  * - `Hooks` (`.hook.ts`): every export that is neither a hook (`use<X>` by its own name, a default export too) nor a
- *   React context its hooks read (explorations/module-taxonomy, 2026-11-30, "a hook file also holds the React contexts
- *   its hooks read"). What passes as a context is what the syntax tells (`Context` above): whether its hooks read it
+ *   React context its hooks read. What passes as a context is what the syntax tells (`Context` above): whether its hooks read it
  *   needs the type-checker, and passes. Every other row reads a `Context` as the `Value` it is to them.
  * - `Form`: a hook, JSX, a component. "One form" is decision 37's parity test's, not this rule's.
  * - `Entry` (`.main.ts`): every export.
@@ -700,8 +697,8 @@ export const uiExportsOf = ({
 }
 
 /**
- * The kind a specifier names by its ending, written with its extension, without one (`./Draft.atoms`) or with the
- * `.js` a compiled path takes (`./Draft.atoms.js`).
+ * The kind a specifier names by its ending, written with its extension, without one (`Draft.atoms`) or with the
+ * `.js` a compiled path takes (`Draft.atoms.js`).
  */
 const kindOfSpecifier = (written: string): O.Option<string> => O.flatten(S.decodeOption(SpecifierKind)(written))
 

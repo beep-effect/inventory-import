@@ -119,7 +119,7 @@ class BlockAt extends S.Opaque<BlockAt, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("BlockAt", { description: "A file’s declared block" }))
 ) {}
 
-/** One name a file picks out of a module: `Event` of `import { Event } from "./Opened.event.ts"`, a type's included. */
+/** One name a file picks out of a module: `Event` of an import of `{ Event }` from `Opened.event.ts`, a type's included. */
 class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
   S.Struct({
     imported: S.String.pipe(S.annotateKey({ description: "The imported name" })),

@@ -1,5 +1,5 @@
 /**
- * The scratchpad and the laws (decision "the scratchpad", 2026-11-22). The laws on how code is written leave an
+ * The scratchpad and the laws. The laws on how code is written leave an
  * experiment alone: each fixture below is refused in a package and passes, unread, in the scratchpad. The law on
  * secrets reads it like everything else. The first two hold because the law names the scratchpad; the tags and
  * imports laws list only `apps`, `packages`, `scripts` and `test`, so they never reach it, and name it all the same.

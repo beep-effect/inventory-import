@@ -14,7 +14,7 @@
  * so is one the parser reads with errors. Reads nested past `maxNesting`, on shapes that overflow node's stack without
  * it, are refused and never thrown, and judgements that follow names past `maxDepth`. No file is given more than
  * `maxSteps`, and five of the heaviest shapes at about a million characters end within it. Steps are counted, not
- * timed: the only clocks here are the tests' time limits. The shapes are in support/shapes.ts; the two tests at
+ * timed: the only clocks here are the tests' time limits. The shapes are in the test support's `shapes.ts`; the two tests at
  * scale (names given the one before from a hundred to ten thousand, and the heaviest shapes at a million
  * characters) are in Steps.slow.test.ts, with the slow tests.
  *

@@ -289,7 +289,7 @@ describe("laws scripts", () => {
 
   describe("no ledger", () => {
     const manifest = (lines: Readonly<Record<string, string>>) => json({ name: "x", scripts: lines })
-    // A ledger as the law kept one until goals/commands-only emptied it: the root's part and a package's.
+    // A ledger as the law kept one until every listed script was ported: the root's part and a package's.
     const leftOver: Tree = {
       "ledgers/scripts.json": json({ "tools/old.sh": 1 }),
       "packages/x/ledgers/scripts.json": json({ "packages/x/package.json": 1 }),

@@ -1,7 +1,7 @@
 /**
  * The scratchpad's own configuration, kept here: `scratch new` writes a file that is missing, `scratch check` names one
  * that differs, and the slow test of the templates builds its scratchpad from these texts. The diagnostics gate also checks the
- * scratchpad (decision "the scratchpad", 2026-11-22, its install: out of the workspaces, its own lock). The
+ * scratchpad (decision "the scratchpad", its install: out of the workspaces, its own lock). The
  * package.json is written only when missing: an experiment's libraries change it afterwards.
  *
  * @packageDocumentation

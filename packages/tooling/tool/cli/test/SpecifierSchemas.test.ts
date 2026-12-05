@@ -1,5 +1,5 @@
 /**
- * The CLI's unions of schema-and-unions step 7: a module specifier read into what it names and a dependency spec into
+ * The CLI's unions for specifiers: a module specifier read into what it names and a dependency spec into
  * what it is, each written back as the text it was read from; and a node's text value read through its schema.
  *
  * @packageDocumentation

@@ -1,6 +1,6 @@
 /**
  * The files of beep-effect's kit that `bun run beep vendor check` holds byte for byte to beep-effect: each `files` entry of
- * a `vendor.json` under `packages/foundation/`. A file of `local`, written here and hashed by nothing, is not one of
+ * a `vendor.json` of a foundation package. A file of `local`, written here and hashed by nothing, is not one of
  * them, and a law reads it like any other. This reads only the names a manifest lists; that each file is the one its
  * hash says is `vendor:check`'s to hold, and it fails on any file that differs, so a manifest cannot leave out a file
  * it does not hold byte for byte.

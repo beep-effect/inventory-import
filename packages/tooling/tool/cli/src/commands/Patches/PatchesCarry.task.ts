@@ -1,5 +1,5 @@
 /**
- * `patches carry`: what a re-pin does with the patches of a package kept as a file (docs/patches.md).
+ * `patches carry`: what a re-pin does with the patches of a package kept as a file ("Patching a dependency").
  *
  * **Details**
  *

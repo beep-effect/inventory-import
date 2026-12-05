@@ -24,7 +24,7 @@ const importing = [
   "TSImportType"
 ]
 
-/** The name a specifier writes out: a string, or a template with nothing put into it (`\`./x.ts\``). */
+/** The name a specifier writes out: a string, or a template with nothing put into it (a backticked `x.ts`). */
 const writtenOf = (source: Node): O.Option<string> =>
   source.type === "TemplateLiteral"
     ? A.isArray(source["expressions"]) && A.isReadonlyArrayEmpty(source["expressions"])

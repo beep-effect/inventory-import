@@ -268,7 +268,7 @@ const standIn: {
         files: [...s.files, request.files],
         proofs: [...s.proofs, proofText]
       }))
-      // The copy is as deep as the package: what the package reaches as ../../../ is the root from the copy too.
+      // The copy is as deep as the package: what the package reaches three folders up is the root from the copy too.
       const reachesRoot = yield* repo.exists(repo.join(request.copy, "../../../vitest.shared.ts"))
       const source = yield* repo.text(repo.join(request.copy, "src/Shop.aggregate.ts"))
       return yield* answer({
@@ -1120,7 +1120,8 @@ mutantTests("beep mutants: what a copy and the baseline are held to", (it) => {
   it.effect(
     "a report's file is matched by its whole path: another file whose path ends the same is no proof",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
-      // vitest runs every file whose path holds the filter, so test/alternate/test/Shop.prove.test.ts runs too.
+      // vitest runs every file whose path holds the filter, so the `Shop.prove.test.ts` of an alternate test folder
+      // runs too.
       const alternate: {
         (copy: string): (name: string) => string
         (name: string, copy: string): string

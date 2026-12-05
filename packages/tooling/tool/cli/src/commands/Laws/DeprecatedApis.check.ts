@@ -53,10 +53,10 @@ const isCode = S.is(CodeFile)
 /**
  * The folders that are not read, each from the root with its closing slash. `.agents/` holds the agent skills, copied
  * as they were published and never run by the app or its checks: 16 of its 18 code files are other people's, and two
- * (the ontology auditor's script and its test) are from Benjamin's own beep-effect. One of the others reads deprecated
- * CSS properties on purpose, to report a page that uses them. Leaving the folder out is his decision
- * (explorations/ideal-architecture/DECISIONS.md, 2026-11-22). The scratchpad is left out by the decision of the same
- * day that made it: the laws on how code is written apply to an experiment when it graduates into a package.
+ * (the ontology auditor's script and its test) are from beep-effect. One of the others reads deprecated CSS
+ * properties on purpose, to report a page that uses them. Leaving the folder out is a recorded architecture decision.
+ * The scratchpad is left out by the decision that made it: the laws on how code is written apply to an experiment
+ * when it graduates into a package.
  * Anything else git would commit is read, a new folder included.
  */
 const leftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`]
@@ -85,7 +85,7 @@ class Profile extends S.Opaque<Profile, { readonly brand: unique symbol }>()(
 const readProfile = S.decodeEffect(S.fromJsonString(Profile), { onExcessProperty: "error", errors: "all" })
 
 /**
- * Whether a directive (`internal/directives.ts`) turns this rule off: it names it, under any plugin's spelling, or
+ * Whether a directive (read by the directives module) turns this rule off: it names it, under any plugin's spelling, or
  * names no rule at all.
  */
 const silences = silencedBy(/(?:^|\/)no-deprecated$/)

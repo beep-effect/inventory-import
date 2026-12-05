@@ -1,11 +1,11 @@
 /**
  * Absence, starting values and clean-ups are settled by a schema, where a value enters or where its type is declared,
- * never by the code that uses it (`docs/standards/schema-first.md`, SF-3 to SF-5). A
+ * never by the code that uses it (the schema-first standard, SF-3 to SF-5). A
  * fallback written at a call site is a rule nobody can find, and two call sites can disagree about it.
  *
  * **Details**
  *
- * What is counted, each by how it is written and by nothing else (`internal/defaultsCode.ts`): a fallback (`??`, `??=`,
+ * What is counted, each by how it is written and by nothing else (`placesIn`): a fallback (`??`, `??=`,
  * `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a default given to a parameter or
  * a destructured name, an `onNone` arrow returning a number, empty string/array/object, null or undefined in
  * contract/domain/host, and direct or piped `Result.getOrThrow`/`Effect.runSync` calls in src outside tests), a
@@ -23,7 +23,7 @@
  * file yet, records the tree as it stands, and so does the first after the reader counts more: the baseline says in
  * `reads` what it was written for). So nobody is asked to clean a file to finish other work, nobody can add a place,
  * and the numbers only fall. A run over the whole tree also holds the baseline against main's, as the bans hold their
- * ledgers (`internal/ledger.ts`): a file main's does not name, or a count above main's, is refused, so a commit that
+ * ledgers (`ledgerOnMain`): a file main's does not name, or a count above main's, is refused, so a commit that
  * raises the baseline beside the code cannot pass. Main's baseline written for a reader that counted less says nothing
  * of what this one counts, so then each line is held to what this reader finds in the file's code on main instead:
  * code nobody changed passes, and a place written since is still refused. The law is done when the baseline is empty
@@ -39,15 +39,15 @@
  * empty, what stays on purpose is read in one list, and the same code in any other file is still refused. A file an
  * exemption names that is not there fails the run over the whole tree.
  *
- * A split, or a move git does not see as one, is carried by hand, as the ledgers carry it (`internal/ledger.ts`): the
+ * A split, or a move git does not see as one, is carried by hand, as the ledgers carry it (`carriedAgainst`): the
  * new file's line names the files main's baseline lists that its places came from, `{ "held": [2, 0, 0, 0], "from":
- * ["packages/x/src/Big.tsx"] }`. Against main, each path in `from` must be one main's baseline names, and the new
+ * ["Big.tsx"] }`. Against main, each path in `from` must be one main's baseline names, and the new
  * files carried from them may hold together no more of each kind than main's lines for them, less what those files
  * still hold. Once main names the new file, its line is held to main's like any other and its `from` is not read.
  * Without `from`, a branch that split files a baseline on another branch named turned main red, since the baseline
  * had no way to say the move.
  *
- * Left alone: the vendored kit and components, `.agents`, the scratchpad and `packages/tooling` (this package reads
+ * Left alone: the vendored kit and components, `.agents`, the scratchpad and the tooling packages (this package reads
  * arguments and files, not the business's data).
  *
  * @packageDocumentation
@@ -105,7 +105,7 @@ export interface DefaultsExemption {
 /**
  * The files that keep places on purpose. A cell of a file the person reviews is read by a small function that returns
  * a value or a reason, and its trim or change of case is a proposal shown as before and after, never a silent decode
- * (Benjamin, 2026-11-23: cells keep their readers; no schema decodes a cell to a clean value). Code that reads a cell
+ * (cells keep their readers; no schema decodes a cell to a clean value). Code that reads a cell
  * lives in a file named here, and nowhere else.
  *
  * @category constants
@@ -469,8 +469,8 @@ const ownCode = A.appendAll(
 
 /**
  * Whether the law reads a file, from the root: `ownCode` asked of one path. A law that reads where this one does not
- * asks it (`option-identity:check`, decision of 2026-12-01, "an O.match identity is a fallback"), and
- * `test/Defaults.test.ts` holds it to a table of paths `ownCode` takes and leaves. Change the two together.
+ * asks it (`option-identity:check`, since an `O.match` identity is a fallback), and
+ * the package's defaults test holds it to a table of paths `ownCode` takes and leaves. Change the two together.
  *
  * **Example** (Whether the law reads a file, from the root: ownCode asked of one path)
  *

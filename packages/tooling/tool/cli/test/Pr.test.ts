@@ -315,7 +315,7 @@ prFixtures("pr open", (it) => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onBranch({ branch: "feat/old-copy", pushed: false })
-          // main moves on, the branch takes it in, then puts the spec back as it was: pull request 263's shape.
+          // main moves on, the branch takes it in, then puts the spec back as it was: the shape of a revert once merged.
           yield* git("switch", "-q", "main")
           yield* commit({ file: "goals/x/SPEC.md", subject: "docs: the spec moves on" })
           yield* git("push", "-q", "origin", "main")

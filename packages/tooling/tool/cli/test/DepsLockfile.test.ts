@@ -58,8 +58,7 @@ describe("deps lockfile", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(true)
       // bun's own check accepts it: the reason this command exists. When this starts failing, bun sees it itself, and
-      // `lockfile:check` can go back to `--frozen-lockfile` (explorations/ideal-architecture/decisions/
-      // 2026-11-29-lockfile-check-resolves-not-frozen.md).
+      // `lockfile:check` can go back to `--frozen-lockfile`.
       expect(result.frozen).toBe(0)
       expect(result.report.failed).toBe(true)
       const said = printed(result.report)[0] ?? ""

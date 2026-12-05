@@ -1,6 +1,6 @@
 /**
  * The failure laws, one for each mechanical shape of a failure, each held over
- * every code file (`internal/listed.ts`), as the idiom-rules laws are, with no ledger: the sweep that brought each in
+ * every code file (`listedLawOf`), as the idiom-rules laws are, with no ledger: the sweep that brought each in
  * left no place, so every place is refused. The one thing a reader must not break: each reads syntax only, and a test
  * is not read, since an assertion may squash a cause to compare it.
  *

@@ -1,5 +1,5 @@
 /**
- * The paths and React's names of `laws imports` (`docs/standards/imports.md`, IM-4, IM-5, IM-7 and IM-8): each fault
+ * The paths and React's names of `laws imports` ("Imports", IM-4, IM-5, IM-7 and IM-8): each fault
  * as its sentence, and the file the repair writes.
  *
  * @packageDocumentation

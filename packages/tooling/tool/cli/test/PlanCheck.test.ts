@@ -519,9 +519,9 @@ layer(here)("the model's Worker the guard names", (it) => {
     })
   )
 
-  // The Worker's collector defaults to none (`apps/model/src/Telemetry.layer.ts`), so a stack that stopped handing it one
+  // The Worker's collector defaults to none (the model app's telemetry layer), so a stack that stopped handing it one
   // would still type-check and staging and production would send none of the Worker's own telemetry. Which collector
-  // a stage hands is the stage's rule (`modelCollectorFor`, `packages/infra/test/StagePlan.test.ts`); here, that the
+  // a stage hands is the stage's rule (`modelCollectorFor`, held by the infrastructure's stage plan test); here, that the
   // stack hands it to the Worker it yields.
   it.effect(
     "is handed the stage's collector by the stack, by the site's rule",

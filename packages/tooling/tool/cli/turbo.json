@@ -168,7 +168,6 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/comment-paths.json",
         "src/**"
       ],
       "outputs": []
@@ -902,7 +901,6 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/provenance.json",
         "src/**"
       ],
       "outputs": []

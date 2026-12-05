@@ -1,31 +1,29 @@
 /**
  * What the component-names law (`ComponentNames.check.ts`) reads in one `.screen.tsx` or `.component.tsx` file, from
  * its syntax tree: the components the one finder gives (`uiComponentsCode.ts`), held to the names a file of that ending
- * gives them (explorations/module-taxonomy/decisions):
+ * gives them, as the module taxonomy's decisions name them:
  *
  * **Details**
  *
- * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`;
- *   2026-11-29, "a screen file holds one component"). Every other component it declares, exported or not, is a second
- *   one: a capitalised function whatever its body draws (2026-11-30, "every capitalised function at the top of a UI
- *   .tsx is a component"), and a constant the file draws as JSX, `React.lazy(…)`, a factory's result or an alias of
- *   another component (2026-11-30, "a lazyScreen constant is a second component": no unread way around the rule). A
- *   screen whose one component is named otherwise, or leaves the file under another name, is refused, and so is a
- *   screen that declares none. A screen is read at every depth (2026-11-30, "a component declared inside a screen's
- *   component is a second component"): a function component declared inside a function of the screen, as the finder
+ * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`: a screen
+ *   file holds one component). Every other component it declares, exported or not, is a second one: a capitalised
+ *   function whatever its body draws (every capitalised function at the top of a UI `.tsx` is a component), and a
+ *   constant the file draws as JSX, `React.lazy(…)`, a factory's result or an alias of another component (a
+ *   `lazyScreen` constant is a second component: no unread way around the rule). A screen whose one component is named
+ *   otherwise, or leaves the file under another name, is refused, and so is a screen that declares none. A screen is
+ *   read at every depth (a component declared inside a screen's component is a second component): a function component declared inside a function of the screen, as the finder
  *   finds one at depth `Any` (a declaration, an arrow or function expression bound to a capitalised name, `memo(…)`,
  *   `forwardRef(…)`, around a function written in place or around another component the screen draws, `memo(Inner)`),
  *   is a second one too (`Nested`), made anew on every draw. A skeleton declared in a screen is a
  *   second component like any other: a screen's skeleton is its own `<Screen>Skeleton.component.tsx` in the screen's
- *   module (2026-11-30, "a screen's skeleton is a component file named for the screen");
+ *   module, a component file named for the screen;
  * - every component a `.component.tsx` exports, by the name it is declared under and each name it is exported under,
- *   is its stem or starts with it (2026-11-29, "a house compound component is spelled flat": `PageHeader`,
- *   `PageHeaderContent`, `PageHeaderSkeleton`). A skeleton is held by that name alone (2026-11-30, "a skeleton is held
- *   by its name, not a slot"): no `data-slot` is read. A component the file does not export is its own business and
+ *   is its stem or starts with it (a house compound component is spelled flat: `PageHeader`, `PageHeaderContent`,
+ *   `PageHeaderSkeleton`). A skeleton is held by that name alone, not by a slot: no `data-slot` is read. A component the file does not export is its own business and
  *   passes.
  *
- * The stem is the file's name before its ending, whatever folder it sits in (`Notices/KeptNotices.component.tsx` is
- * `KeptNotices`). "Starts with" is read as written: `Codex` starts with `Code`. A default export with no name has no
+ * The stem is the file's name before its ending, whatever folder it sits in (`KeptNotices.component.tsx` is
+ * `KeptNotices`, in the `Notices` module or any other). "Starts with" is read as written: `Codex` starts with `Code`. A default export with no name has no
  * name to give and is refused in both kinds. Not read: a constant of another value declared inside a function of a
  * screen and drawn as JSX (a local alias, `const Icon = open ? A : B`: the lazy-constant ruling speaks of a constant
  * at the top of the module only, so at depth only a declared function component counts), a component bound with `let`
@@ -373,7 +371,7 @@ export const wrappedIn = ({
 /**
  * The function components a screen declares inside its functions: those the finder gives at depth `Any` and not at the
  * top. A constant of another value is left out (`const Icon = open ? A : B`, a local alias: only a constant at the top
- * of the module is ruled a component, 2026-11-30, "a lazyScreen constant is a second component"), except one bound to
+ * of the module is ruled a component, as a `lazyScreen` constant is a second component), except one bound to
  * `memo(…)` or `forwardRef(…)` (`wrapped`): `memo(Inner)` made inside a draw is a new component on every draw.
  *
  * **Example** (Distinguishing a nested component from the component that draws it)

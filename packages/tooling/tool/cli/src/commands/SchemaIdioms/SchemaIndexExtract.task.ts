@@ -350,7 +350,7 @@ const readSourceDocs: {
  * it is given) a combinator. Entries are sorted by name and carry no paths, so
  * the output depends only on the installed effect.
  *
- * `repoRoot` — Absolute repository root whose `node_modules/effect` is indexed.
+ * `repoRoot` — Absolute repository root whose installed effect package is indexed.
  *
  * Returns the sorted index and the installed effect version.
  *

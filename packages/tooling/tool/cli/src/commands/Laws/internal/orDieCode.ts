@@ -2,7 +2,7 @@
  * What the law for defects (`OrDie.check.ts`) reads in one file, from its syntax tree: each `Effect.orDie` and
  * `Effect.orDieWith`, called or handed on (`Effect.orDie(effect)`, `.pipe(Effect.orDie)`). Each turns every failure of
  * an effect into a defect without saying which, so a storage or outside failure a person meets becomes a bare 500
- * (decision "a defect is named at its place", 2026-12-01). The tree is read, not the text, so the words in a comment
+ * (decision "a defect is named at its place"). The tree is read, not the text, so the words in a comment
  * or a string are no place.
  *
  * **Details**

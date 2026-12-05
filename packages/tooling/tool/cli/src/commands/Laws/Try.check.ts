@@ -21,11 +21,10 @@
  *
  * Three paths are not read, each by name and each a named exception (`tryLeftOut`): `.agents/`, the agent skills, as
  * for the deprecated-API law; `scratchpad/`, where an idea is tried under the type-checker only and this law applies
- * when its code graduates into a package; and `apps/inventory/public/theme-init.js`,
- * which "runs before the app loads and cannot import Effect without loading the library before first paint".
+ * when its code graduates into a package; and the app's public `theme-init.js`, which "runs before the app loads and cannot import Effect without loading the library before first paint".
  *
  * A file nested too deep (brackets, chained operators, or statements nested without braces), one too large, or one
- * the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in words
+ * the parser reads with errors (the read budget) is refused as a whole, once, at the line being read, in words
  * that say which: never handed to a parser that would die on it, never passed in silence. "Every file git would commit"
  * is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -48,7 +47,7 @@ import { TryForm, formField, readTry } from "./internal/tryCode.ts"
  * the agent skills, copied as they were published and run by no part of the app or its checks, left out as for the
  * deprecated-API law. The scratchpad is where an experiment is tried, and this law applies to it when it graduates
  * into a package. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
- * before first paint" (explorations/ideal-architecture/DECISIONS.md, 2026-11-22): the one file allowed a `try`.
+ * before first paint", as the architecture log records: the one file allowed a `try`.
  * Anything else git would commit is read, a new folder included.
  *
  * @category constants

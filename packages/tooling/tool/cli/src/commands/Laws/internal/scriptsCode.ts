@@ -12,12 +12,12 @@
  * (`- { run: … }`), a quoted key (`"run":`), an anchor or alias that copies a step (`*steps`, `<<:`), a `run:` whose
  * value is an expression (`${{ … }}`) that becomes script at run time, a step's `shell:` set to an interpreter
  * (`shell: python`) whose short `run:` is then inline Python or JavaScript, and a composite action or reusable
- * workflow kept anywhere but `.github/workflows/`.
+ * workflow kept anywhere but GitHub's own workflows folder.
  *
  * A `package.json` line is split into commands at `&&`, `||`, `;` and `|`, without regard to quotes: a quoted `;` in
  * an inline program splits it, and its first command is still the interpreter, so nothing refused passes. Each
  * command's leading `NAME=value` settings and an `env` before them are passed over, and a path's folders are dropped
- * from its first word (`./node_modules/.bin/vite` is `vite`). What it does not refuse: an interpreter it does not
+ * from its first word (`vite` called through the installed binaries' folder is `vite`). What it does not refuse: an interpreter it does not
  * name (`deno`, `tsx`, `ts-node`, `perl`), `bunx` or `bun x` running a package's binary, and a command started
  * through another (`xargs node`, `sh`'s `exec` in a file it runs).
  *
@@ -204,7 +204,7 @@ const commandRuns = (command: string): O.Option<string> => {
 }
 
 /**
- * What a `package.json` line runs through an interpreter, in words (`node`, `bun -e`, `bun on scripts/a.ts`), if
+ * What a `package.json` line runs through an interpreter, in words (`node`, `bun -e`, `bun on a.ts`), if
  * anything: the first of its commands that does.
  *
  * **Example** (Detecting a Node command after a build)

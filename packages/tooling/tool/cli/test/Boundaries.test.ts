@@ -77,7 +77,7 @@ describe("laws boundaries", () => {
       const report = yield* inTree(
         {
           ...base,
-          // No beep block at all, as apps/model's package.json; and one with no family, as apps/inventory's.
+          // No beep block at all, as the model app's package.json; and one with no family, as the inventory app's.
           "apps/model/package.json": json({ name: "@x/model", dependencies: { "@x/kernel": "workspace:*" } }),
           "apps/shop/package.json": json({ name: "@x/shop", beep: { modules: ["Items"] } }),
           "packages/loose/package.json": json({ name: "@x/loose" })
@@ -359,8 +359,8 @@ describe("laws boundaries", () => {
     })
   )
 
-  // Benjamin, 2026-11-26: "A second app, apps/model, with one new row in the boundaries law so packages/infra may
-  // declare it". The stack yields the model's Worker, so its code imports the app's Worker entry, and nothing else.
+  // A second app, the model app, with one new row in the boundaries law so the infrastructure package may declare it.
+  // The stack yields the model's Worker, so its code imports the app's Worker entry, and nothing else.
   it.effect(
     "lets the infra package's code import the model app's Worker entry, declared, and nothing else of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -459,7 +459,7 @@ describe("laws boundaries", () => {
     })
   )
 
-  // goals/module-kinds, step 4: the row lets a screen import its context's domain; the registry of kinds says which
+  // The row lets a screen import its context's domain; the registry of kinds says which
   // files of it. Each import is resolved through the package's exports to a file, and the file's ending is its kind.
   it.effect(
     "refuses a screen that loads a port of its model, by the kind of the file the entry names",
@@ -539,7 +539,7 @@ describe("laws boundaries", () => {
     })
   )
 
-  // goals/ui-grammar, step 3: a web package's first pattern key has a .tsx target. The law reads an import through it
+  // A web package's first pattern key has a .tsx target. The law reads an import through it
   // to the component's file, as it reads a domain's `.ts` key, and a kind with no key is still found by none.
   it("resolves an import through a web package's pattern key with a .tsx target", () => {
     const exports = {
@@ -554,8 +554,8 @@ describe("laws boundaries", () => {
     expect(resolveExport({ exports, subpath: "./Notices/Notices.atoms" })).toEqual(O.none())
   })
 
-  // goals/module-kinds-everywhere, step 18 (decision 25b after its experiment): under a pattern key the kind is the
-  // specifier's own ending. Read by the key as written, `./Item/ItemStore.port` finds no entry and would pass.
+  // Under a pattern key the kind is the specifier's own ending, as its experiment showed. Read by the key as written,
+  // the `Item` module's `ItemStore.port` specifier finds no entry and would pass.
   it.effect(
     "refuses a screen that loads a port through a pattern key, by the kind the pattern resolves to",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -628,8 +628,8 @@ describe("laws boundaries", () => {
     })
   )
 
-  // A regression pin, not a test of the batch: the UI layers' batch of kinds (explorations/module-taxonomy, 2026-11-29)
-  // widened heldBy, which this law never reads, and left importedBy and exportedBy as they were. This passes on the
+  // A regression pin, not a test of the batch: the UI layers' batch of kinds (the decision "the UI
+  // layers' batch of kinds") widened heldBy, which this law never reads, and left importedBy and exportedBy as they were. This passes on the
   // registry before the batch too; it fails only if a later change to those two fields stops the app loading these
   // kinds from a web package or lets a domain open one. Kinds.test.ts and BlockFiles.test.ts prove the new holders.
   it.effect(
@@ -689,7 +689,7 @@ describe("laws boundaries", () => {
     })
   )
 
-  // goals/module-kinds-everywhere, step 18 (decision 25b): a domain and a contract export by one pattern key for each
+  // A domain and a contract export by one pattern key for each
   // kind they open, so a key that names one file is refused there. Any other package keeps its own keys, and a
   // design-system package's are `laws exports`' (exact, no wildcard).
   it.effect(
@@ -1184,7 +1184,7 @@ describe("laws boundaries", () => {
     )
   })
 
-  // explorations/ideal-architecture, decisions of 2026-12-03: tables live in each context's host, and one host may read
+  // Tables live in each context's host, and one host may read
   // another context's tables, and nothing else of it.
   describe("the tables' exception", () => {
     const host: {
@@ -1317,7 +1317,7 @@ describe("laws boundaries", () => {
     )
   })
 
-  // explorations/ideal-architecture, decisions of 2026-12-03: a law keeps Drizzle out of contract, domain, kernel and web.
+  // A law keeps Drizzle out of contract, domain, kernel and web.
   describe("Drizzle's rule", () => {
     const drizzle = { "drizzle-orm": "catalog:", "drizzle-kit": "catalog:", "@better-auth/drizzle-adapter": "catalog:" }
     const context = ([context, layer, dependencies]: readonly [
@@ -1588,7 +1588,7 @@ describe("laws boundaries", () => {
       })
     )
 
-    // Benjamin, by dialog, 2026-12-03: the app imports a host only on its server side, and its browser code takes a
+    // The app imports a host only on its server side, and its browser code takes a
     // Drizzle driver's browser half alone. Before both, this test pinned a host's adapter and a driver's server half as
     // passing in the app's browser code.
     it.effect(
@@ -1635,8 +1635,8 @@ describe("laws boundaries", () => {
       })
     )
 
-    // Benjamin, by dialog, 2026-12-03: the app's server side is its src/server/, cli/ and drizzle.config.ts,
-    // apps/inventory/test/server/ and all of apps/model/. A host and a driver's server half pass there and nowhere else.
+    // The app's server side is its `server` source folder, `cli/` and `drizzle.config.ts`, the `server` folder of its
+    // tests and all of the model app. A host and a driver's server half pass there and nowhere else.
     it.effect(
       "lets the app import a host and a driver's server half on its server side, and refuses its neighbours",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -1689,9 +1689,9 @@ describe("laws boundaries", () => {
       })
     )
 
-    // Benjamin, by dialog, 2026-12-03: the app's server tests (step 8's parity test) and the model Worker's source (step
-    // 9's Alchemy Better Auth layer) may import Drizzle and a host's tables, and no wider. apps/model/test/ may import a
-    // host, but not its tables.
+    // The app's server tests (the parity test among them) and the model Worker's source (its Alchemy Better Auth layer)
+    // may import Drizzle and a host's tables, and no wider. The model app's tests may import a host, but not its
+    // tables.
     it.effect(
       "lets apps/inventory/test/server/ and apps/model/src/ import Drizzle and a host's tables, and refuses their neighbours",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

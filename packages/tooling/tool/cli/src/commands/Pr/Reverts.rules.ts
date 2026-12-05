@@ -1,6 +1,6 @@
 /**
  * The revert guard's rule, pure: a file the branch changes is put back when its copy at the head is one the base had
- * before a recent change, and not the base's own copy (goals/merge-conflicts; pull request 263).
+ * before a recent change, and not the base's own copy.
  *
  * @packageDocumentation
  */

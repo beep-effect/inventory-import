@@ -100,7 +100,7 @@ export interface GitHubShape {
   readonly openFor: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
   /** The most recent pull request for this branch into main, including closed and merged requests. */
   readonly latestForBranch: (branch: string) => Effect.Effect<O.Option<PullRequest>, RepoError>
-  /** The open pull requests labelled `sweep` (docs/standards/sweeps.md). */
+  /** The open pull requests labelled `sweep` (the sweeps standard). */
   readonly openSweeps: Effect.Effect<ReadonlyArray<PullRequest>, RepoError>
   /** Every open pull request of the repository, with its title. */
   readonly openPullRequests: Effect.Effect<ReadonlyArray<OpenPullRequest>, RepoError>

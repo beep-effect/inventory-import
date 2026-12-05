@@ -14,7 +14,7 @@ import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { consoleLines } from "./support/console.ts"
 import { inTree } from "./support/tree.ts"
 
-// What the CLI prints at its root when a run fails (src/Ending.rules.ts, before runMain, which prints nothing). The
+// What the CLI prints at its root when a run fails (its ending rules, before runMain, which prints nothing). The
 // claims that would hurt most if wrong: a failure no command names ends the run with exit 1 and no word, a defect is
 // printed without its stack, and a rule's findings are followed by a second report of the same failure.
 

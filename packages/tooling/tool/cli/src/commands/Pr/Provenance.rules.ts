@@ -333,7 +333,7 @@ export const spliceFooter: {
 )
 
 /**
- * The packets a branch's changed paths touch: each `goals/<slug>/…` and `explorations/<slug>/…`, once, in order.
+ * The packets a branch's changed paths touch: each goal's folder and each exploration's folder, once, in order.
  *
  * @category getters
  */

@@ -156,13 +156,13 @@ describe("laws pattern-keys", () => {
         {
           "package.json": root,
           ...webPackage({
-            // A hook stays closed in a slice's web package (2026-11-30; value and browser opened at step 11).
+            // A hook stays closed in a slice's web package (value and browser were opened later).
             "./*.hook": "./src/*.hook.ts",
             // The pilot's key with the maker's old `.ts` target.
             "./*.component": "./src/*.component.ts",
             "./*.atoms": { import: "./src/*.atoms.ts" }
           }),
-          // The client opens the five kinds other packages read of it (step 9), and no other.
+          // The client opens the five kinds other packages read of it, and no other.
           "packages/client/package.json": manifest({
             name: "@x/client",
             beep: { family: "web-kit" },
@@ -235,7 +235,7 @@ describe("laws pattern-keys", () => {
     })
   )
 
-  // goals/ui-grammar, step 8: each of the kit and the form package opens the kinds others read of it, its own row.
+  // Each of the kit and the form package opens the kinds others read of it, its own row.
   it.effect(
     "passes the kit's and the form package's pattern keys, and refuses a kind the package's own row does not open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -442,7 +442,7 @@ describe("laws pattern-keys", () => {
       expect(
         readKey({ dir: `${kit}/`, layer: "library", key: "./components/x", target: "./src/components/x.tsx" })
       ).toEqual(KeyReading.cases.Kept.make({ as: "Vendored" }))
-      // A null that closes an internal/ folder, at any depth, is kept (Benjamin, 2026-12-03, A1); any other null is not.
+      // A null that closes an internal/ folder, at any depth, is kept; any other null is not.
       expect(
         readKey({ dir: "packages/foundation/ui-system/form", layer: "library", key: "./internal/*", target: null })
       ).toEqual(KeyReading.cases.Kept.make({ as: "Denied" }))
@@ -467,7 +467,7 @@ describe("laws pattern-keys", () => {
           file: `${kit}/src/components/../Theme.tsx`
         })
       )
-      // The client's test fixture is a named exception (Benjamin, 2026-11-30), by its key and its target.
+      // The client's test fixture is a named exception, by its key and its target.
       expect(
         readKey({ dir: "packages/client", layer: "client", key: "./TestWorld", target: "./test/TestWorld.fixture.ts" })
       ).toEqual(
@@ -494,7 +494,7 @@ describe("laws pattern-keys", () => {
       expect(exactAdvice({ target: "./src/Api.atoms.ts", dir: "packages/client", layer: "client" })).toBe(
         `write the kind's one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src`
       )
-      // The review region opens the seven kinds others read of it (step 10), but not its runtime files.
+      // The review region opens the seven kinds others read of it, but not its runtime files.
       expect(exactAdvice({ target: "./src/Rows.rules.ts", dir: "packages/review", layer: "review" })).toBe(
         `write the kind's one key, "./*.rules": "./src/*.rules.ts", and import the file by its path under src`
       )

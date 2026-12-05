@@ -10,14 +10,14 @@
  * | Node | `engines.node` of the root's package.json (its major) | the major of the exact version `.tool-versions` pins, which the workflows and a version manager run; a `node-version:` in a workflow; "Node 22 or newer" in the documents; the major of every `@types/node` (a problem, since only the registry knows the newest of a major) |
  * | Effect | the `effect` every package.json states (the root's `catalog` when there is one) | every `@effect/*` package that is released with it; "Effect 4.1" and "effect 4.1.4" in the documents; the versions `vendor sync` writes into a vendored package |
  * | `@effect/tsgo`, TypeScript, Better Auth | the one version the package.json files state | their name followed by a version in the documents |
- * | Alchemy | `alchemy` in the package.json files; `vendor/alchemy/sources.json` when the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
+ * | Alchemy | `alchemy` in the package.json files; the vendored Alchemy's `sources.json` when the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
  * | the Cloudflare compatibility date | the app's `wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibility: { date }` in a package that declares `alchemy` |
- * | a GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
- * | the CLI's version | its package.json | `version` in its `src/bin.main.ts` |
+ * | a GitHub action's version | the CI workflow, `ci.yml` | the same action in every other workflow |
+ * | the CLI's version | its package.json | `version` in its `bin.main.ts` |
  * | the Effect language service's schema | the installed `@effect/tsgo` | a `$schema` that names the library's repository instead |
  *
- * The standing documents are `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` (its evidence folders `docs/qa` and
- * `docs/session` left out) and `.claude/agents`. A version is read only after its own name, and after a name written
+ * The standing documents are `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` (its evidence folders `qa` and
+ * `session` left out) and the Claude agents folder. A version is read only after its own name, and after a name written
  * small only when it is whole: "Effect 4.1" and "effect 4.1.4" are versions, "no effect 1.5 s later" is not. `explorations/`, `goals/` and the root's `DECISIONS.md` are records
  * of what was true when they were written, and are never rewritten.
  *

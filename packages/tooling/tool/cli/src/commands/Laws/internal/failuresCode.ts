@@ -1,5 +1,5 @@
 /**
- * What the failure laws read in a file (goals/failures-said; Benjamin, 2026-11-29, "laws for the mechanical"). The one
+ * What the failure laws read in a file ("laws for the mechanical"). The one
  * thing a reader must not break: each reads syntax only, under the one name `imports:check` gives a module, so a place
  * it names is one a person reads once, and neither guesses at a type.
  *
@@ -107,7 +107,7 @@ export const squashes = nodeOffsets({
 
 /**
  * The folders whose code runs in the browser: the app's page, the web packages, the packages every page uses, and the
- * foundation packages of the kind browser (`packages/foundation/browser/<name>`, where `@beep/browser` keeps the page's
+ * foundation packages of the kind browser (each package of the foundation's `browser` folder, where `@beep/browser` keeps the page's
  * one runtime).
  */
 const browserFolders: ReadonlyArray<RegExp> = [
@@ -685,7 +685,7 @@ const ReportLevel = LiteralKit(["Warn", "Info"]).pipe(
 type ReportLevel = typeof ReportLevel.Type
 
 /**
- * The level a refusal of `status` declares (Benjamin, 2026-11-29, "a routine refusal is one log line with no stack"):
+ * The level a refusal of `status` declares ("a routine refusal is one log line with no stack"):
  * Warn for a 409 and a 429, Info for the rest.
  *
  * **Example** (Logging a conflict at warning level)

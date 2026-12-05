@@ -1,8 +1,8 @@
 /**
- * What the law of atom names (`AtomNames.check.ts`) reads in one `.atoms.ts` file, from its syntax tree alone: no
+ * What the law of atom names reads in one `.atoms.ts` file, from its syntax tree alone: no
  * other file is opened and no type is asked for. The one thing a reader must not break: only the names the file
- * exports are read (explorations/module-taxonomy/decisions/2026-11-29-how-an-atom-is-named.md, "The law reads the
- * exported names of a `.atoms.ts` file"), and what makes an export keyed or scoped is read from the call that makes it.
+ * exports are read (the decision "how an atom is named": "The law reads the exported names of a `.atoms.ts` file"),
+ * and what makes an export keyed or scoped is read from the call that makes it.
  *
  * **Details**
  *
@@ -29,7 +29,7 @@
  * `x` with; one handed on from an import or re-exported from another module is read for its suffix only, since its
  * maker is in a file this law does not open.
  *
- * What it cannot read, each passed as no place, and held by review (docs/ui.md, "State is atoms"):
+ * What it cannot read, each passed as no place, and held by review ("UI", "State is atoms"):
  *
  * - Noun against verb: a name does not say whether it reads (`notices`) or writes (`dismissNotice`).
  * - The converse of `Of` and `Scope`: `Of` also ends plain functions (`lockOf`, `formOf`), so a name ending in `Of`

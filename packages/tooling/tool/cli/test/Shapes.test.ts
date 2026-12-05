@@ -73,7 +73,7 @@ const inRepository: {
     sentence: typeof dualSentence
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
     const repo = yield* Repo
-    // The dual law's ledger was deleted by the shape-rules sweep; only the readonly law keeps one.
+    // The dual law's ledger was deleted by the shape rules sweep; only the readonly law keeps one.
     for (const ledger of [ledgerOf(readonlySpec)]) {
       if (!(yield* repo.exists(repo.join(repo.root, ledger)))) yield* repo.write(repo.join(repo.root, ledger), json({}))
     }

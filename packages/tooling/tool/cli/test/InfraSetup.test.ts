@@ -81,7 +81,7 @@ const untouched = A.join(
   "\n"
 )
 
-/** What op says when its client cannot reach the 1Password app, as Benjamin's run printed it. */
+/** What op says when its client cannot reach the 1Password app, as a real run printed it. */
 const opDownSaid =
   "[ERROR] 2026/11/22 10:00:00 error initializing client: connecting to desktop app: read: connection reset"
 

@@ -1,7 +1,7 @@
 /**
  * `pr open`, `pr body` and `pr footer`: a pull request opened and stamped with its provenance footer, a body
- * replaced with the footer kept, and the footer this session would write, printed (DECISIONS, 2026-11-29, "pull
- * request provenance").
+ * replaced with the footer kept, and the footer this session would write, printed (decision "pull request
+ * provenance").
  *
  * **Details**
  *
@@ -283,7 +283,7 @@ export const openRequest = (input: (typeof OpenRequest)["~type.make.in"]) => Ope
 
 /**
  * The refusal when a sweep is asked for while another sweep's pull request is open: one at a time
- * (explorations/merge-conflicts, decision "sweep protocol"; docs/standards/sweeps.md).
+ * (decision "sweep protocol"; "One sweep at a time").
  */
 const oneSweep = Effect.fn("Pr.oneSweep")(function* (branch: string): Effect.fn.Return<void, RepoError, GitHub> {
   const github = yield* GitHub
@@ -300,7 +300,7 @@ const oneSweep = Effect.fn("Pr.oneSweep")(function* (branch: string): Effect.fn.
 
 /**
  * The refusal when the branch holds a file as it was before a change its base already has, which merging it would
- * undo (goals/merge-conflicts; pull request 263 put 13 files back that way).
+ * undo (one pull request once put 13 files back that way).
  */
 const notReverting = Effect.fn("Pr.notReverting")(function* (base: string): Effect.fn.Return<void, RepoError, Repo> {
   const reverted = yield* revertedOnto(base)

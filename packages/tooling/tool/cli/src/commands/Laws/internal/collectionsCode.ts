@@ -1,5 +1,5 @@
 /**
- * What `collections:check` reads in a file (Benjamin, 2026-11-29, "Effect's collections, round one"): every use of the
+ * What `collections:check` reads in a file (Effect's collections replace the native ones): every use of the
  * native `Map` or `Set`, as a value or as a type. The one thing a reader must not break: it reads syntax only, by the
  * global's name, so a place is one a person reads once and `WeakMap`, `WeakSet` and Effect's own `HashMap.HashMap`
  * (a qualified name) never count.

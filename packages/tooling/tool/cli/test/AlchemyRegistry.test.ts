@@ -1,8 +1,8 @@
 /**
  * The library's registry as a move asks it, over a stand-in HTTP client that answers from a list: a commit's address
  * read from its redirect, a 500 asked again (said on standard error, the wait taken on the test clock), a commit the
- * registry has no build of, and an answer that does not pass after three tries, each in `vendor/alchemy/repin.py`'s
- * words.
+ * registry has no build of, and an answer that does not pass after three tries, each in the words of the vendored
+ * Alchemy re-pin script.
  *
  * @packageDocumentation
  */

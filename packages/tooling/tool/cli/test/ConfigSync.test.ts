@@ -801,8 +801,7 @@ describe("config-sync", () => {
     })
   )
 
-  // explorations/ideal-architecture/decisions/2026-12-03-config-sync-holds-the-exact-pins.md: the exact pins and the two
-  // pairs are held by config-sync, which bun run check runs, not by deps:lint, which no check runs.
+  // The exact pins and the two pairs are held by config-sync, which bun run check runs, not by deps:lint, which no check runs.
   describe("the pins", () => {
     const catalogRoot = (entries: ReadonlyArray<readonly [string, string]>) =>
       lines([

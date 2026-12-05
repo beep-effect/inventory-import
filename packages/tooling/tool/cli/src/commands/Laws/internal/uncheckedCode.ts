@@ -4,10 +4,10 @@
  * inside a schema's decode. That is the value of a property named `decode` in an object literal handed to a call of
  * `SchemaTransformation`'s (`SchemaTransformation.transform({ decode: … })`), or to `S.decodeTo` or `S.decode`
  * (`S.decodeTo(To, { decode: SchemaGetter.transform(…), encode: … })`): there the value was just decoded by the
- * schema the transformation starts from (Benjamin, 2026-12-01, "inside a schema's decode"). Nor is a `make` whose
+ * schema the transformation starts from ("inside a schema's decode"). Nor is a `make` whose
  * receiver is a call of `S.toEncoded` (`S.toEncoded(X).make(v, { disableChecks: true })`): that value is the encoded
- * side, a draft such as a form's opening, never a value typed as the schema's class (Benjamin, 2026-12-03, "the
- * encoded side is not a place"). The tree is read, not the text, so the word in a comment or a string is no place.
+ * side, a draft such as a form's opening, never a value typed as the schema's class ("the encoded side
+ * is not a place"). The tree is read, not the text, so the word in a comment or a string is no place.
  *
  * **Details**
  *

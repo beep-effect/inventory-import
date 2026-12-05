@@ -1,5 +1,5 @@
 /**
- * A patch to a dependency, as the repository keeps one (docs/patches.md): one file a defect, with a header that says
+ * A patch to a dependency, as the repository keeps one ("Patching a dependency"): one file a defect, with a header that says
  * what it applies to, where the defect is reported, why the repository needs it and when it goes.
  *
  * **Details**

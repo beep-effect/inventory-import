@@ -1,5 +1,5 @@
 /**
- * The turbo codecs of schema-and-unions step 7 (C09): a task key and an input, each read into its union as the hand
+ * The turbo codecs (C09): a task key and an input, each read into its union as the hand
  * code it replaces read it, and written back as it was.
  *
  * @packageDocumentation

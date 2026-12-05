@@ -1,5 +1,5 @@
 /**
- * Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` (docs/standards/imports.md, IM-1; decision "import
+ * Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` (the Imports standard, IM-1; decision "import
  * organization, round six"): after an agent edits a file, the file's own checkout's oxfmt formats that one file, so
  * its imports are in their layers and the rest of it is as `bun run format` leaves it, and the agent's next read is
  * the file `format:check` wants. The one thing not to break: it never refuses and never fails. Formatting is a repair,

@@ -1,5 +1,5 @@
 /**
- * `collections:check` (Benjamin, 2026-11-29, "Effect's collections"): it refuses the native `Map` and `Set` as a value
+ * `collections:check` (Effect's collections, never the native ones): it refuses the native `Map` and `Set` as a value
  * and as a type, passes Effect's collections and the weak ones, and names no exception, though it holds one named to it
  * at its number.
  *

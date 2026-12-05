@@ -1,6 +1,6 @@
 /**
- * The idiom rules I2 and I3 (and ID-3 of docs/standards/idioms.md), each held
- * by a law over every code file (`internal/listed.ts`), as the shape-rules laws are (`ShapeRules.check.ts`), but with
+ * The idiom rules I2 and I3 (and ID-3 of "Emptiness tests, module headers and list methods"), each held
+ * by a law over every code file (`listedLawOf`), as the shape-rules laws are, but with
  * no ledger: each sweep left none, so every place is refused but a named exception. The one thing a reader must not
  * break: each reads syntax only, so its words name both fixes and the type-check settles which one fits.
  *
@@ -10,7 +10,7 @@
  *   `.length` against zero or one, a `.length` as a condition, or a comparison with `""`. I1, an emptiness rule on data
  *   made a schema's check, has no law: a reader cannot tell a rule on data from a branch on a result.
  * - `module-headers:check` (I3): a module opens with a JSDoc header closed by `@packageDocumentation`, never a `//`
- *   comment, and every source module has one; a blank line follows the header (`docs/standards/imports.md`, IM-2).
+ *   comment, and every source module has one; a blank line follows the header ("Imports", IM-2).
  * - `native-arrays:check` (ID-3): an array method `@effect/tsgo`'s `preferEffectArray` does not flag (`.includes`,
  *   `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat`) and `Array.from`/`Array.of` are
  *   `effect/Array` calls. It reads TypeScript only, the
@@ -44,8 +44,8 @@ export const emptyChecksSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => emptinessTests(program)),
-  // Each a `.length` on a value that is neither a list nor a text, which the law reads by syntax only (Benjamin,
-  // "idiom rules, round three").
+  // Each a `.length` on a value that is neither a list nor a text, which the law reads by syntax only ("idiom
+  // rules, round three").
   exceptions: [
     {
       file: "packages/catalog/domain/src/Review/CellReading.rules.ts",

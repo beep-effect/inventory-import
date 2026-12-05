@@ -1,7 +1,7 @@
 /**
- * What the words law (`Words.check.ts`) reads in one file, from its syntax tree: the names its module declares at the
- * top, exported or not, that end `Words` or `Sentence` (explorations/module-taxonomy, 2026-11-29 "four smaller
- * conventions" and 2026-11-30 "the words law reads values only"). Each name is one place, at the line of its name:
+ * What the words law reads in one file, from its syntax tree: the names its module declares at the top, exported or
+ * not, that end `Words` or `Sentence` (the decisions "four smaller conventions join the UI grammar" and "the words law
+ * reads values only"). Each name is one place, at the line of its name:
  *
  * **Details**
  *
@@ -23,7 +23,7 @@
  * parameter); a re-export and an import (the place is where the value is declared); a property named `words`; a name
  * with `Words` or `Sentence` in its middle (`sourceWordsFor`, `rowsWord`); a `declare const`; an `enum`; and a
  * function's overload signatures (its body is the one place). The file's own name is not read either
- * (`internal/authWords.ts` is a file name, not a declaration).
+ * (`authWords.ts` is a file name, not a declaration).
  *
  * The file is read the way the other laws read one (`tryCode.ts`): refused at the place being read when the scan before
  * parsing or the parser cannot read it, never passed in silence.

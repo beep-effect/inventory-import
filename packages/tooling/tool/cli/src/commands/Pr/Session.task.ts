@@ -9,7 +9,7 @@
  * description and is never kept.
  *
  * Detection is total: every lookup is bounded in time, and one that fails or takes too long leaves its part out
- * ("untitled", `unknown`) with a sentence naming it. It never fails the command (DECISIONS, 2026-11-29, answer 14).
+ * ("untitled", `unknown`) with a sentence naming it. It never fails the command: a missing name is no reason to refuse a pull request.
  *
  * @packageDocumentation
  */

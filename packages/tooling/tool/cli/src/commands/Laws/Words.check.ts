@@ -5,13 +5,13 @@
  * table of words: in the client a table is told to move to the web package that shows it (the client holds no word
  * tables), so this law never names a file `laws block-files` refuses. The law reads the house
  * source of every UI
- * package (`internal/uiPackages.ts`): each package's `src/`, the app's `src/web/`, never a test and never the kit's
- * vendored folders. What it reads in a file, and what that reading leaves out, is in `internal/wordsCode.ts`.
+ * package (`isUiFile`): each package's source folder, the app's web folder, never a test and never the kit's
+ * vendored folders. What it reads in a file, and what that reading leaves out, is in `readWords`'s module.
  *
  * **Details**
  *
- * `ledgers/words.json` (in each package) names the files that break the rule today, each with how many names, which only
- * falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused for
+ * The `words` ledger (in each package) names the files that break the rule today, each with how many names, which only
+ * falls (the ledger module, compared with the ledger where the branch left main); a file not listed is refused for
  * its first place. A file's line comes off in the commit that fixes it.
  *
  * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
@@ -163,8 +163,8 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
 })
 
 /**
- * Whether a file, from the root, is one the law reads: house source of a UI package, under its `src/` (the app's
- * `src/web/`), and no test.
+ * Whether a file, from the root, is one the law reads: house source of a UI package, under its source folder (the
+ * app's web folder), and no test.
  *
  * **Example** (Including a notices rule in the UI words check)
  *

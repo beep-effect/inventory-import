@@ -1,6 +1,6 @@
 /**
  * No test waits in real time, and no source reads the wall clock where `TestClock` cannot reach it
- * (`docs/standards/engineering.md`, "Tests"). A real wait makes a
+ * ("Engineering targets", "Tests"). A real wait makes a
  * test slow, and on a busy machine lets the code's next timer fire first, so a right test fails now and then; a read
  * of the wall clock in source is one no test can set. The law refuses, in every code file git would commit under
  * `apps/` and `packages/`:
@@ -12,12 +12,12 @@
  *    real clock (decision "the law has named exceptions"). Each place is 1.
  * 2. In source: `DateTime.nowUnsafe`. Each read is 1.
  *
- * How a file is read, and what that reading cannot see, is in `internal/waitsCode.ts`. Not read: the files of
+ * How a file is read, and what that reading cannot see, is in `readWaits`. Not read: the files of
  * beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`), its copied tests among them.
  *
  * Two lists. `waitsExceptions`: each path that keeps its waits on purpose, with why; each is given by the repository's
- * owner, and an exception that names no file fails the run. It holds none yet. `ledgers/waits.json`: the files that
- * held places when the law came, each with how many, which only falls (`internal/ledger.ts`, compared with the ledger
+ * owner, and an exception that names no file fails the run. It holds none yet. The waits ledger (`waitsLedger`): the files
+ * that held places when the law came, each with how many, which only falls (`ledgerAgainst`, compared with the ledger
  * where the branch left main); a file not listed is refused for its first place. A file's line comes off in the commit
  * that fixes it.
  *
@@ -79,8 +79,8 @@ export interface WaitsException {
 }
 
 /**
- * The paths that keep their waits on purpose, each Benjamin's decision: the library that reads the real clock there,
- * or why the wait is the point. None is given yet; the places are put to him in goals/test-services, pull request 4.
+ * The paths that keep their waits on purpose, each the repository owner's decision: the library that reads the real
+ * clock there, or why the wait is the point. None is given yet; the places are put to the owner for a decision.
  *
  * @category constants
  */

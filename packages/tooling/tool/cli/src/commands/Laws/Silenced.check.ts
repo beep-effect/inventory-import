@@ -2,9 +2,9 @@
  * No check is turned off in code of ours.
  * The law refuses, in every code file git would commit under `apps/` and `packages/`, tests included, each comment
  * that turns a check off: a linter's rule (`oxlint-disable` or `eslint-disable`, for a line, the next one or the
- * file, naming a rule or none: `internal/directives.ts`), or the compiler's (`@ts-ignore`, which hides the next
- * line's error, and `@ts-nocheck`, which turns the whole file's checks off; read as the scratchpad reads them,
- * `Scratch/ScratchDirectives.rules.ts`). `@ts-expect-error` passes: it says the next line must not compile, and fails
+ * file, naming a rule or none, read by the directives module), or the compiler's (`@ts-ignore`, which hides the
+ * next line's error, and `@ts-nocheck`, which turns the whole file's checks off; read as the scratchpad's directive
+ * rules read them). `@ts-expect-error` passes: it says the next line must not compile, and fails
  * as soon as it does, so it is a test of the types, not a check turned off.
  *
  * **Details**
@@ -14,7 +14,7 @@
  * TanStack's store by an override).
  *
  * The one exception, by name (`silencedLeftOut`): the components and hooks copied from a registry into
- * `packages/foundation/ui-system/ui/src/components/`, which are kept as their registry wrote them so the next copy
+ * the UI kit's components folder, which are kept as their registry wrote them so the next copy
  * lands as a plain diff (`.oxlintrc.assertions.jsonc` names them one by one for the assertion ban). A cast
  * (`as unknown as`) is not this law's: oxlint's assertion ban refuses one everywhere but the kit, the copied
  * components and the one helper (`Assertions.check.ts`), and the kit's eight are listed for beep-effect

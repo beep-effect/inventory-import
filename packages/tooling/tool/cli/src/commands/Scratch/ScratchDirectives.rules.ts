@@ -16,7 +16,7 @@ import { diagnosticDirective } from "./ScratchTemplates.data.ts"
 
 /**
  * Where a file turns an Effect diagnostic off. No file may: the one line a decide file once held (decision 33 of the
- * Alchemy brief) went when the prover came to read `.make` (its reversal, 2026-11-22). Each line is a refusal, with its
+ * Alchemy brief) went when the prover came to read `.make` (its reversal). Each line is a refusal, with its
  * line number from 1.
  *
  * **Example** (Where a file turns an Effect diagnostic off)
@@ -146,7 +146,7 @@ export const noCheck = "@ts-nocheck"
  * compiler lower-cases the name before it looks it up, so `@TS-NoCheck` turns the checks off as well. The compiler
  * honours it only in a `//` comment before the code; the scratchpad refuses it at the start of any `//` comment, so
  * nobody has to reason about which comment is the leading one. A string, a sentence that names it or a block comment
- * that holds it is left alone: the compiler does not read those (asked of tsrs 7.1.0-beta, 2026-11-22). In a file the
+ * that holds it is left alone: the compiler does not read those (asked of tsrs 7.1.0-beta). In a file the
  * parser refuses, every line that names it is given.
  *
  * **Example** (Locating a file-wide type-check suppression)
@@ -165,7 +165,7 @@ export const uncheckedLines = directiveLines(noCheck, "Never")
 
 /**
  * The comment that hides whatever type error the next line has, and goes on hiding it once the code is right. The
- * scratchpad refuses it (Benjamin's decision of 2026-11-22: "Refuse ignore, allow expect-error").
+ * scratchpad refuses it (decision "Refuse ignore, allow expect-error").
  *
  * @category constants
  */
@@ -183,7 +183,7 @@ export const expectError = "@ts-expect-error"
  * The lines of a file where a comment starts with {@link ignore}, numbered from 1: a `//` comment, one at the end of
  * a line of code, or the last line of a block comment, which is the only line of one the compiler reads for it. A
  * line of a doc comment that starts with it and is not the last hides nothing, and is left alone (asked of tsrs
- * 7.1.0-beta, 2026-11-22). The compiler honours only the exact capitals; the scratchpad refuses any, which costs
+ * 7.1.0-beta). The compiler honours only the exact capitals; the scratchpad refuses any, which costs
  * nothing. The path says whether the file is read as JSX.
  *
  * **Example** (Locating a single-line type-check suppression)

@@ -1,8 +1,8 @@
 /**
- * What the revert guard of `pr open` reads and finds (goals/merge-conflicts): each file a branch changes, its copy at
- * the branch's head and at its merge base, and the copies the file had before each recent change on the base; and a
- * file the branch holds as it was before one of those changes, which merging it would undo. Pull request 263 was
- * that: parented on 4f0fa4f2, it carried the older copies of 13 files #255 and #256 had changed.
+ * What the revert guard of `pr open` reads and finds: each file a branch changes, its copy at the branch's head and
+ * at its merge base, and the copies the file had before each recent change on the base; and a file the branch holds
+ * as it was before one of those changes, which merging it would undo. A branch parented on an old commit once carried
+ * the older copies of 13 files that two merged pull requests had changed.
  *
  * @packageDocumentation
  */

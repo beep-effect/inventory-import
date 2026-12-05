@@ -1,5 +1,5 @@
 /**
- * The CLI's git records of schema-and-unions step 7: grep hits, merges of pull requests, merges with two parents,
+ * The CLI's git records, each a schema: grep hits, merges of pull requests, merges with two parents,
  * commits with their subjects and a remote's refs, each read from git's text as the hand code it replaces read it.
  *
  * @packageDocumentation

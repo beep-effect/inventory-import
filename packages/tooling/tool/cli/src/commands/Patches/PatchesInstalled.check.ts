@@ -1,5 +1,5 @@
 /**
- * `patches installed`: what is in `node_modules` holds what every registered patch writes (docs/patches.md).
+ * `patches installed`: what is in `node_modules` holds what every registered patch writes ("Patching a dependency").
  *
  * **Details**
  *

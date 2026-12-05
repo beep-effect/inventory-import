@@ -1,5 +1,5 @@
 /**
- * The pure parts of `beep vendor alchemy`, held to what the script it replaced (`vendor/alchemy/repin.py`) printed and
+ * The pure parts of `beep vendor alchemy`, held to what the script it replaced (the Alchemy re-pin script, `repin.py`) printed and
  * wrote: an archive written as Python's `tarfile` writes one (its SHA-256 is the one Python 3.15 gave the same two
  * members) and read back; a deflate and its frame as `GzipFile` writes them (the SHA-256 Python 3.15 gave 2,000
  * lines); Python's `.1f`, `json.dumps` and `repr`; the one edit of a manifest; the overrides, a workspace, the

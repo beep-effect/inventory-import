@@ -1,7 +1,7 @@
 /**
  * What the merge gate checks on the workstation: the commit `origin/main` names after a fetch, and, where `main` has no
  * merge queue to check it, a pull request's head merged with that `main` in a scratch worktree
- * (`.claude/worktrees/pr-merge-<n>`), where `check changed` runs every task the difference from the `main` its run
+ * (`pr-merge-<n>` among the Claude worktrees), where `check changed` runs every task the difference from the `main` its run
  * tested reaches, both sides, two tasks at a time as CI does.
  *
  * **Details**
