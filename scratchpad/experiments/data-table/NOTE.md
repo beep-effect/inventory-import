@@ -1516,6 +1516,24 @@ either way. The bar after a reload: "Derived" at 1440x900 set widths 200, 104, 1
 values) for Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors, totals "155 items" then seven
 "Calculate"; "Every type" at rest String first, 140 px, sticky with `data-pin=start`, no note.
 
+### Known and not yet fixed, found by the checkers of those fixes
+
+None was added by the fixes; each is a small change for the next step.
+
+- **A let-go column's resize handle** says a value outside its range: with String sized to 800 and let go at a
+  1024 window, the handle reads 800 of at most 406, and the first Left press takes it from 800 to 406 in one step
+  instead of 8 px. The same holds for a person's pin let go.
+- **A hidden held column can be named in the note.** `heldInRoom` picks the last held column without skipping
+  hidden ones, while `leavesRoom` counts only shown columns, so letting a hidden one go frees no room and the note
+  names a column that is not on screen.
+- **The room is measured conservatively on this page**: about 256 px less than the window, for a sidebar the
+  experiment's page does not draw, so a pin is let go a little sooner than it must be. Nothing is ever covered.
+- **A total of money reads with four decimals** ("Sum $20,580.0011" under Unit cost); whether a total takes its
+  column's format's decimals was not checked.
+- **Move right from a heading's menu** swaps with the next shown column across hidden ones, and the passed column
+  takes the mover's old place in the whole order. What is shown is right; whether the hidden columns' order should
+  be left alone was not judged.
+
 ## Still provisional
 
 Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
