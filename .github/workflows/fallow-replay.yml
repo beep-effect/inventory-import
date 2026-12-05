@@ -1,4 +1,4 @@
-name: Compare review actions and panels on matched phone fixtures
+name: Measure JSDoc tag parsing and duplicate declarations
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,20 +7,13 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        include:
-          - owner: packages/review
-            name: review-actions-before
-            source: 29d0a4dd8711e37feba1e74b12cd5505fb3edf2e
-          - owner: packages/review
-            name: review-actions-after
-            source: c73dda325764310ede6220cee55ced54d74d5a04
+        source: [814b6fc5304593c3b35ce4e1b8561f7ecf83ec1a, 5d440173d8e2b9ef60ca75a2c6f4bc2feb67ab3f]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,19 +26,17 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/DocBlock.test.ts test/DocExtract.test.ts test/DocLoopReview.test.ts test/DocLeadFix.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/DocBlock.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: measured-${{ matrix.name }}
+          name: doc-tags-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/laws/coverage-final.json
