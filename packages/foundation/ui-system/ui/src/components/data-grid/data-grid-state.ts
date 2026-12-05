@@ -68,7 +68,47 @@ export function keepOne<T>(): Keep<T> {
  * @category programs
  */
 export const afterEachCommit: {
+  /**
+   * Data-last. Counting successive table commits.
+   *
+   * **Example** (Counting successive table commits)
+   *
+   * ```ts
+   * import { afterEachCommit } from "@inventory/ui/components/data-grid/data-grid-state"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * let count = 0
+   * const stop = afterEachCommit(() => { count += 1 })(table)
+   * const before = count
+   * table._reactivity.commit?.()
+   * table._reactivity.commit?.()
+   * stop()
+   * count - before // => 2
+   * ```
+   */
   (listener: () => void): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => () => void
+  /**
+   * Data-first. Unsubscribing after the first commit.
+   *
+   * **Example** (Unsubscribing after the first commit)
+   *
+   * ```ts
+   * import { afterEachCommit } from "@inventory/ui/components/data-grid/data-grid-state"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * let count = 0
+   * const stop = afterEachCommit(table, () => { count += 1 })
+   * table._reactivity.commit?.()
+   * const last = count
+   * stop()
+   * table._reactivity.commit?.()
+   * count === last // => true
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, listener: () => void): () => void
 } = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, listener: () => void): (() => void) => {
   const commits = table._reactivity.createReadonlyAtom(() => listener, {
@@ -86,10 +126,54 @@ export const afterEachCommit: {
  * @category programs
  */
 export const afterCommitOf: {
+  /**
+   * Data-last. Ignoring commits that keep the selected column.
+   *
+   * **Example** (Ignoring commits that keep the selected column)
+   *
+   * ```ts
+   * import { afterCommitOf } from "@inventory/ui/components/data-grid/data-grid-state"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * let column = "sku"
+   * let changes = 0
+   * const stop = afterCommitOf(() => [column], () => { changes += 1 })(table)
+   * const before = changes
+   * table._reactivity.commit?.()
+   * column = "cost"
+   * table._reactivity.commit?.()
+   * stop()
+   * changes - before // => 1
+   * ```
+   */
   (
     read: () => ReadonlyArray<unknown>,
     listener: () => void
   ): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => () => void
+  /**
+   * Data-first. Ignoring dependency changes after unsubscribe.
+   *
+   * **Example** (Ignoring dependency changes after unsubscribe)
+   *
+   * ```ts
+   * import { afterCommitOf } from "@inventory/ui/components/data-grid/data-grid-state"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * let page = 1
+   * let observed = 0
+   * const stop = afterCommitOf(table, () => [page], () => { observed = page })
+   * page = 2
+   * table._reactivity.commit?.()
+   * stop()
+   * page = 3
+   * table._reactivity.commit?.()
+   * observed // => 2
+   * ```
+   */
   <TData extends RowData>(
     table: Table<DataGridFeatures, TData>,
     read: () => ReadonlyArray<unknown>,
