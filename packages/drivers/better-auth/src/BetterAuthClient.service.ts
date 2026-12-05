@@ -16,7 +16,12 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
-import { BetterAuthClientNotLoaded, BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
+import {
+  BetterAuthClientNotLoaded,
+  BetterAuthRefused,
+  ChallengeResponse,
+  ClientAnswer
+} from "./BetterAuthClient.schema.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
 const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
@@ -29,6 +34,17 @@ type ClientCall = Parameters<typeof Effect.promise>[0]
 /** What one call of the client gives back: its answer is decoded here (`ClientAnswer`), so none is typed. */
 type ClientReply = ReturnType<ClientCall>
 
+type WithChallenge = { readonly fetchOptions?: { readonly headers: Readonly<Record<string, string>> } }
+
+const challengeOptions = ChallengeResponse.pipe(
+  Effect.map(
+    O.match({
+      onNone: (): WithChallenge => ({}),
+      onSome: (token): WithChallenge => ({ fetchOptions: { headers: { "x-captcha-response": Redacted.value(token) } } })
+    })
+  )
+)
+
 /**
  * The part of Better Auth's browser client (with its organization plugin) this driver calls: Better Auth's own
  * client fits it. Only a type, so this module never loads the client.
@@ -37,14 +53,18 @@ type ClientReply = ReturnType<ClientCall>
  */
 export interface BrowserClient {
   readonly emailOtp: {
-    readonly sendVerificationOtp: (body: { readonly email: string; readonly type: "sign-in" }) => ClientReply
+    readonly sendVerificationOtp: (
+      body: { readonly email: string; readonly type: "sign-in" } & WithChallenge
+    ) => ClientReply
   }
   readonly signIn: {
-    readonly emailOtp: (body: { readonly email: string; readonly otp: string }) => ClientReply
-    readonly email: (body: { readonly email: string; readonly password: string }) => ClientReply
+    readonly emailOtp: (body: { readonly email: string; readonly otp: string } & WithChallenge) => ClientReply
+    readonly email: (body: { readonly email: string; readonly password: string } & WithChallenge) => ClientReply
   }
   readonly signUp: {
-    readonly email: (body: { readonly name: string; readonly email: string; readonly password: string }) => ClientReply
+    readonly email: (
+      body: { readonly name: string; readonly email: string; readonly password: string } & WithChallenge
+    ) => ClientReply
   }
   readonly signOut: () => ClientReply
   readonly organization: {
@@ -118,27 +138,49 @@ export const makeBetterAuthClient = <NotLoaded>(
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
-    return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password: Redacted.value(password) }))
-  }),
-  requestCode: Effect.fn("BetterAuthClient.requestCode")((email: Redacted.Redacted<string>) =>
-    Effect.flatMap(load, (client) =>
-      asked(() => client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "sign-in" }))
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.signIn.email({
+        email: Redacted.value(email),
+        password: Redacted.value(password),
+        ...options
+      })
     )
-  ),
-  redeemCode: Effect.fn("BetterAuthClient.redeemCode")(
-    ({ email, code }: { readonly email: Redacted.Redacted<string>; readonly code: Redacted.Redacted<string> }) =>
-      Effect.flatMap(load, (client) =>
-        asked(() => client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code) }))
-      )
-  ),
+  }),
+  requestCode: Effect.fn("BetterAuthClient.requestCode")(function* (email): Effect.fn.Return<
+    void,
+    BetterAuthRefused | NotLoaded
+  > {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.emailOtp.sendVerificationOtp({ email: Redacted.value(email), type: "sign-in", ...options })
+    )
+  }),
+  redeemCode: Effect.fn("BetterAuthClient.redeemCode")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    const options = yield* challengeOptions
+    return yield* asked(() =>
+      client.signIn.emailOtp({ email: Redacted.value(email), otp: Redacted.value(code), ...options })
+    )
+  }),
   signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
     name,
     email,
     password
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
+    const options = yield* challengeOptions
     return yield* asked(() =>
-      client.signUp.email({ name, email: Redacted.value(email), password: Redacted.value(password) })
+      client.signUp.email({
+        name,
+        email: Redacted.value(email),
+        password: Redacted.value(password),
+        ...options
+      })
     )
   }),
   signOut: Effect.flatMap(load, (client) => asked(() => client.signOut())).pipe(

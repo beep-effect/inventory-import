@@ -38,7 +38,7 @@ export function BrowserHandoffDialog() {
           <DialogTitle>Sign in on another browser</DialogTitle>
           <DialogDescription>
             Open this Inventory site in your other browser and choose “Use a handoff code”. Anyone with this code can
-            sign in as you until it expires.
+            sign in as you until it expires. Signing out here leaves the other browser signed in.
           </DialogDescription>
         </DialogHeader>
         {AsyncResult.isSuccess(issued) ? (

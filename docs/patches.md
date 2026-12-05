@@ -29,6 +29,42 @@ source of the pull request to the library, with the patch's test written the way
 patch: the fork's builds are not installed. When a fix is in the pinned build, `bun run beep patches prove` names the
 patch as no longer needed, and the patch and its branch go.
 
+The `alchemy state` patch adds `--read-only` to `read` and `list`. It keeps saved-profile authentication available
+to workstation exports and prevents state store provisioning, convergence and upgrades. The [security audit plan](../goals/security-audit/PLAN.md)
+tracks the upstream handoff. Drop the patch when the pinned commands support both guarantees and the patch proof passes without it.
+
+The Alchemy deploy and Cloudflare provider patches protect the staged inventory database and model Worker.
+The repeatable `--retain-protected-resource` flag selects the exact declarations. Before a guarded deploy
+applies its plan, the providers read the D1 UUID, the Worker's immutable script tag, and its Durable Object
+namespace IDs in the selected account. Both unchanged and updating resources must pass. A D1 update repeats the
+UUID lookup and refuses name recovery. A guarded Worker update checks its immutable script ID, each named
+Durable Object binding and each owned backend before upload. It compares the same values with the upload receipt
+where available and with live observations after upload and again before recording success. When the receipt
+identifies an immutable version, the provider also verifies that version's bindings. A read that has not propagated
+gets at most two retries. The upload is issued once, and a failed post-upload check reports that the upload succeeded
+but its effects could not be verified. Each binding name keeps its verified namespace ID, class, script, dispatch
+namespace and environment. Removing an alias or
+swapping two binding names changes that topology. Owned namespaces require an explicit backend from Cloudflare's
+registry. The upload uses that backend, including legacy KV, when the declaration omits storage. An absent, null or
+conflicting backend blocks the upload. External targets must match their registry identities and keep their binding
+metadata. Their storage backend is outside the retained Worker's upload. A peer Worker in the same apply cannot
+transfer a namespace from a retained source. Use an authorized migration for topology changes, including additions,
+removals, renames, transfers and retirements. The guard also refuses dispatch, preview and staged-rollout Worker updates.
+
+Cloudflare's Worker script upload is a name-based upsert without an identity precondition in the pinned API.
+The Alchemy stage lease covers state and concurrent Alchemy applies. Keep out-of-band Worker and namespace edits
+paused throughout the staging cutover and guarded deployments, including edits through the dashboard, Wrangler
+and direct API calls. The provider checks just before the upsert and issues it once. A concurrent change between
+that check and the request remains possible. After an ambiguous response, inspect the current IDs against the
+staging record before retrying the deploy.
+
+Remove the patches when the pinned Alchemy CLI verifies physical identity for the protected rows of its own plan
+and the Cloudflare providers preserve the selected storage through reconcile, including against transfers by peers
+in the same apply. The CLI and provider regression suites must pass with the corresponding patches omitted.
+The retry regression injects a retryable upload failure under Alchemy's deploy retry policy and checks that exactly
+one upload was attempted. Run `bun run beep mutants patches --only guarded-worker-retries-put` to prove that removing
+the SDK retry override breaks that test.
+
 One patch is of another kind, by Benjamin's decision (2026-11-22: "Teach the prover"): `03-a-schemas-own-guards`
 began as a patch that fixed no wrong answer. On the first pin the prover of `@alchemy.run/domain` read a case told with
 `effect/Match` and nothing a schema gives for the same question, so the review's model told every case twice; and it
@@ -120,9 +156,9 @@ patch is held to more than its test passing:
   in one file of the installed package: a guard that reads the tag alone, `isAnyOf` that reads only its first case, a
   check ignored, a missing field allowed. `bun run --cwd packages/patches mutants` copies the installed package for
   each, makes the change in the copy and runs the test there, where it has to fail. A mutant the test lets through is
-  a wrong model the test cannot tell from the right one: add the rule that tells them apart. Run it after any change
-  to such a patch or its test (`beep mutants patches`: 47 mutants of four patches' tests, a few minutes; `--only <keys>`
-  runs some, `--list` lists them). It is not part of `bun run check`.
+  a wrong model the test cannot tell from the right one: add the rule that tells them apart. Run it after a change
+  to a patch with a mutation manifest or to its tests. Use `bun run beep mutants patches --list` for the current inventory,
+  including provider patches, and `--only <keys>` to select specific mutations. Run it separately from `bun run check`.
 - **The prover's own second opinion stays on.** A proof ends by running the real code on inputs picked for each path
   and comparing ("Agreed with the real code"). The test checks the expected number of compared paths and requires
   zero uncompared paths and zero differences. This comparison caught a class the prover loaded a second time and
