@@ -1,8 +1,8 @@
 /**
- * The worker default of the root's shared Vitest limits: a `vitest run` nothing else bounds starts the host budget
- * file's workers, else four or fewer; GitHub's runner and a run with `VITEST_MAX_WORKERS` are given nothing, so Vitest's
- * own reading of the variable is never shadowed; every project of a run takes the same default, since Vitest refuses a
- * run whose projects differ in it; and the budget file is read as the check's runner reads it.
+ * The worker default of the root's shared Vitest limits: a `vitest run` nothing else bounds starts four workers or
+ * fewer; GitHub's runner and a run with `VITEST_MAX_WORKERS` are given nothing, so Vitest's own reading of the variable
+ * is never shadowed; and every project of a run takes the same default, since Vitest refuses a run whose projects
+ * differ in it.
  *
  * @packageDocumentation
  */
@@ -13,57 +13,31 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
-import { budgetWorkersOf, defaultMaxWorkers, limits, slowLimits, workerDefault } from "../../../../../vitest.shared.ts"
+import { defaultMaxWorkers, limits, slowLimits, workerDefault } from "../../../../../vitest.shared.ts"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { HostBudgetFile } from "../src/commands/Check/HostBudget.schema.ts"
-import { json } from "./support/tree.ts"
 
-/** A host with nothing set: not GitHub's runner, no `VITEST_MAX_WORKERS`, no budget file. */
-const bare = { githubActions: false, variable: O.none<string>(), budget: O.none<number>() }
-
-/** The workers the check's runner reads from a budget file's text, with its own schema. */
-const runners = (text: string): O.Option<number> =>
-  O.map(S.decodeOption(S.fromJsonString(HostBudgetFile))(text), (file) => file.budget.vitest_max_workers)
+/** A host with nothing set: not GitHub's runner, no `VITEST_MAX_WORKERS`. */
+const bare = { githubActions: false, variable: O.none<string>() }
 
 describe("the worker default of a Vitest run", () => {
-  it("is the host budget's workers, else four or fewer, and nothing on GitHub's runner or where VITEST_MAX_WORKERS is set", () => {
-    expect(defaultMaxWorkers({ ...bare, budget: O.some(6), cpus: 48 })).toEqual(O.some(6))
+  it("is four or fewer, and nothing on GitHub's runner or where VITEST_MAX_WORKERS is set", () => {
+    expect(defaultMaxWorkers({ ...bare, cpus: 64 })).toEqual(O.some(4))
     expect(defaultMaxWorkers({ ...bare, cpus: 48 })).toEqual(O.some(4))
+    expect(defaultMaxWorkers({ ...bare, cpus: 5 })).toEqual(O.some(4))
     expect(defaultMaxWorkers({ ...bare, cpus: 4 })).toEqual(O.some(3))
     expect(defaultMaxWorkers({ ...bare, cpus: 2 })).toEqual(O.some(1))
     expect(defaultMaxWorkers({ ...bare, cpus: 1 })).toEqual(O.some(1))
-    expect(defaultMaxWorkers({ ...bare, githubActions: true, budget: O.some(6), cpus: 48 })).toEqual(O.none())
-    expect(defaultMaxWorkers({ ...bare, variable: O.some("2"), budget: O.some(6), cpus: 48 })).toEqual(O.none())
+    expect(defaultMaxWorkers({ ...bare, githubActions: true, cpus: 48 })).toEqual(O.none())
+    expect(defaultMaxWorkers({ ...bare, variable: O.some("2"), cpus: 48 })).toEqual(O.none())
   })
 
   it("is the same in every project of a run, fast and slow", () => {
     expect(limits.maxWorkers).toEqual(slowLimits.maxWorkers)
     expect(limits.maxWorkers).toEqual(workerDefault.maxWorkers)
-  })
-
-  it("reads the fleet's budget file as the check's runner does, and gives nothing for a file that is not one", () => {
-    const good = json({
-      schema: "fleet-host-budget/v1",
-      budget: { turbo_concurrency: 4, vitest_max_workers: 3 },
-      host: { cpus: 64 }
-    })
-    expect(runners(good)).toEqual(O.some(3))
-    expect(budgetWorkersOf(good)).toEqual(O.some(3))
-    const bad = [
-      "{ not json",
-      json({ schema: "fleet-host-budget/v2", budget: { turbo_concurrency: 4, vitest_max_workers: 3 } }),
-      json({ schema: "fleet-host-budget/v1", budget: { turbo_concurrency: 4, vitest_max_workers: 0 } }),
-      json({ schema: "fleet-host-budget/v1", budget: { vitest_max_workers: 8 } }),
-      json({ schema: "fleet-host-budget/v1", budget: { turbo_concurrency: 0, vitest_max_workers: 8 } })
-    ]
-    // Each bad file is refused by both readings, so a bare run and the runner never disagree on a file.
-    expect(A.map(bad, runners)).toEqual(A.map(bad, () => O.none()))
-    expect(A.map(bad, budgetWorkersOf)).toEqual(A.map(bad, () => O.none()))
   })
 })
 

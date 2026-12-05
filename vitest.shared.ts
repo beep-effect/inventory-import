@@ -14,8 +14,8 @@
  * package uses these, the vendored kit's too (vendor sync writes them into its configs) and the scratchpad.
  *
  * A run's workers are bounded here as well, for a `vitest run` that nothing else bounds (one started by hand in a
- * package, outside the check's runner): the host budget file's `vitest_max_workers`, else 4 capped at the CPUs less
- * one, where Vitest's own default is a worker for every CPU but one. `VITEST_MAX_WORKERS` and `--maxWorkers` still
+ * package, outside the check's runner): 4, capped at the CPUs less one, where Vitest's own default is a worker for
+ * every CPU but one. `VITEST_MAX_WORKERS` and `--maxWorkers` still
  * win, since Vitest applies both after the config, and GitHub's runner is given nothing, so CI sizes its runs as it
  * did (`workerDefault`, below).
  *
@@ -24,15 +24,10 @@
 
 import * as Os from "node:os"
 
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
-import * as NodePath from "@effect/platform-node/NodePath"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Path from "effect/Path"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { TestProjectInlineConfiguration } from "vitest/config"
@@ -66,88 +61,41 @@ declare module "vitest" {
   }
 }
 
-/**
- * The host budget file as a Vitest run reads it: its format, and the two widths the check runner requires of it. The
- * rest of the file is the check runner's. This file is loaded before any workspace package is built, so it reads
- * these fields with `effect` alone and not with the check runner's schema; a test of the CLI decodes the same files
- * with both, good and bad, and they take or refuse each alike.
- */
-class BudgetWorkers extends S.Opaque<BudgetWorkers, { readonly brand: unique symbol }>()(
-  S.Struct({
-    // literal-case: the fleet host budget file's format name, written by the fleet's tool
-    schema: S.Literal("fleet-host-budget/v1").pipe(S.annotateKey({ description: "The file's format" })),
-    budget: S.Struct({
-      turbo_concurrency: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-        S.annotateKey({ description: "How many tasks turbo starts at once" })
-      ),
-      vitest_max_workers: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-        S.annotateKey({ description: "How many workers each vitest run starts" })
-      )
-    }).pipe(S.annotateKey({ description: "The widths of one check run on this host" }))
-  }).pipe(S.annotate({ identifier: "BudgetWorkers", description: "The vitest width of the host budget file" }))
-) {}
-
-/**
- * The workers a budget file's text gives each Vitest run; none for text that is not a `fleet-host-budget/v1` file.
- */
-export const budgetWorkersOf = (text: string): O.Option<number> =>
-  O.map(S.decodeOption(S.fromJsonString(BudgetWorkers))(text), (file) => file.budget.vitest_max_workers)
-
-/** How many workers a run starts where no budget file says, before the cap of the CPUs less one. */
+/** How many workers a run starts where its config is the one to say, before the cap of the CPUs less one. */
 const fallbackWorkers = 4
 
 /**
  * How many workers a Vitest run starts when its config is the one to say: none on GitHub's runner, and none where
- * `VITEST_MAX_WORKERS` is set, which Vitest applies after the config in every project; otherwise the budget file's
- * count, else 4 capped at the CPUs less one (and never under one).
+ * `VITEST_MAX_WORKERS` is set, which Vitest applies after the config in every project; otherwise 4 capped at the CPUs
+ * less one (and never under one). The host's budget file is not read: a config could read a file only with a Promise
+ * or a Node module, and neither is written here.
  */
 export const defaultMaxWorkers = (input: {
   readonly githubActions: boolean
   readonly variable: O.Option<string>
-  readonly budget: O.Option<number>
   readonly cpus: number
 }): O.Option<number> =>
   input.githubActions || O.isSome(input.variable)
     ? O.none()
-    : O.some(O.getOrElse(input.budget, () => Math.max(1, Math.min(fallbackWorkers, input.cpus - 1))))
-
-/**
- * The host budget file's workers: the file `BEEP_HOST_BUDGET` names when that is an absolute path (a push's step
- * runs with a home of its own and is told the real file so), else `~/.config/beep/host-budget.json`. A file that is
- * missing, cannot be read or is not a budget gives none, as does a host with neither variable: a config that failed
- * here would fail every test run of every package.
- */
-const hostBudgetWorkers = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const budgetVariable = yield* Config.option(Config.String("BEEP_HOST_BUDGET"))
-  const named = O.filter(budgetVariable, (text) => path.isAbsolute(text))
-  const homeVariable = yield* Config.option(Config.String("HOME"))
-  const home = O.filter(homeVariable, Str.isNonEmpty)
-  const where = O.orElse(named, () => O.map(home, (folder) => path.join(folder, ".config", "beep", "host-budget.json")))
-  if (O.isNone(where)) return O.none<number>()
-  const contents = yield* fs.readFileString(where.value)
-  return budgetWorkersOf(contents)
-}).pipe(Effect.orElseSucceed(() => O.none<number>()))
+    : O.some(Math.max(1, Math.min(fallbackWorkers, input.cpus - 1)))
 
 /**
  * This run's worker count when the config is the one to say (`defaultMaxWorkers`, above), read once as the config
- * loads. The budget file is read only when neither `GITHUB_ACTIONS` nor `VITEST_MAX_WORKERS` is set, so a run the
- * check's runner starts, which always names `VITEST_MAX_WORKERS`, reads no file.
+ * loads, from the environment and the CPU count alone.
  */
-const maxWorkers = await Effect.runPromise(
+const maxWorkers = Effect.runSync(
   Effect.gen(function* () {
-    const githubActions = yield* Config.Boolean("GITHUB_ACTIONS").pipe(
-      Config.withDefault(false),
-      Effect.orElseSucceed(() => false)
-    )
-    const written = yield* Config.option(Config.String("VITEST_MAX_WORKERS")).pipe(
-      Effect.orElseSucceed(() => O.none<string>())
-    )
+    const environment = ConfigProvider.fromEnv()
+    const githubActions = yield* Config.Boolean("GITHUB_ACTIONS")
+      .pipe(Config.withDefault(false))
+      .parse(environment)
+      .pipe(Effect.orElseSucceed(() => false))
+    const written = yield* Config.option(Config.String("VITEST_MAX_WORKERS"))
+      .parse(environment)
+      .pipe(Effect.orElseSucceed(() => O.none<string>()))
     const variable = O.filter(written, Str.isNonEmpty)
-    const budget = githubActions || O.isSome(variable) ? O.none<number>() : yield* hostBudgetWorkers
-    return defaultMaxWorkers({ githubActions, variable, budget, cpus: Os.availableParallelism() })
-  }).pipe(Effect.provide([NodeFileSystem.layer, NodePath.layer]))
+    return defaultMaxWorkers({ githubActions, variable, cpus: Os.availableParallelism() })
+  })
 )
 
 /**

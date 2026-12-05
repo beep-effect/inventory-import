@@ -20,7 +20,7 @@ and one-off tools with `bunx`. Vitest, the dev server and Wrangler always run on
 from the repository root; `check`, `check:full`, `build`, `lint` and `test` go through the check's runner, which gives
 `turbo` the host's widths (how many tasks at once, and how many workers each Vitest run starts) and counts the run among
 the host's check runs; turbo caches each package's task and replays it when nothing it reads has changed. A bare
-`vitest run` in a package takes the host budget file's worker count, else 4 (`vitest.shared.ts`). The app's own scripts ("`apps/inventory`'s scripts", below) run with
+`vitest run` in a package starts 4 workers, or fewer on a small host (`vitest.shared.ts`). The app's own scripts ("`apps/inventory`'s scripts", below) run with
 `bun run --cwd apps/inventory <script>`, or plain `bun run <script>` inside `apps/inventory`.
 
 Every command of the three CLIs is reached from the root: `bun run beep <group> <command>`, `bun run beep app <group>

@@ -1,7 +1,7 @@
 ---
 type: History
 title: The entry points, bounded
-description: A bare vitest run takes the host budget's workers, else four, and the root's test, lint and build go through the check's runner; the tools' thread counts wait to be measured.
+description: A bare vitest run starts four workers, and the root's test, lint and build go through the check's runner; the tools' thread counts wait to be measured.
 date: 2026-12-04
 ---
 
@@ -25,29 +25,29 @@ On 2026-12-03 and 2026-12-04 the workstation ran out of memory with many agents 
 ## What changed for a bare test run
 
 `vitest.shared.ts` gives `limits` and `slowLimits` a `maxWorkers`, so every project of a run, fast and slow, takes the
-same count (Vitest refuses a run whose projects in one group differ in it). The count is Benjamin's answer of
-2026-12-04, "Budget file, else 4" (the decision
-`2026-12-04-check-footprint-how-many-workers-a-bare-vitest-starts` of the ideal-architecture exploration, on `main`):
+same count (Vitest refuses a run whose projects in one group differ in it). The count is 4, capped at the CPUs less
+one (Benjamin's answer of 2026-12-04, "Always 4, no file read":
+[the decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-a-bare-vitest-run-starts-four-workers.md)):
 
 | The run | Workers before | Workers after |
 | --- | --- | --- |
-| A bare `vitest run` on the workstation, with its budget file (`vitest_max_workers` 4) | 47 to 63 | 4 |
-| The same with no budget file, on 64 CPUs | 63 | 4 |
+| A bare `vitest run` on the 64-CPU workstation | 47 to 63 | 4 |
 | The same on 4 CPUs, or on 2 | 3, or 1 | 3, or 1 (4 capped at the CPUs less one) |
 | With `VITEST_MAX_WORKERS=<n>`, or `--maxWorkers=<n>` | n | n |
 | On GitHub's runner (`GITHUB_ACTIONS`) | Vitest's own | Vitest's own |
 | Started by the check's runner, which always sets `VITEST_MAX_WORKERS` | the runner's | the runner's |
 
-The budget file is the one `BEEP_HOST_BUDGET` names when that is an absolute path, else the one under `$HOME`, the rule
-the runner's own reading follows, so a step of the pre-push hook, which runs with the clone's own `HOME`, finds the
-real file. The file is read only when neither `GITHUB_ACTIONS` nor `VITEST_MAX_WORKERS` is set. A file that is missing,
-cannot be read or is not a `fleet-host-budget/v1` budget gives the fallback of 4, never an error: a config that threw
-would fail every test run of every package. `vitest.shared.ts` is loaded before any workspace package is built, so it
-reads the fields it needs with `effect` alone, in a schema of its own (`BudgetWorkers`). That schema requires the same
-two widths as the runner's `HostBudgetFile` (`turbo_concurrency` and `vitest_max_workers`, each at least 1), and a test
-of the CLI decodes a good file and five bad ones with both, so a bare run and the runner take or refuse each file alike.
-A bare run in watch mode (`vitest` with no `run`) takes the same default: on a host of 4 to 7 CPUs with no budget file
-that is one worker more than Vitest's own watch default of half the CPUs; everywhere else it is the same or fewer.
+The first build of this read the host budget file's `vitest_max_workers` and fell back to 4, as Benjamin had first
+answered ("Budget file, else 4"). Hosted CI refused it: the read needed an `await` at the top of `vitest.shared.ts`,
+which the promise law allows nowhere, and the only synchronous read is `node:fs`, which the Effect diagnostics refuse.
+Asked again with that known, he chose the plain 4. The budget file's count is 4 today, so a bare run on the
+workstation starts the same workers either way; a later change to `vitest_max_workers` in the file does not reach a
+bare run, and `VITEST_MAX_WORKERS=<n>` is the way to give one another count. Turned down: a Vite plugin hook that
+reads the file as an Effect run as a Promise, with `vitest.shared.ts` among the promise law's entry points and a
+`plugins` line in all 44 workspace configs; and `node:fs` under an exception to the diagnostics.
+
+A bare run in watch mode (`vitest` with no `run`) takes the same default: on a host of 4 to 7 CPUs that is one worker
+more than Vitest's own watch default of half the CPUs; everywhere else it is the same or fewer.
 
 Every workspace's Vitest config takes the shared limits by name, or, as `apps/inventory/vitest.slow.config.ts` does,
 merges a base that does; a test of the CLI walks them. The scratchpad's config imports nothing from the workspaces: it
@@ -93,14 +93,13 @@ CI's widths are unchanged, and no workflow file changed.
 Nothing ran on the workstation: its compute was held back for the agents already on it. No test, type check, law or
 command of this change ran here; CI is the check. Every changed line was read against the types it uses and the
 installed source: Vitest applies `VITEST_MAX_WORKERS` and `--maxWorkers` after the config in every project, and `effect`
-4.2.0's `Config`, `Schema.Opaque`, `Schema.fromJsonString`, `Schema.decodeOption` and the platform's
-`NodeFileSystem.layer` and `NodePath.layer` are as used. `docs/commands.md` was regenerated with
+4.2.0's `Config` is as used. `docs/commands.md` was regenerated with
 `bun run beep docs commands --write`. Not verified: the worker count of a bare run and of `bun run test` in the process
 list, and the hash change the edit of `vitest.shared.ts` makes once to `test`, `test:slow` and `fold` (it is one of
 their inputs); both are for the host once it has room.
 
 The tests CI runs for this: `VitestShared.test.ts` (the default, the same count in every project, the census of the
-configs, the budget file read alike), `CheckRoot.test.ts` (the root's lines and the tasks each gives turbo),
+configs), `CheckRoot.test.ts` (the root's lines and the tasks each gives turbo),
 `CheckRecorder.test.ts` (the three commands hand turbo those tasks through the runner and record as `Root`),
 `CheckHistory.test.ts` (the table and the kind filter tell them apart), `CheckRecord.property.test.ts` (`RootRun`
 generates only valid values) and `TurboCache.test.ts` (the Vitest configs the census reads are inputs of the CLI's

@@ -161,11 +161,10 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `turbo.json`), and turbo's width is not hashed, so no width changes a cache key. CI names both of its widths in each
   step the runner starts (the `laws` job turbo's ten and one test worker), so the host's never replace them (`packages/tooling/tool/cli/test/HostBudget.test.ts`);
   `HostBudget.schema.ts` holds the rule. A `vitest run` started outside the runner (by hand, in a package) is bounded
-  by `vitest.shared.ts`: with no `VITEST_MAX_WORKERS` and not on GitHub's runner, every project of the run starts the
-  budget file's `vitest_max_workers` workers (the file `BEEP_HOST_BUDGET` names, else the one under `$HOME`), else 4,
-  at most the CPUs less one; Vitest's own default is a worker for every CPU but one, 47 to 63 on a 64-CPU host.
-  `VITEST_MAX_WORKERS=<n>` and `--maxWorkers=<n>` still win, since Vitest applies both after the config, and a budget
-  file that is missing or not valid gives the 4, never a failure.
+  by `vitest.shared.ts`: with no `VITEST_MAX_WORKERS` and not on GitHub's runner, every project of the run starts 4
+  workers, at most the CPUs less one; Vitest's own default is a worker for every CPU but one, 47 to 63 on a 64-CPU
+  host. `VITEST_MAX_WORKERS=<n>` and `--maxWorkers=<n>` still win, since Vitest applies both after the config. The
+  budget file is not read for a bare run: a config could read a file only with a Promise or a Node module.
   Every such run also leaves a record, on a workstation and on GitHub's runner alike: `bun run check`, `check:changed`, `check run`, `check laws`,
   `check packages`, `check types`, `check proofs`, `bun run test`, `lint` and `build`, `ci preflight` and the pre-push hook (the push and each of its
   steps) append a `Started` and an `Ended` line to `~/.cache/beep/check-records/<host>.ndjson` (`XDG_CACHE_HOME` in
