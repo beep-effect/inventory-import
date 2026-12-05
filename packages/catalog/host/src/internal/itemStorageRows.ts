@@ -16,12 +16,8 @@ import { copyFields, heldItemRows } from "./heldItemRows.ts"
 import { $I } from "./identity.ts"
 import { itemReadFields } from "./itemRow.ts"
 
-/**
- * All stored columns of `itemRowCopy`, including those omitted from the reader.
- *
- * @category models
- */
-export class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly brand: unique symbol }>()(
+/** All stored columns of `itemRowCopy`, including those omitted from the reader. */
+class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...copyFields,
     organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
@@ -31,12 +27,8 @@ export class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { rea
   }).pipe($I.annotate("ItemRowCopyStorageRow", { description: "The complete stored row of itemRowCopy" }))
 ) {}
 
-/**
- * All stored columns of `item`, including those omitted from the reader.
- *
- * @category models
- */
-export class ItemStorageRow extends S.Opaque<ItemStorageRow, { readonly brand: unique symbol }>()(
+/** All stored columns of `item`, including those omitted from the reader. */
+class ItemStorageRow extends S.Opaque<ItemStorageRow, { readonly brand: unique symbol }>()(
   S.Struct({
     ...itemReadFields,
     organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),

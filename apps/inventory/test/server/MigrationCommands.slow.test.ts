@@ -42,6 +42,7 @@ const fixture = Effect.gen(function* () {
   for (const file of [
     ...sources,
     "packages/access/host/src/internal",
+    "packages/catalog/host/src/internal",
     ...A.map(
       ["cli/src", "src/build", "src/internal/identity.ts", "package.json", "migrations", "drizzle.config.ts"],
       (f) => path.join(inventory, f)

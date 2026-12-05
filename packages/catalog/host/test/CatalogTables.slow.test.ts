@@ -136,10 +136,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         // stored unnamed until their family's rebuild.
         if (A.contains(namedFamilies, declared.table)) {
           expect(A.sort(A.getSomes(A.map(stored.checks, (c) => c.name)), Str.Order), declared.table).toEqual(
-            A.sort(
-              A.map(declared.checks, (c) => c.name),
-              Str.Order
-            )
+            A.sort(A.getSomes(A.map(declared.checks, (c) => c.name)), Str.Order)
           )
         } else {
           expect(
