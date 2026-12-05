@@ -14,6 +14,8 @@ answer: "Merge now, check after"
 decides: goals/check-footprint#2
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hook-clean-up-merges-after-its-host-checks"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-hooks-steps-keep-the-hosts-tmpdir-until-the-short-folder#what the host checks show is fixed in a pull request of its own, for the break found before the merge"
 ---
 
 I chose that the pull request moving the pre-push hook's clones to a lease folder on disk merges now, on CI, and
