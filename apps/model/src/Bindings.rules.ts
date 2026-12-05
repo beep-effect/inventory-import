@@ -1,17 +1,9 @@
 /**
- * What the model's Worker is bound to beyond its own Durable Objects, as the stack hands it: the site's D1 database
- * (`DB`), the site's sign-in secret (`BETTER_AUTH_SECRET`) and whether the site's cookie is a Secure one
- * (`BETTER_AUTH_SECURE_COOKIES`). The database stays declared in the stack (Benjamin, 2026-11-27, "Stay in
- * packages/infra"), which binds it to both Workers, so this app never declares it and never imports the stack: the
- * stack provides `ModelWorkerEnv` when it yields the Worker (`packages/infra/src/Inventory.stack.ts`). A Worker started
- * from its bundle reads its bindings from its own `env`, not from these props, so there the reference keeps its empty
- * default. The dedicated authentication trial also binds its uncached Hyperdrive connection as `AUTH_DATABASE`.
+ * Names the database and sign-in settings the infrastructure stack binds to the model Worker. Both Workers use the
+ * same database and signing secret, and agree on whether cookies require HTTPS. The dedicated authentication trial
+ * also receives an uncached Hyperdrive binding. Bundled Workers read their bindings from the execution environment.
  *
- * **Details**
- *
- * The one thing not to break: the names here are the names the stack binds, and the names the Worker reads
- * (`boundDatabase` and `SignIn.layer.ts`'s settings). A name that differs reads nothing, and every call fails, so the stack
- * names none of them: it hands its values to `modelWorkerEnv`.
+ * decision: 2026-11-27-model-database-declaration
  *
  * @packageDocumentation
  */
@@ -37,14 +29,14 @@ import { $I } from "./internal/identity.ts"
 export const databaseBinding = "DB"
 
 /**
- * The setting the site's signing secret is under, on this Worker as on the site's (`SignIn.layer.ts` reads it).
+ * The setting the site's signing secret is under, on this Worker as on the site's.
  *
  * @category constants
  */
 export const secretBinding = "BETTER_AUTH_SECRET"
 
 /**
- * The setting that says whether the site's cookie is a Secure one (`SignIn.layer.ts` reads it): `"true"` or `"false"`.
+ * The setting that says whether the site's cookie is a Secure one: `"true"` or `"false"`.
  *
  * @category constants
  */
