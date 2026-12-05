@@ -233,7 +233,7 @@ describe("the menus' shortcuts from inside an editor", () => {
 describe("each kind of editor saves with keys alone", () => {
   const items = Result.getOrThrow(itemsTable)
   const columnOf = (name: string) => O.getOrThrow(A.findFirst(items.columns, (column) => column.property.name === name))
-  const boxOf = (name: string) => readingOf(items.kit, columnOf(name), itemReadingOf(name))
+  const boxOf = (name: string) => readingOf(items.kit, columnOf(name), itemReadingOf(columnOf(name)))
   const cellOf = (name: string) =>
     CellAt.make({ row: RecordKey.make("00000001-0000-4000-8000-000000000001"), property: PropertyApiName.make(name) })
 

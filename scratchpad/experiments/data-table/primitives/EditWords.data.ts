@@ -30,6 +30,13 @@ export const unreadWords = {
 export const emptyWords = "is empty. It needs a value."
 
 /**
+ * What follows a column's heading when its box holds a whole number below 0 and the column counts from 0.
+ *
+ * @category data
+ */
+export const belowZeroWords = "cannot be below 0."
+
+/**
  * What follows a column's heading when its box holds what a catalog value type's owner cannot read: a cost, a day.
  *
  * @category data

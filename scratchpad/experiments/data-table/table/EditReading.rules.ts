@@ -21,7 +21,7 @@ import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import { DecimalText, Day, formatPlainDecimal } from "../core/Value/Value.model.ts"
-import { emptyWords, unreadWords } from "../primitives/EditWords.data.ts"
+import { belowZeroWords, emptyWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { EditValue } from "./Edit.ts"
 import { editorOf } from "./Edit.policy.ts"
 import type { Kit } from "./Kit.ts"
@@ -72,6 +72,13 @@ export const unreadSentence = (column: ReadColumn): string =>
  * @category formatting
  */
 export const emptySentence = (column: ReadColumn): string => `${column.label} ${emptyWords}`
+
+/**
+ * What a box says of a whole number below 0 in a column that counts from 0.
+ *
+ * @category formatting
+ */
+export const belowZeroSentence = (column: ReadColumn): string => `${column.label} ${belowZeroWords}`
 
 /**
  * A value of the column's data type as the edit's value: none for a value not of that type, or of a type that does

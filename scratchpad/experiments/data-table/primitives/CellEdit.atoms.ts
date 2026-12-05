@@ -39,7 +39,7 @@ import {
   undoOf,
   undoRefusedSentence
 } from "../table/EditLog.rules.ts"
-import type { ColumnReading, EditReading } from "../table/EditReading.rules.ts"
+import type { ColumnReading, EditReading, ReadColumn } from "../table/EditReading.rules.ts"
 import { heldOf, readingOf, rowValueOf } from "../table/EditReading.rules.ts"
 import type { Kit } from "../table/Kit.ts"
 import type { Metadata } from "../table/Metadata.ts"
@@ -69,7 +69,7 @@ export interface CellEditConfig<Row> {
   readonly kit: Kit
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
   /** The table's own reading of a column's box, where it names one. */
-  readonly own: (property: string) => O.Option<ColumnReading>
+  readonly own: (column: ReadColumn) => O.Option<ColumnReading>
   /** What a column says before a value saves, where the value changes what other cells of its row mean. */
   readonly notice: (property: string) => O.Option<(row: Row, after: EditValue) => O.Option<string>>
   /** Every row the table holds. */
@@ -197,7 +197,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
   const readings = MutableHashMap.empty<string, EditReading>()
   const readingFor = (column: ResolvedColumn<Row>): EditReading =>
     O.getOrElse(MutableHashMap.get(readings, column.property.name), () => {
-      const reading = readingOf(config.kit, column, config.own(column.property.name))
+      const reading = readingOf(config.kit, column, config.own(column))
       MutableHashMap.set(readings, column.property.name, reading)
       return reading
     })

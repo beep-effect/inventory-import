@@ -16,8 +16,8 @@ import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Rev
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
 
 import { catalogDayOf } from "../kit/CatalogValueTypes.data.ts"
-import type { ColumnReading } from "../table/EditReading.rules.ts"
-import { ownReading } from "../table/EditReading.rules.ts"
+import type { ColumnReading, ReadColumn } from "../table/EditReading.rules.ts"
+import { belowZeroSentence, ownReading } from "../table/EditReading.rules.ts"
 import { EditValue } from "../table/Edit.ts"
 
 /**
@@ -38,15 +38,24 @@ export const itemFormWords = {
 const said = <A>(found: O.Option<A>, sentence: string): Result.Result<A, string> =>
   O.match(found, { onNone: () => Result.fail(sentence), onSome: Result.succeed })
 
+// A count read as plain digits; a whole number below 0 refused in its own words, naming the column; anything else in
+// the column's own sentence.
+const countOf = (column: ReadColumn, text: string, unread: string): Result.Result<number, string> => {
+  const trimmed = Str.trim(text)
+  const belowZero =
+    Str.startsWith("-")(trimmed) && O.exists(readCount(Str.slice(1)(trimmed)), (count) => count > 0)
+  return belowZero ? Result.fail(belowZeroSentence(column)) : said(readCount(trimmed), unread)
+}
+
 const integerOf = (value: EditValue) => (EditValue.guards.Integer(value) ? O.some(value.value) : O.none())
 
 /**
- * The Items table's readings, by the property each column shows: the name trimmed by its own rule, the cost from its
- * digits, the two counts as plain digits only, the day received as year, month and day.
+ * The Items table's readings of a column, by the property it shows: the name trimmed by its own rule, the cost from its
+ * digits, the two counts as plain digits only and never below 0, the day received as year, month and day.
  *
  * @category data
  */
-export const itemReadings: Readonly<Record<string, ColumnReading>> = {
+export const itemReadings = (column: ReadColumn): Readonly<Record<string, ColumnReading>> => ({
   name: ownReading({
     read: (text) => {
       const name = cellValue(text)
@@ -70,14 +79,14 @@ export const itemReadings: Readonly<Record<string, ColumnReading>> = {
   }),
   quantityOnHand: ownReading({
     read: (text) =>
-      isBlank(text) ? Result.fail(itemFormWords.quantityEmpty) : said(readCount(text), itemFormWords.quantityUnread),
+      isBlank(text) ? Result.fail(itemFormWords.quantityEmpty) : countOf(column, text, itemFormWords.quantityUnread),
     show: (quantity: number) => `${quantity}`,
     as: (value) => EditValue.cases.Integer.make({ value }),
     from: integerOf,
     emptyReadsBlank: false
   }),
   reorderPoint: ownReading({
-    read: (text) => said(readCount(text), itemFormWords.reorderUnread),
+    read: (text) => countOf(column, text, itemFormWords.reorderUnread),
     show: (count: number) => `${count}`,
     as: (value) => EditValue.cases.Integer.make({ value }),
     from: integerOf,
@@ -90,11 +99,12 @@ export const itemReadings: Readonly<Record<string, ColumnReading>> = {
     from: (value) => (EditValue.guards.Date(value) ? O.some(value.value) : O.none()),
     emptyReadsBlank: true
   })
-}
+})
 
 /**
  * The Items table's own reading of one column, where it names one.
  *
  * @category getters
  */
-export const itemReadingOf = (property: string): O.Option<ColumnReading> => R.get(itemReadings, property)
+export const itemReadingOf = (column: ReadColumn): O.Option<ColumnReading> =>
+  R.get(itemReadings(column), column.property.name)

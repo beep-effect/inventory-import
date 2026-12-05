@@ -27,7 +27,7 @@ const everyColumn = (type: PropertyTypeKind) =>
   O.getOrThrow(A.findFirst(everyType.columns, (column) => column.property.definition.dataType.type === type))
 
 // The Items table's box for a column: its own reading, as the table names it.
-const itemsBox = (name: string) => readingOf(items.kit, itemColumn(name), itemReadingOf(name))
+const itemsBox = (name: string) => readingOf(items.kit, itemColumn(name), itemReadingOf(itemColumn(name)))
 // The Every type table's box for a column of a type: it names none, so its value type's or the floor's.
 const everyBox = <Row>(column: ResolvedColumn<Row>) => readingOf(everyType.kit, column, O.none())
 
@@ -43,7 +43,6 @@ const said = (box: S.Codec<EditValue, string>, text: string) =>
 describe("how a cell's box reads what is typed", () => {
   it.each([
     ["21.5", "quantityOnHand", itemFormWords.quantityUnread],
-    ["-5", "quantityOnHand", itemFormWords.quantityUnread],
     ["1,000", "quantityOnHand", itemFormWords.quantityUnread],
     ["", "quantityOnHand", itemFormWords.quantityEmpty],
     ["12.12345", "unitCost", itemFormWords.costUnread],
@@ -53,6 +52,22 @@ describe("how a cell's box reads what is typed", () => {
     ["5.5", "reorderPoint", itemFormWords.reorderUnread]
   ] as const)("%j in %s says Items' own sentence", (typed, column, sentence) => {
     expect(said(itemsBox(column), typed)).toContain(sentence)
+  })
+
+  it.each([
+    ["-5", "quantityOnHand", "Qty on hand cannot be below 0."],
+    [" -120 ", "quantityOnHand", "Qty on hand cannot be below 0."],
+    ["-5", "reorderPoint", "Reorder point cannot be below 0."]
+  ] as const)("%j in %s is refused in its own words, naming the column", (typed, column, sentence) => {
+    expect(said(itemsBox(column), typed)).toBe(sentence)
+  })
+
+  it.each([
+    ["-21.5", "quantityOnHand", itemFormWords.quantityUnread],
+    ["-0", "quantityOnHand", itemFormWords.quantityUnread],
+    ["--5", "quantityOnHand", itemFormWords.quantityUnread]
+  ] as const)("%j in %s is not a whole number below 0, and keeps Items' sentence", (typed, column, sentence) => {
+    expect(said(itemsBox(column), typed)).toBe(sentence)
   })
 
   it("4.5x in a decimal column the table names no reading for says the floor's words, naming the column", () => {
