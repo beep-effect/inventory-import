@@ -14,6 +14,11 @@ import { themeWords } from "@inventory/ui/Theme.data"
 import { Button } from "@inventory/ui/components/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
+/**
+ * Switches the page theme and labels the button with the theme it will activate.
+ *
+ * @category constructors
+ */
 export function ThemeToggle() {
   const setTheme = useAtomSet(theme)
   const next = useAtomValue(resolvedTheme) === "Dark" ? "Light" : "Dark"

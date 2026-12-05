@@ -5,6 +5,8 @@
  * Each broken rule is one `PointerFinding`, data that names the rule, the enrolment entry and the field; nothing here
  * fails or throws.
  *
+ * **Details**
+ *
  * Do not break: the rules read only their arguments. The marks are read from the schemas' ASTs, never from source
  * text, and a field's mark only from its key annotations (section 3.1), so a field whose schema is itself an enrolled
  * record is not taken for pointed. P13 is the one rule that says a mark is the right one; P1 to P12 say it is well
@@ -74,7 +76,15 @@ const entryFields = {
   )
 } as const
 
-/** An enrolled record: a struct, or a class over one, that points at a class of the vocabulary. */
+/**
+ * An enrolled record that points at one class
+ *
+ * **Details**
+ *
+ * An enrolled record: a struct, or a class over one, that points at a class of the vocabulary.
+ *
+ * @category models
+ */
 export class RecordEntry extends S.Opaque<RecordEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     ...entryFields,
@@ -82,8 +92,12 @@ export class RecordEntry extends S.Opaque<RecordEntry, { readonly brand: unique 
     as: S.tag("record")
   }).pipe($I.annotate("RecordEntry", { description: "An enrolled record that points at one class" }))
 ) {}
-/** `RecordEntry` on the wire. */
 export declare namespace RecordEntry {
+  /**
+   * `RecordEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -92,7 +106,11 @@ export declare namespace RecordEntry {
   }
 }
 
-/** An enrolled union of literals that points at a concept scheme. */
+/**
+ * An enrolled union of literals that points at one scheme
+ *
+ * @category models
+ */
 export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     ...entryFields,
@@ -100,8 +118,12 @@ export class SchemeEntry extends S.Opaque<SchemeEntry, { readonly brand: unique 
     as: S.tag("scheme")
   }).pipe($I.annotate("SchemeEntry", { description: "An enrolled union of literals that points at one scheme" }))
 ) {}
-/** `SchemeEntry` on the wire. */
 export declare namespace SchemeEntry {
+  /**
+   * `SchemeEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -140,7 +162,15 @@ const CollectionReference = S.String.check(S.isPattern(/^[^#]+#[A-Z][A-Za-z0-9]{
   $I.annotate("CollectionReference", { description: "An enrolled variant written as file#Export.variant" })
 )
 
-/** An enrolled collection: an array of one variant of an enrolled record, carrying no mark of its own. */
+/**
+ * An enrolled array of one record's variant
+ *
+ * **Details**
+ *
+ * An enrolled collection: an array of one variant of an enrolled record, carrying no mark of its own.
+ *
+ * @category models
+ */
 export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand: unique symbol }>()(
   S.Struct({
     ...entryFields,
@@ -149,8 +179,12 @@ export class CollectionEntry extends S.Opaque<CollectionEntry, { readonly brand:
     of: CollectionReference
   }).pipe($I.annotate("CollectionEntry", { description: "An enrolled array of one record's variant" }))
 ) {}
-/** `CollectionEntry` on the wire. */
 export declare namespace CollectionEntry {
+  /**
+   * `CollectionEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -161,9 +195,15 @@ export declare namespace CollectionEntry {
 }
 
 /**
+ * An enrolled export that stands for no term, and says why
+ *
+ * **Details**
+ *
  * An enrolled export that stands for no term (decision 21): its own annotations carry `noTerm` with a closed reason,
  * such as the sign-in page's `Membership`, which holds no member id and so names no membership. Enrolled, a mark on
  * it is read by a gate; none of its fields carries one (P15).
+ *
+ * @category models
  */
 export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -172,8 +212,12 @@ export class NoTermEntry extends S.Opaque<NoTermEntry, { readonly brand: unique 
     as: S.tag("noTerm")
   }).pipe($I.annotate("NoTermEntry", { description: "An enrolled export that stands for no term, and says why" }))
 ) {}
-/** `NoTermEntry` on the wire. */
 export declare namespace NoTermEntry {
+  /**
+   * `NoTermEntry` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly export: string
@@ -182,7 +226,15 @@ export declare namespace NoTermEntry {
   }
 }
 
-/** One entry of `enrolment.json`. */
+/**
+ * One enrolled export and what it is enrolled as
+ *
+ * **Details**
+ *
+ * One entry of `enrolment.json`.
+ *
+ * @category models
+ */
 export const EnrolmentEntry = EntryKind.mapMembers(() =>
   Tuple.make(
     RecordEntry.annotateKey({ description: "A record placed on a class" }).pipe(S.Opaque<RecordEntry>()),
@@ -201,21 +253,35 @@ export const EnrolmentEntry = EntryKind.mapMembers(() =>
     keyOf: (entry: RecordEntry | SchemeEntry | CollectionEntry | NoTermEntry): string => `${entry.file}#${entry.export}`
   }))
 )
-/** Runtime type of {@link EnrolmentEntry}. */
 export type EnrolmentEntry = typeof EnrolmentEntry.Type
-/** `EnrolmentEntry` on the wire. */
 export declare namespace EnrolmentEntry {
+  /**
+   * `EnrolmentEntry` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = RecordEntry.Encoded | SchemeEntry.Encoded | CollectionEntry.Encoded | NoTermEntry.Encoded
 }
 
-/** The committed enrolment list, in the order it is written. */
+/**
+ * Every export gate 5 reads, and what each is enrolled as
+ *
+ * **Details**
+ *
+ * The committed enrolment list, in the order it is written.
+ *
+ * @category models
+ */
 export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One enrolled export" })).pipe(
   $I.annotate("Enrolment", { description: "Every export gate 5 reads, and what each is enrolled as" })
 )
-/** Runtime type of {@link Enrolment}. */
 export type Enrolment = typeof Enrolment.Type
-/** `Enrolment` on the wire. */
 export declare namespace Enrolment {
+  /**
+   * `Enrolment` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<EnrolmentEntry.Encoded>
 }
 
@@ -224,8 +290,14 @@ export declare namespace Enrolment {
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * A rule of gate 5
+ *
+ * **Details**
+ *
  * The rules gate 5 runs, by their names in report 14 section 6.5, P14 for report 05's V14 (party slice, step 3) and P15
  * for an export enrolled as standing for no term (step 7).
+ *
+ * @category models
  */
 export const PointerRule = LiteralKit([
   "P1",
@@ -244,10 +316,13 @@ export const PointerRule = LiteralKit([
   "P14",
   "P15"
 ]).pipe($I.annotate("PointerRule", { description: "A rule of gate 5" }))
-/** Runtime type of {@link PointerRule}. */
 export type PointerRule = typeof PointerRule.Type
-/** `PointerRule` on the wire. */
 export declare namespace PointerRule {
+  /**
+   * `PointerRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "P1"
     | "P2"
@@ -266,7 +341,15 @@ export declare namespace PointerRule {
     | "P15"
 }
 
-/** One broken rule: the entry (`file#export`, or `vocabulary` for P11) and the field or property it names, if any. */
+/**
+ * One broken rule of gate 5
+ *
+ * **Details**
+ *
+ * One broken rule: the entry (`file#export`, or `vocabulary` for P11) and the field or property it names, if any.
+ *
+ * @category models
+ */
 export class PointerFinding extends S.Opaque<PointerFinding, { readonly brand: unique symbol }>()(
   S.Struct({
     rule: PointerRule.pipe(S.annotateKey({ description: "The rule that is broken" })),
@@ -275,8 +358,12 @@ export class PointerFinding extends S.Opaque<PointerFinding, { readonly brand: u
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
   }).pipe($I.annotate("PointerFinding", { description: "One broken rule of gate 5" }))
 ) {}
-/** `PointerFinding` on the wire. */
 export declare namespace PointerFinding {
+  /**
+   * `PointerFinding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: PointerRule.Encoded
     readonly entry: string
@@ -285,7 +372,15 @@ export declare namespace PointerFinding {
   }
 }
 
-/** One row of P13's table: the mark section 3 gives one field of one enrolled record, as the reader reads it. */
+/**
+ * The mark one field of an enrolled record must carry
+ *
+ * **Details**
+ *
+ * One row of P13's table: the mark section 3 gives one field of one enrolled record, as the reader reads it.
+ *
+ * @category models
+ */
 export class Placement extends S.Opaque<Placement, { readonly brand: unique symbol }>()(
   S.Struct({
     entry: S.String.pipe(S.annotateKey({ description: "The record's file#export" })),
@@ -293,8 +388,12 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
     mark: MarkReading.pipe(S.annotateKey({ description: "The mark the field must carry" }))
   }).pipe($I.annotate("Placement", { description: "The mark one field of an enrolled record must carry" }))
 ) {}
-/** `Placement` on the wire. */
 export declare namespace Placement {
+  /**
+   * `Placement` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: string
     readonly field: string
@@ -303,9 +402,15 @@ export declare namespace Placement {
 }
 
 /**
+ * The vocabulary and metadata inspected by gate 5
+ *
+ * **Details**
+ *
  * What gate 5 reads: the decoded vocabulary and the prefix its CURIEs carry, the class whose instances are tenants
  * (P6), the slices a position may be deferred to (P9), the enrolment list, the schemas `Enrolled.data.ts` maps it to, the
  * variants of each enrolled `Model.Class`, and P13's table.
+ *
+ * @category models
  */
 export class PointerInput extends S.Opaque<PointerInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -320,8 +425,12 @@ export class PointerInput extends S.Opaque<PointerInput, { readonly brand: uniqu
     ).pipe(S.annotateKey({ description: "The expected field placements" }))
   }).pipe($I.annotate("PointerInput", { description: "The vocabulary and metadata inspected by gate 5" }))
 ) {}
-/** `PointerInput` on the wire. */
 export declare namespace PointerInput {
+  /**
+   * `PointerInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vocabulary: Vocabulary.Encoded
     readonly prefix: string
@@ -376,6 +485,11 @@ const domainFits: {
   O.match(domain, { onNone: () => true, onSome: (named) => A.contains(lineage(vocabulary, key, []), named) })
 )
 
+/**
+ * The two parts of a concept's local name
+ *
+ * @category models
+ */
 export class ConceptName extends S.Opaque<ConceptName, { readonly brand: unique symbol }>()(
   S.Struct({
     scheme: S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
@@ -387,8 +501,12 @@ export class ConceptName extends S.Opaque<ConceptName, { readonly brand: unique 
   }).pipe($I.annotate("ConceptName", { description: "The two parts of a concept's local name" }))
 ) {}
 
-/** `ConceptName` on the wire. */
 export declare namespace ConceptName {
+  /**
+   * The encoded form accepted by the `ConceptName` schema, with `scheme`, `notation`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly scheme: string
     readonly notation: string
@@ -401,6 +519,8 @@ export declare namespace ConceptName {
  * **Details**
  *
  * Its spelling is `<SchemeKey>-<notation>`.
+ *
+ * @category models
  */
 export const ConceptLocal = S.String.check(
   S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme-.+$/, { expected: "a concept's local name, <SchemeKey>-<notation>" })
@@ -416,10 +536,13 @@ export const ConceptLocal = S.String.check(
   ),
   $I.annotate("ConceptLocal", { description: "A concept's local name decoded as its scheme key and notation" })
 )
-/** Runtime type of {@link ConceptLocal}. */
 export type ConceptLocal = typeof ConceptLocal.Type
-/** `ConceptLocal` on the wire. */
 export declare namespace ConceptLocal {
+  /**
+   * `ConceptLocal` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -869,15 +992,27 @@ const noTermFindings: {
   return [...own, ...fields]
 })
 
-/** The variants supplied by a Model.Class */
+/**
+ * The variants supplied by a Model.Class
+ *
+ * **Details**
+ *
+ * Runtime type of a model variant name.
+ * A model variant name on the wire.
+ *
+ * @category models
+ */
 // literal-case: these names are members of Effect's Model.Class
 export const ModelVariant = LiteralKit(["select", "insert", "update", "json", "jsonCreate", "jsonUpdate"]).pipe(
   $I.annotate("ModelVariant", { description: "The variants supplied by a Model.Class" })
 )
-/** Runtime type of a model variant name. */
 export type ModelVariant = typeof ModelVariant.Type
-/** A model variant name on the wire. */
 export declare namespace ModelVariant {
+  /**
+   * The model variant name used to select a schema.
+   *
+   * @category models
+   */
   // literal-case: these names are members of Effect's Model.Class
   export type Encoded = "select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate"
 }
@@ -1060,12 +1195,51 @@ type EnrolledSchemas = Readonly<Record<string, S.Top>>
 type VariantSchemas = Readonly<Record<string, EnrolledSchemas>>
 
 /**
- * Runs P1 to P15 and returns every finding: none when every enrolled schema is marked as section 3 says.
+ * Runs P1 to P15 and returns every finding. The list is empty when all enrolled schemas and their variants
+ * satisfy the pointer rules in section 3.
  *
- * @example pointerFindings(input, enrolled, variants) // []
+ * @category getters
  */
 export const pointerFindings: {
+  /**
+   * Data-last. Detecting a schema missing from the enrolment list.
+   *
+   * **Example** (Detecting a schema missing from the enrolment list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { PointerInput, pointerFindings } from "./Pointers.rules.ts"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * const input = PointerInput.make({ vocabulary: terms, prefix: "inv", tenant: "Tenant", slices: [], enrolment: [], placements: [] })
+   * const found = pointerFindings({ Unlisted: S.String }, {})(input)
+   * A.some(found, (item) => item.entry === "Unlisted" && item.rule === "P1") // => true
+   * ```
+   */
   (enrolled: EnrolledSchemas, variants: VariantSchemas): (input: PointerInput) => ReadonlyArray<PointerFinding>
+  /**
+   * Data-first. Detecting a schema missing from the enrolment list.
+   *
+   * **Example** (Detecting a schema missing from the enrolment list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { PointerInput, pointerFindings } from "./Pointers.rules.ts"
+   * import { Vocabulary } from "@beep/vocabulary/Model"
+   * import { vocabulary } from "@inventory/kernel/Terms"
+   * import * as Effect from "effect/Effect"
+   * import * as S from "effect/Schema"
+   *
+   * const terms = await Effect.runPromise(S.decodeEffect(Vocabulary)(vocabulary))
+   * const input = PointerInput.make({ vocabulary: terms, prefix: "inv", tenant: "Tenant", slices: [], enrolment: [], placements: [] })
+   * const found = pointerFindings(input, { Unlisted: S.String }, {})
+   * A.some(found, (item) => item.entry === "Unlisted" && item.rule === "P1") // => true
+   * ```
+   */
   (input: PointerInput, enrolled: EnrolledSchemas, variants: VariantSchemas): ReadonlyArray<PointerFinding>
 } = dual(
   3,

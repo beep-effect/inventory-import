@@ -291,7 +291,11 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   return { segments, notices }
 })
 
-/** Rebuild from both queues, including runs whose only output was an idle receipt. */
+/**
+ * Rebuild from both queues, including runs whose only output was an idle receipt.
+ *
+ * @category programs
+ */
 export const rebuild = Effect.fn("agents.rebuild")(function* (
   input: RebuildInput
 ): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {

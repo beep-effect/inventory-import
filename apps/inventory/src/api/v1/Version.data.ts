@@ -7,8 +7,16 @@
  * @packageDocumentation
  */
 
-/** The path every endpoint of this version of the API starts with. */
+/**
+ * The path every endpoint of this version of the API starts with.
+ *
+ * @category constants
+ */
 export const apiPrefix = "/api/v1"
 
-/** Where the browser asks who is signed in (`IdentityApi`'s `session` endpoint, `SessionState`). */
+/**
+ * Where the browser asks who is signed in (`IdentityApi`'s `session` endpoint, `SessionState`).
+ *
+ * @category constants
+ */
 export const sessionPath = `${apiPrefix}/identity/session`

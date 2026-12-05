@@ -15,7 +15,11 @@ import { perKey } from "@beep/browser/PerKey"
 import { sidebarWasOpen } from "./ContentWidth.browser.ts"
 import { drawerBelow, narrowBelow, sidebarFolded, sidebarOpen } from "./ContentWidth.data.ts"
 
-/** The window's width, following it as it is resized. */
+/**
+ * The window's width, following it as it is resized.
+ *
+ * @category constants
+ */
 export const windowWidth: Atom.Atom<number> = Atom.readable((get) => {
   const follow = () => get.setSelf(window.innerWidth)
   window.addEventListener("resize", follow)
@@ -23,22 +27,46 @@ export const windowWidth: Atom.Atom<number> = Atom.readable((get) => {
   return window.innerWidth
 })
 
-/** Whether the sidebar is open (not folded to its icons): the shell's sidebar is controlled by this atom. */
+/**
+ * Whether the sidebar is open (not folded to its icons): the shell's sidebar is controlled by this atom.
+ *
+ * @category constants
+ */
 export const sidebarExpanded = Atom.make(sidebarWasOpen()).pipe(Atom.keepAlive)
 
-/** Whether the window is narrow enough for the sidebar to be a drawer that takes no room. */
+/**
+ * Whether the window is narrow enough for the sidebar to be a drawer that takes no room.
+ *
+ * @category constants
+ */
 export const sidebarIsDrawer: Atom.Atom<boolean> = Atom.map(windowWidth, (width) => width < drawerBelow)
 
-/** How many pixels beside the page the sidebar takes: its width, folded or open, and none as a drawer. */
+/**
+ * How many pixels beside the page the sidebar takes: its width, folded or open, and none as a drawer.
+ *
+ * @category constants
+ */
 export const sidebarTakes: Atom.Atom<number> = Atom.readable((get) =>
   get(sidebarIsDrawer) ? 0 : get(sidebarExpanded) ? sidebarOpen : sidebarFolded
 )
 
-/** The width left for the page, in pixels. */
+/**
+ * The width left for the page, in pixels.
+ *
+ * @category constants
+ */
 export const contentWidth: Atom.Atom<number> = Atom.readable((get) => get(windowWidth) - get(sidebarTakes))
 
-/** Whether the page's own area is narrower than `pixels`. */
+/**
+ * Whether the page's own area is narrower than `pixels`.
+ *
+ * @category getters
+ */
 export const contentBelowOf = perKey((pixels: number) => Atom.map(contentWidth, (width) => width < pixels))
 
-/** Whether the page's area is as narrow as a phone's. */
+/**
+ * Whether the page's area is as narrow as a phone's.
+ *
+ * @category constants
+ */
 export const isNarrow: Atom.Atom<boolean> = contentBelowOf(narrowBelow)

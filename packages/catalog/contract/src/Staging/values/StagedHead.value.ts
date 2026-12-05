@@ -15,8 +15,14 @@ import type { StagedNote } from "./StagedNote.value.ts"
 const { rows: _rows, ...headFields } = StagedTable.fields
 
 /**
+ * A staged file without its rows: name, sheet, columns and the reader's notes
+ *
+ * **Details**
+ *
  * A staged file without its rows: name, sheet, columns and the reader's notes. An upload sends it first and the rows
  * after it in chunks, and the server stores it beside the rows, so the rows never travel with it.
+ *
+ * @category models
  */
 export class StagedHead extends S.Opaque<StagedHead, { readonly brand: unique symbol }>()(
   S.Struct(headFields).pipe(
@@ -25,8 +31,12 @@ export class StagedHead extends S.Opaque<StagedHead, { readonly brand: unique sy
     })
   )
 ) {}
-/** `StagedHead` on the wire. */
 export declare namespace StagedHead {
+  /**
+   * `StagedHead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fileName: string
     readonly kind: "Csv" | "Xlsx"

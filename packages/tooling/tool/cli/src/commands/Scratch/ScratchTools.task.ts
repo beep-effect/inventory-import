@@ -19,14 +19,13 @@ import { readerOf } from "../../Text.schema.ts"
 
 const scratchpad = scratchpadFolder
 
-/** The install that follows a change to the scratchpad's dependencies. A test gives its own. */
-export type Install = Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
-
 /**
- * What a tool's run came to: it succeeded (exit 0), or it failed, with everything it said.
+ * The install that follows a change to the scratchpad's dependencies. A test gives its own.
  *
  * @category models
  */
+export type Install = Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
+
 export type ToolOutcome = Data.TaggedEnum<{
   readonly Succeeded: {}
   readonly Failed: { readonly output: string }
@@ -35,6 +34,10 @@ export type ToolOutcome = Data.TaggedEnum<{
 /**
  * The constructors and matcher of `ToolOutcome`.
  *
+ * **Details**
+ *
+ * What a tool's run came to: it succeeded (exit 0), or it failed, with everything it said.
+ *
  * @category models
  */
 export const ToolOutcome = Data.taggedEnum<ToolOutcome>()
@@ -42,7 +45,15 @@ export const ToolOutcome = Data.taggedEnum<ToolOutcome>()
 /**
  * A run's outcome, by its exit code.
  *
- * @example outcomeOf({ code: 1, output: "error: no lockfile" }) // ToolOutcome.Failed({ output: "error: no lockfile" })
+ * **Example** (Retaining the diagnostic output of a failed install)
+ *
+ * ```ts
+ * import { ToolOutcome, outcomeOf } from "./ScratchTools.task.ts"
+ *
+ * outcomeOf({ code: 1, output: "error: no lockfile" }) // => ToolOutcome.Failed({ output: "error: no lockfile" })
+ * ```
+ *
+ * @category getters
  */
 export const outcomeOf = ({ code, output }: { readonly code: number; readonly output: string }): ToolOutcome =>
   code === 0 ? ToolOutcome.Succeeded() : ToolOutcome.Failed({ output })
@@ -50,18 +61,34 @@ export const outcomeOf = ({ code, output }: { readonly code: number; readonly ou
 /**
  * The last 12 lines of what a failed install said: the part that names why.
  *
- * @example lastLines("a\nb") // "a\nb"
+ * **Example** (The last 12 lines of what a failed install said: the part that names why)
+ *
+ * ```ts
+ * import { lastLines } from "./ScratchTools.task.ts"
+ *
+ * lastLines("a\nb") // => "a\nb"
+ * ```
+ *
+ * @category getters
  */
 export const lastLines = (output: string): string => A.join(A.takeRight(Str.split("\n")(output), 12), "\n")
 
-/** The type-check of every experiment: `tsrs -p tsconfig.json` in the scratchpad, through its `types` script. */
+/**
+ * The type-check of every experiment: `tsrs -p tsconfig.json` in the scratchpad, through its `types` script.
+ *
+ * @category programs
+ */
 export const bunTypes: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "types"], { cwd: repo.join(repo.root, scratchpad) })
   return toolDisplay(answer)
 })
 
-/** The files the type-check reads, each absolute. A test gives its own. */
+/**
+ * The files the type-check reads, each absolute. A test gives its own.
+ *
+ * @category models
+ */
 export type Listing = Effect.Effect<ReadonlyArray<string>, RepoError, Repo>
 
 // An absolute path to a TypeScript file, as the compiler lists it.
@@ -87,10 +114,18 @@ const ProgramFiles = S.String.pipe(
  * The TypeScript files in what the compiler prints for `--listFilesOnly`: one absolute path a line, other lines (a
  * runner's own, an error's) left out.
  *
- * @example
- * yield* programFiles("$ tsrs -p tsconfig.json\n/repo/scratchpad/vite.config.ts\n") // ["/repo/scratchpad/vite.config.ts"]
+ * **Example** (Keeping the compiler’s listed files and discarding its command line)
  *
- * @category rules
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { programFiles } from "./ScratchTools.task.ts"
+ *
+ * const output = "$ tsrs -p tsconfig.json\n/repo/sample/vite.config.ts\n"
+ * const files = await Effect.runPromise(programFiles(output))
+ * files // => ["/repo/sample/vite.config.ts"]
+ * ```
+ *
+ * @category converting
  */
 export const programFiles = readerOf({ codec: ProgramFiles, name: "ProgramFiles" })
 
@@ -99,11 +134,13 @@ export const programFiles = readerOf({ codec: ProgramFiles, name: "ProgramFiles"
  * --listFilesOnly`): what its `include` matches, following a linked folder, and every file those reach by an import,
  * whatever folder it is in. Walking the folder instead would guess at both.
  *
+ * **Details**
+ *
  * How the command ended is not read: with a syntax error in an experiment it prints the list and ends in failure,
  * and the error is the type-check's to report. A list that is not whole is known by what it lacks ({@link
  * scratchCheck} looks for the scratchpad's own two configuration files in it).
  *
- * @category rules
+ * @category programs
  */
 export const bunFiles: Listing = Effect.gen(function* () {
   const repo = yield* Repo
@@ -111,12 +148,20 @@ export const bunFiles: Listing = Effect.gen(function* () {
   return yield* programFiles(answer.stdout)
 })
 
-/** The test runner over the scratchpad, given the folder to run: every experiment's, or one's. */
+/**
+ * The test runner over the scratchpad, given the folder to run: every experiment's, or one's.
+ *
+ * @category models
+ */
 export type RunTests = (
   folder: string
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
-/** `bun install` in the scratchpad, which has its own lockfile: the root's install is never touched. */
+/**
+ * `bun install` in the scratchpad, which has its own lockfile: the root's install is never touched.
+ *
+ * @category programs
+ */
 export const bunInstall: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["install"], { cwd: repo.join(repo.root, scratchpad) })

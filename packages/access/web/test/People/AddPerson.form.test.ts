@@ -395,7 +395,7 @@ describe("Save, through the people endpoint", () => {
       yield* submitForm(() => api.handleSubmit())
       expect(api.getFieldMeta("email")?.errors).toMatchObject([{ message: emailRefused }])
       expect(sent).toEqual([])
-      // Benjamin, 2026-11-29: focus goes to the first marked box.
+      // decision: 2026-11-29-where-focus-goes-when-a-form-refuses-a-save
       expect(focused).toEqual(["email"])
     })
   )

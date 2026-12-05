@@ -3,6 +3,8 @@ type: Decision
 title: "The reference point moves forward only, with no bypass"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/infra/src/GitHub.stack.ts#github
 ---
 
 This supersedes the ruleset sentence of [the reference point is the branch

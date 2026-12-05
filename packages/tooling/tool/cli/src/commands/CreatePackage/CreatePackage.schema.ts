@@ -1,5 +1,5 @@
 /**
- * What `create-package` is asked for and what it makes, as schemas (goals/create-package, step 1). The request is
+ * Schemas for the package scaffolder’s inputs and generated files. The request is
  * the command's flags as closed lists: a name, a family, for some families a layer or a kind, and for a package with
  * module folders the name of its first module. A request that
  * names a package of an offered family becomes one `PackageTarget`, a case for each family; the name and the folder
@@ -20,84 +20,140 @@ import { SyncFinding } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 
-/** The families and layers a workspace's `beep` block names, which the command offers and refuses by. */
-export { ContextLayer, Family, FamilyName, UiSystemLayer }
+/**
+ * A layer of a context: contract, domain, host or web
+ *
+ * @category models
+ */
+export { ContextLayer }
 
 /**
+ * A family the command makes packages of: a context's layer, a driver, a foundation library, a tool
+ *
+ * @category models
+ */
+export { Family }
+
+/**
+ * A family the repository knows, offered or refused
+ *
+ * @category models
+ */
+export { FamilyName }
+
+/**
+ * A layer of a ui-system package: review or library
+ *
+ * @category models
+ */
+export { UiSystemLayer }
+
+/**
+ * A layer of a context or of a ui-system package
+ *
+ * **Details**
+ *
  * Every value `--layer` takes: a context's four and a ui-system package's two.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`create-package --layer`) and written to package.json beep.layer
 export const LayerName = LiteralKit(["contract", "domain", "host", "web", "review", "library"]).pipe(
   $I.annotate("LayerName", { description: "A layer of a context or of a ui-system package" })
 )
-/** The decoded value of `LayerName`. */
 export type LayerName = typeof LayerName.Type
-/** The encoded value of `LayerName`, written out. */
 export declare namespace LayerName {
+  /**
+   * The encoded form accepted by the `LayerName` schema.
+   *
+   * @category models
+   */
   export type Encoded = ContextLayer.Encoded | UiSystemLayer.Encoded
 }
 
 /**
- * The kinds of a foundation package, as the folders under `packages/foundation` name them. `browser` is code that
- * runs in the browser and no other kind does (explorations/ideal-architecture/decisions/
- * 2026-11-29-create-package-offers-a-foundation-kind-browser.md).
+ * What a foundation package is: browser, modeling, primitive, testing or typing
  *
- * @category schemas
+ * **Details**
+ *
+ * Choose the browser kind for code that requires browser APIs. The other kinds run independently of those APIs.
+ *
+ * @category models
  */
+// decision: create-package-offers-a-foundation-kind-browser
 // literal-case: typed on the command line (`create-package --kind`), written to package.json beep.kind and a folder name
 export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "testing", "typing"]).pipe(
   $I.annotate("FoundationKind", {
     description: "What a foundation package is: browser, modeling, primitive, testing or typing"
   })
 )
-/** The decoded value of `FoundationKind`. */
 export type FoundationKind = typeof FoundationKind.Type
-/** The encoded value of `FoundationKind`, written out. */
 export declare namespace FoundationKind {
+  /**
+   * `FoundationKind` encodes as `"browser"`, `"modeling"`, `"primitive"`, `"testing"`, or `"typing"`.
+   *
+   * @category models
+   */
   export type Encoded = "browser" | "modeling" | "primitive" | "testing" | "typing"
 }
 
 /**
+ * Where a package's code runs: node, browser (no screens) or screens
+ *
+ * **Details**
+ *
  * Where a new package's code runs, which sets its TypeScript project and its lint: on Node (a tool, a driver, a
  * model), in the browser with no screens (a foundation package of the kind `browser`), or in the browser with screens
  * (a context's web layer and a ui-system package).
  *
- * @category schemas
+ * @category models
  */
 export const PackageRuns = LiteralKit(["Node", "Browser", "Screens"]).pipe(
   $I.annotate("PackageRuns", {
     description: "Where a package's code runs: node, browser (no screens) or screens"
   })
 )
-/** The decoded value of `PackageRuns`. */
 export type PackageRuns = typeof PackageRuns.Type
-/** The encoded value of `PackageRuns`, written out. */
 export declare namespace PackageRuns {
+  /**
+   * The encoded value of `PackageRuns`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Node" | "Browser" | "Screens"
 }
 
 /**
+ * A package's or a context's name: pricing, stock-count
+ *
+ * **Details**
+ *
  * A package's own name, or a context's: small letters and digits in words joined by single hyphens,
  * starting with a letter, at most 40 characters.
  *
- * @category schemas
+ * @category models
  */
 export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40)).pipe(
   $I.annotate("PackageName", { description: "A package's or a context's name: pricing, stock-count" })
 )
-/** The decoded value of `PackageName`. */
 export type PackageName = typeof PackageName.Type
-/** The encoded value of `PackageName`, written out. */
 export declare namespace PackageName {
+  /**
+   * The encoded value of `PackageName`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The flags for a package scaffolding request
+ *
+ * **Details**
+ *
  * What the command is asked: its flags, each from its closed list, before anything is checked against the family.
  *
- * @category schemas
+ * @category models
  */
 export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -128,10 +184,14 @@ export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: u
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
-  }).pipe($I.annotate("PackageRequest", { description: "The flags of one create-package run" }))
+  }).pipe($I.annotate("PackageRequest", { description: "The flags for a package scaffolding request" }))
 ) {}
-/** The encoded value of `PackageRequest`, written out. */
 export declare namespace PackageRequest {
+  /**
+   * The encoded value of `PackageRequest`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly family: FamilyName.Encoded
@@ -152,9 +212,13 @@ const firstModule = ModuleName.pipe(
 )
 
 /**
- * A layer of a context: `@inventory/<context>-<layer>` at `packages/<context>/<layer>`.
+ * One layer of a context
  *
- * @category schemas
+ * **Details**
+ *
+ * A layer of a context: `@inventory/<context>-<layer>` nested under the context by layer.
+ *
+ * @category models
  */
 export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -165,8 +229,12 @@ export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: u
     module: firstModule
   }).pipe($I.annotate("ContextPackage", { description: "One layer of a context" }))
 ) {}
-/** The encoded value of `ContextPackage`, written out. */
 export declare namespace ContextPackage {
+  /**
+   * The encoded value of `ContextPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "context"
     readonly context: string
@@ -176,9 +244,13 @@ export declare namespace ContextPackage {
 }
 
 /**
- * A driver: `@beep/<name>` at `packages/drivers/<name>`.
+ * A driver of an outside service
  *
- * @category schemas
+ * **Details**
+ *
+ * A driver: `@beep/<name>` in its own driver folder.
+ *
+ * @category models
  */
 export class DriversPackage extends S.Opaque<DriversPackage, { readonly brand: unique symbol }>()(
   // literal-case: the beep.family words people write in each package.json
@@ -186,8 +258,12 @@ export class DriversPackage extends S.Opaque<DriversPackage, { readonly brand: u
     $I.annotate("DriversPackage", { description: "A driver of an outside service" })
   )
 ) {}
-/** The encoded value of `DriversPackage`, written out. */
 export declare namespace DriversPackage {
+  /**
+   * The encoded value of `DriversPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "drivers"
     readonly name: string
@@ -195,9 +271,13 @@ export declare namespace DriversPackage {
 }
 
 /**
- * A foundation library: `@beep/<name>` at `packages/foundation/<kind>/<name>`.
+ * A product-neutral library
  *
- * @category schemas
+ * **Details**
+ *
+ * A foundation library: `@beep/<name>` under its foundation kind.
+ *
+ * @category models
  */
 export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -207,8 +287,12 @@ export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly br
     kind: FoundationKind.pipe(S.annotateKey({ description: "The folder of its kind under packages/foundation" }))
   }).pipe($I.annotate("FoundationPackage", { description: "A product-neutral library" }))
 ) {}
-/** The encoded value of `FoundationPackage`, written out. */
 export declare namespace FoundationPackage {
+  /**
+   * The encoded value of `FoundationPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "foundation"
     readonly name: string
@@ -217,9 +301,13 @@ export declare namespace FoundationPackage {
 }
 
 /**
- * A tool of the repository: `@beep/<name>` at `packages/tooling/tool/<name>`, beside the repository's CLI.
+ * A tool of the repository
  *
- * @category schemas
+ * **Details**
+ *
+ * A tool of the repository: `@beep/<name>` in its own tooling folder, beside the repository's CLI.
+ *
+ * @category models
  */
 export class ToolingPackage extends S.Opaque<ToolingPackage, { readonly brand: unique symbol }>()(
   // literal-case: the beep.family words people write in each package.json
@@ -227,8 +315,12 @@ export class ToolingPackage extends S.Opaque<ToolingPackage, { readonly brand: u
     $I.annotate("ToolingPackage", { description: "A tool of the repository" })
   )
 ) {}
-/** The encoded value of `ToolingPackage`, written out. */
 export declare namespace ToolingPackage {
+  /**
+   * The encoded value of `ToolingPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "tooling"
     readonly name: string
@@ -236,9 +328,13 @@ export declare namespace ToolingPackage {
 }
 
 /**
- * A package of the design system: `@inventory/<name>` at `packages/foundation/ui-system/<name>`.
+ * A package of the design system
  *
- * @category schemas
+ * **Details**
+ *
+ * A package of the design system: `@inventory/<name>` in the UI system.
+ *
+ * @category models
  */
 export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -249,8 +345,12 @@ export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand:
     module: firstModule
   }).pipe($I.annotate("UiSystemPackage", { description: "A package of the design system" }))
 ) {}
-/** The encoded value of `UiSystemPackage`, written out. */
 export declare namespace UiSystemPackage {
+  /**
+   * The encoded value of `UiSystemPackage`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: "ui-system"
     readonly name: string
@@ -260,9 +360,13 @@ export declare namespace UiSystemPackage {
 }
 
 /**
+ * The package a run makes, by its family
+ *
+ * **Details**
+ *
  * The one package a run makes, a case for each family.
  *
- * @category schemas
+ * @category models
  */
 export const PackageTarget = Family.mapMembers(() =>
   Tuple.make(ContextPackage, DriversPackage, FoundationPackage, ToolingPackage, UiSystemPackage)
@@ -270,10 +374,13 @@ export const PackageTarget = Family.mapMembers(() =>
   S.toTaggedUnion("family"),
   $I.annotate("PackageTarget", { description: "The package a run makes, by its family" })
 )
-/** The decoded value of `PackageTarget`. */
 export type PackageTarget = typeof PackageTarget.Type
-/** The encoded value of `PackageTarget`, written out. */
 export declare namespace PackageTarget {
+  /**
+   * The encoded value of `PackageTarget`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | ContextPackage.Encoded
     | DriversPackage.Encoded
@@ -299,10 +406,14 @@ export const isDomain: (target: PackageTarget) => boolean = PackageTarget.match(
 const names = S.Record(S.String, S.String)
 
 /**
+ * What kind of package this is, for the laws
+ *
+ * **Details**
+ *
  * The `beep` block of a new package's `package.json`: its family, its context, layer or kind where the family has
  * one, and the modules of a package with module folders, its first one listed.
  *
- * @category schemas
+ * @category models
  */
 export class BeepMeta extends S.Opaque<BeepMeta, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -329,8 +440,12 @@ export class BeepMeta extends S.Opaque<BeepMeta, { readonly brand: unique symbol
     )
   }).pipe($I.annotate("BeepMeta", { description: "What kind of package this is, for the laws" }))
 ) {}
-/** The encoded value of `BeepMeta`, written out. */
 export declare namespace BeepMeta {
+  /**
+   * The encoded value of `BeepMeta`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly family: Family.Encoded
     readonly context?: string
@@ -341,9 +456,13 @@ export declare namespace BeepMeta {
 }
 
 /**
+ * A new package's package.json
+ *
+ * **Details**
+ *
  * A new package's `package.json`, its keys in the order its siblings write them.
  *
- * @category schemas
+ * @category models
  */
 export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -367,8 +486,12 @@ export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique 
     beep: BeepMeta.pipe(S.annotateKey({ description: "What kind of package it is" }))
   }).pipe($I.annotate("PackageJson", { description: "A new package's package.json" }))
 ) {}
-/** The encoded value of `PackageJson`, written out. */
 export declare namespace PackageJson {
+  /**
+   * The encoded value of `PackageJson`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly version: string
@@ -387,17 +510,24 @@ export declare namespace PackageJson {
 }
 
 /**
+ * A new package's package.json as its text
+ *
+ * **Details**
+ *
  * `PackageJson` as the file's text: two spaces a level, as the formatter leaves a `package.json`.
  *
- * @category schemas
+ * @category models
  */
 export const PackageJsonText = S.fromJsonString(PackageJson, { space: 2 }).pipe(
   $I.annotate("PackageJsonText", { description: "A new package's package.json as its text" })
 )
-/** The decoded value of `PackageJsonText`. */
 export type PackageJsonText = typeof PackageJsonText.Type
-/** The encoded value of `PackageJsonText`, written out. */
 export declare namespace PackageJsonText {
+  /**
+   * The encoded value of `PackageJsonText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -405,10 +535,14 @@ const dryRun = S.Boolean.pipe(S.annotateKey({ description: "Whether the run writ
 const text = S.String.pipe(S.annotateKey({ description: "What to do, and where" }))
 
 /**
+ * Files and registrations a scaffolding run creates or previews, with any remaining manual work
+ *
+ * **Details**
+ *
  * What `create-package` says: the package, each file and root edit, what config-sync and the install did, and the
  * next steps a person takes.
  *
- * @category schemas
+ * @category models
  */
 export const CreatePackageFinding = S.TaggedUnion({
   Planned: {
@@ -431,15 +565,28 @@ export const CreatePackageFinding = S.TaggedUnion({
   Next: { text }
 }).pipe(
   $I.annotate("CreatePackageFinding", {
-    description: "What create-package made or would make, what it registered, and what is left to a person"
+    description: "Files and registrations a scaffolding run creates or previews, with any remaining manual work"
   })
 )
-/** The decoded value of `CreatePackageFinding`. */
 export type CreatePackageFinding = typeof CreatePackageFinding.Type
-/** The encoded value of `CreatePackageFinding`, written out, and each of its cases. */
 export declare namespace CreatePackageFinding {
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Planned"`.
+   *
+   * @category models
+   */
   export type Planned = Extract<CreatePackageFinding, { readonly _tag: "Planned" }>
+  /**
+   * The wire representation of the `Planned` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Planned {
+    /**
+     * The `Planned` case of `CreatePackageFinding` in its serialized form, with `name`, `folder`, `dryRun`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Planned"
       readonly name: string
@@ -447,16 +594,46 @@ export declare namespace CreatePackageFinding {
       readonly dryRun: boolean
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<CreatePackageFinding, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `CreatePackageFinding` in its serialized form, with `path`, `dryRun`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
       readonly dryRun: boolean
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Edit"`.
+   *
+   * @category models
+   */
   export type Edit = Extract<CreatePackageFinding, { readonly _tag: "Edit" }>
+  /**
+   * The wire representation of the `Edit` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Edit {
+    /**
+     * The `Edit` case of `CreatePackageFinding` in its serialized form, with `file`, `what`, `dryRun`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Edit"
       readonly file: string
@@ -464,54 +641,164 @@ export declare namespace CreatePackageFinding {
       readonly dryRun: boolean
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Then"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Then = Extract<CreatePackageFinding, { readonly _tag: "Then" }>
+  /**
+   * The wire representation of the `Then` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Then {
+    /**
+     * The `Then` case of `CreatePackageFinding` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Then"
       readonly text: string
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Formatted"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Formatted = Extract<CreatePackageFinding, { readonly _tag: "Formatted" }>
+  /**
+   * The wire representation of the `Formatted` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Formatted {
+    /**
+     * The `Formatted` case of `CreatePackageFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Formatted"
       readonly files: number
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"FormatFailed"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type FormatFailed = Extract<CreatePackageFinding, { readonly _tag: "FormatFailed" }>
+  /**
+   * The wire representation of the `FormatFailed` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace FormatFailed {
+    /**
+     * The `FormatFailed` case of `CreatePackageFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "FormatFailed"
       readonly output: string
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Synced"`. Read the decoded payload from `finding`.
+   *
+   * @category models
+   */
   export type Synced = Extract<CreatePackageFinding, { readonly _tag: "Synced" }>
+  /**
+   * The wire representation of the `Synced` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Synced {
+    /**
+     * The `Synced` case of `CreatePackageFinding` in its serialized form, with `finding`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Synced"
       readonly finding: SyncFinding.Encoded
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Installed"`.
+   *
+   * @category models
+   */
   export type Installed = Extract<CreatePackageFinding, { readonly _tag: "Installed" }>
+  /**
+   * The wire representation of the `Installed` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Installed {
+    /**
+     * The `Installed` case of `CreatePackageFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Installed"
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"InstallFailed"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type InstallFailed = Extract<CreatePackageFinding, { readonly _tag: "InstallFailed" }>
+  /**
+   * The wire representation of the `InstallFailed` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InstallFailed {
+    /**
+     * The `InstallFailed` case of `CreatePackageFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InstallFailed"
       readonly output: string
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Next"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Next = Extract<CreatePackageFinding, { readonly _tag: "Next" }>
+  /**
+   * The wire representation of the `Next` case of `CreatePackageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Next {
+    /**
+     * The `Next` case of `CreatePackageFinding` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Next"
       readonly text: string
     }
   }
+  /**
+   * The encoded form accepted by the `CreatePackageFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Planned.Encoded
     | File.Encoded

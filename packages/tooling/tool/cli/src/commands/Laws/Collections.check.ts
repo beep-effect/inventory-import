@@ -17,7 +17,11 @@ import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
 
-/** What the collections law is. */
+/**
+ * What the collections law is.
+ *
+ * @category constants
+ */
 export const collectionsSpec: ListedSpec = {
   check: "collections:check",
   rule: "every collection is Effect's (HashMap, HashSet, MutableHashMap, MutableHashSet), never the native Map or Set, as a value or as a type",
@@ -32,8 +36,16 @@ export const collectionsSpec: ListedSpec = {
   exceptions: []
 }
 
-/** `laws collections [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws collections [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const collections = (only: ReadonlyArray<string>) => listedLawOf({ spec: collectionsSpec, only })
 
-/** The lines `laws collections` prints. */
+/**
+ * The lines `laws collections` prints.
+ *
+ * @category formatting
+ */
 export const collectionsSentence = listedSentence(collectionsSpec)

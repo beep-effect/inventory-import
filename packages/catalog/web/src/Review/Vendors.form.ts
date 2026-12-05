@@ -3,6 +3,8 @@
  * and which one is preferred), the first array of boxes on `@inventory/form`. Save writes the cell's JSON, in the
  * brief's own keys, as the popover always has.
  *
+ * **Details**
+ *
  * Every sentence about a line names its place ("Vendor 2") and, past its name, the vendor ("Vendor 2 (Acme)"), so no
  * box's codec can say it alone: each is a rule across the line, said on the box it is about. The one thing not to
  * break: each rule is `readVendors` itself, read on the cell the popover would write with that box in its place and
@@ -29,12 +31,22 @@ import { vendorsCell } from "./CellDrafts.rules.ts"
 import { vendorSentences } from "./Vendors.rules.ts"
 import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
 
-/** The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`). */
+/**
+ * The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`).
+ *
+ * @category constants
+ */
 export const maxVendors = 3
 
 /**
+ * The vendors popover's lines of boxes
+ *
+ * **Details**
+ *
  * The popover's lines, one empty line when the cell names no vendor. Each box is read as its text: every rule of a
  * line is said across it (`vendorsAcrossFor`).
+ *
+ * @category models
  */
 export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -45,14 +57,22 @@ export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique 
   }).pipe($I.annotate("VendorsForm", { description: "The vendors popover's lines of boxes" }))
 ) {}
 
-/** What the vendors popover holds as typed: its lines of boxes. */
 export declare namespace VendorsForm {
+  /**
+   * What the vendors popover holds as typed: its lines of boxes.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vendors: ReadonlyArray<VendorDraft.Encoded>
   }
 }
 
-/** What the vendors popover holds as typed. */
+/**
+ * What the vendors popover holds as typed.
+ *
+ * @category models
+ */
 export type VendorsValues = VendorsForm.Encoded
 
 /** A rule of the line at `at`, said on its box (`vendors[1].cost`) while that line is in the popover. */
@@ -99,5 +119,9 @@ export const vendorsFormFor = (words: WordsShape) =>
     )
   })
 
-/** The English form for editing the vendors in a cell. */
+/**
+ * The English form for editing the vendors in a cell.
+ *
+ * @category constants
+ */
 export const vendorsForm = vendorsFormFor(englishWords)

@@ -10,15 +10,27 @@ import { $I } from "../../internal/identity.ts"
 import { HeldRow } from "./HeldRow.value.ts"
 import { ReadyRow } from "./ReadyRow.value.ts"
 
-/** What the import button hands the caller: the rows to import and the rows held back, every row in one of them. */
+/**
+ * The rows to import and the rows held back
+ *
+ * **Details**
+ *
+ * What the import button hands the caller: the rows to import and the rows held back, every row in one of them.
+ *
+ * @category models
+ */
 export class ImportResult extends S.Opaque<ImportResult, { readonly brand: unique symbol }>()(
   S.Struct({
     ready: S.Array(ReadyRow).pipe(S.annotateKey({ description: "The rows to import" })),
     held: S.Array(HeldRow).pipe(S.annotateKey({ description: "The rows not imported, each with its reason" }))
   }).pipe($I.annotate("ImportResult", { description: "The rows to import and the rows held back" }))
 ) {}
-/** `ImportResult` as it is encoded. */
 export declare namespace ImportResult {
+  /**
+   * `ImportResult` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly ready: ReadonlyArray<ReadyRow.Encoded>
     readonly held: ReadonlyArray<HeldRow.Encoded>

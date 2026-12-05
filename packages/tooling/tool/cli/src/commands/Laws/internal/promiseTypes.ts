@@ -5,6 +5,8 @@
  * a function of ours that returns one (`export const ask = (input) => locks.request(…)`), one bound to a name, passed
  * on, or returned by an arrow's `void` body. This half finds each of them, by the type alone.
  *
+ * **Details**
+ *
  * What passes: a Promise a function returns into a slot whose own type asks for one, a callback whose contextual type
  * returns a Promise (`Effect.tryPromise({ try: () => fetch(…) })`, `Effect.promise(() => …)`, `React.lazy(() =>
  * import(…))`, Better Auth's hooks, a test of vitest's). Such a slot's type says Promise, which only a library, an
@@ -53,20 +55,32 @@ import { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 
-/** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */
+/**
+ * One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code.
+ *
+ * @category models
+ */
 export interface CheckedPlace {
   readonly file: string
   readonly line: number
   readonly code: string
 }
 
-/** A file the checker could not read, and why. */
+/**
+ * A file the checker could not read, and why.
+ *
+ * @category models
+ */
 export interface CheckedUnread {
   readonly file: string
   readonly why: string
 }
 
-/** What the checker read: each place, and each file it could not read. */
+/**
+ * What the checker read: each place, and each file it could not read.
+ *
+ * @category models
+ */
 export interface CheckedRead {
   readonly places: ReadonlyArray<CheckedPlace>
   readonly unread: ReadonlyArray<CheckedUnread>
@@ -422,7 +436,11 @@ const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
 /** A compiler retains every project graph it opens until it closes. Bound that working set on small workers. */
 const filesPerCompiler = 128
 
-/** Reads every file in its own project, releasing the compiler's project graphs between batches. */
+/**
+ * Reads every file in its own project, releasing the compiler's project graphs between batches.
+ *
+ * @category programs
+ */
 export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (
   input: CheckerInput
 ): Effect.fn.Return<CheckedRead, RepoError> {

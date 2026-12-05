@@ -145,14 +145,64 @@ function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 export {
+  /**
+   * Read a record’s summary and reach its associated actions.
+   *
+   * @category constructors
+   */
   Item,
+  /**
+   * Recognize the record from the image or icon beside it.
+   *
+   * @category constructors
+   */
   ItemMedia,
+  /**
+   * Read the record’s title and supporting information together.
+   *
+   * @category constructors
+   */
   ItemContent,
+  /**
+   * Reach the actions available on this record.
+   *
+   * @category constructors
+   */
   ItemActions,
+  /**
+   * Browse a collection of related records.
+   *
+   * @category constructors
+   */
   ItemGroup,
+  /**
+   * See where one record ends and another begins.
+   *
+   * @category constructors
+   */
   ItemSeparator,
+  /**
+   * Identify the record from its main label.
+   *
+   * @category constructors
+   */
   ItemTitle,
+  /**
+   * Read the additional details beneath a record’s title.
+   *
+   * @category constructors
+   */
   ItemDescription,
+  /**
+   * Find introductory content above the item’s main row.
+   *
+   * @category constructors
+   */
   ItemHeader,
+  /**
+   * Find supporting content beneath the item’s main row.
+   *
+   * @category constructors
+   */
   ItemFooter
 }

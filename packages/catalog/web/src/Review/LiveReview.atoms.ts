@@ -60,9 +60,9 @@ import { catalogModel } from "../Catalog.runtime.ts"
 import { tabQueueOf } from "../Draft/Draft.atoms.ts"
 import { rememberReviewWaiting } from "../Draft/Draft.runtime.ts"
 import type { LineShown } from "../Draft/DraftHolds.rules.ts"
-import { retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
+import { retryAfterRematch, retryQueuedReviewAct } from "../Draft/RetryQueuedReviewAct.rules.ts"
 import { readerActFailure } from "../Draft/ReviewActFailure.rules.ts"
-import { acknowledgeAct, resumeActs } from "../Draft/ReviewActQueue.rules.ts"
+import { acknowledgeAct, applyReviewReceipt, resumeActs, waitingReviewPress } from "../Draft/ReviewActQueue.rules.ts"
 import {
   ReviewQueueNotKept,
   claimReviewAct,
@@ -136,12 +136,20 @@ const keptQueue = perKey((id: ImportId) =>
   )
 )
 
-/** The queue must be loaded under this member's tab before it can accept a press. */
+/**
+ * The queue must be loaded under this member's tab before it can accept a press.
+ *
+ * @category constructors
+ */
 export const liveReviewReadyOf = perKey((id: ImportId) =>
   Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueueOf(key)))))
 )
 
-/** A pending or refused act must be settled before the displayed review can be confirmed. */
+/**
+ * A pending or refused act must be settled before the displayed review can be confirmed.
+ *
+ * @category constructors
+ */
 export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
 
 /**
@@ -193,7 +201,11 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
     }
   )
 
-/** The decisions drawn in the active Review, including the presses still on this tab. */
+/**
+ * The decisions drawn in the active Review, including the presses still on this tab.
+ *
+ * @category constructors
+ */
 export const liveReviewDecisionsOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     O.map(AsyncResult.value(get(importReviewOf(id))), (read) => shownWith({ read, queue: get(keptQueue(id)) }))
@@ -212,7 +224,11 @@ const settlingIds = (queue: Queue) =>
     HashSet.fromIterable
   )
 
-/** A refused row stays visible with the saved decision and the tab's own side. */
+/**
+ * A refused row stays visible with the saved decision and the tab's own side.
+ *
+ * @category constructors
+ */
 export const liveReviewLinesOf = perKey((id: ImportId) =>
   Atom.readable((get): Readonly<Record<string, LineShown>> => {
     const read = AsyncResult.value(get(importReviewOf(id)))
@@ -231,12 +247,14 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
       const refused = ReviewActEntry.guards.NotSaved(entry)
         ? O.map(entry.refusal, ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence)
         : O.none()
-      const held = ReviewActEntry.guards.Held(entry)
+      const overtaken =
+        ReviewActEntry.guards.Held(entry) &&
+        !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
       const side = Side.make({
         decision,
         madeOn: command.madeOn,
         here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
-        overtaken: held,
+        overtaken,
         refused
       })
       const earlier = O.match(R.get(lines, command.row), { onNone: () => [], onSome: (line) => line.sides })
@@ -246,14 +264,18 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
           sides: A.append(earlier, side),
           theirs: O.some(saved),
           going: O.none(),
-          since: held
+          since: overtaken
         }
       }
     })
   })
 )
 
-/** Refusals that do not have a row to settle stay visible above the review. */
+/**
+ * Refusals that do not have a row to settle stay visible above the review.
+ *
+ * @category constructors
+ */
 export const liveReviewRefusalsOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     A.getSomes(
@@ -269,7 +291,11 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
   )
 )
 
-/** The model's review state is read-only. The region sends acts through its separate press atoms. */
+/**
+ * The model's review state is read-only. The region sends acts through its separate press atoms.
+ *
+ * @category constructors
+ */
 export const liveReviewStateOf = perKey((id: ImportId) =>
   Atom.writable(
     (get): ReviewState =>
@@ -541,7 +567,8 @@ const runQueue = apiRuntime.fn<Input>()(
         if (O.isSome(act)) {
           yield* lock.withPermit(
             Effect.suspend(() => {
-              const queue = A.append(queueIn({ registry, key }), ActWaiting.make({ act: act.value }))
+              const current = queueIn({ registry, key })
+              const queue = A.append(current, waitingReviewPress(current, act.value))
               return keep({ key, registry, queue }).pipe(
                 Effect.tapError(() => Effect.sync(() => remember({ registry, key, queue })))
               )
@@ -672,19 +699,24 @@ const runQueue = apiRuntime.fn<Input>()(
         const sent = yield* catalogModel
           .ask((client) =>
             attemptQueuedReviewAct({ client, act }).pipe(
-              Effect.flatMap((receipt) => client.ImportReview({ importId: id }, { atLeast: receipt.commits }))
+              Effect.flatMap((receipt) =>
+                client
+                  .ImportReview({ importId: id }, { atLeast: receipt.commits })
+                  .pipe(Effect.map((read) => ({ read, change: receipt.reply.change })))
+              )
             )
           )
           .pipe(Effect.result)
         if (stillHere() && Result.isSuccess(sent)) {
-          registry.set(importReviewOf(id), sent.success)
-          sayWhatStays({ registry, act, before, after: sent.success })
+          registry.set(importReviewOf(id), sent.success.read)
+          sayWhatStays({ registry, act, before, after: sent.success.read })
         }
+        const rematch = yield* retryAfterRematch({ client, act, failure: Result.getFailure(sent) })
         yield* lock.withPermit(
           Effect.suspend(() => {
             const queue = queueIn({ registry, key })
             if (Result.isSuccess(sent)) {
-              const acknowledged = acknowledgeAct(queue, act.commandId)
+              const acknowledged = applyReviewReceipt(queue, act, sent.success.change)
               if (O.isNone(act.settles)) return keep({ key, registry, queue: acknowledged })
               const settled = HashSet.fromIterable(act.settles.value)
               return keep({
@@ -708,6 +740,19 @@ const runQueue = apiRuntime.fn<Input>()(
             return Outcome.matchOrElse(
               refused.outcome,
               {
+                SentAgainWithout: () =>
+                  Retry.match(rematch, {
+                    Hold: () => kept(ActHeld.make({ act, refusal })),
+                    Drop: dropped,
+                    Send: ({ act: next }) =>
+                      keep({
+                        key,
+                        registry,
+                        queue: A.map(queue, (entry) =>
+                          entry.act.commandId === act.commandId ? ActWaiting.make({ act: next }) : entry
+                        )
+                      })
+                  }),
                 NamedAndDropped: dropped,
                 PressAgain: dropped,
                 NotSaved: () => kept(ActNotSaved.make({ act, refusal }))
@@ -765,7 +810,11 @@ const dispatch = ({
   )
 }
 
-/** Follow the import's model changes and resume the current tab's persisted queue. */
+/**
+ * Follow the import's model changes and resume the current tab's persisted queue.
+ *
+ * @category constructors
+ */
 export const followLiveReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
@@ -789,7 +838,11 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Send the region's row and group presses through the model queue. */
+/**
+ * Send the region's row and group presses through the model queue.
+ *
+ * @category constructors
+ */
 export const liveReviewPressOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
@@ -797,7 +850,11 @@ export const liveReviewPressOf = perKey((id: ImportId) =>
   )
 )
 
-/** The Review region reads and invokes history against the model. */
+/**
+ * The Review region reads and invokes history against the model.
+ *
+ * @category constructors
+ */
 export const liveReviewHistoryOf = perKey((id: ImportId) => ({
   stacks: Atom.map(history(id), (answer) =>
     O.match(AsyncResult.value(answer), {
@@ -811,7 +868,11 @@ export const liveReviewHistoryOf = perKey((id: ImportId) => ({
   )
 }))
 
-/** Try the tab's waiting acts again under their saved ids. */
+/**
+ * Try the tab's waiting acts again under their saved ids.
+ *
+ * @category constructors
+ */
 export const retryLiveReviewOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
@@ -819,7 +880,11 @@ export const retryLiveReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Apply one of the explicit choices a person makes for a held row. */
+/**
+ * Apply one of the explicit choices a person makes for a held row.
+ *
+ * @category constructors
+ */
 export const settleLiveReviewOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
@@ -828,7 +893,11 @@ export const settleLiveReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Forget a refused non-row act when the person dismisses its message. */
+/**
+ * Forget a refused non-row act when the person dismisses its message.
+ *
+ * @category constructors
+ */
 export const dismissLiveReviewRefusalOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,

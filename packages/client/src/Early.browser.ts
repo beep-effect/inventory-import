@@ -28,6 +28,8 @@ let started: ReadonlyArray<Started> = []
 /**
  * Starts a GET of `path` (an address on this origin) now, unless one is already on its way. On the page's runtime:
  * the empty one until the app installs its own, which is after the first of these is sent.
+ *
+ * @category programs
  */
 export const early = (path: string): void => {
   if (A.some(started, (entry) => entry.path === path)) return
@@ -68,7 +70,11 @@ const discard = (response: Started["response"]): Effect.Effect<void> =>
     )
   )
 
-/** The answer of an early GET of `path`, once; none when none was started, and the client asks itself. */
+/**
+ * The answer of an early GET of `path`, once; none when none was started, and the client asks itself.
+ *
+ * @category programs
+ */
 export const takeEarly = (path: string): O.Option<Effect.Effect<Response, HttpClientError.HttpClientError>> =>
   O.map(
     A.findFirst(started, (entry) => entry.path === path),
@@ -78,7 +84,11 @@ export const takeEarly = (path: string): O.Option<Effect.Effect<Response, HttpCl
     }
   )
 
-/** Drops every answer not taken yet: the session says nobody is signed in, so they were asked for the wrong person. */
+/**
+ * Drops every answer not taken yet: the session says nobody is signed in, so they were asked for the wrong person.
+ *
+ * @category programs
+ */
 export const forgetEarly = (): void => {
   const abandoned = started
   started = []

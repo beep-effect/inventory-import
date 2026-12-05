@@ -2,7 +2,9 @@
  * Drizzle on D1, through its Effect integration (`drizzle-orm/effect-d1`) over the `D1Client` a Worker already
  * provides. A read is a select built with Drizzle's core builders and run as an Effect (`Drizzle.query`); a write is
  * built with Drizzle and run as a statement of our own `D1.run` or `D1.batch` (`Drizzle.statement`), beside any
- * hand-written statement, so every atomic write stays one D1 batch (TB-15, docs/standards/tables.md).
+ * hand-written statement, so every atomic write stays one D1 batch.
+ *
+ * **Details**
  *
  * The rules not to break are held by what the service gives, not by review alone: effect-d1 has no batch, and its
  * `db.transaction` dies on D1, so the service never hands out the database itself. A read sees only the select
@@ -148,18 +150,34 @@ const boundValuesFit = (values: number): Effect.Effect<void, D1Error> =>
  * Drizzle on D1: the select builders for a read (`Drizzle.query`), and writes built with Drizzle for `D1.run` and
  * `D1.batch` (`Drizzle.statement`).
  *
- * **Example** (A write built with Drizzle, in one batch with a hand-written one)
+ * **Example** (Inserting a typed row and reading its stored text)
  *
- * ```ts broken
+ * ```ts
+ * import * as SqlSchema from "effect/sql/SqlSchema"
+ * import * as A from "effect/Array"
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as SqlClient from "effect/sql/SqlClient"
+ * import { sqliteTable, text } from "drizzle-orm/sqlite-core"
  * import { D1, NoRows } from "@beep/d1/D1"
+ * import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
  * import { Drizzle } from "@beep/d1/Drizzle"
  *
- * const insert = yield* Drizzle.statement({
- *   Request: Item,
- *   Result: NoRows,
- *   build: ({ request, db }) => db.insert(itemRow).values(request)
+ * const migrations = new URL("./test/fixtures/note migrations/", import.meta.resolve("@beep/d1/package.json"))
+ * const database = D1Test.layer(D1TestOptions.make({ migrations }))
+ * const note = sqliteTable("note", { id: text("id").primaryKey(), body: text("body").notNull() })
+ * const write = Effect.gen(function* () {
+ *   const insert = yield* Drizzle.statement({
+ *     Request: S.Struct({ id: S.String, body: S.String }), Result: NoRows,
+ *     build: ({ request, db }) => db.insert(note).values(request)
+ *   })
+ *   const d1 = yield* D1
+ *   yield* d1.batch([insert({ id: "first", body: "A note" })])
+ *   const sql = yield* SqlClient.SqlClient
+ *   return yield* SqlSchema.findAll({ Request: S.Void, Result: S.Struct({ body: S.String }), execute: () => sql`SELECT body FROM note WHERE id = 'first'` })(undefined)
  * })
- * yield* (yield* D1).batch([insert(item), auditLine({ org, id })])
+ * const saved = await Effect.runPromise(write.pipe(Effect.provide(database)))
+ * A.map(saved, (row) => row.body) // => ["A note"]
  * ```
  *
  * @category services
@@ -177,8 +195,12 @@ export class Drizzle extends Context.Service<Drizzle, DrizzleShape>()($I.id("Dri
   ).pipe(Layer.provide(SQLiteD1Drizzle.EffectLogger.Default))
 
   /**
-   * A write built with Drizzle, as the pending statement `D1.run` and `D1.batch` take. Resolved once, where a store's
-   * Layer is built; each call encodes its request with `Request`, builds the query from the encoded value and hands
+   * Build a pending Drizzle statement for `D1.run` or `D1.batch`.
+   *
+   * **Details**
+   *
+   * The store resolves the builder when its layer is built. Each call encodes its request with `Request`,
+   * builds the query from the encoded value and hands
    * its SQL and values to the `D1Client`. A builder that throws (as `set({})` does), more than 100 bound values, or
    * an answered field that is not a column under its own stored name is a `D1Error` at `encode`, and nothing is sent.
    *

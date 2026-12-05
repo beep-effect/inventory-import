@@ -17,7 +17,11 @@ import { err, out } from "../../Report.schema.ts"
 import type { ReplayedMerge } from "./Conflicts.schema.ts"
 import { ConflictKind, kindWords } from "./Conflicts.schema.ts"
 
-/** The kinds in the order the report gives them: the order `ConflictKind` lists them in. */
+/**
+ * The kinds in the order the report gives them: the order `ConflictKind` lists them in.
+ *
+ * @category constants
+ */
 export const kindsInOrder: ReadonlyArray<ConflictKind> = ConflictKind.literals
 
 const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)), () => file)
@@ -28,8 +32,16 @@ const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)
  * of written-out Encoded types or a lock of a model; a root registry is the root's `package.json`, a `turbo.json`, the
  * root's `tsconfig.base.json` or the defaults law's baseline; anything else is source.
  *
- * @example kindOf("explorations/ideal-architecture/DECISIONS.md") // "Log"
- * @example kindOf("packages/catalog/domain/ledgers/waits.json") // "Generated"
+ * **Example** (The kind of a file a merge conflicted in)
+ *
+ * ```ts
+ * import { kindOf } from "./Conflicts.rules.ts"
+ *
+ * kindOf("explorations/ideal-architecture/DECISIONS.md") // => "Log"
+ * kindOf("packages/catalog/domain/ledgers/waits.json") // => "Generated"
+ * ```
+ *
+ * @category getters
  */
 export const kindOf = (file: string): ConflictKind => {
   const base = baseOf(file)
@@ -54,7 +66,11 @@ export const kindOf = (file: string): ConflictKind => {
   return "Source"
 }
 
-/** Whether a merge conflicted in bookkeeping only: at least one file, and none of them source. */
+/**
+ * Whether a merge conflicted in bookkeeping only: at least one file, and none of them source.
+ *
+ * @category predicates
+ */
 export const bookkeepingOnly = (merge: ReplayedMerge): boolean =>
   A.isReadonlyArrayNonEmpty(merge.files) && A.every(merge.files, (file) => kindOf(file) !== "Source")
 
@@ -82,10 +98,36 @@ const named = (pairs: ReadonlyArray<readonly [string, number]>): string =>
  * on which days most, how many in bookkeeping only, how many in one file and which, and each kind's conflicts (a merge
  * and a file, counted once each) with its worst files.
  *
- * @category rules
+ * @category formatting
  */
 export const censusLines: {
+  /**
+   * Data-last. Naming the revision used for the census.
+   *
+   * **Example** (Naming the revision used for the census)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as O from "effect/Option"
+   * import { censusLines } from "./Conflicts.rules.ts"
+   *
+   * O.exists(O.fromUndefinedOr(censusLines("release")([])[0]), (line) => Str.startsWith("conflicts census at release:")(line.text)) // => true
+   * ```
+   */
   (at: string): (merges: ReadonlyArray<ReplayedMerge>) => ReadonlyArray<Line>
+  /**
+   * Data-first. Reporting a census with no merges.
+   *
+   * **Example** (Reporting a census with no merges)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as O from "effect/Option"
+   * import { censusLines } from "./Conflicts.rules.ts"
+   *
+   * O.exists(O.fromUndefinedOr(censusLines([], "main")[0]), (line) => Str.includes("0 of 0 merges conflicted")(line.text)) // => true
+   * ```
+   */
   (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line>
 } = dual(2, (merges: ReadonlyArray<ReplayedMerge>, at: string): ReadonlyArray<Line> => {
   const conflicted = A.filter(merges, (merge) => A.isReadonlyArrayNonEmpty(merge.files))
@@ -115,7 +157,7 @@ export const censusLines: {
  * after `after`, oldest first, each that conflicted in bookkeeping only, which the goal is done when there is none of.
  * Fewer merges than `limit` so far is said, and is no failure.
  *
- * @category rules
+ * @category formatting
  */
 export const targetLines = (input: {
   readonly after: string

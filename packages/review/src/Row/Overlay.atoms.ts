@@ -20,6 +20,11 @@ type OverlayHeld = {
   readonly opened: boolean
   readonly byHover: boolean
 }
+/**
+ * Keeps the open state of one review overlay independent of the others.
+ *
+ * @category constants
+ */
 export const OverlayScope = ScopedAtom.make(() => {
   const held: OverlayHeld = { open: false, opened: false, byHover: false }
   const timer = MutableRef.make(0)

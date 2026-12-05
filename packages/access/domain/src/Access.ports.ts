@@ -16,10 +16,18 @@ import type { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import type { PeopleStore } from "./People/PeopleStore.port.ts"
 import type { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 
-/** The three ports of the access context. */
+/**
+ * The three ports of the access context.
+ *
+ * @category models
+ */
 export type AccessPorts = MemberDirectory | PeopleStore | AuditTrailStore
 
-/** Everything a handler of the access context may require. */
+/**
+ * Everything a handler of the access context may require.
+ *
+ * @category models
+ */
 export type AccessHandlerContext = AccessPorts | CurrentActor | CurrentAgent | SecureRandom.SecureRandom
 
 /** A handler: any function whose Effect requires nothing beyond `AccessHandlerContext`. */

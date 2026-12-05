@@ -1,0 +1,21 @@
+{
+  "base": "b949696549a70c929384677b01799e4dac9be90f",
+  "exports": {
+    "RootDeclaration:Type:@inventory/docs/Highlight.rules.CodeToken": "70845e8000c073248d20886b07a6153a681a3c15f7b8864642b6b41c2a5c2458:01ebc1b4a178ad68a28f035256334cc33d7d250b346b4c43353a0ab6dae31a5d",
+    "RootDeclaration:Type:@inventory/docs/Reference.rules.ModulePage": "249893d8bcefc6d6a2b90a2c8553e63b092ebe58001b5b0afb294a9d962c1573:14267629f96160446956cab8cec0ce63ebe0ed84f5ca672bd4794d3a6a1ab940",
+    "RootDeclaration:Type:@inventory/docs/Reference.rules.PackagePage": "412dbfc190fe1f29eaad8a3c9df4c5ac71d5e2437dd053f5dcfcddd758c9e87a:6debd3571017861df22f5d610af603c4bd107d195a0300255e35da70a9cb727e",
+    "RootDeclaration:Type:@inventory/docs/Reference.rules.Reference": "5a93bc47f947d19fb689789e8297f9c69422cd794ca1a7b262c356eb98759fa3:6509782f6ae3ab424f70ec0bd80a38183ae1addeac9cea14f06f5a13a39104ff",
+    "RootDeclaration:Value:@inventory/docs/Highlight.rules.languages": "8c670fe23dd196b7cc45b712280259b0a9eddb932a7430a936950f136ec3b316:ebf65708e9c3c1ef7ce9da56c54da7a5177462bf20a72e9552be59642c3a5bf9",
+    "RootDeclaration:Value:@inventory/docs/Highlight.rules.tokenize": "3fba3caec66cce5d5b12e2eab61c8d567e8d2acb9623934586a9362ca27a42a2:e38e9a4d30bd275f7b43ed3e3d28340a7a9aca5ff5d4c9235052c68b9f3bf37f",
+    "RootDeclaration:Value:@inventory/docs/Reference.rules.apiAnchor": "48633345077fd9dcc6a9c100a364c79a0ffc9db89cf7232954b305e2012b85b6:da0e384aa2635130a410a7bba5cc9e8f8bbc4422b3f49dd44c081f0b66da8848",
+    "RootDeclaration:Value:@inventory/docs/Reference.rules.apiBody": "675dfd10f1ac1f7bd44f3b7b5ffd546067e5b98946f6b5a887cd6a966bf6cb10:29b2357ac08bfd75b2bd857b9af71c7651d6e7bd927f65115f71c9bb7516adee",
+    "RootDeclaration:Value:@inventory/docs/Reference.rules.markdownOf": "6573c4ff3e8a58d5dad2e675f625cc0f9d489934ea18524d1c526b1fa93aa1d1:6459d4411d39895569a90cfd1f08a31b19aa921b0c27213b0ef440294ae2d1e4",
+    "RootDeclaration:Value:@inventory/docs/Reference.rules.moduleBody": "3ce561e096ed1e88658e8ae8defbb4de14617833a3c74f9616f2dac7591d7fd1:c45d89e1c8eeb1d6b6e5cec98be77bf3212f5cb322a20499939c19675f89f797",
+    "RootDeclaration:Value:@inventory/docs/Reference.rules.packageLlms": "70ee9ceaa3bea47fa2a3bec1e62eb27563c5fc6d4951424e6029f1b463371b1e:067f5fa600241f45b56298cea292cb0987ed29d74550481a9925fe26180a45f9",
+    "RootDeclaration:Value:@inventory/docs/Reference.rules.referenceOf": "613590cc2d320608a6b8290d070841fa291952a180619dfe9a539dd10dc2afd9:7a8e0d5b8b8603da0f1c55e0b0a8cffc576622152f41759b6ce5cc12d00d5aa1",
+    "RootDeclaration:Value:@inventory/docs/Reference.rules.rootLlms": "f5cc9789ea6c0b39de0e18e7750f63f10a13d925cf4c3820ce8e20e4ef04ef32:c8953f3cf6d44d39405e7ba04fbf3089b6ed898b4424435727c03bb0d60d1e3b",
+    "RootDeclaration:Value:@inventory/docs/ReferenceGraph.rules.indexGraph": "9b3b1fecb1ca52cc4e5b900a97cb67ad78db799ec632b02b06085ecba01096a9:82a5a6ace91d32c5ef8fa59d8ff1b1ae93a18a36f7b788631e04addc6d11229c",
+    "RootDeclaration:Value:@inventory/docs/ReferenceGraph.rules.moduleGraph": "085067cb74b64ddc0ff5f8c2d028efd445b080638481aff3bc48703e1e5f7c00:e10459d21576b1123451acdacd2822d47595a036dee035be96d1929becaa297b",
+    "RootDeclaration:Value:@inventory/docs/ReferencePage.component.componentsOf": "88e7341cdf5e63e323f905a0e5b8ec2c487fe9c37314dbd66a6c18f7d5a27ee2:e7ef4d37c82239259fef20f733246d4a68b1fafc1c053bfacee6b1f9e214456f"
+  }
+}

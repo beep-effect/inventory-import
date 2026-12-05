@@ -298,7 +298,12 @@ const itemEditProjection = EditColumns.pipe(
   )
 )
 
-// The values an edit compares with what is stored.
+// A request to edit one item, including who made the edit, when, and which revision it was based on.
+/**
+ * One edit of one item, by whom, with the revision it was made on
+ *
+ * @category models
+ */
 export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     org: OrganizationId,
@@ -314,6 +319,11 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
 ) {}
 
 export declare namespace EditRequest {
+  /**
+   * The organization, actor and item revision bound when saving an edit.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly org: OrganizationId.Encoded
     readonly actor: MemberId.Encoded
@@ -351,7 +361,11 @@ const joined: {
   )
 )
 
-/** `ItemStore` on D1: the page, the facets and the guarded edit, each statement as it was, built with Drizzle. */
+/**
+ * `ItemStore` on D1: the page, the facets and the guarded edit, built with Drizzle.
+ *
+ * @category layers
+ */
 export const ItemStoreD1 = Layer.effect(
   ItemStore,
   Effect.gen(function* () {
@@ -802,7 +816,7 @@ export const ItemStoreD1 = Layer.effect(
               ]
         const sorting = A.isReadonlyArrayNonEmpty(self.sorting) ? self.sorting : bySku
         // The id last, so items that tie on every chosen column keep one order and no page repeats or skips one. It
-        // runs the way the last column does, so code Z to A is the index `record_org_code` read backwards, not a sort.
+        // runs the way the last column does, so when SKU leads the ordering, SQLite can produce SKU Z-to-A order with a backward scan of an index that matches the organization scope, SKU’s `NOCASE` collation, and the `id` tie-break, not a sort.
         const tieBreak = A.last(sorting).pipe(O.exists((entry) => entry.desc)) ? desc(item.id) : asc(item.id)
         const order = [...ranked, ...A.map(sorting, orderBy), tieBreak]
         const offset = (self.page - 1) * self.perPage

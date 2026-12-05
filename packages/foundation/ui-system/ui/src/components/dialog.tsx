@@ -122,14 +122,64 @@ function DialogDescription({ className, ...props }: React.ComponentProps<typeof 
 }
 
 export {
+  /**
+   * Complete a task in a dialog and return to the page that opened it.
+   *
+   * @category constructors
+   */
   Dialog,
+  /**
+   * Dismiss the dialog and return to the underlying page.
+   *
+   * @category constructors
+   */
   DialogClose,
+  /**
+   * Place the information and controls for the task inside the dialog.
+   *
+   * @category constructors
+   */
   DialogContent,
+  /**
+   * Read the additional instructions announced with the dialog title.
+   *
+   * @category constructors
+   */
   DialogDescription,
+  /**
+   * Find the actions for finishing or dismissing the dialog beneath its content.
+   *
+   * @category constructors
+   */
   DialogFooter,
+  /**
+   * Read the dialog heading and introductory text together.
+   *
+   * @category constructors
+   */
   DialogHeader,
+  /**
+   * Visually separate the open dialog from the underlying page.
+   *
+   * @category constructors
+   */
   DialogOverlay,
+  /**
+   * Mount the dialog outside the layout container of its trigger.
+   *
+   * @category constructors
+   */
   DialogPortal,
+  /**
+   * Identify the purpose of the dialog from its accessible title.
+   *
+   * @category constructors
+   */
   DialogTitle,
+  /**
+   * Open the dialog using its associated control.
+   *
+   * @category constructors
+   */
   DialogTrigger
 }

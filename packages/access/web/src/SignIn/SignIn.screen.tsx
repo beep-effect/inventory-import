@@ -29,12 +29,18 @@ import { TestAccountsCard } from "./TestAccountsCard.component.tsx"
 import { TurnstileChallenge } from "./TurnstileChallenge.component.tsx"
 import { ShownForm } from "./values/ShownForm.value.ts"
 
-/** What the page takes: what the server offers on it (test accounts, sign-up), once known. */
+/**
+ * What the page takes: what the server offers on it (test accounts, sign-up), once known.
+ *
+ * @category models
+ */
 export type SignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
  * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. A good
  * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
+ *
+ * @category converting
  */
 export function SignIn(props: SignInProps) {
   const { signInForm, signUpForm } = useAtomValue(readerSignInForms)

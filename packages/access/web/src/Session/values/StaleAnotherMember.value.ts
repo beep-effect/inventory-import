@@ -12,7 +12,11 @@ import { Member } from "@inventory/kernel/Member"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The browser's session now belongs to another member. */
+/**
+ * The browser's session now belongs to another member.
+ *
+ * @category models
+ */
 export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly brand: unique symbol }>()(
   S.Struct({
     cause: S.tag(NotSignedInCause.Enum.AnotherMember),
@@ -23,8 +27,12 @@ export class StaleAnotherMember extends S.Opaque<StaleAnotherMember, { readonly 
   }).pipe($I.annotate("StaleAnotherMember", { description: "The browser's session now belongs to another member." }))
 ) {}
 
-/** A stale page with another member, as encoded. */
 export declare namespace StaleAnotherMember {
+  /**
+   * A stale page with another member, as encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly cause: "AnotherMember"
     readonly ended: false

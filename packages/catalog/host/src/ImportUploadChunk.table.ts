@@ -14,7 +14,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * An ordered chunk of file rows awaiting completion of its upload.
  *
- * @category tables
+ * @category models
  */
 export const importUploadChunk = sqliteTable(
   "importUploadChunk",

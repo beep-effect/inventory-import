@@ -8,7 +8,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A unit of measure from the list (`uoms`). */
+/**
+ * The unit of measure an item is counted in
+ *
+ * **Details**
+ *
+ * A unit of measure from the list (`uoms`).
+ *
+ * @category models
+ */
 // literal-case: business unit codes kept as printed and exchanged
 export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
   $I.annotate("Uom", {
@@ -17,12 +25,19 @@ export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
   })
 )
 
-/** The units of measure an item may be counted in: the list the unit column is checked against. */
+/**
+ * The units of measure an item may be counted in: the list the unit column is checked against.
+ *
+ * @category constants
+ */
 export const uoms = Uom.literals
 
-/** The decoded value of `Uom`. */
 export type Uom = typeof Uom.Type
-/** The encoded value of `Uom`, written out. */
 export declare namespace Uom {
+  /**
+   * `Uom` encodes as `"EA"`, `"BX"`, `"KG"`, `"M"`, or `"L"`.
+   *
+   * @category models
+   */
   export type Encoded = "EA" | "BX" | "KG" | "M" | "L"
 }

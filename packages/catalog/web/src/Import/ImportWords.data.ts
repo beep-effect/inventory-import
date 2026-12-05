@@ -10,6 +10,8 @@ import type { ReviewWords } from "@inventory/review/Region/values/ReviewWords.va
 /**
  * Every status word of the import, set once: the result's pills and tabs and the review's tabs and tags read them from
  * here. The outcomes before the confirm (Ready, Needs a decision, Cannot import) are the review's own words.
+ *
+ * @category constants
  */
 export const importWords = {
   Created: "Imported",
@@ -25,5 +27,7 @@ export const importWords = {
 /**
  * The review's words for this import (`words` on the region): the ones it shares with the result come from
  * `importWords`; the rest keep the region's own defaults.
+ *
+ * @category constants
  */
 export const reviewStepWords: Partial<ReviewWords> = { stored: importWords.Already, all: importWords.all }

@@ -30,7 +30,11 @@ const base = Flag.String("base").pipe(
   Flag.withDefault("main")
 )
 
-/** `pr open`. */
+/**
+ * `pr open`.
+ *
+ * @category programs
+ */
 export const prOpenCommand = Command.make(
   "open",
   {
@@ -89,7 +93,11 @@ export const prOpenCommand = Command.make(
   ])
 )
 
-/** `pr body <n>`. */
+/**
+ * `pr body <n>`.
+ *
+ * @category programs
+ */
 export const prBodyCommand = Command.make(
   "body",
   {
@@ -116,7 +124,11 @@ export const prBodyCommand = Command.make(
   })
 )
 
-/** `pr footer`. */
+/**
+ * `pr footer`.
+ *
+ * @category programs
+ */
 export const prFooterCommand = Command.make(
   "footer",
   {
@@ -142,6 +154,8 @@ export const prFooterCommand = Command.make(
 /**
  * `pr merge <n>`: merges through the gate, never `--auto` (explorations/ideal-architecture/decisions/
  * 2026-11-30-pull-requests-merge-through-a-check-at-merge.md).
+ *
+ * @category programs
  */
 export const prMergeCommand = Command.make(
   "merge",
@@ -229,7 +243,11 @@ const openerClaimsCommand = Command.make(
   })
 )
 
-/** The pull request commands. */
+/**
+ * The pull request commands.
+ *
+ * @category programs
+ */
 export const prCommand = Command.make("pr").pipe(
   Command.withDescription("Pull requests with a provenance footer naming the session that owns them"),
   example({ words: "--help", does: "Lists the pull request commands" }),

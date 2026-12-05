@@ -2,6 +2,8 @@
  * `infra setup`: the steps the repository's owner used to do by hand before anything is deployed
  * (`goals/infra/PLAN.md`, "What Benjamin does by hand"), as one command he runs on his workstation.
  *
+ * **Details**
+ *
  * It comes in three sizes, smallest first: a test stage (one Cloudflare account, an address on workers.dev), the
  * repository's stack (what GitHub must hold so the workflow can deploy previews, staging and production), and
  * production itself. The steps of a size are data (`stepsFor`), so `--dry-run` prints exactly the commands a run
@@ -121,27 +123,199 @@ import {
 import { Workstation, promptChoice } from "./Workstation.service.ts"
 
 // What the test and the other commands import from this path, which keeps serving them.
-export { CloudflareId, OnePasswordId, type SetupOptions, type SetupSize, Step } from "./InfraSetup.schema.ts"
-export {
-  accountIn,
-  envFilesFor,
-  localEnvFile,
-  onePasswordFailure,
-  onePasswordSaid,
-  onePasswordUnreachable,
-  opEnvFile,
-  outranking,
-  previewPasswordItem,
-  previewTokenNeeds,
-  profilesOf,
-  referenceGiven,
-  referenceState,
-  shellQuoted,
-  stateStoreFailed,
-  strayLines,
-  withReference
-} from "./InfraSetup.rules.ts"
-export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from "./InfraSetupSteps.rules.ts"
+/**
+ * A Cloudflare account's or token's id: 32 lower-case hex digits
+ *
+ * @category models
+ */
+export { CloudflareId } from "./InfraSetup.schema.ts"
+
+/**
+ * A 1Password vault's or item's id: 26 lower-case letters and digits
+ *
+ * @category models
+ */
+export { OnePasswordId } from "./InfraSetup.schema.ts"
+
+/**
+ * The owner’s command-line options for infrastructure setup
+ *
+ * @category models
+ */
+export { type SetupOptions } from "./InfraSetup.schema.ts"
+
+/**
+ * How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself
+ *
+ * @category models
+ */
+export { type SetupSize } from "./InfraSetup.schema.ts"
+
+/**
+ * One step of infra setup: what it looks for and what it may start
+ *
+ * @category models
+ */
+export { Step } from "./InfraSetup.schema.ts"
+/**
+ * Extract the Cloudflare account ID from a deployment profile’s output.
+ *
+ * @category getters
+ */
+export { accountIn } from "./InfraSetup.rules.ts"
+
+/**
+ * List the environment files Bun loads for the requested mode in precedence order.
+ *
+ * @category getters
+ */
+export { envFilesFor } from "./InfraSetup.rules.ts"
+
+/**
+ * The ignored environment file containing workstation-specific secret references.
+ *
+ * @category constants
+ */
+export { localEnvFile } from "./InfraSetup.rules.ts"
+
+/**
+ * Classify a credential-client failure from its diagnostic output.
+ *
+ * @category converting
+ */
+export { onePasswordFailure } from "./InfraSetup.rules.ts"
+
+/**
+ * Whether the diagnostic came from the credential client itself.
+ *
+ * @category predicates
+ */
+export { onePasswordSaid } from "./InfraSetup.rules.ts"
+
+/**
+ * Whether the credential client failed to reach the desktop application.
+ *
+ * @category predicates
+ */
+export { onePasswordUnreachable } from "./InfraSetup.rules.ts"
+
+/**
+ * The repository’s shared environment file for 1Password references.
+ *
+ * @category constants
+ */
+export { opEnvFile } from "./InfraSetup.rules.ts"
+
+/**
+ * Find environment settings that take precedence over the credentials setup is about to check.
+ *
+ * @category getters
+ */
+export { outranking } from "./InfraSetup.rules.ts"
+
+/**
+ * The name used for the preview password item in the vault.
+ *
+ * @category constants
+ */
+export { previewPasswordItem } from "./InfraSetup.rules.ts"
+
+/**
+ * The account permissions needed by the preview deployment token.
+ *
+ * @category constants
+ */
+export { previewTokenNeeds } from "./InfraSetup.rules.ts"
+
+/**
+ * Read each deployment profile and its connected providers from the profile listing.
+ *
+ * @category converting
+ */
+export { profilesOf } from "./InfraSetup.rules.ts"
+
+/**
+ * Find the effective reference for a variable across shared and local settings.
+ *
+ * @category getters
+ */
+export { referenceGiven } from "./InfraSetup.rules.ts"
+
+/**
+ * Distinguish a usable reference from a missing or unfinished template entry.
+ *
+ * @category getters
+ */
+export { referenceState } from "./InfraSetup.rules.ts"
+
+/**
+ * Quote an argument so a POSIX shell reads it as one value.
+ *
+ * @category formatting
+ */
+export { shellQuoted } from "./InfraSetup.rules.ts"
+
+/**
+ * Explain a failed state bootstrap and how to check the account’s worker subdomain.
+ *
+ * @category formatting
+ */
+export { stateStoreFailed } from "./InfraSetup.rules.ts"
+
+/**
+ * List the line numbers of entries that do not belong in a secret-reference file.
+ *
+ * @category getters
+ */
+export { strayLines } from "./InfraSetup.rules.ts"
+
+/**
+ * Replace a variable’s reference in the environment template or append it when absent.
+ *
+ * @category combinators
+ */
+export { withReference } from "./InfraSetup.rules.ts"
+/**
+ * Describe the planned setup steps without starting them.
+ *
+ * @category formatting
+ */
+export { dryRun } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Find the configuration problem that would stop setup before the first step.
+ *
+ * @category getters
+ */
+export { filesStop } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Render a numbered setup plan for the selected deployment targets.
+ *
+ * @category formatting
+ */
+export { runMap } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Select the ordered setup steps needed for the requested deployment targets.
+ *
+ * @category getters
+ */
+export { stepsFor } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Name a setup step and the account it operates on.
+ *
+ * @category formatting
+ */
+export { stepTitle } from "./InfraSetupSteps.rules.ts"
+
+/**
+ * Build the request for the preview account’s worker subdomain.
+ *
+ * @category constructors
+ */
+export { subdomainCall } from "./InfraSetupSteps.rules.ts"
 
 /** Whether cf is logged in, and the accounts it then sees. */
 const CfLogin = S.TaggedUnion({ LoggedIn: { accounts: S.Array(Account) }, LoggedOut: {} })
@@ -586,9 +760,13 @@ class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()
 ) {}
 
 /**
+ * Cloudflare's answer to the workers.dev subdomain question: the subdomain, or its errors by code
+ *
+ * **Details**
+ *
  * Cloudflare's answer to the workers.dev subdomain question.
  *
- * @category schemas
+ * @category models
  */
 export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -602,8 +780,12 @@ export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol
   )
 ) {}
 
-/** `Answered` as it is written. */
 export declare namespace Answered {
+  /**
+   * `Answered` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly success: boolean
     readonly errors: ReadonlyArray<{ readonly code: number; readonly message: string }>
@@ -669,7 +851,11 @@ const saySubdomain = Subdomain.match({
   }
 })
 
-/** What a run says of the previews' workers.dev subdomain, from Cloudflare's answer. */
+/**
+ * What a run says of the previews' workers.dev subdomain, from Cloudflare's answer.
+ *
+ * @category formatting
+ */
 export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, string> =>
   S.decodeResult(SubdomainAnswer)(answer).pipe(
     Result.mapError((cause) => cause.message),
@@ -1063,6 +1249,8 @@ const setupFiles = Effect.fn("InfraSetup.setupFiles")(function* (
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
  * terminal, then does each step in order and stops at the first one that cannot go on.
+ *
+ * @category programs
  */
 export const setup = Effect.fn("InfraSetup.setup")(function* (
   given: SetupOptions

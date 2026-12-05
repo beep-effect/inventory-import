@@ -1,6 +1,8 @@
 /**
- * Better Auth's configuration, in one place for the Worker (SignIn.route.ts), the schema script
- * (`bun run beep app auth schema`, apps/inventory/cli/src/commands/Auth/AuthSchema.command.ts) and the tests, so the tables the migration creates are the tables this config needs.
+ * Share Better Auth's settings between the Worker, the auth schema command and tests so the configuration and
+ * database agree on the tables.
+ *
+ * **Details**
  *
  * The one thing not to break: the organisation plugin shares the app's `organization` and `member` tables, and
  * its roles are exactly the app's three. `member.role` has a CHECK constraint, so a fourth role is refused by the
@@ -59,7 +61,11 @@ import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The configured sign-in address is invalid. */
+/**
+ * The configured sign-in address is invalid
+ *
+ * @category errors
+ */
 export class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { readonly brand: unique symbol }>(
   $I.id("InvalidAuthBaseUrl")
 )(
@@ -68,8 +74,12 @@ export class InvalidAuthBaseUrl extends S.TaggedError<InvalidAuthBaseUrl, { read
   { description: "The configured sign-in address is invalid" }
 ) {}
 
-/** The encoded invalid-address error. */
 export declare namespace InvalidAuthBaseUrl {
+  /**
+   * The failure describing an invalid sign-in base address.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "InvalidAuthBaseUrl"
     readonly message: string
@@ -105,10 +115,16 @@ declare namespace StoredRowId {
 }
 
 /**
+ * A stored membership's organization did not decode; the session opens in no organization
+ *
+ * **Details**
+ *
  * A person's earliest membership did not decode, so their new session opens in no organization (the picker, or the
  * screen for someone in none) instead of failing sign-in: one bad stored row never locks a person out. Names the row
- * and the column, never the person or the stored value (decision
- * `goals/quality-shortlist-build/decisions/2026-12-01-a-malformed-earliest-membership-signs-in-with-no-organization.md`).
+ * and column while omitting the person and the stored value.
+ * decision: 2026-12-01-a-malformed-earliest-membership-signs-in-with-no-organization
+ *
+ * @category errors
  */
 export class StoredMembershipUnreadable extends S.TaggedError<
   StoredMembershipUnreadable,
@@ -125,8 +141,12 @@ export class StoredMembershipUnreadable extends S.TaggedError<
   }
 ) {}
 
-/** The unreadable-membership defect at the schema boundary. */
 export declare namespace StoredMembershipUnreadable {
+  /**
+   * The diagnostic identifying the stored membership row and field that failed to decode.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "StoredMembershipUnreadable"
     readonly member: O.Option<string>
@@ -135,8 +155,14 @@ export declare namespace StoredMembershipUnreadable {
 }
 
 /**
+ * A Better Auth call made by a sign-in hook rejected
+ *
+ * **Details**
+ *
  * A call a sign-in hook makes to Better Auth rejected. Names the call, and carries neither the rejection nor what was
  * sent, which can hold a password or a person's id; the hook turns it into a defect.
+ *
+ * @category errors
  */
 export class AuthCallRejected extends S.TaggedError<AuthCallRejected, { readonly brand: unique symbol }>(
   $I.id("AuthCallRejected")
@@ -152,8 +178,12 @@ export class AuthCallRejected extends S.TaggedError<AuthCallRejected, { readonly
   }
 ) {}
 
-/** The rejected-call error at the schema boundary. */
 export declare namespace AuthCallRejected {
+  /**
+   * The tagged failure used when a Better Auth operation is refused.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "AuthCallRejected"
     readonly call: string
@@ -192,6 +222,8 @@ const earliestOrganization = Effect.fnUntraced(function* (
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
  * the person who creates an organisation can manage it; editor and viewer hold none, so membership changes need an
  * admin. What an editor may do that a viewer may not is decided by `requireRole` in the handlers, not here.
+ *
+ * @category constants
  */
 export const organizationRoles = { admin: ownerAc, editor: memberAc, viewer: memberAc } satisfies Record<
   Role,
@@ -304,7 +336,11 @@ const sessionExpiry = Duration.days(7)
 const sessionRenewalAge = Duration.days(1)
 const rateLimitWindow = Duration.minutes(1)
 
-/** What a password found in known breaches is told, in the app's own words. */
+/**
+ * What a password found in known breaches is told, in the app's own words.
+ *
+ * @category constants
+ */
 export const pwnedPasswordMessage =
   "This password appears in known data breaches, so it is easy to guess. Choose a different one."
 
@@ -339,13 +375,19 @@ type AuthOptionsInput = {
 
 /**
  * The choices both constructions of Better Auth are made from, with no database and no secret: the site's
- * (`authOptions`, below) and the model Worker's on Alchemy's package (`apps/model/src/SignIn.layer.ts`), which is given its
+ * (`authOptions`) and the model Worker's, which is given its
  * database by a layer and the site's secret in its own field. One module, so both read the same tables, sign and read
  * the same cookie, and keep the same sessions.
+ *
+ * @category models
  */
 export type AuthRulesInput = Omit<AuthOptionsInput, "database" | "secret">
 
-/** Builds Better Auth from explicit security choices, omitting absent third-party options. */
+/**
+ * Builds Better Auth from explicit security choices, omitting absent third-party options.
+ *
+ * @category constructors
+ */
 export const authOptions = (input: AuthOptionsInput) =>
   ({ ...authRules(input), database: input.database, secret: Redacted.value(input.secret) }) satisfies BetterAuthOptions
 
@@ -354,6 +396,8 @@ const authLevels = { debug: "Debug", info: "Info", warn: "Warn", error: "Error" 
 /**
  * Everything of Better Auth's configuration but its database and its secret, from explicit security choices, omitting
  * absent third-party options.
+ *
+ * @category constructors
  */
 export const authRules = (input: AuthRulesInput) => {
   const settings = input
@@ -439,7 +483,7 @@ export const authRules = (input: AuthRulesInput) => {
       autoSignIn: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
-      // No email is sent from this app, so there is no verification or reset link to click. See docs/auth.md.
+      // The app sends no email, so there is no verification or reset link to click.
       requireEmailVerification: false,
       revokeSessionsOnPasswordReset: true,
       ...passwordOptions

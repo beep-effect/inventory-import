@@ -1,0 +1,171 @@
+/**
+ * Check the built reference as an RDF graph and as pages read by Chromium.
+ *
+ * @packageDocumentation
+ */
+
+import { fileURLToPath } from "node:url"
+
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
+import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+
+import { Store, namedNode } from "oxigraph"
+import { chromium } from "playwright-core"
+import { preview } from "vite"
+
+import { DocModelJson } from "@beep/doc-model/DocModel.schema"
+
+const root = fileURLToPath(new URL("..", import.meta.url))
+const dist = fileURLToPath(new URL("../dist", import.meta.url))
+const modelFile = fileURLToPath(new URL("../../../.data/docs/model.json", import.meta.url))
+
+layer(NodeFileSystem.layer)("Built reference", (it) => {
+  it.effect(
+    "loads the JSON-LD of every generated page as a connected graph with no blank nodes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      FileSystem.FileSystem
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const model = yield* fs.readFileString(modelFile).pipe(Effect.flatMap(S.decodeEffect(DocModelJson)))
+      const publicModules = A.filter(model.modules, ({ public: published }) => published === true)
+      const packages = A.dedupe(A.map(publicModules, ({ packageName }) => packageName))
+      const files = yield* fs.readDirectory(dist, { recursive: true })
+      const pages = A.filter(files, Str.endsWith(".html"))
+      const twins = A.filter(files, Str.endsWith(".md"))
+      const indexes = A.filter(files, Str.endsWith("llms.txt"))
+      expect(pages).toHaveLength(publicModules.length + packages.length + 1)
+      expect(twins).toHaveLength(publicModules.length)
+      expect(indexes).toHaveLength(packages.length + 1)
+      const graph = new Store()
+      for (const file of pages) {
+        const html = yield* fs.readFileString(`${dist}/${file}`)
+        const scripts = A.fromIterable(Str.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)(html))
+        expect(scripts, file).toHaveLength(1)
+        const script = scripts[0]
+        expect(script?.[1], file).toContain('type="application/ld+json"')
+        const json = script?.[2]
+        assertDefined(json)
+        graph.load(json, { format: "application/ld+json" })
+      }
+      const type = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
+      const canonicalPages = graph.match(null, type, namedNode("https://schema.org/APIReference"))
+      expect(canonicalPages).toHaveLength(publicModules.length)
+      for (const { subject, object, graph: graphName } of graph.match()) {
+        expect(subject.termType).toBe("NamedNode")
+        expect(object.termType).not.toBe("BlankNode")
+        expect(graphName.termType).not.toBe("BlankNode")
+        if (object.termType === "NamedNode" && !Str.startsWith("https://schema.org/")(object.value)) {
+          expect(graph.match(object, type)).not.toHaveLength(0)
+        }
+      }
+    })
+  )
+
+  it.effect(
+    "reads the Role module with JavaScript disabled in light, dark, and at 390 pixels",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | PlatformError.PlatformError,
+      FileSystem.FileSystem | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const server = yield* Effect.acquireRelease(
+        Effect.promise(() =>
+          preview({ root, configFile: false, appType: "mpa", preview: { host: "127.0.0.1", port: 0 } })
+        ),
+        (server) =>
+          Effect.callback<void>((resume) => {
+            server.httpServer.close(() => resume(Effect.void))
+          })
+      )
+      const browser = yield* Effect.acquireRelease(
+        Effect.promise(() => chromium.launch()),
+        (browser) => Effect.promise(() => browser.close())
+      )
+      const address = yield* O.fromNullishOr(server.httpServer.address()).pipe(
+        O.flatMap((address) => (P.isObject(address) ? O.some(address) : O.none())),
+        Effect.fromOption
+      )
+      const origin = `http://127.0.0.1:${address.port}`
+      const path = "/reference/@inventory/kernel/modules/Role/"
+      const artifacts = `${dist}/../.scratch`
+      yield* fs.makeDirectory(artifacts, { recursive: true })
+
+      const variants = [
+        { name: "light", colorScheme: "light", viewport: { width: 1320, height: 900 } },
+        { name: "dark", colorScheme: "dark", viewport: { width: 1320, height: 900 } },
+        { name: "phone-390", colorScheme: "light", viewport: { width: 390, height: 844 } }
+      ] as const
+      const backgrounds = yield* Effect.forEach(
+        variants,
+        Effect.fnUntraced(function* ({
+          name,
+          colorScheme,
+          viewport
+        }: (typeof variants)[number]): Effect.fn.Return<string, Cause.NoSuchElementError> {
+          const page = yield* Effect.promise(() => browser.newPage({ javaScriptEnabled: false, viewport, colorScheme }))
+          const response = yield* Effect.promise(() => page.goto(origin + path))
+          expect(response?.status()).toBe(200)
+          const heading = page.getByRole("heading", { name: "@inventory/kernel/Role", exact: true })
+          const headingVisible = yield* Effect.promise(() => heading.isVisible())
+          expect(headingVisible).toBe(true)
+          const declaration = { name: "hasRole", exact: true }
+          const declarationVisible = yield* Effect.promise(() => page.getByRole("heading", declaration).isVisible())
+          expect(declarationVisible).toBe(true)
+          const link = page.getByRole("navigation", { name: "On this page" }).getByRole("link", declaration)
+          yield* Effect.promise(() => link.click())
+          const target = page.locator(":target").getByRole("heading", declaration)
+          const targetVisible = yield* Effect.promise(() => target.isVisible())
+          expect(targetVisible).toBe(true)
+          const executableScripts = yield* Effect.promise(() =>
+            page.locator("script:not([type='application/ld+json'])").count()
+          )
+          expect(executableScripts).toBe(0)
+          const layout = yield* Effect.promise(() =>
+            page.evaluate(() => ({
+              width: document.documentElement.scrollWidth,
+              background: getComputedStyle(document.body).backgroundColor
+            }))
+          )
+          expect(layout.width).toBe(viewport.width)
+          const styles = yield* Effect.promise(() => page.locator("link[rel='stylesheet']").getAttribute("href")).pipe(
+            Effect.map(O.fromNullishOr),
+            Effect.flatMap(Effect.fromOption)
+          )
+          const stylesheet = yield* Effect.promise(() => page.request.get(origin + styles))
+          expect(stylesheet.ok()).toBe(true)
+          const highlightedKeywords = yield* Effect.promise(() =>
+            page.locator("pre code [data-syntax=keyword]").count()
+          )
+          expect(highlightedKeywords).toBeGreaterThan(0)
+          const markdown = yield* Effect.promise(() =>
+            page.getByRole("link", { name: "Markdown", exact: true }).getAttribute("href")
+          ).pipe(Effect.map(O.fromNullishOr), Effect.flatMap(Effect.fromOption))
+          const twin = yield* Effect.promise(() => page.request.get(origin + markdown))
+          expect(twin.ok()).toBe(true)
+          const markdownText = yield* Effect.promise(() => twin.text())
+          expect(markdownText).toContain("## hasRole")
+          yield* Effect.promise(() => heading.scrollIntoViewIfNeeded())
+          yield* Effect.promise(() => page.screenshot({ path: `${artifacts}/reference-${name}.png` }))
+          yield* Effect.promise(() => page.close())
+          return layout.background
+        }),
+        { concurrency: 1 }
+      )
+      expect(A.dedupe(backgrounds)).toHaveLength(2)
+    }, Effect.scoped)
+  )
+})
