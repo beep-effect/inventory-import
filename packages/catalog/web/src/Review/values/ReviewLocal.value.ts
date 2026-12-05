@@ -25,7 +25,7 @@ const HeldReviewState = ReviewState.pipe(
 /**
  * What the Review step holds for one import besides its draft: the region's decisions with their undo history (none
  * until the person's first decision on this visit, and again whenever the region starts again) and the last
- * suggestions. Let go with the screen: the draft itself (`draftOf`) is what outlives it.
+ * suggestions. Let go with the screen.
  */
 export class ReviewLocal extends S.Opaque<ReviewLocal, { readonly brand: unique symbol }>()(
   S.Struct({

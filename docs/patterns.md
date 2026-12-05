@@ -417,13 +417,11 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
   (`stored`). The rest of the row's decision is applied, and the answer names each part in `notApplied` by row, field
   and kind. A confirm carries the same `madeOn` for the rows it carries, and is refused whole (`AcceptsTakenBack`,
   409) when any part of one of them would not be applied.
-- **A row that waited is written only over what its sender knew.** A save's `over` names, for each row that waited (a
-  failed save, a reload, a closed tab), the decisions the sender knows the server may hold of it. Such a row is
-  written only while what is stored is one of them, or one of them with what a match took back since removed (the same
-  `withoutStaleDecisions`, on the row's `madeOn`), or already what the save leaves (the same save sent again); otherwise
-  it is not written and the answer names it in `decidedSince` with what is stored. The comparison and the write are
-  one: the save's lists are put only while the draft is at the revision the comparison read, so a save, a match or a
-  confirm in between makes it be compared again (`Waited.rules.ts`, `test/server/WaitedRows.slow.test.ts`).
+- **A row's act is refused by name when someone acted on it first.** The screen sends each press as a command that
+  names what its sender saw (`DecideRow`, `UndoRowStep`, `DecideGroup`, `UndoGroup`); the import refuses one made on
+  an older picture (`DecidedSince`, `PutBackSince`, `NoLongerThere`, `UndoneSince`, `MatchedSince`), and the screen
+  holds it and shows both decisions. The comparison and the record are one decision, so nothing lands in between
+  (`packages/catalog/domain/test/Review.story.test.ts`).
 - **A match takes back what rests on the columns it moves, and keeps what it took.** The same rule, on the stored
   decisions as if each was made on the revision before the match, in the match's own atomic write; what it took back
   is kept with the draft by field and kind (`ImportView.takenBack`, the first 200 rows named and all counted) so every
@@ -462,8 +460,8 @@ the confirm, the result and the take-back key each record on its own id. Files: 
 
 - **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/domain/src/Review/Review.rules.ts` says how a row becomes items; the review screen
   uses it, and the server reviews with `ItemsOfRow` (`packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`), which defaults to it. Never give the server another in the app: the
-  confirm would then write records the screen never showed. A test provides its own (`Effect.provideService(ItemsOfRow,
-  counting)` in `packages/catalog/domain/test/WaitedRows.test.ts`).
+  confirm would then write records the screen never showed. A test may provide its own with
+  `Effect.provideService(ItemsOfRow, ...)`.
 - **A record has its own id; its row keeps its number.** Each record of a row has a `part` (1, 2, ...) and the
   file's word for it (`label`, "Feb"). Its id is `rowId({ rowNumber, part })`, `row-8.2`; decisions, rivals,
   rechecks (`recheckRow` takes the id), what an earlier confirm created (`createdIds`) and the stored outcomes are

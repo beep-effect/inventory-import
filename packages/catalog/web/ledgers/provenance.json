@@ -1,20 +1,13 @@
 {
   "packages/catalog/web/src/Catalog/LazyScreen.atoms.ts": 1,
   "packages/catalog/web/src/Catalog/LazyScreen.component.tsx": 1,
-  "packages/catalog/web/src/Draft/Draft.runtime.ts": 3,
-  "packages/catalog/web/src/Draft/DraftConfirm.rules.ts": 1,
-  "packages/catalog/web/src/Draft/DraftTransition.rules.ts": 1,
+  "packages/catalog/web/src/Draft/Draft.runtime.ts": 2,
   "packages/catalog/web/src/Draft/LeftOver.rules.ts": 1,
   "packages/catalog/web/src/Draft/UndoStays.rules.ts": 1,
   "packages/catalog/web/src/Items/ItemEdit.form.ts": 1,
   "packages/catalog/web/src/Review/LiveReview.atoms.ts": 1,
   "packages/catalog/web/src/Review/ImportReview.rules.ts": 3,
-  "packages/catalog/web/src/Review/ReviewDraft.atoms.ts": 1,
   "packages/catalog/web/src/Upload/Upload.atoms.ts": 1,
-  "packages/catalog/web/test/Draft/Draft.state.test.ts": 1,
-  "packages/catalog/web/test/Draft/DraftShapes.test.ts": 1,
-  "packages/catalog/web/test/Draft/TabRows.test.ts": 1,
-  "packages/catalog/web/test/Draft/TakenBackWords.test.ts": 1,
   "packages/catalog/web/test/Draft/UndoStays.test.ts": 3,
   "packages/catalog/web/test/Items/ItemEdit.form.test.ts": 2,
   "packages/catalog/web/test/Items/ItemsTableAddress.test.ts": 1,
@@ -28,6 +21,5 @@
   "packages/catalog/web/test/Review/ReviewStepSkeleton.test.ts": 2,
   "packages/catalog/web/test/Upload/UploadStepSkeleton.test.ts": 1,
   "packages/catalog/web/test/support/catalog.ts": 1,
-  "packages/catalog/web/test/support/draftWorldCommands.ts": 1,
   "packages/catalog/web/test/support/reviewModelFold.ts": 2
 }
