@@ -687,6 +687,27 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
       layer: "domain"
     }),
     'err:   packages/catalog/domain/package.json exports ./*.decision: a domain\'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a domain (Kinds.schema.ts)'
+  ],
+  IntoTests: [
+    BoundariesFinding.cases.IntoTests.make({ where: "packages/kernel/src/a.ts", specifier: "../test/support/b.ts" }),
+    "err:   packages/kernel/src/a.ts reaches \"../test/support/b.ts\", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md)"
+  ],
+  TestGlobal: [
+    BoundariesFinding.cases.TestGlobal.make({ where: "packages/kernel/test/globals.d.ts" }),
+    "err:   packages/kernel/test/globals.d.ts declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md). Declare it in src if the source may use it, or give the tests a module that exports it"
+  ],
+  TestAugments: [
+    BoundariesFinding.cases.TestAugments.make({ where: "packages/kernel/test/augment.ts", module: "effect/Schema" }),
+    'err:   packages/kernel/test/augment.ts declares the module "effect/Schema": the source is type-checked in one program with its tests and would see the declaration too (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md). Declare it in src if the source may use it'
+  ],
+  TestPatternOnly: [
+    BoundariesFinding.cases.TestPatternOnly.make({
+      where: "packages/kernel/src/a.ts",
+      specifier: "./a.txt?raw",
+      pattern: "*?raw",
+      declaredIn: "packages/kernel/test/raw.d.ts"
+    }),
+    'err:   packages/kernel/src/a.ts imports "./a.txt?raw", which only packages/kernel/test/raw.d.ts\'s declare module "*?raw" types: the source is type-checked in one program with its tests (explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md). Declare "*?raw" in src as well'
   ]
 })
 

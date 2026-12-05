@@ -17,7 +17,6 @@ import type { HttpClientError } from "effect/http/HttpClientError"
 
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
-import { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AlreadyImported,
   DraftBusy,
@@ -27,7 +26,6 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -103,23 +101,6 @@ layer(TypedApp)("suggestions for an import", (it) => {
       ])
       // No row moved: the counts are the ones the file was staged with.
       expect(view.progress).toEqual(staged.progress)
-
-      yield* client.imports
-        .decide({
-          params: { id: staged.id },
-          payload: SaveRequest.make({
-            over: {},
-            madeOn: { "row-7": view.revision },
-            set: { "row-7": decisionFromFlags({ accepted: ["name"] }) },
-            clear: []
-          })
-        })
-        .pipe(marcus)
-      const accepted = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      expect([accepted.progress.ready, accepted.progress.cannot]).toEqual([
-        staged.progress.ready + 1,
-        staged.progress.cannot - 1
-      ])
     })
   )
 })

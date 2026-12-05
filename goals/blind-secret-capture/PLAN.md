@@ -15,7 +15,7 @@ Benjamin started this goal on 2026-12-04. [Start decision](../../explorations/ag
 
 | # | Repository or location | Step | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Inventory Import | Ship the first slice as a CLI command that mints from one provider, writes via stdin and reports the four receipt fields with canary tests. | write route | todo |
+| 1 | Inventory Import | Ship the first slice as a CLI command that mints from one provider, writes via stdin and reports the four receipt fields with canary tests. | write route | done [history](history/2026-12-04-step-1-mint-and-receipt.md) |
 | 2 | Inventory Import | Add 1Password-native generation and test the same receipt contract. | 1 | todo |
 | 3 | Inventory Import | Add authorized Chrome one-time display capture with blur first. Exercise synthetic values in the agent profile. | 1 and agent sign-in | todo |
 | 4 | Inventory Import | Add local QR seed decoding and the clipboard fallback with Klipper cleanup. Check planted data stays out of output. | 1 | todo |

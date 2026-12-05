@@ -553,7 +553,8 @@ export const vendorSync: {
             ...scripts,
             "encoded:write": "beep-cli laws encoded --write --package .",
             "examples:write": "beep-cli docs examples --write --package .",
-            check: "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+            // The two projects below have the same options, so one program holds the source and its tests.
+            check: "tsrs -p tsconfig.test.json",
             test: "vitest run"
           },
           dependencies: asking(dependencies),

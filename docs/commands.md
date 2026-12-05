@@ -199,6 +199,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep schema-idioms` | The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |
 | `bun run beep effect-idioms` | The generated index of installed Effect modules grouped by need: `index` summarizes installed Effect modules by need, `index --write` regenerates the index, and `index --check` checks for drift. `lookup <need>` prints one slice, and an unknown need lists the 22 choices |
 | `bun run beep scratch` | The scratchpad: experiments tried against the repository's packages, apart from every check |
+| `bun run beep secrets` | Write secrets directly to 1Password and print their receipts. |
 | `bun run beep scripts` | The root scripts that go, and the commands that take their place |
 | `bun run beep vendor` | The kit packages vendored from beep-effect, and the Alchemy packages kept as files |
 | `bun run beep version-sync` | Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date. It names every place where a version or a date differs from its one source (`.bun-version`, `engines.node`, the `effect` the packages state, the app's `wrangler.jsonc` and the rest) and fails. `--write` (`-- --write` from the root line) rewrites them, `--dry-run` lists what would be written. `docs/sync-commands.md` has every source and what is left alone |
@@ -556,6 +557,14 @@ The scratchpad: experiments tried against the repository's packages, apart from 
 | `bun run beep scratch serve` | Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page; the scratchpad is no workspace and no check reads it |
 | `bun run beep scratch test` | Run every experiment's tests, or one experiment's only |
 
+### `bun run beep secrets`
+
+Write secrets directly to 1Password and print their receipts.
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
+
 ### `bun run beep scripts`
 
 The root scripts that go, and the commands that take their place
@@ -634,6 +643,7 @@ Sign-in's tables
 | Command | What it does |
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
+| `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 
 ### `bun run beep app dev`
 
