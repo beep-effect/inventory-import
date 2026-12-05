@@ -1,0 +1,149 @@
+/**
+ * Accounts authenticated in this browser. Better Auth resolves its signed cookies and changes the active session.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { AuthContext } from "better-auth"
+import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api"
+import { multiSession } from "better-auth/plugins/multi-session"
+
+import { hook } from "@beep/better-auth/Hooks"
+
+import { UserId } from "@inventory/kernel/Ids"
+
+import type { AuthPluginDeclaration } from "../AuthComposition.config.ts"
+import { PluginStores } from "../AuthComposition.config.ts"
+
+const native = multiSession()
+const unavailable = () =>
+  APIError.from("SERVICE_UNAVAILABLE", {
+    code: "BROWSER_ACCOUNTS_UNAVAILABLE",
+    message: "Could not read the accounts on this browser."
+  })
+const changed = () =>
+  APIError.from("CONFLICT", {
+    code: "BROWSER_ACCOUNT_CHANGED",
+    message: "The accounts on this browser changed. Open the account menu again."
+  })
+const list = (input: { readonly headers: Headers; readonly context: AuthContext }) =>
+  Effect.tryPromise({ try: () => native.endpoints.listDeviceSessions(input), catch: unavailable })
+
+const selection = S.toStandardSchemaV1(S.Struct({ current: UserId, account: UserId }))
+const options = {
+  method: "POST" as const,
+  body: selection,
+  use: [sessionMiddleware],
+  requireHeaders: true as const,
+  metadata: { noStore: true }
+}
+
+const change = (action: typeof native.endpoints.setActiveSession | typeof native.endpoints.revokeDeviceSession) =>
+  Effect.fn("BrowserAccounts.change")(function* (input: {
+    readonly context: AuthContext
+    readonly headers: Headers
+    readonly output: Headers
+    readonly current: string
+    readonly expected: string
+    readonly account: string
+  }): Effect.fn.Return<{ status: true }, APIError> {
+    if (input.current !== input.expected) return yield* Effect.fail(changed())
+    const accounts = yield* list({ context: input.context, headers: input.headers })
+    const target = A.findFirst(accounts, ({ user }) => user.id === input.account)
+    if (O.isNone(target)) return yield* Effect.fail(changed())
+    const { headers } = yield* Effect.tryPromise({
+      try: () =>
+        action({
+          context: input.context,
+          headers: input.headers,
+          body: { sessionToken: target.value.session.token },
+          returnHeaders: true
+        }),
+      catch: changed
+    })
+    for (const cookie of headers.getSetCookie()) input.output.append("set-cookie", cookie)
+    return { status: true }
+  })
+const select = change(native.endpoints.setActiveSession)
+const remove = change(native.endpoints.revokeDeviceSession)
+
+/**
+ * List and select by stable account ID. Better Auth reads the matching token only from this browser's signed cookies.
+ *
+ * @category constants
+ */
+export const browserAccounts: AuthPluginDeclaration = {
+  id: native.id,
+  stores: PluginStores.Enum.Both,
+  disabledPaths: [],
+  plugins: [
+    {
+      ...native,
+      endpoints: {
+        browserAccounts: createAuthEndpoint(
+          "/browser-accounts/list",
+          { method: "GET", use: [sessionMiddleware], requireHeaders: true, metadata: { noStore: true } },
+          (ctx) =>
+            list({ headers: ctx.headers, context: ctx.context }).pipe(
+              Effect.map((accounts) => ({
+                current: ctx.context.session.user.id,
+                accounts: A.map(accounts, ({ user }) => ({ id: user.id, name: user.name, email: user.email }))
+              })),
+              hook
+            )
+        ),
+        rememberBrowserAccount: createAuthEndpoint(
+          "/browser-accounts/remember",
+          {
+            method: "POST",
+            body: S.toStandardSchemaV1(S.Struct({ current: UserId })),
+            use: [sessionMiddleware],
+            requireHeaders: true,
+            metadata: { noStore: true }
+          },
+          (ctx) => {
+            const { user, session } = ctx.context.session
+            if (ctx.body.current !== user.id) throw changed()
+            const cookie = ctx.context.authCookies.sessionToken
+            return Effect.tryPromise({
+              try: () =>
+                ctx.setSignedCookie(
+                  cookie.name + "_multi-" + Str.toLowerCase(session.token),
+                  session.token,
+                  ctx.context.secret,
+                  cookie.attributes
+                ),
+              catch: unavailable
+            }).pipe(Effect.as({ status: true }), hook)
+          }
+        ),
+        selectBrowserAccount: createAuthEndpoint("/browser-accounts/select", options, (ctx) =>
+          select({
+            headers: ctx.headers,
+            context: ctx.context,
+            output: ctx.responseHeaders,
+            current: ctx.context.session.user.id,
+            expected: ctx.body.current,
+            account: ctx.body.account
+          }).pipe(hook)
+        ),
+        removeBrowserAccount: createAuthEndpoint("/browser-accounts/remove", options, (ctx) =>
+          remove({
+            headers: ctx.headers,
+            context: ctx.context,
+            output: ctx.responseHeaders,
+            current: ctx.context.session.user.id,
+            expected: ctx.body.current,
+            account: ctx.body.account
+          }).pipe(hook)
+        )
+      }
+    }
+  ]
+}

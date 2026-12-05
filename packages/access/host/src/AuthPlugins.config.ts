@@ -14,22 +14,11 @@
 
 import * as O from "effect/Option"
 
-import { multiSession } from "better-auth/plugins/multi-session"
-
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
-import { PluginStores } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
-
-// Better Auth tracks this browser's signed cookies and revokes their sessions on sign-out.
-const deviceSessions = multiSession()
-const browserAccounts: AuthPluginDeclaration = {
-  id: deviceSessions.id,
-  stores: PluginStores.Enum.Both,
-  plugins: [{ ...deviceSessions, endpoints: {} }],
-  disabledPaths: []
-}
+import { browserAccounts } from "./internal/browserAccounts.ts"
 
 /**
  * Every plugin this app adds to the base rules, in order. A part that needs a runtime value (a delivery, a
