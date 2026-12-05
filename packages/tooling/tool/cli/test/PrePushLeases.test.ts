@@ -413,7 +413,7 @@ const withLeases = <A, E>(input: {
             .makeDirectory(path.join(task, "fd"), { recursive: true })
             .pipe(Effect.andThen(fs.symlink(root, path.join(task, "cwd"))))
         },
-        { discard: true }
+        { concurrency: 1, discard: true }
       )
       const git = (args: ReadonlyArray<string>) =>
         repo.run("git", args).pipe(Effect.map((answer) => Str.trim(answer.stdout)))
@@ -616,7 +616,8 @@ describe("a lease's folder", () => {
         const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
         assertTrue(Str.includes(`${tmpRootOf(cache)} is too long`)(refused.message))
         assertTrue(Str.includes("Set XDG_CACHE_HOME to a shorter folder on disk")(refused.message))
-        assertFalse(yield* fs.exists(path.join(cache, "beep")))
+        const cacheCreated = yield* fs.exists(path.join(cache, "beep"))
+        assertFalse(cacheCreated)
       })
     })
   )
@@ -637,7 +638,8 @@ describe("a lease's folder", () => {
         const { success: lease } = O.getOrThrow(A.head(successes))
         const { failure } = O.getOrThrow(A.head(failures))
         assertTrue(Str.includes(`${lease.tmp} is already there`)(failure.message))
-        strictEqual(yield* fs.readFileString(path.join(lease.tmp, ".beep-lease")), lease.name)
+        const marker = yield* fs.readFileString(path.join(lease.tmp, ".beep-lease"))
+        strictEqual(marker, lease.name)
       })
     })
   )
@@ -682,8 +684,10 @@ describe("a lease's folder", () => {
         yield* fs.symlink(elsewhere, path.join(tmpRoot, ".steps-lock.sqlite"))
         const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
         assertTrue(Str.includes("is not a regular file")(refused.message))
-        strictEqual(yield* fs.readFileString(elsewhere), "someone's file")
-        assertFalse(yield* fs.exists(path.join(cache, "beep", "pre-push")))
+        const linkedContent = yield* fs.readFileString(elsewhere)
+        strictEqual(linkedContent, "someone's file")
+        const leaseHomeCreated = yield* fs.exists(path.join(cache, "beep", "pre-push"))
+        assertFalse(leaseHomeCreated)
       })
     })
   )
@@ -812,13 +816,17 @@ describe("the steps' temporary folders", () => {
         yield* fs.writeFileString(staged, "a conflicting path blocks removal")
         const first = yield* leases.sweep
         deepStrictEqual([first.folders, first.refs], [0, 1])
-        assertTrue(yield* fs.exists(local))
-        assertTrue(yield* fs.exists(temporary))
+        const retainedLease = yield* fs.exists(local)
+        assertTrue(retainedLease)
+        const retainedTemporary = yield* fs.exists(temporary)
+        assertTrue(retainedTemporary)
         yield* fs.remove(staged)
         const retry = yield* leases.sweep
         deepStrictEqual([retry.folders, retry.refs], [2, 0])
-        assertFalse(yield* fs.exists(local))
-        assertFalse(yield* fs.exists(temporary))
+        const leaseAfterRetry = yield* fs.exists(local)
+        assertFalse(leaseAfterRetry)
+        const temporaryAfterRetry = yield* fs.exists(temporary)
+        assertFalse(temporaryAfterRetry)
       })
     })
   )
@@ -846,7 +854,8 @@ describe("the steps' temporary folders", () => {
           A.flatMap(reports, (report) => report.kept),
           []
         )
-        assertFalse(yield* fs.exists(tmp))
+        const temporaryAfterSweeps = yield* fs.exists(tmp)
+        assertFalse(temporaryAfterSweeps)
       })
     })
   )
@@ -1061,8 +1070,10 @@ describe("the removal of the hook's old folders", () => {
         yield* fs.symlink(second, cwd)
         yield* git(["update-ref", ref, "HEAD"])
         const midnight = DateTime.makeUnsafe("2020-01-01T00:00:00Z").pipe(DateTime.toEpochMillis) / 1000
-        yield* Effect.forEach([first, second, path.join(root, ".git", ref)], (entry) =>
-          fs.utimes(entry, midnight, midnight)
+        yield* Effect.forEach(
+          [first, second, path.join(root, ".git", ref)],
+          (entry) => fs.utimes(entry, midnight, midnight),
+          { concurrency: 1 }
         )
         yield* DateTime.makeUnsafe("2020-01-01T03:00:00Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
 
