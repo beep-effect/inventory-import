@@ -3,10 +3,8 @@ import { fileURLToPath } from "node:url"
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import { assert, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -51,6 +49,7 @@ import {
 } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -68,6 +67,7 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
+import { pressed } from "./support/press.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
@@ -140,8 +140,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         ),
         (site) => site.dispose
       )
-      const signInAs = Effect.fnUntraced(function* (email: string): Effect.fn.Return<string, S.SchemaError> {
-        const signed = yield* oldSite.serve(
+      const signInAs = Effect.fnUntraced(function* (
+        email: string,
+        site = oldSite
+      ): Effect.fn.Return<string, S.SchemaError> {
+        const signed = yield* site.serve(
           new Request(testOrigin + "/api/auth/sign-in/email", {
             method: "POST",
             headers: { "content-type": "application/json", origin: testOrigin, "sec-fetch-site": "same-origin" },
@@ -160,18 +163,20 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const cookie = yield* signInAs("dana@example-works.test")
       const northlineCookie = yield* signInAs("dana@example-works.test")
       const editorCookie = yield* signInAs("marcus@example-works.test")
-      const switched = yield* oldSite.serve(
-        new Request(testOrigin + "/api/auth/organization/set-active", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            origin: testOrigin,
-            "sec-fetch-site": "same-origin",
-            cookie: northlineCookie
-          },
-          body: '{"organizationId":"org_northline"}'
-        })
-      )
+      const selectNorthline = (site: typeof oldSite, sessionCookie: string) =>
+        site.serve(
+          new Request(testOrigin + "/api/auth/organization/set-active", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              origin: testOrigin,
+              "sec-fetch-site": "same-origin",
+              cookie: sessionCookie
+            },
+            body: '{"organizationId":"org_northline"}'
+          })
+        )
+      const switched = yield* selectNorthline(oldSite, northlineCookie)
       expect(switched.status).toBe(200)
       const get = (route: string) => new Request(testOrigin + route, { headers: { cookie } })
       const before = yield* oldSite.serve(get("/api/v1/identity/me"))
@@ -180,15 +185,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(oldActor).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
 
       yield* seedLegacyCatalog(source)
+      const draftId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
       const readHistory = (http: HttpClient.HttpClient) =>
         CatalogMemberApi.clientHttp("http://model" + memberPathOf("catalog") + "/mem_dana").pipe(
           Effect.provideService(HttpClient.HttpClient, http),
-          Effect.flatMap((client) =>
-            client.MySteps(
-              { importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63") },
-              { headers: { cookie }, atLeast: [] }
-            )
-          ),
+          Effect.flatMap((client) => client.MySteps({ importId: draftId }, { headers: { cookie }, atLeast: [] })),
           Effect.result
         )
       const oldTransport = yield* modelTransport({
@@ -316,13 +317,39 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const modelRead = readHistory(newTransport)
       const initialModel = yield* modelRead
       expect(initialModel).toEqual(originalModel)
-      const send = Effect.fnUntraced(function* (input: {
-        readonly method: "POST" | "PATCH"
-        readonly path: string
-        readonly resource: unknown
-      }): Effect.fn.Return<Response, S.SchemaError> {
+      const mail = yield* Layer.build(SignInCodeDelivery.synthetic)
+      const openSite = (emailCodes: boolean) =>
+        Effect.acquireRelease(
+          Effect.sync(() =>
+            toServe(
+              makeApp({
+                ...shared,
+                access: (build) =>
+                  accessServices({ ...build, emailCode: emailCodes }).pipe(
+                    Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
+                  ),
+                auth: trialSignIn({
+                  d1: source,
+                  connection: Effect.succeed(pool),
+                  production: false,
+                  credential: Redacted.make(credential),
+                  delivery: emailCodes ? O.some(Context.get(mail, SignInCodeDelivery)) : O.none()
+                })
+              }).pipe(Layer.provide(settings))
+            )
+          ),
+          (site) => site.dispose
+        )
+      const send = Effect.fnUntraced(function* (
+        input: {
+          readonly method: "POST" | "PATCH"
+          readonly path: string
+          readonly resource: unknown
+        },
+        site = newSite
+      ): Effect.fn.Return<Response, S.SchemaError> {
         const body = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(input.resource)
-        return yield* newSite.serve(
+        return yield* site.serve(
           new Request(testOrigin + "/api/auth/scim/v2/" + input.path, {
             method: input.method,
             headers: { "content-type": "application/scim+json", authorization: "Bearer " + credential },
@@ -412,16 +439,31 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(modelAfter).toEqual(initialModel)
       // Northline has an independent D1 membership and keeps its pre-existing browser session.
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
-      const deactivate = () =>
-        send({
-          method: "PATCH",
-          path: "Users/" + linked.id,
-          resource: {
-            schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
-            Operations: [{ op: "replace", path: "active", value: false }]
-          }
-        })
-      const review = yield* openReview({ http: newTransport, cookie, editor: editorCookie })
+      const deactivate = (site = newSite) =>
+        send(
+          {
+            method: "PATCH",
+            path: "Users/" + linked.id,
+            resource: {
+              schemas: ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+              Operations: [{ op: "replace", path: "active", value: false }]
+            }
+          },
+          site
+        )
+      const review = yield* openReview({ http: newTransport, cookie, editor: editorCookie, importId: draftId })
+      const draftPath = "/api/v1/imports/" + draftId
+      const displayed = yield* newSite.serve(get(draftPath))
+      expect(displayed.status).toBe(200)
+      const view = yield* S.decodeUnknownEffect(ImportView)(yield* Effect.promise(() => displayed.json()))
+      expect(view.id).toBe(draftId)
+      const confirm = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+        ...pressed(view),
+        revision: view.revision,
+        madeOn: {},
+        set: {},
+        clear: []
+      })
       const beforeRemoval = yield* productRows(source)
       const directoryResponse = yield* deactivate()
       expect(directoryResponse.status).toBe(200)
@@ -429,18 +471,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(deactivated).toMatchObject({ id: linked.id, active: false })
       expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
       const staleConfirm = yield* newSite.serve(
-        new Request(testOrigin + "/api/v1/imports/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63/commit", {
+        new Request(testOrigin + draftPath + "/commit", {
           method: "POST",
           headers: { cookie, origin: testOrigin, "content-type": "application/json" },
-          body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
-            commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c79",
-            seen: 3,
-            shown: "saved-review",
-            revision: 3,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          body: confirm
         })
       )
       expect(staleConfirm.status).toBe(401)
@@ -470,22 +504,25 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           CREATE TRIGGER interrupt_ack BEFORE UPDATE OF applied ON "directoryLink"
           FOR EACH ROW EXECUTE FUNCTION interrupt_ack()`)
       )
-      const interrupted = yield* Effect.exit(reconcile)
-      Exit.match(interrupted, {
-        onFailure: (cause) => expect(Cause.pretty(cause)).toContain("trial interrupted between D1 and PostgreSQL"),
-        onSuccess: () => assert.fail("The injected acknowledgement failure did not reach the consumer.")
-      })
+      const interruptedSite = yield* openSite(false)
+      const interrupted = yield* deactivate(interruptedSite)
+      expect(interrupted.status).toBe(503)
+      expect(interrupted.headers.get("retry-after")).toBe("1")
+      const [unacknowledged] = (yield* watermark()).rows
+      assert.isDefined(unacknowledged)
+      expect(unacknowledged.revision).toBeGreaterThan(unacknowledged.applied)
       const removed = () =>
         Effect.promise(() => source.prepare("SELECT userId, removedAt FROM member WHERE id=?").bind("mem_dana").first())
       const tombstone = yield* removed()
       expect(tombstone).toMatchObject({ userId: null, removedAt: expect.any(String) })
       yield* Effect.promise(() => pool.query('DROP TRIGGER interrupt_ack ON "directoryLink"'))
-      yield* reconcile
-      const settled = yield* watermark()
-      expect(settled.rows[0]?.revision).toBe(settled.rows[0]?.applied)
-      const again = yield* deactivate()
+      const recoveredSite = yield* openSite(false)
+      const again = yield* deactivate(recoveredSite)
       expect(again.status).toBe(200)
-      yield* reconcile
+      const [settled] = (yield* watermark()).rows
+      assert.isDefined(settled)
+      expect(settled.revision).toBeGreaterThanOrEqual(unacknowledged.revision)
+      expect(settled.applied).toBe(settled.revision)
       const removalAudit = yield* Effect.promise(() =>
         source.prepare("SELECT actorId FROM activity WHERE action='PersonRemoved'").all()
       )
@@ -502,46 +539,52 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       // The old D1-backed site still consults the very same membership tombstone during rollback.
       expect((yield* oldSite.serve(get("/api/v1/identity/me"))).status).toBe(401)
       expect((yield* oldSite.serve(northlineRequest())).status).toBe(200)
-      const globalSignOut = yield* newSite.serve(
-        new Request(testOrigin + "/api/auth/revoke-sessions", {
-          method: "POST",
-          headers: { cookie: northlineCookie, origin: testOrigin, "content-type": "application/json" },
-          body: "{}"
-        })
-      )
-      expect(globalSignOut.status).toBe(200)
+      const revokeAll = (sessionCookie: string) =>
+        recoveredSite.serve(
+          new Request(testOrigin + "/api/auth/revoke-sessions", {
+            method: "POST",
+            headers: { cookie: sessionCookie, origin: testOrigin, "content-type": "application/json" },
+            body: "{}"
+          })
+        )
+      expect((yield* revokeAll(northlineCookie)).status).toBe(200)
       const third = yield* upgradeTrialAccounts(pool)
       expect(third).toEqual({ users: 0, accounts: 0, sessions: 0 })
       expect((yield* newSite.serve(northlineRequest())).status).toBe(401)
+      // Account-wide sign-out is independent of Dana's directory removal. The reviewer starts with
+      // one valid session in each organization, then uses the Prairie session to revoke both.
+      yield* Effect.promise(() =>
+        source
+          .prepare(`INSERT INTO member(id,organizationId,userId,name,role,createdAt)
+          SELECT 'mem_marcus_northline','org_northline',userId,name,'viewer',createdAt
+          FROM member WHERE id='mem_marcus'`)
+          .run()
+      )
+      const otherEditorCookie = yield* signInAs("marcus@example-works.test", recoveredSite)
+      expect((yield* selectNorthline(recoveredSite, otherEditorCookie)).status).toBe(200)
+      const who = (sessionCookie: string) =>
+        recoveredSite.serve(new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: sessionCookie } }))
+      const prairieEditor = yield* who(editorCookie)
+      const northlineEditor = yield* who(otherEditorCookie)
+      expect(prairieEditor.status).toBe(200)
+      expect(northlineEditor.status).toBe(200)
+      expect(yield* Effect.promise(() => prairieEditor.json())).toMatchObject({
+        id: "mem_marcus",
+        organizationId: "org_prairie"
+      })
+      expect(yield* Effect.promise(() => northlineEditor.json())).toMatchObject({
+        id: "mem_marcus_northline",
+        organizationId: "org_northline"
+      })
+      expect((yield* revokeAll(editorCookie)).status).toBe(200)
+      expect((yield* who(editorCookie)).status).toBe(401)
+      expect((yield* who(otherEditorCookie)).status).toBe(401)
       const audit = yield* Effect.promise(() =>
         source.prepare("SELECT actorId,actorName FROM activity WHERE action='RoleChanged'").all()
       )
       expect(audit.results).toEqual([{ actorId: "mem_directory", actorName: "Prairie directory" }])
       // The dedicated stage's browser handler reads credentials from PostgreSQL and chooses the user's
       // surviving D1 membership. The local recipient keeps the code redacted until the redemption request.
-      const mail = yield* Layer.build(SignInCodeDelivery.synthetic)
-      const openSite = (emailCodes: boolean) =>
-        Effect.acquireRelease(
-          Effect.sync(() =>
-            toServe(
-              makeApp({
-                ...shared,
-                access: (build) =>
-                  accessServices({ ...build, emailCode: emailCodes }).pipe(
-                    Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
-                  ),
-                auth: trialSignIn({
-                  d1: source,
-                  connection: Effect.succeed(pool),
-                  production: false,
-                  credential: Redacted.make(credential),
-                  delivery: emailCodes ? O.some(Context.get(mail, SignInCodeDelivery)) : O.none()
-                })
-              }).pipe(Layer.provide(settings))
-            )
-          ),
-          (site) => site.dispose
-        )
       const trial = yield* openSite(true)
       const accessTrial = yield* openSite(false)
       const post = Effect.fnUntraced(function* ({

@@ -12,7 +12,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -22,6 +22,7 @@ import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 /** Open the member's streamed HTTP read before SCIM runs. An independent editor causes its next update. */
 export const openReview = Effect.fn("test.openReview")(function* (input: {
   readonly http: HttpClient.HttpClient
+  readonly importId: ImportId
   readonly cookie: string
   readonly editor: string
 }): Effect.fn.Return<{ readonly assertClosed: Effect.Effect<void> }, unknown, Scope.Scope> {
@@ -31,7 +32,7 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
   const member = yield* CatalogMemberApi.clientHttp("http://model" + memberPathOf("catalog")).pipe(
     Effect.provideService(HttpClient.HttpClient, input.http)
   )
-  const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c78")
+  const { importId } = input
   const matches = A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))
   const encode = S.encodeEffect(ColumnsText)
   const columns = yield* encode(fieldColumnsOf(matches))
@@ -45,7 +46,7 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
     ])
   )
   const editor = { headers: { cookie: input.editor }, consistency: "strong" } as const
-  const staged = yield* server.StageImport({ importId, fileName: "review.csv", rows: 1, columns }, editor)
+  const staged = yield* server.StageImport({ importId, fileName: "upgrade.csv", rows: 1, columns }, editor)
   const frames = yield* Queue.unbounded<unknown>()
   const watching = yield* member.ImportStatus.watch(importId, { headers: { cookie: input.cookie } }).pipe(
     Stream.take(2),
