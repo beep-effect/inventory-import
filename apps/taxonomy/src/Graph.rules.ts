@@ -80,7 +80,11 @@ export const classEdges = ({ term, terms }: { readonly term: Term; readonly term
 export const isHierarchy = (edge: Edge): edge is Extract<Edge, { readonly kind: "Parent" }> =>
   RelationKind.is.Parent(edge.kind)
 
-/** Pixel dimensions of a node before the diagram is fitted to the viewport. */
+/**
+ * Pixel dimensions of a node before the diagram is fitted to the viewport.
+ *
+ * @category constants
+ */
 export const classNode = { width: 156, height: 54 }
 
 interface Position {

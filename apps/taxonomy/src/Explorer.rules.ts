@@ -27,7 +27,11 @@ export const kindLabel = (kind: TermKind): string =>
     Concept: () => "Controlled value"
   })
 
-/** Terms in label order, using the identifier as a stable tie-breaker. */
+/**
+ * Terms in label order, using the identifier as a stable tie-breaker.
+ *
+ * @category constants
+ */
 export const TermOrder = {
   byLabel: Order.combine(
     Order.mapInput(Order.String, (term: Term) => term.label),

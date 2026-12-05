@@ -27,7 +27,11 @@ type Group = {
   readonly children: ReadonlyArray<Branch>
 }
 
-/** The selected tree link, when the selected term lives in the local tree. */
+/**
+ * The selected tree link, when the selected term lives in the local tree.
+ *
+ * @category constants
+ */
 export const selectedTreeLink = Html.ref("SelectedTaxonomyTerm", "a")
 
 const classesId = "classes"
@@ -123,7 +127,11 @@ export const treePath = ({
     branchPath({ branches: group.children, id }).pipe(O.map(A.prepend(group.id)), O.toArray, A.flatten)
   )
 
-/** The classes start open so readers can browse or search immediately. */
+/**
+ * The classes start open so readers can browse or search immediately.
+ *
+ * @category constants
+ */
 export const initialTreeGroups: ReadonlyArray<string> = [classesId]
 
 /** A nested list with separate expand and follow controls for terms with children.
