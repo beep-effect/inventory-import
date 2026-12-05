@@ -179,79 +179,91 @@ const disposableBrowser = Effect.fn("disposableBrowser")(function* (request: {
   )
 }, secretFailure(failure))
 
-const withAgentBrowser =
-  ({ source, display, directory }: { readonly source: URL; readonly display: string; readonly directory: string }) =>
-  <A, E, R>(paste: Effect.Effect<A, E, R>) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const instance = `inventory-import-agent-capture@${path.basename(directory)}.service`
-      yield* fs
-        .writeFileString(path.join(directory, "source"), `${source.href}\n`, { mode: 0o600 })
-        .pipe(secretFailure(agentUnavailable))
-      yield* fs
-        .writeFileString(path.join(directory, "display"), `${display}\n`, { mode: 0o600 })
-        .pipe(secretFailure(agentUnavailable))
-      yield* fs
-        .writeFileString(path.join(directory, "close-request"), '{"id":1,"method":"Browser.close"}\0', { mode: 0o600 })
-        .pipe(secretFailure(agentUnavailable))
-      yield* spawner
-        .exitCode(
-          ChildProcess.make("/usr/bin/mkfifo", ["--mode=0600", path.join(directory, "close")], {
-            stdin: "ignore",
-            stdout: "ignore",
-            stderr: "ignore"
-          })
-        )
-        .pipe(
-          Effect.filterOrFail(
-            (code) => code === 0,
-            () => RepoError.make(agentUnavailable)
-          ),
-          secretFailure(agentUnavailable)
-        )
-      const control = (action: string) =>
-        spawner.exitCode(managerCommand([action, instance])).pipe(Effect.timeout("20 seconds"))
-      const start = control("start").pipe(
+const withAgentBrowser = ({
+  source,
+  display,
+  directory
+}: {
+  readonly source: URL
+  readonly display: string
+  readonly directory: string
+}) =>
+  Effect.fnUntraced(function* <A, E, R>(
+    paste: Effect.Effect<A, E, R>
+  ): Effect.fn.Return<
+    A,
+    E | RepoError,
+    R | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const instance = `inventory-import-agent-capture@${path.basename(directory)}.service`
+    yield* fs
+      .writeFileString(path.join(directory, "source"), `${source.href}\n`, { mode: 0o600 })
+      .pipe(secretFailure(agentUnavailable))
+    yield* fs
+      .writeFileString(path.join(directory, "display"), `${display}\n`, { mode: 0o600 })
+      .pipe(secretFailure(agentUnavailable))
+    yield* fs
+      .writeFileString(path.join(directory, "close-request"), '{"id":1,"method":"Browser.close"}\0', { mode: 0o600 })
+      .pipe(secretFailure(agentUnavailable))
+    yield* spawner
+      .exitCode(
+        ChildProcess.make("/usr/bin/mkfifo", ["--mode=0600", path.join(directory, "close")], {
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore"
+        })
+      )
+      .pipe(
         Effect.filterOrFail(
           (code) => code === 0,
           () => RepoError.make(agentUnavailable)
         ),
         secretFailure(agentUnavailable)
       )
-      const active = control("is-active").pipe(
-        Effect.filterOrFail(
-          (code) => code === 0,
-          () => RepoError.make(agentUnavailable)
+    const control = (action: string) =>
+      spawner.exitCode(managerCommand([action, instance])).pipe(Effect.timeout("20 seconds"))
+    const start = control("start").pipe(
+      Effect.filterOrFail(
+        (code) => code === 0,
+        () => RepoError.make(agentUnavailable)
+      ),
+      secretFailure(agentUnavailable)
+    )
+    const active = control("is-active").pipe(
+      Effect.filterOrFail(
+        (code) => code === 0,
+        () => RepoError.make(agentUnavailable)
+      ),
+      secretFailure(agentUnavailable)
+    )
+    const stop = control("stop").pipe(
+      Effect.filterOrFail(
+        (code) => code === 0,
+        () => RepoError.make(cleanupFailure)
+      ),
+      secretFailure(cleanupFailure)
+    )
+    const closed = fs.exists(path.join(directory, "closed")).pipe(
+      Effect.filterOrFail(
+        (confirmed) => confirmed,
+        () => RepoError.make(cleanupFailure)
+      ),
+      Effect.asVoid,
+      secretFailure(cleanupFailure)
+    )
+    return yield* Effect.acquireUseRelease(
+      start,
+      () =>
+        Effect.raceFirst(
+          paste.pipe(Effect.tap(() => active)),
+          active.pipe(Effect.repeat(Schedule.spaced("250 millis")), Effect.andThen(Effect.never))
         ),
-        secretFailure(agentUnavailable)
-      )
-      const stop = control("stop").pipe(
-        Effect.filterOrFail(
-          (code) => code === 0,
-          () => RepoError.make(cleanupFailure)
-        ),
-        secretFailure(cleanupFailure)
-      )
-      const closed = fs.exists(path.join(directory, "closed")).pipe(
-        Effect.filterOrFail(
-          (confirmed) => confirmed,
-          () => RepoError.make(cleanupFailure)
-        ),
-        Effect.asVoid,
-        secretFailure(cleanupFailure)
-      )
-      return yield* Effect.acquireUseRelease(
-        start,
-        () =>
-          Effect.raceFirst(
-            paste.pipe(Effect.tap(() => active)),
-            active.pipe(Effect.repeat(Schedule.spaced("250 millis")), Effect.andThen(Effect.never))
-          ),
-        (_, result) => stop.pipe(Effect.andThen(Exit.isSuccess(result) ? closed : Effect.void))
-      )
-    })
+      (_, result) => stop.pipe(Effect.andThen(Exit.isSuccess(result) ? closed : Effect.void))
+    )
+  })
 
 const stopped = (child: ChildProcessSpawner.ChildProcessHandle) =>
   child.exitCode.pipe(Effect.andThen(Effect.fail(RepoError.make(failure))), secretFailure(failure))
