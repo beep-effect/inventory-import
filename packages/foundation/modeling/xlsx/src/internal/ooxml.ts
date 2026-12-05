@@ -208,6 +208,8 @@ const escape = /_x([0-9A-Fa-f]{4})_/g
  * written for one read, so text that reads back within `maxCellChars` is at most seven times as long as written. The
  * limit applies after decoding.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason
  *
  * @category converting

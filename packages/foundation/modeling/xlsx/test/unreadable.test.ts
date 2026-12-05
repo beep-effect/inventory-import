@@ -2,6 +2,8 @@
  * A cell that cannot be read faithfully yields a warning and an unreadable value. These cases also check the
  * decoded cell length limit, refusal of alias sheets, and typed errors for malformed workbooks.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason
  *
  * @packageDocumentation
