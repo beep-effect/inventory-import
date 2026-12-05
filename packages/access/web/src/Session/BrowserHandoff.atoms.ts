@@ -17,9 +17,9 @@ import { request } from "@inventory/client/Http.browser"
 import { refreshSession } from "./Session.atoms.ts"
 
 const rejected = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
-const issued = S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) })
-const codeBody = S.fromJsonString(issued)
-const accepted = S.Struct({ status: S.Literal(true) })
+const codeBody = S.fromJsonString(S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }))
+const decodeCode = S.decodeUnknownEffect(S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }))
+const accepted = S.decodeUnknownEffect(S.Struct({ status: S.Literal(true) }))
 
 const post = ({ path, body }: { readonly path: string; readonly body: string }) =>
   request(path, {
@@ -34,7 +34,9 @@ const post = ({ path, body }: { readonly path: string; readonly body: string }) 
     Effect.mapError(rejected),
     Effect.flatMap((response) =>
       response.ok
-        ? Effect.tryPromise({ try: () => response.json() as Promise<unknown>, catch: rejected })
+        ? Effect.tryPromise({ try: () => response.text(), catch: rejected }).pipe(
+            Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Unknown)))
+          )
         : Effect.fail(rejected())
     )
   )
@@ -53,7 +55,7 @@ export const handoffOpen = Atom.make(false)
  */
 export const startHandoff = Atom.fn(() =>
   post({ path: "/api/auth/browser-handoff/start", body: "{}" }).pipe(
-    Effect.flatMap(S.decodeUnknownEffect(issued)),
+    Effect.flatMap(decodeCode),
     Effect.map(({ token }) => token)
   )
 )
@@ -66,7 +68,7 @@ export const startHandoff = Atom.fn(() =>
 export const redeemHandoff = Atom.fn((token: Redacted.Redacted<string>, get) =>
   S.encodeEffect(codeBody)({ token }).pipe(
     Effect.flatMap((body) => post({ path: "/api/auth/browser-handoff/redeem", body })),
-    Effect.flatMap(S.decodeUnknownEffect(accepted)),
+    Effect.flatMap(accepted),
     Effect.tap(() => Effect.sync(() => get.set(refreshSession, undefined))),
     Effect.asVoid
   )

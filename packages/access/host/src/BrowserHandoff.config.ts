@@ -20,11 +20,15 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { newHandoffToken, withHandoffExpiry } from "./internal/handoffSession.ts"
 
-const sameSite = (request: Request | undefined) => {
-  if (request === undefined || request.headers.get("origin") !== new URL(request.url).origin)
-    throw APIError.from("FORBIDDEN", { code: "HANDOFF_ORIGIN", message: "Open Inventory on the issuing site." })
-  return request
-}
+/** Bind both actions to the public origin Better Auth resolved for the request. */
+const issuingRequest = (request: Request | undefined, publicUrl: string) =>
+  O.fromUndefinedOr(request).pipe(
+    O.filter((source) => source.headers.get("origin") === new URL(publicUrl).origin),
+    Effect.fromOption,
+    Effect.mapError(() =>
+      APIError.from("FORBIDDEN", { code: "HANDOFF_ORIGIN", message: "Open Inventory on the issuing site." })
+    )
+  )
 
 /** Include the issuing origin in the lookup even when two hostnames reach the same database. */
 const tokensAt = (origin: string) =>
@@ -70,11 +74,20 @@ export const browserHandoff: AuthPluginDeclaration = {
         startBrowserHandoff: createAuthEndpoint(
           "/browser-handoff/start",
           { method: "POST", metadata: { noStore: true } },
-          (ctx) => {
-            const request = sameSite(ctx.request)
-            const native = tokensAt(new URL(request.url).origin)
-            return native.generateOneTimeToken({ context: ctx.context, headers: request.headers })
-          }
+          (ctx) =>
+            issuingRequest(ctx.request, ctx.context.baseURL).pipe(
+              Effect.flatMap((request) =>
+                Effect.tryPromise({
+                  try: () =>
+                    tokensAt(new URL(ctx.context.baseURL).origin).generateOneTimeToken({
+                      context: ctx.context,
+                      headers: request.headers
+                    }),
+                  catch: (error) => (isAPIError(error) ? error : handoffRefused(error))
+                })
+              ),
+              hook
+            )
         ),
         redeemBrowserHandoff: createAuthEndpoint(
           "/browser-handoff/redeem",
@@ -83,9 +96,10 @@ export const browserHandoff: AuthPluginDeclaration = {
             metadata: { noStore: true },
             body: oneTimeToken().endpoints.verifyOneTimeToken.options.body
           },
-          (ctx) => {
-            const native = tokensAt(new URL(sameSite(ctx.request).url).origin)
-            return Effect.gen(function* () {
+          (ctx) =>
+            Effect.fnUntraced(function* (): Effect.fn.Return<{ status: boolean }, APIError> {
+              yield* issuingRequest(ctx.request, ctx.context.baseURL)
+              const native = tokensAt(new URL(ctx.context.baseURL).origin)
               const session = yield* Effect.tryPromise({
                 try: () => native.verifyOneTimeToken({ context: ctx.context, body: ctx.body }),
                 catch: handoffRefused
@@ -101,7 +115,10 @@ export const browserHandoff: AuthPluginDeclaration = {
                       token: newHandoffToken(source.expiresAt),
                       expiresAt: source.expiresAt,
                       createdAt: source.createdAt,
-                      activeOrganizationId: O.getOrNull(O.map(scope, (value) => value.activeOrganizationId))
+                      activeOrganizationId: O.match(scope, {
+                        onNone: () => null,
+                        onSome: (value) => value.activeOrganizationId
+                      })
                     },
                     true
                   ),
@@ -109,8 +126,7 @@ export const browserHandoff: AuthPluginDeclaration = {
               })
               yield* Effect.promise(() => setSessionCookie(ctx, { session: independent, user: session.user }, true))
               return { status: true }
-            }).pipe(hook)
-          }
+            })().pipe(hook)
         )
       }
     }

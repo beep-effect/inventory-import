@@ -499,10 +499,10 @@ export const authRules = (input: AuthRulesInput) => {
           // A new session opens in the person's earliest organisation, so the app has a tenant from the first
           // request. They switch with the plugin's `set-active`, which checks membership on the server.
           before: (session, context) =>
-            isHandoffSession(session.token)
-              ? hook(Effect.undefined)
-              : hook(
-                  O.match(O.fromNullishOr(context), {
+            hook(
+              isHandoffSession(session.token)
+                ? Effect.undefined
+                : O.match(O.fromNullishOr(context), {
                     // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
                     onNone: () => Effect.undefined,
                     onSome: ({ context: { adapter } }) =>
@@ -528,7 +528,7 @@ export const authRules = (input: AuthRulesInput) => {
                         )
                       )
                   })
-                )
+            )
         }
       }
     },

@@ -8,96 +8,29 @@
  */
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
-import type { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { reloadAction } from "@inventory/client/Toast.browser"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldGroup } from "@inventory/ui/components/field"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
-import { Spinner } from "@inventory/ui/components/spinner"
 
-import { BrowserHandoffSignIn } from "../Session/BrowserHandoff.component.tsx"
-import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
+import { OtherSignInMethods } from "./OtherSignInMethods.component.tsx"
 import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
 import { shortestPassword } from "./SignIn.form.ts"
-import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
+import { reloadOffered } from "./SignIn.rules.ts"
+import { TestAccountsCard } from "./TestAccountsCard.component.tsx"
 import { TurnstileChallenge } from "./TurnstileChallenge.component.tsx"
 import { ShownForm } from "./values/ShownForm.value.ts"
 
-function TestAccountsCard({
-  offer,
-  pending,
-  busy,
-  submit
-}: {
-  readonly offer: TestAccountsOffer
-  readonly pending: boolean
-  readonly busy: (account: TestAccount) => boolean
-  readonly submit: (account: TestAccount) => void
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2 className="text-base font-semibold">Test accounts</h2>
-        </CardTitle>
-        <CardDescription>
-          Each signs in with one click. Local only: their password is{" "}
-          <code className="font-mono text-foreground">{offer.password}</code>.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {A.isReadonlyArrayEmpty(offer.accounts) ? (
-          <p className="text-sm text-muted-foreground">
-            This database has none. <code className="font-mono">bun run dev</code> writes them into the local database.
-          </p>
-        ) : (
-          <div role="list" className="flex flex-col gap-2">
-            {A.map(offer.accounts, (account) => (
-              <Item key={Redacted.value(account.email)} role="listitem" variant="outline" size="sm">
-                <ItemContent className="min-w-0">
-                  <ItemTitle>{account.name}</ItemTitle>
-                  {A.map(membershipsOf(account), (line) => (
-                    <ItemDescription key={line}>{line}</ItemDescription>
-                  ))}
-                </ItemContent>
-                <ItemActions>
-                  <Button variant="outline" size="sm" disabled={pending} onClick={() => submit(account)}>
-                    {busy(account) ? <Spinner /> : null}
-                    Sign in<span className="sr-only"> as {account.name}</span>
-                  </Button>
-                </ItemActions>
-              </Item>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
 /** What the page takes: what the server offers on it (test accounts, sign-up), once known. */
 export type SignInProps = { readonly features: O.Option<SignInFeatures> }
-
-function OtherSignInMethods({ features }: SignInProps) {
-  const emailCode = O.exists(features, (offer) => O.contains(offer.emailCode, true))
-  return (
-    <>
-      <BrowserHandoffSignIn />
-      {emailCode ? <EmailCodeSignIn /> : null}
-    </>
-  )
-}
 
 /**
  * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. A good

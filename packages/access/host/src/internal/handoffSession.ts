@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -14,10 +15,18 @@ import { generateRandomString } from "better-auth/crypto"
 
 const prefix = "handoff-"
 
-/** Only the server mints session tokens. The random suffix identifies a new independent database row. */
+/**
+ * Only the server mints session tokens. The random suffix identifies a new independent database row.
+ *
+ * @category constructors
+ */
 export const newHandoffToken = (expiry: Date) => prefix + expiry.getTime() + "-" + generateRandomString(32)
 
-/** Native password and provider sessions have ordinary random tokens. */
+/**
+ * Native password and provider sessions have ordinary random tokens.
+ *
+ * @category predicates
+ */
 export const isHandoffSession = (token: string) => Str.startsWith(token, prefix)
 
 type Update = Parameters<DBTransactionAdapter["update"]>[0]
@@ -38,7 +47,7 @@ const boundExpiry = (query: Update): Update => {
     O.flatMap((condition) => handoffDeadline(condition.value))
   )
   if (O.isNone(cap) || proposed.getTime() <= cap.value) return query
-  return { ...query, update: { ...query.update, expiresAt: new Date(cap.value) } }
+  return { ...query, update: { ...query.update, expiresAt: DateTime.toDateUtc(DateTime.makeUnsafe(cap.value)) } }
 }
 
 const boundWrites = (db: DBTransactionAdapter): DBTransactionAdapter => ({
@@ -46,7 +55,11 @@ const boundWrites = (db: DBTransactionAdapter): DBTransactionAdapter => ({
   update: <T>(query: Update) => db.update<T>(boundExpiry(query))
 })
 
-/** Keep the same deadline for both the ordinary adapter and a transaction opened by Better Auth. */
+/**
+ * Keep the same deadline for both the ordinary adapter and a transaction opened by Better Auth.
+ *
+ * @category constructors
+ */
 export const withHandoffExpiry = (db: DBAdapter): DBAdapter => ({
   ...boundWrites(db),
   transaction: (run) => db.transaction((transaction) => run(boundWrites(transaction)))
