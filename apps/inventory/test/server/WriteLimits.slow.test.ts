@@ -51,7 +51,6 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
@@ -341,10 +340,10 @@ const heavy: ReadonlyArray<readonly [string, string]> = [
   ["characters of four bytes", "📦"]
 ]
 
-layer(App)("a save, a match and a confirm of long typed values whose bytes are more than their characters", (it) => {
+layer(App)("a save and a confirm of long typed values whose bytes are more than their characters", (it) => {
   for (const [index, [name, text]] of A.map(heavy, (one, index) => [index, one] as const)) {
     it.effect(
-      `2,000 rows with 1,500 ${name} typed on each: every piece fits, and all are saved, matched and confirmed`,
+      `2,000 rows with 1,500 ${name} typed on each: every piece fits, and all are saved and confirmed`,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         S.SchemaError | SqlError.SqlError | StorageUnavailable,
@@ -360,7 +359,6 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
           const value = valueOption.value
           return value
         })
-        // The unit accepted too, so a match of the unit rewrites every one of them.
         const typed = (by: string) =>
           decisionFromFlags({ accepted: ["uom"], edits: { description: Str.repeat(1500)(text), name: by } })
         const set = (by: string): Readonly<Record<string, RowDecision>> =>
@@ -374,21 +372,13 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
           O.none()
         )
         const second = yield* draftNow
-        const matched = yield* store.matchColumn(
-          second,
-          marcus,
-          { field: "uom", column: O.none() },
-          "Unit of measure",
-          noComparison
-        )
-        const third = yield* draftNow
         const confirmed = yield* store.commit(
           ConfirmWrite.make({
             stamp: stampFor(English.words.tag),
             draft: id,
             fileName: "large.csv",
             confirm: ConfirmId.make(`00000000-0000-4000-8000-0000000000${index + 1}2`),
-            expected: third.revision,
+            expected: second.revision,
             unsaved: { set: set("confirmed"), clear: [] },
             plan: ConfirmPlan.make({ draft: id, rows: [] }),
             itemIds: [],
@@ -406,7 +396,7 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
           })
         )
         const held = yield* savedFor(id)
-        expect([saved.kind, matched, confirmed.kind, held]).toEqual(["Saved", "Saved", "Confirmed", [[2000, 0]]])
+        expect([saved.kind, confirmed.kind, held]).toEqual(["Saved", "Confirmed", [[2000, 0]]])
       })
     )
   }
@@ -592,9 +582,9 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
   )
 })
 
-layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
+layer(App)("a save and a confirm of a file of 50,000 rows", (it) => {
   it.effect(
-    "the match checks everything its review read, however much that is, and is written",
+    "the save before the confirm is written",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       S.SchemaError | SqlError.SqlError | StorageUnavailable,
@@ -608,26 +598,19 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
       const draftOption = found
       assertTrue(O.isSome(draftOption), "expected draft to be present")
       const draft = draftOption.value
-      yield* store.decide(
+      const answer = yield* store.decide(
         draft,
         marcus,
         DecisionDelta.make({ set: { "row-2": replace }, clear: [] }),
         noItemsRead,
         O.none()
       )
-      const answer = yield* store.matchColumn(
-        draft,
-        marcus,
-        { field: "unitCost", column: O.some(unitCost) },
-        "Unit cost",
-        () => Effect.succeed({ changed: [], read: everything })
-      )
       const after = yield* store.find(id, org)
       const held = yield* savedFor(id)
       const afterDraftOption = after
       assertTrue(O.isSome(afterDraftOption), "expected afterDraft to be present")
       const afterDraft = afterDraftOption.value
-      expect([answer, afterDraft.revision, held]).toEqual(["Saved", 3, [[1, 0]]])
+      expect([answer.kind, afterDraft.revision, held]).toEqual(["Saved", draft.revision + 1, [[1, 0]]])
     })
   )
 

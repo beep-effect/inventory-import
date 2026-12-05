@@ -83,7 +83,7 @@
   "packages/catalog/web/src/Review/ReviewDraft.atoms.ts": 2,
   "packages/catalog/web/src/Review/ReviewLines.component.tsx": 2,
   "packages/catalog/web/src/Review/ReviewRefusals.component.tsx": 1,
-  "packages/catalog/web/src/Review/ReviewStep.atoms.ts": 12,
+  "packages/catalog/web/src/Review/ReviewStep.atoms.ts": 6,
   "packages/catalog/web/src/Review/ReviewStep.screen.tsx": 1,
   "packages/catalog/web/src/Review/Vendors.form.ts": 1,
   "packages/catalog/web/src/Review/VendorsForm.component.tsx": 1,

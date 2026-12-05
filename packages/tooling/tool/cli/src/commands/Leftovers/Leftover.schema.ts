@@ -1,0 +1,376 @@
+/**
+ * What the repository's commands left on this host, one row each, as `bun run beep leftovers` lists them: a dev stack
+ * and the processes that run it, a worktree merged into `origin/main`, a worktree's old turbo run records. A row says
+ * what it is, where, who owns it, how large and how old it is, what a removal would take and whether removal on
+ * request may take it, with the reason in words either way.
+ *
+ * **Details**
+ *
+ * The row is the one shape every kind of leftover is listed in, so the pre-push hook's own leftovers (its clones,
+ * base folders and refs, listed by `ci leftovers`) can be written as rows of kinds of their own beside these and read
+ * in one table. A row is only what was seen when it was read: a removal reads the host again and takes only what is
+ * still as it was.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as Duration from "effect/Duration"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
+
+/** A count of zero or more. */
+const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
+
+/** A count of at least one: a pid or a process group. */
+const Pid = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/**
+ * The kind of a leftover
+ *
+ * **Details**
+ *
+ * The kind of a leftover: a dev stack (an `alchemy dev` and its sidecar, with their Node and workerd children), a
+ * worktree merged into `origin/main`, or a worktree's turbo run records older than a week.
+ *
+ * @category models
+ */
+export const LeftoverKind = LiteralKit(["DevStack", "Worktree", "RunRecords"]).pipe(
+  $I.annotate("LeftoverKind", { description: "The kind of a leftover" })
+)
+
+export type LeftoverKind = typeof LeftoverKind.Type
+
+export declare namespace LeftoverKind {
+  /**
+   * `LeftoverKind` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "DevStack" | "Worktree" | "RunRecords"
+}
+
+/**
+ * One process of a leftover
+ *
+ * **Details**
+ *
+ * One process of a leftover: its pid, its start in clock ticks after boot, which tells a reused pid apart, and the
+ * program it runs as a record names it (`bun Sidecar.js`, `workerd`).
+ *
+ * @category models
+ */
+export class LeftoverProcess extends S.Opaque<LeftoverProcess, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pid: Pid.pipe(S.annotateKey({ description: "The process" })),
+    startTicks: Count0.pipe(
+      S.annotateKey({ description: "Clock ticks after boot when it started: a pid with another start is another" })
+    ),
+    program: S.String.pipe(S.annotateKey({ description: "The program, as a check record names it" }))
+  }).pipe($I.annotate("LeftoverProcess", { description: "One process of a leftover" }))
+) {}
+
+export declare namespace LeftoverProcess {
+  /**
+   * `LeftoverProcess` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly pid: number
+    readonly startTicks: number
+    readonly program: string
+  }
+}
+
+/**
+ * What a removal of a leftover would take
+ *
+ * **Details**
+ *
+ * What a removal would take: a process group and the processes seen in it, which it ends; a worktree, which `git
+ * worktree remove` takes without force; or files, which it deletes one by one.
+ *
+ * @category models
+ */
+export const LeftoverTarget = S.TaggedUnion({
+  Processes: {
+    group: Pid.pipe(S.annotateKey({ description: "The process group the stack's first process leads" })),
+    processes: S.Array(LeftoverProcess).pipe(
+      S.annotateKey({ description: "Every process of the stack, its first process first" })
+    )
+  },
+  Worktree: { path: S.String.pipe(S.annotateKey({ description: "The worktree's folder, absolute" })) },
+  Files: { paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })) }
+}).pipe($I.annotate("LeftoverTarget", { description: "What a removal of a leftover would take" }))
+
+export type LeftoverTarget = typeof LeftoverTarget.Type
+
+export declare namespace LeftoverTarget {
+  /**
+   * The `Processes` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export type Processes = Extract<LeftoverTarget, { readonly _tag: "Processes" }>
+  /**
+   * The written form of the `Processes` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export namespace Processes {
+    /**
+     * The `Processes` case of `LeftoverTarget` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Processes"
+      readonly group: number
+      readonly processes: ReadonlyArray<LeftoverProcess.Encoded>
+    }
+  }
+  /**
+   * The `Worktree` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export type Worktree = Extract<LeftoverTarget, { readonly _tag: "Worktree" }>
+  /**
+   * The written form of the `Worktree` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export namespace Worktree {
+    /**
+     * The `Worktree` case of `LeftoverTarget` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Worktree"
+      readonly path: string
+    }
+  }
+  /**
+   * The `Files` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export type Files = Extract<LeftoverTarget, { readonly _tag: "Files" }>
+  /**
+   * The written form of the `Files` case of `LeftoverTarget`.
+   *
+   * @category models
+   */
+  export namespace Files {
+    /**
+     * The `Files` case of `LeftoverTarget` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Files"
+      readonly paths: ReadonlyArray<string>
+    }
+  }
+  /**
+   * `LeftoverTarget` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = Processes.Encoded | Worktree.Encoded | Files.Encoded
+}
+
+/**
+ * Whether removal on request may take a leftover, and why
+ *
+ * **Details**
+ *
+ * `Removable`: what a dead process of this repository's own commands left, a worktree merged, clean and unused, or run
+ * records older than a week; a removal takes it when asked. `Kept`: it may be in use or be another session's work,
+ * so it is only listed, for a person to decide. The reason is a sentence either way.
+ *
+ * @category models
+ */
+export const LeftoverVerdict = S.TaggedUnion({
+  Removable: { why: S.String.pipe(S.annotateKey({ description: "Why removal on request may take it, a sentence" })) },
+  Kept: { why: S.String.pipe(S.annotateKey({ description: "Why it is only listed, a sentence" })) }
+}).pipe($I.annotate("LeftoverVerdict", { description: "Whether removal on request may take a leftover, and why" }))
+
+export type LeftoverVerdict = typeof LeftoverVerdict.Type
+
+export declare namespace LeftoverVerdict {
+  /**
+   * The `Removable` case of `LeftoverVerdict`.
+   *
+   * @category models
+   */
+  export type Removable = Extract<LeftoverVerdict, { readonly _tag: "Removable" }>
+  /**
+   * The written form of the `Removable` case of `LeftoverVerdict`.
+   *
+   * @category models
+   */
+  export namespace Removable {
+    /**
+     * The `Removable` case of `LeftoverVerdict` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Removable"
+      readonly why: string
+    }
+  }
+  /**
+   * The `Kept` case of `LeftoverVerdict`.
+   *
+   * @category models
+   */
+  export type Kept = Extract<LeftoverVerdict, { readonly _tag: "Kept" }>
+  /**
+   * The written form of the `Kept` case of `LeftoverVerdict`.
+   *
+   * @category models
+   */
+  export namespace Kept {
+    /**
+     * The `Kept` case of `LeftoverVerdict` as it is written.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Kept"
+      readonly why: string
+    }
+  }
+  /**
+   * `LeftoverVerdict` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = Removable.Encoded | Kept.Encoded
+}
+
+/**
+ * One thing the repository's commands left on this host
+ *
+ * **Details**
+ *
+ * One leftover: its kind, the folder it is in or of, who owns it in words (the process that started it and whether it
+ * lives, a worktree's branch), its size (a stack's resident memory, the bytes of run records), its age (since the
+ * stack's first process started, since a worktree was last touched, of the oldest run record), what a removal would
+ * take and whether removal on request may take it. A size or an age that was not read is none, never a zero.
+ *
+ * @category models
+ */
+export class Leftover extends S.Opaque<Leftover, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: LeftoverKind.pipe(S.annotateKey({ description: "What it is" })),
+    where: S.String.pipe(S.annotateKey({ description: "The folder it is in or of, absolute" })),
+    owner: S.String.pipe(
+      S.annotateKey({ description: "Who owns it, in words; none when nothing says" }),
+      S.OptionFromOptionalKey
+    ),
+    size: S.ByteSizeFromNumber.pipe(
+      S.annotateKey({ description: "A stack's resident memory, or the bytes of files; none when not read" }),
+      S.OptionFromOptionalKey
+    ),
+    age: S.DurationFromMillis.pipe(
+      S.annotateKey({ description: "How long since it started or was last touched; none when not read" }),
+      S.OptionFromOptionalKey
+    ),
+    target: LeftoverTarget.pipe(S.annotateKey({ description: "What a removal would take" })),
+    verdict: LeftoverVerdict.pipe(S.annotateKey({ description: "Whether removal on request may take it, and why" }))
+  }).pipe($I.annotate("Leftover", { description: "One thing the repository's commands left on this host" }))
+) {}
+
+export declare namespace Leftover {
+  /**
+   * `Leftover` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: LeftoverKind.Encoded
+    readonly where: string
+    readonly owner?: string
+    readonly size?: number
+    readonly age?: number
+    readonly target: LeftoverTarget.Encoded
+    readonly verdict: LeftoverVerdict.Encoded
+  }
+}
+
+/** A kind as the table names it. */
+const kindText: Record<LeftoverKind, string> = {
+  DevStack: "dev stack",
+  Worktree: "worktree",
+  RunRecords: "run records"
+}
+
+/** A size as the table says it: 4.7 GiB. */
+const sizeText = (size: ByteSize.ByteSize): string => ByteSize.format(size, { precision: 1 })
+
+/** An age as the table says it, in its largest unit: 3 d, 5 h, 12 min, 40 s. */
+const ageText = (age: Duration.Duration): string => {
+  const seconds = Math.floor(Duration.toSeconds(age))
+  if (seconds >= 86_400) return `${Math.floor(seconds / 86_400)} d`
+  if (seconds >= 3_600) return `${Math.floor(seconds / 3_600)} h`
+  if (seconds >= 60) return `${Math.floor(seconds / 60)} min`
+  return `${seconds} s`
+}
+
+/** Rows of cells as lines, each column as wide as its widest cell, two spaces between. */
+const aligned = (rows: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => {
+  const widths = A.map(A.headNonEmpty(A.isReadonlyArrayNonEmpty(rows) ? rows : [A.empty<string>()]), (_, column) =>
+    A.reduce(rows, 0, (most, row) => Math.max(most, A.get(row, column).pipe(O.getOrElse(() => "")).length))
+  )
+  return A.map(rows, (row) =>
+    Str.trimEnd(
+      A.join(
+        A.map(row, (cell, column) => Str.padEnd(A.get(widths, column).pipe(O.getOrElse(() => 0)))(cell)),
+        "  "
+      )
+    )
+  )
+}
+
+/** The words of a verdict in the table: whether removal may take it, then why. */
+const verdictCells = (verdict: LeftoverVerdict): readonly [string, string] =>
+  LeftoverVerdict.match(verdict, {
+    Removable: ({ why }) => ["on request", why] as const,
+    Kept: ({ why }) => ["kept", why] as const
+  })
+
+/**
+ * The table `leftovers` prints: a head, one line for each leftover, then how many there are and how many removal on
+ * request may take. No leftover is one sentence that says so.
+ *
+ * @category formatting
+ */
+export const leftoverTable = (leftovers: ReadonlyArray<Leftover>): ReadonlyArray<string> => {
+  if (A.isReadonlyArrayEmpty(leftovers)) return ["Nothing is left over."]
+  const head = ["Kind", "Where", "Owner", "Size", "Age", "Removal", "Why"]
+  const rows = A.map(leftovers, (leftover) => [
+    kindText[leftover.kind],
+    leftover.where,
+    O.getOrElse(leftover.owner, () => "-"),
+    O.match(leftover.size, { onNone: () => "-", onSome: sizeText }),
+    O.match(leftover.age, { onNone: () => "-", onSome: ageText }),
+    ...verdictCells(leftover.verdict)
+  ])
+  const removable = A.filter(leftovers, (leftover) => LeftoverVerdict.guards.Removable(leftover.verdict)).length
+  return [
+    ...aligned([head, ...rows]),
+    "",
+    `${leftovers.length} left over; removal on request may take ${removable}, the rest are kept for a person to decide.`
+  ]
+}

@@ -14,6 +14,7 @@ import { check, foreignKey, index, primaryKey, sqliteTable, text } from "drizzle
 
 import { member } from "./Member.table.ts"
 import { organization } from "./Organization.table.ts"
+import { activityChecks } from "./internal/activityChecks.ts"
 
 /**
  * `activity`: one line of the audit trail.
@@ -37,6 +38,7 @@ export const activity = sqliteTable(
     fact: text("fact")
   },
   (t) => [
+    ...activityChecks(t),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.actorId], foreignColumns: [member.organizationId, member.id] }),
     check(

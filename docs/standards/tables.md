@@ -161,10 +161,12 @@ Every rule the table definition can express is on the table: not-null, unique, f
 Schema is the first layer, the table the second. A check is never stricter than its schema
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-tables-carry-every-invariant-a-check-can-hold.md)).
 
-Not built yet: step 15's checks law holds that every constrained column has a named check or a ledgered
-reason, and the ledger falls to empty.
+Every column of every declared table has a named check, `<table>_<column>_<rule>`, and every check is named after a
+column of its table. A derived check comes from the table's row (`catalogChecks`, `authChecks`, `activityChecks`); a
+hand-written one has a property test as its twin (TB-8). The law holds every table, so it keeps no ledger.
+`apps/inventory/test/server/MigrationCommands.slow.test.ts` tests both of its refusals.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+Check: `bun run db:make-migrations -- --check`
 
 ### TB-8. A finite rule is derived; any other has a property test as its twin
 
@@ -324,10 +326,14 @@ inside a transaction, not yet on D1)
 A rebuild of `confirmPlan` makes its trigger `confirmPlanGeneration` (migration 0013) again, as a rebuild of `item`
 makes the three search triggers again.
 
-Not built yet: step 12 adds the law refusing `PRAGMA foreign_keys` and the test that all four triggers (the
-three search triggers and `confirmPlanGeneration`) exist after migrating.
+A rebuild that drizzle-kit cannot declare in full is written as the earlier migration wrote it: the
+`confirmPlanPiece` reference stays `DEFERRABLE INITIALLY DEFERRED`.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
+The migration check refuses a migration with `PRAGMA foreign_keys`, and
+`apps/inventory/test/server/ItemSearch.slow.test.ts` reads the four triggers a migrated database holds (the three
+search triggers and `confirmPlanGeneration`).
+
+Check: `bun run db:make-migrations -- --check`, `bun run test`
 
 ### TB-15. Our queries use Drizzle's core builders; writes run in our batch
 
