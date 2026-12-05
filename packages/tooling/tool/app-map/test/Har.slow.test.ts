@@ -45,9 +45,7 @@ const step =
     )
 
 layer(NodeServices.layer)("post-sign-in recording", (it) => {
-  // Skipped: on the hosted runner this test hangs past its own step timeouts until the hook times out, so it never
-  // fails with a step name. It comes back when that hang is found and fixed.
-  it.effect.skip(
+  it.effect(
     "keeps the ordinary read and excludes each side of the sign-in exchange",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -57,7 +55,8 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
       const home = homedir()
-      const { raw, context } = yield* fixtureBrowser().pipe(step("open browser"))
+      // The servers open before the browser so that the browser, and every connection it or its request client holds,
+      // closes first: a server's close waits for its open connections.
       const auth = yield* originFor(
         HttpServerRequest.HttpServerRequest.pipe(
           Effect.map((req) =>
@@ -82,6 +81,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
           )
         )
       )
+      const { raw, context } = yield* fixtureBrowser().pipe(step("open browser"))
       const target = Target.make({
         id: "har-fixture",
         hosts: [new URL(app).host, new URL(auth).host],
