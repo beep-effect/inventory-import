@@ -37,7 +37,7 @@ export const fold = (locale: string): ((text: string) => string) =>
   flow(Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.toLocaleLowerCase(locale))
 
 /**
- * The words of a search, folded: the text trimmed and split on white space. No words searches nothing.
+ * The words of a search, folded: the text split on white space, the empty pieces at its ends dropped. No words searches nothing.
  *
  * @category rules
  */
@@ -45,7 +45,7 @@ export const wordsOf: {
   (locale: string): (text: string) => ReadonlyArray<string>
   (text: string, locale: string): ReadonlyArray<string>
 } = dual(2, (text: string, locale: string): ReadonlyArray<string> =>
-  pipe(Str.trim(text), Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
+  pipe(text, Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
 )
 
 /**

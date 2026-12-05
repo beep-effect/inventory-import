@@ -5,10 +5,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
-import * as Str from "effect/String"
+
+import { isKeyAmong, isTagAmong } from "./Text.rules.ts"
 
 const DATA_TABLE_SELECTOR = '[data-slot="data-table"]'
 
@@ -38,7 +38,7 @@ export interface EditableElement {
  */
 export const isEditableElement = (element: EditableElement): boolean =>
   element.isContentEditable ||
-  A.contains(EDITABLE_TAGS, Str.toUpperCase(element.tagName)) ||
+  isTagAmong(element.tagName, EDITABLE_TAGS) ||
   !P.isNullish(element.closest(CELL_EDITOR_SELECTOR))
 
 /**
@@ -77,5 +77,4 @@ export const getIsTableShortcutTarget: {
  *
  * @category predicates
  */
-export const getIsRemoveKey = (event: { readonly key: string }): boolean =>
-  A.contains(REMOVE_SHORTCUTS, Str.toLowerCase(event.key))
+export const getIsRemoveKey = (event: { readonly key: string }): boolean => isKeyAmong(event.key, REMOVE_SHORTCUTS)

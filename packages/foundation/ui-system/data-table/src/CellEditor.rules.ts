@@ -37,9 +37,13 @@ export const theirValue: {
           value: O.match(options, {
             onNone: () => `${value} ${harnessWords.theirs}`,
             onSome: (listed) =>
-              A.findFirstIndex(listed, (option) => option === value).pipe(
-                O.flatMap((index) => A.get(listed, (index + 1) % listed.length)),
-                O.getOrElse(() => value)
+              // The option after the cell's own, round to the first; a value the list does not hold stays.
+              O.match(
+                A.findFirstIndex(listed, (option) => option === value),
+                {
+                  onNone: () => value,
+                  onSome: (index) => A.getUnsafe(listed, (index + 1) % listed.length)
+                }
               )
           })
         })

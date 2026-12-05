@@ -21,6 +21,7 @@ import type { PropertyType } from "@beep/table-schema/Property"
 import { cellWords } from "./CellWords.data.ts"
 import { countedBook } from "./Counted.data.ts"
 import { defaultLabel } from "./Label.rules.ts"
+import { readLowerCased } from "./Text.rules.ts"
 import { Counted } from "./values/Counted.value.ts"
 
 // Every cell of the app is written in English.
@@ -78,13 +79,11 @@ export const formatCount = (count: number): string => formatWhole(count)
  * @category formatting
  */
 export const shortestFloat = (value: number): number =>
-  O.getOrElse(
-    A.findFirst(A.range(1, 17), (digits) => {
-      const candidate = Number(value.toPrecision(digits))
-      return Math.fround(candidate) === value ? O.some(candidate) : O.none()
-    }),
-    () => value
-  )
+  // From 17 digits down to 1, each that reads back as the float replaces the longer one found before it.
+  A.reduceRight(A.range(1, 17), value, (shortest, digits) => {
+    const candidate = Number(value.toPrecision(digits))
+    return Math.fround(candidate) === value ? candidate : shortest
+  })
 
 /**
  * A single-precision number with thousands separators, in its fewest digits: "1.1", not "1.100000023841858".
@@ -111,6 +110,13 @@ export const alignsRight = (dataType: PropertyType): boolean => isNumeric(dataTy
 
 const isKind = S.is(PropertyTypeKind)
 
+// "Not a valid unit cost": the name read in lower case inside the sentence.
+const validSentence = (named: string): string =>
+  O.match(readLowerCased(named), {
+    onNone: () => `Not a valid ${named}`,
+    onSome: (lower) => `Not a valid ${lower}`
+  })
+
 /**
  * What a cell says of a value its column could not show. `expected` is a data type, or a value type's identity.
  *
@@ -120,7 +126,7 @@ export const mismatchSentence = (expected: string): string =>
   isKind(expected)
     ? `Not ${cellWords.kinds[expected]}`
     : // A value type's identity is "<package>/<Name>" ("@inventory/catalog-contract/UnitCost"): its last part names it.
-      `Not a valid ${pipe(expected, Str.split("/"), A.lastNonEmpty, defaultLabel, Str.toLowerCase)}`
+      validSentence(pipe(expected, Str.split("/"), A.lastNonEmpty, defaultLabel))
 
 /**
  * A count of items: "1 item", "3 items".

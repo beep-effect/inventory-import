@@ -30,6 +30,7 @@ import { checkWords, unreadWords } from "./EditWords.data.ts"
 import type { Kit } from "./Kit.rules.ts"
 import type { Metadata, PropertyDescription } from "./Metadata.rules.ts"
 import { operandOf } from "./QueryEdit.rules.ts"
+import { isBlankText } from "./Text.rules.ts"
 import type { ValueReading, ValueType } from "./ValueType.rules.ts"
 
 /**
@@ -169,7 +170,7 @@ const orBlank =
   (column: ReadColumn, read: (text: string) => Result.Result<EditValue, string>) =>
   (text: string): Result.Result<EditValue, string> => {
     const kind = column.property.definition.dataType.type
-    const empty = PropertyTypeKind.is.String(kind) ? Str.isEmpty(text) : Str.isEmpty(Str.trim(text))
+    const empty = PropertyTypeKind.is.String(kind) ? Str.isEmpty(text) : isBlankText(text)
     return !empty
       ? read(text)
       : Presence.is.Required(column.property.definition.presence)
@@ -294,7 +295,7 @@ export const ownReading = <V>(reading: {
   readonly emptyReadsBlank: boolean
 }): ColumnReading => ({
   read: (text) =>
-    reading.emptyReadsBlank && Str.isEmpty(Str.trim(text))
+    reading.emptyReadsBlank && isBlankText(text)
       ? Result.succeed(EditValue.cases.Blank.make({}))
       : Result.map(reading.read(text), reading.as),
   show: (value) => O.match(reading.from(value), { onNone: () => shownBy(String)(value), onSome: reading.show })

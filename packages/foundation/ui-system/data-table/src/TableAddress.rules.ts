@@ -48,6 +48,7 @@ import type { PropertyDescription } from "./Metadata.rules.ts"
 import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
 import { operatorNames } from "./TableAddress.data.ts"
 import { groupByPin } from "./TableView.rules.ts"
+import { readTrimmed } from "./Text.rules.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
 
@@ -194,7 +195,7 @@ export const replaceOwned: {
 // -----------------------------------------------------------------------------
 
 const needsQuotes = (value: string): boolean =>
-  Str.includes(",")(value) || Str.includes('"')(value) || value !== Str.trim(value)
+  Str.includes(",")(value) || Str.includes('"')(value) || O.exists(readTrimmed(value), (bare) => bare !== value)
 
 const listText = (values: ReadonlyArray<string>): string =>
   A.join(

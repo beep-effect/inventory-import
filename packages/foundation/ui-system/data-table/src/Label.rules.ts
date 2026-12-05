@@ -4,8 +4,10 @@
  * @packageDocumentation
  */
 
-import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
+
+import { readLowerCased } from "./Text.rules.ts"
 
 // A label made from a field's name is the name in sentence case; a field's title is shown as written and never passes
 // through here (the decision "a fields title is shown as written": "SKU" stays
@@ -25,5 +27,7 @@ import * as Str from "effect/String"
  *
  * @category formatting
  */
-export const defaultLabel = (name: string): string =>
-  pipe(name, Str.replace(/([a-z0-9])([A-Z])/g, "$1 $2"), Str.toLowerCase, Str.capitalize)
+export const defaultLabel = (name: string): string => {
+  const spaced = Str.replace(name, /([a-z0-9])([A-Z])/g, "$1 $2")
+  return O.match(readLowerCased(spaced), { onNone: () => Str.capitalize(spaced), onSome: Str.capitalize })
+}

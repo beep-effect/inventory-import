@@ -13,9 +13,9 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { gridIntent, gridKeyOf, settle } from "./GridMove.rules.ts"
+import { isKeyAmong } from "./Text.rules.ts"
 import { EditAccess, EditIntent, EditKey, EditorKey } from "./values/EditorKey.value.ts"
 import { EditorKind } from "./values/EditorKind.value.ts"
 import type { GridAt, GridOutline } from "./values/GridState.value.ts"
@@ -49,7 +49,7 @@ export const editKeyOf: {
   (event: KeyPress, inEditor: boolean): O.Option<EditKey>
 } = dual(2, (event: KeyPress, inEditor: boolean): O.Option<EditKey> => {
   if (inEditor) return O.none()
-  if (Str.toLowerCase(event.key) === "z" && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey)
+  if (isKeyAmong(event.key, ["z"]) && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey)
     return O.some(EditKey.cases.Undo.make({}))
   if (event.key === "F2" && plain(event)) return O.some(EditKey.cases.F2.make({}))
   return O.map(gridKeyOf(event), (key) => EditKey.cases.Grid.make({ key }))

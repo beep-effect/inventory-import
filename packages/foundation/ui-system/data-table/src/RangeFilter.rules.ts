@@ -13,6 +13,8 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { isBlankText } from "./Text.rules.ts"
+
 const UNBOUNDED_RANGE: readonly [number, number] = [-Infinity, Infinity]
 
 const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -100,7 +102,7 @@ export const getValidRangeFilterBounds: {
     values: readonly [string, string],
     { bounds: [min, max] = UNBOUNDED_RANGE }: RangeFilterOptions
   ): O.Option<readonly [number | undefined, number | undefined]> => {
-    const [start, end] = A.map(values, (value) => (Str.isEmpty(Str.trim(value)) ? undefined : Number(value)))
+    const [start, end] = A.map(values, (value) => (isBlankText(value) ? undefined : Number(value)))
     const outside = (bound: number | undefined) =>
       bound !== undefined && (Number.isNaN(bound) || bound < min || bound > max)
     if (outside(start) || outside(end)) return O.none()

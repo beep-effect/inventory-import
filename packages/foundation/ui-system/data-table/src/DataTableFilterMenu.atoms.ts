@@ -5,12 +5,12 @@
  * @packageDocumentation
  */
 
-import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
 import { getIsEditableTarget, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
+import { isKeyAmong } from "./Text.rules.ts"
 
 const filterShortcutKey = "f"
 
@@ -46,7 +46,7 @@ export const filterMenuShortcutOf = perKey((instance: string) =>
         return
       }
       if (getIsEditableTarget(event.target)) return
-      if (Str.toLowerCase(event.key) !== filterShortcutKey || !(event.ctrlKey || event.metaKey) || !event.shiftKey) {
+      if (!isKeyAmong(event.key, [filterShortcutKey]) || !(event.ctrlKey || event.metaKey) || !event.shiftKey) {
         return
       }
 

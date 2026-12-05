@@ -28,6 +28,7 @@ import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
 import type { Scalar } from "./Order.rules.ts"
 import { isBlankFor, sortable } from "./Order.rules.ts"
 import { fold } from "./Search.rules.ts"
+import { isBlankText } from "./Text.rules.ts"
 
 /**
  * A compiled filter: a predicate over rows, or every reason it could not be built.
@@ -132,7 +133,7 @@ const decodeOperands = (
   const unreadable = (operand: ScalarValue, message: string) =>
     OperandUnreadable.make({ property: leaf.property, operator: leaf.type, operand, message })
   const results = A.map(operandsOf(leaf), (operand) =>
-    isTextLeaf(leaf) && P.isString(operand) && Str.isEmpty(Str.trim(operand))
+    isTextLeaf(leaf) && P.isString(operand) && isBlankText(operand)
       ? Result.fail(unreadable(operand, emptyText))
       : Result.mapError(decode(operand), (error) => unreadable(operand, error.message))
   )

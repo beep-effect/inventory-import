@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 
 import { cn } from "cn"
 import * as React from "react"
@@ -19,6 +18,7 @@ import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-
 import { Input } from "@inventory/ui/components/input"
 
 import { getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
+import { isBlankText } from "./Text.rules.ts"
 
 const INVALID_RING_DELAY_MS = 500
 
@@ -154,7 +154,7 @@ export const DataTableRangeFilter = ({
 }
 
 function getInputValue(value: string) {
-  if (Str.isEmpty(Str.trim(value))) return value
+  if (isBlankText(value)) return value
   return Num.parse(value).pipe(
     O.filter((number) => !Number.isNaN(number)),
     O.isSome

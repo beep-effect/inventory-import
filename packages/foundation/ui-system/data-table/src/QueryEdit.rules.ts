@@ -44,6 +44,7 @@ import type { PropertyDescription } from "./Metadata.rules.ts"
 import { sortable } from "./Order.rules.ts"
 import { operatorOrder } from "./QueryEdit.data.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
+import { isBlankText, readTrimmed } from "./Text.rules.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
 type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
@@ -1106,24 +1107,26 @@ export const operandOf: {
   (column: { readonly property: PropertyDescription }, typed: string): Result.Result<ScalarValue, PropertyTypeKind> => {
     const type = column.property.definition.dataType
     const tag = operandType(type).type
-    const text = Str.trim(typed)
-    if (Str.isEmpty(text)) {
-      return Result.fail(tag)
-    }
-    return pipe(
-      S.decodeResult(operandCodec(type))(text),
-      Result.mapError(() => tag),
-      Result.flatMap((decoded): Result.Result<ScalarValue, PropertyTypeKind> =>
-        isKeptAsText(tag)
-          ? Result.succeed(text)
-          : P.isNumber(decoded)
-            ? // A float holds single precision: 1.1 typed is the float its cell reads as 1.1.
-              Result.succeed(PropertyTypeKind.is.Float(tag) ? Math.fround(decoded) : decoded)
-            : P.isBoolean(decoded)
-              ? Result.succeed(decoded)
-              : Result.fail(tag)
+    const decodedFrom = (text: string): Result.Result<ScalarValue, PropertyTypeKind> =>
+      pipe(
+        S.decodeResult(operandCodec(type))(text),
+        Result.mapError(() => tag),
+        Result.flatMap((decoded): Result.Result<ScalarValue, PropertyTypeKind> =>
+          isKeptAsText(tag)
+            ? Result.succeed(text)
+            : P.isNumber(decoded)
+              ? // A float holds single precision: 1.1 typed is the float its cell reads as 1.1.
+                Result.succeed(PropertyTypeKind.is.Float(tag) ? Math.fround(decoded) : decoded)
+              : P.isBoolean(decoded)
+                ? Result.succeed(decoded)
+                : Result.fail(tag)
+        )
       )
-    )
+    // The operand is read without the spaces around it; a box of spaces holds none.
+    return O.match(readTrimmed(typed), {
+      onNone: () => Result.fail(tag),
+      onSome: (text) => (Str.isEmpty(text) ? Result.fail(tag) : decodedFrom(text))
+    })
   }
 )
 
@@ -1155,8 +1158,6 @@ export const DraftProblem = Data.taggedEnum<DraftProblem>()
 const isNoValue = S.is(NoValueOperator)
 const isOneValue = S.is(OneValueOperator)
 const isTwoValue = S.is(TwoValueOperator)
-
-const isBlankText = (text: string): boolean => Str.isEmpty(Str.trim(text))
 
 // Whether a range's two read ends are in order (a start equal to its end is one value). A range is offered only on
 // numbers and days, which no language orders differently, so no locale is asked for. Ends the codec cannot read are

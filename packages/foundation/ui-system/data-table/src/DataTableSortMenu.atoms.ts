@@ -5,12 +5,12 @@
  * @packageDocumentation
  */
 
-import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
 import { getIsEditableTarget, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
+import { isKeyAmong } from "./Text.rules.ts"
 
 const sortShortcutKey = "s"
 
@@ -47,7 +47,7 @@ export const sortMenuShortcutOf = perKey((instance: string) =>
       }
       if (getIsEditableTarget(event.target)) return
 
-      if (Str.toLowerCase(event.key) === sortShortcutKey && (event.ctrlKey || event.metaKey) && event.shiftKey) {
+      if (isKeyAmong(event.key, [sortShortcutKey]) && (event.ctrlKey || event.metaKey) && event.shiftKey) {
         event.preventDefault()
         registry.set(sortMenuOpenOf(instance), !open)
       }
