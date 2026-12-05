@@ -1,0 +1,1 @@
+ALTER TABLE "teamMember" ALTER COLUMN "createdAt" SET NOT NULL;
