@@ -37,7 +37,9 @@ const entityKey = (entry: S.JsonObject) =>
     A.map([entry.entityType, entry.schema, entry.table, entry.name], (part) => String(part)),
     "|"
   )
-const statements = (parts: ReadonlyArray<string>) => A.sort(parts, Order.String)
+// drizzle-kit ends some statements with a newline and the migration files do not, so both sides are trimmed.
+const trimmed = S.decodeEffect(S.Array(S.Trim))
+const statements = (parts: ReadonlyArray<string>) => Effect.map(trimmed(parts), (clean) => A.sort(clean, Order.String))
 // The first migration names no parent: drizzle-kit writes the zero id there.
 const origin = "00000000-0000-0000-0000-000000000000"
 
@@ -76,8 +78,8 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
     const ddl = yield* Effect.promise(() => generateMigration(previous, current))
     const recreatesTheView = Str.includes(directorySessionView)(migration)
     const expected = recreatesTheView ? [...ddl, directorySessionView + ";"] : ddl
-    const applied = pipe(migration, Str.split(/\s*--> statement-breakpoint\s*/), statements)
-    expect(applied).toEqual(statements(expected))
+    const applied = yield* statements(pipe(migration, Str.split("--> statement-breakpoint")))
+    expect(applied).toEqual(yield* statements(expected))
     yield* Effect.promise(() => pool.query(migration))
     MutableHashMap.set(snapshots, links.id, current)
     MutableHashMap.remove(leaves, parentId)

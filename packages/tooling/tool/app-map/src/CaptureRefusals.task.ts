@@ -107,7 +107,10 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Ef
       S.encodeEffect(report)({
         refusals: A.map(order, (signature) => ({
           signature,
-          count: counts.pipe(MutableHashMap.get(signature), O.getOrElse(() => 0))
+          count: counts.pipe(
+            MutableHashMap.get(signature),
+            O.getOrElse(() => 0)
+          )
         })),
         stopped
       })
