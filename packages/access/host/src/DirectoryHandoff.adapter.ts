@@ -10,7 +10,9 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type {
@@ -21,6 +23,7 @@ import type {
   SCIMProjectedUserState,
   SCIMTransactionContext
 } from "@better-auth/scim"
+import { scim } from "@better-auth/scim"
 import type { BetterAuthPlugin } from "better-auth"
 import { APIError } from "better-auth"
 import { boolean, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
@@ -41,6 +44,8 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
+import { PluginStores } from "./AuthComposition.config.ts"
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 
 /**
@@ -172,6 +177,41 @@ export const linkedDirectory: Pick<SCIMOptions, "identity" | "projection"> = {
       },
       (task) => hook(task)
     )
+  }
+}
+
+/**
+ * The trial's one directory connection: the Prairie organization, authenticated with `credential`.
+ *
+ * @category constants
+ */
+export const trialDirectoryConnection = (credential: Redacted.Redacted<string>): SCIMOptions["connections"] => [
+  {
+    id: "prairie-directory",
+    provisioningDomainId: "org_prairie",
+    credentials: [{ type: "bearer", id: "primary", token: Redacted.value(credential) }]
+  }
+]
+
+/**
+ * SCIM on the trial's directory, as one declaration: the plugin without its managed-connection tables (the one
+ * connection is configured, never stored) and the app's own `directoryLink` record. SCIM needs native transactions,
+ * so it runs on PostgreSQL only.
+ *
+ * @category constructors
+ */
+export const directoryPlugins = (credential: Redacted.Redacted<string>): AuthPluginDeclaration => {
+  const plugin = scim({ ...linkedDirectory, connections: trialDirectoryConnection(credential) })
+  const schema = Struct.omit(plugin.schema, [
+    "scimManagedConnection",
+    "scimManagedCredential",
+    "scimManagedConnectionEvent"
+  ])
+  return {
+    id: plugin.id,
+    stores: PluginStores.Enum.Postgres,
+    plugins: [{ ...plugin, schema }, directoryRecords],
+    disabledPaths: []
   }
 }
 

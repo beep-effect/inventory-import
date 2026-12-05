@@ -37,7 +37,7 @@ The states:
 | 12 | Number range on a slider | Same | Seen B. |
 | 13 | Slider bounds and steps | Same | Seen B (0 to 4426). |
 | 14 | Number as a box with its unit | Missing | No table of the experiment asks for one; the primitive is carried (`DataTableRangeFilter`). |
-| 15 | Date filter on the calendar | Same, plus | Seen B. Its label is yyyy-mm-dd (ruling 8, provisional). |
+| 15 | Date filter on the calendar | Same, plus | On the checked Items definition, selecting January 1 and June 30, 2024 showed 8 items. Both months appeared in full on the filter button. |
 | 16 | Text box as a quick filter | Missing | No table of the experiment names a text quick filter. |
 | 17 | Date presets | Same, plus | None today. Plus, by [the median and relative dates come back](../decisions/2026-12-04-median-and-relative-dates-come-back.md): Last 7 days, Last 30 days, This month and This year in the calendar filter, kept relative in the address (seen in the second build: Last 30 days read "2 of 155 items" with the clock at 2025-12-06). |
 | 18 | Filter menu trigger | Same | Seen B; a stand-in while it loads, seen C. |
@@ -331,3 +331,17 @@ Three answers of 2026-12-04 built on `data-table/slice-6-answers`. With nothing 
 | 15 | Date filter on the calendar (changes 15) | Same, plus | Its label reads in words in the reader's language with the month in full, as today's: "January 1, 2024 - June 30, 2024" in English, "1 de enero de 2024" in Spanish. The cells keep year-month-day. Decided: `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` and `decisions/2026-12-04-a-picked-days-month-is-written-in-full.md`. |
 | 28 | A day or a day range (changes 28) | Same | A day is read in the reader's zone, now decided: `decisions/2026-12-04-a-picked-day-is-read-in-the-readers-zone.md`. Its label as in 15. Not looked at again for the zone. |
 | C17 | Not set and the order of groups (changes C17) | Same, plus | Grouped by a yes or no, the Yes group comes first; sorted ascending, No first, and rows inside a group follow the sort. Decided: `decisions/2026-12-04-a-yes-group-comes-first-and-a-sort-puts-no-first.md`. Seen: "Active: Yes · 141 items" above "Active: No · 14 items", with or without `sort=isActive.asc`; grouped by Category and sorted by Active, No rows first in every group. |
+
+## Checks after switching the screens to table definitions
+
+At 1440 × 900, Derived opened with Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and Vendors.
+Brass Washer M6 was first at $26.99 and 2,455 BX. The footer read 155 items, and the grid had one tab stop.
+The category groups counted 29, 26, 28, 35 and 37. Grouping by Active showed Yes (141) before No (14).
+Searching for Washer returned 7 items. Typing 20 and 30 in the Unit cost range returned 18.
+
+Showing Added displayed “Dec 31, 2025 · Sample import.” Type icons added 22 px to each of the eight columns.
+After moving SKU, pinning Unit cost and resizing it from 104 to 120 px by keyboard, Reset columns restored
+the opening layout and cleared the layout changes from the address. The long sample showed 15,035 items with
+35 row elements mounted at the top and 46 in the middle. At 390 × 844, Brass Washer M6 headed the first card
+and the document was 390 px wide. Every type opened with 40 rows and its String column pinned. Filtering
+for Yes showed 11 rows and kept the address empty.

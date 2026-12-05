@@ -427,7 +427,7 @@ describe("the table of value types", () => {
 
   it("has no problems in the catalog's table", () => {
     expect(catalogValueTypes.problems).toEqual([])
-    expect(HashMap.size(catalogValueTypes.known)).toBe(2)
+    expect(HashMap.size(catalogValueTypes.known)).toBe(4)
   })
 })
 

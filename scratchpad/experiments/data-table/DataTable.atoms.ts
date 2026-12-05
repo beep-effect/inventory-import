@@ -9,23 +9,14 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Atom from "effect/reactivity/Atom"
 
-import {
-  itemsBoundedFacets,
-  itemsDefaultOrder,
-  itemsListedFacets,
-  itemsMetadata,
-  itemsQuickFacets,
-  itemsSearch,
-  itemsTable,
-  itemsWords
-} from "./DataTable.data.tsx"
+import { itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
-import { ItemsMetadataRefused, ItemsSource } from "./source/ItemsSource.service.ts"
+import { ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { FacetRequest } from "./table/Facet.ts"
 import { TableKeep } from "./table/TableAddress.ts"
+import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
@@ -57,11 +48,18 @@ export const itemRows = runtime.atom(
   })
 )
 
-/**
- * Where the items table keeps its query and view: in its own atoms here and in the tests; the page sets the address,
- * with no prefix, as today's Items page keeps them (`web.main.tsx`).
- */
-export const itemsKeep = Atom.make<TableKeep>(TableKeep.cases.Local.make({}))
+/** Where the checked Items definition keeps its query and view. */
+export const itemsKeep = itemsTable.pipe(
+  Result.match({
+    onFailure: () => TableKeep.cases.Local.make({}),
+    onSuccess: ({ definition }) => definition.keep
+  }),
+  Atom.make<TableKeep>,
+  Atom.keepAlive
+)
+
+const openingOrder = Result.match(itemsTable, { onFailure: () => [], onSuccess: ({ definition }) => definition.opening.order })
+const facetRequests = Result.match(itemsTable, { onFailure: () => [], onSuccess: facetRequestsOf })
 
 const keptItems = keptQuery(itemsKeep, {
   columns: Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
@@ -78,9 +76,7 @@ const heldSource = runtime.atom(
   Effect.fnUntraced(function* (get) {
     const rows = yield* get.result(itemRows)
     const locale = get(readerLocale)
-    const metadata = yield* Effect.fromResult(
-      Result.mapError(itemsMetadata, (fields) => ItemsMetadataRefused.make({ fields }))
-    )
+    const { metadata } = yield* Effect.fromResult(itemsTable)
     return ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch, words: itemsWords }))
   })
 )
@@ -93,7 +89,7 @@ export const shownRows = runtime.atom(
   Effect.fnUntraced(function* (get) {
     const source = yield* get.result(heldSource)
     const query = get(tableQuery)
-    return yield* ItemsSource.use((items) => items.rows(withOrderShown(query, itemsDefaultOrder))).pipe(
+    return yield* ItemsSource.use((items) => items.rows(withOrderShown(query, openingOrder))).pipe(
       Effect.provideService(ItemsSource, source)
     )
   })
@@ -108,15 +104,11 @@ export const facetsShown = runtime.atom(
   Effect.fnUntraced(function* (get) {
     const source = yield* get.result(heldSource)
     const query = get(tableQuery)
-    return yield* ItemsSource.use((items) =>
-      items.facets(
-        query,
-        A.appendAll(
-          A.map(A.union(itemsQuickFacets, itemsListedFacets), (property) => FacetRequest.cases.Values.make({ property })),
-          A.map(itemsBoundedFacets, (property) => FacetRequest.cases.Bounds.make({ property }))
-        )
-      )
-    ).pipe(Effect.provideService(ItemsSource, source))
+    return yield* A.match(facetRequests, {
+      onEmpty: () => Effect.succeed([]),
+      onNonEmpty: (requests) =>
+        ItemsSource.use((items) => items.facets(query, requests)).pipe(Effect.provideService(ItemsSource, source))
+    })
   })
 )
 
