@@ -9,6 +9,7 @@ import * as Os from "node:os"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -29,7 +30,13 @@ import { RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 const item = S.NonEmptyString
-/** Completed removals and the records or requests the owner left for inspection.
+/**
+ * What one cleanup removed, retained and left pending.
+ *
+ * **Details**
+ *
+ * Completed removals and the records or requests the owner left for inspection.
+ *
  * @category models
  */
 export class CleanupReport extends S.Opaque<CleanupReport, { readonly brand: unique symbol }>()(
@@ -63,7 +70,13 @@ export declare namespace CleanupReport {
   }
 }
 
-/** The one line the command sends: the digest of the exact policy it asks the owner to clean.
+/**
+ * A cleanup request for one exact policy.
+ *
+ * **Details**
+ *
+ * The one line the command sends: the digest of the exact policy it asks the owner to clean.
+ *
  * @category models
  */
 export class CleanupRequest extends S.Opaque<CleanupRequest, { readonly brand: unique symbol }>()(
@@ -83,7 +96,13 @@ export declare namespace CleanupRequest {
   }
 }
 
-/** The one line the owner answers with before it closes the connection.
+/**
+ * The owner's answer to one cleanup request.
+ *
+ * **Details**
+ *
+ * The one line the owner answers with before it closes the connection.
+ *
  * @category models
  */
 export const CleanupReply = S.TaggedUnion({
@@ -91,11 +110,8 @@ export const CleanupReply = S.TaggedUnion({
   BadRequest: {},
   Busy: {},
   Failed: {}
-})
+}).pipe($I.annotate("CleanupReply", { description: "The owner's answer to one cleanup request" }))
 
-/** The owner's answer to one cleanup request.
- * @category models
- */
 export type CleanupReply = typeof CleanupReply.Type
 
 export declare namespace CleanupReply {
@@ -140,10 +156,7 @@ const socketDirectory = Effect.fn("Map.cleanupSocketDirectory")(function* (
   if (O.isNone(fits)) return yield* Effect.fail("No directory gives the cleanup socket a short enough path")
   const directory = paths.join(fits.value, folder)
   yield* fs.makeDirectory(directory, { mode: 0o700 }).pipe(
-    Effect.catchIf(
-      (error) => error.reason._tag === "AlreadyExists",
-      () => Effect.void
-    ),
+    Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.void),
     Effect.mapError(() => "Could not create the cleanup socket directory")
   )
   const info = yield* fs.lstat(directory).pipe(Effect.mapError(() => "Could not inspect the cleanup socket directory"))
@@ -177,6 +190,20 @@ const refusesConnections = (path: string) =>
     )
   })
 
+// The same file: the device and inode match, so nothing replaced it.
+const sameFile: {
+  (earlier: FileSystem.File.Info): (current: FileSystem.File.Info) => boolean
+  (current: FileSystem.File.Info, earlier: FileSystem.File.Info): boolean
+} = dual(
+  2,
+  (current: FileSystem.File.Info, earlier: FileSystem.File.Info): boolean =>
+    current.dev === earlier.dev && O.getOrUndefined(current.ino) === O.getOrUndefined(earlier.ino)
+)
+
+// A socket this user owns, the only kind cleanup may reclaim.
+const ownSocket = (info: FileSystem.File.Info) =>
+  info.type === "Socket" && O.getOrUndefined(info.uid) === process.getuid?.()
+
 // A killed owner can leave a filesystem socket. Never unlink a live listener or a replacement inode.
 const clearStaleSocket = Effect.fn("Map.clearStaleSocket")(function* (
   path: string
@@ -185,19 +212,14 @@ const clearStaleSocket = Effect.fn("Map.clearStaleSocket")(function* (
   const reclaim = Effect.gen(function* () {
     const previous = yield* fs.lstat(path).pipe(
       Effect.asSome,
-      Effect.catchIf(
-        (error) => error.reason._tag === "NotFound",
-        () => Effect.succeedNone
-      )
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
     )
     if (O.isNone(previous)) return
-    if (previous.value.type !== "Socket" || O.getOrUndefined(previous.value.uid) !== process.getuid?.())
-      return yield* Effect.fail("Unexpected socket path")
+    if (!ownSocket(previous.value)) return yield* Effect.fail("Unexpected socket path")
     const refused = yield* refusesConnections(path)
     if (!refused) return yield* Effect.fail("Socket in use")
     const current = yield* fs.lstat(path)
-    if (current.dev !== previous.value.dev || O.getOrUndefined(current.ino) !== O.getOrUndefined(previous.value.ino))
-      return yield* Effect.fail("Socket changed")
+    if (!sameFile(current, previous.value)) return yield* Effect.fail("Socket changed")
     yield* fs.remove(path)
   })
   return yield* reclaim.pipe(
@@ -214,97 +236,89 @@ const removeOwnSocket = Effect.fn("Map.removeOwnSocket")(function* (socket: {
   const fs = yield* FileSystem.FileSystem
   yield* Effect.gen(function* () {
     const current = yield* fs.lstat(path)
-    if (current.dev === bound.dev && O.getOrUndefined(current.ino) === O.getOrUndefined(bound.ino))
-      yield* fs.remove(path)
+    if (sameFile(current, bound)) yield* fs.remove(path)
   }).pipe(Effect.ignore({ log: "Debug", message: "The cleanup socket file was not removed on exit" }))
 })
 
 /**
- * Serve cleanup inside an already verified session. The scoped listener accepts one request line naming the
- * exact policy. Each invocation uses the owner's effect, which retains its browser, lock, journal and pace.
+ * Serve cleanup inside an already verified session.
+ *
+ * **Details**
+ *
+ * The scoped listener accepts one request line naming the exact policy. Each invocation uses the owner's effect,
+ * `clean`, which retains its browser, lock, journal and pace.
+ *
  * @category programs
  */
-export const serveCleanup: {
-  <E, R>(
-    clean: Effect.Effect<CleanupReport, E, R>
-  ): (
-    target: Target
-  ) => Effect.Effect<void, string | RecordJournalError, Scope.Scope | FileSystem.FileSystem | Path.Path | R>
-  <E, R>(
-    target: Target,
-    clean: Effect.Effect<CleanupReport, E, R>
-  ): Effect.Effect<void, string | RecordJournalError, Scope.Scope | FileSystem.FileSystem | Path.Path | R>
-} = dual(
-  2,
-  Effect.fn("Map.serveCleanup")(function* <E, R>(
-    target: Target,
-    clean: Effect.Effect<CleanupReport, E, R>
-  ): Effect.fn.Return<void, string | RecordJournalError, Scope.Scope | FileSystem.FileSystem | Path.Path | R> {
-    const fs = yield* FileSystem.FileSystem
-    const address = yield* endpoint(target)
-    yield* clearStaleSocket(address.socketPath)
-    const encodeReply = (reply: CleanupReply) =>
-      S.encodeEffect(replyJson)(reply).pipe(
-        Effect.mapBoth({ onSuccess: (line) => line + "\n", onFailure: () => "Could not encode the cleanup reply" })
-      )
-    const badRequest = yield* encodeReply(CleanupReply.cases.BadRequest.make({}))
-    const busy = yield* encodeReply(CleanupReply.cases.Busy.make({}))
-    const failed = yield* encodeReply(CleanupReply.cases.Failed.make({}))
-    const queue = yield* Queue.make<Net.Socket>({ capacity: 1 })
-    const connections = MutableHashSet.empty<Net.Socket>()
-    const server = Net.createServer((socket) => {
-      MutableHashSet.add(connections, socket)
-      socket.once("close", () => MutableHashSet.remove(connections, socket))
-      socket.on("error", () => socket.destroy())
-      let buffered = ""
-      const onData = (part: string) => {
-        buffered += part
-        const end = Str.indexOf("\n")(buffered)
-        if (O.isNone(end)) {
-          if (Str.length(buffered) > requestLimit) {
-            socket.off("data", onData)
-            socket.end(badRequest)
-          }
-          return
-        }
-        socket.off("data", onData)
-        const request = S.decodeOption(requestJson)(Str.slice(0, end.value)(buffered))
-        // A trailing body after the request line is refused, as is any other policy.
-        if (O.isNone(request) || request.value.policy !== address.policy || end.value + 1 !== Str.length(buffered)) {
-          socket.end(badRequest)
-          return
-        }
-        if (!Queue.offerUnsafe(queue, socket)) socket.end(busy)
-      }
-      socket.setEncoding("utf8").on("data", onData)
-    })
-    yield* Effect.acquireRelease(
-      Effect.callback<void, string>((resume) => {
-        const refuse = () => resume(Effect.fail("Could not open the cleanup socket in the private socket directory"))
-        server.once("error", refuse)
-        server.listen(address.socketPath, () => {
-          server.off("error", refuse)
-          resume(Effect.void)
-        })
-      }).pipe(
-        Effect.andThen(fs.lstat(address.socketPath).pipe(Effect.mapError(() => "Could not inspect the cleanup socket")))
-      ),
-      (bound) =>
-        Effect.callback<void>((resume) => {
-          server.close(() => resume(Effect.void))
-          for (const socket of connections) socket.destroy()
-        }).pipe(Effect.andThen(removeOwnSocket({ path: address.socketPath, bound })))
+export const serveCleanup = Effect.fn("Map.serveCleanup")(function* <E, R>(input: {
+  readonly target: Target
+  readonly clean: Effect.Effect<CleanupReport, E, R>
+}): Effect.fn.Return<void, string | RecordJournalError, Scope.Scope | FileSystem.FileSystem | Path.Path | R> {
+  const { target, clean } = input
+  const fs = yield* FileSystem.FileSystem
+  const address = yield* endpoint(target)
+  yield* clearStaleSocket(address.socketPath)
+  const encodeReply = (reply: CleanupReply) =>
+    S.encodeEffect(replyJson)(reply).pipe(
+      Effect.mapBoth({ onSuccess: (line) => line + "\n", onFailure: () => "Could not encode the cleanup reply" })
     )
-    yield* Effect.gen(function* () {
-      const socket = yield* Queue.take(queue)
-      if (socket.destroyed) return
-      const result = yield* Effect.exit(
-        clean.pipe(Effect.flatMap((report) => encodeReply(CleanupReply.cases.Done.make({ report }))))
-      )
-      socket.end(result._tag === "Failure" ? failed : result.value)
-    }).pipe(Effect.forever, Effect.forkScoped)
+  const badRequest = yield* encodeReply(CleanupReply.cases.BadRequest.make({}))
+  const busy = yield* encodeReply(CleanupReply.cases.Busy.make({}))
+  const failed = yield* encodeReply(CleanupReply.cases.Failed.make({}))
+  const queue = yield* Queue.make<Net.Socket>({ capacity: 1 })
+  const connections = MutableHashSet.empty<Net.Socket>()
+  const server = Net.createServer((socket) => {
+    MutableHashSet.add(connections, socket)
+    socket.once("close", () => MutableHashSet.remove(connections, socket))
+    socket.on("error", () => socket.destroy())
+    let buffered = ""
+    const onData = (part: string) => {
+      buffered += part
+      const end = Str.indexOf("\n")(buffered)
+      if (O.isNone(end)) {
+        if (Str.length(buffered) > requestLimit) {
+          socket.off("data", onData)
+          socket.end(badRequest)
+        }
+        return
+      }
+      socket.off("data", onData)
+      const request = S.decodeOption(requestJson)(Str.slice(0, end.value)(buffered))
+      // A trailing body after the request line is refused, as is any other policy.
+      if (O.isNone(request) || request.value.policy !== address.policy || end.value + 1 !== Str.length(buffered)) {
+        socket.end(badRequest)
+        return
+      }
+      if (!Queue.offerUnsafe(queue, socket)) socket.end(busy)
+    }
+    socket.setEncoding("utf8").on("data", onData)
   })
-)
+  yield* Effect.acquireRelease(
+    Effect.callback<void, string>((resume) => {
+      const refuse = () => resume(Effect.fail("Could not open the cleanup socket in the private socket directory"))
+      server.once("error", refuse)
+      server.listen(address.socketPath, () => {
+        server.off("error", refuse)
+        resume(Effect.void)
+      })
+    }).pipe(
+      Effect.andThen(fs.lstat(address.socketPath).pipe(Effect.mapError(() => "Could not inspect the cleanup socket")))
+    ),
+    (bound) =>
+      Effect.callback<void>((resume) => {
+        server.close(() => resume(Effect.void))
+        for (const socket of connections) socket.destroy()
+      }).pipe(Effect.andThen(removeOwnSocket({ path: address.socketPath, bound })))
+  )
+  yield* Effect.gen(function* () {
+    const socket = yield* Queue.take(queue)
+    if (socket.destroyed) return
+    const result = yield* Effect.exit(
+      clean.pipe(Effect.flatMap((report) => encodeReply(CleanupReply.cases.Done.make({ report }))))
+    )
+    socket.end(Exit.match(result, { onFailure: () => failed, onSuccess: (line) => line }))
+  }).pipe(Effect.forever, Effect.forkScoped)
+})
 
 /** Ask the running owner to clean its own journal using its signed-in session.
  * @category programs

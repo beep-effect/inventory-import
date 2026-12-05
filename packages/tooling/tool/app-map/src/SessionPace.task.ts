@@ -7,6 +7,7 @@ import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Semaphore from "effect/Semaphore"
 
 import { Decision } from "./Guard.rules.ts"
@@ -18,7 +19,10 @@ const minute = 60_000_000_000n
  * @category models
  */
 export interface SessionPace {
-  readonly request: (url: string, decide: (apiRequestsLastMinute: number) => Decision) => Effect.Effect<Decision>
+  readonly request: {
+    (decide: (apiRequestsLastMinute: number) => Decision): (url: string) => Effect.Effect<Decision>
+    (url: string, decide: (apiRequestsLastMinute: number) => Decision): Effect.Effect<Decision>
+  }
   readonly action: <A, E, R>(perform: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
 }
 
@@ -33,25 +37,28 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
   const interval = BigInt(target.pace.actionIntervalMs) * 1_000_000n
   let previousAction: bigint | undefined
   let released: ReadonlyArray<bigint> = []
-  const request = Effect.fn("Map.admitRequest")(function* (
-    url: string,
-    decide: (count: number) => Decision
-  ): Effect.fn.Return<Decision> {
-    if (URL.parse(url)?.host !== target.apiHost) return decide(0)
-    while (true) {
-      // Read the clock, judge and reserve without yielding. Wait outside this section so a refusal can return immediately.
-      const now = clock.monotonicTimeNanosUnsafe()
-      released = A.filter(released, (started) => started > now - minute)
-      const decision = decide(released.length)
-      if (Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)) return decision
-      const oldest = released[0]
-      if (oldest === undefined || released.length < target.pace.requestsPerMinute) {
-        if (Decision.guards.Pass(decision)) released = A.append(released, now)
-        return decision
+  const request: SessionPace["request"] = dual(
+    2,
+    Effect.fn("Map.admitRequest")(function* (
+      url: string,
+      decide: (count: number) => Decision
+    ): Effect.fn.Return<Decision> {
+      if (URL.parse(url)?.host !== target.apiHost) return decide(0)
+      while (true) {
+        // Read the clock, judge and reserve without yielding. Wait outside this section so a refusal can return immediately.
+        const now = clock.monotonicTimeNanosUnsafe()
+        released = A.filter(released, (started) => started > now - minute)
+        const decision = decide(released.length)
+        if (Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)) return decision
+        const oldest = released[0]
+        if (oldest === undefined || released.length < target.pace.requestsPerMinute) {
+          if (Decision.guards.Pass(decision)) released = A.append(released, now)
+          return decision
+        }
+        yield* clock.sleep(Duration.nanos(oldest + minute - now))
       }
-      yield* clock.sleep(Duration.nanos(oldest + minute - now))
-    }
-  })
+    })
+  )
   const action = <A, E, R>(perform: Effect.Effect<A, E, R>) =>
     actions.withPermit(
       Effect.gen(function* () {

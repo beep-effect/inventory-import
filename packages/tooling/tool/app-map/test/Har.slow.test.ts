@@ -12,6 +12,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
@@ -133,7 +134,7 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
       const [run] = yield* fs.readDirectory(stoppedRoot)
       assertTrue(run !== undefined)
       const incomplete = yield* fs.readDirectory(paths.join(stoppedRoot, run))
-      expect([...incomplete].sort()).toEqual(["incomplete-outbound.har", "incomplete.har"])
+      expect(A.sort(incomplete, Order.String)).toEqual(["incomplete-outbound.har", "incomplete.har"])
       expect(manifest.target).toBe(target.id)
       expect(manifest.files).toHaveLength(1)
       const [entry] = manifest.files

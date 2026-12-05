@@ -9,12 +9,13 @@ import * as Process from "node:process"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -24,16 +25,27 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import { Target } from "../src/Target.schema.ts"
+import { $I } from "../src/internal/identity.ts"
 
-const pid = S.Struct({ pid: S.Int, startTicks: S.String })
-const registered = S.fromJsonString(S.Struct({ owner: pid, browser: pid }))
+class RegisteredProcess extends S.Opaque<RegisteredProcess, { readonly brand: unique symbol }>()(
+  S.Struct({ pid: S.Int, startTicks: S.String }).pipe(
+    $I.annotate("RegisteredProcess", { description: "A process the session lock receipt registers" })
+  )
+) {}
+declare namespace RegisteredProcess {
+  export interface Encoded {
+    readonly pid: number
+    readonly startTicks: string
+  }
+}
+const registered = S.fromJsonString(S.Struct({ owner: RegisteredProcess, browser: RegisteredProcess }))
 
 layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) => {
   it.effect.runIf(Process.platform === "linux")(
     "refuses a second owner, loses its browser on SIGKILL, then admits a fresh session",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      string | PlatformError.PlatformError | S.SchemaError,
+      string | PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError,
       FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
@@ -76,8 +88,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) =
       const receiptFile = paths.join(policy.folders.lock, "owner.json")
       const owner = yield* start(true)
       const ready = yield* owner.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead)
-      assertTrue(O.isSome(ready))
-      expect(ready.value).toContain("Offline browser ready")
+      const line = yield* Effect.fromOption(ready)
+      expect(line).toContain("Offline browser ready")
       const saved = yield* fs.readFileString(receiptFile)
       const receipt = yield* S.decodeEffect(registered)(saved)
       expect(receipt.owner.pid).toBe(owner.pid)
@@ -85,15 +97,18 @@ layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) =
       const command = yield* fs.readFileString("/proc/" + receipt.browser.pid + "/cmdline")
       expect(command).toContain(policy.folders.raw)
       const alive = fs.readFileString(statPath).pipe(
-        Effect.map((stat) => {
-          const close = Str.lastIndexOf(stat, ")")
-          if (O.isNone(close)) throw new Error("Malformed kernel process record")
-          const fields = Str.split(Str.slice(stat, close.value + 2), " ")
-          return fields[19] === receipt.browser.startTicks && fields[0] !== "Z" && fields[0] !== "X"
-        }),
-        Effect.catchIf(
-          (error) => error.reason._tag === "NotFound",
-          () => Effect.succeed(false)
+        Effect.asSome,
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.succeed(false),
+            onSome: (stat) => {
+              const close = Str.lastIndexOf(stat, ")")
+              if (O.isNone(close)) return Effect.fail("Malformed kernel process record")
+              const fields = Str.split(Str.slice(stat, close.value + 2), " ")
+              return Effect.succeed(fields[19] === receipt.browser.startTicks && fields[0] !== "Z" && fields[0] !== "X")
+            }
+          })
         )
       )
       const before = yield* alive
@@ -106,9 +121,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) =
       // A group kill could also kill Chrome and produce a false positive.
       yield* Effect.sync(() => Process.kill(owner.pid, "SIGKILL"))
       yield* owner.exitStatus
-      yield* Effect.gen(function* () {
-        while (yield* alive) yield* Effect.sleep("50 millis")
-      }).pipe(
+      // A real browser process exits on its own time, so poll it on the live clock.
+      yield* alive.pipe(
+        Effect.repeat({ schedule: Schedule.spaced("50 millis"), while: (stillAlive) => stillAlive }),
         Effect.timeoutOrElse({
           duration: "10 seconds",
           orElse: () => Effect.fail("Chrome survived loss of its owner.")

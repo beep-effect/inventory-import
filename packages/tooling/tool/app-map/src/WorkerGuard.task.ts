@@ -21,10 +21,11 @@ type Observe = <B, E, R>(during: Effect.Effect<B, E, R>) => Effect.Effect<B, E |
  * when the observation ends. The outer scope lets the caller flush an incomplete HAR before closing the browser.
  * @category programs
  */
-export const withWorkerGuard = Effect.fn("Map.withWorkerGuard")(function* <B, E, R>(
-  context: BrowserContext,
-  use: (observe: Observe) => Effect.Effect<B, E, R>
-): Effect.fn.Return<B, E | string, R | Scope.Scope> {
+export const withWorkerGuard = Effect.fn("Map.withWorkerGuard")(function* <B, E, R>(input: {
+  readonly context: BrowserContext
+  readonly use: (observe: Observe) => Effect.Effect<B, E, R>
+}): Effect.fn.Return<B, E | string, R | Scope.Scope> {
+  const { context, use } = input
   let refuse: string | undefined
   const stopped = yield* Deferred.make<never, string>()
   const stop = (reason: string) => {
@@ -39,14 +40,14 @@ export const withWorkerGuard = Effect.fn("Map.withWorkerGuard")(function* <B, E,
     stop(unavailable)
     return yield* Effect.fail(unavailable)
   }
-  const command = <T>(run: () => Promise<T>) =>
-    Effect.tryPromise({ try: run, catch: () => unavailable }).pipe(
-      Effect.tapError((reason) => Effect.sync(() => stop(reason)))
-    )
+  // A failed browser command stops the observation with the same refusal.
+  const stopOnFailure = Effect.tapError((reason: string) => Effect.sync(() => stop(reason)))
   const session = yield* Effect.acquireRelease(
-    command(() => browser.newBrowserCDPSession()),
+    Effect.tryPromise({ try: () => browser.newBrowserCDPSession(), catch: () => unavailable }).pipe(stopOnFailure),
     (cdp) =>
-      Effect.tryPromise({ try: () => cdp.detach(), catch: () => "Worker observer already closed." }).pipe(Effect.ignore)
+      Effect.tryPromise({ try: () => cdp.detach(), catch: () => "Worker observer already closed." }).pipe(
+        Effect.ignore({ log: "Debug", message: "The worker observer was already closed" })
+      )
   )
   const found = ({ targetInfo }: { readonly targetInfo: { readonly type: string } }) => {
     if (A.contains(types, targetInfo.type)) stop(checkWorker(targetInfo.type))
@@ -62,11 +63,17 @@ export const withWorkerGuard = Effect.fn("Map.withWorkerGuard")(function* <B, E,
   )
   const filter = A.map(types, (type) => ({ type }))
   const snapshot = Effect.gen(function* () {
-    const { targetInfos } = yield* command(() => session.send("Target.getTargets", { filter }, { timeout: 5000 }))
+    const { targetInfos } = yield* Effect.tryPromise({
+      try: () => session.send("Target.getTargets", { filter }, { timeout: 5000 }),
+      catch: () => unavailable
+    }).pipe(stopOnFailure)
     for (const targetInfo of targetInfos) found({ targetInfo })
     if (refuse !== undefined) return yield* Effect.fail(refuse)
   })
-  yield* command(() => session.send("Target.setDiscoverTargets", { discover: true, filter }, { timeout: 5000 }))
+  yield* Effect.tryPromise({
+    try: () => session.send("Target.setDiscoverTargets", { discover: true, filter }, { timeout: 5000 }),
+    catch: () => unavailable
+  }).pipe(stopOnFailure)
   yield* snapshot
   const observe: Observe = (during) =>
     during.pipe(

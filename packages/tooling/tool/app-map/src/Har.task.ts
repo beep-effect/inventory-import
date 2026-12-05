@@ -7,7 +7,9 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -37,14 +39,19 @@ const readArchive = (file: string) =>
   )
 
 // A release cannot be interrupted, so a flush the browser never finishes is bounded here, not by the caller's timeout.
-const withArchive = <A, E, R>(
-  tracing: Tracing,
-  path: string,
-  urlFilter: RegExp,
-  during: Effect.Effect<A, E, R>,
-  archive: string
-) =>
-  Effect.acquireUseRelease(
+interface ArchiveRun<A, E, R> {
+  readonly path: string
+  readonly urlFilter: RegExp
+  readonly during: Effect.Effect<A, E, R>
+  readonly archive: string
+}
+
+const withArchive: {
+  <A, E, R>(run: ArchiveRun<A, E, R>): (tracing: Tracing) => Effect.Effect<A, E | string, R>
+  <A, E, R>(tracing: Tracing, run: ArchiveRun<A, E, R>): Effect.Effect<A, E | string, R>
+} = dual(2, <A, E, R>(tracing: Tracing, run: ArchiveRun<A, E, R>): Effect.Effect<A, E | string, R> => {
+  const { path, urlFilter, during, archive } = run
+  return Effect.acquireUseRelease(
     Effect.tryPromise({
       try: () => tracing.startHar(path, { content: "embed", mode: "minimal", urlFilter }),
       catch: () => "Could not start the filtered HAR recording."
@@ -67,6 +74,7 @@ const withArchive = <A, E, R>(
         })
       )
   )
+})
 
 /**
  * Start a filtered recording in the run's private artifact directory. A failed flush fails the run.
@@ -88,29 +96,31 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
   const file = paths.join(runFolder, "requests.har")
   const pendingStreams = paths.join(runFolder, "incomplete.jsonl")
   const outbound = paths.join(runFolder, "incomplete-outbound.har")
-  const streams = yield* withWorkerGuard(input.context, (observe) =>
-    withArchive(
-      input.context.tracing,
-      pending,
-      filter.value,
-      withArchive(
-        input.context.request.tracing,
-        outbound,
-        filter.value,
-        observe(input.during(pendingStreams)),
-        "transport"
-      ),
-      "browser"
-    )
-  )
+  const streams = yield* withWorkerGuard({
+    context: input.context,
+    use: (observe) =>
+      withArchive(input.context.tracing, {
+        path: pending,
+        urlFilter: filter.value,
+        during: withArchive(input.context.request.tracing, {
+          path: outbound,
+          urlFilter: filter.value,
+          during: observe(input.during(pendingStreams)),
+          archive: "transport"
+        }),
+        archive: "browser"
+      })
+  })
   const fs = yield* FileSystem.FileSystem
   const transport = yield* readArchive(outbound)
   const browser = yield* readArchive(pending)
   // A locally fulfilled route is the browser-facing reply. The API context observed the actual transmission.
-  const entries = [
-    ...A.filter(browser.log.entries, (entry) => entry._wasFulfilled !== true),
-    ...transport.log.entries
-  ].sort((left, right) => Str.localeCompare(String(left.startedDateTime), String(right.startedDateTime)))
+  const entries = A.sort(
+    [...A.filter(browser.log.entries, (entry) => entry._wasFulfilled !== true), ...transport.log.entries],
+    Order.make((left: S.JsonObject, right: S.JsonObject) =>
+      Str.localeCompare(String(left.startedDateTime), String(right.startedDateTime))
+    )
+  )
   const joined = paths.join(runFolder, "incomplete-network.har")
   const encodedHar = yield* S.encodeEffect(S.fromJsonString(S.JsonObject))({
     log: { ...browser.log, entries }

@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -41,18 +42,30 @@ const removedReply = S.NonEmptyArray(
   S.Struct({ id: receiptId }).pipe(S.annotateKey({ description: "Confirmed removal" }))
 )
 
-const createLookupReply = S.Struct({
-  exhaustive: S.Literal(true).pipe(S.annotateKey({ description: "The guarded lookup covered all matching records" })),
-  matches: S.Array(
-    S.Struct({
-      id: receiptId,
-      name: S.NonEmptyString.pipe(S.annotateKey({ description: "Full stored name returned by the target" })),
-      createdVersion: S.NonEmptyString.pipe(
-        S.annotateKey({ description: "Version attributable to the original create" })
-      )
+class CreateLookupReply extends S.Opaque<CreateLookupReply, { readonly brand: unique symbol }>()(
+  S.Struct({
+    exhaustive: S.Literal(true).pipe(S.annotateKey({ description: "The guarded lookup covered all matching records" })),
+    matches: S.Array(
+      S.Struct({
+        id: receiptId,
+        name: S.NonEmptyString.pipe(S.annotateKey({ description: "Full stored name returned by the target" })),
+        createdVersion: S.NonEmptyString.pipe(
+          S.annotateKey({ description: "Version attributable to the original create" })
+        )
+      })
+    ).pipe(S.annotateKey({ description: "Records found by exact name in the original record type" }))
+  }).pipe(
+    $I.annotate("CreateLookupReply", {
+      description: "What an exhaustive lookup found under a lost create's exact name"
     })
-  ).pipe(S.annotateKey({ description: "Records found by exact name in the original record type" }))
-})
+  )
+) {}
+declare namespace CreateLookupReply {
+  export interface Encoded {
+    readonly exhaustive: true
+    readonly matches: ReadonlyArray<{ readonly id: string; readonly name: string; readonly createdVersion: string }>
+  }
+}
 
 /**
  * A journal operation could not be persisted, authorized or confirmed.
@@ -72,6 +85,19 @@ export class RecordJournalError extends S.TaggedError<RecordJournalError, { read
   },
   { description: "A journal operation could not be persisted, authorized or confirmed." }
 ) {}
+
+export declare namespace RecordJournalError {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category errors
+   */
+  export interface Encoded {
+    readonly _tag: "RecordJournalError"
+    readonly message: string
+    readonly decision?: Decision.Encoded
+  }
+}
 
 interface JournalWrite<E, R> {
   readonly requestId: string
@@ -108,6 +134,8 @@ export interface RecordJournalShape {
   /**
    * Serialize authorization, the pending entry, the send, and completion.
    *
+   * **Details**
+   *
    * Use a stable request ID, the matched business-record action and operation, and the exact selected IDs
    * from the request. A create selects no IDs, and a child selects its one parent. Prepare the exact outgoing
    * request with the supplied name for a create and run the existing guard against the supplied record list.
@@ -125,35 +153,38 @@ interface JournalDisk {
   readonly paths: Path.Path
 }
 
-const journalPath = Effect.fn("RecordJournal.path")(function* (
-  { fs, paths }: JournalDisk,
-  configured: string
-): Effect.fn.Return<string, RecordJournalError | PlatformError.PlatformError> {
-  const path = Str.startsWith(configured, "~/") ? paths.join(Os.homedir(), Str.slice(configured, 2)) : configured
-  if (!paths.isAbsolute(path) || paths.resolve(path) === paths.parse(path).root)
-    return yield* failure("The journal needs an absolute file path")
-  const dir = yield* fs.realPath(paths.dirname(path))
-  const stat = yield* fs.stat(dir)
-  if (stat.type !== "Directory" || (stat.mode & 0o077) !== 0 || !O.contains(stat.uid, process.getuid?.() ?? -1))
-    return yield* failure("Use an owner-only directory for the record journal")
-  let ancestor = dir
-  const exists = (name: string) =>
-    fs.lstat(paths.join(ancestor, name)).pipe(
-      Effect.as(true),
-      Effect.catchIf(
-        (err) => err.reason._tag === "NotFound",
-        () => Effect.succeed(false)
+const journalPath: {
+  (configured: string): (disk: JournalDisk) => Effect.Effect<string, RecordJournalError | PlatformError.PlatformError>
+  (disk: JournalDisk, configured: string): Effect.Effect<string, RecordJournalError | PlatformError.PlatformError>
+} = dual(
+  2,
+  Effect.fn("RecordJournal.path")(function* (
+    { fs, paths }: JournalDisk,
+    configured: string
+  ): Effect.fn.Return<string, RecordJournalError | PlatformError.PlatformError> {
+    const path = Str.startsWith(configured, "~/") ? paths.join(Os.homedir(), Str.slice(configured, 2)) : configured
+    if (!paths.isAbsolute(path) || paths.resolve(path) === paths.parse(path).root)
+      return yield* failure("The journal needs an absolute file path")
+    const dir = yield* fs.realPath(paths.dirname(path))
+    const stat = yield* fs.stat(dir)
+    if (stat.type !== "Directory" || (stat.mode & 0o077) !== 0 || !O.contains(stat.uid, process.getuid?.() ?? -1))
+      return yield* failure("Use an owner-only directory for the record journal")
+    let ancestor = dir
+    const exists = (name: string) =>
+      fs.lstat(paths.join(ancestor, name)).pipe(
+        Effect.as(true),
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
       )
-    )
-  while (true) {
-    if ((yield* exists(".git")) || ((yield* exists("HEAD")) && (yield* exists("objects")) && (yield* exists("refs"))))
-      return yield* failure("The record journal must be outside git")
-    const parent = paths.dirname(ancestor)
-    if (parent === ancestor) break
-    ancestor = parent
-  }
-  return paths.join(dir, paths.basename(path))
-})
+    while (true) {
+      if ((yield* exists(".git")) || ((yield* exists("HEAD")) && (yield* exists("objects")) && (yield* exists("refs"))))
+        return yield* failure("The record journal must be outside git")
+      const parent = paths.dirname(ancestor)
+      if (parent === ancestor) break
+      ancestor = parent
+    }
+    return paths.join(dir, paths.basename(path))
+  })
+)
 
 const load = Effect.fn("RecordJournal.load")(function* (input: {
   readonly path: string
@@ -162,10 +193,7 @@ const load = Effect.fn("RecordJournal.load")(function* (input: {
   const contents = yield* Effect.scoped(
     Effect.gen(function* () {
       const file = yield* NodeFileSystem.openReadOnlyNoFollow(input.path).pipe(
-        Effect.catchIf(
-          (error) => error.reason._tag === "NotFound",
-          () => Effect.undefined
-        ),
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined),
         Effect.mapError(() => failure("Could not open the record journal"))
       )
       if (file === undefined) return undefined
@@ -196,30 +224,38 @@ const load = Effect.fn("RecordJournal.load")(function* (input: {
   return records
 })
 
-const persist = Effect.fn("RecordJournal.persist")(function* (
-  { fs, paths }: JournalDisk,
-  input: {
-    readonly path: string
-    readonly records: RecordList
-  }
-): Effect.fn.Return<void, RecordJournalError | PlatformError.PlatformError, Scope.Scope> {
-  const contents = yield* S.encodeEffect(journalJson)(input.records).pipe(
-    Effect.mapError(() => failure("Could not encode the record journal"))
-  )
-  const dir = paths.dirname(input.path)
-  const staging = yield* fs.makeTempDirectoryScoped({ directory: dir, prefix: ".records-" })
-  const temp = paths.join(staging, "journal")
-  yield* Effect.scoped(
-    Effect.gen(function* () {
-      const file = yield* fs.open(temp, { flag: "wx", mode: 0o600 })
-      yield* file.writeAll(new TextEncoder().encode(contents))
-      yield* file.sync
-    })
-  )
-  yield* fs.rename(temp, input.path)
-  const directory = yield* fs.open(dir, { flag: "r" })
-  yield* directory.sync
-}, Effect.scoped)
+interface JournalSave {
+  readonly path: string
+  readonly records: RecordList
+}
+
+const persist: {
+  (input: JournalSave): (disk: JournalDisk) => Effect.Effect<void, RecordJournalError | PlatformError.PlatformError>
+  (disk: JournalDisk, input: JournalSave): Effect.Effect<void, RecordJournalError | PlatformError.PlatformError>
+} = dual(
+  2,
+  Effect.fn("RecordJournal.persist")(function* (
+    { fs, paths }: JournalDisk,
+    input: JournalSave
+  ): Effect.fn.Return<void, RecordJournalError | PlatformError.PlatformError, Scope.Scope> {
+    const contents = yield* S.encodeEffect(journalJson)(input.records).pipe(
+      Effect.mapError(() => failure("Could not encode the record journal"))
+    )
+    const dir = paths.dirname(input.path)
+    const staging = yield* fs.makeTempDirectoryScoped({ directory: dir, prefix: ".records-" })
+    const temp = paths.join(staging, "journal")
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const file = yield* fs.open(temp, { flag: "wx", mode: 0o600 })
+        yield* file.writeAll(new TextEncoder().encode(contents))
+        yield* file.sync
+      })
+    )
+    yield* fs.rename(temp, input.path)
+    const directory = yield* fs.open(dir, { flag: "r" })
+    yield* directory.sync
+  }, Effect.scoped)
+)
 
 const append = (input: { readonly records: RecordList; readonly entries: RecordList["entries"] }) =>
   RecordList.make({ target: input.records.target, entries: [...input.records.entries, ...input.entries] })
@@ -266,13 +302,13 @@ const complete = Effect.fn("RecordJournal.complete")(function* (
  */
 export class RecordJournal extends Context.Service<RecordJournal, RecordJournalShape>()($I.id("RecordJournal")) {
   /** Resolve the owner-only external journal location used for session control. */
-  static readonly location = Effect.fn("RecordJournal.location")(function* (target: Target) {
+  static readonly location = Effect.fn("RecordJournal.location")(function* (
+    target: Target
+  ): Effect.fn.Return<string, RecordJournalError, FileSystem.FileSystem | Path.Path> {
     if (target.folders.records === undefined) return yield* failure("No record journal is configured for this target")
     const storage = { fs: yield* FileSystem.FileSystem, paths: yield* Path.Path }
     return yield* journalPath(storage, target.folders.records).pipe(
-      Effect.mapError((error) =>
-        error._tag === "RecordJournalError" ? error : failure("Could not check the record journal path")
-      )
+      Effect.catchTag("PlatformError", () => Effect.fail(failure("Could not check the record journal path")))
     )
   })
 
@@ -293,9 +329,9 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
     Layer.effect(
       RecordJournal,
       Effect.gen(function* () {
-        const prefix = target.prefix
-        if (prefix === undefined || target.folders.records === undefined)
-          return yield* failure("The target needs a record prefix and journal path")
+        const prefix = yield* Effect.fromNullishOr(
+          target.folders.records === undefined ? undefined : target.prefix
+        ).pipe(Effect.mapError(() => failure("The target needs a record prefix and journal path")))
         const storage = { fs: yield* FileSystem.FileSystem, paths: yield* Path.Path }
         const path = yield* RecordJournal.location(target)
         const save = (records: RecordList) =>
@@ -313,8 +349,10 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
           input: JournalWrite<E, R>
         ): Effect.fn.Return<RecordList, RecordJournalError | E, R> {
           return yield* gate.withPermit(
-            Effect.uninterruptibleMask((restore) =>
-              Effect.gen(function* () {
+            Effect.uninterruptibleMask(
+              Effect.fnUntraced(function* (
+                restore: <AX, EX, RX>(effect: Effect.Effect<AX, EX, RX>) => Effect.Effect<AX, EX, RX>
+              ): Effect.fn.Return<RecordList, RecordJournalError | E, R> {
                 const records = yield* current
                 if (A.some(records.entries, (entry) => entry.requestId === input.requestId))
                   return yield* failure("The request already has a journal entry")
@@ -329,8 +367,7 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                   (child && ids.length !== 1)
                 )
                   return yield* failure("The selected record identifiers do not match the write")
-                const pending = yield* S.decodeEffect(RecordList.entry.cases.Pending)({
-                  _tag: "Pending",
+                const pending = yield* RecordList.entry.cases.Pending.makeEffect({
                   operation: input.operation,
                   requestId: input.requestId,
                   ids,
@@ -364,7 +401,12 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                 const request = HashMap.get(openRequests(records), input.requestId)
                 if (O.isNone(request)) return yield* failure("No pending create matches the request ID")
                 const { name, ids, operation } = request.value
-                if (name === undefined || !Str.startsWith(name, prefix) || ids?.length !== 0)
+                if (
+                  name === undefined ||
+                  !Str.startsWith(name, prefix) ||
+                  ids === undefined ||
+                  A.isReadonlyArrayNonEmpty(ids)
+                )
                   return yield* failure("The pending entry does not identify a named create")
                 const prepared = input.prepare({ records, name, operation })
                 if (!Decision.guards.Pass(prepared.decision))
@@ -373,7 +415,7 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                     decision: prepared.decision
                   })
                 const found = yield* prepared.lookup
-                const reply = yield* S.decodeUnknownEffect(createLookupReply)(found).pipe(
+                const reply = yield* S.decodeUnknownEffect(CreateLookupReply)(found).pipe(
                   Effect.mapError(() => failure("The lookup did not establish a complete result and creation version"))
                 )
                 const [match] = reply.matches

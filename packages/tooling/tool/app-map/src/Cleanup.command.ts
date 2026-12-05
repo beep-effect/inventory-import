@@ -73,7 +73,13 @@ const inspect = Command.make(
 export const cleanupCommand = Command.make(
   "cleanup",
   { target: Flag.String("target").pipe(Flag.withDescription("Target used by the signed-in capture owner")) },
-  Effect.fn("Map.cleanupCommand")(function* ({ target }) {
+  Effect.fn("Map.cleanupCommand")(function* ({
+    target
+  }): Effect.fn.Return<
+    void,
+    string | S.SchemaError | PlatformError.PlatformError | RecordJournalError,
+    FileSystem.FileSystem | Path.Path
+  > {
     const fs = yield* FileSystem.FileSystem
     const data = yield* fs.readFileString(target)
     const policy = yield* S.decodeEffect(S.fromJsonString(Target))(data).pipe(

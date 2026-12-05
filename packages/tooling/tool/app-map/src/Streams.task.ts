@@ -7,6 +7,9 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as Queue from "effect/Queue"
@@ -18,6 +21,7 @@ import * as Stream from "effect/Stream"
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core"
 
 import { harUrlFilter } from "./Har.rules.ts"
+import type { StreamKind } from "./Scrub.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
 const jsonLine = S.encodeResult(S.fromJsonString(S.JsonObject))
@@ -26,41 +30,58 @@ const jsonLine = S.encodeResult(S.fromJsonString(S.JsonObject))
  */
 export type AttachStreamTarget = (target: Page | Frame) => Effect.Effect<void, string>
 
+// The resource type Chrome DevTools Protocol gives an event-source response.
+const isEventSourceResource = S.is(S.Literal("EventSource"))
+
+interface Listener {
+  readonly source: number
+  readonly filter: RegExp
+  readonly emit: (row: S.JsonObject) => void
+}
+
+interface FrameEvent {
+  readonly kind: StreamKind
+  readonly requestId: string
+  readonly timestamp: number
+  readonly response: { readonly opcode: number; readonly payloadData: string }
+}
+
 // Request IDs are local to a CDP session. Each listener remembers only admitted endpoints.
-const observe = (session: CDPSession, source: number, filter: RegExp, emit: (row: S.JsonObject) => void) => {
-  const urls = new Map<string, string>()
-  const remember = (id: string, url: string) => {
-    if (filter.test(url)) urls.set(id, url)
-    else urls.delete(id)
+const observe: {
+  (listener: Listener): (session: CDPSession) => void
+  (session: CDPSession, listener: Listener): void
+} = dual(2, (session: CDPSession, listener: Listener): void => {
+  const { source, filter, emit } = listener
+  const urls = MutableHashMap.empty<string, string>()
+  const remember = (endpoint: { readonly id: string; readonly url: string }) => {
+    if (filter.test(endpoint.url)) MutableHashMap.set(urls, endpoint.id, endpoint.url)
+    else MutableHashMap.remove(urls, endpoint.id)
   }
   session.on("Network.responseReceived", ({ type, requestId, response }) => {
-    if (type === "EventSource") remember(requestId, response.url)
+    if (isEventSourceResource(type)) remember({ id: requestId, url: response.url })
   })
-  session.on("Network.webSocketCreated", ({ requestId, url }) => remember(requestId, url))
+  session.on("Network.webSocketCreated", ({ requestId, url }) => remember({ id: requestId, url }))
   session.on("Network.eventSourceMessageReceived", ({ requestId, timestamp, eventName, eventId, data }) => {
-    const url = urls.get(requestId)
-    if (url !== undefined) emit({ source, requestId, url, timestamp, kind: "event-source", eventName, eventId, data })
+    const url = MutableHashMap.get(urls, requestId)
+    if (O.isSome(url))
+      emit({ source, requestId, url: url.value, timestamp, kind: "EventSource", eventName, eventId, data })
   })
-  const frame = (
-    kind: string,
-    requestId: string,
-    timestamp: number,
-    response: { opcode: number; payloadData: string }
-  ) => {
-    const url = urls.get(requestId)
-    if (url !== undefined)
-      emit({ source, requestId, url, timestamp, kind, opcode: response.opcode, data: response.payloadData })
+  const frame = (event: FrameEvent) => {
+    const { kind, requestId, timestamp, response } = event
+    const url = MutableHashMap.get(urls, requestId)
+    if (O.isSome(url))
+      emit({ source, requestId, url: url.value, timestamp, kind, opcode: response.opcode, data: response.payloadData })
   }
   session.on("Network.webSocketFrameSent", ({ requestId, timestamp, response }) =>
-    frame("socket-sent", requestId, timestamp, response)
+    frame({ kind: "SocketSent", requestId, timestamp, response })
   )
   session.on("Network.webSocketFrameReceived", ({ requestId, timestamp, response }) =>
-    frame("socket-received", requestId, timestamp, response)
+    frame({ kind: "SocketReceived", requestId, timestamp, response })
   )
-  session.on("Network.webSocketClosed", ({ requestId }) => urls.delete(requestId))
-  session.on("Network.loadingFinished", ({ requestId }) => urls.delete(requestId))
-  session.on("Network.loadingFailed", ({ requestId }) => urls.delete(requestId))
-}
+  session.on("Network.webSocketClosed", ({ requestId }) => MutableHashMap.remove(urls, requestId))
+  session.on("Network.loadingFinished", ({ requestId }) => MutableHashMap.remove(urls, requestId))
+  session.on("Network.loadingFailed", ({ requestId }) => MutableHashMap.remove(urls, requestId))
+})
 
 /** Record only after sign-in. The route owner attaches each page or isolated frame before releasing its stream read.
  * @category programs
@@ -95,7 +116,7 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
         Effect.gen(function* () {
           const scope = yield* Effect.scope
           let accepting = true
-          const open = new Set<CDPSession>()
+          const open = MutableHashSet.empty<CDPSession>()
           const sessions = new WeakMap<Page | Frame, Effect.Effect<void, string>>()
           const listen = Effect.fn("Map.attachStreamListener")(function* (
             target: Page | Frame
@@ -110,11 +131,11 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
                 Effect.tryPromise({
                   try: () => attached.detach(),
                   catch: () => "Stream listener already closed."
-                }).pipe(Effect.ignore)
+                }).pipe(Effect.ignore({ log: "Debug", message: "The stream listener was already closed" }))
             )
-            open.add(session)
-            session.on("close", () => open.delete(session))
-            observe(session, ++source, filter.value, emit)
+            MutableHashSet.add(open, session)
+            session.on("close", () => MutableHashSet.remove(open, session))
+            observe(session, { source: ++source, filter: filter.value, emit })
             yield* Effect.tryPromise({
               try: () => session.send("Network.enable"),
               catch: () => "Could not enable the stream listener."
@@ -146,7 +167,7 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
                 catch: () => "Could not finish the stream recording."
               }).pipe(
                 Effect.catchIf(
-                  () => !open.has(session),
+                  () => !MutableHashSet.has(open, session),
                   () => Effect.void
                 )
               ),

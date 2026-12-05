@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -20,6 +21,9 @@ import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { externalDirectory } from "./RawFolder.task.ts"
 import { sessionLock } from "./SessionLock.task.ts"
+
+// literal-case: the process type Chrome DevTools Protocol's SystemInfo domain reports for the browser itself
+const isBrowserProcess = S.is(S.Struct({ type: S.Literal("browser") }))
 
 /** Register the browser identity before handing its context to the capture owner.
  * @category programs
@@ -69,7 +73,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   const session = yield* Effect.promise(() => browser.newBrowserCDPSession())
   const info = yield* Effect.promise(() => session.send("SystemInfo.getProcessInfo"))
   yield* Effect.promise(() => session.detach())
-  const chrome = A.findFirst(info.processInfo, (entry) => entry.type === "browser")
+  const chrome = A.findFirst(info.processInfo, (entry) => isBrowserProcess(entry))
   if (O.isNone(chrome)) return yield* Effect.fail("Could not identify the owned browser.")
   yield* lease.registerBrowser(chrome.value.id)
   return context

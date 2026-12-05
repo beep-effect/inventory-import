@@ -9,6 +9,26 @@ import * as CliError from "effect/cli/CliError"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * What one recorded stream row carries: an event-source message, or a socket frame sent or received
+ *
+ * @category models
+ */
+export const StreamKind = S.Literals(["EventSource", "SocketSent", "SocketReceived"]).pipe(
+  $I.annotate("StreamKind", {
+    description: "What one recorded stream row carries: an event-source message, or a socket frame sent or received"
+  })
+)
+export type StreamKind = typeof StreamKind.Type
+export declare namespace StreamKind {
+  /**
+   * The words a stream row stores.
+   *
+   * @category models
+   */
+  export type Encoded = "EventSource" | "SocketSent" | "SocketReceived"
+}
+
+/**
  * HAR entries, stream texts and session-held secret values
  *
  * **Details**

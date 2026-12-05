@@ -11,6 +11,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
@@ -155,10 +156,10 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       const lines = Str.split(Str.trimEnd(saved), "\n")
       const captured = yield* Effect.forEach(lines, (line) => S.decodeEffect(row)(line), { concurrency: 1 })
       expect(A.map(captured, (item) => [item.kind, item.data])).toEqual([
-        ["event-source", "opened"],
-        ["event-source", "ready"],
-        ["socket-sent", peer[0]],
-        ["socket-received", reply]
+        ["EventSource", "opened"],
+        ["EventSource", "ready"],
+        ["SocketSent", peer[0]],
+        ["SocketReceived", reply]
       ])
       expect(A.map(captured, (item) => item.url)).toEqual([
         childUrl.origin + "/events",
@@ -215,7 +216,7 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
       const [stopped] = runs
       assertTrue(stopped !== undefined)
       const partial = yield* fs.readDirectory(paths.join(abortedRaw, stopped))
-      expect([...partial].sort()).toEqual(["incomplete-outbound.har", "incomplete.har", "incomplete.jsonl"])
+      expect(A.sort(partial, Order.String)).toEqual(["incomplete-outbound.har", "incomplete.har", "incomplete.jsonl"])
     }, Effect.scoped),
     { timeout: 15000 }
   )

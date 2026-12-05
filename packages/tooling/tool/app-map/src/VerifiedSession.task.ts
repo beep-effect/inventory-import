@@ -33,6 +33,20 @@ const sessionCheck = S.fromJsonString(
   })
 )
 
+interface BrowserSession {
+  readonly context: BrowserContext
+  readonly pace: SessionPace
+}
+
+interface JournaledSession extends BrowserSession {
+  readonly journal: RecordJournalShape | undefined
+}
+
+interface RecordingSession extends JournaledSession {
+  /** The run's raw directory, which already holds the session check receipt. */
+  readonly directory: string
+}
+
 interface Landing {
   readonly signedIn: boolean
   /** The fixed surface label identified by the check, without URL parameters or account data. */
@@ -50,19 +64,10 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
-  readonly installGuard: (
-    context: BrowserContext,
-    pace: SessionPace,
-    journal?: RecordJournalShape
-  ) => Effect.Effect<void, E, R>
-  readonly signIn: (context: BrowserContext, pace: SessionPace) => Effect.Effect<void, E, R>
-  readonly inspect: (context: BrowserContext, pace: SessionPace) => Effect.Effect<Landing, E, R>
-  readonly record: (
-    context: BrowserContext,
-    directory: string,
-    pace: SessionPace,
-    journal?: RecordJournalShape
-  ) => Effect.Effect<A, E, R>
+  readonly installGuard: (session: JournaledSession) => Effect.Effect<void, E, R>
+  readonly signIn: (session: BrowserSession) => Effect.Effect<void, E, R>
+  readonly inspect: (session: BrowserSession) => Effect.Effect<Landing, E, R>
+  readonly record: (session: RecordingSession) => Effect.Effect<A, E, R>
 }): Effect.fn.Return<
   { readonly receipt: string; readonly result: A },
   E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
@@ -87,7 +92,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
             Effect.flatMap((services) => RecordJournal.pipe(Effect.provideContext(services))),
             Effect.scoped
           )
-    yield* input.installGuard(context, pace, journal)
+    yield* input.installGuard({ context, pace, journal })
     yield* Effect.tryPromise({
       try: () => context.setOffline(false),
       catch: () => "Could not enable the guarded browser."
@@ -95,13 +100,13 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
     return { context, journal }
   })
   yield* open.pipe(
-    Effect.flatMap(({ context }) => input.signIn(context, pace)),
+    Effect.flatMap(({ context }) => input.signIn({ context, pace })),
     Effect.scoped
   )
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const { context, journal } = yield* open
-      const landing = yield* input.inspect(context, pace)
+      const landing = yield* input.inspect({ context, pace })
       const now = yield* DateTime.now
       const encoded = yield* S.encodeEffect(sessionCheck)({
         checkedAt: DateTime.formatIso(now),
@@ -114,14 +119,14 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       yield* fs.rename(pending, receipt)
       if (!landing.signedIn) return yield* Effect.fail("The reopened browser is signed out. See " + receipt)
       if (input.target.httpCleanup !== undefined && journal !== undefined) {
-        yield* serveCleanup(
-          input.target,
-          cleanupHttpRecords({ target: input.target, context, pace }).pipe(
+        yield* serveCleanup({
+          target: input.target,
+          clean: cleanupHttpRecords({ target: input.target, context, pace }).pipe(
             Effect.provideService(RecordJournal, journal)
           )
-        )
+        })
       }
-      const result = yield* input.record(context, directory, pace, journal)
+      const result = yield* input.record({ context, directory, pace, journal })
       return { receipt, result }
     })
   )
