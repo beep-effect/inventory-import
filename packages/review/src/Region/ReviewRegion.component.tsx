@@ -12,18 +12,15 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { CheckIcon, CircleHelpIcon, HistoryIcon, Redo2Icon, SearchIcon, Undo2Icon } from "lucide-react"
+import { CircleHelpIcon, HistoryIcon, Redo2Icon, SearchIcon, Undo2Icon } from "lucide-react"
 import * as React from "react"
 
 import { byId } from "@beep/browser/Dom"
 import { platform } from "@beep/browser/Window"
 
-import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import { Button } from "@inventory/ui/components/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
 import { Primary, primary, result } from "../Draft/Confirm.rules.ts"
@@ -47,7 +44,8 @@ import type { RegionReader } from "./RegionReader.atoms.ts"
 import { ReaderScope } from "./RegionReader.atoms.ts"
 import { TableScope } from "./RegionTable.atoms.ts"
 import type { RegionTable } from "./RegionTable.runtime.ts"
-import { EmptyReviewView, ReviewFilterTabs } from "./ReviewFilters.component.tsx"
+import { EmptyReviewView, NextDecision, ReviewFilterTabs } from "./ReviewFilters.component.tsx"
+import { ReviewHeading, ReviewLoadFailure, ReviewRunSummary } from "./ReviewHeading.component.tsx"
 import { HeldRowsDownload, ImportConfirmation, ReviewImportAction, ReviewTally } from "./ReviewImport.component.tsx"
 import {
   RegionScope,
@@ -583,30 +581,16 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       />
     )
 
-  // The one line under the title: what the run found, and the rules' own fixes when they arrived applied.
-  const facts = A.isReadonlyArrayNonEmpty(props.summary) ? props.summary : [say(c.Rows.make({ count: counts.total }))]
   const titleLine = (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
-      <span className="min-w-0">{A.join(facts, " · ")}</span>
-      {counts.applied === 0 ? null : (
-        <Button
-          variant="quiet"
-          size={narrow ? "touch" : "xs"}
-          aria-pressed={FilterId.is.Auto(filter)}
-          onClick={() =>
-            chooseFilter(
-              FilterId.is.Auto(filter)
-                ? O.match(opened, { onNone: () => "Needs", onSome: (opened) => opened.filter })
-                : "Auto"
-            )
-          }
-        >
-          <CheckIcon aria-hidden />
-          {say(c.AutoFixed.make({ count: counts.applied }))}
-        </Button>
-      )}
-      {readOnly || loading ? null : props.summaryAction}
-    </div>
+    <ReviewRunSummary
+      summary={props.summary}
+      counts={counts}
+      filter={filter}
+      narrow={narrow}
+      chooseFilter={chooseFilter}
+      initialFilter={O.match(opened, { onNone: () => "Needs", onSome: (opened) => opened.filter })}
+      action={readOnly || loading ? null : props.summaryAction}
+    />
   )
 
   const tally = (
@@ -637,34 +621,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     </InputGroup>
   )
 
-  const heading = embedded ? (
-    <h2 id={titleId} className="min-w-0 truncate text-base font-semibold tracking-tight">
-      {props.title}
-    </h2>
-  ) : (
-    <h1 id={titleId} className="min-w-0 truncate text-xl font-semibold tracking-tight">
-      {props.title}
-    </h1>
-  )
-
+  const heading = <ReviewHeading title={props.title} titleId={titleId} embedded={embedded} />
   const failureNode = O.match(failure, {
     onNone: () => null,
-    onSome: ({ error, onRetry }) => (
-      <div className="p-4">
-        <Alert variant="destructive" className="max-w-xl">
-          <AlertTitle>{say(c.ReviewFailed.make({}))}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-        {O.match(onRetry, {
-          onNone: () => null,
-          onSome: (onRetry) => (
-            <Button variant="outline" size={narrow ? "touch" : "sm"} className="mt-3" onClick={onRetry}>
-              {say(c.Retry.make({}))}
-            </Button>
-          )
-        })}
-      </div>
-    )
+    onSome: (reason) => <ReviewLoadFailure {...reason} narrow={narrow} />
   })
 
   const tableNode = (
@@ -827,30 +787,14 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 <span role="status" className="sr-only">
                   {said}
                 </span>
-                {readOnly || loading || counts.needs === 0 ? null : (
-                  <>
-                    <span className="flex-none text-muted-foreground tabular-nums">
-                      {/* Rows, as the tab counts them: a group of the same fix settles several in one press. */}
-                      {say(c.Remaining.make({ count: counts.needs }))}
-                    </span>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="flex-none"
-                          onClick={() => {
-                            if (!FilterId.is.Needs(filter)) chooseFilter("Needs")
-                            requestAnimationFrame(() => step(false))
-                          }}
-                        >
-                          {say(c.Next.make({}))}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>{say(c.DecisionKeys.make({}))}</TooltipContent>
-                    </Tooltip>
-                  </>
-                )}
+                <NextDecision
+                  readOnly={readOnly}
+                  loading={loading}
+                  remaining={counts.needs}
+                  filter={filter}
+                  chooseFilter={chooseFilter}
+                  next={() => step(false)}
+                />
               </div>
             </>
           )}

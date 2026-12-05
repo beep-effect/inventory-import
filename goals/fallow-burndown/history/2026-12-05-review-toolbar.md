@@ -28,3 +28,8 @@ met both complexity limits. The standalone confirmation summary had no measured 
 The next change moves column visibility, file matching, facet filters and row density into their own controls.
 The new public-region rendering case exercises the matching button with an unmatched file column, with and
 without the caller's matching action.
+
+The next revision moves the review heading, run summary, load failure and next-decision control out of
+`RegionBody`. Public rendering cases at `cdc0b3af9` exercise the standalone heading, caller-supplied summary,
+read-only action visibility and a failed load without a retry. The desktop next-decision button still switches to
+the decisions view before scheduling focus for the next frame.

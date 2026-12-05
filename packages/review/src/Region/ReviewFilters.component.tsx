@@ -11,6 +11,7 @@ import * as Str from "effect/String"
 import { Button } from "@inventory/ui/components/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@inventory/ui/components/empty"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import type { Counts } from "../Draft/values/Counts.value.ts"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
@@ -139,5 +140,48 @@ export function EmptyReviewView(props: EmptyViewProps) {
         {say(action)}
       </Button>
     </span>
+  )
+}
+
+/**
+ * Show the remaining decisions and advance focus after the grid switches to them.
+ *
+ * @category constructors
+ */
+export function NextDecision(props: {
+  readonly readOnly: boolean
+  readonly loading: boolean
+  readonly remaining: number
+  readonly filter: FilterId
+  readonly chooseFilter: (next: FilterId) => void
+  readonly next: () => void
+}) {
+  const say = useControls()
+  const c = RegionControl.cases
+  const { readOnly, loading, remaining, filter, chooseFilter, next } = props
+  if (readOnly || loading || remaining === 0) return null
+  return (
+    <>
+      <span className="flex-none text-muted-foreground tabular-nums">
+        {/* Rows, as the tab counts them: a group of the same fix settles several in one press. */}
+        {say(c.Remaining.make({ count: remaining }))}
+      </span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="flex-none"
+            onClick={() => {
+              if (!FilterId.is.Needs(filter)) chooseFilter("Needs")
+              requestAnimationFrame(() => next())
+            }}
+          >
+            {say(c.Next.make({}))}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{say(c.DecisionKeys.make({}))}</TooltipContent>
+      </Tooltip>
+    </>
   )
 }
