@@ -13,11 +13,7 @@ import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-
-const rowNumber = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The row of the file" }))
-const part = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-  S.annotateKey({ description: "Which of its row's items it is: 0 when the row is one item" })
-)
+import { fileItem } from "./BatchOutcome.value.ts"
 
 /**
  * One value a confirm wrote that differs from the file
@@ -32,9 +28,7 @@ export class BatchChange extends S.Opaque<BatchChange, { readonly brand: unique 
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import the row is of" })),
     batch: S.String.check(S.isMinLength(1)).pipe(S.annotateKey({ description: "The confirm that wrote the value" })),
-    rowNumber,
-    part,
-    sku: S.String.pipe(S.annotateKey({ description: "The row's SKU as the review read it" })),
+    ...fileItem,
     change: Change.pipe(S.annotateKey({ description: "The field, what the file said and what was written" })),
     decidedByName: S.Option(S.String).pipe(
       S.annotateKey({ description: "Who accepted or typed it; none when a rule applied it" })

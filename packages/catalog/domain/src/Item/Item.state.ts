@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
@@ -119,6 +120,36 @@ export declare namespace State {
  * @category predicates
  */
 export const guards = State.guards
+
+/** A record and its version, as a replace or a restore gives them. */
+type Record = { readonly fields: Fields; readonly version: Version }
+
+/**
+ * A stored item given a record and its version, keeping whose it is and who created it; any other state is left as it
+ * was. A replace and a restore both make this of an item.
+ *
+ * @category combinators
+ */
+export const withRecord: {
+  /**
+   * Data-last: the record first, for a pipe.
+   */
+  (record: Record): (s: State) => State
+  /**
+   * Data-first: the item, then the record.
+   */
+  (s: State, record: Record): State
+} = dual(2, (s: State, record: Record): State =>
+  guards.Stored(s)
+    ? Stored.make({
+        status: "Stored",
+        organizationId: s.organizationId,
+        createdBy: s.createdBy,
+        fields: record.fields,
+        version: record.version
+      })
+    : s
+)
 /**
  * The schemas of `State`'s cases, by status.
  *

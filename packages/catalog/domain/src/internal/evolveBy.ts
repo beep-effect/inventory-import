@@ -1,0 +1,28 @@
+/**
+ * How every event of the model is folded into its aggregate's state: one function of the state and the event, callable
+ * both ways.
+ *
+ * @packageDocumentation
+ */
+
+import { dual } from "effect/Function"
+
+/**
+ * What an event makes of a state, data-first (`evolve(state, event)`) or data-last (`evolve(event)(state)`).
+ */
+export type Evolve<State, Event> = {
+  (e: Event): (s: State) => State
+  (s: State, e: Event): State
+}
+
+/**
+ * An event's `evolve`, from what it makes of a state.
+ *
+ * **Details**
+ *
+ * `f` reads the state before the event and the event, and gives the state after it. The result takes the state first,
+ * or the event alone for a pipe.
+ *
+ * @category constructors
+ */
+export const evolveBy = <State, Event>(f: (s: State, e: Event) => State): Evolve<State, Event> => dual(2, f)

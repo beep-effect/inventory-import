@@ -4,11 +4,11 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { Change } from "../../values/Change.value.ts"
 import * as ImportState from "../Import.state.ts"
@@ -113,42 +113,7 @@ export declare namespace Event {
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Stamp the completed take-back walk)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({takeBack: 5, removed: 1, restored: 0, kept: 1, keptReplaced: 0, keptRows: [], by: "ana"})
-   * const after = evolve(event)(before)
-   *
-   * ImportState.guards.Open(after) && after.walkedAt // => 5
-   * ```
-   */
-  (e: Event): (s: ImportState.State) => ImportState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Stamp the completed take-back walk)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({takeBack: 5, removed: 1, restored: 0, kept: 1, keptReplaced: 0, keptRows: [], by: "ana"})
-   * const after = evolve(before, event)
-   *
-   * ImportState.guards.Open(after) && after.walkedAt // => 5
-   * ```
-   */
-  (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
+export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.State =>
   ImportState.guards.TakenBack(s)
     ? ImportState.TakenBack.make({
         ...s,

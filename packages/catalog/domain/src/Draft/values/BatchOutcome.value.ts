@@ -14,10 +14,19 @@ import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutc
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 
-const rowNumber = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The row of the file" }))
-const part = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-  S.annotateKey({ description: "Which of its row's items it is: 0 when the row is one item" })
-)
+/**
+ * Which item of the file a confirm's row is: the file's row, which of that row's items, and its SKU as the review read
+ * it. A row's outcome and a value a confirm changed both carry these fields.
+ *
+ * @category models
+ */
+export const fileItem = {
+  rowNumber: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The row of the file" })),
+  part: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+    S.annotateKey({ description: "Which of its row's items it is: 0 when the row is one item" })
+  ),
+  sku: S.String.pipe(S.annotateKey({ description: "The row's SKU as the review read it" }))
+}
 
 /**
  * What became of one item of the file, counted from what is stored
@@ -31,9 +40,7 @@ const part = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
 export class BatchOutcome extends S.Opaque<BatchOutcome, { readonly brand: unique symbol }>()(
   S.Struct({
     importId: ImportKey.pipe(S.annotateKey({ description: "The import the row is of" })),
-    rowNumber,
-    part,
-    sku: S.String.pipe(S.annotateKey({ description: "The row's SKU as the review read it" })),
+    ...fileItem,
     name: S.String.pipe(S.annotateKey({ description: "The row's name as the review read it" })),
     outcome: OutcomeKind.pipe(S.annotateKey({ description: "What became of the row" })),
     reason: S.Union([S.String, OutcomeReason]).pipe(

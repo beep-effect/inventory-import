@@ -41,6 +41,7 @@ import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
+import type { ItemNotFound } from "./Item.rejection.ts"
 import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
@@ -246,13 +247,29 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         | Effect.Error<ReturnType<typeof items.send<RestoreItem.Command>>>
       type Receipt = Parameters<typeof itemRows.caughtUp>[0]
       type Sent = { readonly walked: Walked; readonly receipt: O.Option<Receipt> }
+      // What a step's item answered: `walked` when it did the step, else kept for `kept`'s reason; an item that is not
+      // stored keeps it too.
+      const answered = <R extends Receipt>(step: {
+        readonly sending: Effect.Effect<R, WalkError, CurrentActor>
+        readonly did: (receipt: R) => boolean
+        readonly walked: Walked
+        readonly kept: ItemKept
+      }): Effect.Effect<Sent, Exclude<WalkError, ItemNotFound>, CurrentActor> =>
+        step.sending.pipe(
+          Effect.asSome,
+          Effect.catchTag("ItemNotFound", () => Effect.succeedNone),
+          Effect.map((receipt) => ({
+            walked: O.exists(receipt, step.did) ? step.walked : Walked.cases.Kept.make({ detail: step.kept }),
+            receipt
+          }))
+        )
       // One step sent to its item; the wait for its stored row is the piece's, once every step of it is sent.
       const send = Effect.fn("TakeBackItems.sendStep")(
         function* (step: Step): Effect.fn.Return<Sent, WalkError, CurrentActor> {
           const commandId = `takeback:${importId}:${change}:${step.item}:${step.after}`
           if (Step.guards.Restore(step)) {
-            const answered = yield* items
-              .send(
+            return yield* answered({
+              sending: items.send(
                 RestoreItem.Command.make({
                   organizationId,
                   sku: step.sku,
@@ -262,32 +279,23 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
                   importId
                 }),
                 { commandId }
-              )
-              .pipe(
-                Effect.asSome,
-                Effect.catchTag("ItemNotFound", () => Effect.succeedNone)
-              )
-            return {
-              walked: O.exists(answered, (receipt) => RestoreItem.Outcome.is.Restored(receipt.reply.outcome))
-                ? Walked.cases.Restored.make({})
-                : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "ReplacedChangedSince" }) }),
-              receipt: answered
-            }
-          }
-          const answered = yield* items
-            .send(RemoveItem.Command.make({ organizationId, sku: step.sku, after: step.after, importId }), {
-              commandId
+              ),
+              did: (receipt) => RestoreItem.Outcome.is.Restored(receipt.reply.outcome),
+              walked: Walked.cases.Restored.make({}),
+              kept: ItemKept.make({ row: step.row, why: "ReplacedChangedSince" })
             })
-            .pipe(
-              Effect.asSome,
-              Effect.catchTag("ItemNotFound", () => Effect.succeedNone)
-            )
-          return {
-            walked: O.exists(answered, (receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome))
-              ? Walked.cases.Removed.make({})
-              : Walked.cases.Kept.make({ detail: ItemKept.make({ row: step.row, why: "CreatedChangedSince" }) }),
-            receipt: answered
           }
+          return yield* answered({
+            sending: items.send(
+              RemoveItem.Command.make({ organizationId, sku: step.sku, after: step.after, importId }),
+              {
+                commandId
+              }
+            ),
+            did: (receipt) => RemoveItem.Outcome.is.Removed(receipt.reply.outcome),
+            walked: Walked.cases.Removed.make({}),
+            kept: ItemKept.make({ row: step.row, why: "CreatedChangedSince" })
+          })
         },
         stepDefect({ step: "TakeBackItems.sendStep", why: "the Item refused a step of the recorded walk" }),
         Effect.provideService(CurrentActor, actor)

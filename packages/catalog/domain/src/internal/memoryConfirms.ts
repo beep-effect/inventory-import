@@ -48,7 +48,7 @@ import type { TookBack } from "../Import/values/TookBack.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { TwinParts } from "./memoryState.ts"
-import { inForce, sameDraft } from "./memoryState.ts"
+import { createdRowsOf, inForce, sameDraft } from "./memoryState.ts"
 import { commitStep, takeBackStep } from "./memorySteps.ts"
 import { ownValue } from "./ownValue.ts"
 
@@ -298,14 +298,7 @@ export const memoryConfirms = ({
         importId: string
       ): Effect.fn.Return<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>> {
         const state = yield* Ref.get(ref)
-        return A.map(
-          A.filter(
-            state.outcomes,
-            (row) =>
-              row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
-          ),
-          (row) => ({ rowNumber: row.rowNumber, part: row.part })
-        )
+        return createdRowsOf(state, organizationId, importId)
       })
     )
     return perform(organizationId, self)

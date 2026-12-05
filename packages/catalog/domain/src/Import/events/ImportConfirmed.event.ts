@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -85,68 +84,31 @@ export class Event extends Domain.Event(
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Count the items a confirm created)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"})
-   * const after = evolve(event)(before)
-   *
-   * ImportState.guards.Imported(after) && after.inForce // => 2
-   * ```
-   */
-  (e: Event): (s: ImportState.State) => ImportState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Count the items a confirm created)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 4, plan: "plan-1", created: 2, updated: 0, already: 0, notImported: 0, by: "ana"})
-   * const after = evolve(before, event)
-   *
-   * ImportState.guards.Imported(after) && after.inForce // => 2
-   * ```
-   */
-  (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
-  ImportState.guards.Open(s)
-    ? ImportState.Imported.make({
-        organizationId: s.organizationId,
-        planHistory:
-          isUnrecordedPlanHistory(s.planHistory.accepted) || containsPlanBoundary(e.plan)
-            ? s.planHistory
-            : ConfirmPlanHistory.make({ ...s.planHistory, accepted: s.planHistory.accepted + planToken(e.plan) }),
-        rows: s.rows,
-        confirms: s.confirms + 1,
-        matching: s.matching,
-        columns: s.columns,
-        changes: e.change,
-        confirmedAt: e.change,
-        confirmedPlan: O.some(e.plan),
-        writtenAt: s.writtenAt,
-        tookBackAt: s.tookBackAt,
-        walkedAt: s.walkedAt,
-        inForce: s.inForce + e.created,
-        replaced: s.replaced + e.updated,
-        standing: s.standing + 1,
-        lastGroup: s.lastGroup,
-        topGroup: s.topGroup,
-        created: e.created,
-        updated: e.updated,
-        already: e.already,
-        notImported: e.notImported
-      })
-    : s
+export const evolve = ImportState.whileOpen((s, e: Event): ImportState.State =>
+  ImportState.Imported.make({
+    organizationId: s.organizationId,
+    planHistory:
+      isUnrecordedPlanHistory(s.planHistory.accepted) || containsPlanBoundary(e.plan)
+        ? s.planHistory
+        : ConfirmPlanHistory.make({ ...s.planHistory, accepted: s.planHistory.accepted + planToken(e.plan) }),
+    rows: s.rows,
+    confirms: s.confirms + 1,
+    matching: s.matching,
+    columns: s.columns,
+    changes: e.change,
+    confirmedAt: e.change,
+    confirmedPlan: O.some(e.plan),
+    writtenAt: s.writtenAt,
+    tookBackAt: s.tookBackAt,
+    walkedAt: s.walkedAt,
+    inForce: s.inForce + e.created,
+    replaced: s.replaced + e.updated,
+    standing: s.standing + 1,
+    lastGroup: s.lastGroup,
+    topGroup: s.topGroup,
+    created: e.created,
+    updated: e.updated,
+    already: e.already,
+    notImported: e.notImported
+  })
 )

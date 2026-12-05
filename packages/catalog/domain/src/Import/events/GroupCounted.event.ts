@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -92,43 +91,6 @@ export declare namespace Event {
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Record the group in force)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 3, step: "s-3", rows: 2, label: "Fill brand", by: "ana", top: 3})
-   * const after = evolve(event)(before)
-   *
-   * ImportState.guards.Open(after) && after.topGroup // => 3
-   * ```
-   */
-  (e: Event): (s: ImportState.State) => ImportState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Record the group in force)
-   *
-   * ```ts
-   * import { Event, evolve } from "@inventory/catalog-domain/Import/events/GroupCounted.event"
-   * import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-   *
-   * const before = ImportState.Open.make({ organizationId: "org-1", rows: 2, columns: "{}" })
-   * const event = Event.make({change: 3, step: "s-3", rows: 2, label: "Fill brand", by: "ana", top: 3})
-   * const after = evolve(before, event)
-   *
-   * ImportState.guards.Open(after) && after.topGroup // => 3
-   * ```
-   */
-  (s: ImportState.State, e: Event): ImportState.State
-} = dual(2, (s: ImportState.State, e: Event): ImportState.State =>
-  ImportState.guards.Open(s)
-    ? ImportState.Open.make({ ...s, changes: e.change, lastGroup: e.change, topGroup: e.top })
-    : s
+export const evolve = ImportState.whileOpen((s, e: Event): ImportState.State =>
+  ImportState.Open.make({ ...s, changes: e.change, lastGroup: e.change, topGroup: e.top })
 )

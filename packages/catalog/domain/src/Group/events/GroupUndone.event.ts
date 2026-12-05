@@ -4,10 +4,9 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
-
 import * as Domain from "@alchemy.run/domain"
 
+import { evolveBy } from "../../internal/evolveBy.ts"
 import { $I } from "../../internal/identity.ts"
 import { Undone } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
@@ -64,69 +63,6 @@ export class Event extends Domain.Event(
  *
  * @category combinators
  */
-export const evolve: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Keep the group’s rows and record its undo)
-   *
-   * ```ts
-   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
-   * import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
-   *
-   * const decided = GroupState.Decided.make({
-   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
-   *   organizationId: "org-1",
-   *   change: 5,
-   *   by: "ana",
-   *   step: "s-4",
-   *   patch: '{"brand":"Acme"}',
-   *   rows: '["row-1","row-2"]',
-   *   count: 2,
-   *   madeOn: 1,
-   *   label: "Fill brand",
-   *   under: 0
-   * })
-   * const event = GroupUndone.Event.make({ change: 7 })
-   * const after = GroupUndone.evolve(event)(decided)
-   *
-   * GroupState.guards.Decided(after) && after.standing.kind === "Undone" && after.standing.at // => 7
-   * GroupState.guards.Decided(after) && after.rows // => '["row-1","row-2"]'
-   * ```
-   */
-  (e: Event): (s: GroupState.State) => GroupState.State
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Keep the group’s rows and record its undo)
-   *
-   * ```ts
-   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-   * import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
-   * import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
-   *
-   * const decided = GroupState.Decided.make({
-   *   importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
-   *   organizationId: "org-1",
-   *   change: 5,
-   *   by: "ana",
-   *   step: "s-4",
-   *   patch: '{"brand":"Acme"}',
-   *   rows: '["row-1","row-2"]',
-   *   count: 2,
-   *   madeOn: 1,
-   *   label: "Fill brand",
-   *   under: 0
-   * })
-   * const event = GroupUndone.Event.make({ change: 7 })
-   * const after = GroupUndone.evolve(decided, event)
-   *
-   * GroupState.guards.Decided(after) && after.standing.kind === "Undone" && after.standing.at // => 7
-   * GroupState.guards.Decided(after) && after.rows // => '["row-1","row-2"]'
-   * ```
-   */
-  (s: GroupState.State, e: Event): GroupState.State
-} = dual(2, (s: GroupState.State, e: Event): GroupState.State =>
+export const evolve = evolveBy((s: GroupState.State, e: Event): GroupState.State =>
   GroupState.guards.Decided(s) ? GroupState.Decided.make({ ...s, standing: Undone.make({ at: e.change }) }) : s
 )

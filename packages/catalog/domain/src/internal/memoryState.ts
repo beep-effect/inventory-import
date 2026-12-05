@@ -418,6 +418,37 @@ type ReadNow = {
 // What a judgement's read is checked against now: the organization's items, and the import's created rows and its
 // suggestions, as `createdRows` and the suggestion store's `list` read them.
 /**
+ * The rows of the file an import's confirm created an item for, by their place in the file.
+ *
+ * @category getters
+ */
+export const createdRowsOf: {
+  /**
+   * Data-last: the organization and the import first, for a pipe.
+   */
+  (
+    organizationId: OrganizationId,
+    importId: string
+  ): (state: CatalogState) => ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
+  /**
+   * Data-first: the state, then the organization and the import.
+   */
+  (
+    state: CatalogState,
+    organizationId: OrganizationId,
+    importId: string
+  ): ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
+} = dual(3, (state: CatalogState, organizationId: OrganizationId, importId: string) =>
+  A.map(
+    A.filter(
+      state.outcomes,
+      (row) => row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
+    ),
+    (row) => ({ rowNumber: row.rowNumber, part: row.part })
+  )
+)
+
+/**
  * Read the current matching and revision of the organization's import.
  *
  * **Example** (An empty read still agrees with a draft that has no linked items)
@@ -522,13 +553,7 @@ export const readNow: {
     A.filter(state.items, (entry) => entry.organizationId === organizationId),
     (entry) => entry.item
   ),
-  created: A.map(
-    A.filter(
-      state.outcomes,
-      (row) => row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
-    ),
-    (row) => ({ rowNumber: row.rowNumber, part: row.part })
-  ),
+  created: createdRowsOf(state, organizationId, importId),
   suggestions: A.map(
     A.filter(state.suggestions, (entry) => entry.organizationId === organizationId && entry.importId === importId),
     (entry) => entry.suggestion.id
