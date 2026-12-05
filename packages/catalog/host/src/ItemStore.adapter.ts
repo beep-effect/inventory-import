@@ -62,6 +62,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { item } from "./Item.table.ts"
+import { actingOperatorName } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import { StoredItemFromRow } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
@@ -312,6 +313,7 @@ export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique 
     id: S.String,
     activity: S.String,
     at: D1Instant,
+    operator: S.NullOr(S.String),
     edit: itemEditProjection
   }).pipe(
     $I.annotate("EditRequest", { description: "One edit of one item, by whom, with the revision it was made on" })
@@ -331,6 +333,7 @@ export declare namespace EditRequest {
     readonly id: string
     readonly activity: string
     readonly at: D1Instant.Encoded
+    readonly operator: string | null
     readonly edit: {
       readonly revision: ItemEdit.Encoded["revision"]
       readonly columns: {
@@ -893,6 +896,7 @@ export const ItemStoreD1 = Layer.effect(
               organizationId: sql`${r.org}`.as("organizationId"),
               actorId: sql`${r.actor}`.as("actorId"),
               actorName: sql`${r.name}`.as("actorName"),
+              operator: sql`${r.operator}`.as("operator"),
               action: sql`'ItemEdited'`.as("action"),
               detail: sql`''`.as("detail"),
               createdAt: sql`${r.at}`.as("createdAt"),
@@ -933,6 +937,7 @@ export const ItemStoreD1 = Layer.effect(
           const { actor, change } = options
           const at = yield* DateTime.now
           const activity = yield* random.uuidV4()
+          const operator = yield* actingOperatorName
           const request = EditRequest.make({
             org: actor.organizationId,
             actor: actor.id,
@@ -940,6 +945,7 @@ export const ItemStoreD1 = Layer.effect(
             id: self,
             activity,
             at,
+            operator,
             edit: change
           })
           const [, edited] = yield* batch([editedLine(request), editItem(request)])

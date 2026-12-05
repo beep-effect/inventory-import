@@ -151,7 +151,8 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
         ["agent", 0],
         ["createdAt", 0],
         ["reference", 0],
-        ["fact", 0]
+        ["fact", 0],
+        ["operator", 0]
       ])
       expect(A.sort(A.getSomes(A.map(activities.checks, (check) => check.name)), Str.Order)).toEqual(
         A.sort(
@@ -166,6 +167,7 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
             "activity_createdAt_encoded",
             "activity_reference_encoded",
             "activity_fact_encoded",
+            "activity_operator_encoded",
             "activity_reference_trace"
           ],
           Str.Order
@@ -267,7 +269,8 @@ const sessionRow = SessionRow.make({
   userAgent: O.none(),
   userId: userRow.id,
   activeOrganizationId: O.some(organizationRow.id),
-  impersonatedBy: O.none()
+  impersonatedBy: O.none(),
+  impersonatorName: O.none()
 })
 const accountRow = AuthAccountRow.make({
   id: "acc_round",
@@ -326,6 +329,7 @@ const activityRow = StoredActivity.make({
   action: "Changed a role",
   detail: "Made Rhea an admin",
   agent: O.none(),
+  operator: O.none(),
   reference: O.some(TraceId.make("0123456789abcdef0123456789abcdef")),
   createdAt: DateTime.makeUnsafe(at)
 })

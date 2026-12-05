@@ -90,7 +90,8 @@ export const sessionColumns = () => ({
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   activeOrganizationId: text("activeOrganizationId"),
-  impersonatedBy: text("impersonatedBy")
+  impersonatedBy: text("impersonatedBy"),
+  impersonatorName: text("impersonatorName")
 })
 
 /**

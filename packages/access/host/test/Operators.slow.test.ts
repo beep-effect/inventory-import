@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -82,12 +83,10 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   },
   AuthCallFailed
 > {
-  const [operatorHash, personHash, adminHash] = yield* Effect.all(
-    [operator.password, person.password, admin.password].map((password) =>
-      Effect.tryPromise({ try: () => hashPassword(password), catch: rejectedAuthCall })
-    ),
-    { concurrency: 1 }
-  )
+  const hash = (password: string) => Effect.tryPromise({ try: () => hashPassword(password), catch: rejectedAuthCall })
+  const operatorHash = yield* hash(operator.password)
+  const personHash = yield* hash(person.password)
+  const adminHash = yield* hash(admin.password)
   const account = (user: typeof operator, password: string) => ({
     id: `acct_${user.id}`,
     userId: user.id,
@@ -98,7 +97,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
     updatedAt: at(0)
   })
   const store = {
-    user: [operator, person, admin].map((user) => ({
+    user: A.map([operator, person, admin], (user) => ({
       id: user.id,
       name: user.name,
       email: user.email,
@@ -172,7 +171,9 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
       })
       jar = Cookies.merge(jar, Cookies.fromSetCookie(response.headers.getSetCookie()))
       const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
-      const body = Str.isEmpty(text) || !Str.startsWith("{")(text) ? text : JSON.parse(text)
+      const body = yield* Str.isEmpty(text) || !Str.startsWith("{")(text)
+        ? Effect.succeed(text)
+        : S.decodeEffect(S.fromJsonString(S.Unknown))(text).pipe(Effect.mapError(rejectedAuthCall))
       return { status: response.status, body }
     })
     return { post }
@@ -194,7 +195,8 @@ describe("named operators", () => {
       const banned = yield* organizationAdmin.post({ path: "/admin/ban-user", body: { userId: person.id } })
       expect(banned.status).toBe(403)
       expect(banned.body).toMatchObject({ code: "OPERATOR_FORBIDDEN" })
-      expect(store.user.find((user) => user.id === person.id)?.banned).not.toBe(true)
+      const bannedPerson = A.findFirst(store.user, (user) => user.id === person.id)
+      expect(O.exists(bannedPerson, (user) => user.banned === true)).toBe(false)
 
       const named = browser()
       expect((yield* signIn(named, operator)).status).toBe(200)
@@ -209,7 +211,8 @@ describe("named operators", () => {
       })
       expect(membership.status).toBe(403)
       expect(membership.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
-      expect(store.member.find((member) => member.id === "mem_dana")?.role).toBe("editor")
+      const dana = A.findFirst(store.member, (member) => member.id === "mem_dana")
+      expect(O.exists(dana, (member) => member.role === "editor")).toBe(true)
     })
   )
 
@@ -221,11 +224,14 @@ describe("named operators", () => {
       expect((yield* signIn(named, operator)).status).toBe(200)
       const impersonated = yield* named.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
       expect(impersonated.status).toBe(200)
-      const session = store.session.find((row) => row.impersonatedBy === operator.id)
-      expect(session).toBeDefined()
-      const instant = (value: Date | string | undefined) =>
-        DateTime.makeUnsafe(typeof value === "string" ? value : (value?.toISOString() ?? 0))
-      const lived = Duration.toMillis(DateTime.distance(instant(session?.createdAt), instant(session?.expiresAt)))
+      const session = A.findFirst(store.session, (row) => row.impersonatedBy === operator.id)
+      expect(O.isSome(session)).toBe(true)
+      if (O.isNone(session)) return
+      const instant = (value: Date | string) =>
+        DateTime.makeUnsafe(typeof value === "string" ? value : value.toISOString())
+      const lived = Duration.toMillis(
+        DateTime.distance(instant(session.value.createdAt), instant(session.value.expiresAt))
+      )
       expect(lived).toBeGreaterThan(hour - 5_000)
       expect(lived).toBeLessThanOrEqual(hour + 5_000)
       expect(store.operatorActivity).toEqual([

@@ -191,7 +191,8 @@ export class SessionRow extends S.Opaque<SessionRow, { readonly brand: unique sy
       S.annotateKey({ description: "The organization it acts in. None: none chosen yet" }),
       S.OptionFromNullOr
     ),
-    impersonatedBy: optionalText("The operator signed in as this person. None: the person signed in themselves")
+    impersonatedBy: optionalText("The operator signed in as this person. None: the person signed in themselves"),
+    impersonatorName: optionalText("The operator's name on a marked session. None: the person signed in themselves")
   }).pipe($I.annotate("SessionRow", { description: "One session row as D1 stores it" }))
 ) {}
 
@@ -212,6 +213,7 @@ export declare namespace SessionRow {
     readonly userId: UserId.Encoded
     readonly activeOrganizationId: OrganizationId.Encoded | null
     readonly impersonatedBy: string | null
+    readonly impersonatorName: string | null
   }
 }
 

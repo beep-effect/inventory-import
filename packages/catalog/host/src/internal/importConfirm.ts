@@ -28,6 +28,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { withActingOperator } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { importBatch } from "../ImportBatch.table.ts"
@@ -499,7 +500,12 @@ export const confirmOf = Effect.fnUntraced(function* (
     }
   })
   const importedLine = yield* Drizzle.statement({
-    Request: S.Struct({ ...CommitScope.fields, activity: S.String, fileName: S.String }),
+    Request: S.Struct({
+      ...CommitScope.fields,
+      activity: S.String,
+      fileName: S.String,
+      operator: S.NullOr(S.String)
+    }),
     Result: NoRows,
     build: ({ request: r, db }) =>
       db.insert(activity).select(
@@ -511,6 +517,7 @@ export const confirmOf = Effect.fnUntraced(function* (
             actorName: sql`${r.name}`.as("actorName"),
             action: sql`'Imported'`.as("action"),
             detail: sql`''`.as("detail"),
+            operator: sql`${r.operator}`.as("operator"),
             createdAt: sql`${r.at}`.as("createdAt"),
             fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
               'fileName', ${r.fileName})`.as("fact")
@@ -570,7 +577,7 @@ export const confirmOf = Effect.fnUntraced(function* (
 
   const commit = Effect.fn("Imports.commit")(
     function* (write: ConfirmWrite): Effect.fn.Return<Confirmed, S.SchemaError | D1Error> {
-      const audit = write.audit
+      const audit = yield* withActingOperator(write.audit)
       const scope = CommitScope.make({
         org: audit.organizationId,
         actor: audit.actorId,
@@ -619,7 +626,12 @@ export const confirmOf = Effect.fnUntraced(function* (
         ...A.map(outcomes, (chunk) => insertOutcomes({ ...scope, outcomes: chunk })),
         ...A.map(changes, (chunk) => insertChanges({ ...scope, changes: chunk })),
         countBatch(scope),
-        importedLine({ ...scope, activity: audit.id, fileName: write.fileName }),
+        importedLine({
+          ...scope,
+          activity: audit.id,
+          fileName: write.fileName,
+          operator: O.getOrNull(audit.operator)
+        }),
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.

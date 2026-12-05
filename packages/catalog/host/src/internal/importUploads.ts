@@ -47,6 +47,7 @@ import { importDraft } from "../ImportDraft.table.ts"
 import { importUpload } from "../ImportUpload.table.ts"
 import { importUploadChunk } from "../ImportUploadChunk.table.ts"
 import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
+import { actingOperatorName } from "./auditLine.ts"
 import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
@@ -428,7 +429,8 @@ export const uploadsOf = Effect.fnUntraced(function* (
       upload: S.String,
       activity: S.String,
       fact: S.fromJsonString(ActivityFact),
-      at: D1Instant
+      at: D1Instant,
+      operator: S.NullOr(S.String)
     }),
     Result: NoRows,
     build: ({ request: r, db }) =>
@@ -439,6 +441,7 @@ export const uploadsOf = Effect.fnUntraced(function* (
             organizationId: sql`${r.org}`.as("organizationId"),
             actorId: sql`${r.actor}`.as("actorId"),
             actorName: sql`${r.name}`.as("actorName"),
+            operator: sql`${r.operator}`.as("operator"),
             action: sql`'Uploaded'`.as("action"),
             detail: sql`''`.as("detail"),
             createdAt: sql`${r.at}`.as("createdAt"),
@@ -483,6 +486,7 @@ export const uploadsOf = Effect.fnUntraced(function* (
     ): Effect.fn.Return<boolean, StorageUnavailable> {
       const activity = yield* random.uuidV4()
       const at = yield* now
+      const operator = yield* actingOperatorName
       const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id: upload.id })
       const [, , , , dropped] = yield* batch([
         draftFromUpload({ ...scope, at, needsAtStart }),
@@ -492,7 +496,8 @@ export const uploadsOf = Effect.fnUntraced(function* (
           upload: upload.id,
           activity,
           fact: ActivityFact.cases.Uploaded.make({ fileName: upload.fileName, rows: upload.rowCount }),
-          at
+          at,
+          operator
         }),
         dropUploadChunks(scope),
         dropUpload(scope)

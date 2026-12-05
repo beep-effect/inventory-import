@@ -44,6 +44,7 @@ import { importOutcome } from "../ImportOutcome.table.ts"
 import { importSuggestion } from "../ImportSuggestion.table.ts"
 import { importWriteList } from "../ImportWriteList.table.ts"
 import { item } from "../Item.table.ts"
+import { actingOperatorName } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { ItemsGuard, ListName, Scope, listCodecs } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
@@ -375,6 +376,7 @@ export const listsOf = Effect.fnUntraced(function* (
             organizationId: sql`${r.org}`.as("organizationId"),
             actorId: sql`${r.actor}`.as("actorId"),
             actorName: sql`${r.name}`.as("actorName"),
+            operator: sql`${r.operator}`.as("operator"),
             action: sql`'Reopened'`.as("action"),
             detail: sql`''`.as("detail"),
             createdAt: sql`${r.at}`.as("createdAt"),
@@ -406,6 +408,7 @@ export const listsOf = Effect.fnUntraced(function* (
     Effect.fn("Imports.reopen")(
       function* (draft: Draft, actor: Member, options: { readonly audit: boolean }): Effect.fn.Return<void, D1Error> {
         const at = yield* now
+        const operator = yield* actingOperatorName
         const activity = yield* random.uuidV4()
         const line = reopenedLine(
           ReopenRequest.make({
@@ -416,7 +419,8 @@ export const listsOf = Effect.fnUntraced(function* (
             fact: (DraftStatus.is.TakenBack(draft.status)
               ? ActivityFact.cases.ReopenedAfterTakeBack
               : ActivityFact.cases.ReopenedForRows
-            ).make({ fileName: draft.fileName })
+            ).make({ fileName: draft.fileName }),
+            operator
           })
         )
         const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }))

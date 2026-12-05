@@ -302,7 +302,7 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
             ctx.context.internalAdapter.createSession(
               target.id,
               true,
-              { impersonatedBy: actor.user.id, expiresAt },
+              { impersonatedBy: actor.user.id, impersonatorName: actor.user.name, expiresAt },
               true
             ),
           catch: kept
@@ -386,6 +386,11 @@ export const accountOperators = (input: { readonly operators: ReadonlyArray<stri
   const activity: BetterAuthPlugin = {
     id: "operator-activity",
     schema: {
+      session: {
+        fields: {
+          impersonatorName: { type: "string", required: false, input: false }
+        }
+      },
       operatorActivity: {
         fields: {
           operatorId: { type: "string", required: true, input: false },

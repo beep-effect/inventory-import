@@ -156,7 +156,8 @@ describe("the sign-in rows' boundary values", () => {
         userAgent: null,
         userId: "usr_secret",
         activeOrganizationId: null,
-        impersonatedBy: null
+        impersonatedBy: null,
+        impersonatorName: null
       })
       expect(Redacted.value(session.token)).toBe("token-hidden")
       expect(String(session.token)).not.toMatch(/hidden/)

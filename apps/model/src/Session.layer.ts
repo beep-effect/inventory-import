@@ -32,6 +32,7 @@ import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Sessi
 import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { asSuggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { ActingOperator } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -272,7 +273,7 @@ export const asCatalogMember: {
     const verdict = yield* verdictOn(headers)
     const who = SessionVerdict.annotations(verdict)
     yield* Span.note(who)
-    return yield* self.pipe(
+    const provided = self.pipe(
       Effect.provideService(
         CatalogActor.CurrentActor,
         CatalogActor.Actor.make({
@@ -286,6 +287,10 @@ export const asCatalogMember: {
       Span.under(who),
       Span.logAnnotations(who)
     )
+    return yield* O.match(verdict.impersonator, {
+      onNone: () => provided,
+      onSome: (name) => provided.pipe(Effect.provideService(ActingOperator, { name }))
+    })
   })
 )
 
