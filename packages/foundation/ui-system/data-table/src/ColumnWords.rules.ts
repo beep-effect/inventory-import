@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import * as English from "@beep/locale/English"
@@ -57,11 +58,10 @@ export const movingSentence = (options: {
     columnWords.moving[options.step],
     English.words.say(Counted.cases.Position.make({ place: options.place, of: options.of }), countedBook)
   ])
-  return options.why === undefined
-    ? options.step === "lifted"
-      ? `${said}. ${columnWords.moving.keys}`
-      : `${said}.`
-    : `${said}: ${columnWords.moving.within[options.why]}.`
+  return O.match(O.fromUndefinedOr(options.why), {
+    onNone: () => (options.step === "lifted" ? `${said}. ${columnWords.moving.keys}` : `${said}.`),
+    onSome: (why) => `${said}: ${columnWords.moving.within[why]}.`
+  })
 }
 
 /**

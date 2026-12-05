@@ -45,6 +45,7 @@ import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { groupIconAlone } from "./GroupMenu.rules.ts"
 import { groupWords } from "./GroupWords.data.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
+import { Said } from "./values/Said.value.ts"
 
 /**
  * What {@link DataTableGroupMenu} takes.
@@ -76,11 +77,14 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
 
   // Worked out in each draw: the columns not grouping the rows yet, as the sort menu offers its own.
   const columns = A.filter(props.columns, (column) => !A.contains(props.keys, column.id))
+  // A column's label, else its key as written.
   const labelOf = (key: string) =>
     A.findFirst(props.columns, (column) => column.id === key).pipe(
-      O.map((column) => column.label),
-      O.getOrElse(() => key)
-    )
+      O.match({
+        onNone: () => Said.cases.AsWritten.make({ text: key }),
+        onSome: (column) => Said.cases.InWords.make({ text: column.label })
+      })
+    ).text
   const removeLabel = (key: string) => `${groupWords.remove.before} ${labelOf(key)} ${groupWords.remove.after}`
 
   const contentId = `${id}-content`
@@ -242,11 +246,18 @@ const GroupItem = (props: GroupItemProps) => {
         <Faceted
           open={open}
           onOpenChange={setOpen}
-          onValueChange={(columnId) => {
-            if (columnId === undefined || Str.isEmpty(columnId)) return
-            setOpen(false)
-            props.onChange(columnId)
-          }}
+          onValueChange={(picked) =>
+            O.fromUndefinedOr(picked).pipe(
+              O.filter(Str.isNonEmpty),
+              O.match({
+                onNone: () => undefined,
+                onSome: (columnId) => {
+                  setOpen(false)
+                  props.onChange(columnId)
+                }
+              })
+            )
+          }
         >
           <FacetedTrigger asChild>
             <Button aria-controls={listboxId} variant="outline" title={props.label} className="w-56 min-w-0 shrink">

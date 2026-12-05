@@ -50,6 +50,7 @@ import {
 import { sortItemListsOf, sortMenuOpenOf, sortMenuShortcutOf, sortMenuTriggerOf } from "./DataTableSortMenu.atoms.ts"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
+import { Said } from "./values/Said.value.ts"
 
 /** The two directions in today's words (`SORT_ORDERS`). */
 const sortOrders = [
@@ -114,17 +115,20 @@ export const DataTableSortMenu = ({
 
   // Worked out in each draw: the columns not sorting the rows yet, as today's list offers them.
   const columns = A.filter(sortable, (column) => !A.some(sorting, (sort) => sort.id === column.id))
+  // A column's label, else its key as written.
   const labelOf = (sortId: string) =>
     A.findFirst(sortable, (column) => column.id === sortId).pipe(
-      O.map((column) => column.label),
-      O.getOrElse(() => sortId)
-    )
+      O.match({
+        onNone: () => Said.cases.AsWritten.make({ text: sortId }),
+        onSome: (column) => Said.cases.InWords.make({ text: column.label })
+      })
+    ).text
 
   function onSortAdd() {
-    const firstColumn = O.getOrUndefined(A.head(columns))
-    if (firstColumn === undefined) return
-
-    onSortingChange(A.append(sorting, { id: firstColumn.id, direction: "Asc" }))
+    O.match(A.head(columns), {
+      onNone: () => undefined,
+      onSome: (firstColumn) => onSortingChange(A.append(sorting, { id: firstColumn.id, direction: "Asc" }))
+    })
   }
 
   function onSortUpdate(sortId: string, updates: Partial<SortMenuKey>) {
@@ -283,10 +287,15 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
         <Faceted
           open={showFieldSelector}
           onOpenChange={setShowFieldSelector}
-          onValueChange={(columnId) => {
-            if (columnId === undefined || Str.isEmpty(columnId)) return
-            onSortUpdate(sort.id, { id: columnId })
-          }}
+          onValueChange={(picked) =>
+            O.fromUndefinedOr(picked).pipe(
+              O.filter(Str.isNonEmpty),
+              O.match({
+                onNone: () => undefined,
+                onSome: (columnId) => onSortUpdate(sort.id, { id: columnId })
+              })
+            )
+          }
         >
           <FacetedTrigger asChild>
             <Button

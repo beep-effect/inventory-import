@@ -130,16 +130,22 @@ export const heldRepresentation = (field: HeldField): HeldRepresentation => {
   return nullable ? (undefinable ? "Nullish" : "Nullable") : undefinable ? "Undefinable" : "Plain"
 }
 
-const heldValue = (field: SchemaAST.AST, representation: HeldRepresentation): SchemaAST.AST => {
-  if (representation === "Option" && SchemaAST.isDeclaration(field)) {
-    return O.getOrElse(A.head(field.typeParameters), () => field)
-  }
+// The value a held field holds inside its absence (an Option's, or a union's one member that is not null or
+// undefined); none where the field is the value itself.
+const heldInside = (field: SchemaAST.AST, representation: HeldRepresentation): O.Option<SchemaAST.AST> => {
+  if (representation === "Option" && SchemaAST.isDeclaration(field)) return A.head(field.typeParameters)
   if (SchemaAST.isUnion(field)) {
     const present = A.filter(field.types, (member) => !isNullish(member))
-    if (present.length === 1) return O.getOrElse(A.head(present), () => field)
+    if (present.length === 1) return A.head(present)
   }
-  return field
+  return O.none()
 }
+
+// What a field missing from a held shape is compared as: "Unknown".
+const heldThen =
+  (field: O.Option<SchemaAST.AST>) =>
+  <B>(use: (held: HeldField) => B): B =>
+    O.match(field, { onNone: () => use("Unknown"), onSome: use })
 
 interface HeldMismatch {
   readonly expectedHeld: HeldRepresentation
@@ -173,24 +179,20 @@ export const heldMismatch: {
     if (!PropertyTypes.guards.Struct(type) && !PropertyTypes.guards.Array(type)) return O.none()
     if (expected === actual) return O.none()
 
-    const wanted = P.isString(expected) ? O.none() : O.some(heldValue(expected, expectedHeld))
-    const found = P.isString(actual) ? O.none() : O.some(heldValue(actual, actualHeld))
+    // The value inside each held field, or the field itself where it holds none.
+    const wanted = P.isString(expected)
+      ? O.none()
+      : O.orElse(heldInside(expected, expectedHeld), () => O.some(expected))
+    const found = P.isString(actual) ? O.none() : O.orElse(heldInside(actual, actualHeld), () => O.some(actual))
     if (PropertyTypes.guards.Array(type)) {
       const element = (field: O.Option<SchemaAST.AST>) =>
         field.pipe(
           O.filter(SchemaAST.isArrays),
           O.flatMap((array) => A.head(array.rest))
         )
-      return wanted.pipe(
-        element,
-        O.getOrElse((): HeldField => "Unknown"),
-        heldMismatch(
-          found.pipe(
-            element,
-            O.getOrElse((): HeldField => "Unknown")
-          ),
-          type.elementType,
-          A.append(path, "[]")
+      return heldThen(element(wanted))((wantedElement) =>
+        heldThen(element(found))((foundElement) =>
+          heldMismatch(wantedElement, foundElement, type.elementType, A.append(path, "[]"))
         )
       )
     }
@@ -203,17 +205,13 @@ export const heldMismatch: {
         path
       })
     }
-    const member = (node: SchemaAST.Objects, name: string): HeldField =>
-      A.findFirst(node.propertySignatures, (field) => field.name === name).pipe(
-        O.map((signature) => signature.type),
-        O.getOrElse((): HeldField => "Unknown")
-      )
+    const member = (node: SchemaAST.Objects, name: string): O.Option<SchemaAST.AST> =>
+      A.findFirst(node.propertySignatures, (field) => field.name === name).pipe(O.map((signature) => signature.type))
     return A.findFirst(type.fields, ({ apiName, dataType }) =>
-      heldMismatch(
-        member(wantedStruct.value, apiName),
-        member(foundStruct.value, apiName),
-        dataType,
-        A.append(path, apiName)
+      heldThen(member(wantedStruct.value, apiName))((wantedMember) =>
+        heldThen(member(foundStruct.value, apiName))((foundMember) =>
+          heldMismatch(wantedMember, foundMember, dataType, A.append(path, apiName))
+        )
       )
     )
   }
@@ -418,20 +416,21 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
   pipe(
     Match.value(ast),
     Match.tagsExhaustive({
-      String: (node) => {
-        const identifier = SchemaAST.resolveIdentifier(node)
-        return Result.succeed(
-          scalar(identifier !== undefined && A.contains(dayIdentifiers, identifier) ? "Date" : "String")
-        )
-      },
+      String: (node) =>
+        Result.succeed(
+          scalar(
+            O.exists(O.fromUndefinedOr(SchemaAST.resolveIdentifier(node)), (identifier) =>
+              A.contains(dayIdentifiers, identifier)
+            )
+              ? "Date"
+              : "String"
+          )
+        ),
       TemplateLiteral: () => Result.succeed(scalar("String")),
       Number: (node) =>
         Result.succeed(
           scalar(
-            hasCheck(
-              O.getOrElse(O.fromUndefinedOr(node.checks), (): ReadonlyArray<SchemaAST.Check<never>> => []),
-              "effect/schema/isInt"
-            )
+            O.exists(O.fromUndefinedOr(node.checks), (checks) => hasCheck(checks, "effect/schema/isInt"))
               ? "Integer"
               : "Double"
           )
@@ -451,62 +450,65 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
           ? Result.succeed(withOptions(values))
           : refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
       },
-      Declaration: (node) =>
-        pipe(
-          representationId(node),
-          O.flatMap((id): O.Option<Classify> =>
-            id === "effect/schema/DateTimeUtc"
-              ? O.some(Result.succeed(scalar("Timestamp")))
-              : id === "effect/schema/BigDecimal"
-                ? O.some(Result.succeed(scalar("Decimal")))
-                : id === "effect/schema/Option"
-                  ? O.map(A.head(node.typeParameters), (inner) =>
-                      Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
-                    )
-                  : O.none()
-          ),
-          O.getOrElse(() =>
-            refuse(
-              path,
-              UntypedReason.cases.UnknownDeclaration.make({
-                identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node))
-              })
-            )
+      Declaration: (node) => {
+        const unknown = (): Classify =>
+          refuse(
+            path,
+            UntypedReason.cases.UnknownDeclaration.make({
+              identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node))
+            })
           )
-        ),
+        return O.match(representationId(node), {
+          onNone: unknown,
+          onSome: (id): Classify =>
+            id === "effect/schema/DateTimeUtc"
+              ? Result.succeed(scalar("Timestamp"))
+              : id === "effect/schema/BigDecimal"
+                ? Result.succeed(scalar("Decimal"))
+                : id === "effect/schema/Option"
+                  ? O.match(A.head(node.typeParameters), {
+                      onNone: unknown,
+                      onSome: (inner) => Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
+                    })
+                  : unknown()
+        })
+      },
       Union: (node) => {
         const present = A.filter(node.types, (member) => !isNullish(member))
         const lift = (classified: Classified): Classify =>
           present.length < node.types.length ? absentInside(path)(classified) : Result.succeed(classified)
-        return pipe(
-          stringLiterals(present),
-          O.map((options): Classify => lift(withOptions(options))),
-          O.orElse(() =>
-            present.length === 1
-              ? O.map(A.head(present), (only) => Result.flatMap(classify(only, valueTypes, path), lift))
-              : O.none()
-          ),
-          O.getOrElse(() =>
-            A.every(present, SchemaAST.isLiteral)
-              ? refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
-              : refuse(path, UntypedReason.cases.MixedUnion.make({ members: present.length }))
-          )
-        )
+        const refused = (): Classify =>
+          A.every(present, SchemaAST.isLiteral)
+            ? refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
+            : refuse(path, UntypedReason.cases.MixedUnion.make({ members: present.length }))
+        return O.match(stringLiterals(present), {
+          onSome: (options) => lift(withOptions(options)),
+          onNone: () =>
+            A.head(present).pipe(
+              O.filter(() => present.length === 1),
+              O.match({ onNone: refused, onSome: (only) => Result.flatMap(classify(only, valueTypes, path), lift) })
+            )
+        })
       },
       Arrays: (node) => {
-        const [element, ...more] = node.rest
         const onlyRest = A.isReadonlyArrayEmpty(node.elements)
-        const nonEmpty = node.elements.length === 1 && node.elements[0] === element
         const elementPath = A.append(path, "[]")
-        return element !== undefined && A.isReadonlyArrayEmpty(more) && (onlyRest || nonEmpty)
-          ? Result.flatMap(classify(element, valueTypes, elementPath), (inner) =>
+        // One element type after the fixed ones, and before it none, or the same one (a list of one or more).
+        const element = O.filter(
+          A.head(node.rest),
+          (only) => node.rest.length === 1 && (onlyRest || (node.elements.length === 1 && node.elements[0] === only))
+        )
+        return O.match(element, {
+          onNone: () => refuse(path, UntypedReason.cases.Tuple.make({})),
+          onSome: (only) =>
+            Result.flatMap(classify(only, valueTypes, elementPath), (inner) =>
               inner.presence === "Required"
                 ? Result.succeed(
                     plain(ArrayType.make({ elementType: inner.dataType, elementValueTypeApiName: inner.valueType }))
                   )
                 : refuse(elementPath, UntypedReason.cases.AbsentElement.make({}))
             )
-          : refuse(path, UntypedReason.cases.Tuple.make({}))
+        })
       },
       Objects: (node) =>
         Result.map(classifyStructFields(node, valueTypes, path), (fields) => plain(StructType.make({ fields }))),

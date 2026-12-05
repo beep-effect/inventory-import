@@ -38,8 +38,11 @@ export interface DataTableTotalProps {
   /** The calculations the column offers, in the order listed. */
   readonly offered: ReadonlyArray<Calculation>
   readonly chosen: O.Option<Calculation>
-  /** The chosen calculation's result as drawn; with none chosen, what the cell reads anyway (the row count). */
-  readonly result: React.ReactNode
+  /**
+   * The chosen calculation's result as drawn; with none chosen, what the cell reads anyway (the row count). None when
+   * there is nothing to read.
+   */
+  readonly result: O.Option<React.ReactNode>
   /** Lined up at the end, as the column's numbers are. */
   readonly end: boolean
   /** Whether the row is two lines high: any of its cells has a calculation chosen. */
@@ -63,10 +66,10 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
         onNone: () => `${totalsWords.menuFor} ${props.label}`,
         onSome: (calculation) => `${totalsWords.menuFor} ${props.label}: ${totalsWords.calculations[calculation]}`
       })}
-      title={props.chosen.pipe(
-        O.map((calculation) => totalsWords.calculations[calculation]),
-        O.getOrUndefined
-      )}
+      {...O.match(props.chosen, {
+        onNone: () => ({}),
+        onSome: (calculation) => ({ title: totalsWords.calculations[calculation] })
+      })}
       data-lines={props.twoLines ? "two" : "one"}
       className={cn(
         "group/total flex h-full w-full min-w-0 flex-col justify-end px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent",
@@ -76,20 +79,24 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
     >
       {O.match(props.chosen, {
         onNone: () =>
-          props.result === null ? (
-            <span className="text-muted-foreground opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 group-data-[state=open]/total:opacity-100">
-              {totalsWords.calculate}
-            </span>
-          ) : (
-            <span className="truncate">{props.result}</span>
-          ),
+          O.match(props.result, {
+            onNone: () => (
+              <span className="text-muted-foreground opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 group-data-[state=open]/total:opacity-100">
+                {totalsWords.calculate}
+              </span>
+            ),
+            onSome: (result) => <span className="truncate">{result}</span>
+          }),
         onSome: (calculation) => (
           // The name on its own line, quiet and small, above the number; the number is never cut short.
           <>
             <span className="block max-w-full truncate text-xs leading-4 text-muted-foreground">
               {totalsWords.calculations[calculation]}
             </span>
-            <span className="block whitespace-nowrap">{props.result}</span>
+            {O.match(props.result, {
+              onNone: () => <span className="block whitespace-nowrap" />,
+              onSome: (result) => <span className="block whitespace-nowrap">{result}</span>
+            })}
           </>
         )
       })}

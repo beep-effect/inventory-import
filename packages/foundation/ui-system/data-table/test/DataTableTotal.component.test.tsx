@@ -8,11 +8,12 @@ import * as ReactDOMServer from "react-dom/server"
 
 import { DataTable, DataTableFootCell, DataTableRow, DataTableSubhead } from "@inventory/data-table/DataTable.component"
 import { DataTableTotal } from "@inventory/data-table/DataTableTotal.component"
+import { isTagAmong, readTrimmed } from "@inventory/data-table/Text.rules"
 
 const nameColumn = { id: "name", width: 200, pin: "Start", offset: 0 } as const
 const costColumn = { id: "unitCost", width: 120, pin: "None", offset: 0 } as const
 
-const total = (chosen: O.Option<"Sum">, result: string | null, twoLines = O.isSome(chosen)) =>
+const total = (chosen: O.Option<"Sum">, result: O.Option<string>, twoLines = O.isSome(chosen)) =>
   ReactDOMServer.renderToStaticMarkup(
     <DataTableTotal
       label="Unit cost"
@@ -28,23 +29,25 @@ const total = (chosen: O.Option<"Sum">, result: string | null, twoLines = O.isSo
 // What a person reads in a cell, in the order it is drawn: each element's own text, one entry each, leaving out any
 // element hidden from sight (screen-reader-only, hidden, invisible, fully transparent, or aria-hidden) and all it holds.
 const hiddenClass = /(?:^|\s)(?:sr-only|hidden|invisible|opacity-0)(?:\s|$)/
-const voidTags = ["area", "br", "col", "hr", "img", "input", "meta", "path", "wbr"]
-const readText = (html: string): ReadonlyArray<string> => {
-  const tokens: ReadonlyArray<string> = O.getOrElse(Str.match(/<[^>]+>|[^<]+/g)(html), () => [])
+const voidTags = ["AREA", "BR", "COL", "HR", "IMG", "INPUT", "META", "PATH", "WBR"]
+const readTokens = (tokens: ReadonlyArray<string>): ReadonlyArray<string> => {
   const [, read] = A.mapAccum(tokens, A.empty<boolean>(), (stack, token) => {
     if (Str.startsWith("</")(token)) return [A.dropRight(stack, 1), O.none<string>()]
     if (Str.startsWith("<")(token)) {
-      const tag = pipe(token, Str.slice(1), Str.split(/[\s/>]/), A.headNonEmpty, Str.toLowerCase)
-      if (Str.endsWith("/>")(token) || A.contains(voidTags, tag)) return [stack, O.none<string>()]
-      const className = /class="([^"]*)"/.exec(token)?.[1] ?? ""
-      const hidden = hiddenClass.test(className) || Str.includes('aria-hidden="true"')(token)
+      const tag = pipe(token, Str.slice(1), Str.split(/[\s/>]/), A.headNonEmpty)
+      if (Str.endsWith("/>")(token) || isTagAmong(tag, voidTags)) return [stack, O.none<string>()]
+      const className = O.fromNullishOr(/class="([^"]*)"/.exec(token)).pipe(O.flatMap(A.get(1)))
+      const hidden =
+        O.exists(className, (named) => hiddenClass.test(named)) || Str.includes('aria-hidden="true"')(token)
       return [A.append(stack, hidden), O.none<string>()]
     }
-    const text = pipe(token, Str.replaceAll("&amp;", "&"), Str.trim)
-    return [stack, A.some(stack, (hidden) => hidden) || Str.isEmpty(text) ? O.none<string>() : O.some(text)]
+    const text = O.filter(readTrimmed(pipe(token, Str.replaceAll("&amp;", "&"))), Str.isNonEmpty)
+    return [stack, A.some(stack, (hidden) => hidden) ? O.none<string>() : text]
   })
   return A.getSomes(read)
 }
+const readText = (html: string): ReadonlyArray<string> =>
+  O.match(Str.match(/<[^>]+>|[^<]+/g)(html), { onNone: () => [], onSome: readTokens })
 
 describe("the totals row and the coverage line in the frame", () => {
   const html = ReactDOMServer.renderToStaticMarkup(
@@ -90,19 +93,19 @@ describe("the totals row and the coverage line in the frame", () => {
   })
 
   it("names the calculation on its own line above its result, and offers Calculate only on hover when nothing is chosen", () => {
-    const chosen = total(O.some("Sum"), "$20,580.0011")
+    const chosen = total(O.some("Sum"), O.some("$20,580.0011"))
     expect(chosen).toContain('aria-label="Calculation under Unit cost: Sum"')
     expect(chosen).toContain('title="Sum"')
     // The name always shows, read first and whole, then the number, each its own line of text.
     expect(readText(chosen)).toEqual(["Sum", "$20,580.0011"])
     expect(chosen).toContain('data-lines="two"')
     // With nothing chosen and nothing to say, the cell reads nothing until hovered or focused.
-    const none = total(O.none(), null)
+    const none = total(O.none(), O.none())
     expect(readText(none)).toEqual([])
     expect(none).toContain("Calculate")
     expect(none).toContain('data-lines="one"')
     // A cell with nothing chosen in a row where another is: two lines high, its words alone.
-    const beside = total(O.none(), "155 items", true)
+    const beside = total(O.none(), O.some("155 items"), true)
     expect(beside).toContain('data-lines="two"')
     expect(readText(beside)).toEqual(["155 items"])
   })

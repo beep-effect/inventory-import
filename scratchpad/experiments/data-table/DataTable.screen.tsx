@@ -703,12 +703,8 @@ const DerivedTable = <Row,>(props: {
           offered={calculationsOf(slot.column.metrics)}
           chosen={chosenOf(slot.column)}
           result={O.match(chosenOf(slot.column), {
-            onNone: () => (index === titleIndex ? count : null),
-            onSome: () =>
-              O.match(resultOf(slot.column), {
-                onNone: () => null,
-                onSome: (result) => totalContent(slot.column, result)
-              })
+            onNone: () => (index === titleIndex ? O.some<React.ReactNode>(count) : O.none()),
+            onSome: () => O.map(resultOf(slot.column), (result): React.ReactNode => totalContent(slot.column, result))
           })}
           end={alignsRight(slot.column.property.definition.dataType)}
           twoLines={twoLines}

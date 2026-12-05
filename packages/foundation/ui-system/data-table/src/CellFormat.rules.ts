@@ -23,6 +23,7 @@ import { countedBook } from "./Counted.data.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import { readLowerCased } from "./Text.rules.ts"
 import { Counted } from "./values/Counted.value.ts"
+import { Said } from "./values/Said.value.ts"
 
 // Every cell of the app is written in English.
 const english = English.formatters
@@ -39,7 +40,12 @@ const plain = NumberOptions.make({ maximumFractionDigits: O.some(20) })
 
 // A decimal's digits through a format, read from its digits, or the digits as they are where the format refuses.
 const throughDigits = (options: NumberOptions, value: BigDecimal.BigDecimal): string =>
-  O.getOrElse(english.number(value, options), () => BigDecimal.format(value))
+  english.number(value, options).pipe(
+    O.match({
+      onNone: () => Said.cases.AsWritten.make({ text: BigDecimal.format(value) }),
+      onSome: (text) => Said.cases.InWords.make({ text })
+    })
+  ).text
 
 /**
  * A total of money in US dollars, read from the decimal's digits with every decimal it holds: "$0.00015".
