@@ -144,8 +144,8 @@ const heldInside = (field: SchemaAST.AST, representation: HeldRepresentation): O
 // What a field missing from a held shape is compared as: "Unknown".
 const heldThen =
   (field: O.Option<SchemaAST.AST>) =>
-  <B>(use: (held: HeldField) => B): B =>
-    O.match(field, { onNone: () => use("Unknown"), onSome: use })
+  <B>(then: (held: HeldField) => B): B =>
+    O.match(field, { onNone: () => then("Unknown"), onSome: then })
 
 interface HeldMismatch {
   readonly expectedHeld: HeldRepresentation
