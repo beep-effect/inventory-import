@@ -184,7 +184,7 @@
   "packages/catalog/web/src/Review/ReviewDraft.rules.ts": 1,
   "packages/catalog/web/src/Review/ReviewLines.component.tsx": 4,
   "packages/catalog/web/src/Review/ReviewRefusals.component.tsx": 2,
-  "packages/catalog/web/src/Review/ReviewStep.atoms.ts": 18,
+  "packages/catalog/web/src/Review/ReviewStep.atoms.ts": 11,
   "packages/catalog/web/src/Review/ReviewStep.screen.tsx": 2,
   "packages/catalog/web/src/Review/ReviewStepSkeleton.component.tsx": 2,
   "packages/catalog/web/src/Review/TakeBack.rules.ts": 1,
