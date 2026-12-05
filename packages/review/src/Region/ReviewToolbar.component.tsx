@@ -53,14 +53,14 @@ export function ReviewToolbar(props: ToolbarProps) {
             {divider}
             {tools}
           </div>
-          <div className="ml-auto flex min-w-0 items-center gap-2">
+          <div className="ms-auto flex min-w-0 items-center gap-2">
             {views}
             {props.importAction && <span className="flex">{props.importAction}</span>}
           </div>
         </>
       ) : (
         <>
-          <span className="ml-auto flex flex-none">{props.importAction}</span>
+          <span className="ms-auto flex flex-none">{props.importAction}</span>
           <div className="flex w-full items-center gap-1">
             {views}
             <span className="flex-1" />
