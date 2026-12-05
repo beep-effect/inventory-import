@@ -29,11 +29,12 @@ export const ghAtOnce = 4
 
 /**
  * A `gh` call tried again twice, a second then two apart, since GitHub's API answers a long read with an
- * occasional 502.
+ * occasional 502. Its failure stays the call's own.
  *
- * @category constants
+ * @category combinators
  */
-export const ghAgain = Effect.retry({ times: 2, schedule: Schedule.exponential("1 second") })
+export const ghAgain = <A, R>(call: Effect.Effect<A, RepoError, R>): Effect.Effect<A, RepoError, R> =>
+  Effect.retry(call, { times: 2, schedule: Schedule.exponential("1 second") })
 
 /** What `ci census` is given on its command line. */
 interface CensusOptions {
