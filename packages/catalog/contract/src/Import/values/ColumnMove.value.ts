@@ -2,6 +2,8 @@
  * A field that began to read another column at a match, and the column it read before. The one thing not to break: a
  * pick of the column a field already reads is no move.
  *
+ * **Details**
+ *
  * decision: 2026-11-21-record-only-changed-column-matches
  *
  * @packageDocumentation
@@ -92,6 +94,8 @@ export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique sy
   /**
    * A move as a match writes it: the field reads another column than it did, and `knownFrom`, when there, is a
    * revision before the move. Checked where a move is made, not where one is read, so a draft stored before still opens.
+   *
+   * **Details**
    *
    * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
    */

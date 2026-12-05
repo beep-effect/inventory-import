@@ -2,6 +2,8 @@
  * A decision the server did not apply because a column it rests on was matched again after it was made. The one
  * thing not to break: a stored answer from before `kind` existed reads as an accept.
  *
+ * **Details**
+ *
  * decision: 2026-11-20-refuse-stale-sku-decisions
  *
  * @packageDocumentation

@@ -311,6 +311,8 @@ export class ImportsApi extends HttpApiGroup.make("imports")
  * `1e2` or `2.0000000000000001` is refused (a 400) instead of opening another page than the one written. The app's
  * own links always write digits.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-the-published-api-document-applies-all-fourteen-fixes
  */
 const DigitsNumber = S.String.check(
@@ -389,6 +391,8 @@ export declare namespace ItemQueryParams {
  * The parameters of `ItemQueryParams` that hold what a person typed: the search words and the filters' values. A
  * request's span keeps their names and writes `REDACTED` for their values. The server gives these names to
  * `UrlParams.CurrentRedactedNames`. A new parameter a person types into is added here.
+ *
+ * **Details**
  *
  * decision: 2026-11-29-spans-redact-search
  *

@@ -2,6 +2,8 @@
  * Checks arithmetic relationships in import results. Counts must be nonnegative, fixed values require a written row,
  * single-item ranges have matching ends and take-back lists fit within their reported totals.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-import-counts-are-natural-numbers-that-add-up
  *
  * @packageDocumentation

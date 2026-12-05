@@ -5,6 +5,8 @@
  * every value is read from the text as written (a cost from its digits as a decimal string, never through a float; a
  * date only when it has one reading), never through a guess.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
  *
  * @packageDocumentation

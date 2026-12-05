@@ -302,6 +302,8 @@ const decodeStored = S.decodeUnknownOption(Suggestion)
  * Decodes one stored suggestion. An incomplete row or invalid value yields none, so a bad row can be skipped
  * while the rest of the suggestions remain available.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
  *
  * @category converting

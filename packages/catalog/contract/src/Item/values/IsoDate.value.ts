@@ -2,6 +2,8 @@
  * A day on the calendar from year 1000, written year-month-day, and the import's own reading of a year, a month and a
  * day.
  *
+ * **Details**
+ *
  * decision: 2026-12-03-a-calendar-day-goes-to-beep-schema-upstream-first
  *
  * @packageDocumentation

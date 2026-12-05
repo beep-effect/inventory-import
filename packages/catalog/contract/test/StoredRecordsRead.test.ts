@@ -2,6 +2,8 @@
  * Checks strict writes and compatible reads for stored import records. New column moves must move a field and
  * take-backs must name distinct rows. An unreadable stored suggestion leaves the other suggestions available.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
  *
  * @packageDocumentation

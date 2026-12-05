@@ -29,6 +29,8 @@ export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperato
  * Checks every offered comparison against the column type. A boolean column offering a greater-than filter would
  * let the assistant construct a request the server must refuse.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently
  *
  * @category predicates

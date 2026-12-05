@@ -2,6 +2,8 @@
  * Checks that the published AI failure describes retry behavior consistently with a malformed answer from the server.
  * The failure permits retry and its message tells the reader to try again.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once
  *
  * @packageDocumentation

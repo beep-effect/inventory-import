@@ -23,6 +23,8 @@ export const changedItemsShown = 20
  * Checks that each list fits within its reported total. The store returns at most the first `changedItemsShown`
  * items and the Result screen uses the total to decide whether to show the list.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-import-counts-are-natural-numbers-that-add-up
  *
  * @category predicates

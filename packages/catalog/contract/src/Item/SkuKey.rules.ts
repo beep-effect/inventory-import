@@ -4,6 +4,8 @@
  * shown. Its clean-up stays in code, on the defaults law's `exemptions`: every caller is pure
  * code that needs the key at once, and a schema transformation would need `S.decodeSync`, which the type-check refuses.
  *
+ * **Details**
+ *
  * decision: 2026-11-23-compute-the-sku-key-in-a-pure-rule
  *
  * @packageDocumentation

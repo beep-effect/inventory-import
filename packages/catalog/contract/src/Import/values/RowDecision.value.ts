@@ -2,6 +2,8 @@
  * What the person decided for one row of a file, as code holds it and as it is stored and sent (its flags). The one
  * thing not to break: a decision saved by an older build still reads, and one saved now looks the same.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-store-edits-in-item-field-order
  *
  * @packageDocumentation

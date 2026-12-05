@@ -2,6 +2,8 @@
  * The id of one item of a file, and what a save and a confirm send: the decisions made since the last save, the
  * revision of the draft they were made on, and for a save that waited what it may be written over.
  *
+ * **Details**
+ *
  * decision: 2026-11-20-hold-a-waiting-row-decided-elsewhere
  *
  * @packageDocumentation

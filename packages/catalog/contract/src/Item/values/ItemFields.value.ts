@@ -2,6 +2,8 @@
  * What one item needs before it can be stored, with the SKU's form and the longest name it may have. The one thing
  * not to break: a row of the file becomes this only when every value was read without a doubt.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
  *
  * @packageDocumentation

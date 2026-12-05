@@ -2,6 +2,8 @@
  * Checks that item edits trim names, writes reject multiple preferred vendors, and stored tags read in canonical
  * form. Writes must already supply tags in the accepted form.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
  *
  * @packageDocumentation

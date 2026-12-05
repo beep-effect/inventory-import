@@ -2,6 +2,8 @@
  * Checks that each catalog column has a unique name and offers only comparisons supported by its type. Only select
  * columns may list possible values.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently
  *
  * @packageDocumentation

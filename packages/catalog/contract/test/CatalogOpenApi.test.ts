@@ -2,6 +2,8 @@
  * Checks the catalog’s published request and response schemas. Fields have descriptions, the decision example uses
  * the wire representation, list limits are present and advertised defaults match the decoder.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-the-published-api-document-applies-all-fourteen-fixes
  *
  * @packageDocumentation
