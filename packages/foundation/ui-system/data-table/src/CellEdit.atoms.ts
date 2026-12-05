@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { memoize } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -59,13 +60,14 @@ import {
 } from "./EditLog.rules.ts"
 import { editorOf } from "./EditPolicy.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "./EditReading.rules.ts"
-import { heldOf, readingOf, rowValueOf } from "./EditReading.rules.ts"
+import { readingOf, rowValueOf } from "./EditReading.rules.ts"
 import { checkWords, unreadWords } from "./EditWords.data.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
 import type { Kit } from "./Kit.rules.ts"
 import type { Metadata } from "./Metadata.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
+import { saidOf } from "./Said.rules.ts"
 import { DraftReading } from "./values/DraftReading.value.ts"
 import { EditLine } from "./values/EditLine.value.ts"
 import { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
@@ -220,33 +222,25 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
   )
   const columnOf = (property: string) => A.findFirst(config.columns, (column) => column.property.name === property)
   // Each column's box, read once.
-  const readings = MutableHashMap.empty<string, EditReading>()
-  const readingFor = (column: ResolvedColumn<Row>): EditReading =>
-    readings.pipe(
-      MutableHashMap.get(column.property.name),
-      O.getOrElse(() => {
-        const reading = readingOf(config.kit, column, config.own(column))
-        MutableHashMap.set(readings, column.property.name, reading)
-        return reading
-      })
-    )
+  const readingFor = memoize((column: ResolvedColumn<Row>): EditReading =>
+    readingOf(config.kit, column, config.own(column))
+  )
   const editorOfColumn = (column: ResolvedColumn<Row>): EditorKind => editorOf(column.property.definition)
-  const wordsOf = (column: ResolvedColumn<Row>, held: unknown): string =>
-    column.words.pipe(
-      O.flatMap((say) => say(held)),
-      O.getOrElse(() => String(held))
-    )
+  const wordsOf = (column: ResolvedColumn<Row>, held: unknown): string => saidOf(column, held).text
+  const choiceOf = (column: ResolvedColumn<Row>, value: EditValue, held: boolean | string): Choice => ({
+    value,
+    key: String(held),
+    words: wordsOf(column, held)
+  })
   const choicesOf = (column: ResolvedColumn<Row>): ReadonlyArray<Choice> => {
     const definition = column.property.definition
-    const values: ReadonlyArray<EditValue> = PropertyType.guards.Boolean(definition.dataType)
-      ? [EditValue.cases.Boolean.make({ value: true }), EditValue.cases.Boolean.make({ value: false })]
-      : A.map(definition.options.pipe(O.getOrElse((): ReadonlyArray<string> => [])), (value) =>
-          EditValue.cases.String.make({ value })
-        )
-    return A.map(values, (value) => {
-      const held = O.getOrElse(heldOf(value), () => "")
-      return { value, key: String(held), words: wordsOf(column, held) }
-    })
+    return PropertyType.guards.Boolean(definition.dataType)
+      ? A.map([true, false], (held) => choiceOf(column, EditValue.cases.Boolean.make({ value: held }), held))
+      : O.match(definition.options, {
+          onNone: (): ReadonlyArray<Choice> => [],
+          onSome: (options) =>
+            A.map(options, (held) => choiceOf(column, EditValue.cases.String.make({ value: held }), held))
+        })
   }
   const boxWords = (column: ResolvedColumn<Row>, value: EditValue): string =>
     EditValue.match(value, {
@@ -266,9 +260,11 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
     Atom.readable((get): CellEditKit<Row> => {
       const registry: AtomRegistry.AtomRegistry = get.registry
       const stateOf = (cell: CellAt) => states(keyOf(config.table, cell))
-      const rowsNow = (): ReadonlyArray<Row> => AsyncResult.getOrElse(registry.get(config.rows), () => [])
+      // The rows the source has given, none until it answers.
+      const rowsNow = (): O.Option<ReadonlyArray<Row>> => AsyncResult.value(registry.get(config.rows))
       const writeNow = (): O.Option<TableWrite<Row>> => registry.get(config.write).pipe(AsyncResult.value, O.flatten)
-      const rowOf = (key: string): O.Option<Row> => A.findFirst(rowsNow(), (row) => config.rowKey(row) === key)
+      const rowOf = (key: string): O.Option<Row> =>
+        O.flatMap(rowsNow(), (rows) => A.findFirst(rows, (row) => config.rowKey(row) === key))
       // Each record's name as it was when its editor opened: a record removed since is still named.
       const titles = MutableHashMap.empty<string, string>()
       const titleOf = (key: RecordKey): string =>
@@ -284,8 +280,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               O.getOrElse(() => boxWords(column, value))
             )
           : boxWords(column, value)
-      const say = (lead: string, undo: boolean, after: ReadonlyArray<string> = [], about = O.none<CellAt>()) =>
-        registry.set(line, O.some(EditLine.make({ lead, undo, after, about })))
+      const say = (said: Parameters<typeof EditLine.make>[0]) => registry.set(line, O.some(EditLine.make(said)))
 
       const lineOfSave = (edit: CellEdit, answer: SaveAnswer, notes: ReadonlyArray<LogNote>) =>
         O.map(columnOf(edit.property), (column) => {
@@ -303,12 +298,13 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           SaveAnswer.match(answer, {
             Saved: ({ saved }) =>
               A.some(notes, LogNote.guards.CannotUndo)
-                ? say(cannotUndoSentence(words), false, dropped)
-                : say(savedSentence(words), saved === edit.revision + 1, dropped),
-            Refused: ({ problem }) => say(refusedSentence({ title, words: problem.words }), false, [], about),
+                ? say({ lead: cannotUndoSentence(words), undo: false, after: dropped })
+                : say({ lead: savedSentence(words), undo: saved === edit.revision + 1, after: dropped }),
+            Refused: ({ problem }) =>
+              say({ lead: refusedSentence({ title, words: problem.words }), undo: false, about }),
             ChangedMeanwhile: ({ stored }) =>
-              say(
-                refusedSentence({
+              say({
+                lead: refusedSentence({
                   title,
                   words: conflictSentence({
                     label: column.label,
@@ -316,26 +312,28 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
                     unchanged: sameValue(stored, edit.before)
                   })
                 }),
-                false,
-                [],
+                undo: false,
                 about
-              )
+              })
           })
         })
 
       const lineOfUndo = (edit: CellEdit, answer: SaveAnswer, next: EditLog) =>
         O.map(columnOf(edit.property), (column) =>
           SaveAnswer.guards.Saved(answer) && answer.saved === edit.revision + 1
-            ? say(
-                undoneSentence({
+            ? say({
+                lead: undoneSentence({
                   title: titleOf(edit.row),
                   label: column.label,
                   old: spoken(column, edit.before, edit.row),
                   now: spoken(column, edit.after, edit.row)
                 }),
-                A.isReadonlyArrayNonEmpty(next.edits)
-              )
-            : say(undoRefusedSentence(UndoRefused.cases.ChangedSince.make({ row: edit.row }), titleOf), false)
+                undo: A.isReadonlyArrayNonEmpty(next.edits)
+              })
+            : say({
+                lead: undoRefusedSentence(UndoRefused.cases.ChangedSince.make({ row: edit.row }), titleOf),
+                undo: false
+              })
         )
 
       // The source answered what this visit sent: the cell's machine, the log, the line, and a cell waiting to open.
@@ -414,13 +412,18 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
 
       const undo = (): void => {
         O.map(writeNow(), (write) => {
-          const revisions = HashMap.fromIterable(
-            A.map(rowsNow(), (row) => [RecordKey.make(config.rowKey(row)), write.revisionOf(row)] as const)
+          const revisions = rowsNow().pipe(
+            O.match({
+              onNone: (): ReadonlyArray<readonly [RecordKey, Revision]> => [],
+              onSome: (rows) =>
+                A.map(rows, (row) => [RecordKey.make(config.rowKey(row)), write.revisionOf(row)] as const)
+            }),
+            HashMap.fromIterable
           )
           Result.match(undoOf(registry.get(log), revisions), {
             onFailure: (refused) => {
               if (UndoRefused.guards.ChangedSince(refused)) registry.set(log, forgetRow(registry.get(log), refused.row))
-              say(undoRefusedSentence(refused, titleOf), false)
+              say({ lead: undoRefusedSentence(refused, titleOf), undo: false })
             },
             onSuccess: (edit) => send(SentEdit.cases.Undo.make({ edit }))
           })
@@ -446,10 +449,10 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
             notice(row, value)
           ),
         addonsOf: (cell) =>
-          rowOf(cell.row).pipe(
-            O.map((row) => config.addons(cell.property, row)),
-            O.getOrElse((): BoxAddons => ({ start: O.none(), end: O.none() }))
-          ),
+          O.match(rowOf(cell.row), {
+            onNone: (): BoxAddons => ({ start: O.none(), end: O.none() }),
+            onSome: (row) => config.addons(cell.property, row)
+          }),
         storedOf: (cell) =>
           O.map(O.all({ row: rowOf(cell.row), column: columnOf(cell.property) }), ({ row, column }) =>
             rowValueOf(config.metadata, column, row)
@@ -462,7 +465,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               O.map(cellOf(cell), open)
             },
             Explain: ({ column }) => {
-              O.map(columnOf(column), (found) => say(`${found.label} ${unreadWords.None}`, false))
+              O.map(columnOf(column), (found) => say({ lead: `${found.label} ${unreadWords.None}`, undo: false }))
             }
           }),
         step,
@@ -480,12 +483,11 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               const intents = step(cell, Message.cases.Confirmed.make({ leave, reading }))
               // A typed value refused is said on the line too, naming the record, while its words stay by the box.
               if (DraftReading.guards.Unread(reading) && State.guards.Editing(registry.get(stateOf(cell))))
-                say(
-                  refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }),
-                  false,
-                  [],
-                  O.some(cell)
-                )
+                say({
+                  lead: refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }),
+                  undo: false,
+                  about: O.some(cell)
+                })
               return intents
             }
           }),

@@ -152,7 +152,12 @@ const decimalFits = (type: PropertyType, value: BigDecimal.BigDecimal): boolean 
   !PropertyType.guards.Decimal(type) ||
   O.match(type.precision, {
     onNone: () => true,
-    onSome: (precision) => wholeDigits(value) <= precision - O.getOrElse(type.scale, () => 0)
+    // A decimal type that states no scale holds whole numbers: all its precision is whole digits.
+    onSome: (precision) =>
+      O.match(type.scale, {
+        onNone: () => wholeDigits(value) <= precision,
+        onSome: (scale) => wholeDigits(value) <= precision - scale
+      })
   })
 
 // PT6, read from the port and not asked: the port gives a Sum a Numeric result, not a value of the column's own type,
@@ -222,18 +227,21 @@ const averageOf = (
   if (A.isReadonlyArrayEmpty(decimals)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })
   // Added exactly at the most decimals any value holds, then divided once to the average's own decimals.
   const held = Math.max(0, ...A.map(decimals, (found) => found.scale))
-  const scale = O.getOrElse(statedDecimals(type), () => held + 2)
   const total = A.reduce(decimals, 0n, (sum, found) => sum + unitsAt(found, held))
   const count = BigInt(decimals.length)
-  const average =
-    scale >= held
-      ? halfEven(total * 10n ** BigInt(scale - held), count)
-      : halfEven(total, count * 10n ** BigInt(held - scale))
-  return TotalValue.cases.Value.make({
-    value: BigDecimal.normalize(BigDecimal.make(average, scale)),
-    as: "Decimal",
-    unit
-  })
+  const averageAt = (scale: number): TotalValue => {
+    const average =
+      scale >= held
+        ? halfEven(total * 10n ** BigInt(scale - held), count)
+        : halfEven(total, count * 10n ** BigInt(held - scale))
+    return TotalValue.cases.Value.make({
+      value: BigDecimal.normalize(BigDecimal.make(average, scale)),
+      as: "Decimal",
+      unit
+    })
+  }
+  // At the decimals the type states, else at two more than the values hold.
+  return O.match(statedDecimals(type), { onNone: () => averageAt(held + 2), onSome: averageAt })
 }
 
 // -----------------------------------------------------------------------------
@@ -401,7 +409,8 @@ export const calculate: {
   (cells: ReadonlyArray<TotalCell>, column: TotalColumn, calculation: Calculation): TotalValue
 } = dual(3, (cells: ReadonlyArray<TotalCell>, column: TotalColumn, calculation: Calculation): TotalValue => {
   const filled = filledCells(cells, column.type)
-  const values = A.map(filled, (cell) => O.getOrUndefined(cell.value))
+  // A filled cell always holds its value (`filledCells`).
+  const values = A.getSomes(A.map(filled, (cell) => cell.value))
   const counted = (count: number, of: O.Option<number>) => TotalValue.cases.Counted.make({ count, of })
   const ofValues = (
     read: (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>) => TotalValue
@@ -420,7 +429,7 @@ export const calculate: {
       counted(
         column.readsUnit
           ? A.dedupeWith(
-              A.map(filled, (cell) => ({ value: O.getOrUndefined(cell.value), unit: cell.unit })),
+              A.getSomes(A.map(filled, (cell) => O.map(cell.value, (value) => ({ value, unit: cell.unit })))),
               sameInItsUnit(equalsOf(column.type, column.locale))
             ).length
           : distinctOf(column, values),
