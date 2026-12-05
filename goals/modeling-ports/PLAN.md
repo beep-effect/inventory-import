@@ -43,7 +43,7 @@ None for the packet. Opening either pull request waits until `main` is green aft
 The port waits on Benjamin for two laws (2026-12-05):
 
 - **defaults** refuses `=== undefined`, `??`, `O.getOrElse` and case folding, and its baseline must hold zero for a
-  new file. semver has about 111 such places and github-references 64, nearly all in the character-level parsers;
+  new file. semver has 76 such places (54 in src, 22 in tests) and github-references 46 (15 and 31), most in the character-level parsers;
   upstream's counts suggest thousands across the twenty. github-commands was rewritten to zero. The csv and xlsx
   parsers already carry exemptions Benjamin granted in `Defaults.check.ts`; the port adds none without his word.
 - **plural-helpers** refuses semver's two error messages that choose `constraint(s)` and `version(s)` by count, which
