@@ -1021,7 +1021,7 @@ it.effect.each(["rematch", "put-back"] as const)(
     const sender = yield* world.memberAs(ana)
     const colleague = yield* world.memberAs(dana)
     const columns = (index: number) =>
-      S.encodeEffect(ColumnsText)({
+      ColumnsText.encodeEffect({
         ...fieldColumnsOf([]),
         sku: ColumnAt.make({ index })
       }).pipe(Effect.orDie)
