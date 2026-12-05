@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 
 import type * as Neon from "@distilled.cloud/neon"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 
 /**
@@ -58,12 +59,17 @@ export const trialRun = Effect.gen(function* () {
 })
 
 /**
- * The named identifiers that the successful pre-teardown readback publishes as its job output.
+ * The run and resource identifiers from the successful pre-teardown readback and the time they were observed.
  *
  * @category schemas
  */
 export const removalRecord = S.fromJsonString(
   S.Struct({ observedAt: S.DateTimeUtcFromString, identifiers: S.Record(S.String, S.NonEmptyString) })
+).pipe(
+  $I.annotate("RemovalRecord", {
+    description:
+      "The run and resource identifiers from the successful pre-teardown readback and the time they were observed."
+  })
 )
 
 /**

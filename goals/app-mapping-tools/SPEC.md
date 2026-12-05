@@ -10,8 +10,7 @@ from: explorations/app-mapping-tools
 
 Graduated from [the app-mapping-tools exploration](../../explorations/app-mapping-tools/README.md) on 2026-12-04.
 The plan is its [brief](../../explorations/app-mapping-tools/BRIEF.md); the research is
-[report 01](../../explorations/app-mapping-tools/research/01-the-tools.md). Written and not started: Benjamin
-starts it.
+[report 01](../../explorations/app-mapping-tools/research/01-the-tools.md). Benjamin authorized steps 1 to 4 in the first pull request.
 
 ## Objective
 

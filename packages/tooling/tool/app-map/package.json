@@ -1,0 +1,44 @@
+{
+  "name": "@beep/app-map",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Guard mapping requests and scrub capture data before publication.",
+  "license": "MIT",
+  "bin": {
+    "app-map": "./src/bin.main.ts"
+  },
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/cli-help": "workspace:*",
+    "@beep/identity": "workspace:*",
+    "@beep/redaction": "workspace:*",
+    "@effect/platform-bun": "catalog:",
+    "@noble/hashes": "catalog:",
+    "effect": "catalog:",
+    "graphql": "16.11.0"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "tooling",
+    "kind": "tool"
+  }
+}

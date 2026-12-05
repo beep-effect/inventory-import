@@ -9,6 +9,7 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -313,17 +314,29 @@ type TrialBranch = {
   readonly parentId: string
 }
 
-const isSyntheticParent = (branch: Neon.Branch, ids: TrialBranch) =>
-  branch.id === ids.parentId &&
-  branch.project_id === ids.projectId &&
-  branch.default &&
-  branch.name === "synthetic-parent"
+const isSyntheticParent: {
+  (ids: TrialBranch): (branch: Neon.Branch) => boolean
+  (branch: Neon.Branch, ids: TrialBranch): boolean
+} = dual(
+  2,
+  (branch: Neon.Branch, ids: TrialBranch): boolean =>
+    branch.id === ids.parentId &&
+    branch.project_id === ids.projectId &&
+    branch.default &&
+    branch.name === "synthetic-parent"
+)
 
-const isTrialChild = (branch: Neon.Branch, ids: TrialBranch) =>
-  branch.id === ids.branchId &&
-  branch.project_id === ids.projectId &&
-  !branch.default &&
-  branch.parent_id === ids.parentId
+const isTrialChild: {
+  (ids: TrialBranch): (branch: Neon.Branch) => boolean
+  (branch: Neon.Branch, ids: TrialBranch): boolean
+} = dual(
+  2,
+  (branch: Neon.Branch, ids: TrialBranch): boolean =>
+    branch.id === ids.branchId &&
+    branch.project_id === ids.projectId &&
+    !branch.default &&
+    branch.parent_id === ids.parentId
+)
 
 /** Check both branch identities under the organization-owned project before resolving a connection. */
 const verifyAncestry = Effect.fn("auth.verifyTrialAncestry")(function* (
@@ -367,21 +380,22 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* (
 })
 
 /** Retain only identifiers from the live readback of the dedicated inbox deployment. */
-const recordDeployment = Effect.fn("auth.recordDeployment")(function* (
-  ids: {
-    readonly accountId: string
-    readonly organization: string
-    readonly site: string
-    readonly hostname: string
-    readonly model: string
-    readonly databaseId: string
-    readonly hyperdriveId: string
-    readonly project: string
-    readonly child: string
-    readonly parent: string
-  },
-  inbox: boolean
-): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
+const recordDeployment = Effect.fn("auth.recordDeployment")(function* ({
+  inbox,
+  ...ids
+}: {
+  readonly inbox: boolean
+  readonly accountId: string
+  readonly organization: string
+  readonly site: string
+  readonly hostname: string
+  readonly model: string
+  readonly databaseId: string
+  readonly hyperdriveId: string
+  readonly project: string
+  readonly child: string
+  readonly parent: string
+}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
   const hostname = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST")
   if (!inbox || hostname !== ids.hostname || !Str.startsWith(ids.site, "inventory-website-auth-integration-"))
@@ -399,10 +413,13 @@ const recordDeployment = Effect.fn("auth.recordDeployment")(function* (
 })
 
 /** Resolve the stage's website and mailbox according to its configured delivery mode. */
-const trialSite = Effect.fn("auth.trialSite")(function* (
-  accountId: string,
-  accessOnly: boolean
-): Effect.fn.Return<
+const trialSite = Effect.fn("auth.trialSite")(function* ({
+  accountId,
+  accessOnly
+}: {
+  readonly accountId: string
+  readonly accessOnly: boolean
+}): Effect.fn.Return<
   { readonly target: TrialSite; readonly resendFrom: O.Option<Redacted.Redacted<string>> },
   CommandFailed | Config.ConfigError,
   CfCredentials | HttpClient.HttpClient
@@ -435,28 +452,26 @@ const trial = Effect.fn("auth.trial")(function* ({
   const parentId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
   const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
   const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
-  const { target, resendFrom } = yield* trialSite(accountId, accessOnly)
+  const { target, resendFrom } = yield* trialSite({ accountId, accessOnly })
   const model = yield* checkWorkers({ ...target, accountId, databaseId, hyperdriveId, accessOnly, resendFrom })
   const connection = yield* checkBranch({ accountId, projectId, branchId, parentId, orgId, hyperdriveId })
   yield* Console.log(
     `Verified ${target.hostname}, Workers ${target.site} and ${model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}.`
   )
   if (recordRemoval)
-    yield* recordDeployment(
-      {
-        accountId,
-        organization: orgId,
-        site: target.site,
-        hostname: target.hostname,
-        model,
-        databaseId,
-        hyperdriveId,
-        project: projectId,
-        child: branchId,
-        parent: parentId
-      },
-      O.isSome(resendFrom)
-    )
+    yield* recordDeployment({
+      accountId,
+      organization: orgId,
+      site: target.site,
+      hostname: target.hostname,
+      model,
+      databaseId,
+      hyperdriveId,
+      project: projectId,
+      child: branchId,
+      parent: parentId,
+      inbox: O.isSome(resendFrom)
+    })
   if (seed) yield* prepare({ accountId, databaseId, connection, mailbox: target.mailbox, accessOnly })
 })
 

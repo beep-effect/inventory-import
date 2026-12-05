@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 
 import type { WordsShape } from "@beep/locale/Words"
 
-import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftBusy, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
@@ -19,14 +19,15 @@ import type { RefusalWords } from "@inventory/client/SayError.runtime"
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 
 /**
- * Render a missing import or changed draft refusal in the language of the reader who made the request.
+ * Render a missing import, changed draft or unfinished take-back refusal in the reader's language.
  *
  * @category formatting
  */
 export const importRefusalFor =
   (reader: WordsShape) =>
   (error: unknown): O.Option<RefusalWords> => {
-    if (!S.is(DraftMoved)(error) && !S.is(ImportNotFound)(error)) return O.none()
+    const stillWriting = S.is(DraftBusy)(error) && reviewFailures.cases.guards.StillWriting(error.detail)
+    if (!S.is(DraftMoved)(error) && !S.is(ImportNotFound)(error) && !stillWriting) return O.none()
     return O.some({
       title: reader.say(ReviewScreen.cases.ImportRefused.make({}), reviewScreen),
       sentence: reader.say(error.detail, reviewFailures)

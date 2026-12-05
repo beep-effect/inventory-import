@@ -16,10 +16,10 @@ goal an exception.
 
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | The redactor moves from `@beep/agent-record` to a foundation package made by `create-package`; agent-record imports it | 1a | nothing | todo |
-| 2 | `@beep/app-map` made by `create-package --family tooling`, its own CLI, the `map` group forwarded by `beep`; schemas `Target`, capture manifest, record list | 1a | 1 | todo |
-| 3 | The guard as a pure function, with the hostile corpus | 1a | 2 | todo |
-| 4 | `map scrub` and its by-value check | 1a | 1, 2 | todo |
+| 1 | The redactor moves from `@beep/agent-record` to a foundation package made by `create-package`; agent-record imports it | 1a | nothing | doing |
+| 2 | `@beep/app-map` made by `create-package --family tooling`, its own CLI, the `map` group forwarded by `beep`; schemas `Target`, capture manifest, record list | 1a | 1 | doing |
+| 3 | The guard as a pure function, with the hostile corpus | 1a | 2 | doing |
+| 4 | `map scrub` and its by-value check | 1a | 1, 2 | doing |
 | 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | todo |
 | 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | todo |
 | 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | todo |
