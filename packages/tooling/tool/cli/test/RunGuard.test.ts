@@ -2,8 +2,10 @@
  * The run guard (`RunGuard.schema.ts`, `Guard.task.ts`, `Guard.command.ts`, `RunGuard.service.ts`): a process is the
  * one recorded only while its pid has the stamped start and is not a zombie; the run is the target and what is below
  * it by parent, kept until proved ended; a poll waits while the owner lives and, once it is dead, stops the group,
- * gives the grace and then kills, only what a read at that moment proves; the owner starts the guard as its own
- * process with no stdio and none of the hook's variables, unref'd at once, and ends it only while it runs.
+ * gives the grace and then kills, only what a read at that moment proves; a live owner whose `bun run` launcher is
+ * dead is sent SIGTERM, and the kills follow only past the grace and its margin; the owner starts the guard as its own
+ * process with no stdio and none of the hook's variables, unref'd at once, names its launcher when a `bun run` is its
+ * parent, and ends the guard only while it runs.
  *
  * **Details**
  *
@@ -46,8 +48,10 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import type { ProcStat, ProcessState } from "../src/commands/Check/ProcessTable.schema.ts"
 import {
   ProcessIdentity,
+  argvOf,
   groupWitnessOf,
   identityStateOf,
+  isBunRun,
   procStatOf,
   runOf
 } from "../src/commands/Check/ProcessTable.schema.ts"
@@ -93,12 +97,26 @@ const turboId = id({ pid: 200, start: 5100 })
 const taskId = id({ pid: 300, start: 5200 })
 const workerId = id({ pid: 301, start: 5300 })
 
-/** What the owner tells the guard of turbo: SIGINT, and twenty seconds. */
+/** What the owner tells the guard of turbo: SIGINT, and twenty seconds; no launcher. */
 const order = GuardOrder.make({
   owner: id({ pid: 100, start: 5000 }),
+  launcher: O.none(),
   target: turboId,
   signal: "SIGINT",
   grace: Duration.seconds(20)
+})
+
+// The `bun run check` a person typed, the owner's parent when it launched the owner.
+const launcher: FixtureProcess = { pid: 60, name: "bun", ppid: 50, start: 4900, cmdline: ["bun", "run", "check"] }
+const launcherId = id({ pid: 60, start: 4900 })
+
+/** The same order with the launcher named. */
+const launchedOrder = GuardOrder.make({
+  owner: order.owner,
+  launcher: O.some(launcherId),
+  target: order.target,
+  signal: order.signal,
+  grace: order.grace
 })
 
 /** The pids of a run, in its order. */
@@ -132,19 +150,24 @@ const stepLine = (step: GuardStep): string =>
     Exit: ({ end }) => `Exit ${end}`
   })
 
-/** What one poll decides over `processes`, the guard being pid 900 and the clock at `now` milliseconds. */
+/**
+ * What one poll decides over `processes`, the guard being pid 900 and the clock at `now` milliseconds. With a
+ * `launcher` state the order names the launcher; without one it names none.
+ */
 const stepOf = (input: {
   readonly phase: GuardPhase
   readonly owner: ProcessState
+  readonly launcher?: ProcessState
   readonly processes: O.Option<ReadonlyArray<FixtureProcess>>
   readonly provedGone?: ReadonlyArray<number>
   readonly now?: number
 }): string =>
   stepLine(
     guardStepOf({
-      order,
+      order: P.isUndefined(input.launcher) ? order : launchedOrder,
       phase: input.phase,
       owner: input.owner,
+      launcher: O.fromUndefinedOr(input.launcher),
       reading: O.map(input.processes, (processes) => ({
         stats: A.map(processes, statOf),
         provedGone: HashSet.fromIterable(input.provedGone ?? [])
@@ -366,12 +389,97 @@ describe("a poll", () => {
   })
 })
 
+describe("a launcher", () => {
+  it("is read from a command line, each argument ended by NUL", () => {
+    deepStrictEqual(argvOf("bun\u0000run\u0000check\u0000"), ["bun", "run", "check"])
+    deepStrictEqual(argvOf("a\u0000\u0000b\u0000"), ["a", "", "b"])
+    deepStrictEqual(argvOf(""), [])
+  })
+
+  it("is a bun run, by its program's base name and its first word that is not a flag", () => {
+    const cli = "packages/tooling/tool/cli/src/bin.main.ts"
+    deepStrictEqual(
+      A.map(
+        [
+          ["bun", "run", "check"],
+          ["bun", "run", "beep", "ci", "preflight", "HEAD"],
+          ["bun", "run", "--silent", "beep", "check", "run", "--", "turbo", "run", "lint"],
+          ["/opt/bun/bin/bun.native", "run", "check"],
+          ["bun", "run", cli, "--", "ci", "preflight", "HEAD"]
+        ],
+        isBunRun
+      ),
+      [true, true, true, true, true]
+    )
+    deepStrictEqual(
+      A.map(
+        [
+          ["/usr/bin/zsh"],
+          ["lefthook", "run", "pre-push"],
+          ["git", "push", "origin", "HEAD"],
+          ["node", "/work/repo/node_modules/.bin/vitest"],
+          ["bun", "x", "fallow", "check"],
+          ["bun", cli, "check"],
+          ["bun", "--cwd", "apps", "run", "x"],
+          []
+        ],
+        isBunRun
+      ),
+      [false, false, false, false, false, false, false, false]
+    )
+  })
+})
+
+describe("a poll with a launcher", () => {
+  const launched = O.some(hostWith({ changed: [launcher, { ...owner, ppid: 60 }] }))
+  const watching = GuardPhase.Watching({ run: wholeRun })
+
+  it("sends the owner SIGTERM when the launcher is dead and the owner lives, and gives the grace and a margin", () => {
+    strictEqual(
+      stepOf({ phase: watching, owner: "Live", launcher: "Dead", processes: launched }),
+      "Send SIGTERM to 100, Ending 200,300,301 until 29000"
+    )
+  })
+
+  it("waits while the launcher lives or is unknown, or while the owner is unknown", () => {
+    deepStrictEqual(
+      A.map(
+        [
+          { owner: "Live", launcher: "Live" },
+          { owner: "Live", launcher: "Unknown" },
+          { owner: "Unknown", launcher: "Dead" }
+        ] as const,
+        (states) => stepOf({ phase: watching, ...states, processes: launched })
+      ),
+      ["Wait, Watching 200,300,301", "Wait, Watching 200,300,301", "Wait, Watching 200,300,301"]
+    )
+  })
+
+  it("stops the group as before when the owner itself is dead, whatever the launcher", () => {
+    strictEqual(
+      stepOf({ phase: watching, owner: "Dead", launcher: "Dead", processes: launched }),
+      "Send SIGINT to group 200, Ending 200,300,301 until 24000"
+    )
+  })
+
+  it("with no launcher, decides as before", () => {
+    deepStrictEqual(
+      [
+        stepOf({ phase: watching, owner: "Live", processes: launched }),
+        stepOf({ phase: watching, owner: "Dead", processes: launched })
+      ],
+      ["Wait, Watching 200,300,301", "Send SIGINT to group 200, Ending 200,300,301 until 24000"]
+    )
+  })
+})
+
 /** The services a guard runs on: a table over `processes` with the guard as pid 900, and signals written to `sent`. */
 const guardContext = (input: {
   readonly processes: Ref.Ref<ReadonlyArray<FixtureProcess>>
   readonly sent: Ref.Ref<ReadonlyArray<string>>
   readonly direct?: Ref.Ref<ReadonlyArray<FixtureProcess>>
   readonly listed?: Ref.Ref<boolean>
+  readonly hidden?: ReadonlyArray<number>
 }) => Layer.build(Layer.merge(tableOver({ ...input, self: 900 }), signalsRecorded(input.sent)))
 
 describe("the guard command", () => {
@@ -405,6 +513,33 @@ describe("the guard command", () => {
       yield* TestClock.adjust("18 seconds")
       const killed = yield* Ref.get(sent)
       deepStrictEqual(killed, ["SIGINT group 200", "SIGKILL group 200", "SIGKILL 200"])
+      yield* Fiber.interrupt(running)
+    })
+  )
+
+  it.effect(
+    "reads back the launcher the owner writes, by its pid and its start",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      // The launcher, the owner and turbo each started at another tick than any pid here: a launcher's flag read into
+      // another's place names a process that is not there, which reads as dead and sends SIGTERM while it lives; the
+      // launcher read as the owner sends the group SIGINT once it dies.
+      const processes = yield* Ref.make(hostWith({ changed: [launcher, { ...owner, ppid: 60 }] }))
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent })
+      const platform = yield* Layer.build(NodeServices.layer)
+      const running = yield* cli(guardWordsOf(launchedOrder)).pipe(
+        Effect.provideContext(guarded),
+        Effect.provideContext(platform),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("2 seconds")
+      const whileLaunched = yield* Ref.get(sent)
+      deepStrictEqual(whileLaunched, [])
+      // The launcher is killed; the kernel gives the owner to init.
+      yield* Ref.set(processes, hostWith({ changed: [{ ...owner, ppid: 1 }] }))
+      yield* TestClock.adjust("2 seconds")
+      const afterLauncher = yield* Ref.get(sent)
+      deepStrictEqual(afterLauncher, ["SIGTERM 100"])
       yield* Fiber.interrupt(running)
     })
   )
@@ -592,6 +727,75 @@ describe("a guard whose owner is killed outright", () => {
   )
 })
 
+describe("a guard whose owner's launcher is killed outright", () => {
+  it.effect(
+    "sends the owner SIGTERM, never the launcher, and kills the run only past the grace and its margin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProcUnreadable, Scope.Scope> {
+      const processes = yield* Ref.make(hostWith({ changed: [launcher, { ...owner, ppid: 60 }] }))
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent })
+      const running = yield* keepGuard(launchedOrder).pipe(
+        Effect.provideContext(guarded),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("2 seconds")
+      const whileLaunched = yield* Ref.get(sent)
+      deepStrictEqual(whileLaunched, [])
+      // The launcher is killed; the owner, given to init, lives on with turbo. The guard keeps no parent link.
+      yield* Ref.set(processes, hostWith({ changed: [{ ...owner, ppid: 1 }] }))
+      yield* TestClock.adjust("2 seconds")
+      const asked = yield* Ref.get(sent)
+      deepStrictEqual(asked, ["SIGTERM 100"])
+      // The owner does not end its run: twenty seconds of grace and five of margin pass, and nothing more is sent.
+      yield* TestClock.adjust("24 seconds")
+      const duringGrace = yield* Ref.get(sent)
+      deepStrictEqual(duringGrace, ["SIGTERM 100"])
+      yield* TestClock.adjust("2 seconds")
+      const afterGrace = yield* Ref.get(sent)
+      deepStrictEqual(afterGrace, ["SIGTERM 100", "SIGKILL group 200", "SIGKILL 200", "SIGKILL 300", "SIGKILL 301"])
+      yield* Ref.set(processes, hostWith({ gone: [200, 300, 301], changed: [{ ...owner, ppid: 1 }] }))
+      yield* TestClock.adjust("200 millis")
+      const end = yield* Fiber.join(running)
+      strictEqual(end, "RunEnded")
+    })
+  )
+
+  it.effect(
+    "takes a launcher whose pid another process now holds as killed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const reused: FixtureProcess = { pid: 60, name: "ssh", ppid: 50, start: 7777 }
+      const processes = yield* Ref.make(hostWith({ changed: [reused, { ...owner, ppid: 1 }] }))
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent })
+      const running = yield* keepGuard(launchedOrder).pipe(
+        Effect.provideContext(guarded),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("2 seconds")
+      yield* Fiber.interrupt(running)
+      const asked = yield* Ref.get(sent)
+      deepStrictEqual(asked, ["SIGTERM 100"])
+    })
+  )
+
+  it.effect(
+    "waits on a launcher it cannot read and nothing proves gone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const processes = yield* Ref.make(hostWith({ changed: [launcher, { ...owner, ppid: 60 }] }))
+      const sent = yield* Ref.make<ReadonlyArray<string>>([])
+      const guarded = yield* guardContext({ processes, sent, hidden: [60] })
+      const running = yield* keepGuard(launchedOrder).pipe(
+        Effect.provideContext(guarded),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("30 seconds")
+      yield* Fiber.interrupt(running)
+      const nothing = yield* Ref.get(sent)
+      deepStrictEqual(nothing, [])
+    })
+  )
+})
+
 /** Lets other fibers run until `ready` holds, for a hundred turns at most. */
 const settled = Effect.fnUntraced(function* (ready: Effect.Effect<boolean>): Effect.fn.Return<void> {
   for (let turn = 0; turn < 100; turn += 1) {
@@ -603,11 +807,13 @@ const settled = Effect.fnUntraced(function* (ready: Effect.Effect<boolean>): Eff
 
 /**
  * The owner's side over a table where pid 100 is the owner and `target` is the process to guard, having asked once for
- * a guard of it; `again` asks once more. This process is pid 100, or `self` when given.
+ * a guard of it; `again` asks once more. This process is pid 100, or `self` when given. Its parent is the shell, or
+ * `parent` when given.
  */
 const ownerSide = Effect.fnUntraced(function* (input: {
   readonly target: O.Option<FixtureProcess>
   readonly self?: number
+  readonly parent?: FixtureProcess
 }): Effect.fn.Return<
   {
     readonly commands: Ref.Ref<ReadonlyArray<ChildProcess.StandardCommand>>
@@ -619,8 +825,12 @@ const ownerSide = Effect.fnUntraced(function* (input: {
   never,
   Scope.Scope
 > {
+  const parent = input.parent ?? shell
   const processes = yield* Ref.make<ReadonlyArray<FixtureProcess>>(
-    A.appendAll([init, shell, owner], O.toArray(input.target))
+    A.appendAll(
+      A.dedupeWith([init, shell, parent, { ...owner, ppid: parent.pid }], (one, other) => one.pid === other.pid),
+      O.toArray(input.target)
+    )
   )
   const commands = yield* Ref.make<ReadonlyArray<ChildProcess.StandardCommand>>([])
   const events = yield* Ref.make<ReadonlyArray<string>>([])
@@ -669,6 +879,30 @@ describe("the owner's side of a guard", () => {
       deepStrictEqual(A.sort(R.keys(command.options.env ?? {}), Order.String), ["HOME", "PATH"])
       strictEqual(command.options.detached, true)
       yield* Scope.close(watched, Exit.void)
+    })
+  )
+
+  it.effect(
+    "names the bun run that launched it in the guard's order, and no other parent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const wordsOf = Effect.fnUntraced(function* (
+        parent: FixtureProcess
+      ): Effect.fn.Return<ReadonlyArray<string>, never, Scope.Scope> {
+        const side = yield* ownerSide({ target: O.some(turbo), parent })
+        yield* settled(Effect.map(Ref.get(side.commands), A.isReadonlyArrayNonEmpty))
+        const spawned = yield* Ref.get(side.commands)
+        yield* Scope.close(side.watched, Exit.void)
+        return A.drop(A.filter(O.getOrThrow(A.head(spawned)).args, P.isString), 2)
+      })
+      const launched = yield* wordsOf(launcher)
+      deepStrictEqual(launched, guardWordsOf(launchedOrder))
+      const parents: ReadonlyArray<FixtureProcess> = [
+        { pid: 60, name: "lefthook", ppid: 50, start: 4900, cmdline: ["lefthook", "run", "pre-push"] },
+        { pid: 60, name: "bun", ppid: 50, start: 4900, cmdline: ["bun", "x", "fallow"] },
+        { ...launcher, state: "Z" }
+      ]
+      const others = yield* Effect.forEach(parents, wordsOf, { concurrency: 1 })
+      deepStrictEqual(others, [guardWordsOf(order), guardWordsOf(order), guardWordsOf(order)])
     })
   )
 

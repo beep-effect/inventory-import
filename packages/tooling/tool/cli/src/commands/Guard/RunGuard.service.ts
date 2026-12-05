@@ -10,6 +10,11 @@
  * pid it has given up. When the scope it was started in closes, the guard is sent SIGTERM while it still runs, so a
  * run that ends normally leaves no guard.
  *
+ * When this process was started by a `bun run` (`bun run check`, `bun run beep ci preflight HEAD`, a hook step's
+ * `bun run --silent beep check …`), that launcher is the process a person usually kills. Its identity is stamped once,
+ * when the layer is built, while it is proved this process's parent, and every guard's order names it: a guard that
+ * finds it killed sends this process SIGTERM, which ends the run through its finalizers and starts nothing more.
+ *
  * The `check`, `ci` and `pr` groups and the whole tree provide `RunGuard`: the steps and turbo runs of those groups
  * are guarded. A group that reaches `prePushProcess` or `checkRunIn` and does not provide it runs them unguarded.
  *
@@ -36,7 +41,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { $I } from "../../internal/identity.ts"
 import type { StopSignal } from "../Check/ProcessTable.schema.ts"
-import { ProcessIdentity } from "../Check/ProcessTable.schema.ts"
+import { ProcessIdentity, argvOf, isBunRun } from "../Check/ProcessTable.schema.ts"
+import type { ProcessTableShape } from "../Check/ProcessTable.service.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { GuardOrder, guardWordsOf } from "./RunGuard.schema.ts"
 
@@ -51,7 +57,8 @@ export interface RunGuardShape {
    * that ends the child's run if this process is killed outright. Never fails: when the guard cannot start, or ends
    * early with a failure, it says so on standard error in one line and the run goes on unguarded; a `/proc` that cannot
    * read this process's own stat is said once per process, and a host with no `/proc` (not Linux) is said nothing. A
-   * `target` that is not this process's own running child gets no guard.
+   * `target` that is not this process's own running child gets no guard. The guard also watches the `bun run` that
+   * launched this process, when the layer found one: if it is killed, the guard sends this process SIGTERM.
    */
   readonly watch: (input: {
     readonly target: number
@@ -78,6 +85,29 @@ const endedEarlyOf = (status: ChildProcessSpawner.ExitStatus): O.Option<string> 
     Match.tag("Exited", ({ code }) => (code === 0 ? O.none<string>() : O.some(`ended early (status ${code})`))),
     Match.exhaustive
   )
+
+/**
+ * The `bun run` that launched this process, as its identity, when one did: stamped only when a read proves it this
+ * process's parent at that moment. Its stat is read before and after its command line, with the same start and not a
+ * zombie, so the command line read is that process's; then this process's own stat is read again and must still name
+ * it as parent, so it had not died in between. None on any other answer, or on a host with no `/proc`.
+ */
+const launcherOf = Effect.fnUntraced(function* (table: ProcessTableShape): Effect.fn.Return<O.Option<ProcessIdentity>> {
+  if (Process.platform !== "linux") return O.none()
+  const self = yield* Effect.option(table.self)
+  if (O.isNone(self)) return O.none()
+  const parent = self.value.ppid
+  const before = yield* table.stat(parent)
+  const line = yield* table.commandLine(parent)
+  const after = yield* table.stat(parent)
+  const again = yield* Effect.option(table.self)
+  const launched = O.exists(line, (text) => isBunRun(argvOf(text)))
+  const same = O.exists(before, (first) =>
+    O.exists(after, (second) => !first.zombie && !second.zombie && first.startTicks === second.startTicks)
+  )
+  const stillParent = O.exists(again, (stat) => stat.ppid === parent)
+  return launched && same && stillParent ? O.map(after, ProcessIdentity.of) : O.none()
+})
 
 /** Ends a guard that still runs; one that has exited is never signalled, since its pid may already be another's. */
 const endGuard = (handle: ChildProcessSpawner.ChildProcessHandle): Effect.Effect<void> =>
@@ -112,6 +142,9 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
       // A host whose `/proc` cannot tell this process's own stat (another PID namespace, a `/proc` that hides it) has
       // no guard for any run: said once per process, not before every child.
       const unreadSaid = yield* Ref.make(false)
+      // Stamped once, at the start: a launcher killed before the first guarded child (during a preflight's clone or
+      // install) is still found dead by that child's guard, though this process has by then a new parent.
+      const launcher = yield* launcherOf(table)
 
       /** Spawns the guard of `order` in the scope given and waits for it; says so when it ends early with a failure. */
       const spawnAndWait = Effect.fnUntraced(function* (input: {
@@ -175,6 +208,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         if (O.isNone(child)) return
         const order = GuardOrder.make({
           owner: ProcessIdentity.of(self.value),
+          launcher,
           target: ProcessIdentity.of(child.value),
           signal: input.signal,
           grace: input.grace

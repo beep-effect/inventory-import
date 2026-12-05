@@ -206,6 +206,29 @@ process now acts for it.
   ends early with a failure (a status, or a signal) is said in one line on standard error, naming the child's whole
   command, and the run goes on unguarded. A `/proc` that cannot read the owner's own stat is said once per process;
   a host with no `/proc` (not Linux) is said nothing.
+- **The launcher as a second owner** ([the decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-guard-also-watches-the-bun-run-above-the-cli.md)).
+  A person who kills "the check" usually kills the command they typed, the outer `bun run check` or `bun run beep ci
+  preflight HEAD`, whose child is the CLI; the CLI then lives on. When the CLI's parent is a `bun run` (its program
+  named `bun` or `bun.native` at any path, its first word that is not a flag `run`: `isBunRun`, over the parent's
+  `/proc/<pid>/cmdline`), the owner stamps that launcher's identity once, as `RunGuard`'s layer is built: its stat is
+  read before and after its command line with the same start and not a zombie, and the CLI's own stat, read again,
+  still names it as parent. Every `GuardOrder` then carries it (`--launcher-pid`, `--launcher-start`). While it
+  watches, the guard reads the launcher by its pid as it reads the owner, with no parent link, so a CLI given to pid 1
+  or a subreaper when its launcher died is read the same. A live owner whose launcher is proved dead (gone, another
+  start, a zombie) is sent `SIGTERM`, re-read that moment; then the guard waits the child's grace and 5 seconds more
+  before its kill rounds. A launcher `/proc` cannot prove dead is waited on, and so is a dead launcher over an owner
+  it cannot prove live. The launcher is never signalled, and the CLI is never sent `SIGKILL`. Stamping at the layer's
+  build, not at each child, means a launcher killed during a preflight's clone or install is still found dead by the
+  first step's guard, though the CLI has a new parent by then.
+- **Why `SIGTERM` to the CLI, not the CLI's child.** The guard as first built ends the child itself; for a dead
+  launcher that would leave the CLI alive to go on. In a draft push (`checkDraftSteps`) the CLI runs every step whatever
+  the one before it did, then a baseline clone, an install and the failed steps again, each a new child; a new
+  guard's watch would by then have found no `bun run` above the CLI and guarded nothing against it. `SIGTERM` is the
+  CLI's normal interruption (`bin.main.ts`'s runtime turns it into an interrupt): its finalizers stop the child with
+  its own signal and grace, end the guard, remove the lease folder and the ref, and nothing further starts, as at a
+  Ctrl-C, which the host showed leaves nothing within 2 seconds. The guard's own kill rounds stay as the fallback for a
+  CLI that does not end its run in the grace and the margin, so the worst case is about 27 seconds for turbo and 47
+  for a step.
 - **Where it is provided.** `RunGuard` is reached by `Effect.serviceOption`, and provided in the `check`, `ci` and
   `pr` groups and the whole tree; a group that does not provide it runs its children unguarded, as before.
 - **The three mends.** The tmpfs refusal names the setting (`XDG_CACHE_HOME`) as its path, so the folder is said
@@ -214,11 +237,12 @@ process now acts for it.
 
 ### What was not built
 
-- **The launcher as a second owner**, held for Benjamin. A person who kills "the check" usually kills the outer
-  `bun run`, whose child is the CLI; the guard watches the CLI and sees it live. Either the guard also watches the
-  CLI's `bun run` launcher (recommended), or the CLI is the only owner and the acceptance line is read as the CLI's
-  process. Until he answers, `GuardOrder` has no launcher, and killing the outer `bun run`, lefthook or `git push`
-  leaves the run to its end.
+- **Lefthook and `git push` as owners.** The hook's CLI is started by lefthook (`env BEEP_GIT_PRE_PUSH=1 bun
+  <script>`), not by a `bun run`, so it has no launcher: killing lefthook or `git push` leaves the hook's run to its
+  end, as before. A hook step's own `bun run --silent beep check …` is the launcher of the step's inner CLI.
+- **What the launcher leaves uncovered.** A launcher killed in the milliseconds before `RunGuard`'s layer is built; a
+  `bun run` whose flag with a value comes before `run` (`bun --cwd apps run x`), not taken for one; a CLI that ignores
+  or hangs on its `SIGTERM`, whose children the kill rounds end but which itself is left.
 - **A guard for `laws` run alone.** Its turbo is not guarded; under a check it is a descendant the check's guard
   records.
 - **What stays uncovered.** The milliseconds between a child's spawn and its guard's start; a guard itself killed; a
@@ -234,7 +258,8 @@ process now acts for it.
 
 ### What was not run
 
-Nothing: no test, type check, law, hook or guard against real processes. The new tests
+Nothing: no test, type check, law, hook or guard against real processes; nor were the launcher's tests (in
+`RunGuard.test.ts` and `RunGuard.property.test.ts`) or the regenerated `docs/commands.md` checked. The new tests
 (`packages/tooling/tool/cli/test/RunGuard.test.ts`, `RunGuard.property.test.ts`), the changed
 `ProcessTable.test.ts`, `PrePushLeases.test.ts` and `CheckRunner.test.ts`, the type check, the laws, the reviewed-docs hashes and the
 start-up budgets run first in CI. The guard's tests drive its poll over an in-memory process table, since the test
@@ -251,8 +276,9 @@ pid,ppid,pgid,sid,etimes,rss,time,args` is the reading each time.
    (`bin.main.ts ci preflight`). Within a minute no process of the run is left: the step, turbo, its tasks, the
    runner's guard, the step's guard. The next `bun run beep ci preflight HEAD` prints `CLEANED 1 leftovers of pushes
    whose process is gone: 1 folders, 1 refs`.
-2. `bun run check`; while turbo runs, `kill -9` the runner's CLI (the `bin.main.ts check` process; if the launcher is
-   made a second owner, the outer `bun run check` instead). Within a minute no turbo, Vitest worker or guard is left.
+2. `bun run check`; while turbo runs, `kill -9` the outer `bun run check` (the CLI's parent, not the `bin.main.ts
+   check` process). Within about 2 seconds the CLI takes a `SIGTERM` and stops as at a Ctrl-C; within a minute no
+   CLI, turbo, Vitest worker or guard is left.
 3. A `bun run check` to its end, and a preflight to its PASS line: no `guard` process is left a second after each
    ends.
 4. Ctrl-C a preflight while turbo runs: as kill test 3, and no guard is left.

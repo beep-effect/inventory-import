@@ -6,10 +6,13 @@
  * **Details**
  *
  * A guard is a process of this CLI started beside a child that a run must not outlive. It watches the child's owner,
- * the CLI process that spawned it. While the owner lives it only records the run: the child and every process below
- * it by parent. When the owner is proved dead it sends the child's group the child's own stop signal, waits the
- * child's grace, then sends SIGKILL to the group and to every recorded process, in three rounds. Nothing here reads
- * `/proc` or sends a signal; `keepGuard` does, through `ProcessTable` and `ProcessSignals`.
+ * the CLI process that spawned it, and, when the CLI was started by a `bun run` (`bun run check`), that launcher too.
+ * While both live it only records the run: the child and every process below it by parent. When the owner is proved
+ * dead it sends the child's group the child's own stop signal, waits the child's grace, then sends SIGKILL to the
+ * group and to every recorded process, in three rounds. When the launcher alone is proved dead it sends the owner
+ * SIGTERM, its normal interruption, so the owner ends its own run as a Ctrl-C would and starts nothing more; the kill
+ * rounds follow only if the run outlives the child's grace and a margin. Nothing here reads `/proc` or sends a
+ * signal; `keepGuard` does, through `ProcessTable` and `ProcessSignals`.
  *
  * @packageDocumentation
  */
@@ -47,6 +50,13 @@ export class GuardOrder extends S.Opaque<GuardOrder, { readonly brand: unique sy
         description: "The process whose death the guard watches for: the CLI process that spawned the child"
       })
     ),
+    launcher: ProcessIdentity.pipe(
+      S.annotateKey({
+        description:
+          "The bun run that started the owner, when one did: its death makes the guard send the owner SIGTERM"
+      }),
+      S.OptionFromOptionalKey
+    ),
     target: ProcessIdentity.pipe(
       S.annotateKey({
         description:
@@ -72,6 +82,7 @@ export declare namespace GuardOrder {
    */
   export interface Encoded {
     readonly owner: ProcessIdentity.Encoded
+    readonly launcher?: ProcessIdentity.Encoded
     readonly target: ProcessIdentity.Encoded
     readonly signal: StopSignal.Encoded
     readonly grace: number
@@ -80,7 +91,8 @@ export declare namespace GuardOrder {
 
 /**
  * The words of the `guard` command that carry `order`, the group's name first: what the owner starts the guard
- * with, and what the command's flags read back.
+ * with, and what the command's flags read back. `--launcher-pid` and `--launcher-start` are written only when the
+ * order names a launcher.
  *
  * @category converting
  */
@@ -90,6 +102,15 @@ export const guardWordsOf = (order: GuardOrder): ReadonlyArray<string> => [
   `${order.owner.pid}`,
   "--owner-start",
   `${order.owner.startTicks}`,
+  ...O.match(order.launcher, {
+    onNone: (): ReadonlyArray<string> => [],
+    onSome: (launcher): ReadonlyArray<string> => [
+      "--launcher-pid",
+      `${launcher.pid}`,
+      "--launcher-start",
+      `${launcher.startTicks}`
+    ]
+  }),
   "--target-pid",
   `${order.target.pid}`,
   "--target-start",
@@ -177,6 +198,12 @@ const killEvery = Duration.millis(200)
 const killRounds = 3
 
 /**
+ * How long past the child's grace an owner sent SIGTERM is given to end its run itself before the kill rounds: the
+ * time its runtime takes to begin its interruption. An owner that ends its run ends its guard with it.
+ */
+const ownStopMargin = Duration.seconds(5)
+
+/**
  * How long a guard sleeps before its next poll in `phase`: two seconds while it watches or gives the grace, 200
  * milliseconds between kill rounds.
  *
@@ -207,8 +234,9 @@ const blindStep = (input: { readonly phase: GuardPhase; readonly now: DateTime.U
   })
 
 /**
- * What one poll of a guard decides from the owner's state and one reading of the table. `reading` is none when `/proc`
- * could not be listed; `provedGone` holds the pids a listing proved missing.
+ * What one poll of a guard decides from the owner's state, the launcher's, and one reading of the table. `launcher`
+ * is none when the order names no launcher, or once the guard no longer watches; `reading` is none when `/proc` could
+ * not be listed; `provedGone` holds the pids a listing proved missing.
  *
  * **Details**
  *
@@ -216,14 +244,18 @@ const blindStep = (input: { readonly phase: GuardPhase; readonly now: DateTime.U
  * live one by parent (`runOf`). With no process of it left the guard stops (`RunEnded`), whatever its phase. While it
  * watches, a live or unknown owner only grows the run: the target alone ending does not stop it, since processes of
  * the run in other groups may outlive it. An owner proved dead sends the stop signal to the target's group when a live
- * process of the run still sits in it, or else to each live process of the run, and starts the grace. When the grace
- * is over, each poll sends SIGKILL to the group and to each live process, three rounds; each round walks the table
- * again, so a child born since the last one is found while its parent lives.
+ * process of the run still sits in it, or else to each live process of the run, and starts the grace. A live owner
+ * whose launcher is proved dead is sent SIGTERM, and the grace starts with the margin added: the owner stops its child
+ * with the child's own signal and grace, as at a Ctrl-C, and ends the guard. When the grace is over, each poll sends
+ * SIGKILL to the group and to each live process, three rounds; each round walks the table again, so a child born
+ * since the last one is found while its parent lives.
  *
  * **Gotchas**
  *
- * The owner is read only while the guard watches: once the grace has started, a pid of the owner reused by another
- * process changes nothing.
+ * The owner and the launcher are read only while the guard watches: once the grace has started, a pid of either
+ * reused by another process changes nothing. A launcher that is Unknown (its stat unreadable, nothing proving it
+ * gone) is waited on, as an unknown owner is, and so is a dead launcher over an owner that is Unknown: nothing is sent
+ * that a read cannot prove. The owner is sent SIGTERM only, never SIGKILL, and the launcher is never signalled.
  *
  * @category getters
  */
@@ -231,6 +263,7 @@ export const guardStepOf = (input: {
   readonly order: GuardOrder
   readonly phase: GuardPhase
   readonly owner: ProcessState
+  readonly launcher: O.Option<ProcessState>
   readonly reading: O.Option<{
     readonly stats: ReadonlyArray<ProcStat>
     readonly provedGone: HashSet.HashSet<number>
@@ -256,15 +289,26 @@ export const guardStepOf = (input: {
       targets: A.appendAll(O.toArray(group), each),
       next: GuardPhase.Killing({ run, round })
     })
+  const launcherDead = O.contains(input.launcher, "Dead")
   return GuardPhase.$match(phase, {
-    Watching: () =>
-      input.owner === "Dead"
-        ? GuardStep.Send({
-            signal: order.signal,
-            targets: O.match(group, { onNone: () => each, onSome: (target) => [target] }),
-            next: GuardPhase.Ending({ run, until: DateTime.addDuration(input.now, order.grace) })
+    Watching: () => {
+      if (input.owner === "Dead")
+        return GuardStep.Send({
+          signal: order.signal,
+          targets: O.match(group, { onNone: () => each, onSome: (target) => [target] }),
+          next: GuardPhase.Ending({ run, until: DateTime.addDuration(input.now, order.grace) })
+        })
+      if (input.owner === "Live" && launcherDead)
+        return GuardStep.Send({
+          signal: "SIGTERM",
+          targets: [SignalTarget.Process({ identity: order.owner })],
+          next: GuardPhase.Ending({
+            run,
+            until: DateTime.addDuration(input.now, Duration.sum(order.grace, ownStopMargin))
           })
-        : GuardStep.Wait({ next: GuardPhase.Watching({ run }) }),
+        })
+      return GuardStep.Wait({ next: GuardPhase.Watching({ run }) })
+    },
     Ending: ({ until }) =>
       DateTime.isLessThan(input.now, until) ? GuardStep.Wait({ next: GuardPhase.Ending({ run, until }) }) : kill(1),
     Killing: ({ round }) => (round >= killRounds ? GuardStep.Exit({ end: "KillsSent" }) : kill(round + 1))

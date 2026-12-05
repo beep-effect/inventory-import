@@ -1,7 +1,8 @@
 /**
  * The guard's schemas generate only valid values (schema-first SF-7), a process's identity encodes and decodes back to
- * itself, and for every order the words the owner writes carry each of its fields after its own flag. That the command
- * reads those flags back into the same order is `RunGuard.test.ts`'s "the guard command".
+ * itself, and for every order the words the owner writes carry each of its fields after its own flag, the launcher's
+ * two only when it names one. That the command reads those flags back into the same order is `RunGuard.test.ts`'s
+ * "the guard command".
  *
  * @packageDocumentation
  */
@@ -55,14 +56,17 @@ describe("the words of an order", () => {
     [
       Arbitrary.schema(Pid),
       Arbitrary.schema(Start),
+      Arbitrary.schema(S.Option(S.Tuple([Pid, Start]))),
       Arbitrary.schema(Pid),
       Arbitrary.schema(Start),
       Arbitrary.schema(StopSignal),
       Arbitrary.schema(GraceMs)
     ],
-    ([ownerPid, ownerStart, targetPid, targetStart, signal, graceMs]) => {
+    ([ownerPid, ownerStart, launched, targetPid, targetStart, signal, graceMs]) => {
+      const launcher = O.map(launched, ([pid, startTicks]) => ProcessIdentity.make({ pid, startTicks }))
       const order = GuardOrder.make({
         owner: ProcessIdentity.make({ pid: ownerPid, startTicks: ownerStart }),
+        launcher,
         target: ProcessIdentity.make({ pid: targetPid, startTicks: targetStart }),
         signal,
         grace: Duration.millis(graceMs)
@@ -74,6 +78,8 @@ describe("the words of an order", () => {
         [
           read("--owner-pid"),
           read("--owner-start"),
+          read("--launcher-pid"),
+          read("--launcher-start"),
           read("--target-pid"),
           read("--target-start"),
           read("--signal"),
@@ -82,6 +88,8 @@ describe("the words of an order", () => {
         [
           O.some(`${ownerPid}`),
           O.some(`${ownerStart}`),
+          O.map(launched, ([pid]) => `${pid}`),
+          O.map(launched, ([, start]) => `${start}`),
           O.some(`${targetPid}`),
           O.some(`${targetStart}`),
           O.some<string>(signal),

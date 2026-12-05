@@ -120,6 +120,13 @@ export const fixtureHost = {
   pressure: O.some(pressureText(1.25))
 }
 
+/** A process's `/proc/<pid>/cmdline`: its words, each ended by NUL; its name alone when none are given. */
+const cmdlineOf = (process: FixtureProcess): string =>
+  A.join(
+    A.map(process.cmdline ?? [process.name], (word) => `${word}\u0000`),
+    ""
+  )
+
 /** The files of a fixture `/proc` by path from its root. */
 export const procFiles = (input: {
   readonly processes: ReadonlyArray<FixtureProcess>
@@ -136,13 +143,7 @@ export const procFiles = (input: {
     ...A.flatMap(input.processes, (process): ReadonlyArray<readonly [string, string]> => [
       [`${process.pid}/stat`, statLine(process)],
       [`${process.pid}/status`, statusText(process)],
-      [
-        `${process.pid}/cmdline`,
-        A.join(
-          A.map(process.cmdline ?? [process.name], (word) => `${word}\u0000`),
-          ""
-        )
-      ]
+      [`${process.pid}/cmdline`, cmdlineOf(process)]
     ])
   ])
 }
@@ -237,23 +238,27 @@ const statsOf = (processes: ReadonlyArray<FixtureProcess>): ReadonlyArray<ProcSt
  * the list now, a pid not in it is proved gone (a `/proc` that lists everyone), and `self` is the process of that pid.
  * Nothing touches the disk, so the test clock alone drives a guard over it.
  *
- * `direct`, when given, answers the reads of one process (`stat`, `gone`, `self`) in place of `processes`, which then
- * answers the listing alone: a process that changes between a poll's listing and the read right before a signal. The
- * listing fails while `listed` holds false.
+ * `direct`, when given, answers the reads of one process (`stat`, `gone`, `self`, `commandLine`) in place of
+ * `processes`, which then answers the listing alone: a process that changes between a poll's listing and the read right
+ * before a signal. The listing fails while `listed` holds false. A pid in `hidden` is in neither the listing nor a read
+ * and is never proved gone, as a `/proc` under `hidepid` hides another user's process.
  */
 export const tableOver = (input: {
   readonly processes: Ref.Ref<ReadonlyArray<FixtureProcess>>
   readonly self: number
   readonly direct?: Ref.Ref<ReadonlyArray<FixtureProcess>>
   readonly listed?: Ref.Ref<boolean>
+  readonly hidden?: ReadonlyArray<number>
 }): Layer.Layer<ProcessTable> =>
   Layer.sync(ProcessTable, () => {
     const direct = input.direct ?? input.processes
     const listed = input.listed ?? Ref.makeUnsafe(true)
-    const now = Effect.map(Ref.get(direct), statsOf)
+    const hidden = input.hidden ?? []
+    const shown = (rows: ReadonlyArray<FixtureProcess>) => A.filter(rows, (row) => !A.contains(hidden, row.pid))
+    const now = Effect.map(Ref.get(direct), (rows) => statsOf(shown(rows)))
     const stats: ProcessTableShape["stats"] = Effect.flatMap(Ref.get(listed), (readable) =>
       readable
-        ? Effect.map(Ref.get(input.processes), statsOf)
+        ? Effect.map(Ref.get(input.processes), (rows) => statsOf(shown(rows)))
         : Effect.fail(ProcUnreadable.make({ reason: "/proc could not be listed" }))
     )
     const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
@@ -268,9 +273,13 @@ export const tableOver = (input: {
       return yield* Effect.succeedNone
     })
     const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
-      _pid: number
+      pid: number
     ): Effect.fn.Return<O.Option<string>> {
-      return yield* Effect.succeedNone
+      const rows = yield* Ref.get(direct)
+      return O.map(
+        A.findFirst(shown(rows), (row) => row.pid === pid),
+        cmdlineOf
+      )
     })
     const cwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(function* (
       _pid: number
@@ -288,7 +297,7 @@ export const tableOver = (input: {
       pid: number
     ): Effect.fn.Return<boolean> {
       const rows = yield* Ref.get(direct)
-      return !A.some(rows, (row) => row.pid === pid)
+      return !A.contains(hidden, pid) && !A.some(rows, (row) => row.pid === pid)
     })
     const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
     const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)

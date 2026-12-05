@@ -747,6 +747,44 @@ const memoryFileSystems: ReadonlyArray<string> = ["tmpfs", "ramfs"]
  */
 export const isMemoryFileSystem = (fileSystem: string): boolean => A.contains(memoryFileSystems, fileSystem)
 
+/**
+ * A process's arguments from its `/proc/<pid>/cmdline`, each ended by NUL: the words in order, the program first. An
+ * empty command line (a kernel thread, a zombie) gives none.
+ *
+ * @category converting
+ */
+export const argvOf = (cmdline: string): ReadonlyArray<string> => {
+  if (Str.isEmpty(cmdline)) return []
+  const words = Str.split("\u0000")(cmdline)
+  return Str.endsWith("\u0000")(cmdline) ? A.dropRight(words, 1) : words
+}
+
+/** The names Bun's binary goes by: `bun`, or `bun.native` where an installer's wrapper of that name runs it. */
+const bunNames = ["bun", "bun.native"]
+
+/**
+ * Whether `argv` is a `bun run`: its program's base name is `bun` or `bun.native`, at any path, and its first word that
+ * is not a flag is `run` (`bun run check`, `bun run --silent beep check run -- turbo`, `bun run <file> -- ci`).
+ *
+ * **Details**
+ *
+ * The command a person types to start the CLI, `bun run check` or `bun run beep ci preflight HEAD`, is the CLI's
+ * parent, and the process they usually kill. `bun <file>`, `bun x <tool>`, a shell, `lefthook`, `git` and `node` are
+ * not one.
+ *
+ * **Gotchas**
+ *
+ * A flag that takes a value written before `run` (`bun --cwd apps run x`) hides the `run`: such a parent is not taken
+ * for one, which leaves its child as unguarded against it as before, never signalled on a guess.
+ *
+ * @category predicates
+ */
+export const isBunRun = (argv: ReadonlyArray<string>): boolean => {
+  const program = O.flatMap(A.head(argv), (first) => A.last(Str.split("/")(first)))
+  const verb = A.findFirst(A.drop(argv, 1), (word) => !Str.startsWith("-")(word))
+  return O.exists(program, (name) => A.contains(bunNames, name)) && O.contains(verb, "run")
+}
+
 /** The programs that run a script named by their first argument, whose name alone says nothing. */
 const runners = ["bun", "node"]
 
