@@ -114,6 +114,7 @@ export class UserRow extends S.Opaque<UserRow, { readonly brand: unique symbol }
   S.Struct({
     id: UserId.pipe(S.annotateKey({ description: "The account's id" })),
     name: S.String.pipe(S.annotateKey({ description: "The account holder's name" })),
+    username: optionalSecret("The optional lowercase sign-in username"),
     email: secretText("The email the account signs in with"),
     emailVerified: S.BooleanFromBit.pipe(S.annotateKey({ description: "Whether the email was verified, 1 or 0" })),
     image: optionalText("The account's picture address, or none"),
@@ -133,6 +134,7 @@ export declare namespace UserRow {
   export interface Encoded {
     readonly id: UserId.Encoded
     readonly name: string
+    readonly username: string | null
     readonly email: string
     readonly emailVerified: 0 | 1
     readonly image: string | null

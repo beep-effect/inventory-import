@@ -229,6 +229,7 @@ const organizationRow = OrganizationRow.make({
 const userRow = UserRow.make({
   id: UserId.make("usr_round"),
   name: "Rhea Round",
+  username: O.none(),
   email: Redacted.make("rhea@round.test"),
   emailVerified: true,
   image: O.none(),
