@@ -803,7 +803,7 @@
     // `bun install` would run on the package as it was and be stored under the new patch's hash, then replayed
     // after the install. So every task that runs or type-checks code waits for this one, whichever script started
     // it (`bun run test` and `bun run beep check proofs` too), and a failure here runs none of them: every package task below
-    // (`beep patches check` refuses one that does not), and the two root tasks that read installed types. Never
+    // (`beep patches check` refuses one that does not), and the three laws that read installed types. Never
     // replayed; under a second. A waiting task takes this one's hash into its own: the files bun applies, which
     // every task has already, and the root's package.json, which says which file bun applies to which package
     // (turbo adds a package's own package.json to each of its tasks). So an edit to the root's package.json runs
@@ -846,23 +846,30 @@
     "private-paths:check": { "dependsOn": ["transit"], "cache": false },
     // No Promise is written (`beep laws promises`) but in an entry point it names: every code file git would commit
     // is an input, as for the try law, with the law's own source, and what its typed halves read besides: its profile,
-    // every tsconfig and every package.json, so a cached answer is never replayed over a changed one.
+    // every tsconfig and every workspace's manifest, and, as for `deprecated:check`, what is installed: the lockfile and
+    // the manifest of every installed package in the root's node_modules, so an install that changed a type the
+    // checker reads runs it again and nothing else does (goals/check-footprint, step 9). Turbo applies every `!` to
+    // every line, so node_modules is not excluded whole: only its code files and tsconfigs are.
     "promises:check": {
-      // TypeScript's checker also reads the installed packages' types, which turbo does not hash: never replayed.
-      "cache": false,
+      "dependsOn": ["patches:installed"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
-        "$TURBO_ROOT$/**/tsconfig*.json",
-        "$TURBO_ROOT$/**/package.json",
-        "!$TURBO_ROOT$/**/node_modules/**",
         "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
+        "$TURBO_ROOT$/turbo.json",
         "src/**"
       ],
       "outputs": []

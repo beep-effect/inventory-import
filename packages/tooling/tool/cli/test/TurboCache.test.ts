@@ -291,6 +291,36 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
+  it.effect.each([{ law: "promises:check" }, { law: "deprecated:check" }])(
+    "$law is cached on what is installed: the lockfile and every installed manifest are inputs, and none is taken out",
+    Effect.fnUntraced(function* ({ law }): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, law)) : []
+      )
+      expect(task).toHaveLength(1)
+      // Replayed when nothing it reads changed (goals/check-footprint, step 9): no `cache: false`.
+      expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([])
+      // It waits for the patches to be installed, as every task that reads installed types does.
+      expect(A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))).toContain("patches:installed")
+      const inputs = A.flatMap(task, (one) =>
+        A.flatMap(one.inputs.pipe(O.toArray, A.flatten), (entry) => (typeof entry === "string" ? [entry] : entry.globs))
+      )
+      expect(inputs).toEqual(
+        expect.arrayContaining([
+          "$TURBO_ROOT$/bun.lock",
+          "$TURBO_ROOT$/node_modules/*/package.json",
+          "$TURBO_ROOT$/node_modules/@*/*/package.json"
+        ])
+      )
+      // Turbo applies every `!` to every line: one that takes node_modules out whole takes the manifests with it, which
+      // the hash experiment showed (no installed manifest among the task's inputs).
+      expect(A.filter(inputs, (input) => Str.startsWith("!")(input) && Str.endsWith("node_modules/**")(input))).toEqual(
+        []
+      )
+    })
+  )
+
   it.effect.each([
     { task: "encoded:write", writer: "src/commands/Laws/Encoded.check.ts" },
     { task: "examples:write", writer: "src/commands/Docs/Examples.task.ts" }
