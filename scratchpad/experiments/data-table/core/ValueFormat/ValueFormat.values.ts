@@ -10,8 +10,8 @@
  * upper-case wire enum as a mapped kit that decodes to a lower-camel literal.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -69,7 +69,7 @@ export declare namespace ValueFormatKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof ValueFormatKind.Encoded
+  export type Encoded = "Number" | "Timestamp" | "Date" | "Boolean" | "KnownType"
 }
 
 /**
@@ -125,7 +125,16 @@ export declare namespace NumberFormatKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof NumberFormatKind.Encoded
+  export type Encoded =
+    | "Standard"
+    | "FixedValues"
+    | "Currency"
+    | "StandardUnit"
+    | "CustomUnit"
+    | "Affix"
+    | "Duration"
+    | "Scale"
+    | "Ratio"
 }
 
 // -----------------------------------------------------------------------------
@@ -182,7 +191,7 @@ export declare namespace NumberNotation {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof NumberNotation.Encoded
+  export type Encoded = "Standard" | "Scientific" | "Engineering" | "Compact"
 }
 
 /**
@@ -238,7 +247,7 @@ export declare namespace NumberRoundingMode {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof NumberRoundingMode.Encoded
+  export type Encoded = "Ceil" | "Floor" | "RoundClosest"
 }
 
 /**
@@ -291,7 +300,7 @@ export declare namespace CurrencyStyle {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof CurrencyStyle.Encoded
+  export type Encoded = "Standard" | "Compact"
 }
 
 /**
@@ -346,7 +355,7 @@ export declare namespace NumberScale {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof NumberScale.Encoded
+  export type Encoded = "Thousands" | "Millions" | "Billions"
 }
 
 /**
@@ -402,7 +411,7 @@ export declare namespace NumberRatio {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof NumberRatio.Encoded
+  export type Encoded = "Percentage" | "PerMille" | "BasisPoints"
 }
 
 // -----------------------------------------------------------------------------
@@ -453,7 +462,7 @@ export declare namespace DurationPrecision {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof DurationPrecision.Encoded
+  export type Encoded = "Days" | "Hours" | "Minutes" | "Seconds" | "Auto"
 }
 
 /**
@@ -499,7 +508,7 @@ export declare namespace DurationInputUnit {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof DurationInputUnit.Encoded
+  export type Encoded = "Seconds" | "Milliseconds"
 }
 
 // -----------------------------------------------------------------------------
@@ -560,7 +569,14 @@ export declare namespace DatetimePreset {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof DatetimePreset.Encoded
+  export type Encoded =
+    | "DateFormatRelativeToNow"
+    | "DateFormatDate"
+    | "DateFormatYearAndMonth"
+    | "DateFormatDateTime"
+    | "DateFormatDateTimeShort"
+    | "DateFormatTime"
+    | "DateFormatIsoInstant"
 }
 
 // -----------------------------------------------------------------------------
@@ -607,5 +623,5 @@ export declare namespace KnownType {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof KnownType.Encoded
+  export type Encoded = "UserOrGroupId" | "ResourceRid" | "ArtifactGid"
 }

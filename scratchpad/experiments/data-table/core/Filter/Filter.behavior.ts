@@ -2,8 +2,8 @@
  * Constructors for every filter operator, the logical combinators and the fold over a filter tree.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
+
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as P from "effect/Predicate"

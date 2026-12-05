@@ -3,6 +3,8 @@ type: Decision
 title: "change classification, round two: what a document is, what it still runs, which jobs skip, and the goal"
 date: 2026-11-29
 state: answered
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-05-a-law-runs-when-its-inputs-changed-and-file-laws-by-file#a documents-only change runs every root law"
 ---
 
 Question: when a pull request changes only documents, what still runs; what counts as a document; which jobs may be
