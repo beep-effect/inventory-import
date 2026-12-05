@@ -258,7 +258,7 @@ const bearerToken = (request: Request): O.Option<string> => {
  * Verifies one bearer access token against the auth instance's key set: signature, issuer, audience, expiry, the
  * `at+jwt` type and the required scope.
  *
- * @category effects
+ * @category programs
  */
 export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")(function* (
   auth: GrantStore,
@@ -288,7 +288,7 @@ export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")
 /**
  * Whether a consent row still ties this user, client and organization together.
  *
- * @category effects
+ * @category predicates
  */
 export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(function* (
   auth: GrantStore,
@@ -309,6 +309,11 @@ export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(fun
   return (rows ?? []).length > 0
 })
 
+/**
+ * Better Auth for one isolate: its HTTP handler, the session lookup, and the MCP bearer check when the site mounts it.
+ *
+ * @category services
+ */
 export interface BetterAuthShape {
   /** Answers one /api/auth request with Better Auth's handler. */
   readonly handle: (request: Request) => Effect.Effect<Response, BetterAuthError>
