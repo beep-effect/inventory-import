@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * Shares series labels, icons and theme colors between a responsive chart, its tooltip and its legend. Each
+ * chart scopes its color variables to its own container.
  *
  * @packageDocumentation
  */

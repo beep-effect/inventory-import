@@ -1,6 +1,6 @@
 /**
- * Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), its React hooks refused where they
- * are used (React imported whole: imports.md, IM-7) and the library's context kept; no longer as its registry has it.
+ * Renders a one-time code as individual character slots. Each slot reads its character, active state and caret
+ * from the input context, so the group behaves as one input.
  *
  * @packageDocumentation
  */

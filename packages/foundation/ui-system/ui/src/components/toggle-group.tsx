@@ -1,6 +1,6 @@
 /**
- * Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), its React hooks refused where they
- * are used (React imported whole: imports.md, IM-7) and the context kept; no longer as its registry has it.
+ * Shares size, appearance and spacing across a group of toggle buttons while allowing an item to supply its own
+ * presentation.
  *
  * @packageDocumentation
  */

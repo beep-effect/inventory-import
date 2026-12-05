@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ * Groups a form control with its label, description and validation messages. Field groups and fieldsets supply
+ * layout and semantics when several controls belong together.
  *
  * @packageDocumentation
  */
