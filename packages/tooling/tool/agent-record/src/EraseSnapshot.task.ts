@@ -54,6 +54,7 @@ const stopped = (location: string) =>
     reason: `Evidence could not be fully read or decoded at ${location}. No erase started; coverage is incomplete.`
   })
 const manifestJson = S.fromJsonString(Manifest)
+// literal-case: the ingest Worker stores and reads R2 objects under the lowercase evidence/ prefix.
 const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
 
 /** Read all pages and verify segment content names before using a manifest to join chunks. */
