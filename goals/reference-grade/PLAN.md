@@ -502,7 +502,7 @@ Their later runs test the combined changes. The repair PRs in the table carry th
 ## Current blocker
 
 The [main-push streak](history/2026-12-04-live-queue-merge-runs.md#twenty-consecutive-green-pushes) has passed.
-The scheduled proof streak remains open. The [fifth item-field trial](history/2026-12-05-item-field-5.md) passed hosted CI and identified five refusals. A fresh trial is due after the diagnostic fixes reach the reference. The review-rule and context-package trials
+The scheduled proof streak remains open. The [fifth item-field trial](history/2026-12-05-item-field-5.md) passed hosted CI and identified five refusals. Both diagnostic fixes reached the reference at `a4b45153`. The trial owner has that commit for a fresh independent run. The review-rule and context-package trials
 passed at the recorded pin. The independent re-rating waits for Alchemy domain uptake and repository acceptance
 to finish. Staging import reconciled all 200 rows, but Take back stayed disabled and the inventory remained 155 above baseline. Six rows in step 9 remain open (6, 7, 9, 10, 13 and 17).
 
