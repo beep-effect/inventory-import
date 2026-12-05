@@ -9,7 +9,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { syncSentence } from "../src/Sync.schema.ts"
-import { configSync, coveredBy } from "../src/commands/ConfigSync/ConfigSync.task.ts"
+import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
 
@@ -581,17 +581,6 @@ describe("config-sync", () => {
     })
   )
 
-  it("counts a main project as covered only by a test project with the same options that includes its folders", () => {
-    const main = { extends: "../../tsconfig.base.json", include: ["src"], compilerOptions: { types: ["node"] } }
-    const test = { extends: "../../tsconfig.base.json", include: ["src", "test"], compilerOptions: { types: ["node"] } }
-    expect(coveredBy(main, test)).toBe(true)
-    expect(coveredBy(test)(main)).toBe(true)
-    expect(coveredBy({ ...main, compilerOptions: { types: [] } }, test)).toBe(false)
-    expect(coveredBy({ ...main, include: ["src", "scripts"] }, test)).toBe(false)
-    expect(coveredBy(main, { ...test, exclude: ["test/fixtures"] })).toBe(false)
-    expect(coveredBy({}, {})).toBe(false)
-  })
-
   it.effect(
     "asks no program of a main project its test project holds with the same options, and asks one where they differ",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -600,6 +589,7 @@ describe("config-sync", () => {
       const result = yield* run(
         {
           "package.json": json({ name: "root", workspaces: ["packages/*"] }),
+          "tsconfig.base.json": "{}",
           "packages/one/package.json": json({
             name: "@x/one",
             scripts: { ...scripts, check: "tsrs -p tsconfig.test.json" }
@@ -616,7 +606,7 @@ describe("config-sync", () => {
         { files: ["packages/two/package.json"] }
       )
       expect(A.filter(result.before, Str.includes("packages/"))).toEqual([
-        "err:   packages/two/package.json:4  the `check` script, from the package's projects and ceiling file: found without tsrs -p tsconfig.json, expected with tsrs -p tsconfig.json"
+        "err:   packages/two/package.json:1  the `check` script, from the package's projects and ceiling file: found without tsrs -p tsconfig.json, expected with tsrs -p tsconfig.json"
       ])
     })
   )

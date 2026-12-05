@@ -8,7 +8,6 @@ import * as R from "effect/Record"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { boundaries, boundariesSentence, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
-import { answeredBy, readDeclarations } from "../src/commands/Laws/internal/declaresCode.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type PkgOptions = { readonly dependencies?: Record<string, string> }
@@ -1099,23 +1098,6 @@ describe("laws boundaries", () => {
   // One program type-checks a package's source with its tests, so the source alone is held by these rules.
   describe("a package's source and its tests", () => {
     const decision = "explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md"
-
-    it("answers a specifier by the same name, or by a pattern with one star", () => {
-      expect(answeredBy("./a.ttl?raw", "*?raw")).toBe(true)
-      expect(answeredBy("*?raw")("./a.ttl")).toBe(false)
-      expect(answeredBy("effect/Schema", "effect/Schema")).toBe(true)
-      expect(answeredBy("?raw", "a*?raw")).toBe(false)
-    })
-
-    it("reads declarations and references from the tree, not from text inside a string", () => {
-      expect(
-        readDeclarations({
-          file: "a.ts",
-          source:
-            '/// <reference path="../test/globals.d.ts" />\ndeclare global {\n  interface Window { readonly mark: string }\n}\ndeclare module "*?raw" {\n  const text: string\n  export default text\n}\nexport const fixture = `declare module "x" {}`\n'
-        })
-      ).toStrictEqual({ modules: ["*?raw"], global: true, references: ["../test/globals.d.ts"] })
-    })
 
     it.effect(
       "refuses a source file that imports or references its package's tests, and lets a test import the source",

@@ -150,22 +150,9 @@ export declare namespace TsconfigFile {
   }
 }
 
-/**
- * A tsconfig read whole: the keys that say which files its program holds, and every other key, which says how they
- * are checked.
- *
- * @category schemas
- */
-export const TsconfigObject = S.Record(S.String, S.Unknown).pipe(
-  $I.annotate("TsconfigObject", { description: "A tsconfig file, every key of it" })
-)
-
-export type TsconfigObject = typeof TsconfigObject.Type
-
-export declare namespace TsconfigObject {
-  /** The encoded value of `TsconfigObject`, written out. */
-  export type Encoded = { readonly [key: string]: unknown }
-}
+/** A tsconfig read whole: the keys that say which files its program holds, and every other key, which says how. */
+const TsconfigObject = S.Record(S.String, S.Unknown)
+type TsconfigObject = typeof TsconfigObject.Type
 
 /** The keys of a tsconfig that say which files its program holds; every other key says how they are checked. */
 const programKeys: ReadonlyArray<string> = ["include", "files", "exclude", "references"]
@@ -186,11 +173,8 @@ const listsNoFiles = (config: TsconfigObject): boolean =>
  * includes is included by the test one, and neither names files, exclusions or references. The main project is then
  * not type-checked on its own: one program holds the source and its tests, and `laws boundaries` holds what the
  * source alone proved (the src-only type check).
- *
- * @example coveredBy({ include: ["src"], compilerOptions: { types: ["node"] } }, { include: ["src", "test"], compilerOptions: { types: ["node"] } }) // true
- * @category rules
  */
-export const coveredBy: {
+const coveredBy: {
   (test: TsconfigObject): (main: TsconfigObject) => boolean
   (main: TsconfigObject, test: TsconfigObject): boolean
 } = dual(

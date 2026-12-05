@@ -57,14 +57,6 @@
  * `apps/inventory/test/server/` and all of `apps/model/`), and its browser code, the rest of it, imports only a
  * driver's browser half too.
  *
- * And a package's source leans on nothing of its own tests. A package whose two programs have the same options
- * type-checks its source and its tests in one program, so the source alone is never compiled; what that program proved
- * is held here instead. A file under `src` imports nothing and references nothing (`/// <reference path>`) in its
- * package's `test` folder. A file under `test` declares no global and no module by name (`declare global`, `declare
- * module "x"`), which the source would see too. A test may declare a module pattern (`declare module "*?raw"`), and an
- * import of the source that only such a pattern types is refused unless the source declares a pattern for it as well.
- * Declarations are read from the syntax tree, so one written inside a test's fixture text is not one.
- *
  * Every form of import is read: `import`, `export … from`, `import x = require(…)`, `require(…)` and `import(…)`.
  *
  * @packageDocumentation
@@ -84,6 +76,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { parseSync } from "oxc-parser"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { ContextLayer, FamilyName, UiSystemLayer, scratchpadFolder } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -95,9 +89,10 @@ import { objectOf, stringsIn } from "../../Sync.rules.ts"
 import { $I } from "../../internal/identity.ts"
 import { isWrittenExample } from "../Docs/Examples.rules.ts"
 import { Importer, Layer, endingOf, kinds, renamed } from "./Kinds.schema.ts"
-import { answeredBy, readDeclarations } from "./internal/declaresCode.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
 import { PatternReading, readPatternKey } from "./internal/patternKeysCode.ts"
+import type { Node } from "./internal/tryCode.ts"
+import { child, children, isNode, nodes, stringValueOf } from "./internal/tryCode.ts"
 
 /** A TypeScript module the boundaries law reads in a package's `src/` and `test/`: `.ts`, `.mts` or `.tsx`. */
 const ModuleFile = S.String.check(S.isPattern(/\.(m?ts|tsx)$/, { expected: "a .ts, .mts or .tsx file" })).pipe(
@@ -439,39 +434,6 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
-  export type IntoTests = Extract<BoundariesFinding, { readonly _tag: "IntoTests" }>
-  export namespace IntoTests {
-    export interface Encoded {
-      readonly _tag: "IntoTests"
-      readonly where: string
-      readonly specifier: string
-    }
-  }
-  export type TestGlobal = Extract<BoundariesFinding, { readonly _tag: "TestGlobal" }>
-  export namespace TestGlobal {
-    export interface Encoded {
-      readonly _tag: "TestGlobal"
-      readonly where: string
-    }
-  }
-  export type TestAugments = Extract<BoundariesFinding, { readonly _tag: "TestAugments" }>
-  export namespace TestAugments {
-    export interface Encoded {
-      readonly _tag: "TestAugments"
-      readonly where: string
-      readonly module: string
-    }
-  }
-  export type TestPatternOnly = Extract<BoundariesFinding, { readonly _tag: "TestPatternOnly" }>
-  export namespace TestPatternOnly {
-    export interface Encoded {
-      readonly _tag: "TestPatternOnly"
-      readonly where: string
-      readonly specifier: string
-      readonly pattern: string
-      readonly declaredIn: string
-    }
-  }
   export type UnknownFamily = Extract<BoundariesFinding, { readonly _tag: "UnknownFamily" }>
   export namespace UnknownFamily {
     export interface Encoded {
@@ -514,13 +476,87 @@ export declare namespace BoundariesFinding {
     | NotAKindPattern.Encoded
     | DeclaresScratchpad.Encoded
     | IntoScratchpad.Encoded
-    | IntoTests.Encoded
-    | TestGlobal.Encoded
-    | TestAugments.Encoded
-    | TestPatternOnly.Encoded
+    | { readonly _tag: "IntoTests"; readonly where: string; readonly specifier: string }
+    | { readonly _tag: "TestGlobal"; readonly where: string }
+    | { readonly _tag: "TestAugments"; readonly where: string; readonly module: string }
+    | {
+        readonly _tag: "TestPatternOnly"
+        readonly where: string
+        readonly specifier: string
+        readonly pattern: string
+        readonly declaredIn: string
+      }
     | UnknownFamily.Encoded
     | UnknownLayer.Encoded
 }
+
+// What one file declares for the whole program it is type-checked in, read from its syntax tree and its comments: the
+// modules it names in `declare module "x"`, whether it declares anything global, and the files its
+// `/// <reference path>` lines pull in. One program type-checks a package's source with its tests, so the rules of
+// `IntoTests`, `TestGlobal`, `TestAugments` and `TestPatternOnly` hold what the source's own program proved.
+/** What a file declares for every file of its program. */
+interface ProgramDeclarations {
+  /** The names in its `declare module "x"` blocks, as written: `*?raw`, `effect/Schema`. */
+  readonly modules: ReadonlyArray<string>
+  /** Whether it declares anything global: a `declare global` block, or a statement of a script. */
+  readonly global: boolean
+  /** The paths of its `/// <reference path="…" />` lines, as written. */
+  readonly references: ReadonlyArray<string>
+}
+
+const moduleDeclarations = (node: Node): ReadonlyArray<Node> =>
+  A.appendAll(
+    node.type === "TSModuleDeclaration" ? A.of(node) : A.empty<Node>(),
+    A.flatMap(children(node), moduleDeclarations)
+  )
+
+/** `declare module "x"`: the one statement of a script that declares nothing global. */
+const namesAModule = (statement: Node): boolean =>
+  statement.type === "TSModuleDeclaration" && O.isSome(O.flatMap(child(statement, "id"), stringValueOf))
+
+/** `/ <reference path="x" />`: a line comment's text after its two slashes. */
+const referencePattern = /^\/\s*<reference\s+path\s*=\s*["']([^"']+)["']\s*\/>\s*$/
+
+const referenceOf = (comment: unknown): O.Option<string> =>
+  O.liftPredicate(comment, P.isObject).pipe(
+    O.filter((line) => line["type"] === "Line"),
+    O.flatMap((line) => O.liftPredicate(line["value"], P.isString)),
+    O.flatMap((text) => O.fromNullishOr(referencePattern.exec(text))),
+    O.flatMap((match) => O.fromNullishOr(match[1]))
+  )
+
+/**
+ * The modules `source` declares, whether it declares a global, and the files it references.
+ */
+const readDeclarations = (input: { readonly file: string; readonly source: string }): ProgramDeclarations => {
+  const parsed = parseSync(input.file, input.source)
+  const declared = isNode(parsed.program) ? moduleDeclarations(parsed.program) : A.empty<Node>()
+  const statements = isNode(parsed.program) ? nodes(parsed.program["body"]) : A.empty<Node>()
+  const script = !parsed.module.hasModuleSyntax && A.some(statements, P.not(namesAModule))
+  return {
+    modules: A.getSomes(
+      A.map(declared, (node) => (node["kind"] === "global" ? O.none() : O.flatMap(child(node, "id"), stringValueOf)))
+    ),
+    global: script || A.some(declared, (node) => node["kind"] === "global"),
+    references: A.getSomes(A.map(A.isArray(parsed.comments) ? parsed.comments : [], referenceOf))
+  }
+}
+
+/**
+ * Whether a specifier is answered by a `declare module` name: the same text, or a name with one `*` whose two sides start
+ * and end the specifier, as TypeScript matches an ambient module's pattern.
+ */
+const answeredBy: {
+  (declared: string): (specifier: string) => boolean
+  (specifier: string, declared: string): boolean
+} = dual(2, (specifier: string, declared: string): boolean => {
+  const [before = "", after] = Str.split("*")(declared)
+  return after === undefined
+    ? declared === specifier
+    : specifier.length >= before.length + after.length &&
+        Str.startsWith(before)(specifier) &&
+        Str.endsWith(after)(specifier)
+})
 
 /** The app's server side, as a refusal names it: where it may import a host (`hostAppPlaces`). */
 const serverSide =

@@ -118,8 +118,8 @@ What changed:
 3. `create-package` writes `tsrs -p tsconfig.test.json` for a package that runs on Node (its two configs are the same
    but `include`) and both for a browser or screens package. `vendor sync` writes the single program too: the three
    vendored packages are among the 30. The parity test compares script names, not their text.
-4. The law, in `laws boundaries` (`Boundaries.check.ts`), over every workspace, read from the syntax tree by a new
-   reader (`internal/declaresCode.ts`), so a declaration inside a test's fixture text is not one:
+4. The law, in `laws boundaries` (`Boundaries.check.ts`), over every workspace, read from the syntax tree by a
+   private reader there (`readDeclarations`), so a declaration inside a test's fixture text is not one:
    - a file under `src` whose import, or `/// <reference path>`, reaches its package's `test` folder (`IntoTests`);
    - a file under `test` with a `declare global`, or with no `import` or `export` at all (`TestGlobal`), or with a
      `declare module` by name, an ambient module or an augmentation (`TestAugments`): in one program the source would
@@ -127,17 +127,20 @@ What changed:
    - an import under `src` that only a test's `declare module` pattern types, unless the source declares a pattern
      for it too (`TestPatternOnly`). Two of the 30 declare `*?raw` under `test/`
      (`packages/catalog/domain/test/raw.d.ts`, `packages/infra/test/raw.d.ts`), so without this rule a source file
-     could import `"x?raw"` and type-check by the tests' declaration with no import of `test/` at all. Read with `grep` before the change: no source file of the 30 imports
-   from `test/` or references it. The ontology's source imports `?raw` files, answered by its own
-   `src/raw.d.ts`, not by a test's. Two test files of the CLI (`Shapes.test.ts`, `ShapeRules.test.ts`) hold
+     could import `"x?raw"` and type-check by the tests' declaration with no import of `test/` at all.
+
+   Read with `grep` before the change: no source file of the 30 imports from `test/` or references it. The
+   ontology's source imports `?raw` files, answered by its own `src/raw.d.ts`, not by a test's. Two test files of the CLI (`Shapes.test.ts`, `ShapeRules.test.ts`) hold
    `declare module` and `declare global` as text inside fixtures, so the law reads declarations from the parsed
    file, not by matching lines.
-5. The boundaries law's doc block and `docs/standards/new-packages.md` say so. `TurboCache.test.ts` is unchanged: no
+5. `docs/standards/new-packages.md` says so, and a comment beside the reader in the law. `TurboCache.test.ts` is unchanged: no
    task's inputs changed (`check` keeps `$TURBO_DEFAULT$`, so `tsconfig.json` is still in its hash).
 
-Held by tests, which CI runs: `Boundaries.test.ts` (each of the three rules, a fixture's text not read as a
-declaration, a pattern the source declares too passing) and `ConfigSync.test.ts` (`coveredBy` both ways, and a package
-with one program passing while one whose options differ is asked for `tsrs -p tsconfig.json`).
+Held by tests, which CI runs: `Boundaries.test.ts` (each of the four refusals, a fixture's text not read as a
+declaration, a pattern the source declares too passing), `Findings.test.ts` (each refusal's words) and
+`ConfigSync.test.ts` (a package with one program passing while one whose options differ is asked for
+`tsrs -p tsconfig.json`). Run on the real tree before pushing: `bun run beep laws boundaries` ("OK 43 workspaces") and
+`bun run beep config-sync --check` ("OK 1016 places").
 
 A test file with no `import` or `export` is a script, and everything it declares is global in the program: the law
 counts that as a `declare global` (a script whose only statements are `declare module "x"` blocks, as the two
