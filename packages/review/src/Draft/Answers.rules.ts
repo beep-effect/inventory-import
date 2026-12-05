@@ -57,7 +57,49 @@ export const RowAnswer = Data.taggedEnum<RowAnswer>()
  * @category getters
  */
 export const answerOf: {
+  /**
+   * Data-last. Leaving a problem with no actionable cell unanswered.
+   *
+   * **Example** (Leaving a problem with no actionable cell unanswered)
+   *
+   * ```ts
+   * import { answerOf } from "@inventory/review/Draft/Answers.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * const issue = Problem.make({ kind: "other" })
+   * answerOf(view)(issue)._tag // => "None"
+   * ```
+   */
   (view: RowView): (problem: Problem) => RowAnswer
+  /**
+   * Data-first. Offering a typed correction for the named cell.
+   *
+   * **Example** (Offering a typed correction for the named cell)
+   *
+   * ```ts
+   * import { answerOf } from "@inventory/review/Draft/Answers.rules"
+   * import { type RowView } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   * import { Problem } from "@inventory/review/Region/values/Problem.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * const issue = Problem.make({ kind: "missing", answer: { kind: "Type", column: "sku" } })
+   * answerOf(issue, view)._tag // => "Type"
+   * ```
+   */
   (problem: Problem, view: RowView): RowAnswer
 } = dual(2, (problem: Problem, view: RowView): RowAnswer => {
   if (ProblemAnswer.guards.Pick(problem.answer))

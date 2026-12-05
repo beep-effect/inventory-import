@@ -76,7 +76,39 @@ export type CellMark = typeof CellMark.Type
  * @category constructors
  */
 export const appliedMark: {
+  /**
+   * Data-last. Recording a change applied by a rule.
+   *
+   * **Example** (Recording a change applied by a rule)
+   *
+   * ```ts
+   * import { appliedMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import { Fix } from "@inventory/review/Region/values/Fix.value"
+   * import { Why } from "@inventory/review/Region/values/Why.value"
+   * import * as O from "effect/Option"
+   *
+   * const fix = Fix.make({ column: "unit", confidence: O.none(), to: "EA", kind: "Fix", why: Why.make({ basis: "File heading" }) })
+   *
+   * appliedMark("ea", false)(fix).how.kind // => "Ruled"
+   * ```
+   */
   (from: string, accepted: boolean): (fix: Fix) => CellMark.Applied
+  /**
+   * Data-first. Recording a change accepted by the reviewer.
+   *
+   * **Example** (Recording a change accepted by the reviewer)
+   *
+   * ```ts
+   * import { appliedMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import { Fix } from "@inventory/review/Region/values/Fix.value"
+   * import { Why } from "@inventory/review/Region/values/Why.value"
+   * import * as O from "effect/Option"
+   *
+   * const fix = Fix.make({ column: "unit", confidence: O.none(), to: "EA", kind: "Fix", why: Why.make({ basis: "File heading" }) })
+   *
+   * appliedMark(fix, "ea", true).how.kind // => "Accepted"
+   * ```
+   */
   (fix: Fix, from: string, accepted: boolean): CellMark.Applied
 } = dual(3, (fix: Fix, from: string, accepted: boolean): CellMark.Applied => ({
   state: "Applied",
@@ -95,7 +127,29 @@ const typedHow: AppliedHow = { kind: "Typed" }
  * @category constructors
  */
 export const typedMark: {
+  /**
+   * Data-last. Keeping the original spelling of a manual edit.
+   *
+   * **Example** (Keeping the original spelling of a manual edit)
+   *
+   * ```ts
+   * import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
+   *
+   * typedMark("EA")("ea").from // => "ea"
+   * ```
+   */
   (to: string): (from: string) => CellMark.Applied
+  /**
+   * Data-first. Marking a manual edit as applied.
+   *
+   * **Example** (Marking a manual edit as applied)
+   *
+   * ```ts
+   * import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
+   *
+   * typedMark("ea", "EA").how.kind // => "Typed"
+   * ```
+   */
   (from: string, to: string): CellMark.Applied
 } = dual(2, (from: string, to: string): CellMark.Applied => ({ state: "Applied", from, to, how: typedHow }))
 
@@ -129,7 +183,40 @@ export const markSourceOf = (mark: CellMark): O.Option<MarkSource> =>
  * @category constructors
  */
 export const proposalMark: {
+  /**
+   * Data-last. Showing a suggestion as pending.
+   *
+   * **Example** (Showing a suggestion as pending)
+   *
+   * ```ts
+   * import { proposalMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import { Fix } from "@inventory/review/Region/values/Fix.value"
+   * import { Why } from "@inventory/review/Region/values/Why.value"
+   * import * as O from "effect/Option"
+   *
+   * const fix = Fix.make({ column: "unit", confidence: O.none(), to: "EA", kind: "Fix", why: Why.make({ basis: "File heading" }) })
+   *
+   * proposalMark("ea")(fix).state // => "Proposed"
+   * ```
+   */
   (from: string): (fix: Fix) => CellMark.Proposed
+  /**
+   * Data-first. Keeping the old spelling until the proposal is accepted.
+   *
+   * **Example** (Keeping the old spelling until the proposal is accepted)
+   *
+   * ```ts
+   * import { proposalMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import { Fix } from "@inventory/review/Region/values/Fix.value"
+   * import { Why } from "@inventory/review/Region/values/Why.value"
+   * import * as O from "effect/Option"
+   *
+   * const fix = Fix.make({ column: "unit", confidence: O.none(), to: "EA", kind: "Fix", why: Why.make({ basis: "File heading" }) })
+   *
+   * const proposal = proposalMark(fix, "ea")
+   * Array.of(proposal.from, proposal.to) // => ["ea", "EA"]
+   * ```
+   */
   (fix: Fix, from: string): CellMark.Proposed
 } = dual(2, (fix: Fix, from: string): CellMark.Proposed => ({
   state: "Proposed",

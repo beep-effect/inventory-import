@@ -125,7 +125,36 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
 
   /** The problem naming only these rivals. */
   static readonly withRivals: {
+    /**
+     * Data-last. Keeping the original rival list intact.
+     *
+     * **Example** (Keeping the original rival list intact)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import * as O from "effect/Option"
+     *
+     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(["row-2"]) })
+     *
+     * const revised = Problem.withRivals(["row-6"])(issue)
+     * Array.of(O.getOrNull(issue.rivals), O.getOrNull(revised.rivals)) // => [["row-2"], ["row-6"]]
+     * ```
+     */
     (rivals: ReadonlyArray<RowKey>): (problem: Problem) => Problem
+    /**
+     * Data-first. Replacing the rows named as duplicates.
+     *
+     * **Example** (Replacing the rows named as duplicates)
+     *
+     * ```ts
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import * as O from "effect/Option"
+     *
+     * const issue = Problem.make({ kind: "duplicate", rivals: O.some(["row-2"]) })
+     *
+     * O.getOrNull(Problem.withRivals(issue, ["row-8"]).rivals) // => ["row-8"]
+     * ```
+     */
     (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem
   } = dual(2, (problem: Problem, rivals: ReadonlyArray<RowKey>): Problem =>
     Problem.make({ ...problem, rivals: O.some(rivals) })

@@ -64,7 +64,33 @@ export const TotalCells = Object.assign(
  * @category getters
  */
 export const originText: {
+  /**
+   * Data-last. Reading an absent source column as empty text.
+   *
+   * **Example** (Reading an absent source column as empty text)
+   *
+   * ```ts
+   * import { originText, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * originText("note")(cells) // => ""
+   * ```
+   */
   (column: string): (cells: TotalCells) => string
+  /**
+   * Data-first. Reading the SKU from a completed row.
+   *
+   * **Example** (Reading the SKU from a completed row)
+   *
+   * ```ts
+   * import { originText, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * originText(cells, "sku") // => "Q-12"
+   * ```
+   */
   (cells: TotalCells, column: string): string
 } = dual(2, TotalCells.textOrEmpty)
 

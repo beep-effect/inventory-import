@@ -136,7 +136,43 @@ export type RowView = typeof RowView.Type
  * @category getters
  */
 export const proposedMark: {
+  /**
+   * Data-last. Ignoring marks when no column is selected.
+   *
+   * **Example** (Ignoring marks when no column is selected)
+   *
+   * ```ts
+   * import { type RowView, proposedMark } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * O.isNone(proposedMark(O.none())(view)) // => true
+   * ```
+   */
   (column: O.Option<ColumnKey>): (view: RowView) => O.Option<CellMark.Proposed>
+  /**
+   * Data-first. Reading an unmarked cell.
+   *
+   * **Example** (Reading an unmarked cell)
+   *
+   * ```ts
+   * import { type RowView, proposedMark } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * O.isNone(proposedMark(view, O.some("sku"))) // => true
+   * ```
+   */
   (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed>
 } = dual(2, (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed> =>
   O.filter(
@@ -151,7 +187,46 @@ export const proposedMark: {
  * @category getters
  */
 export const firstCellName: {
+  /**
+   * Data-last. Leaving a row unnamed when no column is visible.
+   *
+   * **Example** (Leaving a row unnamed when no column is visible)
+   *
+   * ```ts
+   * import { type RowView, firstCellName } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   * import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * O.isNone(firstCellName(O.none())(view)) // => true
+   * ```
+   */
   (first: O.Option<ReviewColumn>): (view: RowView) => O.Option<string>
+  /**
+   * Data-first. Naming the row by its first visible column.
+   *
+   * **Example** (Naming the row by its first visible column)
+   *
+   * ```ts
+   * import { type RowView, firstCellName } from "@inventory/review/Draft/values/RowView.value"
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+   * import * as O from "effect/Option"
+   * import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
+   *
+   * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+   * const cells = totalCells([{ id: "sku" }], row.cells)
+   * const view: RowView = { status: "Ready", decided: O.none(), row, cells, original: cells, written: row.cells, marks: {} }
+   *
+   * const column = ReviewColumn.make({ display: (s) => s, id: "sku", label: "SKU", core: true })
+   * O.getOrNull(firstCellName(view, O.some(column))) // => "Q-12"
+   * ```
+   */
   (view: RowView, first: O.Option<ReviewColumn>): O.Option<string>
 } = dual(2, (view: RowView, first: O.Option<ReviewColumn>): O.Option<string> =>
   first.pipe(

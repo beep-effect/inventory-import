@@ -103,7 +103,40 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
 
   /** The row with its problem replaced: an open row when there is none. */
   static readonly withProblem: {
+    /**
+     * Data-last. Reopening a row after its issue is resolved.
+     *
+     * **Example** (Reopening a row after its issue is resolved)
+     *
+     * ```ts
+     * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import * as O from "effect/Option"
+     *
+     * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+     * const issue = Problem.make({ kind: "duplicate" })
+     *
+     * const flagged = ReviewRow.withProblem(row, O.some(issue))
+     * ReviewRow.withProblem(O.none())(flagged).standing.kind // => "Open"
+     * ```
+     */
     (problem: O.Option<Problem>): <Row extends ReviewRow>(row: Row) => Row
+    /**
+     * Data-first. Flagging an open row for review.
+     *
+     * **Example** (Flagging an open row for review)
+     *
+     * ```ts
+     * import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+     * import { Problem } from "@inventory/review/Region/values/Problem.value"
+     * import * as O from "effect/Option"
+     *
+     * const row = ReviewRow.make({ id: "row-4", line: 4, cells: { sku: "Q-12" } })
+     * const issue = Problem.make({ kind: "duplicate" })
+     *
+     * ReviewRow.withProblem(row, O.some(issue)).standing.kind // => "Problem"
+     * ```
+     */
     <Row extends ReviewRow>(row: Row, problem: O.Option<Problem>): Row
   } = dual(2, <Row extends ReviewRow>(row: Row, problem: O.Option<Problem>): Row => ({
     ...row,

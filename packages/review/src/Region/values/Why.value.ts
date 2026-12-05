@@ -66,7 +66,35 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
 
   /** First position of the choice in the fix's primary value and alternatives. */
   static readonly choicePosition: {
+    /**
+     * Data-first. Finding an alternative after the suggested value.
+     *
+     * **Example** (Finding an alternative after the suggested value)
+     *
+     * ```ts
+     * import { Why } from "@inventory/review/Region/values/Why.value"
+     * import * as O from "effect/Option"
+     *
+     * const fix = { to: "EA", why: Why.make({ basis: "File heading", alternatives: ["BOX"] }) }
+     *
+     * O.getOrNull(Why.choicePosition(fix, "BOX")) // => 1
+     * ```
+     */
     (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }, value: string): O.Option<number>
+    /**
+     * Data-last. Looking for an unlisted choice.
+     *
+     * **Example** (Looking for an unlisted choice)
+     *
+     * ```ts
+     * import { Why } from "@inventory/review/Region/values/Why.value"
+     * import * as O from "effect/Option"
+     *
+     * const fix = { to: "EA", why: Why.make({ basis: "File heading", alternatives: ["BOX"] }) }
+     *
+     * O.isNone(Why.choicePosition("SET")(fix)) // => true
+     * ```
+     */
     (value: string): (fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> }) => O.Option<number>
   } = dual(
     2,

@@ -235,7 +235,33 @@ export declare namespace ImportChange {
  * @category converting
  */
 export const changeFromMark: {
+  /**
+   * Data-first. Recording a changed cell as a manual decision.
+   *
+   * **Example** (Recording a changed cell as a manual decision)
+   *
+   * ```ts
+   * import { changeFromMark } from "@inventory/review/Region/values/ImportChange.value"
+   * import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import * as O from "effect/Option"
+   *
+   * O.map(changeFromMark("unit", typedMark("ea", "EA")), (change) => change.to) // => O.some("EA")
+   * ```
+   */
   (column: string, mark: CellMark): O.Option<ImportChange>
+  /**
+   * Data-last. Omitting manual edits that left the cell unchanged.
+   *
+   * **Example** (Omitting manual edits that left the cell unchanged)
+   *
+   * ```ts
+   * import { changeFromMark } from "@inventory/review/Region/values/ImportChange.value"
+   * import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(changeFromMark(typedMark("EA", "EA"))("unit")) // => true
+   * ```
+   */
   (mark: CellMark): (column: string) => O.Option<ImportChange>
 } = dual(2, (column: string, mark: CellMark): O.Option<ImportChange> => {
   if (!CellMark.guards.Applied(mark) || mark.from === mark.to) return O.none()

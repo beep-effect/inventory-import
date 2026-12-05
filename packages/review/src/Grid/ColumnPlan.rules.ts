@@ -55,7 +55,34 @@ class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>
  * @category predicates
  */
 export const sameColumnPlan: {
+  /**
+   * Data-last. Comparing a new layout with the saved one.
+   *
+   * **Example** (Comparing a new layout with the saved one)
+   *
+   * ```ts
+   * import { planColumns, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
+   *
+   * const layout = () => planColumns({ columns: [], room: 300, fixed: 20 })
+   *
+   * const matches = sameColumnPlan(layout())
+   * matches(layout()) // => true
+   * ```
+   */
   (that: ColumnPlan): (self: ColumnPlan) => boolean
+  /**
+   * Data-first. Recognizing equivalent layouts computed independently.
+   *
+   * **Example** (Recognizing equivalent layouts computed independently)
+   *
+   * ```ts
+   * import { planColumns, sameColumnPlan } from "@inventory/review/Grid/ColumnPlan.rules"
+   *
+   * const layout = () => planColumns({ columns: [], room: 300, fixed: 20 })
+   *
+   * sameColumnPlan(layout(), layout()) // => true
+   * ```
+   */
   (self: ColumnPlan, that: ColumnPlan): boolean
 } = dual(2, S.toEquivalence(ColumnPlan))
 

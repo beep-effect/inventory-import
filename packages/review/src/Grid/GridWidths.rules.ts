@@ -55,7 +55,35 @@ const actionsMost = 360
  * @category getters
  */
 export const cellText: {
+  /**
+   * Data-last. Reading an absent source column as empty text.
+   *
+   * **Example** (Reading an absent source column as empty text)
+   *
+   * ```ts
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { cellText } from "@inventory/review/Grid/GridWidths.rules"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * cellText("note")(cells) // => ""
+   * ```
+   */
   (column: string): (cells: TotalCells) => string
+  /**
+   * Data-first. Reading the SKU from a completed row.
+   *
+   * **Example** (Reading the SKU from a completed row)
+   *
+   * ```ts
+   * import { totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import { cellText } from "@inventory/review/Grid/GridWidths.rules"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * cellText(cells, "sku") // => "Q-12"
+   * ```
+   */
   (cells: TotalCells, column: string): string
 } = dual(2, TotalCells.textOrEmpty)
 
@@ -228,7 +256,29 @@ export const measureNeeds = (input: {
  * @category getters
  */
 export const xsButton: {
+  /**
+   * Data-last. Measuring labels with the same button padding.
+   *
+   * **Example** (Measuring labels with the same button padding)
+   *
+   * ```ts
+   * import { xsButton } from "@inventory/review/Grid/GridWidths.rules"
+   *
+   * xsButton(false)("") // => 16
+   * ```
+   */
   (outline: boolean): (words: string) => number
+  /**
+   * Data-first. Accounting for both outline edges.
+   *
+   * **Example** (Accounting for both outline edges)
+   *
+   * ```ts
+   * import { xsButton } from "@inventory/review/Grid/GridWidths.rules"
+   *
+   * xsButton("Save", true) - xsButton("Save", false) // => 2
+   * ```
+   */
   (words: string, outline: boolean): number
 } = dual(
   2,
