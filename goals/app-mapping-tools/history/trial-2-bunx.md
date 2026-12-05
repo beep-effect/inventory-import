@@ -50,3 +50,20 @@ Codex and Grok harness receipt, which identifies the event files and their hashe
 `b4dc6d51093bfee0919b04b048a957427e4a94765f173fcf3ea00db5cf34b6c8` (tbk-worker, all four servers) and
 `429d520031dbd9019340044520fd00a9921328a2a3946721a6ce441a23dce3ca` (workstation, servers 1 and 2); the raw event
 files stay in each machine's external data folder.
+
+## Four more servers, startup only
+
+Another session on December 5 started four more servers under bunx. Each answered MCP initialization and listed its
+tools. No harness called a tool on them, so none of the four has passed trial 2.
+
+| Command | Tools listed |
+| --- | ---: |
+| `op run -- bunx firecrawl-mcp@3.42.0` | 34 |
+| `bunx designlang@13.4.1 mcp` | 17 |
+| `bunx agent-browser@0.45.0 mcp` | 33 |
+| `bunx shadcn@4.24.1 mcp` | 7 |
+
+The repository pins shadcn 4.23.0, which was not run. dembrandt 0.44.0 also starts as
+`bunx -p dembrandt@0.44.0 dembrandt-mcp`, with the same 21 tools as above. With no MCP roots, chrome-devtools-mcp limits
+its file tools to the operating system's temporary directory unless it is given `--allow-unrestricted-paths`. Its pin
+keeps that limit.
