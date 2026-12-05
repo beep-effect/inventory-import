@@ -878,7 +878,7 @@ it.effect(
     }).toMatchObject({
       choicesBefore: expect.arrayContaining(["Keep this tab's", "Use the closed tab's"]),
       choicesAfter: expect.arrayContaining(["Keep this tab's", "Use the closed tab's"]),
-      savedCommands: expect.arrayContaining([closedAct.commandId])
+      savedCommands: [localAct.commandId, closedAct.commandId]
     })
   })
 )
