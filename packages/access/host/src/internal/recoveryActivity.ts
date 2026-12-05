@@ -48,6 +48,7 @@ export const resetAuthenticator = Effect.fn("AccountRecovery.reset")(function* (
   readonly actor: RecoveryActor
   readonly operators: ReadonlyArray<string>
   readonly target: string
+  readonly factorId: string
   readonly operationId: string
 }): Effect.fn.Return<void, APIError> {
   const answer = yield* Effect.tryPromise({
@@ -56,12 +57,14 @@ export const resetAuthenticator = Effect.fn("AccountRecovery.reset")(function* (
         `WITH operator AS MATERIALIZED (${operator} AND u.id <> $4),
       prior AS (
         SELECT id FROM "accountRecovery" WHERE id=$5 AND "memberId"=$4 AND "operatorId"=$1
+      ), reviewed_factor AS (
+        DELETE FROM "twoFactor" t WHERE t."userId"=$4 AND t.id=$6 AND t.verified IS NOT FALSE
+          AND EXISTS(SELECT 1 FROM operator) AND NOT EXISTS(SELECT 1 FROM prior)
+          AND EXISTS(SELECT 1 FROM "user" u WHERE u.id=$4 AND u."twoFactorEnabled")
+        RETURNING t."userId"
       ), recovered AS (
         UPDATE "user" SET "twoFactorEnabled"=false, "updatedAt"=CURRENT_TIMESTAMP
-        WHERE id=$4 AND "twoFactorEnabled" AND EXISTS (SELECT 1 FROM operator)
-          AND NOT EXISTS (SELECT 1 FROM prior) RETURNING id
-      ), factors AS (
-        DELETE FROM "twoFactor" USING recovered WHERE "twoFactor"."userId"=recovered.id
+        WHERE id IN (SELECT "userId" FROM reviewed_factor) RETURNING id
       ), sessions AS (
         DELETE FROM session USING recovered WHERE session."userId"=recovered.id
       ), challenges AS (
@@ -79,7 +82,7 @@ export const resetAuthenticator = Effect.fn("AccountRecovery.reset")(function* (
       )
       SELECT EXISTS(SELECT 1 FROM operator) AS authorized,
         (EXISTS(SELECT 1 FROM recorded) OR EXISTS(SELECT 1 FROM prior)) AS recorded`,
-        [input.actor.userId, input.actor.sessionId, input.operators, input.target, input.operationId]
+        [input.actor.userId, input.actor.sessionId, input.operators, input.target, input.operationId, input.factorId]
       ),
     catch: unavailable
   })
@@ -90,7 +93,7 @@ export const resetAuthenticator = Effect.fn("AccountRecovery.reset")(function* (
     return yield* Effect.fail(
       APIError.from("CONFLICT", {
         code: "RECOVERY_NOT_APPLIED",
-        message: "No enrolled authenticator was reset for this account."
+        message: "Review this account again. Its enrolled authenticator has changed."
       })
     )
 })
@@ -100,7 +103,7 @@ interface ReviewAccount {
   readonly id: string
   readonly name: string
   readonly email: string
-  readonly enrolled: boolean
+  readonly factorId: string | null
 }
 
 /**
@@ -118,7 +121,8 @@ export const reviewRecoveryAccount = Effect.fn("AccountRecovery.review")(functio
     try: () =>
       input.pool.query<ReviewAccount>(
         `WITH operator AS (${operator})
-         SELECT u.id,u.name,u.email,u."twoFactorEnabled" IS TRUE AS enrolled FROM "user" u
+         SELECT u.id,u.name,u.email,t.id AS "factorId" FROM "user" u
+         LEFT JOIN "twoFactor" t ON t."userId"=u.id AND u."twoFactorEnabled" AND t.verified IS NOT FALSE
          WHERE lower(u.email)=$4 AND EXISTS(SELECT 1 FROM operator) LIMIT 2`,
         [input.actor.userId, input.actor.sessionId, input.operators, input.email]
       ),

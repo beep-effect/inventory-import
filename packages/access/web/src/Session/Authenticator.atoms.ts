@@ -87,7 +87,12 @@ const recoveryEntries = S.Array(
 )
 const readActivity = S.decodeUnknownEffect(S.Struct({ entries: recoveryEntries, canReview: S.Boolean }))
 const readAccount = S.decodeUnknownEffect(
-  S.Struct({ id: UserId, name: S.NonEmptyString, email: S.String.pipe(S.RedactedFromValue), enrolled: S.Boolean })
+  S.Struct({
+    id: UserId,
+    name: S.NonEmptyString,
+    email: S.String.pipe(S.RedactedFromValue),
+    factorId: S.OptionFromNullOr(S.NonEmptyString)
+  })
 )
 
 /**
@@ -124,8 +129,8 @@ export const reviewedRecovery = (target: UserId) => {
   )
   return {
     activity,
-    reset: Atom.fn((identityVerified: boolean, get) =>
-      post({ path: "account-recovery/reset", fields: { target, operationId, identityVerified } }).pipe(
+    reset: Atom.fn((confirmation: { readonly identityVerified: boolean; readonly factorId: string }, get) =>
+      post({ path: "account-recovery/reset", fields: { target, operationId, ...confirmation } }).pipe(
         Effect.flatMap(S.decodeUnknownEffect(S.Struct({ status: S.Literal(true) }))),
         Effect.tap(() => Effect.sync(() => get.refresh(activity))),
         Effect.asVoid

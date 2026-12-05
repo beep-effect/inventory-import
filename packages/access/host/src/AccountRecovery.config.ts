@@ -91,7 +91,12 @@ export const accountRecovery = (input: {
           {
             method: "POST",
             body: S.toStandardSchemaV1(
-              S.Struct({ target: UserId, operationId: RequestId, identityVerified: S.Literal(true) })
+              S.Struct({
+                target: UserId,
+                factorId: S.NonEmptyString,
+                operationId: RequestId,
+                identityVerified: S.Literal(true)
+              })
             ),
             use: [freshSessionMiddleware]
           },
@@ -102,6 +107,7 @@ export const accountRecovery = (input: {
               ...input,
               target: ctx.body.target,
               operationId: ctx.body.operationId,
+              factorId: ctx.body.factorId,
               actor: { userId: user.id, sessionId: session.id }
             }).pipe(Effect.as({ status: true }), hook)
           }

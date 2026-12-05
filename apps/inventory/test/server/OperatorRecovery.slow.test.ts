@@ -94,12 +94,23 @@ const requests = (auth: BetterAuthShape) => ({
         body: encode({ email: input.email })
       })
     ),
-  reset: (input: { readonly target: string; readonly cookie: string; readonly identityVerified: boolean }) =>
+  reset: (input: {
+    readonly target: string
+    readonly cookie: string
+    readonly identityVerified: boolean
+    readonly factorId: string
+    readonly operationId: string
+  }) =>
     auth.handle(
       new Request(testOrigin + "/api/auth/account-recovery/reset", {
         method: "POST",
         headers: { origin: testOrigin, cookie: input.cookie, "content-type": "application/json" },
-        body: encode({ target: input.target, operationId, identityVerified: input.identityVerified })
+        body: encode({
+          target: input.target,
+          operationId: input.operationId,
+          factorId: input.factorId,
+          identityVerified: input.identityVerified
+        })
       })
     )
 })
@@ -147,7 +158,7 @@ const fixtureFor = (operatorEmails: string) =>
       ])
     )
     yield* Effect.promise(() =>
-      pool.query('INSERT INTO "twoFactor"(id,secret,"backupCodes","userId") SELECT id,id,id,id FROM "user"')
+      pool.query(`INSERT INTO "twoFactor"(id,secret,"backupCodes","userId") SELECT 'factor-'||id,id,id,id FROM "user"`)
     )
     yield* Effect.promise(() =>
       pool.query(
@@ -216,7 +227,13 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
     > {
       const f = yield* fixtureFor(operatorEmail + "," + memberEmail)
       const target = f.operator
-      const request = { target, cookie: f.operatorCookie, identityVerified: true }
+      const request = {
+        target,
+        factorId: "factor-" + target,
+        operationId,
+        cookie: f.operatorCookie,
+        identityVerified: true
+      }
       const selfLookup = yield* f.review({ email: operatorEmail, cookie: f.operatorCookie })
       expect(selfLookup.status).toBe(403)
       const self = yield* f.reset(request)
@@ -230,9 +247,22 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
 
       const lookup = yield* f.review({ email: operatorEmail, cookie: f.first })
       expect(lookup.status).toBe(200)
-      const selected = yield* Effect.promise(() => lookup.json())
-      expect(selected).toEqual({ id: target, name: "Trial Operator", email: operatorEmail, enrolled: true })
-      const approved = yield* f.reset({ ...request, cookie: f.first })
+      const selected = yield* Effect.promise(() => lookup.text()).pipe(
+        Effect.flatMap(
+          S.decodeUnknownEffect(
+            S.fromJsonString(
+              S.Struct({
+                id: S.String,
+                name: S.String,
+                email: S.String,
+                factorId: S.NonEmptyString
+              })
+            )
+          )
+        )
+      )
+      expect(selected).toEqual({ id: target, name: "Trial Operator", email: operatorEmail, factorId: request.factorId })
+      const approved = yield* f.reset({ ...request, target: selected.id, factorId: selected.factorId, cookie: f.first })
       expect(approved.status).toBe(200)
       const ended = yield* f.mine(f.operatorCookie)
       expect(ended.status).toBe(401)
@@ -258,7 +288,13 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
     > {
       const f = yield* fixture
       const target = f.member
-      const request = { target, cookie: f.operatorCookie, identityVerified: true }
+      const request = {
+        target,
+        factorId: "factor-" + target,
+        operationId,
+        cookie: f.operatorCookie,
+        identityVerified: true
+      }
       const forbiddenLookup = yield* f.review({ email: memberEmail, cookie: f.otherCookie })
       expect(forbiddenLookup.status).toBe(403)
       const forbidden = yield* f.reset({ ...request, cookie: f.otherCookie })
@@ -323,6 +359,8 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       )
       const replay = yield* f.reset(request)
       expect(replay.status).toBe(200)
+      const staleReview = yield* f.reset({ ...request, operationId: "0fe5f85c-8631-45b9-ae32-11e8788ce9f0" })
+      expect(staleReview.status).toBe(409)
       const enrolledAgain = yield* Effect.promise(() =>
         f.pool.query('SELECT id FROM "twoFactor" WHERE "userId"=$1', [target])
       )

@@ -7,6 +7,7 @@
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -26,8 +27,10 @@ type ReviewAccount = Atom.Success<ReturnType<typeof operatorReview>>
 
 function ConfirmRecovery({
   actions,
+  factorId,
   name
 }: {
+  readonly factorId: string
   readonly actions: ReturnType<typeof reviewedRecovery>
   readonly name: string
 }) {
@@ -47,11 +50,15 @@ function ConfirmRecovery({
           I verified this member’s identity and confirmed they lost their authenticator and recovery codes.
         </Label>
       </div>
-      <Button variant="destructive" disabled={!verified || result.waiting} onClick={() => reset(verified)}>
+      <Button
+        variant="destructive"
+        disabled={!verified || result.waiting}
+        onClick={() => reset({ factorId, identityVerified: verified })}
+      >
         Reset authenticator for {name}
       </Button>
       {AsyncResult.isFailure(result) ? (
-        <p role="alert">Could not confirm the reset. Check this account’s activity before retrying.</p>
+        <p role="alert">Could not confirm the reset. Check the account activity, then review the account again.</p>
       ) : null}
     </div>
   )
@@ -64,11 +71,10 @@ function ReviewedAccount({ account, back }: { readonly account: ReviewAccount; r
       <h4>{account.name}</h4>
       <p>{Redacted.value(account.email)}</p>
       <AccountHistory history={actions.activity} own={false} />
-      {account.enrolled ? (
-        <ConfirmRecovery actions={actions} name={account.name} />
-      ) : (
-        <p>This account has no enrolled authenticator.</p>
-      )}
+      {O.match(account.factorId, {
+        onSome: (factorId) => <ConfirmRecovery actions={actions} name={account.name} factorId={factorId} />,
+        onNone: () => <p>This account has no enrolled authenticator.</p>
+      })}
       <Button variant="outline" onClick={back}>
         Choose another account
       </Button>
