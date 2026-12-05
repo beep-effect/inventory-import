@@ -16,7 +16,7 @@ import { RowKey } from "./RowKey.value.ts"
 
 /**
  * How many undo steps the review keeps, live and saved: the newest 200. Row decisions are kept apart from history, so
- * nothing decided is lost past it, only the undo of older steps (Benjamin, 2026-12-01).
+ * nothing decided is lost past it, only the undo of older steps.
  *
  * @category constants
  */

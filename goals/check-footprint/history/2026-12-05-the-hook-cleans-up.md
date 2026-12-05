@@ -289,3 +289,9 @@ pid,ppid,pgid,sid,etimes,rss,time,args` is the reading each time.
 
 If a guard exceeds its budget, the figures are written here as a finding; the knob is the guard's watching interval
 (5 seconds still keeps a step's worst case near 46 seconds).
+
+## A killed check and a killed push on hosted Linux
+
+On main `742e49ecc`, the observer sent SIGKILL to the outer `bun run check` while Turbo was running. It recorded five processes in that family before the signal and found zero survivors 60.16 seconds later. A real Git push through Lefthook reached preflight on the same revision against `0780a23ac`. The observer killed the lease owner while Turbo was running and found zero survivors after 60.11 seconds. It checked process start times across samples and looked for newly started Turbo, Vitest, workerd and guard processes across the runner. [Hosted job and process receipts](https://github.com/beep-effect/inventory-import/actions/runs/47525202651/job/145690123641)
+
+The interrupted normal push left its lease with `checkout-742e49eccf93` inside and a base ref under `refs/beep/pre-push/`. The next hooked push reported one dead lease, two removed folders and one removed ref. The observer verified the old lease path and ref had disappeared and that the replacement lease had a different name. After an interrupt to the replacement, its lease and the pre-push refs were gone too. A normal push stores its base in the lease ref. Only a draft comparison creates a separate baseline checkout. [Observer and assertions](https://github.com/beep-effect/inventory-import/blob/a301de874284a1b2e4ba910bc0214e6c19605b41/.github/check-footprint-guard/measure.py)

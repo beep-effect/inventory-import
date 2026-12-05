@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * The entry of the ontology's CLI: `bun src/bin.main.ts <command>` from `packages/ontology`, which the `package.json`
- * lines run by their names (`bun run reason` here, `bun run beep ontology write` at the root).
+ * Runs the ontology CLI. Use `bun run beep ontology write` to regenerate the ontology or the package’s `reason`
+ * command to invoke the reasoner.
  *
  * **Details**
  *

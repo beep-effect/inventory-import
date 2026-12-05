@@ -1,6 +1,5 @@
 /**
- * One phone queue's atoms, made once from the region it is in. The queue's runtime (`ReviewQueue.runtime.ts`) works
- * them out. Moved from `internal/ReviewQueue.tsx`.
+ * Creates one set of phone queue atoms for each review region.
  *
  * @packageDocumentation
  */

@@ -1,8 +1,6 @@
 /**
- * `bun run beep check packages`: every package task of `bun run beep check run --tier ci` and no root law, through the same runner.
- * CI's `rest` job runs it while the `laws` job runs `check laws` on a runner of its own (goals/ci-speed, step 12):
- * the two together are `check:ci`. The package tasks are the `ci` tier's in the CLI's table (`CheckTier.schema.ts`),
- * which `check run --tier ci` runs too (goals/merge-conflicts, step 5).
+ * Runs the CI tier's package tasks through the shared runner. Hosted CI can run these tasks on separate
+ * runners from the repository laws while using the same package-task definitions as `check run --tier ci`.
  *
  * @packageDocumentation
  */

@@ -304,7 +304,7 @@ export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.current
  * Puts the request's trace id in `referenceHeader` on every 5xx answer, the empty 500 of a handler that died
  * included: the page shows it as the reference of "Something went wrong on our side" (decision "the reference is the
  * trace id"). A pre-response handler, because a defect never comes back through the middleware as a response
- * (node_modules/effect/src/http/HttpEffect.ts, `handleCause`). Any other answer is left as it is.
+ * when `handleCause` converts the defect to an HTTP error. Any other answer is left as it is.
  *
  * @category layers
  */
@@ -336,7 +336,7 @@ export const HttpTracing = Layer.succeed(
   (request) => `${Span.httpMethod(request.method)} ${routeOf(request.url)}`
 )
 
-// Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
+// The alias distinguishes router registration from a React hook.
 const withRouter = HttpRouter.use
 
 /**
@@ -389,7 +389,7 @@ const collectorRefused = Effect.fnUntraced(function* (
 
 /**
  * One batch, through the relay, with what the relay leaves out of today's rule. The relay answers 502 for any batch
- * no collector took (node_modules/alchemy/src/TelemetryRelay.ts, `forward`): one it refused (a token it does not
+ * the collector did not accept: one it refused (a token it does not
  * accept, a batch it rejects, "too many requests") and one it never answered alike. So the client it sends through
  * keeps the collector's answer when that is not a 2xx: the page gets it unchanged, as Effect's `OtlpProxy` gave it
  * before, and only a collector that did not answer (stopped, or silent for `collectorWaits`) is a quiet 204. The body

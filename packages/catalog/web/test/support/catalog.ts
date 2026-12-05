@@ -24,7 +24,7 @@
  *
  * `configureCatalog` is module-wide: the last registry built binds the catalog for the whole file. Each `registryFor`
  * binds it again, so a test that builds its own registry is on its own runtimes; a test that calls `configureCatalog`
- * itself after (`UploadOwner.test.ts`) puts `time` into its own runtimes too, with `onTestClock(layer)` or
+ * itself afterward puts `time` into its own runtimes too, with `onTestClock(layer)` or
  * `ManagedRuntime.make(time)`, or its calls stay on the wall clock. A test that builds no registry runs on whatever
  * the file's last one bound.
  *
@@ -37,7 +37,7 @@
  * Moving time: `yield* TestClock.adjust(d)` runs every sleep due by then, in order. A wait in the test's own fiber
  * hangs (nothing moves the clock while it waits): fork it, adjust, then join. A write's retries are 400 ms
  * exponential, jittered between 0.8 and 1.2 times each step: adjust by 1.2 times the step (480 ms, then 960 ms). The
- * take-up's claim is kept 500 ms (`claimKept`, `Draft/Draft.runtime.ts`).
+ * take-up's claim is kept 500 ms (`claimKept`).
  *
  * Letting async work finish without a real sleep: `yield* settle` gives every fiber already started its turns of the
  * scheduler with time standing still (an answer given, the turn `later` waits, the follower's next save), and
@@ -46,17 +46,15 @@
  *
  * What never follows the test's clock, because a library reads the wall clock there:
  *
- * - the registry's idle sweep (`idleTTL`, as the app's 400 ms): `setTimeout` and `Date.now()` in
- *   `effect/reactivity/AtomRegistry.ts` (`:681`, `:688`);
- * - `Atom.swr`'s freshness: `Date.now()` in `effect/reactivity/Atom.ts:2532`;
- * - `Atom.debounce`: `setTimeout` in `effect/reactivity/Atom.ts:2336`.
+ * - the atom registry schedules its idle sweep with `setTimeout` and reads `Date.now()`;
+ * - `Atom.swr` checks freshness with `Date.now()`;
+ * - `Atom.debounce` waits on `setTimeout`.
  *
  * A test that crosses one of these fakes the library's wall clock with vi for its own run: `yield* libraryClockFaked`
  * first, before the registry is built, then `yield* libraryTimePasses("400 millis")` where the library's time has to
  * pass (vi's fake `setTimeout`, `clearTimeout` and `Date`, never `shouldAdvanceTime`), with a comment naming the
- * library's line. Where that does not fit, the wait stays as it is and is named as a candidate exception, for
- * Benjamin. These helpers, `testTime`, `onTestClock`, `settle` and `answersAfter` are the client's
- * (`@inventory/client/TestWorld`, `packages/client/test/TestWorld.fixture.ts`): import them from there.
+ * library operation being advanced. A wait that needs a different arrangement is recorded as a candidate exception.
+ * Import the shared clock helpers from `@inventory/client/TestWorld`.
  *
  * The repository's `sayError` logger and `request` (`@inventory/client/Http.browser`) run on separate runtimes.
  * The catalog fixture supplies its clock only to the runtimes it builds.

@@ -310,9 +310,7 @@ describe("the names of the stored schemas", () => {
     )
     expect(S.resolveAnnotations(Layout)?.identifier).toBe("@inventory/review/Layout")
     expect(S.resolveAnnotations(ListMode)?.identifier).toBe("@inventory/review/ListMode")
-    // The row height's, as `Density.atoms.ts` gave it before it moved to `Grid/values/Density.value.ts`.
     expect(S.resolveAnnotations(Density)?.identifier).toBe("@inventory/review/Density")
-    // A phone queue's place and card, as `internal/ReviewQueue.tsx` gave them before they moved to `Queue/values/`.
     expect(S.resolveAnnotations(Place)?.identifier).toBe("@inventory/review/Place")
     expect(S.resolveAnnotations(Card)?.identifier).toBe("@inventory/review/Card")
   })

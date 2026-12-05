@@ -1,11 +1,13 @@
 /**
- * The ImportBatches projection on D1. One call writes one event's write as one atomic batch, each statement
- * conditional on the absence of its event's marker and the marker inserted after them, so a write handed twice, whole
- * or in part, writes once (decision 18). It writes `importFileRow`, `importBatchRow`, `importOutcomeRow`,
- * `importChangeRow` and `importLineRow`, its own tables, never today's `importBatch`, `importOutcome`, `importChange` or
- * `activity`, which today's confirm and take-back keep writing (decision of 2026-11-30, "Tables of its own"). Every
- * statement names the import's organization first. What a write comes to is worked out by the same rules the memory
- * twin follows (`confirmWrote`, `afterWalk`, the lines' words and ids in `ImportBatches.rules.ts`).
+ * Writes each ImportBatches event as one atomic D1 batch. Each statement checks for the event marker before
+ * writing, and the batch inserts the marker last so replaying the event writes its rows just once. The projection
+ * owns `importFileRow`, `importBatchRow`, `importOutcomeRow`, `importChangeRow` and `importLineRow`. Confirm and
+ * take-back maintain their own legacy tables. Each statement scopes its rows to the import's organization.
+ * The D1 and memory stores share the rules for outcomes, activity text and line identifiers.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-import-batches-writes-tables-of-its-own
  *
  * @packageDocumentation
  */

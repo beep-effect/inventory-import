@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -22,12 +23,17 @@ const trustCookie = (ctx: Pick<GenericEndpointContext, "context">) => ctx.contex
 const withdraw = Effect.fnUntraced(function* (ctx: GenericEndpointContext): Effect.fn.Return<void> {
   const cookie = trustCookie(ctx)
   const signed = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
-  const identifier = P.isString(signed) ? trustRecord.exec(signed)?.[1] : undefined
-  if (identifier !== undefined)
-    yield* Effect.promise(() => ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier))
+  if (!P.isString(signed)) return
+  const identifier = O.fromUndefinedOr(trustRecord.exec(signed)?.[1])
+  if (O.isSome(identifier))
+    yield* Effect.promise(() => ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier.value))
 })
 
-/** Remove the server-side grant even if the last session on this browser has expired. */
+/**
+ * Remove the server-side grant even if the last session on this browser has expired.
+ *
+ * @category programs
+ */
 export const forgetAuthenticatorTrust = createAuthMiddleware((ctx) =>
   withdraw(ctx).pipe(
     Effect.tap(() => Effect.sync(() => expireCookie(ctx, trustCookie(ctx)))),
@@ -35,12 +41,19 @@ export const forgetAuthenticatorTrust = createAuthMiddleware((ctx) =>
   )
 )
 
-/** The native plugin uses a single cookie per browser and can clear it when a different account signs in. */
+/**
+ * The native plugin uses a single cookie per browser and can clear it when a different account signs in.
+ *
+ * @category programs
+ */
 export const retiredAuthenticatorTrust = {
   matcher: (ctx: HookEndpointContext) => {
-    const cookies = ctx.context.responseHeaders?.getSetCookie()
-    if (cookies === undefined || ctx.path === "/sign-out") return false
-    return A.some(cookies, Str.startsWith(trustCookie(ctx).name + "="))
+    return (
+      ctx.path !== "/sign-out" &&
+      O.exists(O.fromUndefinedOr(ctx.context.responseHeaders), (headers) =>
+        A.some(headers.getSetCookie(), Str.startsWith(trustCookie(ctx).name + "="))
+      )
+    )
   },
   handler: createAuthMiddleware((ctx) => withdraw(ctx).pipe(hook))
 }

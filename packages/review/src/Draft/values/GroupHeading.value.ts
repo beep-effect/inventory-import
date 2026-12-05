@@ -1,5 +1,5 @@
 /**
- * `GroupHeading`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Names a group of related fixes for its heading in the review list.
  *
  * @packageDocumentation
  */

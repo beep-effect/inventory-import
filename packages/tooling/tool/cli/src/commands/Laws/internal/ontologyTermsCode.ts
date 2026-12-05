@@ -30,23 +30,15 @@ import { $I } from "../../../internal/identity.ts"
 import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { children, isNode, preorder, syntaxNodeTypes } from "./tryCode.ts"
-
-const nodeAt: {
-  (key: string): (node: Node) => O.Option<Node>
-  (node: Node, key: string): O.Option<Node>
-} = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
-const nodesAt: {
-  (key: string): (node: Node) => ReadonlyArray<Node>
-  (node: Node, key: string): ReadonlyArray<Node>
-} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
-  const value = node[key]
-  return A.isArray(value) ? A.filter(value, isNode) : []
-})
-const textAt: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
+import {
+  children,
+  isNode,
+  child as nodeAt,
+  nodes,
+  preorder,
+  syntaxNodeTypes,
+  stringField as textAt
+} from "./tryCode.ts"
 
 /**
  * The five helpers a record is marked with, as `@inventory/kernel/TermsPointer` names them.
@@ -209,11 +201,11 @@ const textsOf: {
       })
     }
     if (node.type === "TemplateLiteral") {
-      const quasis = A.map(nodesAt(node, "quasis"), (quasi): ReadonlyArray<string> => {
+      const quasis = A.map(nodes(node["quasis"]), (quasi): ReadonlyArray<string> => {
         const value = quasi["value"]
         return P.isObject(value) && P.isString(value["cooked"]) ? [value["cooked"]] : []
       })
-      const holes = A.map(nodesAt(node, "expressions"), (hole) => textsOf(hole, { lookup: lookup, depth: depth + 1 }))
+      const holes = A.map(nodes(node["expressions"]), (hole) => textsOf(hole, { lookup: lookup, depth: depth + 1 }))
       // quasi, hole, quasi, hole, …, quasi
       return joined(A.flatMap(quasis, (quasi, index) => (index < holes.length ? [quasi, holes[index] ?? []] : [quasi])))
     }
@@ -256,7 +248,7 @@ const isObjectOf: {
   2,
   (node: Node, allowed: (key: string, value: Node) => boolean): boolean =>
     node.type === "ObjectExpression" &&
-    A.every(nodesAt(node, "properties"), (property) =>
+    A.every(nodes(node["properties"]), (property) =>
       O.exists(
         O.all({ key: plainKeyOf(property), value: nodeAt(property, "value") }),
         ({ key, value }) => property["shorthand"] !== true && property["method"] !== true && allowed(key, value)
@@ -296,11 +288,8 @@ const isLiteralCall: {
 } = dual(2, (helper: string, given: ReadonlyArray<Node>): boolean => {
   const [first, second, ...rest] = given
   if (first === undefined || A.isReadonlyArrayNonEmpty(rest)) return false
-  if (helper === "aboutPath") return second === undefined && isArrayOf(first, isStep)
-  if (helper === "noTerm") {
-    return second === undefined ? isString(first) : O.contains(stringOf(first), "Deferred") && isString(second)
-  }
-  return second === undefined && isString(first)
+  if (second !== undefined) return helper === "noTerm" && O.contains(stringOf(first), "Deferred") && isString(second)
+  return helper === "aboutPath" ? isArrayOf(first, isStep) : isString(first)
 })
 
 /** Whether a member has the shape a helper returns: a CURIE under `term`, steps under `path`, a reason under `noTerm`. */
@@ -315,14 +304,14 @@ const isMarkShape: {
     2,
     (object: Node, name: string): boolean =>
       object.type === "ObjectExpression" &&
-      A.some(nodesAt(object, "properties"), (inner) => O.contains(keyOf(inner, {}), name))
+      A.some(nodes(object["properties"]), (inner) => O.contains(keyOf(inner, {}), name))
   )
   if (key === "noTerm") return hasKey(value, "reason")
   if (key === "term") return O.exists(stringOf(value), Str.includes(":"))
   return (
     key === "path" &&
     value.type === "ArrayExpression" &&
-    A.some(nodesAt(value, "elements"), (element) => hasKey(element, "property"))
+    A.some(nodes(value["elements"]), (element) => hasKey(element, "property"))
   )
 })
 
@@ -366,7 +355,7 @@ const handKeysOf: {
     { lookup = noLookup }: { readonly lookup?: Lookup }
   ): ReadonlyArray<string> =>
     A.filterMap(
-      nodesAt(object, "properties"),
+      nodes(object["properties"]),
       Filter.fromPredicateOption((property) =>
         O.flatMap(
           O.all({ key: keyOf(property, { lookup: lookup }), value: nodeAt(property, "value") }),
@@ -412,7 +401,7 @@ const declared = (
       : statement
   if (inner.type === "VariableDeclaration") {
     return A.filterMap(
-      nodesAt(inner, "declarations"),
+      nodes(inner["declarations"]),
       Filter.fromPredicateOption((declarator) =>
         O.map(
           O.flatMap(nodeAt(declarator, "id"), (id) =>
@@ -461,7 +450,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   const program: unknown = parsed.program
   if (!isNode(program)) return Read.make({ uses: [], declarations: [], handKeys: [], imports: [] })
 
-  const statements = nodesAt(program, "body")
+  const statements = nodes(program["body"])
 
   const nameOrString = (id: Node) => (id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id))
 
@@ -483,7 +472,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     const from = O.flatMap(nodeAt(statement, "source"), stringOf)
     return O.match(from, {
       onNone: () => [],
-      onSome: (module) => A.getSomes(A.map(nodesAt(statement, "specifiers"), importedName(module)))
+      onSome: (module) => A.getSomes(A.map(nodes(statement["specifiers"]), importedName(module)))
     })
   })
   const helpers = R.fromEntries(
@@ -500,7 +489,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   const constantEntries = (node: Node): ReadonlyArray<readonly [string, Node]> => {
     if (node.type !== "VariableDeclaration" || node["kind"] !== "const") return []
     return A.getSomes(
-      A.map(nodesAt(node, "declarations"), (declarator) => {
+      A.map(nodes(node["declarations"]), (declarator) => {
         const name = O.flatMap(nodeAt(declarator, "id"), (id) =>
           id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : O.none()
         )
@@ -552,7 +541,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     if (O.isNone(held) || held.value.type !== "ObjectExpression") return []
     return [
       ...handKeysOf(held.value, how, { lookup: lookup }),
-      ...A.flatMap(nodesAt(held.value, "properties"), (property) =>
+      ...A.flatMap(nodes(held.value["properties"]), (property) =>
         property.type === "SpreadElement"
           ? O.match(nodeAt(property, "argument"), {
               onNone: () => [],
@@ -604,13 +593,9 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     readonly from: string
     readonly owner: O.Option<string>
   }): Generator<ReadFinding> {
-    for (const specifier of nodesAt(node, "specifiers")) {
-      const local = O.flatMap(nodeAt(specifier, "local"), (id) =>
-        id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id)
-      )
-      const exported = O.flatMap(nodeAt(specifier, "exported"), (id) =>
-        id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : stringOf(id)
-      )
+    for (const specifier of nodes(node["specifiers"])) {
+      const local = O.flatMap(nodeAt(specifier, "local"), nameOrString)
+      const exported = O.flatMap(nodeAt(specifier, "exported"), nameOrString)
       if (O.isSome(local) && A.contains(tracked, local.value) && !O.contains(exported, local.value)) {
         yield Finding.Use({
           value: {
@@ -642,7 +627,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       (name) => R.get(namespaces, name)
     )
     if (O.isNone(pattern) || O.isNone(from)) return
-    for (const property of nodesAt(pattern.value, "properties")) {
+    for (const property of nodes(pattern.value["properties"])) {
       const key = O.filter(keyOf(property, { lookup }), (name) => A.contains(tracked, name))
       if (O.isNone(key)) continue
       yield Finding.Use({
@@ -652,22 +637,20 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   }
 
   function* requiredImport(node: Node): Generator<ReadFinding> {
-    if (node.type === "TSImportEqualsDeclaration") {
-      const required = O.flatMap(nodeAt(node, "moduleReference"), (reference) =>
-        reference.type === "TSExternalModuleReference" ? O.flatMap(nodeAt(reference, "expression"), stringOf) : O.none()
-      )
-      if (O.isSome(required)) {
-        yield Finding.Import({
-          value: { line: lineOf(node.start), specifier: required.value, typeOnly: node["importKind"] === "type" }
-        })
-      }
+    const required = O.flatMap(nodeAt(node, "moduleReference"), (reference) =>
+      reference.type === "TSExternalModuleReference" ? O.flatMap(nodeAt(reference, "expression"), stringOf) : O.none()
+    )
+    if (O.isSome(required)) {
+      yield Finding.Import({
+        value: { line: lineOf(node.start), specifier: required.value, typeOnly: node["importKind"] === "type" }
+      })
     }
   }
 
   const annotationsAt = (node: Node): ReadonlyArray<readonly [Annotating, Node]> =>
     node.type === "CallExpression"
       ? O.exists(nodeAt(node, "callee"), (callee) => AnnotationMode.is.AnnotateCall(takesAnnotations(callee)))
-        ? A.map(nodesAt(node, "arguments"), (given) => [AnnotationMode.Enum.AnnotateCall, given] as const)
+        ? A.map(nodes(node["arguments"]), (given) => [AnnotationMode.Enum.AnnotateCall, given] as const)
         : []
       : node.type === "ClassDeclaration" || node.type === "ClassExpression"
         ? O.match(O.map(nodeAt(node, "superClass"), bare), {
@@ -675,7 +658,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
             onSome: (parent) =>
               parent.type === "CallExpression" &&
               O.exists(nodeAt(parent, "callee"), (callee) => bare(callee).type === "CallExpression")
-                ? A.map(nodesAt(parent, "arguments"), (given) => [AnnotationMode.Enum.FactorySecond, given] as const)
+                ? A.map(nodes(parent["arguments"]), (given) => [AnnotationMode.Enum.FactorySecond, given] as const)
                 : []
           })
         : []
@@ -721,7 +704,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     }
     if (AnnotationMode.is.None(how)) return
     // An annotation object includes the keys of the objects it spreads.
-    for (const spread of nodesAt(node, "properties")) yield* spreadAnnotations({ spread, how })
+    for (const spread of nodes(node["properties"])) yield* spreadAnnotations({ spread, how })
   }
 
   const helperUse = ({
@@ -738,7 +721,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         value: {
           line: lineOf(node.start),
           ...value,
-          literal: called && isLiteralCall(value.helper, nodesAt(node, "arguments")),
+          literal: called && isLiteralCall(value.helper, nodes(node["arguments"])),
           owner
         }
       })
@@ -767,37 +750,51 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     )
   }
 
+  type Visit = { readonly node: Node; readonly owner: O.Option<string> }
+
+  /** Count each helper once and record names and annotations before visiting the remaining children. */
+  function* markFindings(visit: Visit): Generator<ReadFinding, ReadonlyArray<Node>> {
+    const { node } = visit
+    const helper = helperUse(visit)
+    if (O.isSome(helper)) {
+      yield helper.value
+      if (node.type === "MemberExpression") return []
+    }
+    if (node.type === syntaxNodeTypes.Identifier) {
+      const name = textAt(node, "name")
+      if (O.isSome(name)) yield Finding.Name({ value: name.value })
+    }
+    yield* namedAnnotations(node)
+    yield* objectAnnotations(node)
+    return visitedChildren({ node, countsCallee: O.isSome(helper) })
+  }
+
+  /** Imports and re-exports supply their own findings. Other nodes can carry marks or declarations. */
+  function* nodeFindings(visit: Visit): Generator<ReadFinding, ReadonlyArray<Node>> {
+    const { node, owner } = visit
+    // A type's `typeof aboutClass` names the helper and hands nothing on.
+    if (node.type === "TSTypeQuery") return []
+    yield* importsAt(node)
+    if (node.type === "ImportDeclaration") return []
+    const exportedFrom = node.type === "ExportNamedDeclaration" ? O.flatMap(nodeAt(node, "source"), stringOf) : O.none()
+    if (O.isSome(exportedFrom) && node["exportKind"] !== "type") {
+      yield* renamedExports({ node, from: exportedFrom.value, owner })
+      return []
+    }
+    if (node.type === "TSImportEqualsDeclaration") {
+      yield* requiredImport(node)
+      return []
+    }
+    yield* destructuredHelpers(visit)
+    return yield* markFindings(visit)
+  }
+
   /** Findings under one root, in the order the AST is read. */
   function* read({ root, owner }: { readonly root: Node; readonly owner: O.Option<string> }): Generator<ReadFinding> {
     const left: Array<Node> = [root]
     for (let node = left.pop(); node !== undefined; node = left.pop()) {
-      // A type's `typeof aboutClass` names the helper and hands nothing on.
-      if (node.type === "TSTypeQuery") continue
-      yield* importsAt(node)
-      if (node.type === "ImportDeclaration") continue
-      const exportedFrom =
-        node.type === "ExportNamedDeclaration" ? O.flatMap(nodeAt(node, "source"), stringOf) : O.none()
-      if (O.isSome(exportedFrom) && node["exportKind"] !== "type") {
-        yield* renamedExports({ node, from: exportedFrom.value, owner })
-        continue
-      }
-      yield* destructuredHelpers({ node, owner })
-      if (node.type === "TSImportEqualsDeclaration") {
-        yield* requiredImport(node)
-        continue
-      }
-      const helper = helperUse({ node, owner })
-      if (O.isSome(helper)) {
-        yield helper.value
-        if (node.type === "MemberExpression") continue
-      }
-      if (node.type === syntaxNodeTypes.Identifier) {
-        const name = textAt(node, "name")
-        if (O.isSome(name)) yield Finding.Name({ value: name.value })
-      }
-      yield* namedAnnotations(node)
-      yield* objectAnnotations(node)
-      for (const child of visitedChildren({ node, countsCallee: O.isSome(helper) })) left.push(child)
+      const children = yield* nodeFindings({ node, owner })
+      for (const child of children) left.push(child)
     }
   }
 

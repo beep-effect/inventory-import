@@ -15,7 +15,7 @@ import { Project } from "ts-morph"
 
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
-import { blockLines, fenceStretches, readBlock } from "../src/commands/Docs/DocBlock.rules.ts"
+import { blockLines, fenceStretches, readBlock, rewriteCategories } from "../src/commands/Docs/DocBlock.rules.ts"
 import { isUrlTarget, linkResolver, writtenLink, writtenLinks } from "../src/commands/Docs/DocLinks.rules.ts"
 import { readSource, unresolvedLink } from "../src/commands/Docs/DocSource.rules.ts"
 
@@ -38,6 +38,11 @@ const sourceOf = (source: string) => {
 }
 
 describe("a doc block", () => {
+  it("preserves CRLF when a category value continues onto the closing line", () => {
+    const raw = "/**\r\n * A layer.\r\n * @category old\r\n * obsolete */"
+    expect(rewriteCategories("layers")(raw)).toEqual(O.some("/**\r\n * A layer.\r\n * @category layers\r\n */"))
+  })
+
   it("reports real tags outside quoted, list and indented code blocks", () => {
     for (const example of [
       ["> ```text", "> @returns literal", "> ```"],

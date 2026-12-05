@@ -46,7 +46,7 @@ const App = TestFetch.layer(
   })
 )
 
-// The parts of the OpenAPI document the document's own corrections (src/api/v1/Document.rules.ts) change.
+// The fields changed when the app prepares its OpenAPI document for publication.
 class Operation extends S.Opaque<Operation, { readonly brand: unique symbol }>()(
   S.Struct({
     responses: S.Record(S.String, S.Unknown),
@@ -153,8 +153,8 @@ layer(App)("the API over HTTP", (it) => {
     })
   )
 
-  // A refused request's log names who acted and what failed, and holds nothing secret the request carried
-  // (docs/standards/config-and-logs.md). A cross-site write is refused before identity is read, so who acted is the
+  // A refused request's log names who acted and what failed, and holds nothing secret the request carried.
+  // A cross-site write is refused before identity is read, so who acted is the
   // site the browser said the request came from.
   it.effect(
     "logs a refused write with the site that asked, once, and nothing secret the request carried",

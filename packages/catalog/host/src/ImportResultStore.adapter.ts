@@ -1,15 +1,16 @@
 /**
- * `ImportResultStore` on D1: the Result step's numbers and rows read from the tables `ImportBatches` writes,
- * `importBatchRow`, `importOutcomeRow` and `importChangeRow` (decision of 2026-11-30, "Tables of its own"), as its
- * memory twin reads the batches' twin. Today's `importBatch`, `importOutcome` and `importChange`, which the Result step
- * still reads through `ImportView`, are not read here.
+ * Reads import results from the ImportBatches projection's `importBatchRow`, `importOutcomeRow` and
+ * `importChangeRow` tables. The memory store reads the corresponding in-memory projection.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-import-batches-writes-tables-of-its-own
  *
  * **Gotchas**
  *
- * The one thing not to break: nothing is counted before it is stored (Benjamin, 2026-11-29, "No counts until
- * written"): a confirm whose counts are not written yet reads as being written, with no row, and once they are the
- * numbers are tallied from the stored outcome rows, so they add up to the file's rows. Every read names the
- * organization first, so one organization's rows are never handed to another.
+ * A confirm whose counts are still being written returns the writing state without a result row.
+ * Once written, counts come from the stored outcome rows so the totals match the file. Every query
+ * scopes the result to the requesting organization.
  *
  * @packageDocumentation
  */

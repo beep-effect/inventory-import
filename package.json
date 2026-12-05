@@ -98,6 +98,7 @@
     "@effect/atom-react": "4.2.0",
     "@effect/platform-bun": "4.2.0",
     "@effect/platform-node": "4.2.0",
+    "@effect/platform-node-shared": "4.2.0",
     "@effect/sql-d1": "4.2.0",
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "4.2.0",
@@ -149,6 +150,7 @@
     "wrangler": "^4.171.0"
   },
   "patchedDependencies": {
+    "@effect/platform-node-shared@4.2.0": "packages/patches/platform-node-shared.patch",
     "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-480c28e.tgz": "packages/patches/alchemy-cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
     "alchemy@vendor/alchemy/alchemy-480c28e.tgz": "packages/patches/alchemy.patch",

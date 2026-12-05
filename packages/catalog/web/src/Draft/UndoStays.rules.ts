@@ -1,7 +1,5 @@
 /**
- * What the screen says once a group's undo has landed: each row of the group another person changed after it, which
- * keeps that decision whole (explorations/alchemy-domain, "Group undo, changed row" and "A warning before a group's
- * undo": said after the undo only, never before).
+ * Builds the notice shown after a group undo. It names each row that kept a later decision made by another person.
  *
  * @packageDocumentation
  */

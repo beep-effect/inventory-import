@@ -1,7 +1,7 @@
 /**
  * This tab among the person's tabs, as an atom: its id, kept for a reload of the tab in the tab's own storage, and the
- * browser lock it holds for as long as the page is open, so another tab can tell it is gone (Benjamin, 2026-11-20,
- * "Each tab keeps its own"). The one thing a reader must not break: one id per tab for the page's life. The id and its
+ * browser lock it holds for as long as the page is open, so another tab can tell it is gone. The one thing a
+ * reader must not break: one id per tab for the page's life. The id and its
  * lock are one keep-alive atom, read once per page, so a screen drawn again never asks for the lock again (a lock asked
  * for twice by one page is found held, and would take the page a second id); and the app reads it at page start, so a
  * tab on the sign-in page, or still loading its workspace, counts as open.

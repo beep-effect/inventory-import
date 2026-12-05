@@ -1,8 +1,6 @@
 /**
- * What the production identity check (`build identity`, run by `bun run build`) looks for in the Worker's bundle,
- * apart from the command so a test can hold it without a build (test/server/ProductionIdentity.test.ts). Each marker
- * is a string a test-only Layer carries when it runs, so it is still there after minifying. The one thing a reader
- * must not break: report the markers in list order, regardless of where they occur.
+ * Identifies test-only dependencies in a production Worker bundle by the runtime strings they retain after
+ * minification. The build reports matching markers in declaration order so diagnostics are stable across chunks.
  *
  * @packageDocumentation
  */

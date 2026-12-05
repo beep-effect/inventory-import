@@ -1,6 +1,5 @@
 /**
- * How many rows of the phone's plain list are drawn at a time. A constant read by the queue's place (its start) and by
- * the list's "Show 30 more", so it sits in a data file. Moved from `internal/ReviewQueue.tsx`.
+ * Sets the initial number of rows in the phone list and the number added by “Show 30 more”.
  *
  * @packageDocumentation
  */

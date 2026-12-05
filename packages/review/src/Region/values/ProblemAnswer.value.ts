@@ -1,5 +1,5 @@
 /**
- * `ProblemAnswer`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Describes what can settle a row problem, including an accepted fix, a choice or a typed value.
  *
  * @packageDocumentation
  */

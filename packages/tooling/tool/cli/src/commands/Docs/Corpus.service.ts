@@ -1,7 +1,5 @@
 /**
- * The corpus: every document of `docs/`, `goals/`, `explorations/` and the root `decisions/`, read once into one graph
- * (goals/documents-graph, step 1). A command or a check of the documents asks this service for the graph and runs a
- * function over it; the reading is `Corpus.rules.ts`'s and the shapes are `Corpus.schema.ts`'s.
+ * Loads documentation, goals, explorations and decisions into a shared graph for commands and checks.
  *
  * **Details**
  *
