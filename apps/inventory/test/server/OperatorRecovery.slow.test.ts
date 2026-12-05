@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -33,7 +34,7 @@ const operatorEmail = "operator@example.test"
 const memberEmail = "member@example.test"
 const password = "a-password-for-the-recovery-fixture"
 const operationId = "a55d7f83-59d6-463f-9542-41db49c7c575"
-const encode = S.encodeEffect(S.fromJsonString(S.Json))
+const jsonText = (value: S.Json) => S.encodeEffect(S.fromJsonString(S.Json))(value).pipe(Effect.orDie)
 
 // Only account creation uses the setup API. Every browser session is issued by the trial handler.
 const createAccountOn = (pool: Pool) => {
@@ -52,41 +53,41 @@ const createAccountOn = (pool: Pool) => {
 
 const trialBrowser = (auth: BetterAuthShape) => {
   const jar = new Headers({ origin: testOrigin, "content-type": "application/json" })
-  const deliver = (path: string, init: RequestInit) =>
+  const send = (request: { readonly path: string; readonly init: RequestInit }) =>
     auth
-      .handle(new Request(testOrigin + "/api/auth/" + path, { ...init, headers: jar }))
+      .handle(new Request(testOrigin + "/api/auth/" + request.path, { ...request.init, headers: jar }))
       .pipe(Effect.tap((response) => Effect.sync(() => applySetCookies(jar, response.headers.getSetCookie()))))
-  const send = (path: string, init: { readonly method: string; readonly body?: S.Json }) =>
-    init.body === undefined
-      ? deliver(path, { method: init.method })
-      : encode(init.body).pipe(Effect.flatMap((body) => deliver(path, { method: init.method, body })))
+  const post = (request: { readonly path: string; readonly body: S.Json }) =>
+    jsonText(request.body).pipe(
+      Effect.flatMap((text) => send({ path: request.path, init: { method: "POST", body: text } }))
+    )
   const signIn = (email: string) =>
-    send("sign-in/email", { method: "POST", body: { email, password } }).pipe(
+    post({ path: "sign-in/email", body: { email, password } }).pipe(
       Effect.map((response) => {
         expect(response.status).toBe(200)
         const cookie = jar.get("cookie")
-        assert.isString(cookie)
-        return cookie ?? ""
+        assert.isNotNull(cookie, "signing in set no session cookie")
+        return cookie
       })
     )
   const list = () =>
-    send("browser-accounts/list", { method: "GET" }).pipe(
+    send({ path: "browser-accounts/list", init: { method: "GET" } }).pipe(
       Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200))),
       Effect.flatMap((response) =>
         Effect.promise(() => response.text()).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Json))))
       )
     )
   const select = (input: { readonly current: string; readonly account: string }) =>
-    send("browser-accounts/select", { method: "POST", body: { ...input } })
+    post({ path: "browser-accounts/select", body: input })
   const remaining = () =>
-    send("browser-accounts/remaining", { method: "GET" }).pipe(
+    send({ path: "browser-accounts/remaining", init: { method: "GET" } }).pipe(
       Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200))),
       Effect.flatMap((response) =>
         Effect.promise(() => response.text()).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Json))))
       )
     )
-  const continueAs = (account: string) => send("browser-accounts/continue", { method: "POST", body: { account } })
-  const session = () => send("get-session", { method: "GET" })
+  const continueAs = (account: string) => post({ path: "browser-accounts/continue", body: { account } })
+  const session = () => send({ path: "get-session", init: { method: "GET" } })
   return { signIn, list, select, remaining, continueAs, session }
 }
 
@@ -100,7 +101,7 @@ const requests = (auth: BetterAuthShape) => ({
       })
     ),
   review: (input: { readonly email: string; readonly cookie: string }) =>
-    encode({ email: input.email }).pipe(
+    jsonText({ email: input.email }).pipe(
       Effect.flatMap((body) =>
         auth.handle(
           new Request(testOrigin + "/api/auth/account-recovery/review", {
@@ -118,7 +119,7 @@ const requests = (auth: BetterAuthShape) => ({
     readonly factorId: string
     readonly operationId: string
   }) =>
-    encode({
+    jsonText({
       target: input.target,
       operationId: input.operationId,
       factorId: input.factorId,
@@ -136,7 +137,34 @@ const requests = (auth: BetterAuthShape) => ({
     )
 })
 
-const fixtureFor = Effect.fnUntraced(function* (operatorEmails: string) {
+type TrialBrowser = ReturnType<typeof trialBrowser>
+type Requests = ReturnType<typeof requests>
+
+/** Three accounts, each enrolled and trusted, with their sessions and the requests that read and reset them. */
+interface Fixture extends Requests {
+  readonly pool: Pool
+  readonly shared: TrialBrowser
+  readonly freshBrowser: () => TrialBrowser
+  readonly operator: string
+  readonly member: string
+  readonly other: string
+  readonly first: string
+  readonly second: string
+  readonly otherCookie: string
+  readonly operatorCookie: string
+}
+
+const fixtureFor = Effect.fn("fixtureFor")(function* (
+  operatorEmails: string
+): Effect.fn.Return<
+  Fixture,
+  | Effect.Error<typeof temporaryPostgres>
+  | PlatformError.PlatformError
+  | S.SchemaError
+  | Layer.Error<ReturnType<typeof trialSignIn>>
+  | Effect.Error<ReturnType<BetterAuthShape["handle"]>>,
+  D1Binding | FileSystem.FileSystem | Scope.Scope
+> {
   const d1 = yield* D1Binding
   const pool = yield* temporaryPostgres
   yield* applyTrialMigrations(pool)
@@ -213,7 +241,13 @@ const fixture = fixtureFor(operatorEmail)
 
 const securityState = (input: { readonly pool: Pool; readonly target: string }) =>
   Effect.promise(() =>
-    input.pool.query<{ enabled: boolean; factor: boolean; trust: boolean; sessions: boolean; challenges: number }>(
+    input.pool.query<{
+      readonly enabled: boolean
+      readonly factor: boolean
+      readonly trust: boolean
+      readonly sessions: boolean
+      readonly challenges: number
+    }>(
       `SELECT u."twoFactorEnabled" AS enabled,
          EXISTS(SELECT 1 FROM "twoFactor" t WHERE t."userId"=u.id) AS factor,
          EXISTS(SELECT 1 FROM verification v WHERE v.value=u.id AND v.identifier='trust-device-'||u.id) AS trust,

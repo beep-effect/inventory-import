@@ -86,10 +86,11 @@ export const cliOf = <const Name extends string, Input, ContextInput, E, Require
 
 /** The app on `root`, with the tools a test stands in for in place of its own. */
 const appWith = (input: { readonly root: string; readonly tools: Partial<AppShape> }) =>
-  Layer.effect(
-    App,
-    Effect.map(App, (app) => App.of({ ...app, ...input.tools }))
-  ).pipe(Layer.provide(App.inFolder(input.root)))
+  App.pipe(
+    Effect.map((app) => App.of({ ...app, ...input.tools })),
+    Layer.effect(App),
+    Layer.provide(App.inFolder(input.root))
+  )
 
 /**
  * Runs a command line (`run`) with the App service on a temporary folder that holds `tree`, the tools `tools` gives
@@ -102,7 +103,7 @@ export const ranIn = Effect.fnUntraced(function* <E>(input: {
   readonly env?: Readonly<Record<string, string>>
 }): Effect.fn.Return<RanIn<E>, never, Scope.Scope> {
   // Fresh, so each run has a console of its own, also when a case runs several.
-  const context = yield* Layer.build(Layer.merge(NodeServices.layer, TestConsole.layer).pipe(Layer.fresh))
+  const context = yield* NodeServices.layer.pipe(Layer.merge(TestConsole.layer), Layer.fresh, Layer.build)
   return yield* Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-cli-" }).pipe(Effect.orDie)

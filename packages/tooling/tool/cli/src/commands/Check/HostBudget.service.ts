@@ -238,7 +238,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           Effect.orElseSucceed(() => O.none<DateTime.Utc>())
         )
         const young = O.exists(modified, (modifiedAt) =>
-          Duration.isLessThan(DateTime.distance(modifiedAt, input.now), runLifetime)
+          modifiedAt.pipe(DateTime.distance(input.now), Duration.isLessThan(runLifetime))
         )
         const counted = young && O.isSome(pid) && (yield* alive(pid.value))
         if (!counted)

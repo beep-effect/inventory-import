@@ -29,7 +29,7 @@ const recorded = (value: O.Option<string>) =>
   O.match(value, { onNone: () => unknown, onSome: (value) => KnownText.make({ value }) })
 const decodePage = S.decodeUnknownOption(T3Page)
 
-const readPage = (part: TranscriptPart) => O.flatMap(decodeEvidenceText(part.bytes), decodePage)
+const readPage = (part: TranscriptPart) => part.bytes.pipe(decodeEvidenceText, O.flatMap(decodePage))
 
 /**
  * Read session identity and git context from captured T3 Code evidence.

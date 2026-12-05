@@ -759,7 +759,8 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       const defaultColumnDef = currentTable.getDefaultColumnDef()
       const minSize = column.columnDef.minSize ?? defaultColumnDef.minSize ?? 0
       const maxSize = column.columnDef.maxSize ?? defaultColumnDef.maxSize ?? Number.POSITIVE_INFINITY
-      const size = Math.min(Math.max(column.getSize() + delta, minSize), maxSize)
+      const lowerBounded = Math.max(column.getSize() + delta, minSize)
+      const size = Math.min(lowerBounded, maxSize)
       currentTable.setColumnSizing((prev) => ({ ...prev, [columnId]: size }))
     }
 
@@ -1644,7 +1645,7 @@ const autoScrollWhileDragging: {
       container.scrollLeft += dx
 
       const now = Duration.millis(frameMillis)
-      if (Duration.isLessThan(Duration.subtract(now, lastSelectionTime), AUTO_SCROLL_SELECTION_THROTTLE)) {
+      if (now.pipe(Duration.subtract(lastSelectionTime), Duration.isLessThan(AUTO_SCROLL_SELECTION_THROTTLE))) {
         rafId = requestAnimationFrame(tick)
         return
       }
@@ -1658,9 +1659,11 @@ const autoScrollWhileDragging: {
       }
 
       const rows = tbl.getRowModel().rows
-      const clampedY = Math.max(dataTop, Math.min(mouseY, dataBottom))
+      const cappedY = Math.min(mouseY, dataBottom)
+      const clampedY = Math.max(dataTop, cappedY)
       const absY = container.scrollTop + (clampedY - dataTop)
-      const rowId = rows[Math.max(0, Math.min(Math.floor(absY / rh), rows.length - 1))]?.id
+      const rowIndex = Math.min(Math.floor(absY / rh), rows.length - 1)
+      const rowId = rows[Math.max(0, rowIndex)]?.id
 
       if (rowId === undefined || Str.isEmpty(rowId)) {
         rafId = requestAnimationFrame(tick)
@@ -1673,7 +1676,8 @@ const autoScrollWhileDragging: {
       let columnId: string | undefined
 
       if (dx !== 0) {
-        const clampedX = Math.max(rect.left, Math.min(mouseX, rect.right))
+        const cappedX = Math.min(mouseX, rect.right)
+        const clampedX = Math.max(rect.left, cappedX)
         const relX = clampedX - rect.left
 
         const leftZoneWidth = isActuallyRtl ? cachedRpw : cachedLpw

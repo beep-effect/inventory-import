@@ -417,19 +417,19 @@ class ModelTurbo extends S.Opaque<ModelTurbo, { readonly brand: unique symbol }>
 
 /** Every glob `{a,b}` stands for, braces inside braces included. */
 const expanded = (glob: string): ReadonlyArray<string> =>
-  O.match(
-    O.flatMap(O.fromNullishOr(/\{([^{}]*)\}/.exec(glob)), (found) =>
+  O.fromNullishOr(/\{([^{}]*)\}/.exec(glob)).pipe(
+    O.flatMap((found) =>
       O.map(A.get(found, 1), (inner) => ({
         before: Str.slice(0, found.index)(glob),
         inner,
         after: Str.slice(found.index + found[0].length)(glob)
       }))
     ),
-    {
+    O.match({
       onNone: () => A.of(glob),
       onSome: ({ before, inner, after }) =>
         A.flatMap(Str.split(",")(inner), (choice) => expanded(`${before}${choice}${after}`))
-    }
+    })
   )
 
 /**
@@ -516,12 +516,12 @@ const globFor: {
   const kind = O.flatMap(S.decodeOption(RepoPath)(fromPackage), (parts) =>
     O.all({ ending: parts.ending, extension: parts.extension })
   )
-  return O.match(
-    O.filter(kind, () => segments.length > 1),
-    {
+  return kind.pipe(
+    O.filter(() => segments.length > 1),
+    O.match({
       onNone: () => fromPackage,
       onSome: ({ ending, extension }) => `${A.headNonEmpty(segments)}/**/*.${ending}.${extension}`
-    }
+    })
   )
 })
 

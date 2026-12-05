@@ -263,12 +263,12 @@ const declaredTypesOf = (body: ReadonlyArray<Node>): ReadonlyArray<Declared> =>
       statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
         ? child(statement, "declaration")
         : O.some(statement)
-    return O.match(
-      O.filter(held, (node) => node.type === "TSTypeAliasDeclaration" || node.type === "TSInterfaceDeclaration"),
-      {
+    return held.pipe(
+      O.filter((node) => node.type === "TSTypeAliasDeclaration" || node.type === "TSInterfaceDeclaration"),
+      O.match({
         onNone: () => [],
         onSome: (node) => O.match(child(node, "id"), { onNone: () => [], onSome: (id) => [{ name: nameOf(id), node }] })
-      }
+      })
     )
   })
 
@@ -421,10 +421,13 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
           : O.none()
       )
       const member = O.flatMap(object, (node) => O.flatMap(key, (name) => memberIn(node, name, steps - 1)))
-      return O.match(O.flatMap(member, memberType), {
-        onNone: () => "Unread",
-        onSome: (memberTypeNode) => judge(memberTypeNode, steps - 1)
-      })
+      return member.pipe(
+        O.flatMap(memberType),
+        O.match({
+          onNone: () => "Unread",
+          onSome: (memberTypeNode) => judge(memberTypeNode, steps - 1)
+        })
+      )
     }
   }
 

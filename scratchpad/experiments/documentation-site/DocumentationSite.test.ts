@@ -7,7 +7,7 @@ import * as Story from "effect/ui/testing/Story"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 
 import model from "./Reference.model.json"
-import { PageMessage, ReferencePage, update } from "./ReferencePage.component.ts"
+import { PageMessage, referencePage, update } from "./ReferencePage.component.ts"
 import { llmsTxt, pages, toMarkdown } from "./Reference.rules.ts"
 import { Reference } from "./Reference.schema.ts"
 
@@ -21,7 +21,7 @@ describe("documentation-site", () => {
 
   it.effect("the page flips its theme in a story", () =>
     Effect.gen(function* () {
-      const story = yield* Story.make(ReferencePage, {
+      const story = yield* Story.make(referencePage(), {
         reference,
         moduleName: "Staging/values/FileProblem.value",
         apiName: "fileProblemTitle"
@@ -33,10 +33,10 @@ describe("documentation-site", () => {
   )
 
   it("the model's examples say what the real export returns", () => {
-    expect(fileProblemTitle("empty", "items")).toBe("This file has no items")
-    expect(fileProblemTitle("tooLarge", "items")).toBe("This file is too large")
-    expect(fileProblemTitle("invoices")("empty")).toBe("This file has no invoices")
-    expect(fileProblemTitle("noHeaderRow", "items")).toBe("No column names found")
+    expect(fileProblemTitle("Empty", "items")).toBe("This file has no items")
+    expect(fileProblemTitle("TooLarge", "items")).toBe("This file is too large")
+    expect(fileProblemTitle("invoices")("Empty")).toBe("This file has no invoices")
+    expect(fileProblemTitle("NoHeaderRow", "items")).toBe("No column names found")
   })
 
   it("prints a Markdown twin for every page and lists each in llms.txt", () => {

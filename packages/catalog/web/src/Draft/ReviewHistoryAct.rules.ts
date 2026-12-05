@@ -170,7 +170,7 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
   if (input.direction === "Undo") return yield* undo({ ...input, selected })
   if (!selected.redo) return O.none()
   const { importId, commandId, read } = input
-  const notice = yield* Effect.transposeOption(O.map(selected.notice, S.decodeEffect(ActionNoticeText)))
+  const notice = yield* selected.notice.pipe(O.map(S.decodeEffect(ActionNoticeText)), Effect.transposeOption)
   // Keep the place that backed the press. A decision received after the press must still be able to refuse it.
   const life = {
     importId,

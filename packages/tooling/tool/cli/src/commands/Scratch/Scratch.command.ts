@@ -52,7 +52,7 @@ export const scratchNewCommand = Command.make("new", { name, template, question 
 ).pipe(
   Command.withShortDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"),
   Command.withDescription(
-    'Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments\' tests, or one experiment\'s folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad\'s own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check`, the build and CI never read the scratchpad (`docs/scratchpad.md`)'
+    'Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments\' tests, or one experiment\'s folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad\'s own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check` and CI type-check scratchpad TypeScript with the shared Effect profile (`docs/scratchpad.md`)'
   ),
   example({
     words: 'stock-count --template service --question "Can a count fold into the item?"',
@@ -71,7 +71,7 @@ const testedName = Argument.String("name").pipe(
  * @category programs
  */
 export const scratchTestCommand = Command.make("test", { name: testedName }, (flags) =>
-  Effect.flatMap(scratchTest(flags.name, bunTests), emit(scratchSentence))
+  flags.name.pipe(scratchTest(bunTests), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
   Command.withDescription("Run every experiment's tests, or one experiment's only"),
   examples([
@@ -98,7 +98,7 @@ export const scratchListCommand = Command.make("list", {}, () =>
  * @category programs
  */
 export const scratchCheckCommand = Command.make("check", {}, () =>
-  Effect.flatMap(scratchCheck(bunTypes, bunFiles), emit(scratchSentence))
+  bunTypes.pipe(scratchCheck(bunFiles), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
   Command.withDescription(
     "No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them"

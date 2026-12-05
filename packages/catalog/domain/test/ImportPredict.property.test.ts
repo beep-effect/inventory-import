@@ -354,7 +354,10 @@ const sameAsTheHost = Effect.fnUntraced(function* (
         onSome: (commits) => {
           const read = ana.ImportStatus.snapshot(importId, { atLeast: commits }).pipe(
             Effect.flatMap(({ cursor, state }) =>
-              Effect.map(Effect.fromOption(O.fromNullOr(state)), (state) => ({ state, cursor }))
+              O.fromNullOr(state).pipe(
+                Effect.fromOption,
+                Effect.map((state) => ({ state, cursor }))
+              )
             )
           )
           // A take-back's walk records `ItemsTakenBack` on its own, some time after the press. The screen waits for

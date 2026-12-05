@@ -62,6 +62,7 @@ for (const level of ["Warn", "Error"]) {
           ...signInStart,
           settings: { LOG_LEVEL: level, LOG_FORMAT: "json", BETTER_AUTH_SECRET: "" }
         })
+        // Build this test's own app for the one request, and release it before the logs are read.
         const response = yield* Layer.build(app).pipe(
           Effect.flatMap((context) => browser("10.0.0.83").signIn(email).pipe(Effect.provideContext(context))),
           Effect.scoped

@@ -91,28 +91,18 @@ export const instantFilterOfDays: {
       instant: (day: string) => O.Option<DateTime.Utc>,
       leaf: (property: PropertyApiName, operand: string) => ObjectFilter
     ) =>
-      O.map(O.flatMap(first, instant), (at) => leaf(property, iso(at)))
+      first.pipe(O.flatMap(instant), O.map(at => leaf(property, iso(at))))
     return ConditionOperator.matchOrElse(
       operator,
       {
         Is: () => O.flatMap(first, on),
-        IsNot: () => O.map(O.flatMap(first, on), Filter.not),
+        IsNot: () => first.pipe(O.flatMap(on), O.map(Filter.not)),
         Lt: () => bound(startOf, Filter.lt),
         Gte: () => bound(startOf, Filter.gte),
         Lte: () => bound(endOf, Filter.lte),
         Gt: () => bound(endOf, Filter.gt),
         Between: () =>
-          pipe(
-            O.zipWith(
-              O.flatMap(first, startOf),
-              O.flatMap(O.filter(A.get(days, 1), Str.isNonEmpty), endOf),
-              (start, end) => ({ start, end })
-            ),
-            O.filter(({ start, end }) => DateTime.toEpochMillis(start) <= DateTime.toEpochMillis(end)),
-            O.map(({ start, end }) =>
-              Filter.every([Filter.gte(property, iso(start)), Filter.lte(property, iso(end))])
-            )
-          )
+          first.pipe(O.flatMap(startOf), O.zipWith(A.get(days, 1).pipe(O.filter(Str.isNonEmpty), O.flatMap(endOf)), (start, end) => ({ start, end })), O.filter(({ start, end }) => DateTime.toEpochMillis(start) <= DateTime.toEpochMillis(end)), O.map(({ start, end }) => Filter.every([Filter.gte(property, iso(start)), Filter.lte(property, iso(end))])))
       },
       () => O.none<ObjectFilter>()
     )
@@ -169,10 +159,7 @@ export const daysOfInstantFilter = (
         if (Filter.ObjectFilter.guards.Lt(high) && onLow(property)(high)) {
           return O.flatMap(startsDay(high.value), (next) =>
             O.flatMap(nextStartOf(from), (expected) =>
-              O.map(
-                O.filter(startOf(next), (found) => DateTime.toEpochMillis(found) === DateTime.toEpochMillis(expected)),
-                (): RowDraft => ({ property, operator: "Is", texts: A.of(from) })
-              )
+              startOf(next).pipe(O.filter(found => DateTime.toEpochMillis(found) === DateTime.toEpochMillis(expected)), O.map((): RowDraft => ({ property, operator: "Is", texts: A.of(from) })))
             )
           )
         }
@@ -193,10 +180,7 @@ export const daysOfInstantFilter = (
       And: ({ filters }) => range(filters),
       Not: ({ filter: inner }) =>
         Filter.ObjectFilter.guards.And(inner)
-          ? O.map(
-              O.filter(range(inner.filters), (read) => ConditionOperator.is.Is(read.operator)),
-              (read): RowDraft => ({ ...read, operator: "IsNot" })
-            )
+          ? range(inner.filters).pipe(O.filter(read => ConditionOperator.is.Is(read.operator)), O.map((read): RowDraft => ({ ...read, operator: "IsNot" })))
           : O.none()
     },
     () => O.none()

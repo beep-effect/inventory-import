@@ -81,7 +81,6 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
         })
         const records = RecordList.make({ target: target.id, entries: [] })
         const services = yield* Effect.context<never>()
-        const run = Effect.runPromiseWith(services)
         const received: Array<string> = []
         const pace = yield* makeSessionPace(target)
         const guardRoute = Effect.fnUntraced(function* (route: Route): Effect.fn.Return<void> {
@@ -110,7 +109,9 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
           }
           return yield* Effect.promise(() => route.continue())
         })
-        yield* Effect.promise(() => context.route("**/*", (route) => run(guardRoute(route))))
+        yield* Effect.promise(() =>
+          context.route("**/*", (route) => Effect.runPromiseWith(services)(guardRoute(route)))
+        )
         const page = yield* Effect.promise(() => context.newPage())
         if (site === "same-site") {
           const reader = yield* Effect.promise(() => context.newCDPSession(page))

@@ -4,7 +4,7 @@ title: "db migrate adds the missing twin of each ledger row"
 date: 2026-12-03
 state: answered
 governs:
-  - "apps/inventory/cli/src/commands/Db/Migrate.rules.ts#rehousedFolders"
+  - apps/inventory/cli/src/commands/Db/Migrate.rules.ts#rehousedFolders
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-folder-rows-beside-the-flat-ones"
 ---

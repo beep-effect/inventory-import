@@ -6,6 +6,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Tracer from "effect/Tracer"
@@ -53,7 +54,7 @@ const makeSweep = Effect.fn("makeSweep")(function* (
       void,
       StorageUnavailable
     > {
-      const attempt = yield* Ref.getAndUpdate(removals, (count) => count + 1)
+      const attempt = yield* Ref.getAndUpdate(removals, Num.increment)
       if (plan.generation === second.generation && attempt < failures) {
         return yield* StorageUnavailable.make({ during: "Write" })
       }
@@ -101,7 +102,7 @@ const entrypoint = Cloudflare.Worker(
   "SweepWorker",
   {},
   Effect.gen(function* () {
-    const services = yield* Layer.build(Layer.merge(Hosted, ConfirmPlanStoreMemory))
+    const services = yield* Hosted.pipe(Layer.merge(ConfirmPlanStoreMemory), Layer.build)
     yield* Sweep.pipe(Effect.provideContext(services))
     yield* SweepD1.pipe(Effect.provideContext(services))
     return {}

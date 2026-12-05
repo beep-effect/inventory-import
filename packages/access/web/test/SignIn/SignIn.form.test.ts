@@ -644,7 +644,10 @@ describe("signing up, through a stand-in for Better Auth", () => {
           )
         )
       ).toBe(true)
-      const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.CreateOrganization), ({ sent }) => sent)
+      const organization = A.get(asked, 1).pipe(
+        O.filter(Asked.guards.CreateOrganization),
+        O.map(({ sent }) => sent)
+      )
       assertSome(
         O.map(organization, (sent) => sent.name),
         "Lindqvist Tools"
@@ -974,6 +977,7 @@ it.effect(
     providerPreload.mockReturnValue(Deferred.succeed(preloaded, undefined).pipe(Effect.asVoid))
     const capture = vi.fn<() => void>()
     const Screen = () => {
+      // The page draws its forms in `SignInForms`, whose outer element carries the preload.
       const screen = SignInForms({ features: O.none() })
       assert(React.isValidElement<Pick<React.ComponentProps<"div">, "onPointerEnter">>(screen))
       const enter = screen.props.onPointerEnter
@@ -1321,7 +1325,10 @@ describe("the first organization's name, read as sign-up reads it", () => {
       )
       assertFailure(result, OrganizationNameRefused.make({ message: "Give the organization a name." }))
       assertSome(
-        O.map(refusalOf(registry.get(createOrganization)), (said) => said.sentence),
+        registry.get(createOrganization).pipe(
+          refusalOf,
+          O.map((said) => said.sentence)
+        ),
         "Give the organization a name."
       )
       expect(providerCreate).not.toHaveBeenCalled()

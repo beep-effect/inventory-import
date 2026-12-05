@@ -309,7 +309,7 @@ it.live.runIf(Process.platform === "linux")(
         assertTrue(resumed)
         yield* awaitDeath({ table, identity: orphanIdentity, name: "orphan", timeout: "60 seconds" })
         const cleanupTime = yield* elapsed
-        assertTrue(Duration.isLessThanOrEqualTo(cleanupTime, Duration.seconds(60)))
+        cleanupTime.pipe(Duration.isLessThanOrEqualTo(Duration.seconds(60)), assertTrue)
         yield* awaitDeath({ table, identity: workIdentity, name: "main workload" })
         const sentinelSurvived = yield* living({ table, identity: sentinel })
         assertTrue(sentinelSurvived)

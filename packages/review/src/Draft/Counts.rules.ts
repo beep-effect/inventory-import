@@ -70,12 +70,15 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
     A.filterMap(
       view.row.applied,
       Filter.fromPredicateOption((fix) =>
-        O.map(O.filter(R.get(view.marks, fix.column), fromFix), (mark) => ({
-          id: O.getOrElse(fix.group, () => `${fix.column}:${fix.to}`),
-          fix,
-          rowId: view.row.id,
-          from: mark.from
-        }))
+        R.get(view.marks, fix.column).pipe(
+          O.filter(fromFix),
+          O.map((mark) => ({
+            id: O.getOrElse(fix.group, () => `${fix.column}:${fix.to}`),
+            fix,
+            rowId: view.row.id,
+            from: mark.from
+          }))
+        )
       )
     )
   )

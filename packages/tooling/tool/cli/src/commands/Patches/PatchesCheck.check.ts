@@ -882,12 +882,9 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
     )
   )
   const shared = A.filterMap(naming, (one, index) =>
-    Result.fromOption(
-      O.map(
-        A.findFirst(A.take(naming, index), (earlier) => earlier.test === one.test),
-        (earlier) => cases.SharedTest.make({ patch: one.patch, test: one.test, first: earlier.patch })
-      ),
-      () => undefined
+    A.findFirst(A.take(naming, index), (earlier) => earlier.test === one.test).pipe(
+      O.map((earlier) => cases.SharedTest.make({ patch: one.patch, test: one.test, first: earlier.patch })),
+      Result.fromOption(() => undefined)
     )
   )
   const waiting = yield* notWaiting()

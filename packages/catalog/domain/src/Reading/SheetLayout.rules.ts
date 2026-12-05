@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -413,7 +414,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
         O.match(A.get(row.cells, firstColumn + k), { onNone: () => emptyCell, onSome: identity })
       ),
       extra: A.filterMap(row.cells, (cell, c) =>
-        (c < firstColumn || c > lastColumn) && !CellType.is.Empty(cell.type)
+        !Num.between(c, { minimum: firstColumn, maximum: lastColumn }) && !CellType.is.Empty(cell.type)
           ? Result.succeed(ExtraCell.make({ letter: columnLetter(c), cell }))
           : Result.failVoid
       ),
@@ -460,12 +461,12 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     Iterable.filterMap(
       cellsMatching((cell) => CellType.is.Number(cell.type)),
       Filter.fromPredicateOption(({ cell, ref, row }) =>
-        O.map(
-          O.filter(shownOf(cell), (shown) => /^0\d/.test(shown)),
-          (shown) => ({
+        shownOf(cell).pipe(
+          O.filter((shown) => /^0\d/.test(shown)),
+          O.map((shown) => ({
             text: `${ref} shows ${shown}, stored as ${cell.text}`,
             row
-          })
+          }))
         )
       )
     )
@@ -477,7 +478,9 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   const longRows = A.map(longs, ({ row }) => row)
 
   const above = A.filter(filled, (row) => row.rowNumber < headerRow.rowNumber)
-  const hiddenColumns = A.filter(grid.hiddenColumns, (c) => c >= firstColumn && c <= lastColumn)
+  const hiddenColumns = A.filter(grid.hiddenColumns, (c) =>
+    Num.between(c, { minimum: firstColumn, maximum: lastColumn })
+  )
   const notes = A.getSomes([
     noteWhen(A.isReadonlyArrayNonEmpty(duplicates), () =>
       note({
@@ -533,7 +536,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     ),
     O.map(secondTable, (t) => {
       const range = A.map(
-        A.filter(grid.rows, (row) => row.rowNumber >= t.first && row.rowNumber <= t.last),
+        A.filter(grid.rows, (row) => Num.between(row.rowNumber, { minimum: t.first, maximum: t.last })),
         (row) => row.rowNumber
       )
       return note({
@@ -601,9 +604,10 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       note({
         kind: "Dates",
         level: "Info",
-        message: `Dates in ${dateColumns.length === 1 ? "column" : "columns"} ${listOf(dateColumns)} were read from the date stored in the file, not from how it is displayed${A.join(
-          A.map(O.toArray(dateShown), (example) => ` (${example})`),
-          ""
+        message: `Dates in ${dateColumns.length === 1 ? "column" : "columns"} ${listOf(dateColumns)} were read from the date stored in the file, not from how it is displayed${dateShown.pipe(
+          O.toArray,
+          A.map((example) => ` (${example})`),
+          A.join("")
         )}, so day and month are not guessed.`
       })
     ),
