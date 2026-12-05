@@ -1,4 +1,4 @@
-name: Measure the XLSX worksheet reader on both revisions
+name: Check catalog test support and trace matching export names
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -10,14 +10,10 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        source: [5a3658dcf0f0819a1b199e230c023f47a1fa2f29, e0df8e82f6c1a43542abeb4a167d128201039065]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: 13d64e58b92055f151fbba64b771472096da72ba
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -27,14 +23,26 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/foundation/modeling/xlsx
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/sheet.ts --coverage.reportsDirectory="$RUNNER_TEMP/xlsx"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/xlsx" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - name: Trace every location of duplicate export names and aliases
+        run: |
+          mkdir -p "$RUNNER_TEMP/export-traces"
+          jq -r '(.duplicate_exports[] | .export_name as $name | .locations[] | [.path,$name]), (.duplicate_export_aliases[] | .path as $path | .export_names[] | [$path,.]) | @tsv' "$RUNNER_TEMP/dead.json" > "$RUNNER_TEMP/export-traces/locations.tsv"
+          i=0
+          while IFS=$'\t' read -r file symbol; do
+            i=$((i+1))
+            bunx fallow dead-code --trace "$file:$symbol" --quiet --format json > "$RUNNER_TEMP/export-traces/$i.json" || test "$?" -eq 1
+          done < "$RUNNER_TEMP/export-traces/locations.tsv"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: xlsx-${{ matrix.source }}
+          name: dead-code-and-export-traces
           path: |
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/xlsx/coverage-final.json
+            ${{ runner.temp }}/dead.json
+            ${{ runner.temp }}/export-traces
+      - working-directory: packages/catalog/domain
+        run: bun run test
+      - working-directory: packages/catalog/web
+        run: bun run test
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/Defaults.test.ts test/Promises.test.ts
