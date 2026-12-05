@@ -6,7 +6,6 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -22,7 +21,19 @@ const report = S.fromJsonString(
 )
 
 /**
- * Count one refusal under a fixed label and its reason.
+ * One refusal as capture counts it: its fixed label, its reason and the address refused
+ *
+ * @category models
+ */
+export interface CaptureRefusal {
+  readonly key: string
+  readonly reason: string
+  /** The refused address; its origin and path, never its query, are part of what is counted. */
+  readonly url: string
+}
+
+/**
+ * Count one refusal by its label, its reason and the origin and path it was refused at.
  *
  * @category models
  */
@@ -35,41 +46,21 @@ export type Refusal = CaptureRefusals["onRefusal"]
  */
 export interface CaptureRefusals {
   /**
-   * Count one refusal under a fixed label and its reason; the third of one kind stops the session.
+   * Count one refusal by its label, its reason and the origin and path it was refused at; the third of one kind
+   * stops the session.
+   *
+   * **Example** (Counting one refused request)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
+   * import { captureRefusals } from "./CaptureRefusals.task.ts"
+   *
+   * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
+   * refusals.onRefusal({ key: "HTTP", reason: "Denied path", url: "https://app.example.test/admin" })
+   * ```
    */
-  readonly onRefusal: {
-    /**
-     * Data-last: the reason first, for refusals under one label.
-     *
-     * **Example** (Counting a refusal by its reason first)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import { pipe } from "effect/Function"
-     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
-     * import { captureRefusals } from "./CaptureRefusals.task.ts"
-     *
-     * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
-     * pipe("HTTP", refusals.onRefusal("Denied path"))
-     * ```
-     */
-    (reason: string): (key: string) => void
-    /**
-     * Data-first: the label and the reason.
-     *
-     * **Example** (Counting one refused request)
-     *
-     * ```ts
-     * import * as Effect from "effect/Effect"
-     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
-     * import { captureRefusals } from "./CaptureRefusals.task.ts"
-     *
-     * const refusals: CaptureRefusals = Effect.runSync(captureRefusals())
-     * refusals.onRefusal("HTTP", "Denied path")
-     * ```
-     */
-    (key: string, reason: string): void
-  }
+  readonly onRefusal: (refused: CaptureRefusal) => void
   readonly stop: (reason: string) => void
   readonly untilStopped: <A, E, R>(work: Effect.Effect<A, E, R>) => Effect.Effect<A, E | string, R>
   readonly isStopped: () => boolean
@@ -84,7 +75,8 @@ export interface CaptureRefusals {
  */
 export const ignoredSocket = "socket-ignored"
 
-/** Keep request bodies, credentials and raw URLs out of the refusal receipt. A third identical refusal ends the run.
+/** Keep request bodies, credentials and raw URLs out of the refusal receipt: each refusal is a hash of its label, reason,
+ * origin and path. A third identical refusal ends the run.
  * @category programs
  */
 export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Effect.fn.Return<CaptureRefusals> {
@@ -97,15 +89,17 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (): Ef
     stopped = true
     Deferred.doneUnsafe(ended, Effect.fail(reason))
   }
-  /** Count a refusal by the hash of its label and reason; the third of one kind stops the session. */
-  const onRefusal: Refusal = dual(2, (key: string, reason: string): void => {
-    const signature = bytesToHex(sha256(utf8ToBytes(key + "\0" + reason)))
+  /** Count a refusal by the hash of its label, reason, origin and path; the third of one kind stops the session. */
+  const onRefusal = ({ key, reason, url }: CaptureRefusal): void => {
+    const parsed = URL.parse(url)
+    const address = parsed === null ? url : parsed.origin + parsed.pathname
+    const signature = bytesToHex(sha256(utf8ToBytes(key + "\0" + reason + "\0" + address)))
     const previous = MutableHashMap.get(counts, signature)
     if (O.isNone(previous)) order = A.append(order, signature)
     const count = O.getOrElse(previous, () => 0) + 1
     MutableHashMap.set(counts, signature, count)
     if (count >= 3 && key !== ignoredSocket) stop("The same request was refused three times. The session ended.")
-  })
+  }
   return {
     onRefusal,
     stop,

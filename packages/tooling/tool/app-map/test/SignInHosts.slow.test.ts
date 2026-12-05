@@ -24,6 +24,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
+import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
 import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { Target } from "../src/Target.schema.ts"
@@ -130,9 +131,9 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         pace: yield* makeSessionPace(target),
         mayWrite: () => false,
         signingIn: () => signingIn,
-        onRefusal: dual(2, (key: string, reason: string): void => {
+        onRefusal: ({ key, reason }: CaptureRefusal): void => {
           refusals.push([key, reason])
-        }),
+        },
         stop: () => undefined
       })
       yield* Effect.promise(() => context.setOffline(false))

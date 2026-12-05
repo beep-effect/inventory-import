@@ -92,7 +92,12 @@ export const lockedMethods = {
   /** A browser-wide session can make a target that has no route. */
   Browser: ["newBrowserCDPSession"],
   /** Another browser, or this one served out, is not the guarded one. */
-  BrowserType: ["connect", "connectOverCDP", "launchServer"]
+  BrowserType: ["connect", "connectOverCDP", "launchServer"],
+  /**
+   * The private launcher behind `BrowserType.launchServer` (`_serverLauncher`), locked on its own class: it starts a
+   * browser that no context hook of the worker reaches.
+   */
+  ServerLauncher: ["launchServer"]
 } as const
 
 /**
@@ -186,6 +191,10 @@ const lockObject = (object: unknown): void => {
   if (!P.isObject(object)) return
   const locker = O.flatMap(typeOf(object), (type) => R.get(lockers, type))
   if (O.isSome(locker)) locker.value(Object.getPrototypeOf(object))
+  // A browser type's server launcher is a plain object, not a channel owner: its class is locked through its owner.
+  const launcher: unknown = Reflect.get(object, "_serverLauncher")
+  if (P.isObject(launcher))
+    lock({ owner: Object.getPrototypeOf(launcher), methods: lockedMethods.ServerLauncher, refused: connectRefused })
 }
 
 const isRefusedMessage = (input: {

@@ -117,7 +117,13 @@
       "signedInSelector": "text=dana@example-works.test",
       "landingSurface": "The import's first step, signed in as the first test account"
     },
-    "ignoredSockets": ["/"]
+    "ignoredSockets": ["/"],
+    "readSockets": [
+      {
+        "path": "/api/model/catalog/member",
+        "reads": ["ImportStatus.watch", "ImportStatus.events", "ImportActs.watch"]
+      }
+    ]
   },
   "components": [],
   "secrets": [],

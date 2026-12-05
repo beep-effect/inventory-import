@@ -100,6 +100,27 @@ export declare namespace TargetAttached {
 }
 
 /**
+ * `Target.getTargets`: the targets a browser has, read before the guard attaches
+ *
+ * @category models
+ */
+export class TargetList extends S.Opaque<TargetList, { readonly brand: unique symbol }>()(
+  S.Struct({
+    targetInfos: S.Array(AttachedTarget).pipe(S.annotateKey({ description: "Every target the browser has" }))
+  }).pipe($I.annotate("TargetList", { description: "The targets a browser has" }))
+) {}
+export declare namespace TargetList {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly targetInfos: ReadonlyArray<AttachedTarget.Encoded>
+  }
+}
+
+/**
  * `Target.detachedFromTarget`: a session ended
  *
  * @category models

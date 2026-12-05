@@ -12,7 +12,7 @@ import * as Formatter from "effect/Formatter"
 import type { BrowserContext } from "playwright-core"
 
 import type { BrowserRequest, Refused, RequestJudge } from "./BrowserGuard.task.ts"
-import { interceptBrowser } from "./BrowserGuard.task.ts"
+import { interceptBrowser, peerConstructors, refuseConstructors } from "./BrowserGuard.task.ts"
 import type { Decision } from "./Guard.rules.ts"
 import { Decision as Decisions, refuse } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
@@ -60,18 +60,18 @@ export const makeReadJudge = Effect.fn("Map.makeReadJudge")(function* (target: T
   }
 })
 
-// A page's other sockets: Playwright's socket route holds `WebSocket` only.
-const refusePageSockets = `for (const name of ["WebSocketStream", "WebTransport"])
-  if (Object.getOwnPropertyDescriptor(globalThis, name) !== undefined)
-    Object.defineProperty(globalThis, name, {
-      value: function () { throw new DOMException("Sockets are refused under the mapping guard", "SecurityError") },
-      writable: false,
-      configurable: false
-    })`
+// A page's other sockets, and its peer connections: Playwright's socket route holds `WebSocket` only.
+const refusePageSockets =
+  refuseConstructors({
+    names: ["WebSocketStream", "WebTransport"],
+    message: "Sockets are refused under the mapping guard"
+  }) +
+  "\n" +
+  refuseConstructors({ names: peerConstructors, message: "Peer connections are refused under the mapping guard" })
 
 /**
  * Refuse every socket a page of the context opens: each `WebSocket` is closed before it reaches the server, and
- * `WebSocketStream` and `WebTransport` are refusals in every frame
+ * `WebSocketStream`, `WebTransport` and the peer-connection constructors are refusals in every frame
  *
  * **Details**
  *
@@ -121,8 +121,7 @@ export const installReadGuard = Effect.fn("Map.installReadGuard")(function* (inp
 }): Effect.fn.Return<void, string> {
   const { context, target, onRefusal } = input
   const judge = yield* makeReadJudge(target)
-  // The sockets first: intercepting replaces a page that ran before the guard, and a page closing under
-  // `routeWebSocket` fails it.
+  // The sockets first, then the browser-wide hold, which installs only on a browser with no page or worker yet.
   yield* installSocketGuard({ context, onRefusal })
   yield* interceptBrowser({ owner: context, judge, onRefusal })
 })

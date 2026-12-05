@@ -112,11 +112,11 @@ export const captureCommand = Command.make(
       targetDirectory: paths.dirname(paths.resolve(target)),
       headless,
       // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
-      // one, takes every WebSocket. Then the browser-wide hold, which replaces the page that ran before it.
+      // one, takes every WebSocket. Then the browser-wide hold, which installs only on a browser with no page yet.
       install: (input) =>
         installSocketGuard({
           context: input.context,
-          onRefusal: (refused) => input.onRefusal("socket-upgrade", refused.reason)
+          onRefusal: (refused) => input.onRefusal({ key: "socket-upgrade", reason: refused.reason, url: refused.url })
         }).pipe(Effect.andThen(installCaptureSocket(input)), Effect.andThen(installCaptureHttp(input))),
       finish: stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid)
     })

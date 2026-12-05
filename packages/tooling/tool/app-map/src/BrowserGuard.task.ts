@@ -8,7 +8,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -24,6 +23,7 @@ import {
   RequestPaused,
   TargetAttached,
   TargetDetached,
+  TargetList,
   WorkerTargetType
 } from "./BrowserGuard.schema.ts"
 import type { Decision } from "./Guard.rules.ts"
@@ -104,17 +104,60 @@ export interface HeldRequest {
 export type RequestHandler = (request: HeldRequest) => Effect.Effect<void, string>
 
 /**
- * The script run in every worker before its own: the worker's socket constructors become refusals that cannot be
- * deleted or replaced. A socket's handshake and frames do not pass the Fetch domain, so a worker may open none.
+ * The constructors that open a peer-to-peer connection, which no DevTools domain holds
  *
  * @category constants
  */
-export const refuseWorkerSockets = `(() => {
-  const refused = function () { throw new DOMException("Sockets are refused under the mapping guard", "SecurityError") }
-  for (const name of ["WebSocket", "WebSocketStream", "WebTransport"])
-    if (Object.getOwnPropertyDescriptor(globalThis, name) !== undefined)
-      Object.defineProperty(globalThis, name, { value: refused, writable: false, configurable: false })
-})()`
+export const peerConstructors: ReadonlyArray<string> = [
+  "RTCPeerConnection",
+  "webkitRTCPeerConnection",
+  "RTCDataChannel",
+  "RTCIceTransport",
+  "RTCDtlsTransport",
+  "RTCSctpTransport",
+  "RTCRtpSender",
+  "RTCRtpReceiver",
+  "RTCRtpTransceiver"
+]
+
+/**
+ * A script that makes each named global constructor a refusal that cannot be deleted or replaced
+ *
+ * **Details**
+ *
+ * Each constructor the realm has becomes a function that throws a `SecurityError` with the given message; a name the
+ * realm lacks is left alone.
+ *
+ * @category programs
+ */
+export const refuseConstructors = (input: {
+  readonly names: ReadonlyArray<string>
+  readonly message: string
+}): string =>
+  "for (const name of " +
+  JSON.stringify(input.names) +
+  ")\n  if (Object.getOwnPropertyDescriptor(globalThis, name) !== undefined)\n" +
+  "    Object.defineProperty(globalThis, name, {\n" +
+  "      value: function () { throw new DOMException(" +
+  JSON.stringify(input.message) +
+  ', "SecurityError") },\n      writable: false,\n      configurable: false\n    })'
+
+/**
+ * The script run in every worker before its own: the worker's socket and peer-connection constructors become
+ * refusals that cannot be deleted or replaced. A socket's handshake and frames, and a peer connection's packets, do
+ * not pass the Fetch domain, so a worker may open none.
+ *
+ * @category constants
+ */
+export const refuseWorkerSockets =
+  "(() => {\n" +
+  refuseConstructors({
+    names: ["WebSocket", "WebSocketStream", "WebTransport"],
+    message: "Sockets are refused under the mapping guard"
+  }) +
+  "\n" +
+  refuseConstructors({ names: peerConstructors, message: "Peer connections are refused under the mapping guard" }) +
+  "\n})()"
 
 // Playwright's server-side DevTools session, whose calls the guard makes through `send`, `listenTo` and `childOf`.
 const isCdpSession = (value: unknown): value is object =>
@@ -258,22 +301,24 @@ export const frameIdOf = (frame: Frame): O.Option<string> => {
  * **Details**
  *
  * The guard attaches to the browser itself over Playwright's own DevTools connection and enables the Fetch domain for
- * every request, so a page, a popup (`about:blank` included, now or later), a frame, and a dedicated, shared or
- * service worker are held alike. The handler settles each one: sends it, answers it in its server's place, or fails
- * it. One the handler fails on, or whose body cannot be read, is failed and handed to `onRefusal`. Every new target is attached to before it runs
- * (`waitForDebuggerOnStart`, flattened): a worker's `WebSocket`, `WebSocketStream` and `WebTransport` become
- * refusals ({@link refuseWorkerSockets}), its own new targets are attached to the same way, and only then is it
- * resumed. A page, frame or worker already running when the guard attaches is closed (a page replaced by a blank
- * one first, so its context keeps a page): a document loaded before the Fetch domain was enabled is not held until it
- * navigates. A target the guard fails to set up is closed; if it
- * cannot be closed, the browser is. If the guard's
- * session ends, the browser is closed. A browser is intercepted once, however often this is called on it or its
- * contexts.
+ * every request, so a page, a popup (`about:blank` included), a frame, and a dedicated, shared or service worker are
+ * held alike. The handler settles each one: sends it, answers it in its server's place, or fails it. One the handler
+ * fails on, or whose body cannot be read, is failed and handed to `onRefusal`. Every new target is attached to before
+ * it runs (`waitForDebuggerOnStart`, flattened): a worker's socket and peer-connection constructors become refusals
+ * ({@link refuseWorkerSockets}), its own new targets are attached to the same way, and only then is it resumed. A
+ * target the guard fails to set up is closed; if it cannot be closed, the browser is. If the guard's session ends, the
+ * browser is closed. A browser is intercepted once, however often this is called on it or its contexts.
+ *
+ * The guard comes first. It takes the owner's contexts offline while it installs, and refuses to install when the
+ * browser already has a page, frame or worker: a target that ran before the Fetch domain held it may already be
+ * sending, and closing it does not take back a request it gave the network. A target that appears while the guard
+ * installs closes the browser. Once installed, the contexts go back online.
  *
  * **Gotchas**
  *
  * A page's WebSocket is not held here: no DevTools domain holds a socket's handshake or frames. The page layer is
- * Playwright's `routeWebSocket`, which `installReadGuard` installs on each context.
+ * Playwright's `routeWebSocket`, which `installReadGuard` installs on each context. A persistent context opens with a
+ * blank page: close it first (`openOwnedBrowser` does).
  *
  * @category programs
  */
@@ -284,16 +329,39 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
 }): Effect.fn.Return<void, string> {
   const { owner, handle, onRefusal } = input
   const connection = yield* browserConnectionOf(owner)
-  const contexts = "contexts" in owner ? owner.contexts() : [owner]
-  // The pages already open: each ran before the guard and is replaced, and Playwright must see it go.
-  const before = A.flatMap(contexts, (context) => context.pages())
   if (A.some(intercepted, (entry) => entry === connection)) return
-  intercepted = A.append(intercepted, connection)
+  const contexts = "contexts" in owner ? owner.contexts() : [owner]
+  const online = (offline: boolean) =>
+    Effect.forEach(
+      contexts,
+      (context) =>
+        Effect.tryPromise({
+          try: () => context.setOffline(offline),
+          catch: () => "Could not take the browser " + (offline ? "offline" : "online") + " around the guard"
+        }),
+      { discard: true }
+    )
+  yield* online(true)
   const root: unknown = Reflect.get(connection, "rootSession")
   if (!isCdpSession(root)) return yield* Effect.fail("The browser has no DevTools root session")
   const closeBrowser = send({ session: root, method: "Browser.close" }).pipe(
     Effect.ignore({ log: "Debug", message: "The browser was already closed" })
   )
+  const running = yield* send({ session: root, method: "Target.getTargets" }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(TargetList)),
+    Effect.mapError(() => "Could not list the browser's targets")
+  )
+  const early = A.filter(running.targetInfos, (info) => isDocument(info.type) || isWorker(info.type))
+  if (A.isReadonlyArrayNonEmpty(early))
+    return yield* Effect.fail(
+      "The guard installs before any page or worker, and the browser already has " +
+        A.join(
+          A.map(early, (info) => info.type + " " + info.url),
+          ", "
+        ) +
+        "; it was not installed"
+    )
+  intercepted = A.append(intercepted, connection)
   const { sessionId } = yield* send({ session: root, method: "Target.attachToBrowserTarget" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(BrowserSession)),
     Effect.mapError(() => "Could not attach to the browser")
@@ -400,8 +468,8 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
   }
 
   let session: object | undefined
-  // The targets that ran before the guard, being closed: the guard returns once they are.
-  let closing: ReadonlyArray<Fiber.Fiber<void>> = []
+  // A document or worker that ran while the guard installed: the browser is closed, and the install fails.
+  let ranBefore: ReadonlyArray<string> = []
   const listen =
     (owning: () => object | undefined) =>
     (method: string, params: unknown): void => {
@@ -409,33 +477,11 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
       if (self === undefined || session === undefined || method !== "Target.attachedToTarget") return
       const event = decodeAttached(params)
       if (O.isNone(event)) return
-      // A document or worker already running when the guard attached loaded before the Fetch domain held its
-      // requests, and its requests are not held until it navigates: it is closed, never left to run. A page is
-      // replaced by a blank one first, which the guard holds from its start, so its context keeps a page.
-      const { targetId, type, url, browserContextId } = event.value.targetInfo
+      const { type, url } = event.value.targetInfo
       if (!event.value.waitingForDebugger && (isDocument(type) || isWorker(type))) {
-        onRefusal({
-          method: "TARGET",
-          url,
-          reason: "A " + type + " that ran before the guard cannot be held; it was closed"
-        })
-        const replace = S.is(S.Literal("page"))(type)
-          ? send({
-              session,
-              method: "Target.createTarget",
-              params: { url: "about:blank", ...(browserContextId === undefined ? {} : { browserContextId }) }
-            })
-          : Effect.void
-        closing = A.append(
-          closing,
-          Effect.runFork(
-            replace.pipe(
-              Effect.andThen(send({ session, method: "Target.closeTarget", params: { targetId } })),
-              Effect.asVoid,
-              Effect.catch(() => closeBrowser)
-            )
-          )
-        )
+        ranBefore = A.append(ranBefore, type + " " + url)
+        onRefusal({ method: "TARGET", url, reason: "A " + type + " ran before the guard; the browser was closed" })
+        Effect.runFork(closeBrowser)
         return
       }
       let child: unknown
@@ -474,32 +520,9 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
     Effect.mapError(() => "Could not hold the browser's requests and targets")
   )
   // Chrome reports the targets already running before it answers `setAutoAttach`.
-  yield* Fiber.awaitAll(closing)
-  // Playwright learns of a closed page and of its blank replacement after Chrome does: the guard returns once it has,
-  // so a call on the context's pages does not meet the closing one.
-  yield* Effect.forEach(
-    before,
-    (page) =>
-      page.isClosed()
-        ? Effect.void
-        : Effect.tryPromise({
-            try: () => page.waitForEvent("close", { timeout: 5000 }),
-            catch: () => "A page that ran before the guard did not close"
-          }),
-    { discard: true }
-  )
-  yield* Effect.forEach(
-    contexts,
-    (context) =>
-      A.isReadonlyArrayNonEmpty(A.filter(before, (page) => page.context() === context)) &&
-      !A.isReadonlyArrayNonEmpty(context.pages())
-        ? Effect.tryPromise({
-            try: () => context.waitForEvent("page", { timeout: 5000 }),
-            catch: () => "The blank page that replaced one that ran before the guard did not open"
-          })
-        : Effect.void,
-    { discard: true }
-  )
+  if (A.isReadonlyArrayNonEmpty(ranBefore))
+    return yield* Effect.fail("A target ran before the guard (" + A.join(ranBefore, ", ") + "); the browser was closed")
+  yield* online(false)
 })
 
 /**

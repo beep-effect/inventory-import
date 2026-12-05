@@ -44,6 +44,29 @@ class GraphqlFrame extends S.Opaque<GraphqlFrame, { readonly brand: unique symbo
   }).pipe($I.annotate("GraphqlFrame", { description: "One GraphQL WebSocket message, in either protocol" }))
 ) {}
 
+// A live read as its socket's address names it: the RPC's id, tag and payload, where to resume, and its trace.
+class LiveRead extends S.Opaque<LiveRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.Union([S.Int, S.NonEmptyString]).pipe(S.annotateKey({ description: "The read's request id" })),
+    tag: S.NonEmptyString.pipe(S.annotateKey({ description: "The read's RPC tag, such as ImportStatus.watch" })),
+    payload: S.Json.pipe(S.annotateKey({ description: "The read's payload, as sent" })),
+    cursor: S.optionalKey(S.Number).pipe(S.annotateKey({ description: "The position to resume after" })),
+    traceId: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The trace the read belongs to" })),
+    spanId: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The span the read belongs to" })),
+    sampled: S.optionalKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the trace is sampled" }))
+  }).pipe($I.annotate("LiveRead", { description: "A live read named in its socket's address" }))
+) {}
+
+const decodeLiveRead = S.decodeOption(S.fromJsonString(LiveRead), { onExcessProperty: "error" })
+// The query parameter in which the model transport names a socket's live read.
+const liveReadParam = "read"
+
+// The listed live read a frame or an address names, if it names one.
+const listedRead = ({ text, reads }: { readonly text: string | null; readonly reads: ReadonlyArray<string> }) =>
+  text !== null && text.length <= maximumFrameLength
+    ? O.filter(decodeLiveRead(text), (read) => A.contains(reads, read.tag))
+    : O.none()
+
 const frameJson = S.fromJsonString(GraphqlFrame)
 const decode = S.decodeOption(frameJson, { onExcessProperty: "error" })
 const encode = S.encodeResult(frameJson)
@@ -229,7 +252,7 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       (key: string, reason: string): Effect.Effect<void>
     } = dual(2, (key: string, reason: string) =>
       Effect.suspend(() =>
-        closed ? Effect.void : close(1008).pipe(Effect.tap(() => Effect.sync(() => onRefusal(key, reason))))
+        closed ? Effect.void : close(1008).pipe(Effect.tap(() => Effect.sync(() => onRefusal({ key, reason, url }))))
       ).pipe(Effect.catchCause(() => Effect.sync(stopAll)))
     )
 
@@ -266,6 +289,59 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
       A.contains(target.capture.ignoredSockets ?? [], parsed.pathname)
     ) {
       return yield* refuse(ignoredSocket, "Ignored WebSocket refused.")
+    }
+    // A socket the target lists as a live read carries the server's replies to the read its address names, and no
+    // frame from the page but one of the listed reads: nothing is written.
+    const readSocket =
+      parsed !== null && A.contains(target.hosts, parsed.host)
+        ? A.findFirst(target.capture.readSockets ?? [], (entry) => entry.path === parsed.pathname)
+        : O.none()
+    if (O.isSome(readSocket) && parsed !== null) {
+      const { reads } = readSocket.value
+      if (O.isNone(listedRead({ text: parsed.searchParams.get(liveReadParam), reads })))
+        return yield* refuse("socket-read", "The socket's live read is not one the target lists.")
+      // The upgrade is the read's GET, judged and paced as one.
+      const address = parsed.href.replace(/^ws/, "http")
+      const opened = yield* pace
+        .request(address, (apiRequestsLastMinute) =>
+          guard({
+            target,
+            records: emptyRecords,
+            schema,
+            req: GuardRequest.make({ url: address, method: "GET", headers: {}, socket: false, apiRequestsLastMinute })
+          })
+        )
+        .pipe(Effect.asSome, Effect.raceFirst(Deferred.await(ended).pipe(Effect.as(O.none<Decision>()))))
+      if (closed || stopped || O.isNone(opened)) return
+      if (!Decision.guards.Pass(opened.value))
+        return yield* refuse("socket-read", "The live read is outside the capture policy.")
+      const server = page.connectToServer()
+      downstream = server
+      server.onClose((code) => {
+        if (finish()) fork(closePage(code ?? 1000).pipe(Effect.catch(() => Effect.sync(stopAll))))
+      })
+      server.onMessage((message) => {
+        if (closed || stopped) return
+        if (!P.isString(message) || message.length > maximumFrameLength)
+          fork(refuse("socket-reply", "Unsupported live read reply."))
+        else page.send(message)
+      })
+      fork(
+        Queue.take(messages).pipe(
+          Effect.flatMap((message) =>
+            O.isSome(listedRead({ text: message, reads }))
+              ? Effect.sync(() => server.send(message))
+              : refuse("socket-frame", "A frame on a live read socket must be one of its listed reads.")
+          ),
+          Effect.forever,
+          Effect.catchCause(() =>
+            Effect.sync(() => {
+              if (!closed) stopAll()
+            })
+          )
+        )
+      )
+      return
     }
     if (unsupportedEndpoint({ parsed, protocol, others })) {
       return yield* refuse("socket-upgrade", "Unsupported GraphQL WebSocket endpoint or protocol.")
@@ -415,6 +491,20 @@ export const installCaptureSocket = Effect.fn("Map.installCaptureSocket")(functi
     )
   })
 
+  // Capture answers every page request from Node, so a page of a loopback or private target has no address of its own
+  // and Chrome's local network checks would block the socket it opens to its own host. Only the target's hosts get
+  // the permission; every socket still meets this route.
+  yield* Effect.tryPromise({
+    try: () =>
+      Promise.all(
+        A.flatMap(target.hosts, (host) =>
+          A.map(["http://", "https://"], (scheme) =>
+            context.grantPermissions(["local-network-access"], { origin: scheme + host })
+          )
+        )
+      ),
+    catch: () => "Could not let the target's pages reach their own host's sockets."
+  })
   yield* routeWebSockets({
     context,
     failure: "Could not install the capture WebSocket guard.",

@@ -62,6 +62,13 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     }),
     (opened) => Effect.promise(() => opened.close())
   )
+  // The blank page a persistent context opens with has run nothing; the guard installs only on a browser with none.
+  yield* Effect.forEach(
+    A.filter(context.pages(), (page) => page.url() === "about:blank"),
+    (page) =>
+      Effect.tryPromise({ try: () => page.close(), catch: () => "Could not close the browser's blank startup page." }),
+    { discard: true }
+  )
   const browser = context.browser()
   if (browser === null) return yield* Effect.fail("Could not identify the owned browser.")
   const session = yield* Effect.promise(() => browser.newBrowserCDPSession())

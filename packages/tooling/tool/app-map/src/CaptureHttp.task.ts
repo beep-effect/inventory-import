@@ -409,7 +409,7 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
   const handle = Effect.fn("Map.handleCaptureHttp")(function* (request: HeldRequest): Effect.fn.Return<void, string> {
     const graphql = graphQlEndpoint({ target, url: URL.parse(request.url) })
     const withheld = (reason: string) => {
-      owner.onRefusal(graphql ? "GraphQL" : "HTTP", reason)
+      owner.onRefusal({ key: graphql ? "GraphQL" : "HTTP", reason, url: request.url })
       return graphql
         ? fulfill({
             request,
@@ -578,8 +578,13 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
   answered.add(context)
   yield* holdBrowser({
     owner: context,
-    // A page, frame or worker that ran before the guard is closed and named as a refusal.
-    onRefusal: (refused) => owner.onRefusal(refused.method === "TARGET" ? "TARGET" : "HTTP", refused.reason),
+    // A page, frame or worker that ran while the guard installed closes the browser and is named as a refusal.
+    onRefusal: (refused) =>
+      owner.onRefusal({
+        key: refused.method === "TARGET" ? "TARGET" : "HTTP",
+        reason: refused.reason,
+        url: refused.url
+      }),
     handle: (request) =>
       handle(request).pipe(
         Effect.catchCause(() =>

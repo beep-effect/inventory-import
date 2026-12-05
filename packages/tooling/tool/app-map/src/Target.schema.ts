@@ -252,6 +252,23 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
             "WebSocket paths on the target's hosts that are refused and logged without counting toward the session's stop"
         })
       ),
+      // A live read over a socket: the read is named in the address's `read` parameter, and the socket carries only
+      // the server's replies to it. Each frame the page sends must be one of the listed reads; nothing is written.
+      readSockets: S.Struct({
+        path: path.pipe(S.annotateKey({ description: "The WebSocket path on the target's hosts" })),
+        reads: S.Array(text).pipe(
+          S.annotateKey({
+            description: "The live read tags a socket at this path may open, as the address's read parameter names them"
+          })
+        )
+      }).pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({
+          description:
+            "WebSocket paths on the target's hosts that capture carries as live reads, each with the read tags it may open"
+        })
+      ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
       denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
       maskFields: S.Array(text).pipe(S.annotateKey({ description: "Field selectors masked in captures" }))
@@ -424,6 +441,7 @@ export declare namespace Target {
       readonly recordHosts?: ReadonlyArray<string>
       readonly requestHeaders?: ReadonlyArray<string>
       readonly ignoredSockets?: ReadonlyArray<string>
+      readonly readSockets?: ReadonlyArray<{ readonly path: string; readonly reads: ReadonlyArray<string> }>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>

@@ -11,7 +11,6 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -27,6 +26,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as G from "graphql"
 
 import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
+import type { CaptureRefusal } from "../src/CaptureRefusals.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
 import type { RecordJournalError } from "../src/RecordJournal.service.ts"
 import { RecordJournal } from "../src/RecordJournal.service.ts"
@@ -194,9 +194,9 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
         journal,
         schema,
         mayWrite: () => recording,
-        onRefusal: dual(2, (key: string, reason: string): void => {
+        onRefusal: ({ key, reason }: CaptureRefusal): void => {
           refusals.push([key, reason])
-        }),
+        },
         stop: (reason) => stopped.push(reason)
       })
       yield* Effect.promise(() => context.setOffline(false))

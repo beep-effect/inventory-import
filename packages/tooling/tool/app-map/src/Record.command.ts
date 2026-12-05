@@ -32,10 +32,10 @@ import { readTarget } from "./TargetFile.task.ts"
 
 const { example } = examplesAt("bun run beep map")
 
-const refusalsJson = S.fromJsonString(
-  S.Array(S.Struct({ method: S.String, url: S.String, reason: S.String })).pipe(
-    S.annotate({ description: "The requests the guard refused during a recording" })
-  )
+const refusalsJson = S.Struct({ method: S.String, url: S.String, reason: S.String }).pipe(
+  S.Array,
+  S.annotate({ description: "The requests the guard refused during a recording" }),
+  S.fromJsonString
 )
 
 /**
@@ -84,7 +84,7 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
     try: () => context.tracing.start({ screenshots: true, snapshots: true, sources: false }),
     catch: () => "Could not start the trace"
   })
-  // A persistent context opens with one blank tab: record in it rather than beside it.
+  // The owned browser closed its blank startup page before the guard: the recording opens its own.
   const page = yield* A.match(context.pages(), {
     onEmpty: () => Effect.tryPromise({ try: () => context.newPage(), catch: () => "Could not open a page" }),
     onNonEmpty: (pages) => Effect.succeed(A.headNonEmpty(pages))
