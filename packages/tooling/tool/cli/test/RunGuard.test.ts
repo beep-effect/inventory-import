@@ -19,7 +19,15 @@ import * as Process from "node:process"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, it } from "@effect/vitest"
-import { assertInclude, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import {
+  assertFailure,
+  assertInclude,
+  assertNone,
+  assertSome,
+  assertTrue,
+  deepStrictEqual,
+  strictEqual
+} from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as Context from "effect/Context"
@@ -33,7 +41,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -1020,7 +1028,15 @@ describe("the owner's side of the supervisor", () => {
     > {
       const { child, exit, watched } = yield* ownerSide({})
       yield* Deferred.succeed(exit, 0)
-      yield* Effect.flip(child.exitCode)
+      const outcome = yield* Effect.result(child.exitCode)
+      assertFailure(
+        outcome,
+        PlatformError.badArgument({
+          module: "ChildProcess",
+          method: "exitCode",
+          description: "The run supervisor exited without completing group cleanup"
+        })
+      )
       yield* Scope.close(watched, Exit.void)
     })
   )

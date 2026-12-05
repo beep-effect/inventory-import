@@ -20,6 +20,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -169,7 +170,7 @@ it.live.runIf(Process.platform === "linux")(
           { concurrency: "unbounded" }
         )
         expect(output).toContain("work:sample\n")
-        expect(output.split("\n")).not.toContain("0")
+        expect(Str.split(output, "\n")).not.toContain("0")
         expect(code).toBe(0)
       })
     ),

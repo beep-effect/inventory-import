@@ -56,9 +56,9 @@ describe("the guard's schemas", () => {
   it("admits only grace periods that round trip through JSON milliseconds", () => {
     const valid = S.is(SupervisorOrder.fields.grace)
     assertFalse(valid(Duration.infinity))
-    assertFalse(valid(Duration.nanos(1n)))
+    Duration.nanos(1n).pipe(valid, assertFalse)
     assertTrue(valid(Duration.zero))
-    assertTrue(valid(Duration.seconds(20)))
+    Duration.seconds(20).pipe(valid, assertTrue)
   })
 
   it.effect("the private supervisor launch request encodes and decodes back to itself", () =>
