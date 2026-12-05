@@ -269,7 +269,7 @@ function UserMenu() {
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
-              Sign out
+              Sign out of all accounts on this browser
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

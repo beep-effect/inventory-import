@@ -44,7 +44,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | CAPTCHA | access-host, access-web, infra | Sign-in, sign-up and code requests carry a Turnstile challenge | Hosted: missing, reused and valid challenges through the Worker | Open |
 | i18n | access-host, access-web | Better Auth's refusals read in the person's language | Test: a shipped locale and the fallback, with the code unchanged | Open |
 | Last Login Method | access-host, access-web | The sign-in page marks the method used last | Hosted browser: the mark follows a sign-in and survives a failed one | Open |
-| Multi Session | access-host, access-web | A person holds two accounts in one browser and switches | Hosted browser: switch across two organizations, a stale tab is refused, one session revoked | Open |
+| Multi Session | access-host, access-web | A person holds two accounts in one browser, switches accounts, and can sign out of all accounts on that browser | Hosted browser: switch across two organizations, refuse a stale tab, revoke a single session, then sign both accounts out while a separate browser keeps its session | Open |
 
 ### Enterprise access
 
