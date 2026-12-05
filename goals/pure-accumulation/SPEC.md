@@ -3,7 +3,7 @@ type: Goal
 title: Pure accumulation over a traversal
 description: Inventory and migrate empty-seeded result builders and record the preference as a repository trait.
 from: explorations/traits
-status: active
+status: done
 ---
 
 # Pure accumulation over a traversal
@@ -22,11 +22,11 @@ With the [approved reserved component name change](../../explorations/traits/dec
 
 ## Acceptance
 
-- [ ] The inventory identifies owned traversal results, records stateful candidates and explains exclusions. A final search reconciles each site.
+- [x] The inventory identifies owned traversal results, records stateful candidates and explains exclusions. A final search reconciles each site.
 - [x] A separate reviewer for each of the 21 requested Effect modules records applicable APIs, semantics and fit against the inventory.
-- [ ] Every accepted builder has a behavior-preserving pure implementation and verification.
+- [x] Every accepted builder has a behavior-preserving pure implementation and verification.
 - [x] The migration notes inform a five-field trait approved in dialog and listed in the traits standard.
-- [ ] One mergeable pull request contains the inventory, implementations, research, trait and verification evidence.
+- [x] One mergeable pull request contains the inventory, implementations, research, trait and verification evidence.
 
 ## Decisions
 
