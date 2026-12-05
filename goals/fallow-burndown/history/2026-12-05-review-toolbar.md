@@ -33,3 +33,10 @@ The next revision moves the review heading, run summary, load failure and next-d
 `RegionBody`. Public rendering cases at `cdc0b3af9` exercise the standalone heading, caller-supplied summary,
 read-only action visibility and a failed load without a retry. The desktop next-decision button still switches to
 the decisions view before scheduling focus for the next frame.
+
+The next batch moves the undo and redo buttons and the flag explanation sheet into their own
+components. The region still selects the end of its local undo and redo stacks or the head of the
+caller's stacks. It keeps the same subscriptions and passes the selected steps into the buttons.
+The flag explanation renderer is still called only when the sheet is open and the screen has
+flagged rows. The test-only revision `f84715520` exercises external history labels, the read-only
+toolbar, and availability of flag explanations in loaded and loading states through the public region.

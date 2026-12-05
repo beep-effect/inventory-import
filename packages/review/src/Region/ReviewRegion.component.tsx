@@ -9,17 +9,14 @@ import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { CircleHelpIcon, HistoryIcon, Redo2Icon, SearchIcon, Undo2Icon } from "lucide-react"
+import { CircleHelpIcon, HistoryIcon, SearchIcon } from "lucide-react"
 import * as React from "react"
 
 import { byId } from "@beep/browser/Dom"
-import { platform } from "@beep/browser/Window"
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@inventory/ui/components/input-group"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
@@ -27,7 +24,6 @@ import { Primary, primary, result } from "../Draft/Confirm.rules.ts"
 import { filterWord } from "../Draft/DraftWords.rules.ts"
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import type { Act } from "../Draft/values/Act.value.ts"
-import { Action } from "../Draft/values/Action.value.ts"
 import { notImported } from "../Draft/values/Counts.value.ts"
 import type { HistoryBinding } from "../Draft/values/ReviewHistory.value.ts"
 import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
@@ -45,7 +41,9 @@ import { ReaderScope } from "./RegionReader.atoms.ts"
 import { TableScope } from "./RegionTable.atoms.ts"
 import type { RegionTable } from "./RegionTable.runtime.ts"
 import { ReviewFiltersEmpty, ReviewFiltersNextDecision, ReviewFiltersTabs } from "./ReviewFilters.component.tsx"
+import { ReviewFlagExplanation } from "./ReviewFlagExplanation.component.tsx"
 import { ReviewHeading, ReviewHeadingFailure, ReviewHeadingSummary } from "./ReviewHeading.component.tsx"
+import { ReviewHistoryButtons } from "./ReviewHistoryButtons.component.tsx"
 import {
   ReviewImportAction,
   ReviewImportConfirmation,
@@ -87,12 +85,6 @@ import type { RuleFixMode } from "./values/RuleFixMode.value.ts"
 
 const isPrimaryDone = Primary.$is("Done")
 
-/** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
-// An Apple platform names its keys with symbols. A schema of the platform's name, read with its guard.
-const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
-const onMac = O.exists(platform(), S.is(ApplePlatform))
-const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
-const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
 /** What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms. */
 export type ReviewRegionProps = {
   readonly reader?: Atom.Atom<RegionReader>
@@ -446,14 +438,9 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     onNone: () => `${statusCaption}, ${countCaption}`,
     onSome: (label) => `${statusCaption}, ${label}, ${countCaption}`
   })
-  const wordStep = (step: { readonly label: string; readonly notice: O.Option<RegionControl> }): string =>
-    O.match(step.notice, { onNone: () => step.label, onSome: say })
-  const lastStep = O.isNone(region.input.history)
-    ? O.map(A.last(state.undo), wordStep)
-    : O.map(A.head(stacks.undo), wordStep)
-  const nextRedo = O.isNone(region.input.history)
-    ? O.map(A.last(state.redo), wordStep)
-    : O.map(A.head(stacks.redo), wordStep)
+  const history = O.isNone(region.input.history)
+    ? { undo: A.last(state.undo), redo: A.last(state.redo) }
+    : { undo: A.head(stacks.undo), redo: A.head(stacks.redo) }
   const held = notImported(counts)
 
   const empty = (
@@ -470,42 +457,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
-  // Undo and redo, each saying the step it would take back or bring back, and its keys. With nothing to do they stay
-  // in place, dimmed, and say so.
-  const undoButton = readOnly ? null : (
-    <>
-      <ToolButton
-        label={O.match(lastStep, {
-          onNone: () => say(c.Undo.make({})),
-          onSome: (step) => say(c.UndoStep.make({ step }))
-        })}
-        tip={O.match(lastStep, {
-          onNone: () => say(c.CannotUndo.make({})),
-          onSome: (step) => say(c.UndoShortcut.make({ step: ReviewText.word(step), keys: undoKeys }))
-        })}
-        narrow={narrow}
-        disabled={O.isNone(lastStep)}
-        onClick={() => run(Action.cases.Undo.make({}), O.none())}
-      >
-        <Undo2Icon aria-hidden />
-      </ToolButton>
-      <ToolButton
-        label={O.match(nextRedo, {
-          onNone: () => say(c.Redo.make({})),
-          onSome: (step) => say(c.RedoStep.make({ step }))
-        })}
-        tip={O.match(nextRedo, {
-          onNone: () => say(c.CannotRedo.make({})),
-          onSome: (step) => say(c.RedoShortcut.make({ step: ReviewText.word(step), keys: redoKeys }))
-        })}
-        narrow={narrow}
-        disabled={O.isNone(nextRedo)}
-        onClick={() => run(Action.cases.Redo.make({}), O.none())}
-      >
-        <Redo2Icon aria-hidden />
-      </ToolButton>
-    </>
-  )
+  const undoButton = readOnly ? null : <ReviewHistoryButtons {...history} narrow={narrow} run={run} />
 
   const filterGroup = (
     <ReviewFiltersTabs filter={filter} counts={counts} words={words} narrow={narrow} chooseFilter={chooseFilter} />
@@ -543,21 +495,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     )
   const whyPanel =
     props.explain === undefined ? null : (
-      <Sheet open={whyOpen} onOpenChange={setWhyOpen}>
-        <SheetContent className="overflow-y-auto" closeLabel={say(c.Close.make({}))}>
-          <SheetHeader>
-            <SheetTitle>{say(c.Why.make({}))}</SheetTitle>
-            <SheetDescription>
-              {A.isReadonlyArrayEmpty(flaggedOnScreen)
-                ? say(c.NoneFlagged.make({}))
-                : say(c.FlagExplain.make({ count: flaggedOnScreen.length }))}
-            </SheetDescription>
-          </SheetHeader>
-          {whyOpen && A.isReadonlyArrayNonEmpty(flaggedOnScreen) ? (
-            <div className="px-4 pb-6">{props.explain(flaggedOnScreen)}</div>
-          ) : null}
-        </SheetContent>
-      </Sheet>
+      <ReviewFlagExplanation rows={flaggedOnScreen} explain={props.explain} open={whyOpen} onOpenChange={setWhyOpen} />
     )
 
   const activityButton =
