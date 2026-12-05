@@ -1,0 +1,329 @@
+/**
+ * The schema ownership checker and the real idioms edit command agree on proven owners.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, it, layer } from "@effect/vitest"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import type * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { CheckFailed } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
+import { schemaOperationsCommand } from "../src/commands/Laws/Laws.command.ts"
+import { scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
+import { HookIO } from "./support/hookIO.ts"
+import { json } from "./support/tree.ts"
+
+const root = Str.replace(/\/$/, "")(new URL("../../../../../", import.meta.url).pathname)
+const virtual = "packages/tooling/tool/cli/template-check"
+
+const owner = `/**
+ * A named wire schema.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+export class Wire extends S.Class<Wire>("Wire")({ value: S.String }) {
+  static readonly decodeEffect = S.decodeEffect(Wire)
+  static readonly initial = Wire.make({ value: "" })
+}
+`
+
+const scan = (source: string) =>
+  scanSchemaOperations({
+    root,
+    files: [],
+    excluded: HashSet.empty(),
+    templates: [
+      { file: `${virtual}/owner.ts`, source: owner },
+      { file: `${virtual}/caller.ts`, source }
+    ]
+  })
+
+const modes = ["Effect", "Exit", "Option", "Result", "Promise", "Sync"]
+const factories = A.flatMap(["decode", "encode"], (direction) =>
+  A.flatMap(["", "Unknown"], (input) => A.map(modes, (mode) => `${direction}${input}${mode}`))
+)
+
+it("recognizes every codec mode, a direct assertion and schema equivalence", () => {
+  const source = A.join(
+    [
+      'import * as S from "effect/Schema"',
+      'import { Wire } from "./owner.ts"',
+      ...A.map(factories, (factory) => `S.${factory}(Wire)`),
+      "S.asserts(Wire, {})",
+      "S.toEquivalence(Wire)"
+    ],
+    "\n"
+  )
+  expect(A.map(scan(source), (issue) => issue.message)).toEqual([
+    ...A.map(factories, (factory) => `Use Wire.${factory} for this schema operation.`),
+    "Use Wire.asserts for this schema operation.",
+    "Use Wire.equivalence for this schema operation."
+  ])
+})
+
+it("follows imported, lexical and destructured aliases and knows the exact representation", () => {
+  const issues = scan(`
+import * as S from "effect/Schema"
+import { decodeUnknownOption as read } from "effect/Schema"
+import { Wire as Schema } from "./owner.ts"
+const Name = Schema
+const { decodeResult: readAgain } = S
+read(Name)({})
+readAgain(Name)
+S.is(Schema)
+S.encodeEffect(S.toCodecJson(Schema))
+S.decodeUnknownOption(S.toType(Schema))
+S.encodeEffect(S.fromJsonString(Schema))
+S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
+const unknownJson = S.fromJsonString(S.Unknown)
+const detached = Schema.decodeEffect
+const initial = Schema.initial
+`)
+  expect(A.map(issues, (issue) => issue.message)).toEqual([
+    "Use Name.decodeUnknownOption for this schema operation.",
+    "Use Name.decodeResult for this schema operation.",
+    "Use Schema.is for this schema operation.",
+    "Use Schema.JsonValue.encodeEffect for this schema view.",
+    "Use Schema.Decoded.decodeUnknownOption for this schema view.",
+    "Use Schema.FromJson.encodeEffect for this schema view.",
+    "Use UnknownValue.FromJson.decodeUnknownEffect for arbitrary JSON.",
+    "Use UnknownValue.FromJson for arbitrary JSON.",
+    "Read Schema.decodeEffect directly from its schema.",
+    "Read Schema.initial directly from its schema."
+  ])
+})
+
+it("recognizes a detached error translator and leaves a caller choosing recovery and an unrelated object alone", () => {
+  const issues = scan(`
+import * as S from "effect/Schema"
+import * as Effect from "effect/Effect"
+class Failed extends S.TaggedError<Failed>()("Failed", { message: S.String }) {
+  static readonly mapRemoveError = (file: string) => Effect.mapError((e: Error) => Failed.make({ message: file + e.message }))
+}
+const remove = Failed.mapRemoveError
+Effect.fail(new Error("reason")).pipe(Failed.mapRemoveError("state"))
+const adapter = { mapRemoveError: (file: string) => file }
+const external = adapter.mapRemoveError
+`)
+  expect(A.map(issues, (issue) => issue.message)).toEqual(["Read Failed.mapRemoveError directly from its schema."])
+})
+
+it("checks spelling inside proven attachments and leaves native kit, generic and parse-option uses quiet", () => {
+  const issues = scan(`
+import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import { Wire } from "./owner.ts"
+class Named extends S.Class<Named>("Named")({ word: S.String }) {
+  static readonly checkWord = S.is(Named)
+  static readonly readWord = S.decodeEffect(this)
+}
+const Other = S.String.pipe(
+  withStatics((schema) => ({ compare: S.toEquivalence(schema), decodeOption: S.decodeOption(schema) }))
+)
+const Literal = LiteralKit(["Open", "Closed"])
+Literal.is("Open")
+Literal.is.Open("Open")
+S.decodeUnknownEffect(Wire, { errors: "all" })
+S.decodeEffect(S.String)
+S.decodeEffect(S.fromJsonString(S.String))
+const reading = <T extends S.Top>(schema: T) => S.decodeUnknownEffect(schema)
+const madeFrom = (schema: S.Top) => {
+  const local = S.Array(schema)
+  return S.decodeUnknownEffect(local)
+}
+const shadowed = (S: { is: (value: unknown) => boolean }) => S.is(Wire)
+const fixture = Wire.make({ value: "" })
+`)
+  expect(A.map(issues, (issue) => issue.message)).toEqual([
+    "Name this schema member is.",
+    "Name this schema member decodeEffect.",
+    "Name this schema member equivalence."
+  ])
+})
+
+it("finds an exact duplicate of a known literal preset and preserves other literals and fresh constructors", () => {
+  const issues = scan(`
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import { Wire } from "./owner.ts"
+const Phase = LiteralKit(["Open", "Closed"]).pipe(withStatics((schema) => ({ initial: "Open" as const })))
+type Phase = typeof Phase.Type
+const initial: Phase = "Open"
+const setup: Phase = "Open"
+function independent() {
+  const initial: Phase = "Closed"
+  return initial
+}
+const fresh = Wire.make({ value: "" })
+`)
+  expect(A.map(issues, (issue) => issue.message)).toEqual(["Read Phase.initial directly from its schema."])
+})
+
+it("compares a literal constructor preset through an alias and keeps fresh or scenario data", () => {
+  const issues = scan(`
+import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+class State extends S.Class<State>("State")({ value: S.String, count: S.Number }) {
+  static readonly empty = State.make({ value: "", count: 0 })
+}
+const Alias = State
+const emptyState = Alias.make({ count: 0, value: '' })
+const emptyDiffers = Alias.make({ count: 1, value: '' })
+const scenario = Alias.make({ count: 0, value: '' })
+const emptyAgain = () => {
+  const emptyState = Alias.make({ count: 0, value: '' })
+  return emptyState
+}
+class MutableState extends S.Class<MutableState>("MutableState")({ values: S.Array(S.String) }) {
+  static readonly empty = MutableState.make({ values: [] })
+}
+const emptyMutable = MutableState.make({ values: [] })
+const Topic = LiteralKit(["Open", "Closed"])
+const matchTopic = Topic.match
+export const match = Topic.match
+const isTopic = Topic.is
+`)
+  expect(A.map(issues, (issue) => issue.message)).toEqual([
+    "Read Alias.empty directly from its schema.",
+    "Read Topic.match directly from its schema.",
+    "Read Topic.is directly from its schema."
+  ])
+})
+
+it("derives only exact collection views and keeps anonymous field projections", () => {
+  const issues = scan(`
+import * as S from "effect/Schema"
+import { Wire } from "./owner.ts"
+const list = S.Array(Wire)
+S.decodeEffect(list)
+S.encodeEffect(S.Array(Wire))
+S.encodeEffect(S.fromJsonString(S.Array(Wire)))
+S.decodeEffect(Wire.pipe(S.Array, S.fromJsonString))
+S.decodeOption(S.NonEmptyArray(Wire))
+S.decodeEffect(S.ReadonlySet(Wire))
+S.decodeEffect(S.Array(Wire.fields.value))
+`)
+  expect(A.map(issues, (issue) => issue.message)).toEqual([
+    "Use Wire.Collection.decodeEffect for this schema view.",
+    "Use Wire.Collection.encodeEffect for this schema view.",
+    "Use Wire.Collection.FromJson.encodeEffect for this schema view.",
+    "Use Wire.Collection.FromJson.decodeEffect for this schema view.",
+    "Use Wire.NonEmptyCollection.decodeOption for this schema view.",
+    "Use Wire.ReadonlySet.decodeEffect for this schema view."
+  ])
+})
+
+it("keeps an exact patch witness while refusing its neighboring calls and a misplaced marker", () => {
+  const proof = "packages/patches/test/alchemy-domain/03-a-schemas-own-guards/Witness.aggregate.ts"
+  const fixture = `
+import * as S from "effect/Schema"
+const Word = S.String.check(S.isNonEmpty())
+S.is(/* schema-operation-proof: 03-a-schemas-own-guards the prover reads the guard syntax. */ Word)("proof")
+S.is(Word)("neighbor")
+S.is(/* schema-operation-proof: 09-utc-day-and-kernel-id another patch's marker. */ Word)("wrong patch")
+`
+  const issues = scanSchemaOperations({
+    root,
+    files: [],
+    excluded: HashSet.empty(),
+    templates: [
+      { file: proof, source: fixture },
+      { file: `${virtual}/ordinary.ts`, source: fixture }
+    ]
+  })
+  expect(A.map(issues, ({ file, line }) => [file, line])).toEqual([
+    [proof, 5],
+    [proof, 6],
+    [`${virtual}/ordinary.ts`, 4],
+    [`${virtual}/ordinary.ts`, 5],
+    [`${virtual}/ordinary.ts`, 6]
+  ])
+})
+
+const commands = Command.runWith(
+  Command.make("beep").pipe(
+    Command.withSubcommands([
+      Command.make("laws").pipe(Command.withSubcommands([schemaOperationsCommand])),
+      hookCommand
+    ])
+  ),
+  {
+    version: "0.0.0"
+  }
+)
+
+const platform = Layer.mergeAll(NodeServices.layer, HookIO.layer, Digest.layerWebCrypto)
+layer(Repo.layer({ cwd: root }).pipe(Layer.provideMerge(platform)))((it) => {
+  it.effect(
+    "refuses the caller in the law and returns advice without blocking the edit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Scope.Scope | HookIO | Effect.Services<ReturnType<typeof commands>>
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const io = yield* HookIO
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "schema-ownership-hook-" })
+      const workspace = path.join(directory, "apps", "example")
+      const file = path.join(workspace, "Use.ts")
+      const neighbor = path.join(workspace, "Neighbor.ts")
+      const source = `${owner}\nexport const decode = S.decodeUnknownResult(Wire)\n`
+      const neighboringSource = `${owner}\nexport const checkNeighbor = S.is(Wire)\n`
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const started = yield* spawner.exitCode(ChildProcess.make("git", ["init", "--quiet"], { cwd: directory }))
+      expect(started).toBe(0)
+      yield* fs.makeDirectory(workspace, { recursive: true })
+      yield* fs.writeFileString(
+        path.join(directory, "package.json"),
+        json({ name: "hook-fixture", workspaces: ["apps/*"] })
+      )
+      yield* fs.symlink(path.join(root, "node_modules"), path.join(directory, "node_modules"))
+      yield* fs.writeFileString(file, source)
+      yield* fs.writeFileString(neighbor, neighboringSource)
+      yield* io.reset({ stdin: "", env: {} })
+      const law = yield* commands(["laws", "schema-operations", file]).pipe(
+        within(Repo.layer({ cwd: directory })),
+        Effect.result
+      )
+      assertFailure(law, CheckFailed.make({}))
+      yield* io.reset({ stdin: json({ tool_input: { file_path: file } }), env: {} })
+      const mark = yield* consoleMark
+      const edited = yield* commands(["hook", "idioms"]).pipe(Effect.result)
+      const output = yield* io.output
+      const [, errors] = yield* linesSince(mark)
+      expect(errors).toEqual([])
+      assertSuccess(edited, undefined)
+      const hint = yield* IdiomHookOutput.FromJson.decodeEffect(output)
+      expect(hint.hookSpecificOutput.additionalContext).toContain(
+        "Use Wire.decodeUnknownResult for this schema operation."
+      )
+      expect(hint.hookSpecificOutput.additionalContext).not.toContain("Neighbor.ts")
+      const stillThere = yield* fs.readFileString(neighbor)
+      expect(stillThere).toBe(neighboringSource)
+    })
+  )
+})

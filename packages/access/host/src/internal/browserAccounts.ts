@@ -15,6 +15,7 @@ import { APIError, createAuthEndpoint, getSessionFromCtx, sessionMiddleware } fr
 import { multiSession } from "better-auth/plugins/multi-session"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { UserId } from "@inventory/kernel/Ids"
 
@@ -35,7 +36,10 @@ const changed = () =>
 const list = (input: { readonly headers: Headers; readonly context: AuthContext }) =>
   Effect.tryPromise({ try: () => native.endpoints.listDeviceSessions(input), catch: () => unavailable() })
 
-const cookieSuffix = S.decodeEffect(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+const SessionCookieSuffix = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 const selection = S.toStandardSchemaV1(S.Struct({ current: UserId, account: UserId }))
 const options = {
@@ -122,7 +126,6 @@ const resume = Effect.fn("BrowserAccounts.continue")(function* (input: {
  * List and select by stable account ID. Better Auth reads the matching token only from this browser's signed cookies.
  * When the active account's session has ended (signed out elsewhere, or reset by an operator), the browser offers the
  * accounts still signed in on it and opens one only once someone chooses it.
- *
  * decision: 2026-12-05-a-browser-offers-continue-as-the-account-still-signed-in
  *
  * @category constants
@@ -161,7 +164,7 @@ export const browserAccounts: AuthPluginDeclaration = {
             const remember = Effect.fnUntraced(function* (): Effect.fn.Return<{ readonly status: true }, APIError> {
               if (ctx.body.current !== user.id) return yield* Effect.fail(changed())
               const cookie = ctx.context.authCookies.sessionToken
-              const suffix = yield* cookieSuffix(session.token).pipe(Effect.mapError(unavailable))
+              const suffix = yield* SessionCookieSuffix.decodeEffect(session.token).pipe(Effect.mapError(unavailable))
               yield* Effect.tryPromise({
                 try: () =>
                   ctx.setSignedCookie(

@@ -45,7 +45,9 @@ export class PastImport extends S.Opaque<PastImport, { readonly brand: unique sy
       description: "One import that was confirmed at least once, so its result can be opened again"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 export declare namespace PastImport {
   /**
    * `PastImport` on the wire.

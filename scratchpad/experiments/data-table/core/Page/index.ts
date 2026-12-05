@@ -2,7 +2,6 @@
  * Cursor pagination: page tokens, page sizes, total counts and the page envelope of any list response.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 
 /**

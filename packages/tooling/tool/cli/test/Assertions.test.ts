@@ -18,10 +18,10 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  AssertionsFinding,
   UnsafeCall,
   assertions,
   assertionsConfig,
-  assertionsSentence,
   castUses,
   countAssertions,
   holdsAssertion,
@@ -30,7 +30,7 @@ import {
   unsafeAssertionsLedger,
   unsafeCalls
 } from "../src/commands/Laws/Assertions.check.ts"
-import { sweepLower, sweepSentence } from "../src/commands/Laws/Sweep.check.ts"
+import { SweepFinding, sweepLower } from "../src/commands/Laws/Sweep.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -51,7 +51,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* assertions(ledgerPath)
-  return printed(render(assertionsSentence)(found))
+  return printed(render(AssertionsFinding.assertionsSentence)(found))
 })
 
 /** A command run at the repository's root, given as its words: `ln`, `mkdir` or `git`. */
@@ -84,13 +84,12 @@ const inRepositoryWith = Effect.fn("inRepositoryWith")(function* ({
   })
   yield* runAll(then)
   const found = yield* assertions(ledgerPath)
-  return printed(render(assertionsSentence)(found))
+  return printed(render(AssertionsFinding.assertionsSentence)(found))
 })
 
 const ignored = [
   ".agents/**",
   ".codex/**",
-  "scratchpad/**",
   "vendor/**",
   "**/node_modules/**",
   "**/dist/**",
@@ -1036,7 +1035,7 @@ describe("laws assertions", () => {
           yield* onMain()
           const lowered = yield* sweepLower()
           return {
-            lowered: printed(render(sweepSentence)(lowered)),
+            lowered: printed(render(SweepFinding.sweepSentence)(lowered)),
             part: yield* repo.text(repo.join(repo.root, unsafeAssertionsLedger))
           }
         })

@@ -23,9 +23,10 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -58,7 +59,25 @@ export const LawsPageFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("LawsPageFinding", {
     description: "The result of checking the laws page for alphabetical order"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    lawsPageSentence: schema.match({
+      OutOfOrder: ({ line, name, before }) =>
+        err(
+          `docs:check FAIL  ${lawsPage}:${line}, '${name}', comes after '${before}' but sorts before it. Each list of the\n` +
+            "    page is in the order of its items' names (lower case, backticks left out), so two new laws land in two\n" +
+            "    places: move the item, with the lines under it, to where its name sorts\n" +
+            "    (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md)."
+        ),
+      Held: ({ lists, items }) =>
+        out(`docs:check OK  the ${items} items of ${lawsPage}'s ${lists} lists are each in the order of their names`)
+    })
+  }))
 )
 
 export type LawsPageFinding = typeof LawsPageFinding.Type
@@ -117,23 +136,6 @@ export declare namespace LawsPageFinding {
    */
   export type Encoded = OutOfOrder.Encoded | Held.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const lawsPageSentence: (finding: LawsPageFinding) => Line = LawsPageFinding.match({
-  OutOfOrder: ({ line, name, before }) =>
-    err(
-      `docs:check FAIL  ${lawsPage}:${line}, '${name}', comes after '${before}' but sorts before it. Each list of the\n` +
-        "    page is in the order of its items' names (lower case, backticks left out), so two new laws land in two\n" +
-        "    places: move the item, with the lines under it, to where its name sorts\n" +
-        "    (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md)."
-    ),
-  Held: ({ lists, items }) =>
-    out(`docs:check OK  the ${items} items of ${lawsPage}'s ${lists} lists are each in the order of their names`)
-})
 
 /** One item of a list: the line it starts on and its name. */
 interface Item {

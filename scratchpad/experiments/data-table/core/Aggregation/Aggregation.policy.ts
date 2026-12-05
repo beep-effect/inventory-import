@@ -1,15 +1,15 @@
+/**
+ * Which aggregations make sense for which property types, and the check that holds a request to it.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { dual, flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/**
- * Which aggregations make sense for which property types, and the check that holds a request to it.
- *
- * @packageDocumentation
- * @since 0.0.0
- */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -33,9 +33,7 @@ const distinctCounts = ["Filled", "ExactDistinct"] as const
 
 const dayMetrics = ["Filled", "ExactDistinct", "Min", "Max", "Percentile"] as const
 
-// PT7: a Timestamp has no median, as the port's percentile policy reads numbers only and
-// explorations/data-table/decisions/2026-12-04-thirteen-types-every-format-and-metric.md takes each type's metrics from
-// that policy; days were ruled in by decisions/2026-12-04-the-median-of-an-even-count.md. Not asked.
+// A timestamp has no median. The port admits percentile for numbers, and the table also admits a median for calendar days.
 const instantMetrics = ["Filled", "ExactDistinct", "Min", "Max"] as const
 
 const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "Percentile"] as const
@@ -219,7 +217,7 @@ export declare namespace MetricResultKind {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof MetricResultKind.Encoded
+  export type Encoded = "Integer" | "Numeric" | "SameAsProperty"
 }
 
 /**
@@ -472,7 +470,10 @@ const checkMetric =
       )
     })
 
-const checkTypedGrouping = (grouping: GroupBy, dataType: PropertyType): ReadonlyArray<AggregationViolation> =>
+const checkTypedGrouping: {
+  (dataType: PropertyType): (grouping: GroupBy) => ReadonlyArray<AggregationViolation>
+  (grouping: GroupBy, dataType: PropertyType): ReadonlyArray<AggregationViolation>
+} = dual(2, (grouping: GroupBy, dataType: PropertyType): ReadonlyArray<AggregationViolation> =>
   A.contains(groupingsFor(dataType), grouping.type)
     ? A.empty()
     : A.of(
@@ -483,6 +484,7 @@ const checkTypedGrouping = (grouping: GroupBy, dataType: PropertyType): Readonly
           allowed: groupingsFor(dataType)
         })
       )
+)
 
 const checkGrouping =
   (properties: PropertyTable) =>
@@ -490,10 +492,10 @@ const checkGrouping =
     O.match(selectedType(grouping.property, properties), {
       onNone: () => A.of(UnknownAggregatedProperty.make({ operation: grouping.type, property: grouping.property })),
       // Declared, but of a type a property table cannot tell: nothing to check the grouping against.
-      onSome: flow(
-        O.map((dataType) => checkTypedGrouping(grouping, dataType)),
-        O.getOrElse(A.empty<AggregationViolation>)
-      )
+      onSome: O.match({
+        onNone: A.empty<AggregationViolation>,
+        onSome: (dataType) => checkTypedGrouping(grouping, dataType)
+      })
     })
 
 const isPropertyMetric = (metric: Aggregation): metric is PropertyMetric => !Aggregation.guards.Count(metric)

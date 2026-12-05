@@ -27,13 +27,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { kinds } from "./Kinds.schema.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
@@ -46,7 +47,7 @@ import {
   unreadFindingCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isUiFile, uiPackages } from "./internal/uiPackages.ts"
 import { WordsKind, readWords } from "./internal/wordsCode.ts"
 
 /**
@@ -88,7 +89,31 @@ export const WordsFinding = S.TaggedUnion({
   $I.annotate("WordsFinding", {
     description:
       "Every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    wordsSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `words:check OK  every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts (${notRead})`
+            : `words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ${wordsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
+        ),
+      Unheld: () => err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
+      ...ledgerFindingLines
+    })
+  }))
 )
 
 export type WordsFinding = typeof WordsFinding.Type
@@ -137,34 +162,11 @@ const insteadOf = (at: { readonly kind: WordsKind; readonly name: string; readon
   })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
-const notRead = `the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
+const notRead = `UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
 
 /**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `words:check OK  every ...Words value is a table in a .data.ts and every ...Sentence function is in a .rules.ts (${notRead})`
-        : `words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ${wordsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `words:check FAIL  a ...Words value is not a table in a .data.ts, or a ...Sentence function is not in a .rules.ts. Write what each line says instead (${notRead}):`
-    ),
-  Unheld: () => err(`words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ kind, name, place, tables }) => err(`${place}  ${insteadOf({ kind, name, tables })}`),
-  ...ledgerFindingLines
-})
-
-/**
- * Whether a file, from the root, is one the law reads: house source of a UI package, under its `src/` (the app's
- * `src/web/`), and no test.
+ * Whether the law reads a file. Includes scratchpad experiment source and UI package source outside tests,
+ * declarations, and the kit's vendored folders.
  *
  * **Example** (Including a notices rule in the UI words check)
  *
@@ -181,10 +183,11 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
 export const isWordsRead =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
-    isUiFile(file, packages) &&
-    A.some(packages, (ui) => Str.startsWith(`${ui.dir}src/`)(file)) &&
-    !isTest(file) &&
-    !Str.endsWith(".d.ts")(file)
+    isScratchSource(file) ||
+    (isUiFile(file, packages) &&
+      A.some(packages, (ui) => Str.startsWith(`${ui.dir}src/`)(file)) &&
+      !isTest(file) &&
+      !Str.endsWith(".d.ts")(file))
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -207,7 +210,7 @@ const answered = (input: {
 
 /**
  * Whether a file's package may hold a table of words: its layer is one the registry's `data` kind names, so a
- * `.data.ts` there passes `laws block-files`. The client's is not.
+ * `.data.ts` there passes `laws block-files`. Scratchpad experiment source can also hold tables.
  *
  * **Example** (Keeping word tables out of the client package)
  *
@@ -224,6 +227,7 @@ const answered = (input: {
 export const holdsTables =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
+    isScratchSource(file) ||
     O.exists(
       A.findFirst(packages, (ui) => Str.startsWith(ui.folder)(file)),
       (ui) => O.exists(R.get(kinds, "data"), (data) => A.contains(data.heldBy, ui.layer))
@@ -243,7 +247,9 @@ const placesIn = Effect.fn("Words.placesIn")(function* (at: {
         WordsFinding.cases.At.make({ place: `${file}:${line}`, name, kind, tables })
       ),
     Stopped: ({ line, unread }) =>
-      A.of<WordsFinding>(WordsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+      A.of<WordsFinding>(
+        WordsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
+      )
   })
 })
 

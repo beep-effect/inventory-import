@@ -16,7 +16,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
+import { OntologyTermsFinding, ontologyTerms } from "../src/commands/Laws/OntologyTerms.check.ts"
 import { Unread } from "../src/commands/Laws/internal/budget.ts"
 import { readOntologyTerms } from "../src/commands/Laws/internal/ontologyTermsCode.ts"
 import type { Tree } from "./support/tree.ts"
@@ -71,7 +71,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* ontologyTerms()
-  return printed(render(ontologyTermsSentence)(found))
+  return printed(render(OntologyTermsFinding.ontologyTermsSentence)(found))
 })
 
 /** The findings of a tree, each as `file:line rule N`, the heading left out. */
@@ -151,7 +151,7 @@ describe("laws ontology-terms", () => {
     "says that git could not list the files, and checks none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* inTree(thread, ontologyTerms())
-      const lines = printed(render(ontologyTermsSentence)(found))
+      const lines = printed(render(OntologyTermsFinding.ontologyTermsSentence)(found))
       expect(lines).toHaveLength(2)
       expect(lines[1]).toContain("git could not list the files, so none was checked")
     })

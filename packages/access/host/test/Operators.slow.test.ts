@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -18,6 +19,9 @@ import * as Cookies from "effect/http/Cookies"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
@@ -69,7 +73,11 @@ interface Store {
   readonly operatorActivity?: Array<ActivityRow>
 }
 
-const RequestBody = S.fromJsonString(S.Record(S.String, S.String))
+const RequestBody = S.Record(S.String, S.String).pipe(
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
+  }))
+)
 
 const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
@@ -151,6 +159,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
         usernames: O.none(),
         signInCodes: O.none(),
         directory: O.none(),
+        passkeySite: O.none(),
         operators: [operator.email]
       })
     })
@@ -161,7 +170,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
       readonly path: string
       readonly body: Record<string, string>
     }): Effect.fn.Return<{ readonly status: number; readonly body: unknown }, AuthCallFailed> {
-      const json = yield* S.encodeEffect(RequestBody)(sent.body).pipe(Effect.mapError(rejectedAuthCall))
+      const json = yield* RequestBody.FromJson.encodeEffect(sent.body).pipe(Effect.mapError(rejectedAuthCall))
       const headers = new Headers({ "content-type": "application/json", origin })
       const cookie = Cookies.toCookieHeader(jar)
       if (Str.isNonEmpty(cookie)) headers.set("cookie", cookie)
@@ -173,7 +182,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
       const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
       const body = yield* Str.isEmpty(text) || !Str.startsWith("{")(text)
         ? Effect.succeed(text)
-        : S.decodeEffect(S.fromJsonString(S.Unknown))(text).pipe(Effect.mapError(rejectedAuthCall))
+        : UnknownValue.FromJson.decodeEffect(text).pipe(Effect.mapError(rejectedAuthCall))
       return { status: response.status, body }
     })
     return { post }
@@ -229,8 +238,9 @@ describe("named operators", () => {
       if (O.isNone(session)) return
       const instant = (value: Date | string) =>
         DateTime.makeUnsafe(typeof value === "string" ? value : value.toISOString())
-      const lived = Duration.toMillis(
-        DateTime.distance(instant(session.value.createdAt), instant(session.value.expiresAt))
+      const lived = pipe(
+        DateTime.distance(instant(session.value.createdAt), instant(session.value.expiresAt)),
+        Duration.toMillis
       )
       expect(lived).toBeGreaterThan(hour - 5_000)
       expect(lived).toBeLessThanOrEqual(hour + 5_000)

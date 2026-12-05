@@ -7,10 +7,9 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-const decodeJson = S.decodeUnknownResult(S.fromJsonString(S.Unknown))
+import { UnknownValue } from "@beep/schema/Wire"
 
 /**
  * Read captured bytes as UTF-8, rejecting malformed text.
@@ -25,7 +24,8 @@ export const decodeEvidenceText = (bytes: O.Option<Uint8Array>): O.Option<string
  *
  * @category predicates
  */
-export const isInvalidJson = (text: string): boolean => Result.isFailure(decodeJson(text))
+export const isInvalidJson = (text: string): boolean =>
+  Result.isFailure(UnknownValue.FromJson.decodeUnknownResult(text))
 
 /**
  * Count nonblank lines that fail to decode as JSON documents.

@@ -7,6 +7,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 const text = S.NonEmptyString
@@ -306,6 +308,19 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
    * @category models
    */
   static readonly action = action
+
+  static readonly decodeEffect = S.decodeEffect(Target)
+
+  static readonly decodeResult = S.decodeResult(Target)
+
+  static readonly encodeResult = S.encodeResult(Target)
+
+  static readonly FromJson = S.fromJsonString(Target).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
 }
 
 /**
@@ -327,7 +342,50 @@ export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand:
       })
     ).pipe(S.annotateKey({ description: "Capture artifact references" }))
   }).pipe($I.annotate("CaptureManifest", { description: "References to files held outside the repository" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CaptureManifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
+/**
+ * An HTTP archive written by the browser
+ *
+ * **Details**
+ *
+ * A capture merges its entries and keeps every other log field as written.
+ *
+ * @category models
+ */
+export class NetworkArchive extends S.Opaque<NetworkArchive, { readonly brand: unique symbol }>()(
+  S.Struct({
+    log: S.StructWithRest(
+      S.Struct({ entries: S.Array(S.JsonObject).pipe(S.annotateKey({ description: "Recorded requests" })) }),
+      [S.Record(S.String, S.Json)]
+    ).pipe(S.annotateKey({ description: "The archive's log, its other fields kept as written" }))
+  }).pipe($I.annotate("NetworkArchive", { description: "An HTTP archive written by the browser" }))
+) {
+  static readonly FromJson = S.fromJsonString(NetworkArchive).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeUnknownEffect: S.encodeUnknownEffect(codec)
+    }))
+  )
+}
+
+export declare namespace NetworkArchive {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly log: { readonly entries: ReadonlyArray<S.JsonObject>; readonly [key: string]: S.Json }
+  }
+}
 
 /**
  * Pending writes and the record IDs and versions confirmed by the server
@@ -350,6 +408,13 @@ export class RecordList extends S.Opaque<RecordList, { readonly brand: unique sy
    * @category models
    */
   static readonly entry = entry
+
+  static readonly FromJson = S.fromJsonString(RecordList).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
 }
 
 export declare namespace Target {

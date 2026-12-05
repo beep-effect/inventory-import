@@ -11,23 +11,31 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { location } from "@inventory/ui/Route.atoms"
 
 import { $I } from "../internal/identity.ts"
 
 const PublicClient = S.Struct({
   client_name: S.String.pipe(S.annotateKey({ description: "The name the client registered" }), S.optionalKey)
-}).pipe($I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }))
+}).pipe(
+  $I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }),
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
 const ConsentRedirect = S.Struct({
   redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
   url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
-}).pipe($I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }))
+}).pipe(
+  $I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }),
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
 /**
  * The client id on the consent address, when the authorization redirect put one there.
  *
- * @category atoms
+ * @category getters
  */
 export const consentClientId: Atom.Atom<O.Option<string>> = Atom.map(location, ({ params }) =>
   O.fromNullishOr(params.get("client_id"))
@@ -38,7 +46,7 @@ const signedQuery = Atom.map(location, ({ params }) => params.toString())
 /**
  * The registered client's name. A missing client reads as a failure the screen says in words.
  *
- * @category atoms
+ * @category getters
  */
 export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string>> = Atom.make((get) => {
   const id = get(consentClientId)
@@ -54,7 +62,7 @@ export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string
     catch: () => "This client could not be read."
   }).pipe(
     Effect.flatMap((body) =>
-      S.decodeUnknownEffect(PublicClient)(body).pipe(Effect.mapError(() => "This client could not be read."))
+      PublicClient.decodeUnknownEffect(body).pipe(Effect.mapError(() => "This client could not be read."))
     ),
     Effect.map((client) => client.client_name ?? "This application")
   )
@@ -63,7 +71,7 @@ export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string
 /**
  * Posts Allow or Deny. A successful answer leaves this page for the address Better Auth returns.
  *
- * @category atoms
+ * @category programs
  */
 export const decideConsent = Atom.fn((accept: boolean, get) =>
   Effect.tryPromise({
@@ -80,7 +88,7 @@ export const decideConsent = Atom.fn((accept: boolean, get) =>
     catch: () => "The choice could not be saved."
   }).pipe(
     Effect.flatMap((body) =>
-      S.decodeUnknownEffect(ConsentRedirect)(body).pipe(Effect.mapError(() => "The choice could not be saved."))
+      ConsentRedirect.decodeUnknownEffect(body).pipe(Effect.mapError(() => "The choice could not be saved."))
     ),
     Effect.tap((answer) => Effect.sync(() => window.location.assign(answer.url)))
   )

@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -50,7 +51,9 @@ export declare namespace GroupedValue {
    *
    * @category type-level
    */
-  export type Encoded = typeof GroupedValue.Encoded
+  export type Encoded =
+    | { readonly _tag: "Value"; readonly value: ScalarValue.Encoded; readonly unit?: string }
+    | { readonly _tag: "NotSet" }
 }
 
 /**
@@ -82,7 +85,7 @@ export declare namespace GroupPath {
    *
    * @category type-level
    */
-  export type Encoded = typeof GroupPath.Encoded
+  export type Encoded = readonly [string, ...ReadonlyArray<string>]
 }
 
 /**
@@ -95,7 +98,9 @@ export class GroupLevel extends S.Opaque<GroupLevel, { readonly brand: unique sy
   S.Struct({
     property: PropertyApiName.annotateKey({ description: "The column the rows are grouped by." }),
     unit: S.OptionFromOptionalKey(PropertyApiName).pipe(
-      S.annotateKey({ description: "The sibling the column's own format reads its unit from; none when it reads none." }),
+      S.annotateKey({
+        description: "The sibling the column's own format reads its unit from; none when it reads none."
+      }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("GroupLevel", { description: "One level a screen asks a source to group rows by." }))

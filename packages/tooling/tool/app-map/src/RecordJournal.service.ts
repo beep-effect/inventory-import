@@ -24,23 +24,26 @@ import * as Semaphore from "effect/Semaphore"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Decision } from "./Guard.rules.ts"
 import { openRequests } from "./RecordList.rules.ts"
 import { RecordList, Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-const journalJson = S.fromJsonString(RecordList)
-const selectedIds = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "Selected record identifier" })))
+const selectedIds = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "Selected record identifier" }))).pipe(
+  withStatics((ids) => ({ decodeEffect: S.decodeEffect(ids) }))
+)
 const receiptId = S.NonEmptyString.pipe(S.annotateKey({ description: "Identifier returned by the target" }))
 const confirmedReply = S.NonEmptyArray(
   S.Struct({
     id: receiptId,
     version: S.NonEmptyString.pipe(S.annotateKey({ description: "Version returned by the target" }))
   }).pipe(S.annotateKey({ description: "Confirmed record and version" }))
-)
+).pipe(withStatics((reply) => ({ decodeUnknownEffect: S.decodeUnknownEffect(reply) })))
 const removedReply = S.NonEmptyArray(
   S.Struct({ id: receiptId }).pipe(S.annotateKey({ description: "Confirmed removal" }))
-)
+).pipe(withStatics((reply) => ({ decodeUnknownEffect: S.decodeUnknownEffect(reply) })))
 
 class CreateLookupReply extends S.Opaque<CreateLookupReply, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -59,7 +62,9 @@ class CreateLookupReply extends S.Opaque<CreateLookupReply, { readonly brand: un
       description: "What an exhaustive lookup found under a lost create's exact name"
     })
   )
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(CreateLookupReply)
+}
 declare namespace CreateLookupReply {
   export interface Encoded {
     readonly exhaustive: true
@@ -83,8 +88,10 @@ export class RecordJournalError extends S.TaggedError<RecordJournalError, { read
       S.optionalKey
     )
   },
-  { description: "A journal operation could not be persisted, authorized or confirmed." }
-) {}
+  { description: "A journal operation could not be persisted, authorized or confirmed" }
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace RecordJournalError {
   /**
@@ -264,7 +271,7 @@ const load = Effect.fn("RecordJournal.load")(function* (input: {
     })
   )
   if (contents === undefined) return undefined
-  const records = yield* S.decodeEffect(journalJson, { onExcessProperty: "error" })(contents).pipe(
+  const records = yield* RecordList.FromJson.decodeEffect(contents, { onExcessProperty: "error" }).pipe(
     Effect.mapError(() => failure("The existing record journal is invalid"))
   )
   if (records.target !== input.target) return yield* failure("The record journal belongs to another target")
@@ -285,7 +292,7 @@ const persist: {
     { fs, paths }: JournalDisk,
     save: JournalSave
   ): Effect.fn.Return<void, RecordJournalError | PlatformError.PlatformError, Scope.Scope> {
-    const contents = yield* S.encodeEffect(journalJson)(save.records).pipe(
+    const contents = yield* RecordList.FromJson.encodeEffect(save.records).pipe(
       Effect.mapError(() => failure("Could not encode the record journal"))
     )
     const dir = paths.dirname(save.path)
@@ -313,13 +320,13 @@ const complete = Effect.fn("RecordJournal.complete")(function* (
   const { requestId, operation, action, ids, reply } = input
   const invalidReply = () => failure("The target reply did not confirm the write")
   const entries = Target.action.guards.Delete(action)
-    ? yield* S.decodeUnknownEffect(removedReply)(reply).pipe(
+    ? yield* removedReply.decodeUnknownEffect(reply).pipe(
         Effect.mapBoth({
           onFailure: invalidReply,
           onSuccess: A.map(({ id }) => RecordList.entry.cases.Removed.make({ requestId, id }))
         })
       )
-    : yield* S.decodeUnknownEffect(confirmedReply)(reply).pipe(
+    : yield* confirmedReply.decodeUnknownEffect(reply).pipe(
         Effect.mapBoth({
           onFailure: invalidReply,
           onSuccess: A.map(({ id, version }) =>
@@ -430,9 +437,9 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                 const records = yield* current
                 if (A.some(records.entries, (entry) => entry.requestId === input.requestId))
                   return yield* failure("The request already has a journal entry")
-                const ids = yield* S.decodeEffect(selectedIds)(input.ids).pipe(
-                  Effect.mapError(() => failure("Invalid selected record identifiers"))
-                )
+                const ids = yield* selectedIds
+                  .decodeEffect(input.ids)
+                  .pipe(Effect.mapError(() => failure("Invalid selected record identifiers")))
                 if (!idsFitAction(input.action, ids))
                   return yield* failure("The selected record identifiers do not match the write")
                 const pending = yield* pendingEntry({ input, ids, prefix })
@@ -478,7 +485,7 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                     decision: prepared.decision
                   })
                 const found = yield* prepared.lookup
-                const reply = yield* S.decodeUnknownEffect(CreateLookupReply)(found).pipe(
+                const reply = yield* CreateLookupReply.decodeUnknownEffect(found).pipe(
                   Effect.mapError(() => failure("The lookup did not establish a complete result and creation version"))
                 )
                 const [match] = reply.matches

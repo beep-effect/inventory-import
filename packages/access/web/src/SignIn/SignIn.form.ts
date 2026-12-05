@@ -22,6 +22,7 @@ import * as English from "@beep/locale/English"
 import { formIssueFormatterWith } from "@beep/locale/IssueWords"
 import type { WordsShape } from "@beep/locale/Words"
 import { Email } from "@beep/schema/Email"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { TypedUsername } from "@inventory/access-contract/Session/values/Username.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -127,7 +128,10 @@ const named = (missing: string) =>
 export const OrganizationNameField = named(organizationMissing).pipe(
   $I.annotate("OrganizationNameField", {
     description: "An organization name with surrounding spaces removed and blank names refused."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type OrganizationNameField = typeof OrganizationNameField.Type
@@ -161,7 +165,7 @@ export const identifierRefused = "Enter an email address or a username of 3–30
 
 const identifierPresent = S.isNonEmpty().abort()
 const identifierAllowed = S.makeFilter(
-  (entry: string) => O.isSome(S.decodeOption(TypedUsername)(entry)) || O.isSome(S.decodeOption(Email)(entry))
+  (entry: string) => O.isSome(TypedUsername.decodeOption(entry)) || O.isSome(S.decodeOption(Email)(entry))
 )
 
 const SignInIdentifier = BlankText.pipe(
@@ -306,7 +310,9 @@ export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { read
     reason: FieldSentence.pipe(S.annotateKey({ description: "The app's sentence for the refused box" }))
   },
   { description: "Better Auth refused a sign-up email or password." }
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 export declare namespace SignUpFieldRefused {
   /**
@@ -348,7 +354,10 @@ export const RefusedBox = S.Literals([
 ])
   .transform(["email", "email", "password"])
   .pipe(
-    $I.annotate("RefusedBox", { description: "The Better Auth codes that refuse one sign-up box, read as that box." })
+    $I.annotate("RefusedBox", { description: "The Better Auth codes that refuse one sign-up box, read as that box." }),
+    withStatics((schema) => ({
+      decodeUnknownOption: S.decodeUnknownOption(schema)
+    }))
   )
 
 export type RefusedBox = typeof RefusedBox.Type
@@ -363,8 +372,6 @@ export declare namespace RefusedBox {
   export type Encoded = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"
 }
 
-const refusedBox = S.decodeUnknownOption(RefusedBox)
-
 /**
  * A sign-up refusal said on the box its code names, in the app's sentence for that code; one said of the form where too
  * many attempts were made or the code names no box.
@@ -373,7 +380,7 @@ const signUpRefusedOf = (refused: BetterAuthRefused): SignInRefused | SignUpFiel
   O.contains(refused.status, 429)
     ? refusedOf("SignUp")(refused)
     : refused.code.pipe(
-        O.flatMap(refusedBox),
+        O.flatMap(RefusedBox.decodeUnknownOption),
         O.match({
           onNone: () => refusedOf("SignUp")(refused),
           onSome: (field) => SignUpFieldRefused.make({ field, reason: authSentence({ refused, step: "SignUp" }) })

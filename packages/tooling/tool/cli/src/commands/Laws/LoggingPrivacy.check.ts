@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LogKey } from "@beep/observability/Keys"
@@ -21,7 +20,6 @@ import type { Node } from "./internal/tryCode.ts"
 import { isNode, nameOf, nodes, stringValueOf, typeIs } from "./internal/tryCode.ts"
 
 const logMethods = ["log", "logFatal", "logError", "logWarning", "logInfo", "logDebug", "logTrace"]
-const isLogKey = S.is(LogKey)
 
 const memberOf = ({
   value,
@@ -183,19 +181,19 @@ const keyOffsets = ({
       read.file === "packages/foundation/primitive/observability/src/Span.rules.ts" &&
       args.length === 1 &&
       Str.slice(first.value.start, first.value.end)(read.source) ===
-        "R.filter(attributes, (_value, key) => isLogKey(key))"
+        "R.filter(attributes, (_value, key) => LogKey.is(key))"
     )
       return []
     if (args.length === 3) {
-      return A.get(args, 1).pipe(O.flatMap(stringValueOf), O.exists(isLogKey)) ? [] : [node.start]
+      return A.get(args, 1).pipe(O.flatMap(stringValueOf), O.exists(LogKey.is)) ? [] : [node.start]
     }
     if (args.length === 2 && O.isSome(stringValueOf(first.value))) {
-      return O.exists(stringValueOf(first.value), isLogKey) ? [] : [node.start]
+      return O.exists(stringValueOf(first.value), LogKey.is) ? [] : [node.start]
     }
     const record = A.last(args)
     if (args.length > 2 || O.isNone(record) || record.value.type !== "ObjectExpression") return [node.start]
     return A.flatMap(nodes(record.value["properties"]), (property) =>
-      typeIs(property, ["Property"]) && isLogKey(propertyName(property)) ? [] : [property.start]
+      typeIs(property, ["Property"]) && LogKey.is(propertyName(property)) ? [] : [property.start]
     )
   })
 

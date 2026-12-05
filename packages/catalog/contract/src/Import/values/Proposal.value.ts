@@ -183,7 +183,10 @@ export class Proposal extends S.Opaque<Proposal, { readonly brand: unique symbol
     ),
     $I.annotate("Proposal", { description: "The review's Proposal record." })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace Proposal {
   /**
    * The encoded form accepted by the `Proposal` schema.

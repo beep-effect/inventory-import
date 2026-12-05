@@ -36,7 +36,9 @@ export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symb
         "Words every item shown must hold in its name, SKU or description, in any order, whatever the filters' join. With no order chosen, the best matches come first"
     })
   }).pipe($I.annotate("ItemQuery", { description: "Which page of the items, in what order, narrowed how" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 export declare namespace ItemQuery {
   /**
    * `ItemQuery` on the wire.

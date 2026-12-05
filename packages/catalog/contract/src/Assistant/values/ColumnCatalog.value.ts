@@ -7,6 +7,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { CatalogColumn } from "./CatalogColumn.value.ts"
 
@@ -37,7 +39,12 @@ export const namesEachColumnOnce = S.makeFilter(
  */
 export const ColumnCatalog = S.Array(CatalogColumn)
   .check(S.isMinLength(1), S.isMaxLength(40), namesEachColumnOnce)
-  .pipe($I.annotate("ColumnCatalog", { description: "Every column of the table the assistant may use" }))
+  .pipe(
+    $I.annotate("ColumnCatalog", { description: "Every column of the table the assistant may use" }),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema)
+    }))
+  )
 export type ColumnCatalog = typeof ColumnCatalog.Type
 export declare namespace ColumnCatalog {
   /**

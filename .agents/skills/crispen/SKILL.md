@@ -57,7 +57,7 @@ Absorbing logic into the wrong schema is a second bug wearing a smaller diff.
    `standards/architecture/DECISIONS.md` "Upstream-First Foundation/Modeling").
 3. **Absence/nullish → `Option` in the schema**, not a null-check.
 4. **Constant/bool default → the schema**, not a `*Defaults` spread.
-5. **Decode/guard wall → colocated statics** on the schema const/class. The
+5. **Decode/guard wall → operations on the schema const/class.** Follow each binding to its actual schema. Move its used codecs under their exact Effect names, use `.is`, `.equivalence` and the existing matcher, and replace local aliases at their call sites. Attach a named wire view or whole-value preset to the owner (`Row.FromJson`, `State.empty`). Use `Row.Collection.decodeUnknownEffect` for a plain sequence and `Row.Collection.FromJson` for its JSON text. Preserve caller-specific validation, error handling and fresh allocation. See [SF-8](../../../docs/standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema). The
    same rung takes any pure function with one schema subject
    (`largestOf(picture)` → `Picture.largest(picture)`), when it needs only
    what the schema's file already imports (EF-35c).
@@ -80,6 +80,8 @@ pattern is lawful are in **`schema-first-development`**: `references/repo-laws.m
 anti-patterns), `references/local-primitives.md` (shared `@beep/schema`
 primitives), `references/examples.md` (real exemplars). Load those, don't
 re-derive them here.
+
+A tagged error owns its pure translation from a typed failure and explicit context. Use an operation name such as `CommandFailed.mapRemoveError(path)` when the error class reports several kinds of failure. Reserve `mapError` for an unambiguous translation. The caller owns recovery, retries and service access. [Error translation decision](../../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md)
 
 ## Output discipline
 

@@ -54,7 +54,9 @@ class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The failure's name: a tagged error's identifier, or a class's" }))
   }).pipe($I.annotate("Named", { description: "A failure's name" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(Named)
+}
 
 /**
  * A failure's kind, and nothing else of it: the last part of its `name`, as the server's lines say it. A schema's
@@ -73,7 +75,7 @@ class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
  * @category getters
  */
 export const tagOf = (error: unknown): O.Option<string> =>
-  O.flatMap(S.decodeUnknownOption(Named)(error), ({ name }) => A.last(Str.split(name, "/")))
+  O.flatMap(Named.decodeUnknownOption(error), ({ name }) => A.last(Str.split(name, "/")))
 
 /** The tag of what a cause holds: its typed failure's, else its first defect's. */
 const tagOfCause = (cause: Cause.Cause<unknown>): O.Option<string> =>
@@ -83,14 +85,11 @@ const tagOfCause = (cause: Cause.Cause<unknown>): O.Option<string> =>
     O.orElse(() => cause.pipe(Cause.findDefect, Result.getSuccess, O.flatMap(tagOf)))
   )
 
-const isLogKey = S.is(LogKey)
-const isLogValue = S.is(SpanValue)
-
 /** A scalar message, or the registered scalar fields of a structured message. */
 const exportablePart = (part: unknown): O.Option<SpanValue | Record<string, unknown>> => {
-  if (isLogValue(part)) return O.some(part)
+  if (SpanValue.is(part)) return O.some(part)
   if (!P.isObject(part)) return O.none()
-  const fields = R.filter(part, (value, key) => isLogKey(key) && isLogValue(value))
+  const fields = R.filter(part, (value, key) => LogKey.is(key) && SpanValue.is(value))
   return O.liftPredicate(fields, (fields) => !R.isEmptyReadonlyRecord(fields))
 }
 
@@ -113,7 +112,7 @@ export const exportedLogger = (logger: Logger.Logger<unknown, void>): Logger.Log
 const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
   fiber.context.pipe(
     Context.getOption(Tracer.ParentSpan),
-    O.flatMap((span) => S.decodeOption(TraceId)(span.traceId))
+    O.flatMap((span) => TraceId.decodeOption(span.traceId))
   )
 
 /**
