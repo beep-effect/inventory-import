@@ -464,9 +464,10 @@ copied tests included, with no override.
   `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
   `Predicate`) (`test-asserts:check`). Its safe fix (in `safeFixSpecs`) writes `expect(O.isNone(x)).toBe(true)`,
   `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))` as `assertNone(x)`, and `expect(G).toBe(true)` of a guard
-  `assertTrue` does not narrow by hand (`S.is(X)(v)`) as `assertTrue(G)`, adding the assert's import and removing one
-  left unread (`testAssertsRewrites`); every `Some`, `Result` and `Exit` shape, a `.toBe(false)` and an assert given a
-  message stay refused, for the reviewed sweep or a person. An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
+  the assert does not narrow by hand (`S.is(X)(v)`) as `assertTrue(G)`, and `.toBe(false)` as `assertFalse(G)`,
+  adding the assert's import and removing one left unread (`testAssertsRewrites`); every `Some`, `Result` and `Exit`
+  shape and an assert given a message stay refused, for the reviewed sweep or a person.
+  An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
   defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
   fallback"), and where it does not read (packages/tooling, `apps/inventory/cli`: `defaultsReads`) it is written
   `O.getOrElse` (`option-identity:check`); the kit's vendored components are not read by either (Benjamin, 2026-12-05,

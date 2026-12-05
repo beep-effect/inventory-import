@@ -1,9 +1,10 @@
 /**
  * The safe fix of `test-asserts:check`: an `Option` asserted `None` by hand is written `assertNone(x)`, and a guard
- * given to `expect(…).toBe(true)` is written `assertTrue(G)`, from the syntax of one file, the value or the guard
- * copied as it is written. The one thing not to break: a place is rewritten only where every name it reads and every
- * name it writes can only be the one it must be, and the import of the assert it adds, or of a name it leaves unread,
- * changes in the same rewrite as the places, so no pass leaves a name read but not imported, or imported but unread.
+ * given to `expect(…).toBe(true)` or `.toBe(false)` is written `assertTrue(G)` or `assertFalse(G)`, from the syntax
+ * of one file, the value or the guard copied as it is written. The one thing not to break: a place is rewritten only
+ * where every name it reads and every name it writes can only be the one it must be, and the import of the assert it
+ * adds, or of a name it leaves unread, changes in the same rewrite as the places, so no pass leaves a name read but not
+ * imported, or imported but unread.
  *
  * @packageDocumentation
  */
@@ -78,11 +79,16 @@ const onlyArgument = (call: Node): O.Option<Node> => {
     : O.none()
 }
 
-/** Whether a place asserts its guard true with nothing else: `.toBe(true)` alone, or the assert given only the guard. */
+/** Whether a place asserts its guard with nothing else: `.toBe(b)` given only `b`, the assert given only the guard. */
 const assertsPlainly = (narrowing: HandNarrowing): boolean =>
-  O.isSome(onlyArgument(narrowing.call)) &&
-  O.isSome(onlyArgument(narrowing.assertCall)) &&
+  O.isSome(onlyArgument(narrowing.call)) && O.isSome(onlyArgument(narrowing.assertCall))
+
+/** Whether a place asserts its guard true: `assertTrue`, `assertFalse` of the guard, or `.toBe(true)`. */
+const expectsTrue = (narrowing: HandNarrowing): boolean =>
   !O.exists(narrowing.expected, (literal) => literal["value"] !== true)
+
+/** The assert that says what `expect(G).toBe(b)` says: `assertTrue` for `true`, `assertFalse` for `false`. */
+const guardHelperOf = (narrowing: HandNarrowing): string => (expectsTrue(narrowing) ? "assertTrue" : "assertFalse")
 
 /** The member a guard calls, when it is `Owner.name` read plainly: not computed, not `?.`. */
 const guardMember = (guard: Node): O.Option<Node> =>
@@ -108,15 +114,19 @@ const optionGuardOf = (guard: Node): O.Option<{ readonly owner: Node; readonly n
 /** `assertNone(x)` for a place that asserts an `Option` is `None`. */
 const noneWritingOf = (narrowing: HandNarrowing): O.Option<Writing> =>
   pipe(
-    optionGuardOf(narrowing.guard),
+    O.liftPredicate(narrowing, expectsTrue),
+    O.flatMap((asserted) => optionGuardOf(asserted.guard)),
     O.filter((guard) => A.contains(noneShapes, `${nameOf(narrowing.assert)} ${guard.name}`)),
     O.map((guard): Writing => ({ helper: "assertNone", kept: guard.value, owner: O.some(guard.owner) }))
   )
 
-/** `assertTrue(G)` for `expect(G).toBe(true)`, when `assertTrue(G)` is no place the law refuses. */
+/**
+ * `assertTrue(G)` for `expect(G).toBe(true)` and `assertFalse(G)` for `expect(G).toBe(false)`, when the assert of `G`
+ * is no place the law refuses.
+ */
 const guardWritingOf = (narrowing: HandNarrowing): O.Option<Writing> =>
   nameOf(narrowing.assert) === "expect" && !narrowing.byHand
-    ? O.some({ helper: "assertTrue", kept: narrowing.guard, owner: O.none() })
+    ? O.some({ helper: guardHelperOf(narrowing), kept: narrowing.guard, owner: O.none() })
     : O.none()
 
 /** What a place is written as, when it is one of the shapes the fix writes. */
@@ -270,7 +280,7 @@ const placeEdit =
 const whatOf = (place: Place): string =>
   place.writing.helper === "assertNone"
     ? "assertNone for an Option asserted None by hand"
-    : "assertTrue for a guard given to expect(…).toBe(true)"
+    : `${place.writing.helper} for a guard given to expect(…).toBe(${String(place.writing.helper === "assertTrue")})`
 
 /** One place's rewrite on its own: it changes no import. */
 const alone =
@@ -303,8 +313,9 @@ const draftsOf =
 /**
  * The rewrites that write each hand narrowing the law refuses with the assert that names it, where the fix can keep
  * what the test does: `expect(O.isNone(x)).toBe(true)`, `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))`
- * become `assertNone(x)`, and `expect(G).toBe(true)` becomes `assertTrue(G)` for an `is…` guard `G` that
- * `assertTrue` does not narrow by hand (`S.is(X)(v)`, `P.isString(v)`), `x` and `G` copied as written.
+ * become `assertNone(x)`, and `expect(G).toBe(true)` becomes `assertTrue(G)`, `.toBe(false)` `assertFalse(G)`,
+ * for an `is…` guard `G` that the assert does not narrow by hand (`S.is(X)(v)`, `P.isString(v)`), `x` and `G` copied
+ * as written.
  *
  * **When to use**
  *
@@ -313,12 +324,13 @@ const draftsOf =
  * **Details**
  *
  * A place is rewritten only where it is a statement of its own; the assert is called plainly, with no `?.`, no type
- * argument and one argument, and `.toBe(…)` given the one literal `true`; `expect` is imported once from
- * `@effect/vitest` or `vitest`, `assertTrue` and `assertFalse` from `@effect/vitest/utils`, and `O` or `Option` is
- * `effect/Option` imported whole and declared nowhere else; and no comment stands in the call outside the text it
- * copies. The assert it writes is the utils' import of it, under the name it is imported as, or a new import of it
- * where the file declares that name nowhere and imports `@effect/vitest`. Every other place is left, and the law still
- * refuses it: every `Some`, `Result` and `Exit` shape, `.toBe(false)`, `.not`, `.resolves`, an assert given a message.
+ * argument and one argument, and `.toBe(…)` given the one literal `true`, or `false` for a guard; `expect` is imported
+ * once from `@effect/vitest` or `vitest`, `assertTrue` and `assertFalse` from `@effect/vitest/utils`, and `O` or
+ * `Option` is `effect/Option` imported whole and declared nowhere else; and no comment stands in the call outside the
+ * text it copies. The assert it writes is the utils' import of it, under the name it is imported as, or a new import
+ * of it where the file declares that name nowhere and imports `@effect/vitest`. Every other place is left, and the law
+ * still refuses it: every `Some`, `Result` and `Exit` shape, `.toBe(false)` of an `Option` guard, `.not`, `.resolves`,
+ * an assert given a message.
  *
  * An import the places add, and one they leave unread, changes in one rewrite with every place of the file: a name is
  * added to the utils' declaration in ASCII order, or a declaration of the utils is written after the one of
@@ -327,8 +339,8 @@ const draftsOf =
  *
  * **Gotchas**
  *
- * `assertNone(x)` narrows `x` to `None` and `assertTrue(G)` narrows what `G` guards, where `expect` narrowed nothing:
- * a later line that reads them as something else is the type-check's to judge.
+ * `assertNone(x)` narrows `x` to `None` and `assertTrue(G)` narrows what `G` guards, where `expect` narrowed nothing
+ * (`assertFalse(G)` narrows nothing): a later line that reads them as something else is the type-check's to judge.
  *
  * A declaration with a comment on its lines is never written anew: a file whose import must change there is left whole.
  *

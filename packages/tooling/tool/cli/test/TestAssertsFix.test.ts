@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertFalse, assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -91,6 +91,20 @@ describe("the asserts the test-asserts fix writes", () => {
     }
   )
 
+  it.each([[true], [false]])(
+    "assertFalse fails where expect(…).toBe(false) fails, for the guard's %s",
+    (value: boolean) => {
+      const replaced = fails(() => {
+        expect(value).toBe(false)
+      })
+      expect(
+        fails(() => {
+          assertFalse(value)
+        })
+      ).toBe(replaced)
+    }
+  )
+
   it.each([[O.none()], [O.some(1)], [O.some(undefined)], [O.some(O.none())]])(
     "assertNone fails where expect(O.isNone(…)).toBe(true) fails, for %s",
     (option: O.Option<unknown>) => {
@@ -120,6 +134,12 @@ describe("the test-asserts fix", () => {
     ["a schema's curried guard", "expect(S.is(Row)(row)).toBe(true)", "assertTrue(S.is(Row)(row))"],
     ["a guard of Schema", "expect(Schema.isSchema(row)).toBe(true)", "assertTrue(Schema.isSchema(row))"],
     ["a guard of Predicate", "expect(P.isString(cell)).toBe(true)", "assertTrue(P.isString(cell))"],
+    ["a guard given to .toBe(false)", "expect(S.is(Row)(row)).toBe(false)", "assertFalse(S.is(Row)(row))"],
+    [
+      "a guard of Predicate given to .toBe(false)",
+      "expect(P.isString(cell)).toBe(false)",
+      "assertFalse(P.isString(cell))"
+    ],
     [
       "a guard of Option that assertTrue does not narrow",
       "expect(O.isOption(found)).toBe(true)",
@@ -147,7 +167,6 @@ describe("the test-asserts fix", () => {
     ["expect(O.isSome(x)).toBe(true)", "expect(O.isSome(found)).toBe(true)"],
     ["expect(O.isNone(x)).toBe(false)", "expect(O.isNone(found)).toBe(false)"],
     ["expect(O.isSome(x)).toBe(false)", "expect(O.isSome(found)).toBe(false)"],
-    ["a guard given to .toBe(false)", "expect(S.is(Row)(row)).toBe(false)"],
     ["a Result shape", "assertTrue(Result.isSuccess(result))"],
     ["an Exit shape", "expect(Exit.isFailure(exit)).toBe(true)"],
     ["an assert given a message", 'assertTrue(O.isNone(found), "nothing is found")'],
@@ -216,6 +235,11 @@ describe("the test-asserts fix", () => {
       "the assert absent, a declaration of the utils written after Vitest's",
       'import { describe, expect, it } from "@effect/vitest"\nimport * as O from "effect/Option"\ndescribe.skip\nit.skip\nexpect(O.none()).toBe(O.none())\nexpect(O.isNone(found)).toBe(true)\n',
       'import { describe, expect, it } from "@effect/vitest"\nimport { assertNone } from "@effect/vitest/utils"\nimport * as O from "effect/Option"\ndescribe.skip\nit.skip\nexpect(O.none()).toBe(O.none())\nassertNone(found)\n'
+    ],
+    [
+      "assertTrue and assertFalse absent, both added in one declaration",
+      'import { describe, expect } from "@effect/vitest"\ndescribe.skip\nexpect(1).toBe(1)\nexpect(S.is(Row)(row)).toBe(true)\nexpect(P.isString(cell)).toBe(false)\n',
+      'import { describe, expect } from "@effect/vitest"\nimport { assertFalse, assertTrue } from "@effect/vitest/utils"\ndescribe.skip\nexpect(1).toBe(1)\nassertTrue(S.is(Row)(row))\nassertFalse(P.isString(cell))\n'
     ],
     [
       "expect no longer read, removed from its declaration",
