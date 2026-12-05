@@ -715,6 +715,7 @@ The app played in a real browser
 
 | Command | What it does |
 | --- | --- |
+| `bun run beep app journey api-reference` | Read the signed-in member and database health from the two API reference documents |
 | `bun run beep app journey browser-handoff` | Hand an Inventory session to another browser and verify that reuse is refused |
 | `bun run beep app journey browser-accounts` | Switch between two accounts and sign out of the shared browser |
 | `bun run beep app journey grid-keys` | Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
