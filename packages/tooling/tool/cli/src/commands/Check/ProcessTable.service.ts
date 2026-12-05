@@ -90,7 +90,10 @@ export interface ProcessTableShape {
    * read.
    */
   readonly cwd: (pid: number) => Effect.Effect<O.Option<string>>
-  /** Working folders and open file paths of all visible tasks. Fails when the listing is incomplete. */
+  /**
+   * Working folders and open file paths of all visible tasks. A task whose links or descriptors refuse to be read
+   * (another user's, or one of this user's that is not dumpable) is passed over. Fails when the listing is incomplete.
+   */
   readonly openPaths: Effect.Effect<ReadonlyArray<string>, ProcUnreadable>
   /** The seconds since the host booted, from `/proc/uptime`; none where it cannot be read. */
   readonly uptime: Effect.Effect<O.Option<number>>
@@ -207,23 +210,25 @@ const tableAt = Effect.fnUntraced(function* (input: {
     const everyone = yield* listsEveryone
     if (!everyone) return yield* unreadable("the visibility of every process in /proc")
 
-    // A missing link can be a closed descriptor or a task without a working directory. Permission failures are
-    // different: the target is unknown, so the caller has no proof that a path is unused.
+    // A missing link can be a closed descriptor or a task without a working directory. A refused one is another
+    // user's task, or one of this user's that is not dumpable: an agent, a credential shim, the session's manager.
+    // None of those works in a clone the hook made, so the caller passes over it; it still keeps everything while a
+    // hook runs and for two hours after a folder last changed.
     const linkedPath = (link: string) =>
       fs.readLink(link).pipe(
         Effect.asSome,
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+        Effect.catchReason("PlatformError", "PermissionDenied", () => Effect.succeedNone)
       )
     const namesWhilePresent = ({ directory, owner }: { readonly directory: string; readonly owner: string }) =>
-      fs
-        .readDirectory(directory)
-        .pipe(
-          Effect.catchReason("PlatformError", "NotFound", (_reason, error) =>
-            fs
-              .exists(owner)
-              .pipe(Effect.flatMap((exists) => (exists ? Effect.fail(error) : Effect.succeed(A.empty<string>()))))
-          )
-        )
+      fs.readDirectory(directory).pipe(
+        Effect.catchReason("PlatformError", "NotFound", (_reason, error) =>
+          fs
+            .exists(owner)
+            .pipe(Effect.flatMap((exists) => (exists ? Effect.fail(error) : Effect.succeed(A.empty<string>()))))
+        ),
+        Effect.catchReason("PlatformError", "PermissionDenied", () => Effect.succeed(A.empty<string>()))
+      )
 
     return yield* Effect.gen(function* () {
       const names = yield* fs.readDirectory(procRoot)
