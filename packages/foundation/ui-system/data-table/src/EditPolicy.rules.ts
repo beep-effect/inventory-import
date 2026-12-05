@@ -17,7 +17,7 @@ import { EditorKind } from "./values/EditorKind.value.ts"
  * The editor of one property: its data type's row, except that a text whose definition lists its values (a literal
  * union: a category, a unit) is picked from that list.
  *
- * @category policies
+ * @category getters
  */
 export const editorOf = (definition: PropertyDefinition): EditorKind => {
   const kind = editorKind[definition.dataType.type]

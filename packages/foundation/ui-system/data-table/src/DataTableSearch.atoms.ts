@@ -18,7 +18,7 @@ import { setSearch } from "./QueryEdit.rules.ts"
  * The query's search as the box takes it: its text, and its change, which writes the text into the query (cut at 200
  * characters). One query gives the same text atom on every call, so a screen may ask for it while it draws.
  *
- * @category atoms
+ * @category constructors
  */
 export const searchTextOf: (query: Atom.Writable<TableQuery>) => Atom.Writable<string> = perKey(
   (query: Atom.Writable<TableQuery>): Atom.Writable<string> =>
@@ -32,7 +32,7 @@ export const searchTextOf: (query: Atom.Writable<TableQuery>) => Atom.Writable<s
  * One drawn box's own, made when the box is first drawn from the id of its field and the search's text: what was
  * typed, the pause before it is asked for (`Atom.debounce`), and the keys that put the caret in it.
  *
- * @category atoms
+ * @category constants
  */
 export const SearchBoxScope = ScopedAtom.make(
   (input: { readonly fieldId: string; readonly text: Atom.Writable<string> }) =>

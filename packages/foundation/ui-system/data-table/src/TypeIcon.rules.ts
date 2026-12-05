@@ -32,6 +32,6 @@ const icons: { readonly [T in PropertyTypeKind]: LucideIcon } = {
  * The icon for a column's data type: a yes or no a switch, a number a hash, text a pair of letters, a day a
  * calendar, a moment a calendar with a clock, a list a list, a group of fields braces.
  *
- * @category rules
+ * @category getters
  */
 export const typeIcon = (type: PropertyTypeKind): LucideIcon => icons[type]

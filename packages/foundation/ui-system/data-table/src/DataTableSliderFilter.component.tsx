@@ -84,7 +84,7 @@ export interface DataTableSliderFilterProps {
 /**
  * A column's quick filter on a slider.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableSliderFilter = ({
   title,

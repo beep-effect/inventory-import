@@ -12,6 +12,10 @@ import { UntypedField } from "@beep/table-schema/UntypedField.schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * A cell a kit did not take.
+ *
+ * **Details**
+ *
  * What a kit could not take of the cells it was given. Every kit is tested to have none.
  *
  * @category models
@@ -38,43 +42,80 @@ export const CellProblem = S.TaggedUnion({
   }
 }).pipe($I.annotate("CellProblem", { description: "A cell a kit did not take." }))
 
-/**
- * Runtime type of {@link CellProblem}.
- *
- * @category models
- */
 export type CellProblem = typeof CellProblem.Type
 
-/**
- * Each case of {@link CellProblem}, and its encoded value written out.
- *
- * @category type-level
- */
 export declare namespace CellProblem {
-  /** A cell whose schema the adapter refused. */
+  /**
+   * A cell whose schema the adapter refused.
+   *
+   * @category models
+   */
   export type CellShapeRefused = Extract<CellProblem, { readonly _tag: "CellShapeRefused" }>
+  /**
+   * The forms of a `CellShapeRefused` problem outside the program.
+   *
+   * @category models
+   */
   export namespace CellShapeRefused {
+    /**
+     * `CellShapeRefused` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CellShapeRefused"
       readonly cell: CellName.Encoded
       readonly fields: readonly [UntypedField.Encoded, ...ReadonlyArray<UntypedField.Encoded>]
     }
   }
-  /** A second cell of a name already taken. */
+  /**
+   * A second cell of a name already taken.
+   *
+   * @category models
+   */
   export type CellNamedTwice = Extract<CellProblem, { readonly _tag: "CellNamedTwice" }>
+  /**
+   * The forms of a `CellNamedTwice` problem outside the program.
+   *
+   * @category models
+   */
   export namespace CellNamedTwice {
+    /**
+     * `CellNamedTwice` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CellNamedTwice"
       readonly cell: CellName.Encoded
     }
   }
-  /** A cell under a name that is not a cell's name. */
+  /**
+   * A cell under a name that is not a cell's name.
+   *
+   * @category models
+   */
   export type NotACellName = Extract<CellProblem, { readonly _tag: "NotACellName" }>
+  /**
+   * The forms of a `NotACellName` problem outside the program.
+   *
+   * @category models
+   */
   export namespace NotACellName {
+    /**
+     * `NotACellName` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotACellName"
       readonly name: string
     }
   }
+  /**
+   * `CellProblem` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = CellShapeRefused.Encoded | CellNamedTwice.Encoded | NotACellName.Encoded
 }

@@ -469,7 +469,7 @@ export interface EditableCellProps<Row> {
  * A body cell of a column that edits: as it reads, until its editor opens; then its editor, the value saving, a
  * refusal or a conflict, by its machine's state. A viewer's cell is only ever as it reads.
  *
- * @category components
+ * @category constructors
  */
 export const EditableCell = <Row,>(props: EditableCellProps<Row>) => {
   const { kit, column } = props

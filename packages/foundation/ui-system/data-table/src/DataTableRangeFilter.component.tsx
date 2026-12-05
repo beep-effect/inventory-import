@@ -42,7 +42,7 @@ export interface DataTableRangeFilterProps extends Omit<React.ComponentProps<"di
 /**
  * The two ends of a number range in the filter menu.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableRangeFilter = ({
   label,

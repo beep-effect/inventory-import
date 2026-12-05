@@ -262,7 +262,7 @@ const collect = <A>(results: ReadonlyArray<Grouped<A>>): Grouped<ReadonlyArray<A
  * set last; inside a group the next level's groups, or at the last level its rows' keys in the order given. Each group
  * carries its count and its subtotals, worked out by `subtotalsOf` over its rows. No level gives no groups.
  *
- * @category rules
+ * @category getters
  */
 export const groupTree: {
   <Row>(

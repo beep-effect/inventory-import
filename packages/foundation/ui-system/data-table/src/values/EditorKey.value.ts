@@ -12,6 +12,10 @@ import { GridCell, GridIntent, GridKey } from "./GridState.value.ts"
 import { Leave } from "./Leave.value.ts"
 
 /**
+ * A key the grid reads while no editor is open.
+ *
+ * **Details**
+ *
  * A key the grid reads while no editor is open: one of the grid's own (`Grid`), F2, or undo (Ctrl+Z or Cmd+Z).
  *
  * @category models
@@ -22,35 +26,25 @@ export const EditKey = S.TaggedUnion({
   Undo: {}
 }).pipe($I.annotate("EditKey", { description: "A key the grid reads while no editor is open." }))
 
-/**
- * Runtime type of {@link EditKey}.
- *
- * @category models
- */
 export type EditKey = typeof EditKey.Type
 
-/**
- * Companion namespace for {@link EditKey}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace EditKey {
   /**
    * One of the grid's own keys.
    *
-   * @category type-level
+   * @category models
    */
   export type Grid = Extract<EditKey, { readonly _tag: "Grid" }>
   /**
    * Encoded forms of {@link Grid}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Grid {
     /**
      * Encoded form of {@link Grid}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Grid"
@@ -60,19 +54,19 @@ export declare namespace EditKey {
   /**
    * F2.
    *
-   * @category type-level
+   * @category models
    */
   export type F2 = Extract<EditKey, { readonly _tag: "F2" }>
   /**
    * Encoded forms of {@link F2}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace F2 {
     /**
      * Encoded form of {@link F2}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "F2"
@@ -81,19 +75,19 @@ export declare namespace EditKey {
   /**
    * Ctrl+Z or Cmd+Z.
    *
-   * @category type-level
+   * @category models
    */
   export type Undo = Extract<EditKey, { readonly _tag: "Undo" }>
   /**
    * Encoded forms of {@link Undo}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Undo {
     /**
      * Encoded form of {@link Undo}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Undo"
@@ -102,13 +96,18 @@ export declare namespace EditKey {
   /**
    * Encoded form of {@link EditKey}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Grid.Encoded | F2.Encoded | Undo.Encoded
 }
 
 /**
- * Who is looking at the table: a viewer, given no write service, or an editor, with the ids of the columns that edit.
+ * Who is looking at the table, and which columns edit.
+ *
+ * **Details**
+ *
+ * Who is looking at the table: a viewer, given no write service, or an editor, with the ids of the columns that
+ * edit.
  *
  * @category models
  */
@@ -121,35 +120,25 @@ export const EditAccess = S.TaggedUnion({
   }
 }).pipe($I.annotate("EditAccess", { description: "Who is looking at the table, and which columns edit." }))
 
-/**
- * Runtime type of {@link EditAccess}.
- *
- * @category models
- */
 export type EditAccess = typeof EditAccess.Type
 
-/**
- * Companion namespace for {@link EditAccess}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace EditAccess {
   /**
    * A person who reads.
    *
-   * @category type-level
+   * @category models
    */
   export type Viewer = Extract<EditAccess, { readonly _tag: "Viewer" }>
   /**
    * Encoded forms of {@link Viewer}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Viewer {
     /**
      * Encoded form of {@link Viewer}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Viewer"
@@ -158,19 +147,19 @@ export declare namespace EditAccess {
   /**
    * A person who edits.
    *
-   * @category type-level
+   * @category models
    */
   export type Editor = Extract<EditAccess, { readonly _tag: "Editor" }>
   /**
    * Encoded forms of {@link Editor}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Editor {
     /**
      * Encoded form of {@link Editor}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Editor"
@@ -180,12 +169,16 @@ export declare namespace EditAccess {
   /**
    * Encoded form of {@link EditAccess}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Viewer.Encoded | Editor.Encoded
 }
 
 /**
+ * What a key does with editing in play.
+ *
+ * **Details**
+ *
  * What a key does with editing in play: what the grid does with it (`Grid`), open the cell's editor (`Edit`), undo
  * this visit's newest saved edit (`Undo`), or say why the column does not edit (`Explain`).
  *
@@ -199,35 +192,25 @@ export const EditIntent = S.TaggedUnion({
   Explain: { column: S.String.pipe(S.annotateKey({ description: "The column that does not edit." })) }
 }).pipe($I.annotate("EditIntent", { description: "What a key does with editing in play." }))
 
-/**
- * Runtime type of {@link EditIntent}.
- *
- * @category models
- */
 export type EditIntent = typeof EditIntent.Type
 
-/**
- * Companion namespace for {@link EditIntent}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace EditIntent {
   /**
    * What the grid does with the key.
    *
-   * @category type-level
+   * @category models
    */
   export type Grid = Extract<EditIntent, { readonly _tag: "Grid" }>
   /**
    * Encoded forms of {@link Grid}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Grid {
     /**
      * Encoded form of {@link Grid}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Grid"
@@ -237,19 +220,19 @@ export declare namespace EditIntent {
   /**
    * The cell's editor opens.
    *
-   * @category type-level
+   * @category models
    */
   export type Edit = Extract<EditIntent, { readonly _tag: "Edit" }>
   /**
    * Encoded forms of {@link Edit}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Edit {
     /**
      * Encoded form of {@link Edit}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Edit"
@@ -259,19 +242,19 @@ export declare namespace EditIntent {
   /**
    * This visit's newest saved edit is undone.
    *
-   * @category type-level
+   * @category models
    */
   export type Undo = Extract<EditIntent, { readonly _tag: "Undo" }>
   /**
    * Encoded forms of {@link Undo}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Undo {
     /**
      * Encoded form of {@link Undo}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Undo"
@@ -280,19 +263,19 @@ export declare namespace EditIntent {
   /**
    * The line says why the column does not edit.
    *
-   * @category type-level
+   * @category models
    */
   export type Explain = Extract<EditIntent, { readonly _tag: "Explain" }>
   /**
    * Encoded forms of {@link Explain}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Explain {
     /**
      * Encoded form of {@link Explain}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Explain"
@@ -302,14 +285,18 @@ export declare namespace EditIntent {
   /**
    * Encoded form of {@link EditIntent}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Grid.Encoded | Edit.Encoded | Undo.Encoded | Explain.Encoded
 }
 
 /**
- * A key an open editor reads: confirm the draft or the highlighted pick and leave as said (`Confirm`), leave without a
- * pick, keeping the value (`Keep`: Tab with a list open), or abandon (`Abandon`: Escape).
+ * A key an open editor reads.
+ *
+ * **Details**
+ *
+ * A key an open editor reads: confirm the draft or the highlighted pick and leave as said (`Confirm`), leave without
+ * a pick, keeping the value (`Keep`: Tab with a list open), or abandon (`Abandon`: Escape).
  *
  * @category models
  */
@@ -319,35 +306,25 @@ export const EditorKey = S.TaggedUnion({
   Abandon: {}
 }).pipe($I.annotate("EditorKey", { description: "A key an open editor reads." }))
 
-/**
- * Runtime type of {@link EditorKey}.
- *
- * @category models
- */
 export type EditorKey = typeof EditorKey.Type
 
-/**
- * Companion namespace for {@link EditorKey}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace EditorKey {
   /**
    * Confirm and leave.
    *
-   * @category type-level
+   * @category models
    */
   export type Confirm = Extract<EditorKey, { readonly _tag: "Confirm" }>
   /**
    * Encoded forms of {@link Confirm}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Confirm {
     /**
      * Encoded form of {@link Confirm}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Confirm"
@@ -357,19 +334,19 @@ export declare namespace EditorKey {
   /**
    * Leave without a pick.
    *
-   * @category type-level
+   * @category models
    */
   export type Keep = Extract<EditorKey, { readonly _tag: "Keep" }>
   /**
    * Encoded forms of {@link Keep}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Keep {
     /**
      * Encoded form of {@link Keep}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Keep"
@@ -379,19 +356,19 @@ export declare namespace EditorKey {
   /**
    * Abandon.
    *
-   * @category type-level
+   * @category models
    */
   export type Abandon = Extract<EditorKey, { readonly _tag: "Abandon" }>
   /**
    * Encoded forms of {@link Abandon}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Abandon {
     /**
      * Encoded form of {@link Abandon}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Abandon"
@@ -400,7 +377,7 @@ export declare namespace EditorKey {
   /**
    * Encoded form of {@link EditorKey}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Confirm.Encoded | Keep.Encoded | Abandon.Encoded
 }

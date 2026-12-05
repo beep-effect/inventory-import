@@ -191,7 +191,7 @@ const stepOf: {
  * Focus leaving the editor (`Away`) confirms only in Editing, so a blur that follows Escape arrives in Reading and does
  * nothing.
  *
- * @category rules
+ * @category combinators
  */
 export const update: {
   (cell: CellAt, message: Message): (state: State) => Step

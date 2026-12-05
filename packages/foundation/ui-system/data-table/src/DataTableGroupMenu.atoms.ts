@@ -11,13 +11,13 @@ import { perKey } from "@beep/browser/PerKey"
 /**
  * Whether one group menu on screen is open, made for each menu (its `useId`).
  *
- * @category atoms
+ * @category constructors
  */
 export const groupMenuOpenOf = perKey((_instance: string) => Atom.make(false))
 
 /**
  * One grouping row's field list, open or not, made for each row (its menu's `useId` and its column).
  *
- * @category atoms
+ * @category constructors
  */
 export const groupFieldListOf = perKey((_instance: string) => Atom.make(false))

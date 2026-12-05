@@ -11,12 +11,6 @@ import type * as Effect from "effect/Effect"
 
 import type { CellEdit, EditProblem, RecordKey, Revision } from "@beep/table-schema/Edit"
 
-/**
- * Why a source did not save an edit. Nothing was written. Made and read only in memory, and generic in the row a
- * conflict carries, so a tagged enum rather than a schema union.
- *
- * @category models
- */
 export type SaveRefused<Row> = Data.TaggedEnum<{
   /** The source's own check refused the value: the column and the words. */
   readonly Invalid: { readonly problem: EditProblem }
@@ -35,7 +29,12 @@ interface SaveRefusedDefinition extends Data.TaggedEnum.WithGenerics<1> {
 }
 
 /**
- * Constructors and matchers of {@link SaveRefused}.
+ * Why a source did not save an edit. Nothing was written. Made and read only in memory, and generic in the row a
+ * conflict carries, so a tagged enum rather than a schema union.
+ *
+ * **Details**
+ *
+ * The value holds each case's constructor and the matchers.
  *
  * @category constructors
  */

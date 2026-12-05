@@ -9,7 +9,12 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
- * The record's name as it was when its editor opened (`Saved`: a record removed since is still named), else as the rows hold it now (`Current`), else only its key (`KeyOnly`: a record the rows do not hold).
+ * Where the name a save's line gives its record came from.
+ *
+ * **Details**
+ *
+ * The record's name as it was when its editor opened (`Saved`: a record removed since is still named), else as the
+ * rows hold it now (`Current`), else only its key (`KeyOnly`: a record the rows do not hold).
  *
  * @category models
  */
@@ -19,35 +24,25 @@ export const RecordTitle = S.TaggedUnion({
   KeyOnly: { key: S.String.pipe(S.annotateKey({ description: "The record's key." })) }
 }).pipe($I.annotate("RecordTitle", { description: "Where the name a save's line gives its record came from." }))
 
-/**
- * Runtime type of {@link RecordTitle}.
- *
- * @category models
- */
 export type RecordTitle = typeof RecordTitle.Type
 
-/**
- * Companion namespace for {@link RecordTitle}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace RecordTitle {
   /**
    * The name saved when the record's editor opened.
    *
-   * @category type-level
+   * @category models
    */
   export type Saved = Extract<RecordTitle, { readonly _tag: "Saved" }>
   /**
    * Encoded forms of {@link Saved}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Saved {
     /**
      * Encoded form of {@link Saved}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Saved"
@@ -57,19 +52,19 @@ export declare namespace RecordTitle {
   /**
    * The record's name as the rows hold it now.
    *
-   * @category type-level
+   * @category models
    */
   export type Current = Extract<RecordTitle, { readonly _tag: "Current" }>
   /**
    * Encoded forms of {@link Current}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Current {
     /**
      * Encoded form of {@link Current}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Current"
@@ -79,19 +74,19 @@ export declare namespace RecordTitle {
   /**
    * No name is known: only the record's key.
    *
-   * @category type-level
+   * @category models
    */
   export type KeyOnly = Extract<RecordTitle, { readonly _tag: "KeyOnly" }>
   /**
    * Encoded forms of {@link KeyOnly}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace KeyOnly {
     /**
      * Encoded form of {@link KeyOnly}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "KeyOnly"
@@ -101,7 +96,7 @@ export declare namespace RecordTitle {
   /**
    * Encoded form of {@link RecordTitle}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Saved.Encoded | Current.Encoded | KeyOnly.Encoded
 }

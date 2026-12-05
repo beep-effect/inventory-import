@@ -38,6 +38,6 @@ export interface ResizeDraft {
 /**
  * The column being sized in a table, by the table's id; none while no column is.
  *
- * @category atoms
+ * @category constructors
  */
 export const resizeDraftOf = perKey((_table: string) => Atom.make<O.Option<ResizeDraft>>(O.none()))

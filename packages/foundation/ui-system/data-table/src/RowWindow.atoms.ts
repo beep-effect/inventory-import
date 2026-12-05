@@ -16,7 +16,7 @@ import { ScrollBand } from "./values/RowWindow.value.ts"
  * One drawn frame's window: the view in steps (the top of a frame as tall as a large screen until the region is
  * read) and the rows' heights (estimated until measured), and the ref its body takes to follow them.
  *
- * @category atoms
+ * @category constants
  */
 export const RowWindowScope = ScopedAtom.make(() => {
   const band = Atom.keepAlive(Atom.make(ScrollBand.make({ offset: 0, viewport: 1_200 })))

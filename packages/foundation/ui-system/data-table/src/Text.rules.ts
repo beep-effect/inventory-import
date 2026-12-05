@@ -17,7 +17,7 @@ import { UpperCased } from "./values/UpperCased.value.ts"
 /**
  * A text in lower case: `readLowerCased("Stored Item")` is `O.some("stored item")`.
  *
- * @category rules
+ * @category converting
  */
 export const readLowerCased: (text: string) => O.Option<string> = S.decodeOption(LowerCased)
 const readUpperCased = S.decodeOption(UpperCased)
@@ -25,7 +25,7 @@ const readUpperCased = S.decodeOption(UpperCased)
 /**
  * Whether a key pressed is one of `keys`, in either case: "Z" with Shift is "z".
  *
- * @category rules
+ * @category predicates
  */
 export const isKeyAmong: {
   (keys: ReadonlyArray<string>): (key: string) => boolean
@@ -37,7 +37,7 @@ export const isKeyAmong: {
 /**
  * Whether an element's tag name is one of `tags` (written in upper case), however the document spells it.
  *
- * @category rules
+ * @category predicates
  */
 export const isTagAmong: {
   (tags: ReadonlyArray<string>): (tag: string) => boolean
@@ -49,13 +49,13 @@ export const isTagAmong: {
 /**
  * A text without the spaces around it: `readTrimmed(" 12 ")` is `O.some("12")`.
  *
- * @category rules
+ * @category converting
  */
 export const readTrimmed: (text: string) => O.Option<string> = S.decodeOption(Trimmed)
 
 /**
  * Whether a text holds nothing but spaces: `isBlankText("  ")` is `true`.
  *
- * @category rules
+ * @category predicates
  */
 export const isBlankText: (text: string) => boolean = S.is(BlankText)

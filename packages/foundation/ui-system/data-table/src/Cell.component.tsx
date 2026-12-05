@@ -37,47 +37,86 @@ import { isBlank } from "./Order.rules.ts"
 
 type CellTitledTextProps = { readonly text: string }
 
-// A cell's text with that text on hover, as today's held list sets a plain-text cell: a column cut short still says
-// the whole value.
+/**
+ * A cell's text with that text on hover, so a column cut short still says the whole value.
+ *
+ * @category constructors
+ */
 export const CellTitledText = (props: CellTitledTextProps) => <span title={props.text}>{props.text}</span>
 
 type CellNumberProps = CellProps<number | bigint>
 
+/**
+ * A whole number in a cell, with thousands separators: "1,234,567".
+ *
+ * @category constructors
+ */
 export const CellNumber = (props: CellNumberProps) => <CellTitledText text={formatWhole(props.value)} />
 
 type CellFloatProps = CellProps<number>
 
+/**
+ * A single-precision number in a cell, in its fewest digits: "1.1".
+ *
+ * @category constructors
+ */
 export const CellFloat = (props: CellFloatProps) => <CellTitledText text={formatFloat(props.value)} />
 
 type CellTextProps = CellProps<string>
 
-// An empty text is blank to the whole interpreter (R5, `isBlank`): the cell says it as one, as "is empty" finds it.
+/**
+ * A text in a cell. An empty text is blank to the whole interpreter (`isBlank`), so the cell says it is not set, as the "is empty" filter finds it.
+ *
+ * @category constructors
+ */
 export const CellText = (props: CellTextProps) =>
   isBlank(O.some(props.value)) ? <NotSet /> : <CellTitledText text={props.value} />
 
 type CellDecimalProps = CellProps<BigDecimal.BigDecimal>
 
+/**
+ * A decimal in a cell, read from its digits.
+ *
+ * @category constructors
+ */
 export const CellDecimal = (props: CellDecimalProps) => <CellTitledText text={formatDecimal(props.value)} />
 
 type CellDateProps = CellProps<CalendarDay>
 
-// A day reads as written, year-month-day, in figures that line up (and with no hover title, as today's Items day
-// cells), as the decision "a day in a table reads as written" says.
+/**
+ * A day in a cell, as written (year-month-day), in figures that line up and with no hover title.
+ *
+ * @category constructors
+ */
 export const CellDate = (props: CellDateProps) => <span className="tabular-nums">{props.value}</span>
 
 type CellTimestampProps = CellProps<DateTime.Utc>
 
+/**
+ * A moment in a cell, said as `when` says it.
+ *
+ * @category constructors
+ */
 export const CellTimestamp = (props: CellTimestampProps) => when(props.value)
 
 type CellBooleanProps = CellProps<boolean>
 
+/**
+ * A yes or no in a cell, in words.
+ *
+ * @category constructors
+ */
 export const CellBoolean = (props: CellBooleanProps) => (
   <CellTitledText text={props.value ? cellWords.yes : cellWords.no} />
 )
 
 type CellTagProps = CellProps<ReadonlyArray<unknown>>
 
-// A list: its words as outline badges, anything else counted. An empty list is a value that is not set.
+/**
+ * A list in a cell: its words as outline badges, anything else counted. An empty list is a value that is not set.
+ *
+ * @category constructors
+ */
 export const CellTag = (props: CellTagProps) => {
   const words = A.filter(props.value, P.isString)
   const others = props.value.length - words.length
@@ -111,6 +150,11 @@ const fieldText = (value: unknown): string =>
 
 type CellFieldsProps = CellProps<{ readonly [field: string]: unknown }>
 
+/**
+ * A group of fields in a cell, each as its label and its value in words; a value with no words of its own is said to be not shown.
+ *
+ * @category constructors
+ */
 export const CellFields = (props: CellFieldsProps) => (
   <span className="text-muted-foreground">
     {pipe(
@@ -123,19 +167,43 @@ export const CellFields = (props: CellFieldsProps) => (
 
 type CellCodeProps = CellProps<string>
 
+/**
+ * A code in a cell, in the kit's code face.
+ *
+ * @category constructors
+ */
 export const CellCode = (props: CellCodeProps) => <Code>{props.value}</Code>
 
 type CellMoneyProps = CellProps<BigDecimal.BigDecimal>
 
+/**
+ * An amount of money in a cell, in US dollars, read from the decimal's digits.
+ *
+ * @category constructors
+ */
 export const CellMoney = (props: CellMoneyProps) => <CellTitledText text={formatMoney(props.value)} />
 
 type CellMoneyTotalProps = CellProps<BigDecimal.BigDecimal>
 
+/**
+ * A total of money in a cell, in US dollars, with every decimal it holds.
+ *
+ * @category constructors
+ */
 export const CellMoneyTotal = (props: CellMoneyTotalProps) => formatMoneyTotal(props.value)
 
+/**
+ * An absent value the property allows: the cell says it is not set.
+ *
+ * @category constructors
+ */
 export const CellBlank = () => <NotSet />
 
-// A required value that is missing: the reason, in ink, on the red-tinted cell the row draws.
+/**
+ * A required value that is missing: the reason, in ink, on the red-tinted cell the row draws.
+ *
+ * @category constructors
+ */
 export const CellMissing = () => cellWords.missing
 
 /**
@@ -147,6 +215,11 @@ export interface CellMismatchProps {
   readonly expected: string
 }
 
+/**
+ * A value its guard refused: shown with what the column expected, never hidden.
+ *
+ * @category constructors
+ */
 export const CellMismatch = (props: CellMismatchProps) => (
   <span className="text-destructive">{mismatchSentence(props.expected)}</span>
 )
@@ -161,6 +234,11 @@ export interface CellRefusedProps {
   readonly text: string
 }
 
+/**
+ * A value the column's format could not print: why, and the value as written, never hidden.
+ *
+ * @category constructors
+ */
 export const CellRefused = (props: CellRefusedProps) => (
   <span className="text-destructive">{`${cellWords.refused[props.reason]}: ${props.text}`}</span>
 )

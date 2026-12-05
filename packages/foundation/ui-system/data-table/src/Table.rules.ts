@@ -51,17 +51,12 @@ type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> 
  * The names, each one that appears twice replaced by a sentence the checker prints: "sku is named twice". A list
  * whose length the checker cannot see (an array, not the names written out) is refused: its repeats cannot be read.
  *
- * @category type-level
+ * @category models
  */
 export type Once<Names extends ReadonlyArray<string>> = number extends Names["length"]
   ? A.NonEmptyReadonlyArray<"the columns are named one by one, in the call">
   : { readonly [I in keyof Names]: Names[I] extends Repeated<Names> ? `${Names[I]} is named twice` : Names[I] }
 
-/**
- * What a table could not do as asked. Every table on a screen is tested to have none.
- *
- * @category models
- */
 export type TableProblem = Data.TaggedEnum<{
   /** A name the metadata has no property of: no column was made for it. */
   readonly NotAProperty: { readonly name: string }
@@ -81,18 +76,16 @@ export type TableProblem = Data.TaggedEnum<{
 }>
 
 /**
- * Constructors and matchers of {@link TableProblem}.
+ * What a table could not do as asked. Every table on a screen is tested to have none.
+ *
+ * **Details**
+ *
+ * The value holds each case's constructor and the matchers.
  *
  * @category constructors
  */
 export const TableProblem = Data.taggedEnum<TableProblem>()
 
-/**
- * A table: the metadata, the kit, and its columns resolved in the order named. A plain value. `shows` takes a name,
- * so a table never stands in for one of more names: `column` can only refine a name the table was given.
- *
- * @category models
- */
 export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
   readonly metadata: Metadata<Row>
   readonly kit: Kit
@@ -261,7 +254,7 @@ const noParameters = FormatParameters.make({})
 /**
  * Attaches the format choices admitted by the column's type, its parameters and the row's fields.
  *
- * @category projections
+ * @category combinators
  */
 export const catalogued: {
   <Row>(column: ResolvedColumn<Row>, parameters: FormatParameters): (metadata: Metadata<Row>) => ResolvedColumn<Row>
@@ -390,6 +383,11 @@ const tableFromMetadata: {
 })
 
 /**
+ * A table: the metadata, the kit, and its columns resolved in the order named. A plain value. `shows` takes a name,
+ * so a table never stands in for one of more names: `column` can only refine a name the table was given.
+ *
+ * **Details**
+ *
  * Makes tables: `of` for a known row's metadata, `fromMetadata` for an object type known only at run time.
  *
  * @category constructors

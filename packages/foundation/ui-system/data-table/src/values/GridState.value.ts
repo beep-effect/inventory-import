@@ -15,6 +15,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * One line of the grid: the headings, a group, an item or the totals.
+ *
+ * **Details**
+ *
  * One line of the grid, in the order a person moves over them: the heading row first, then each group's row and each
  * item's row as the body draws them, then the totals row. The coverage line under the headings is no line: it holds
  * nothing to act on, and the keys pass over it.
@@ -34,23 +38,13 @@ export const GridLine = S.TaggedUnion({
   Totals: {}
 }).pipe($I.annotate("GridLine", { description: "One line of the grid: the headings, a group, an item or the totals." }))
 
-/**
- * Runtime type of {@link GridLine}.
- *
- * @category models
- */
 export type GridLine = typeof GridLine.Type
 
-/**
- * Companion namespace for {@link GridLine}.
- *
- * @category type-level
- */
 export declare namespace GridLine {
   /**
    * Encoded form of {@link GridLine}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | { readonly _tag: "Heading" }
@@ -60,6 +54,10 @@ export declare namespace GridLine {
 }
 
 /**
+ * One cell of the grid, by its line and its column.
+ *
+ * **Details**
+ *
  * One cell of the grid, named by its line's key and its column's id.
  *
  * @category models
@@ -71,16 +69,11 @@ export class GridCell extends S.Opaque<GridCell, { readonly brand: unique symbol
   }).pipe($I.annotate("GridCell", { description: "One cell of the grid, by its line and its column." }))
 ) {}
 
-/**
- * Companion namespace for {@link GridCell}.
- *
- * @category type-level
- */
 export declare namespace GridCell {
   /**
    * Encoded form of {@link GridCell}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly line: string
@@ -91,8 +84,12 @@ export declare namespace GridCell {
 const Place = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
 /**
- * The cell that holds the grid's tab stop, and the places its line and its column had when it took it: where the stop
- * goes when that line or that column is no longer drawn.
+ * The cell that holds the grid's tab stop, and where it stood.
+ *
+ * **Details**
+ *
+ * The cell that holds the grid's tab stop, and the places its line and its column had when it took it: where the
+ * stop goes when that line or that column is no longer drawn.
  *
  * @category models
  */
@@ -106,16 +103,11 @@ export class GridFocus extends S.Opaque<GridFocus, { readonly brand: unique symb
   }).pipe($I.annotate("GridFocus", { description: "The cell that holds the grid's tab stop, and where it stood." }))
 ) {}
 
-/**
- * Companion namespace for {@link GridFocus}.
- *
- * @category type-level
- */
 export declare namespace GridFocus {
   /**
    * Encoded form of {@link GridFocus}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly cell: GridCell.Encoded
@@ -125,6 +117,10 @@ export declare namespace GridFocus {
 }
 
 /**
+ * The grid's lines and columns in order, and a screen's lines.
+ *
+ * **Details**
+ *
  * The grid as the keys move over it: its lines in order, its shown columns in order, and how many lines a screen
  * holds (what Page Up and Page Down move by).
  *
@@ -138,16 +134,11 @@ export class GridOutline extends S.Opaque<GridOutline, { readonly brand: unique 
   }).pipe($I.annotate("GridOutline", { description: "The grid's lines and columns in order, and a screen's lines." }))
 ) {}
 
-/**
- * Companion namespace for {@link GridOutline}.
- *
- * @category type-level
- */
 export declare namespace GridOutline {
   /**
    * Encoded form of {@link GridOutline}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly lines: readonly [GridLine.Encoded, ...ReadonlyArray<GridLine.Encoded>]
@@ -157,6 +148,10 @@ export declare namespace GridOutline {
 }
 
 /**
+ * A key the grid reads.
+ *
+ * **Details**
+ *
  * A key the grid reads: the arrows, Home and End, Ctrl+Home and Ctrl+End (`GridHome`, `GridEnd`), Page Up and Page
  * Down, Enter, Space and Escape.
  *
@@ -178,23 +173,13 @@ export const GridKey = LiteralKit([
   "Escape"
 ]).pipe($I.annotate("GridKey", { description: "A key the grid reads." }))
 
-/**
- * Runtime type of {@link GridKey}.
- *
- * @category models
- */
 export type GridKey = typeof GridKey.Type
 
-/**
- * Companion namespace for {@link GridKey}.
- *
- * @category type-level
- */
 export declare namespace GridKey {
   /**
    * Encoded form of {@link GridKey}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | "Up"
@@ -213,6 +198,10 @@ export declare namespace GridKey {
 }
 
 /**
+ * Where in the grid a key was pressed.
+ *
+ * **Details**
+ *
  * Where a key was pressed: the cell holding focus, whether focus is on a control of that cell (a heading's or a
  * total's menu, a group's button) and whether it is on a heading's resize handle.
  *
@@ -226,16 +215,11 @@ export class GridAt extends S.Opaque<GridAt, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("GridAt", { description: "Where in the grid a key was pressed." }))
 ) {}
 
-/**
- * Companion namespace for {@link GridAt}.
- *
- * @category type-level
- */
 export declare namespace GridAt {
   /**
    * Encoded form of {@link GridAt}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly focus: GridFocus.Encoded
@@ -264,23 +248,13 @@ export const GridIntent = S.TaggedUnion({
   Pass: {}
 }).pipe($I.annotate("GridIntent", { description: "What a key does in the grid." }))
 
-/**
- * Runtime type of {@link GridIntent}.
- *
- * @category models
- */
 export type GridIntent = typeof GridIntent.Type
 
-/**
- * Companion namespace for {@link GridIntent}.
- *
- * @category type-level
- */
 export declare namespace GridIntent {
   /**
    * Encoded form of {@link GridIntent}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | { readonly _tag: "Focus"; readonly cell: GridCell.Encoded }
@@ -291,6 +265,10 @@ export declare namespace GridIntent {
 }
 
 /**
+ * A box on screen, in pixels from the window's top left.
+ *
+ * **Details**
+ *
  * A box on screen, in pixels from the window's top left: a cell, or the part of the scrolling region that shows rows
  * (inside its border, under the held heading, above the held totals, between the held columns).
  *
@@ -305,16 +283,11 @@ export class GridBox extends S.Opaque<GridBox, { readonly brand: unique symbol }
   }).pipe($I.annotate("GridBox", { description: "A box on screen, in pixels from the window's top left." }))
 ) {}
 
-/**
- * Companion namespace for {@link GridBox}.
- *
- * @category type-level
- */
 export declare namespace GridBox {
   /**
    * Encoded form of {@link GridBox}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly top: number
@@ -325,6 +298,10 @@ export declare namespace GridBox {
 }
 
 /**
+ * Which cell holds the grid's tab stop, and whether focus is in it.
+ *
+ * **Details**
+ *
  * One table's grid as a person holds it: the cell with the tab stop (none before the table first drew), whether
  * focus is in the grid or in a menu opened from it, so that a cell that goes while focus is on it hands focus on
  * rather than to the page, and a cell a key moved to that is not drawn yet, which focus goes to once it is.
@@ -349,16 +326,11 @@ export class GridState extends S.Opaque<GridState, { readonly brand: unique symb
   )
 ) {}
 
-/**
- * Companion namespace for {@link GridState}.
- *
- * @category type-level
- */
 export declare namespace GridState {
   /**
    * Encoded form of {@link GridState}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly stop: O.Option<GridFocus.Encoded>

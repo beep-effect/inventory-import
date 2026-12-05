@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 /**
  * Whether Group is drawn as its icon alone: while no column groups the rows.
  *
- * @category rules
+ * @category predicates
  */
 // Group is its icon alone until the rows are grouped, then its name and the count of its columns, as
 // the decision "group is an icon until rows are grouped" says.

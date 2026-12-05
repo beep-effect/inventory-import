@@ -205,7 +205,7 @@ const showFloor = (held: unknown): string => (isValue.Decimal(held) ? formatPlai
  * list of values reads only one of them, and a text is kept as typed. A column of a type that does not edit refuses
  * everything typed.
  *
- * @category rules
+ * @category constructors
  */
 export const floorReading = (column: ReadColumn): ColumnReading => {
   const definition = column.property.definition
@@ -254,7 +254,7 @@ export const floorReading = (column: ReadColumn): ColumnReading => {
  * A value type's reading of a column, where its owner says one: what is typed read by the owner's reader and refused
  * in the owner's sentence, naming the column.
  *
- * @category rules
+ * @category constructors
  */
 export const valueTypeReading: {
   (reading: ValueReading<unknown>): (column: ReadColumn) => ColumnReading
@@ -287,7 +287,7 @@ const kitReading: {
  * The reading of a column's box: the column's own, where its table names one, else its value type's, where the owner
  * says one, else the floor's. One codec: decoding reads the box, encoding writes a value as the box shows it.
  *
- * @category rules
+ * @category constructors
  */
 export const readingOf: {
   (column: ReadColumn, own: O.Option<ColumnReading>): (kit: Kit) => EditReading
@@ -306,7 +306,7 @@ export const readingOf: {
  * A value as a column's box writes it through the column's reading, or `Unwritten` where that reading cannot write it
  * (a value of another type than the column reads).
  *
- * @category rules
+ * @category getters
  */
 export const boxTextOf: {
   (value: EditValue): (reading: EditReading) => BoxText

@@ -11,6 +11,10 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * What a slider filter keeps of its column's bounds.
+ *
+ * **Details**
+ *
  * What a slider filter keeps of its column's bounds: `Unopened`, nothing yet (the bounds are read as the filter is
  * drawn), or `Opened`, the bounds as they were when the filter last opened (none when no row had a value).
  *
@@ -25,23 +29,13 @@ export const KeptBounds = S.TaggedUnion({
   }
 }).pipe($I.annotate("KeptBounds", { description: "What a slider filter keeps of its column's bounds." }))
 
-/**
- * Runtime type of {@link KeptBounds}.
- *
- * @category models
- */
 export type KeptBounds = typeof KeptBounds.Type
 
-/**
- * Companion namespace for {@link KeptBounds}.
- *
- * @category type-level
- */
 export declare namespace KeptBounds {
   /**
    * Encoded form of {@link KeptBounds}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | { readonly _tag: "Unopened" }

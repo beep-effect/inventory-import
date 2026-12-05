@@ -22,7 +22,7 @@ export interface FieldsNoteProps {
 /**
  * The heading, then one line for each field; nothing when there is no field.
  *
- * @category components
+ * @category constructors
  */
 export const FieldsNote = (props: FieldsNoteProps) =>
   A.isReadonlyArrayEmpty(props.fields) ? null : (

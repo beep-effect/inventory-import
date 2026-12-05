@@ -30,7 +30,7 @@ export interface DataTableToolbarProps {
 /**
  * The toolbar above the table.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableToolbar = (props: DataTableToolbarProps) => (
   <div data-slot="data-table-toolbar" className="flex w-full flex-wrap items-start justify-between gap-2 p-1">

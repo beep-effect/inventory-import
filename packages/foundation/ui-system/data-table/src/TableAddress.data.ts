@@ -9,7 +9,7 @@ import type { ConditionOperator } from "@beep/table-schema/Condition"
 /**
  * Each comparison's name in the address: today's (`data-table-utils.ts` `FILTER_OPERATORS`), then the additions'.
  *
- * @category data
+ * @category constants
  */
 export const operatorNames: { readonly [K in ConditionOperator]: string } = {
   Is: "eq",

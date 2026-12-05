@@ -14,6 +14,10 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The key one row of the filter menu is told apart by.
+ *
+ * **Details**
+ *
  * The key one row of the filter menu is told apart by while it is dragged or edited, made as today's `generateId`
  * makes a filter's id.
  *
@@ -23,23 +27,13 @@ export const RowKey = S.NonEmptyString.pipe(
   $I.annotate("RowKey", { description: "The key one row of the filter menu is told apart by." })
 )
 
-/**
- * Runtime type of {@link RowKey}.
- *
- * @category models
- */
 export type RowKey = typeof RowKey.Type
 
-/**
- * Companion namespace for {@link RowKey}.
- *
- * @category type-level
- */
 export declare namespace RowKey {
   /**
    * Encoded form of {@link RowKey}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = string
 }
@@ -47,6 +41,10 @@ export declare namespace RowKey {
 const key = RowKey.annotateKey({ description: "The row's key." })
 
 /**
+ * One row of the filter menu: a condition of the query, or one still being written.
+ *
+ * **Details**
+ *
  * One row of the filter menu: `Applied`, a condition of the query (the port's filter, read back for its field,
  * comparison and value), or `Pending`, a field and a comparison whose value is not complete yet ("Name contains"
  * with nothing typed), which the query does not hold.
@@ -70,35 +68,25 @@ export const FilterMenuRow = S.TaggedUnion({
   })
 )
 
-/**
- * Runtime type of {@link FilterMenuRow}.
- *
- * @category models
- */
 export type FilterMenuRow = typeof FilterMenuRow.Type
 
-/**
- * Companion namespace for {@link FilterMenuRow}.
- *
- * @category type-level
- */
 export declare namespace FilterMenuRow {
   /**
    * A condition of the query.
    *
-   * @category type-level
+   * @category models
    */
   export type Applied = Extract<FilterMenuRow, { readonly _tag: "Applied" }>
   /**
    * A row still being written.
    *
-   * @category type-level
+   * @category models
    */
   export type Pending = Extract<FilterMenuRow, { readonly _tag: "Pending" }>
   /**
    * Encoded form of {@link FilterMenuRow}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | { readonly _tag: "Applied"; readonly key: RowKey.Encoded; readonly filter: ObjectFilter.Encoded }
@@ -120,6 +108,10 @@ export declare namespace FilterMenuRow {
 export type RowDraft = Omit<FilterMenuRow.Pending, "_tag" | "key">
 
 /**
+ * What the filter menu shows and writes.
+ *
+ * **Details**
+ *
  * What the filter menu shows and writes: its rows, the join between them and how many rows it has made (the next
  * row's key).
  *
@@ -133,16 +125,11 @@ export class FilterMenuState extends S.Opaque<FilterMenuState, { readonly brand:
   }).pipe($I.annotate("FilterMenuState", { description: "What the filter menu shows and writes." }))
 ) {}
 
-/**
- * Companion namespace for {@link FilterMenuState}.
- *
- * @category type-level
- */
 export declare namespace FilterMenuState {
   /**
    * Encoded form of {@link FilterMenuState}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly rows: ReadonlyArray<FilterMenuRow.Encoded>

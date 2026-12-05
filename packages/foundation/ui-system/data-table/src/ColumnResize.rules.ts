@@ -21,7 +21,7 @@ import type { ResizeKeyAt } from "./values/ResizeKeyAt.value.ts"
  * it; Enter resets, as a double click does. The grid's keys (`gridKeyOf`, build B) read no F2 and pass Left, Right, Enter and Escape on the
  * handle here. Left narrows and Right widens in either direction of writing.
  *
- * @category rules
+ * @category getters
  */
 export const resizeKey: {
   (at: ResizeKeyAt): (key: string) => O.Option<ResizeKey>

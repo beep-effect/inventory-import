@@ -22,7 +22,7 @@ export interface UntypedNoteProps {
  * "Could not type", then one line for each field the adapter refused and what to do. Shown in place of a table that
  * could not be made. Nothing when every field was typed.
  *
- * @category components
+ * @category constructors
  */
 export const UntypedNote = (props: UntypedNoteProps) => (
   <FieldsNote fields={props.fields} heading="Could not type" line={untypedFieldSentence} />

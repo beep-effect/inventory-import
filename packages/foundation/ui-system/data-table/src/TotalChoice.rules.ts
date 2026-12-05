@@ -87,7 +87,7 @@ export const offers: {
  * The unit is read by the column's own format, not the format the person chose to draw it in: Qty on hand adds only like
  * with like by its UoM even when it is drawn as a plain number (PT1).
  *
- * @category rules
+ * @category getters
  */
 export const summaryRequestOf: {
   (columns: ReadonlyArray<TotalsColumn>): (view: TableView) => SummaryRequest

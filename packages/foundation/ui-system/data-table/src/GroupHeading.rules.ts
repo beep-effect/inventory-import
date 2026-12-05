@@ -27,7 +27,7 @@ export type KeyColumn = Pick<ResolvedColumn<never>, "property" | "drawValue">
  * then drawn through the column's chosen format (else its own) with the group's unit, else by its cell, row-free.
  * Not set is `Blank`, which the heading says in words; a key the column cannot read back is a mismatch, never a guess.
  *
- * @category rules
+ * @category getters
  */
 export const drawKey: {
   (key: GroupedValue): (column: KeyColumn) => Drawn

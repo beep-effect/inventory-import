@@ -16,6 +16,10 @@ import { CellAt } from "@beep/table-schema/Edit"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * What the line under a table's toolbar says of the last save or undo.
+ *
+ * **Details**
+ *
  * What the line under the toolbar says: its sentence, whether Undo follows it, and the notes after.
  *
  * @category models
@@ -39,16 +43,11 @@ export class EditLine extends S.Class<EditLine, { readonly brand: unique symbol 
   { description: "What the line under a table's toolbar says of the last save or undo." }
 ) {}
 
-/**
- * Companion namespace for {@link EditLine}.
- *
- * @category type-level
- */
 export declare namespace EditLine {
   /**
    * Encoded form of {@link EditLine}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly lead: string

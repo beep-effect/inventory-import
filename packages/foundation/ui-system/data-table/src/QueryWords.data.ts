@@ -19,7 +19,7 @@ const isNot = "Is not"
 /**
  * The table's query words.
  *
- * @category data
+ * @category constants
  */
 export const queryWords = {
   /**
@@ -108,14 +108,14 @@ export const queryWords = {
 /**
  * A filter's join as the filter menu shows it between two rows.
  *
- * @category data
+ * @category constants
  */
 export const joinWords = { And: "and", Or: "or" } as const satisfies { readonly [K in Join]: string }
 
 /**
  * The port's comparisons in today's words, lower case inside a refused query's sentence.
  *
- * @category data
+ * @category constants
  */
 export const portOperatorWords = {
   Lt: "is less than",
@@ -134,7 +134,7 @@ export const portOperatorWords = {
 /**
  * The kind of value a comparison takes, as a refused query's sentence names it.
  *
- * @category data
+ * @category constants
  */
 export const familyWords = {
   Text: cellWords.kinds.String,

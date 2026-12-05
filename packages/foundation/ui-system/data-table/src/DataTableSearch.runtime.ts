@@ -131,7 +131,7 @@ export interface SearchBoxInput {
  * Makes one drawn box's atoms over the search's text: the typed spelling is kept until the pause, Enter, Escape or a
  * change from elsewhere, and the text asked for is trimmed.
  *
- * @category runtime
+ * @category constructors
  */
 export const searchBox: {
   (registry: AtomRegistry.AtomRegistry): (input: SearchBoxInput) => SearchBox

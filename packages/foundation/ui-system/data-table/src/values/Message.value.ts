@@ -14,6 +14,10 @@ import { Leave } from "./Leave.value.ts"
 import { SaveAnswer } from "./SaveAnswer.value.ts"
 
 /**
+ * What happened to one cell's editor.
+ *
+ * **Details**
+ *
  * What happened to one cell's editor: it opened, the box changed, the person confirmed (the draft already read) or
  * abandoned, the source answered, or the person settled a conflict by keeping their value or taking the stored one.
  *
@@ -36,35 +40,25 @@ export const Message = S.TaggedUnion({
   TookStored: {}
 }).pipe($I.annotate("Message", { description: "What happened to one cell's editor." }))
 
-/**
- * Runtime type of {@link Message}.
- *
- * @category models
- */
 export type Message = typeof Message.Type
 
-/**
- * Companion namespace for {@link Message}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace Message {
   /**
    * The editor opened.
    *
-   * @category type-level
+   * @category models
    */
   export type Opened = Extract<Message, { readonly _tag: "Opened" }>
   /**
    * Encoded forms of {@link Opened}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Opened {
     /**
      * Encoded form of {@link Opened}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Opened"
@@ -76,19 +70,19 @@ export declare namespace Message {
   /**
    * The box changed.
    *
-   * @category type-level
+   * @category models
    */
   export type Typed = Extract<Message, { readonly _tag: "Typed" }>
   /**
    * Encoded forms of {@link Typed}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Typed {
     /**
      * Encoded form of {@link Typed}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Typed"
@@ -98,19 +92,19 @@ export declare namespace Message {
   /**
    * The person confirmed.
    *
-   * @category type-level
+   * @category models
    */
   export type Confirmed = Extract<Message, { readonly _tag: "Confirmed" }>
   /**
    * Encoded forms of {@link Confirmed}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Confirmed {
     /**
      * Encoded form of {@link Confirmed}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Confirmed"
@@ -121,19 +115,19 @@ export declare namespace Message {
   /**
    * The person abandoned the editor (Escape).
    *
-   * @category type-level
+   * @category models
    */
   export type Abandoned = Extract<Message, { readonly _tag: "Abandoned" }>
   /**
    * Encoded forms of {@link Abandoned}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Abandoned {
     /**
      * Encoded form of {@link Abandoned}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Abandoned"
@@ -142,19 +136,19 @@ export declare namespace Message {
   /**
    * The source answered a save.
    *
-   * @category type-level
+   * @category models
    */
   export type Answered = Extract<Message, { readonly _tag: "Answered" }>
   /**
    * Encoded forms of {@link Answered}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Answered {
     /**
      * Encoded form of {@link Answered}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Answered"
@@ -164,19 +158,19 @@ export declare namespace Message {
   /**
    * The person chose their own value over the stored one.
    *
-   * @category type-level
+   * @category models
    */
   export type KeptMine = Extract<Message, { readonly _tag: "KeptMine" }>
   /**
    * Encoded forms of {@link KeptMine}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace KeptMine {
     /**
      * Encoded form of {@link KeptMine}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "KeptMine"
@@ -185,19 +179,19 @@ export declare namespace Message {
   /**
    * The person took the stored value.
    *
-   * @category type-level
+   * @category models
    */
   export type TookStored = Extract<Message, { readonly _tag: "TookStored" }>
   /**
    * Encoded forms of {@link TookStored}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace TookStored {
     /**
      * Encoded form of {@link TookStored}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "TookStored"
@@ -206,7 +200,7 @@ export declare namespace Message {
   /**
    * Encoded form of {@link Message}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | Opened.Encoded

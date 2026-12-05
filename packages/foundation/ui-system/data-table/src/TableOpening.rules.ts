@@ -16,7 +16,7 @@ import type { DefinedTable } from "./Table.rules.ts"
 /**
  * The definition's layout in display order, used to open and reset the view.
  *
- * @category projections
+ * @category getters
  */
 export const layoutOf = (definition: TableDefinition): A.NonEmptyReadonlyArray<ColumnLayout> =>
   A.map(definition.columns, ({ property, opening: { width, stepsAside, pin } }) =>
@@ -26,7 +26,7 @@ export const layoutOf = (definition: TableDefinition): A.NonEmptyReadonlyArray<C
 /**
  * Lists each quick or listed column once, then asks numeric ranges for their bounds. The date control uses a calendar.
  *
- * @category projections
+ * @category getters
  */
 export const facetRequestsOf = <Row>(table: DefinedTable<Row>): ReadonlyArray<FacetRequest> => {
   const { columns, opening } = table.definition

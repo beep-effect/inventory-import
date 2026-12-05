@@ -31,7 +31,7 @@ export interface RefusalNoteProps {
 /**
  * A refused query's reasons, each in words, read out as they appear.
  *
- * @category components
+ * @category constructors
  */
 export const RefusalNote = (props: RefusalNoteProps) => {
   const labelOf: (selector: Parameters<ReturnType<typeof selectorLabel>>[0]) => SelectorLabel = selectorLabel(

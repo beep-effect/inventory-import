@@ -39,7 +39,7 @@ export interface DataTableSearchProps {
 /**
  * The search box over the search's text.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableSearch = (props: DataTableSearchProps) => {
   const fieldId = React.useId()

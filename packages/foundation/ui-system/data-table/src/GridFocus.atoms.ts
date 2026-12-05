@@ -17,7 +17,7 @@ import { GridState } from "./values/GridState.value.ts"
  * region takes to follow the keys and focus. Kept while the frame is on screen, so a key press reads and writes the
  * same stop.
  *
- * @category atoms
+ * @category constants
  */
 export const GridScope = ScopedAtom.make(() => {
   const state = Atom.keepAlive(Atom.make(GridState.make({ stop: O.none(), holding: false, pending: O.none() })))

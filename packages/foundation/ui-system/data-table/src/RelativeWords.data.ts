@@ -9,7 +9,7 @@ import type { RelativeRange } from "@beep/table-schema/RelativeRange"
 /**
  * Each relative range as the calendar filter names it, and the name of the row of choices.
  *
- * @category data
+ * @category constants
  */
 export const relativeWords: { readonly ranges: { readonly [K in RelativeRange]: string }; readonly group: string } = {
   ranges: {

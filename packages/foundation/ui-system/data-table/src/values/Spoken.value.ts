@@ -9,7 +9,12 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
- * A value said through its row in the cell's own sentence (`InSentence`: a whole number, a decimal or a day a column writes with its row), else as the cell's box writes it (`InBox`).
+ * How a line says one value of a cell.
+ *
+ * **Details**
+ *
+ * A value said through its row in the cell's own sentence (`InSentence`: a whole number, a decimal or a day a column
+ * writes with its row), else as the cell's box writes it (`InBox`).
  *
  * @category models
  */
@@ -20,35 +25,25 @@ export const Spoken = S.TaggedUnion({
   InBox: {}
 }).pipe($I.annotate("Spoken", { description: "How a line says one value of a cell." }))
 
-/**
- * Runtime type of {@link Spoken}.
- *
- * @category models
- */
 export type Spoken = typeof Spoken.Type
 
-/**
- * Companion namespace for {@link Spoken}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace Spoken {
   /**
    * The cell's own sentence for the value.
    *
-   * @category type-level
+   * @category models
    */
   export type InSentence = Extract<Spoken, { readonly _tag: "InSentence" }>
   /**
    * Encoded forms of {@link InSentence}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace InSentence {
     /**
      * Encoded form of {@link InSentence}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "InSentence"
@@ -58,19 +53,19 @@ export declare namespace Spoken {
   /**
    * No sentence: the value is said as its box writes it.
    *
-   * @category type-level
+   * @category models
    */
   export type InBox = Extract<Spoken, { readonly _tag: "InBox" }>
   /**
    * Encoded forms of {@link InBox}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace InBox {
     /**
      * Encoded form of {@link InBox}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "InBox"
@@ -79,7 +74,7 @@ export declare namespace Spoken {
   /**
    * Encoded form of {@link Spoken}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = InSentence.Encoded | InBox.Encoded
 }

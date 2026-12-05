@@ -13,7 +13,11 @@ import type { TableQuery } from "@beep/table-schema/TableQuery"
 import { menuJoin, menuRows, queryOfRows } from "./FilterMenu.rules.ts"
 import { FilterMenuState } from "./values/FilterMenuState.value.ts"
 
-/** One drawn filter menu's link to the table's query. */
+/**
+ * One drawn filter menu's link to the table's query.
+ *
+ * @category constants
+ */
 export const FilterMenuScope = ScopedAtom.make((query: Atom.Writable<TableQuery>) => {
   // The rows as the menu last wrote them, with the join it keeps while fewer than two conditions show one.
   const held = Atom.keepAlive(Atom.make(FilterMenuState.make({ rows: [], join: "And", made: 0 })))

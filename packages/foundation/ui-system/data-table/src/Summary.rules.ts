@@ -160,7 +160,7 @@ const refusalsOf = <A>(summed: Summed<A>): ReadonlyArray<Refusal> =>
  * query's filter is returned with every reason, as the rows would be. A group's rows are named by the text of their
  * primary key.
  *
- * @category rules
+ * @category getters
  */
 export const summarize: {
   (query: TableQuery, request: SummaryRequest): <Row>(held: Held<Row>) => Summed<TableSummary>

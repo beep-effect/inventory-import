@@ -200,7 +200,7 @@ const sameValue = S.toEquivalence(EditValue)
  * The source's answer to a save, as one cell needs it: the revision written, the refusal with its words (a record that
  * is gone in its own), or the cell's value as stored now.
  *
- * @category rules
+ * @category constructors
  */
 export const answerOf = <Row>(input: {
   readonly metadata: Metadata<Row>

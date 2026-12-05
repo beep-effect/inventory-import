@@ -25,7 +25,7 @@ import { ValueTypeProblem } from "./values/ValueTypeProblem.value.ts"
 /**
  * Refuses `any`: `S.Any` would satisfy every tag, and its cell could read anything.
  *
- * @category type-level
+ * @category models
  */
 export type NotAny<A> = 0 extends 1 & A ? "a value type's schema cannot be any" : unknown
 
@@ -35,7 +35,7 @@ type UnionToIntersection<U> = (U extends unknown ? (u: U) => void : never) exten
  * Refuses a union of data types: a value type rests on one, so its entry's offers are bounded by one policy row. A
  * value type upcast to a wider data type (`ValueType<Sku, PropertyTypeKind>`) is refused here too, by `Kit.valueType`.
  *
- * @category type-level
+ * @category models
  */
 export type OneDataType<T> = [T] extends [UnionToIntersection<T>] ? unknown : "a value type rests on one data type"
 

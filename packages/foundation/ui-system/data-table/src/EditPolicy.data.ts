@@ -12,7 +12,7 @@ import type { EditorKind } from "./values/EditorKind.value.ts"
  * The editor of each data type. Boolean, Integer, Decimal, String and Date edit; every other type is `None`. A type
  * added later takes its row here (Byte, Short and Long as Whole, Float and Double as Fraction, a list as Words).
  *
- * @category policies
+ * @category constants
  */
 export const editorKind = {
   Boolean: "Choice",

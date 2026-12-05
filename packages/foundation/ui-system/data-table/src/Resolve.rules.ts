@@ -97,11 +97,6 @@ export interface Override<Row, A> {
   readonly edit?: true
 }
 
-/**
- * A problem the resolution found in a column. Every resolved column's list is tested to be empty.
- *
- * @category models
- */
 export type ColumnProblem = Data.TaggedEnum<{
   /** The property names a value type the kit has on another data type: the floor drew it instead. */
   readonly ValueTypeOnOtherDataType: {
@@ -121,7 +116,11 @@ export type ColumnProblem = Data.TaggedEnum<{
 }>
 
 /**
- * Constructors and matchers of {@link ColumnProblem}.
+ * A problem the resolution found in a column. Every resolved column's list is tested to be empty.
+ *
+ * **Details**
+ *
+ * The value holds each case's constructor and the matchers.
  *
  * @category constructors
  */
@@ -280,7 +279,7 @@ const offersFrom: {
 /**
  * The offers a property inherits before a column takes any of them away.
  *
- * @category rules
+ * @category getters
  */
 export const inheritedOffers: {
   (definition: PropertyDefinition): (kit: Kit) => Offers

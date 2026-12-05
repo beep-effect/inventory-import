@@ -54,7 +54,7 @@ const pitches = (body: Element): ReadonlyArray<{ readonly kind: BodyLineKind; re
 /**
  * The window kit of one frame, over its atoms in `registry`.
  *
- * @category effects
+ * @category constructors
  */
 export const rowWindowKit: {
   (atoms: {

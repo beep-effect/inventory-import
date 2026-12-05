@@ -53,7 +53,7 @@ export interface DataTableTotalProps {
 /**
  * One totals cell and its menu.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableTotal = (props: DataTableTotalProps) => (
   <DropdownMenu>

@@ -9,7 +9,7 @@ import type { DatetimePreset, NumberRatio, NumberScale } from "@beep/table-schem
 /**
  * The Format menu's words, each set once.
  *
- * @category data
+ * @category constants
  */
 export const formatWords = {
   menu: "Format",

@@ -96,13 +96,6 @@ export interface Entry<A, T extends PropertyTypeKind> {
  */
 export type DataTypeEntries = { readonly [T in PropertyTypeKind]: Entry<DecodedValue[T], T> }
 
-/**
- * What drawing one cell gives: nothing to show (an absent value the property allows), a required value that is
- * missing, the element, a value its guard refused (shown, never hidden), or a value the column's format could not
- * print (said with why and the value as written, never hidden either).
- *
- * @category models
- */
 export type Drawn = Data.TaggedEnum<{
   readonly Blank: {}
   readonly Missing: {}
@@ -112,7 +105,13 @@ export type Drawn = Data.TaggedEnum<{
 }>
 
 /**
- * Constructors and matchers of {@link Drawn}.
+ * What drawing one cell gives: nothing to show (an absent value the property allows), a required value that is
+ * missing, the element, a value its guard refused (shown, never hidden), or a value the column's format could not
+ * print (said with why and the value as written, never hidden either).
+ *
+ * **Details**
+ *
+ * The value holds each case's constructor and the matchers.
  *
  * @category constructors
  */
@@ -255,10 +254,6 @@ const withinPolicy: {
   }
 )
 
-/**
- * A value type's entry, its value's type closed behind its schema's guard, so a kit holds many in one map with no
- * cast. Made only by {@link Kit.valueType}: its offers were checked against its own data type there.
- */
 class ValueEntry {
   readonly #valueEntry = "ValueEntry"
   readonly type: ValueType<unknown, PropertyTypeKind>
@@ -310,6 +305,13 @@ class ValueEntry {
   static readonly is = (input: unknown): input is ValueEntry => P.isReadonlyObject(input) && #valueEntry in input
 }
 
+/**
+ * A value type's entry, its value's type closed behind its schema's guard, so a kit holds many in one map with no
+ * cast. Made only by {@link Kit.valueType}: its offers were checked against its own data type there.
+ * /
+ *
+ * @category models
+ */
 export type { ValueEntry }
 
 /**
@@ -325,11 +327,6 @@ export interface CellRead {
   readonly held: HeldField
 }
 
-/**
- * A named cell as the kit holds it, its value's type closed behind the registration's guard, as a value type's entry
- * is. Made only by {@link Kit.withCells}: its schema, and each field it reads, were classified against the kit's own
- * value types there.
- */
 class CellEntry {
   readonly #cellEntry = "CellEntry"
   readonly name: CellName
@@ -372,6 +369,14 @@ class CellEntry {
   static readonly is = (input: unknown): input is CellEntry => P.isReadonlyObject(input) && #cellEntry in input
 }
 
+/**
+ * A named cell as the kit holds it, its value's type closed behind the registration's guard, as a value type's entry
+ * is. Made only by {@link Kit.withCells}: its schema, and each field it reads, were classified against the kit's own
+ * value types there.
+ * /
+ *
+ * @category models
+ */
 export type { CellEntry }
 
 /**
@@ -384,21 +389,21 @@ export type KitProblem = ValueTypeProblem | CellProblem
 /**
  * The shape of a kit's names: each registered cell's name, and the value it draws. Type only.
  *
- * @category type-level
+ * @category models
  */
 export type CellsShape = { readonly [name: string]: unknown }
 
 /**
  * Cells given to a kit under their names.
  *
- * @category type-level
+ * @category models
  */
 export type NamedCells = { readonly [name: string]: NamedCell<unknown> }
 
 /**
  * The value each named cell draws, by name.
  *
- * @category type-level
+ * @category models
  */
 export type NamedCellValues<Added extends NamedCells> = {
   readonly [N in keyof Added]: Added[N] extends NamedCell<infer A> ? A : never
@@ -409,7 +414,7 @@ export type NamedCellValues<Added extends NamedCells> = {
  * value the column holds is one its cell draws. `CommaList` (a list of texts) is not offered for a list of vendors,
  * nor `Code` (a text) for a number.
  *
- * @category type-level
+ * @category models
  */
 export type CellFor<Cells, V> = {
   readonly [N in Extract<keyof Cells, string>]: [V] extends [Cells[N]] ? N : never

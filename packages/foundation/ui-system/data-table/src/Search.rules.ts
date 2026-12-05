@@ -32,7 +32,7 @@ import { saidOf } from "./Said.rules.ts"
  * fold("en")("Árbol Größe") // => "arbol große"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const fold = (locale: string): ((text: string) => string) =>
   flow(Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.toLocaleLowerCase(locale))
@@ -40,7 +40,7 @@ export const fold = (locale: string): ((text: string) => string) =>
 /**
  * The words of a search, folded: the text split on white space, the empty pieces at its ends dropped. No words searches nothing.
  *
- * @category rules
+ * @category converting
  */
 export const wordsOf: {
   (locale: string): (text: string) => ReadonlyArray<string>
@@ -85,7 +85,7 @@ export const searchColumn = <Row, A>(column: {
  * Whether a row matches a search: every word is found in the folded texts of the searched columns, joined by spaces.
  * No words matches every row.
  *
- * @category rules
+ * @category predicates
  */
 export const matchesSearch: {
   <Row>(

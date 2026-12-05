@@ -12,7 +12,7 @@ import type { Calculation } from "@beep/table-schema/Totals"
 /**
  * The totals row's words.
  *
- * @category data
+ * @category constants
  */
 export const totalsWords = {
   /** Each calculation as the menu under a column lists it, and as the cell names it before its value. */
@@ -49,7 +49,7 @@ export const totalsWords = {
 /**
  * Each metric of the port as a refused calculation names it ("Sum is not offered for Name.").
  *
- * @category data
+ * @category constants
  */
 export const metricWords: { readonly [K in PropertyMetricKind]: string } = {
   Sum: totalsWords.calculations.Sum,

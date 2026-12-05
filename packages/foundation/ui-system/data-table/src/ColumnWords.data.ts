@@ -8,7 +8,7 @@
 /**
  * Moving, pinning and sizing's words.
  *
- * @category data
+ * @category constants
  */
 export const columnWords = {
   /** A heading menu's entries. */

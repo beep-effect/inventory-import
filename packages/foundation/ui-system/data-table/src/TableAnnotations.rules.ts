@@ -85,7 +85,7 @@ const fromTableAnnotation: {
  *
  * The row declares any values it already supplies as fields. This path adds no named derivations.
  *
- * @category projections
+ * @category getters
  */
 export const definitionFromAnnotations: {
   (keep: TableKeep): (row: AnnotatedRow) => AnnotationResult

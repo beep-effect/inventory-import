@@ -11,7 +11,7 @@ import { Counted } from "./values/Counted.value.ts"
 /**
  * The table's counts by locale and kind.
  *
- * @category data
+ * @category constants
  */
 export const countedBook = {
   cases: Counted,

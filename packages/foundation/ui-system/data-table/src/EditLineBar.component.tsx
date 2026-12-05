@@ -27,7 +27,7 @@ export interface EditLineBarProps<Row> {
  * The line under the toolbar: what this visit's last save, undo or explanation did, naming the record, with Undo where
  * the newest saved edit may be undone. Not drawn, and taking no height, until the first.
  *
- * @category components
+ * @category constructors
  */
 export const EditLineBar = <Row,>(props: EditLineBarProps<Row>) =>
   O.match(useAtomValue(props.kit.line), {

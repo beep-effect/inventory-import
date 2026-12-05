@@ -51,7 +51,7 @@ export interface HeldOptions<Row> {
  * the rows the filter and the search both keep are sorted by the sort keys, rows that compare equal keeping the order
  * they were held in.
  *
- * @category rules
+ * @category getters
  */
 export const interpret: {
   <Row>(

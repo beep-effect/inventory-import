@@ -173,7 +173,7 @@ const endsDay = boundsDay(endOf)
  * What a filter written by {@link instantFilterOfDays} reads as: its property, its comparison and its day or days.
  * None for any other filter, which reads as it always did.
  *
- * @category rules
+ * @category getters
  */
 export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> => {
   const leaf: {

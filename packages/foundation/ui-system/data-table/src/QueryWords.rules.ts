@@ -38,7 +38,7 @@ export type NamedColumn = Pick<ResolvedColumn<never>, "property" | "label" | "wo
  * The count line as today's Items page reads it: "12 of 155 items" while a filter or the search holds rows back,
  * "155 items" (or "1 item") when none does.
  *
- * @category rules
+ * @category formatting
  */
 export const countSentence: {
   (noun: CountNoun): (count: CountOf) => string
@@ -74,7 +74,7 @@ export const itemsNoun: CountNoun = { one: queryWords.item, many: queryWords.ite
  * The label and kind of value a selector names in a table, for a refusal's sentence: a property by its column's label
  * (its name when no column shows it), the title and the primary key by theirs.
  *
- * @category rules
+ * @category formatting
  */
 export const selectorLabel =
   (table: { readonly metadata: Pick<Metadata<never>, "objectType">; readonly columns: ReadonlyArray<NamedColumn> }) =>
@@ -114,7 +114,7 @@ type LabelOf = (selector: PropertySelector | string) => SelectorLabel
  * number, so Quantity on hand cannot use it.", "Tags cannot be sorted.", "Sum is not offered for Name.", "Rows are not
  * grouped by Tags.".
  *
- * @category rules
+ * @category formatting
  */
 export const refusalSentence: {
   (labelOf: LabelOf): (refusal: Refusal) => string

@@ -54,7 +54,7 @@ const namesOf = (filter: ObjectFilter): ReadonlyArray<string> =>
 /**
  * The query's conditions that are not on a property: every condition but those whose every leaf names it.
  *
- * @category rules
+ * @category getters
  */
 export const withoutProperty: {
   (property: PropertyApiName): (query: TableQuery) => ReadonlyArray<ObjectFilter>
@@ -77,7 +77,7 @@ export const withoutProperty: {
  * The filter whose rows one facet entry counts: under the "any" join every condition of the query or the entry's leaf;
  * under "all" the entry's leaf in place of the property's own conditions; the leaf alone when nothing else is there.
  *
- * @category rules
+ * @category getters
  */
 export const facetScope: {
   (property: PropertyApiName, leaf: ObjectFilter): (query: TableQuery) => ObjectFilter
@@ -167,7 +167,7 @@ const collect = <A>(results: ReadonlyArray<Counted<A>>): Counted<ReadonlyArray<A
  * {@link facetScope} keeps, through the interpreter's filter and the query's search; a refusal of the query's other
  * conditions is returned with every reason.
  *
- * @category rules
+ * @category getters
  */
 export const facetValues: {
   (query: TableQuery, request: ValuesRequest): <Row>(held: Held<Row>) => Counted<Facet>
@@ -246,7 +246,7 @@ export const facetValues: {
  * with its search), its own values only; and how many of those rows are blank. None at both ends when every row is
  * blank.
  *
- * @category rules
+ * @category getters
  */
 export const facetBounds: {
   (query: TableQuery, property: PropertyApiName): <Row>(held: Held<Row>) => Counted<Facet>

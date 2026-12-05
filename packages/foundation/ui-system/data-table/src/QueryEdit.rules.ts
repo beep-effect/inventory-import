@@ -231,7 +231,7 @@ const containsAll: {
  * field of a struct, a nest, an `Or` of different properties): a menu shows it in general words and offers only
  * Remove.
  *
- * @category rules
+ * @category getters
  */
 export const fromFilter: {
   (properties: PropertyTable): (filter: ObjectFilter) => O.Option<Condition>
@@ -299,7 +299,7 @@ const isOr = FilterModel.ObjectFilter.guards.Or
 /**
  * The chips of a query: the children of its top `And` or `Or`, or the one filter when it is neither, or none.
  *
- * @category rules
+ * @category getters
  */
 export const conditionsOf = (query: TableQuery): ReadonlyArray<ObjectFilter> =>
   O.match(query.where, {
@@ -310,7 +310,7 @@ export const conditionsOf = (query: TableQuery): ReadonlyArray<ObjectFilter> =>
 /**
  * How a query's chips join: "Or" when its top is an `Or`, "And" otherwise.
  *
- * @category rules
+ * @category getters
  */
 export const joinOf = (query: TableQuery): Join => (O.exists(query.where, isOr) ? "Or" : "And")
 
@@ -330,7 +330,7 @@ const withChips: {
 /**
  * Adds a chip at the end, under the query's join.
  *
- * @category rules
+ * @category combinators
  */
 export const addCondition: {
   (filter: ObjectFilter): (query: TableQuery) => TableQuery
@@ -342,7 +342,7 @@ export const addCondition: {
 /**
  * Replaces the chip at an index, the others and the join kept. An index with no chip changes nothing.
  *
- * @category rules
+ * @category combinators
  */
 export const replaceCondition: {
   (index: number, filter: ObjectFilter): (query: TableQuery) => TableQuery
@@ -357,7 +357,7 @@ export const replaceCondition: {
 /**
  * Removes the chip at an index, the others and the join kept; the last one gone leaves no filter.
  *
- * @category rules
+ * @category combinators
  */
 export const removeCondition: {
   (index: number): (query: TableQuery) => TableQuery
@@ -369,7 +369,7 @@ export const removeCondition: {
 /**
  * Sets how the chips join, the chips kept.
  *
- * @category rules
+ * @category combinators
  */
 export const setJoin: {
   (join: Join): (query: TableQuery) => TableQuery
@@ -380,7 +380,7 @@ export const setJoin: {
  * Sets the conditions and how they join, the sort and the search kept: the filter menu writes its rows this way (a
  * row added, changed, removed or dragged). None leaves no filter.
  *
- * @category rules
+ * @category combinators
  */
 export const withConditions: {
   (join: Join, filters: ReadonlyArray<ObjectFilter>): (query: TableQuery) => TableQuery
@@ -392,7 +392,7 @@ export const withConditions: {
 /**
  * Removes every chip; the sort and the search are kept.
  *
- * @category rules
+ * @category combinators
  */
 export const clearFilters = (query: TableQuery): TableQuery => withParts(query, { where: O.none() })
 
@@ -400,7 +400,7 @@ export const clearFilters = (query: TableQuery): TableQuery => withParts(query, 
  * Today's Reset: every filter, each relative range and the search cleared (the join goes with the filters); the sort
  * is kept.
  *
- * @category rules
+ * @category combinators
  */
 export const clearAll = (query: TableQuery): TableQuery => withParts(query, { where: O.none(), search: "", within: [] })
 
@@ -439,7 +439,7 @@ const facetChoiceOf =
 /**
  * What a quick facet shows ticked on a property: read from the first condition of the query that is the facet's own.
  *
- * @category rules
+ * @category getters
  */
 export const facetChosen: {
   (property: PropertyApiName): (query: TableQuery) => FacetChoice
@@ -459,7 +459,7 @@ export const facetChosen: {
  * chosen that the list does not show (held by no row now, past the list's length, or the list not read yet) stays
  * chosen until it is unticked; only the value unticked goes.
  *
- * @category rules
+ * @category getters
  */
 export const tickedChoice: {
   (
@@ -513,7 +513,7 @@ export const facetFilter: {
  * Sets what a quick facet has ticked on a property: its condition is replaced in its place (added at the end when it
  * had none, removed when nothing is ticked), the other conditions and the join kept.
  *
- * @category rules
+ * @category combinators
  */
 export const setFacet: {
   (property: PropertyApiName, choice: FacetChoice): (query: TableQuery) => TableQuery
@@ -608,7 +608,7 @@ const rangeOperators: ReadonlyArray<ConditionOperator> = ["Between"]
 /**
  * The range today's slider shows chosen on a property: the first "is between" on it, as its two ends.
  *
- * @category rules
+ * @category getters
  */
 export const rangeChosen: {
   (property: PropertyApiName): (query: TableQuery) => O.Option<readonly [ScalarValue, ScalarValue]>
@@ -623,7 +623,7 @@ export const rangeChosen: {
  * Sets the range today's slider writes on a property: an "is between" of its two ends in place of the one it wrote,
  * or none, which removes it.
  *
- * @category rules
+ * @category combinators
  */
 export const setRange: {
   (property: PropertyApiName, range: O.Option<readonly [ScalarValue, ScalarValue]>): (query: TableQuery) => TableQuery
@@ -644,7 +644,7 @@ export const setRange: {
  * on a whole number) fails with the type it was read as, and the query keeps the range it had (the box is marked);
  * none, which only Clear or the whole span gives, removes it.
  *
- * @category rules
+ * @category combinators
  */
 export const setRangeOf: {
   (
@@ -679,7 +679,7 @@ const dayOperators: ReadonlyArray<ConditionOperator> = ["Is", "Between"]
 /**
  * The days today's calendar filter shows chosen on a property: one day ("is"), or a first and a last ("is between").
  *
- * @category rules
+ * @category getters
  */
 export const daysChosen: {
   (
@@ -719,7 +719,7 @@ export const withinChosen: {
  * Keeps a property within a relative range, as a calendar filter's quick choice does, or none: the days the calendar
  * picked on it go, since a column is kept within one range of days at a time. The range is kept, never its days.
  *
- * @category rules
+ * @category combinators
  */
 export const setWithin: {
   (property: PropertyApiName, range: O.Option<RelativeRange>): (query: TableQuery) => TableQuery
@@ -739,7 +739,7 @@ export const setWithin: {
  * Sets the days today's calendar filter writes on a property: one day as "is", a first and a last as "is between"
  * (the same day twice is one day, as today's), none removes it.
  *
- * @category rules
+ * @category combinators
  */
 export const setDays: {
   (
@@ -803,7 +803,7 @@ const instantDaysOwned: {
  * The days today's calendar shows chosen on a column of instants (a Timestamp): the day or days a condition it wrote
  * reads back as, as the filter menu reads them.
  *
- * @category rules
+ * @category getters
  */
 export const instantDaysChosen: {
   (property: PropertyApiName): (query: TableQuery) => O.Option<{ readonly from: string; readonly to: O.Option<string> }>
@@ -819,7 +819,7 @@ export const instantDaysChosen: {
  * "is" (from its start to the start of the next), a first and a last as "is between" (the start of the first to the
  * end of the last), the same day twice as one day; none removes it.
  *
- * @category rules
+ * @category combinators
  */
 export const setInstantDays: {
   (
@@ -898,7 +898,7 @@ const indexOf: {
 /**
  * Where a column stands in the sort, and which way: none when it does not sort the rows.
  *
- * @category rules
+ * @category getters
  */
 export const sortPriority: {
   (
@@ -919,7 +919,7 @@ export const sortPriority: {
  * column out of the sort; any other choice puts the column first in that direction and keeps the other keys after it,
  * in their order.
  *
- * @category rules
+ * @category combinators
  */
 export const sortFirst: {
   (property: PropertyApiName, direction: SortDirection): (query: TableQuery) => TableQuery
@@ -938,7 +938,7 @@ export const sortFirst: {
 /**
  * The Sort menu's "Then sort by": a column added last, smallest first. A column already in the sort changes nothing.
  *
- * @category rules
+ * @category combinators
  */
 export const addSortKey: {
   (property: PropertyApiName): (query: TableQuery) => TableQuery
@@ -952,7 +952,7 @@ export const addSortKey: {
 /**
  * Sets the sort keys as the sort menu lists them (a drag, a change of field or of direction, a key removed).
  *
- * @category rules
+ * @category combinators
  */
 export const setOrderBy: {
   (orderBy: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
@@ -977,7 +977,7 @@ const sameOrder: {
  * opens on SKU ascending, said on its heading); else none, as today's sets its default aside while searching. Reset
  * sorting chooses nothing, so it goes back to the table's own.
  *
- * @category rules
+ * @category getters
  */
 export const orderShown: {
   (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => ReadonlyArray<PropertyOrdering>
@@ -989,7 +989,7 @@ export const orderShown: {
 /**
  * The query with the order it is shown in: what the source is asked for.
  *
- * @category rules
+ * @category combinators
  */
 export const withOrderShown: {
   (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
@@ -1002,7 +1002,7 @@ export const withOrderShown: {
  * A new order as the query keeps it: nothing chosen when it is the table's own (so the address writes `sort` only when
  * it differs from it, as today's), else the order.
  *
- * @category rules
+ * @category combinators
  */
 export const chooseOrder: {
   (
@@ -1030,7 +1030,7 @@ export const chooseOrder: {
  * The sort menu's change of one key: the key on a property given another property or direction, in its place, as
  * today's `onSortUpdate`. A property already sorted elsewhere changes nothing (today's list never offers it).
  *
- * @category rules
+ * @category combinators
  */
 export const updateSortKey: {
   (
@@ -1063,7 +1063,7 @@ export const updateSortKey: {
 /**
  * Turns the sort key at an index the other way, in its place.
  *
- * @category rules
+ * @category combinators
  */
 export const reverseSortKey: {
   (index: number): (query: TableQuery) => TableQuery
@@ -1079,7 +1079,7 @@ export const reverseSortKey: {
 /**
  * Removes the sort key at an index; the later keys move up.
  *
- * @category rules
+ * @category combinators
  */
 export const removeSortKey: {
   (index: number): (query: TableQuery) => TableQuery
@@ -1091,7 +1091,7 @@ export const removeSortKey: {
 /**
  * Removes a column from the sort (the heading menu's "Remove sort").
  *
- * @category rules
+ * @category combinators
  */
 export const removeSortOf: {
   (property: PropertyApiName): (query: TableQuery) => TableQuery
@@ -1104,7 +1104,7 @@ export const removeSortOf: {
  * Steps a column through the sort: not sorted, then smallest first (added last), then largest first in its place,
  * then not sorted.
  *
- * @category rules
+ * @category combinators
  */
 export const cycleSort: {
   (property: PropertyApiName): (query: TableQuery) => TableQuery
@@ -1125,7 +1125,7 @@ const searchLimit = 200
 /**
  * Sets the search box's words, cut at 200 characters (the Items page's limit, which the query holds).
  *
- * @category rules
+ * @category combinators
  */
 export const setSearch: {
   (text: string): (query: TableQuery) => TableQuery
@@ -1142,7 +1142,7 @@ export const setSearch: {
  * The kind of column a property is, for its comparisons and their words: a property that lists its values is a
  * `Select` (today's select variant), else its data type's kind.
  *
- * @category rules
+ * @category getters
  */
 export const conditionKindOf = (definition: PropertyDefinition): ConditionKind =>
   O.isSome(definition.options)
@@ -1189,7 +1189,7 @@ const inputsFor: { readonly [K in ConditionOperator]: ReadonlyArray<FilterInput>
  * kind is the property's own unless a screen says otherwise (today's Items lists the unit's values, `variant:
  * "select"`).
  *
- * @category rules
+ * @category getters
  */
 export const operatorsFor = (
   column: Pick<ResolvedColumn<never>, "filters" | "property">
@@ -1199,7 +1199,7 @@ export const operatorsFor = (
  * The operators a column offers when a screen reads it as another kind than its property's own: today's Items lists
  * the unit's values (`variant: "select"`), so the unit offers "has any of" where its text would offer "contains".
  *
- * @category rules
+ * @category getters
  */
 export const operatorsAs: {
   (
@@ -1227,7 +1227,7 @@ const isKeptAsText = S.is(PropertyTypeKind.pick(["Decimal", "Long", "Date", "Tim
  * precision, as it is held); a yes or no a boolean. Fails
  * with the data type it could not be read as ("21.5" on a whole number, "4.5x" on a decimal, nothing typed).
  *
- * @category rules
+ * @category converting
  */
 export const operandOf: {
   (typed: string): (column: { readonly property: PropertyDescription }) => Result.Result<ScalarValue, PropertyTypeKind>
@@ -1264,13 +1264,6 @@ export const operandOf: {
 // The filter popup's draft
 // -----------------------------------------------------------------------------
 
-/**
- * Why the filter popup's draft writes no condition yet: a value its column cannot read (with the data type, so the
- * popup can say "Type a whole number", and which of the values it is), no value chosen of a list, one end of a range
- * left empty, or a range whose start is after its end (never swapped silently: the person's values are theirs).
- *
- * @category models
- */
 export type DraftProblem = Data.TaggedEnum<{
   readonly Unreadable: { readonly kind: PropertyTypeKind; readonly index: number }
   readonly NoneChosen: {}
@@ -1279,7 +1272,13 @@ export type DraftProblem = Data.TaggedEnum<{
 }>
 
 /**
- * Constructors and matchers of {@link DraftProblem}.
+ * Why the filter popup's draft writes no condition yet: a value its column cannot read (with the data type, so the
+ * popup can say "Type a whole number", and which of the values it is), no value chosen of a list, one end of a range
+ * left empty, or a range whose start is after its end (never swapped silently: the person's values are theirs).
+ *
+ * **Details**
+ *
+ * The value holds each case's constructor and the matchers.
  *
  * @category constructors
  */
@@ -1312,7 +1311,7 @@ const inOrder: {
  * The condition the filter popup's draft says: each value it needs read by {@link operandOf}, in order, the first
  * that cannot be read named. Text a list leaves unchosen is dropped; a range needs both ends.
  *
- * @category rules
+ * @category constructors
  */
 export const conditionOfDraft: {
   (
@@ -1372,7 +1371,7 @@ export const conditionOfDraft: {
 /**
  * Writes the popup's filter: a new chip at the end, or in place of the chip it was opened from.
  *
- * @category rules
+ * @category combinators
  */
 export const applyCondition: {
   (editing: O.Option<number>, filter: ObjectFilter): (query: TableQuery) => TableQuery

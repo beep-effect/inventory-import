@@ -29,7 +29,7 @@ export interface Held<A> {
  * longer has it) and put back at the place it had, or last when the lines are now fewer. Every other line keeps the
  * query's order.
  *
- * @category rules
+ * @category getters
  */
 export const holdInPlace = <A>(input: {
   readonly items: ReadonlyArray<A>
@@ -48,7 +48,7 @@ export const holdInPlace = <A>(input: {
  * now puts it in, when that is not the group it is held in; move, when the query puts it at another place; nothing
  * otherwise.
  *
- * @category rules
+ * @category getters
  */
 export const heldMove = (input: {
   /** Whether the table still holds the row, under any query. */

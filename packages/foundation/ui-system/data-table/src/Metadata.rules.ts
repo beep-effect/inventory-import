@@ -33,19 +33,31 @@ import type { Derived as DerivedProperties } from "./Derived.rules.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import { ValueTypes } from "./ValueType.rules.ts"
 
-export type { ColumnName, SymbolKeys } from "@beep/table-schema/TableAnnotations"
+/**
+ * The names a table may name: the row's string keys, less an Opaque class's `brand`. A run-time row's are every
+ * string.
+ *
+ * @category models
+ */
+export type { ColumnName } from "@beep/table-schema/TableAnnotations"
+/**
+ * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.
+ *
+ * @category models
+ */
+export type { SymbolKeys } from "@beep/table-schema/TableAnnotations"
 
 /**
  * The value a cell shows, absence removed: `Option<A>` gives `A`, `A | null | undefined` gives `A`.
  *
- * @category type-level
+ * @category models
  */
 export type Present<V> = V extends O.Option<infer Inner> ? Inner : Exclude<V, null | undefined>
 
 /**
  * The row left when some fields are left out by name.
  *
- * @category type-level
+ * @category models
  */
 export type Without<Row, Omitted extends ColumnName<Row>> = [Omitted] extends [never] ? Row : Omit<Row, Omitted>
 
@@ -126,7 +138,7 @@ export interface PropertySpec {
 /**
  * The row a spec describes: the decoded value of each data type, an `Option` of it where the property may be absent.
  *
- * @category type-level
+ * @category models
  */
 export type RowOf<Properties extends { readonly [name: string]: PropertySpec }> = {
   readonly [K in keyof Properties]: Properties[K]["presence"] extends "Required"

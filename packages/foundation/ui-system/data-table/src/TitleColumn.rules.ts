@@ -18,7 +18,7 @@ import { TitlePlace } from "./values/TitlePlace.value.ts"
  * column stands for it, as before the title column could be moved. A card is headed by the column at that place, a
  * group's button and the totals' row count are drawn in it.
  *
- * @category rules
+ * @category getters
  */
 export const titleAt: {
   (title: string): (drawn: ReadonlyArray<O.Option<string>>) => TitlePlace
@@ -36,7 +36,7 @@ export const titleAt: {
  * Whether the column at a place among the drawn columns is the title column: the place the title is drawn at, or the
  * first column where it is not drawn.
  *
- * @category rules
+ * @category predicates
  */
 export const isTitleColumn: {
   (index: number): (place: TitlePlace) => boolean
@@ -52,7 +52,7 @@ export const isTitleColumn: {
  * The title column among the drawn columns: the one at the place the title is drawn, or the first where it is not
  * drawn; none where no column is drawn.
  *
- * @category rules
+ * @category getters
  */
 export const titleColumnIn: {
   (place: TitlePlace): <A>(drawn: ReadonlyArray<A>) => O.Option<A>

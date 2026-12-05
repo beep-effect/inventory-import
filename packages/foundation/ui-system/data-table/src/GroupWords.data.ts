@@ -8,7 +8,7 @@
 /**
  * Grouping's words.
  *
- * @category data
+ * @category constants
  */
 export const groupWords = {
   /** The toolbar's button. */

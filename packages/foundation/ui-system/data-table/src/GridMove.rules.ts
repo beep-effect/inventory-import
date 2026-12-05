@@ -28,7 +28,7 @@ import { GridFocus, GridIntent, GridKey, GridLine as Line } from "./values/GridS
 /**
  * An item's line key, from the row's key.
  *
- * @category rules
+ * @category converting
  */
 export const itemLine = (rowKey: string): string => `item:${rowKey}`
 
@@ -37,7 +37,7 @@ const itemPrefix = "item:"
 /**
  * The row's key of an item's line key; none for any other line.
  *
- * @category rules
+ * @category converting
  */
 export const rowKeyOfLine = (line: string): O.Option<string> =>
   Str.startsWith(line, itemPrefix) && line.length > itemPrefix.length
@@ -47,14 +47,14 @@ export const rowKeyOfLine = (line: string): O.Option<string> =>
 /**
  * A group's line key, from its path (each level's key, outermost first).
  *
- * @category rules
+ * @category converting
  */
 export const groupLine = (path: ReadonlyArray<string>): string => `group:${A.join(path, "\u001f")}`
 
 /**
  * A line's key.
  *
- * @category rules
+ * @category converting
  */
 export const lineKey = (line: GridLine): string =>
   Line.match(line, {
@@ -87,7 +87,7 @@ const plainKeys: Record<string, GridKey> = {
  * Ctrl+Shift+F (the Sort and Filter menus), Tab, F2 (the resize handle's) and Backspace or Delete never reach the
  * grid.
  *
- * @category rules
+ * @category getters
  */
 export const gridKeyOf = (event: {
   readonly key: string
@@ -123,7 +123,7 @@ const placeOf: {
  * filter, a search or a closed group took it), the body line now at its place, the same column; the heading only when
  * no body line is left. With none yet, the heading's first cell.
  *
- * @category rules
+ * @category getters
  */
 export const settle: {
   (stop: O.Option<GridFocus>): (outline: GridOutline) => GridFocus
@@ -164,7 +164,7 @@ export const settle: {
  * The lines one screen of the region holds: the room between the held heading and the held totals over a line's
  * height, at least one.
  *
- * @category rules
+ * @category getters
  */
 export const pageLines: {
   (lineHeight: number): (room: number) => number
@@ -191,7 +191,7 @@ export const pageLines: {
  *
  * Whatever moves nothing stays.
  *
- * @category rules
+ * @category getters
  */
 export const gridIntent: {
   (at: GridAt, key: GridKey): (outline: GridOutline) => GridIntent
@@ -270,7 +270,7 @@ const reveal: {
  * held axis does not scroll: a heading or a total is held at the top or the foot, a pinned column at its edge, and
  * scrolling for them would only move the rows behind them.
  *
- * @category rules
+ * @category getters
  */
 export const revealDelta = (input: {
   readonly cell: GridBox

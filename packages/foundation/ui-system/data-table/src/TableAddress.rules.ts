@@ -144,7 +144,7 @@ const viewKeys = ViewKey.literals
 /**
  * Whether an address key is one the table's query writes: its sort, join, search, `where`, or a column's key.
  *
- * @category rules
+ * @category predicates
  */
 export const ownsQueryKey: {
   (options: QueryAddressOptions): (key: string) => boolean
@@ -159,7 +159,7 @@ export const ownsQueryKey: {
 /**
  * Whether an address key is one the table's view writes.
  *
- * @category rules
+ * @category predicates
  */
 export const ownsViewKey: {
   (prefix: string): (key: string) => boolean
@@ -169,7 +169,7 @@ export const ownsViewKey: {
 /**
  * The address with the keys `owns` names replaced by `written`, every other key kept in its place.
  *
- * @category rules
+ * @category converting
  */
 export const replaceOwned: {
   (
@@ -569,7 +569,7 @@ const writeWhole: {
  * columns kept within a relative range from `within` ("firstReceivedOn.Last30Days"). Each key that cannot be read is
  * refused with why and read as absent; a key said twice is read once, the second refused.
  *
- * @category rules
+ * @category converting
  */
 export const readQuery: {
   (options: QueryAddressOptions): (entries: ReadonlyArray<AddressEntry>) => AddressRead<TableQuery>
@@ -697,7 +697,7 @@ export const readQuery: {
  * query; otherwise the sort goes as JSON (as today's does) and the tree whole in `where`. So a query always comes back
  * from the address as it went in.
  *
- * @category rules
+ * @category converting
  */
 export const writeQuery: {
   (options: QueryAddressOptions): (query: TableQuery) => ReadonlyArray<AddressEntry>
@@ -849,7 +849,7 @@ const widthsOf: {
  * from how it opened (`unitCost.144`), each only when it differs from the view the table opened with. An empty list
  * writes no key.
  *
- * @category rules
+ * @category converting
  */
 export const writeView: {
   (options: ViewAddressOptions): (view: TableView) => ReadonlyArray<AddressEntry>
@@ -929,7 +929,7 @@ const namedBefore: {
  * there, so a pin of it to the start is refused too) or a key said twice (its first is read), is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
  * The columns come out grouped by where they are held.
  *
- * @category rules
+ * @category converting
  */
 export const readView: {
   (options: ViewAddressOptions): (entries: ReadonlyArray<AddressEntry>) => AddressRead<TableView>

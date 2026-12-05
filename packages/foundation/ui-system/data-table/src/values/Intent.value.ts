@@ -12,6 +12,10 @@ import { $I } from "../internal/identity.ts"
 import { Leave } from "./Leave.value.ts"
 
 /**
+ * Work the atoms run after an editor's step.
+ *
+ * **Details**
+ *
  * Work the atoms run after an editor's step: send a save, move focus as the person left, log a stored edit.
  *
  * @category models
@@ -22,35 +26,25 @@ export const Intent = S.TaggedUnion({
   Log: { saved: SavedEdit.pipe(S.annotateKey({ description: "The edit the source stored." })) }
 }).pipe($I.annotate("Intent", { description: "Work the atoms run after an editor's step." }))
 
-/**
- * Runtime type of {@link Intent}.
- *
- * @category models
- */
 export type Intent = typeof Intent.Type
 
-/**
- * Companion namespace for {@link Intent}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace Intent {
   /**
    * Send a save.
    *
-   * @category type-level
+   * @category models
    */
   export type Save = Extract<Intent, { readonly _tag: "Save" }>
   /**
    * Encoded forms of {@link Save}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Save {
     /**
      * Encoded form of {@link Save}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Save"
@@ -60,19 +54,19 @@ export declare namespace Intent {
   /**
    * Move focus.
    *
-   * @category type-level
+   * @category models
    */
   export type Move = Extract<Intent, { readonly _tag: "Move" }>
   /**
    * Encoded forms of {@link Move}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Move {
     /**
      * Encoded form of {@link Move}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Move"
@@ -82,19 +76,19 @@ export declare namespace Intent {
   /**
    * Log a stored edit.
    *
-   * @category type-level
+   * @category models
    */
   export type Log = Extract<Intent, { readonly _tag: "Log" }>
   /**
    * Encoded forms of {@link Log}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Log {
     /**
      * Encoded form of {@link Log}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Log"
@@ -104,7 +98,7 @@ export declare namespace Intent {
   /**
    * Encoded form of {@link Intent}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Save.Encoded | Move.Encoded | Log.Encoded
 }

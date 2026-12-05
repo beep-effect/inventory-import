@@ -9,6 +9,10 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * What an edited row held in place does when focus leaves it.
+ *
+ * **Details**
+ *
  * What the held row does when focus leaves it: goes, the table no longer holding it; leaves the table's query; moves
  * into another group (named); or moves in the order.
  *
@@ -23,23 +27,13 @@ export const HeldMove = S.TaggedUnion({
   Reorders: {}
 }).pipe($I.annotate("HeldMove", { description: "What an edited row held in place does when focus leaves it." }))
 
-/**
- * Runtime type of {@link HeldMove}.
- *
- * @category models
- */
 export type HeldMove = typeof HeldMove.Type
 
-/**
- * Companion namespace for {@link HeldMove}.
- *
- * @category type-level
- */
 export declare namespace HeldMove {
   /**
    * Encoded form of {@link HeldMove}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded =
     | { readonly _tag: "Removed" }

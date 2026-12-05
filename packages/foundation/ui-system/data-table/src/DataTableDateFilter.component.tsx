@@ -60,7 +60,7 @@ export interface DataTableDateFilterProps {
 /**
  * A column's quick filter on the calendar.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, quick }: DataTableDateFilterProps) => {
   const dir = useDirection()

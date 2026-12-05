@@ -10,7 +10,7 @@ import * as Atom from "effect/reactivity/Atom"
 /**
  * The View list's last sentence about a move or a reset; empty until a column moves or the columns are reset.
  *
- * @category atoms
+ * @category constants
  */
 export const viewListSaid = Atom.make("")
 
@@ -18,6 +18,6 @@ export const viewListSaid = Atom.make("")
  * The View list's search text: emptied as the list opens or closes, and when "Reset columns" is chosen, so the list
  * it leaves shows every column rather than "No columns found." under a search that named only the reset.
  *
- * @category atoms
+ * @category constants
  */
 export const viewListSearch = Atom.make("")

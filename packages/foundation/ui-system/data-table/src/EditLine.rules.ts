@@ -26,7 +26,7 @@ const sameCell = S.toEquivalence(CellAt)
  * The line after a cell's editor took a message: none where the line says a refusal or a conflict of that cell and the
  * message abandons the editor or takes the stored value; else the line as it was.
  *
- * @category rules
+ * @category combinators
  */
 export const lineAfterStep: {
   (cell: CellAt, message: Message): (line: O.Option<EditLine>) => O.Option<EditLine>

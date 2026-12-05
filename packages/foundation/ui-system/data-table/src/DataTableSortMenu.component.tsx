@@ -96,7 +96,7 @@ export interface DataTableSortMenuProps {
 /**
  * The table's sort menu.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableSortMenu = ({
   columns: sortable,

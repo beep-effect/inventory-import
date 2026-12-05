@@ -71,7 +71,7 @@ export interface DataTableFacetedFilterProps {
 /**
  * A column's quick filter.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
   const dir = useDirection()

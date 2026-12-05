@@ -16,6 +16,10 @@ import { Refusal } from "./Refusal.value.ts"
 const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.annotateKey({ description }))
 
 /**
+ * One cell's editing: reading, editing, saving or refused.
+ *
+ * **Details**
+ *
  * One cell's editing: reading, editing a draft, saving, refused with the draft kept, or met by a newer save.
  *
  * @category models
@@ -46,35 +50,25 @@ export const State = S.TaggedUnion({
   }
 }).pipe($I.annotate("State", { description: "One cell's editing: reading, editing, saving or refused." }))
 
-/**
- * Runtime type of {@link State}.
- *
- * @category models
- */
 export type State = typeof State.Type
 
-/**
- * Companion namespace for {@link State}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace State {
   /**
    * No editor is open.
    *
-   * @category type-level
+   * @category models
    */
   export type Reading = Extract<State, { readonly _tag: "Reading" }>
   /**
    * Encoded forms of {@link Reading}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Reading {
     /**
      * Encoded form of {@link Reading}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Reading"
@@ -83,19 +77,19 @@ export declare namespace State {
   /**
    * The editor is open on a draft.
    *
-   * @category type-level
+   * @category models
    */
   export type Editing = Extract<State, { readonly _tag: "Editing" }>
   /**
    * Encoded forms of {@link Editing}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Editing {
     /**
      * Encoded form of {@link Editing}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Editing"
@@ -108,19 +102,19 @@ export declare namespace State {
   /**
    * A save is on its way.
    *
-   * @category type-level
+   * @category models
    */
   export type Saving = Extract<State, { readonly _tag: "Saving" }>
   /**
    * Encoded forms of {@link Saving}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Saving {
     /**
      * Encoded form of {@link Saving}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Saving"
@@ -131,19 +125,19 @@ export declare namespace State {
   /**
    * The source refused the save.
    *
-   * @category type-level
+   * @category models
    */
   export type Refused = Extract<State, { readonly _tag: "Refused" }>
   /**
    * Encoded forms of {@link Refused}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Refused {
     /**
      * Encoded form of {@link Refused}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Refused"
@@ -156,19 +150,19 @@ export declare namespace State {
   /**
    * The save met someone else's newer save.
    *
-   * @category type-level
+   * @category models
    */
   export type Conflicted = Extract<State, { readonly _tag: "Conflicted" }>
   /**
    * Encoded forms of {@link Conflicted}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Conflicted {
     /**
      * Encoded form of {@link Conflicted}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Conflicted"
@@ -181,7 +175,7 @@ export declare namespace State {
   /**
    * Encoded form of {@link State}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Reading.Encoded | Editing.Encoded | Saving.Encoded | Refused.Encoded | Conflicted.Encoded
 }

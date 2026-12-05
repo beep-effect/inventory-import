@@ -53,7 +53,7 @@ const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => Range
 /**
  * The days a relative range covers, given today's day.
  *
- * @category rules
+ * @category getters
  */
 export const daysOf: {
   (today: string): (range: RelativeRange) => RangeDays
@@ -100,7 +100,7 @@ const rangeFilters: {
  * outside of whatever the query's chips keep, under either join, so the chips' own tree (which the facets read) is
  * never changed by it.
  *
- * @category rules
+ * @category getters
  */
 export const withinFilter: {
   <Row>(
@@ -137,7 +137,7 @@ export const withinFilter: {
  * the summary read this; the facets read the chips apart from the ranges (`withinFilter`), since a facet reads the
  * chips' own tree.
  *
- * @category rules
+ * @category combinators
  */
 export const resolveWithin: {
   <Row>(metadata: Metadata<Row>, today: string): (query: TableQuery) => TableQuery

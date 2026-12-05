@@ -135,7 +135,7 @@ export interface DataTableFilterMenuProps {
 /**
  * The table's filter menu.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableFilterMenu = ({
   columns,

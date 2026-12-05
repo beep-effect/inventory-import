@@ -70,7 +70,7 @@ const fieldOf: {
  * Reads what a selector addresses in a row, absence removed. A title or primary key selector reads the object type's
  * own; a struct field is read field by field, element by element for a list of structs.
  *
- * @category rules
+ * @category getters
  */
 export const readSelected =
   <Row>(metadata: Metadata<Row>) =>
@@ -294,7 +294,7 @@ const combine: {
  * every operand is read once with the port's `operandCodec` for its property's type. Every refusal of either is kept,
  * none skipped. `Not` is two-valued: "is not" keeps the rows where the value is blank.
  *
- * @category rules
+ * @category getters
  */
 export const compileFilter: {
   <Row>(metadata: Metadata<Row>, locale: string): (filter: ObjectFilter) => Compiled<Row>

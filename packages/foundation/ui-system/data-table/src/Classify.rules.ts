@@ -131,7 +131,11 @@ const representationId = (ast: SchemaAST.AST): O.Option<string> =>
  */
 export type HeldField = SchemaAST.AST | HeldRepresentation
 
-/** The absence representation at the root of a held field. */
+/**
+ * The absence representation at the root of a held field.
+ *
+ * @category getters
+ */
 export const heldRepresentation = (field: HeldField): HeldRepresentation => {
   if (P.isString(field)) return field
   if (O.contains(representationId(field), "effect/schema/Option")) return "Option"
@@ -171,7 +175,7 @@ interface HeldMismatch {
  * Compares the held shape of a sibling read through struct fields and list elements. Value refinements still
  * belong to the named cell's guard when it draws.
  *
- * @category projections
+ * @category getters
  */
 export const heldMismatch: {
   (actual: HeldField, type: PropertyType, path: ReadonlyArray<string>): (expected: HeldField) => O.Option<HeldMismatch>
@@ -352,7 +356,7 @@ const agree: {
  * (`Recursive`); `Never`, `Unknown`, `Any`, `Void`, `Null`, `Undefined`, symbols, `object` (`NoTableType`). A struct
  * reports every field it refused. `Byte`, `Short` and `Float` are never inferred: only a value type says them.
  *
- * @category projections
+ * @category getters
  */
 export const classify: {
   (valueTypes: ValueTypes, path: ReadonlyArray<string>): (ast: SchemaAST.AST) => Classify
@@ -413,7 +417,7 @@ const structField: {
 /**
  * A field keyed by a symbol: no column can be named by it, so it is refused, its path read from the symbol.
  *
- * @category projections
+ * @category getters
  */
 export const symbolKey: {
   (path: ReadonlyArray<string>): (key: symbol) => Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
@@ -431,7 +435,7 @@ type ClassifiedFields = Result.Result<ReadonlyArray<StructFieldType>, A.NonEmpty
  * Classifies a struct's declared fields, keeping each refusal at its path. Named cells use the same field rules
  * for the siblings they read.
  *
- * @category projections
+ * @category getters
  */
 export const classifyStructFields: {
   (valueTypes: ValueTypes, path: ReadonlyArray<string>): (node: SchemaAST.Objects) => ClassifiedFields

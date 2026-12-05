@@ -66,7 +66,7 @@ const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ forma
  * The digit settings of the number choices that keep every digit: a column's own rule written with them is the same
  * rule as its choice, so the Format menu does not list it beside Default.
  *
- * @category data
+ * @category constructors
  */
 export const everyDigitOptions = NumberFormatOptions.make({ maximumFractionDigits: O.some(20) })
 const everyDigit = everyDigitOptions
@@ -78,7 +78,7 @@ const moneyDigits = NumberFormatOptions.make({ minimumFractionDigits: O.some(2),
  * The Number choice's rule: the number with thousands separators and every digit it holds ("1,234.5"), as the floor's
  * number cells write it.
  *
- * @category data
+ * @category constructors
  */
 export const asANumber: ValueFormat = inNumber(NumberFormat.cases.Standard.make({ baseFormatOptions: everyDigit }))
 
@@ -258,7 +258,7 @@ const flagChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> 
  * The format choices of one column: each rule its data type admits, with the parameters its table declares, kept only
  * where the formats policy passes it (a sibling that is missing or not text is never offered).
  *
- * @category rules
+ * @category getters
  */
 export const formatChoicesFor: {
   (
@@ -311,7 +311,7 @@ const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
  * figure is a share of the value (100%, 1,000‰, 10,000 bp) or that prints no figure (a label) drops it. A column whose
  * own format reads no unit keeps every choice.
  *
- * @category rules
+ * @category combinators
  */
 export const keptInItsUnit: {
   (own: O.Option<ValueFormat>): (choices: ReadonlyArray<FormatChoice>) => ReadonlyArray<FormatChoice>
@@ -325,7 +325,7 @@ export const keptInItsUnit: {
 /**
  * Each column's catalogue by id, as the address reads a `format` against it.
  *
- * @category rules
+ * @category getters
  */
 export const columnFormats = (
   columns: ReadonlyArray<{ readonly property: PropertyDescription; readonly formats: ReadonlyArray<FormatChoice> }>
@@ -335,7 +335,7 @@ export const columnFormats = (
 /**
  * The choice of an id in a column's catalogue, if the column offers it.
  *
- * @category rules
+ * @category getters
  */
 export const choiceOf: {
   (id: FormatChoiceId): (choices: ReadonlyArray<FormatChoice>) => O.Option<FormatChoice>
@@ -375,7 +375,7 @@ const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<s
  * catalogue offers that id, else as it opened (an id it does not offer is drawn as Default; the address read refuses it
  * with why).
  *
- * @category rules
+ * @category combinators
  */
 export const withFormat: {
   (id: O.Option<FormatChoiceId>): <Row>(column: ResolvedColumn<Row>) => ResolvedColumn<Row>
@@ -409,7 +409,7 @@ export const withFormat: {
  * Every column as the view says to draw it (`withFormat` with the format the view chose for it), for what says a
  * column's values outside its cells: the quick filters and the filter menu.
  *
- * @category rules
+ * @category combinators
  */
 export const withFormats: {
   (view: TableView): <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>) => ReadonlyArray<ResolvedColumn<Row>>

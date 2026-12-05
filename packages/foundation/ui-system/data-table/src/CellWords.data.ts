@@ -11,7 +11,7 @@ import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior
 /**
  * The cells' words, each set once.
  *
- * @category data
+ * @category constants
  */
 export const cellWords = {
   yes: "Yes",

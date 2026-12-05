@@ -42,7 +42,7 @@ const plain = (event: KeyPress): boolean => !event.ctrlKey && !event.metaKey && 
  * `F2`, and the rest is the grid's own (`gridKeyOf`). None from inside an editor, where every key is the box's own (Ctrl+Z
  * is its text undo), and none for "/", Ctrl+K, Ctrl+Shift+S, Ctrl+Shift+F, Backspace or Delete.
  *
- * @category rules
+ * @category getters
  */
 export const editKeyOf: {
   (inEditor: boolean): (event: KeyPress) => O.Option<EditKey>
@@ -66,7 +66,7 @@ export const editKeyOf: {
  *   browser.
  * - Every other key: what the grid does.
  *
- * @category rules
+ * @category getters
  */
 export const editIntent: {
   (at: GridAt, key: EditKey, access: EditAccess): (outline: GridOutline) => EditIntent
@@ -99,7 +99,7 @@ export const editIntent: {
  * left, Escape abandons. With a list open (`Choice`), Tab and Shift+Tab leave with no pick, keeping the value. Any
  * other press is the editor's own: a box's caret and text undo, a list's highlight, the calendar's days.
  *
- * @category rules
+ * @category getters
  */
 export const editorKeyOf: {
   (event: KeyPress): (kind: EditorKind) => O.Option<EditorKey>
@@ -125,7 +125,7 @@ export const editorKeyOf: {
  *
  * Decision editing-a-cell-starts-with-enter-f2-or-a-double-click.
  *
- * @category rules
+ * @category getters
  */
 export const doubleClickIntent: {
   (at: GridAt, access: EditAccess): (outline: GridOutline) => EditIntent
@@ -141,7 +141,7 @@ export const doubleClickIntent: {
  *
  * Decision tab-at-a-rows-last-cell-stays-then-leaves-the-grid.
  *
- * @category rules
+ * @category getters
  */
 export const tabTarget: {
   (column: string, leave: Leave, edits: ReadonlyArray<string>): (columns: ReadonlyArray<string>) => O.Option<string>

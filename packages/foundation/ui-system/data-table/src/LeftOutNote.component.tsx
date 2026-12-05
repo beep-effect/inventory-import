@@ -23,7 +23,7 @@ export interface LeftOutNoteProps {
  * "Not shown", then one line for each field the table left out and why. Shown under a working table. Nothing when
  * the table left nothing out.
  *
- * @category components
+ * @category constructors
  */
 export const LeftOutNote = (props: LeftOutNoteProps) => (
   <FieldsNote fields={props.fields} heading="Not shown" line={leftOutSentence} />

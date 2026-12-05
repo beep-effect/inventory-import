@@ -30,7 +30,7 @@ export interface Says {
  * saidOf({ words: O.none() }, 12).text // => "12"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const saidOf: {
   (value: unknown): (column: Says) => Said

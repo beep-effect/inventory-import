@@ -17,14 +17,14 @@ const sortShortcutKey = "s"
 /**
  * Whether one sort menu on screen is open, made for each menu (its `useId`).
  *
- * @category atoms
+ * @category constructors
  */
 export const sortMenuOpenOf = perKey((_instance: string) => Atom.make(false))
 
 /**
  * One sort menu's trigger button, set by the button's ref.
  *
- * @category atoms
+ * @category constructors
  */
 export const sortMenuTriggerOf = perKey((_instance: string) => Atom.make<HTMLButtonElement | null>(null))
 
@@ -33,7 +33,7 @@ export const sortMenuTriggerOf = perKey((_instance: string) => Atom.make<HTMLBut
  * the listener is on the window while the menu is on screen, and goes with the atom. A disabled trigger takes no
  * shortcut, as today's `disabled` prop.
  *
- * @category atoms
+ * @category constructors
  */
 export const sortMenuShortcutOf = perKey((instance: string) =>
   Atom.readable((get) => {
@@ -61,7 +61,7 @@ export const sortMenuShortcutOf = perKey((instance: string) =>
 /**
  * Which of one sort row's two lists is open, made for each row (its `useId`).
  *
- * @category atoms
+ * @category constructors
  */
 export const sortItemListsOf = perKey((_instance: string) =>
   Atom.make<{ readonly field: boolean; readonly direction: boolean }>({ field: false, direction: false })

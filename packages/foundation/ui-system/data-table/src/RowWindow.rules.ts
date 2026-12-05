@@ -19,7 +19,7 @@ import { LinePitch, RowSegment, RowWindow, ScrollBand } from "./values/RowWindow
 /**
  * Whether a body of `count` lines draws only a window of them.
  *
- * @category rules
+ * @category predicates
  */
 export const isWindowed = (count: number): boolean => count > virtualFrom
 
@@ -34,7 +34,7 @@ export const estimatedPitch: LinePitch = LinePitch.make({ item: 37, group: 37 })
 /**
  * The height of a line of `kind` at `pitch`.
  *
- * @category rules
+ * @category getters
  */
 export const heightOf: {
   (kind: BodyLineKind): (pitch: LinePitch) => number
@@ -44,7 +44,7 @@ export const heightOf: {
 /**
  * Each line's top from the body's top, and the body's whole height last: `heights.length + 1` numbers, the first 0.
  *
- * @category rules
+ * @category getters
  */
 export const lineTops = (heights: ReadonlyArray<number>): ReadonlyArray<number> =>
   A.scan(heights, 0, (top, height) => top + Num.max(0, height))
@@ -75,7 +75,7 @@ const lineAt: {
  * `@tanstack/react-virtual`, so no table state lives in React hooks and the grid's keys and the tests read the rule
  * directly.
  *
- * @category rules
+ * @category getters
  */
 export const rowWindow: {
   (view: WindowInput): (tops: ReadonlyArray<number>) => RowWindow
@@ -111,7 +111,7 @@ export const rowWindow: {
 /**
  * The lines a window draws, in order.
  *
- * @category rules
+ * @category getters
  */
 export const drawnLines = (window: RowWindow): ReadonlyArray<number> =>
   A.flatMap(window.segments, (segment) => A.range(segment.first, segment.last))
@@ -121,7 +121,7 @@ export const drawnLines = (window: RowWindow): ReadonlyArray<number> =>
  * starts at or after `offset` and ends at or before `offset + viewport`, and the span changes only when the view moved
  * by about a step.
  *
- * @category rules
+ * @category constructors
  */
 export const scrollBand: {
   (step: number): (view: { readonly top: number; readonly height: number }) => ScrollBand
@@ -143,7 +143,7 @@ const median = (values: ReadonlyArray<number>): O.Option<number> => {
  * The line pitch measured from the rows drawn: for each kind, the median of the distances from one drawn row's top to
  * the next row's; a kind with no row drawn keeps the pitch it had.
  *
- * @category rules
+ * @category combinators
  */
 export const measuredPitch: {
   (samples: ReadonlyArray<{ readonly kind: BodyLineKind; readonly pitch: number }>): (now: LinePitch) => LinePitch
@@ -170,7 +170,7 @@ export const measuredPitch: {
 /**
  * Whether two windows draw the same runs over the same rooms.
  *
- * @category rules
+ * @category predicates
  */
 export const sameWindow: {
   (that: RowWindow): (self: RowWindow) => boolean

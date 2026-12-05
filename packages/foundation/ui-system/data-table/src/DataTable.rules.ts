@@ -31,7 +31,7 @@ const heldWidth: {
  * held heading row clear. A cell the browser scrolls into view (a heading's menu reached with Tab, a focused cell) is
  * brought to the held columns' inner edge, never left under them.
  *
- * @category rules
+ * @category getters
  */
 export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSProperties => ({
   scrollPaddingInlineStart: `${heldWidth(columns, "Start")}px`,

@@ -352,7 +352,7 @@ const stepKey: {
 /**
  * The View button and its list of columns.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
   const dir = useDirection()

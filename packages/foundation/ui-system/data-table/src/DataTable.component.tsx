@@ -203,7 +203,7 @@ const GridRegion = (props: {
 /**
  * The frame: the toolbar, then the table in its bordered, scrolling region, its heading row held at the top.
  *
- * @category components
+ * @category constructors
  */
 export const DataTable = (props: DataTableProps) => {
   const lines = O.fromNullishOr(props.lines)
@@ -284,14 +284,14 @@ export const DataTable = (props: DataTableProps) => {
   )
 }
 
+type DataTableSpacerProps = { readonly columns: number; readonly height: number }
+
 /**
  * The room of lines a long body does not draw: one row across every column, hidden from a screen reader, as tall as
  * the lines it stands for.
  *
- * @category components
+ * @category constructors
  */
-type DataTableSpacerProps = { readonly columns: number; readonly height: number }
-
 export const DataTableSpacer = (props: DataTableSpacerProps) => (
   <TableRow aria-hidden className="border-0 hover:bg-transparent">
     <TableCell colSpan={Num.max(props.columns, 1)} className="border-0 p-0" style={{ height: `${props.height}px` }} />
@@ -384,6 +384,8 @@ const focusIn: {
   )
 )
 
+type DataTableResizeHandleProps = { readonly resize: ColumnResize }
+
 /**
  * A heading's resize handle: a strip on its trailing edge that is not drawn at rest, shown while hovered, focused or
  * dragged in the theme's ring colour. It is a separator named for its column ("Resize Unit cost") whose value is the
@@ -391,10 +393,8 @@ const focusIn: {
  * Escape go back to the heading. It is not a Tab stop: F2 on the heading reaches it. These keys are the handle's own:
  * the grid's rule passes them here and keeps every other key it reads from moving off the handle.
  *
- * @category components
+ * @category constructors
  */
-type DataTableResizeHandleProps = { readonly resize: ColumnResize }
-
 export const DataTableResizeHandle = (props: DataTableResizeHandleProps) => {
   const resize = props.resize
   return (
@@ -460,7 +460,7 @@ export interface DataTableHeadProps {
  * One heading cell; a heading that is a sort menu fills it, as today's does, and takes the keys' focus for it. A
  * column that may be sized has its handle on the trailing edge, and F2 on the heading reaches it.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableHead = (props: DataTableHeadProps) => (
   <TableHead
@@ -506,7 +506,7 @@ export interface DataTableRowProps {
 /**
  * One row of cells.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableRow = (props: DataTableRowProps) => (
   <TableRow
@@ -533,7 +533,7 @@ export interface DataTableCellProps {
 /**
  * One body cell.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableCell = (props: DataTableCellProps) => (
   <TableCell
@@ -560,7 +560,7 @@ export interface DataTableEmptyProps {
 /**
  * The one row that says why there are no rows, across every column.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableEmpty = (props: DataTableEmptyProps) => (
   <TableRow>
@@ -585,7 +585,7 @@ export interface DataTableSubheadProps {
 /**
  * One cell of the second heading row: a small line in muted figures under the column's heading.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableSubhead = (props: DataTableSubheadProps) => (
   <TableHead
@@ -610,7 +610,7 @@ export interface DataTableFootCellProps {
 /**
  * One cell of the totals row; a calculation's menu fills it, as a heading's menu fills its heading.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableFootCell = (props: DataTableFootCellProps) => (
   <TableCell
@@ -644,7 +644,7 @@ export interface DataTableGroupToggleProps {
 /**
  * A group's button: a chevron that turns as it opens, the value its rows hold and their count, with `aria-expanded`.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
   <Button
@@ -693,7 +693,7 @@ export interface DataTableGroupRowProps {
  * A group's row: its button under the title column wherever it is drawn, a step in a level, that column's subtotal
  * after it; under each other column, before it or after it, its subtotal. The row is tinted as a heading, whether it is open or closed.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
   // Tinted open or closed alike (the row's own tint marks only an open one, as it marks an open menu), held cells too.

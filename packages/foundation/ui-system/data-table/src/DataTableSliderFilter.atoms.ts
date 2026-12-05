@@ -16,7 +16,7 @@ import { KeptBounds } from "./values/KeptBounds.value.ts"
  * The range of the column's values as the filter keeps it: read again and kept each time the filter opens, and read
  * as the filter is drawn until it first opens (today's keeps it the same way). Made for each filter (its `useId`).
  *
- * @category atoms
+ * @category constructors
  */
 export const facetedRangeOf = perKey((_instance: string) => Atom.make<KeptBounds>(KeptBounds.cases.Unopened.make({})))
 
@@ -24,6 +24,6 @@ export const facetedRangeOf = perKey((_instance: string) => Atom.make<KeptBounds
  * The two boxes of one range filter on screen (the slider's or the filter menu's): what each shows, and whether they
  * are marked as unreadable. Made for each filter (its `useId`).
  *
- * @category atoms
+ * @category constructors
  */
 export const boundsDraftOf = perKey((_instance: string) => Atom.make<BoundsDraft>(BoundsDraft.make({})))

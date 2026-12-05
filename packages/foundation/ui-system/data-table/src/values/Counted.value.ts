@@ -12,6 +12,10 @@ import { $I } from "../internal/identity.ts"
 /**
  * A count the table says.
  *
+ * **Details**
+ *
+ * A count the table says.
+ *
  * @category models
  */
 export const Counted = S.TaggedUnion({
@@ -22,11 +26,6 @@ export const Counted = S.TaggedUnion({
   Rows: { count: S.Natural, one: S.String, many: S.String }
 }).pipe($I.annotate("Counted", { description: "A count the table says." }))
 
-/**
- * A count the table says.
- *
- * @category models
- */
 export type Counted = typeof Counted.Type
 export declare namespace Counted {
   /**

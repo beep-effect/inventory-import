@@ -14,6 +14,10 @@ import { $I } from "../internal/identity.ts"
 const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.annotateKey({ description }))
 
 /**
+ * What a typed or picked draft read as.
+ *
+ * **Details**
+ *
  * What a typed or picked draft read as: a value of the column, or the problem.
  *
  * @category models
@@ -23,35 +27,25 @@ export const DraftReading = S.TaggedUnion({
   Unread: { problem: problemKey("Why the draft is not a value.") }
 }).pipe($I.annotate("DraftReading", { description: "What a typed or picked draft read as." }))
 
-/**
- * Runtime type of {@link DraftReading}.
- *
- * @category models
- */
 export type DraftReading = typeof DraftReading.Type
 
-/**
- * Companion namespace for {@link DraftReading}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace DraftReading {
   /**
    * The draft read as a value.
    *
-   * @category type-level
+   * @category models
    */
   export type Read = Extract<DraftReading, { readonly _tag: "Read" }>
   /**
    * Encoded forms of {@link Read}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Read {
     /**
      * Encoded form of {@link Read}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Read"
@@ -61,19 +55,19 @@ export declare namespace DraftReading {
   /**
    * The draft is not a value.
    *
-   * @category type-level
+   * @category models
    */
   export type Unread = Extract<DraftReading, { readonly _tag: "Unread" }>
   /**
    * Encoded forms of {@link Unread}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Unread {
     /**
      * Encoded form of {@link Unread}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Unread"
@@ -83,7 +77,7 @@ export declare namespace DraftReading {
   /**
    * Encoded form of {@link DraftReading}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Read.Encoded | Unread.Encoded
 }

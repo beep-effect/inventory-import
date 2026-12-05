@@ -186,7 +186,7 @@ const ActionItem = (props: {
  * A column's heading: its label alone when its menu would hold nothing (`headingEntries`), else today's menu with the
  * entries the rule lists.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   const { labels = english } = props

@@ -15,6 +15,10 @@ import { Refusal } from "./Refusal.value.ts"
 const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.annotateKey({ description }))
 
 /**
+ * The source's answer to one save.
+ *
+ * **Details**
+ *
  * What the source answered to a save, as the cell needs it; the stored row itself goes to the rows.
  *
  * @category models
@@ -31,35 +35,25 @@ export const SaveAnswer = S.TaggedUnion({
   }
 }).pipe($I.annotate("SaveAnswer", { description: "The source's answer to one save." }))
 
-/**
- * Runtime type of {@link SaveAnswer}.
- *
- * @category models
- */
 export type SaveAnswer = typeof SaveAnswer.Type
 
-/**
- * Companion namespace for {@link SaveAnswer}: each case and its encoded form.
- *
- * @category type-level
- */
 export declare namespace SaveAnswer {
   /**
    * The save was stored.
    *
-   * @category type-level
+   * @category models
    */
   export type Saved = Extract<SaveAnswer, { readonly _tag: "Saved" }>
   /**
    * Encoded forms of {@link Saved}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Saved {
     /**
      * Encoded form of {@link Saved}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Saved"
@@ -69,19 +63,19 @@ export declare namespace SaveAnswer {
   /**
    * The source refused, carrying no row.
    *
-   * @category type-level
+   * @category models
    */
   export type Refused = Extract<SaveAnswer, { readonly _tag: "Refused" }>
   /**
    * Encoded forms of {@link Refused}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace Refused {
     /**
      * Encoded form of {@link Refused}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "Refused"
@@ -92,19 +86,19 @@ export declare namespace SaveAnswer {
   /**
    * Someone saved the record meanwhile.
    *
-   * @category type-level
+   * @category models
    */
   export type ChangedMeanwhile = Extract<SaveAnswer, { readonly _tag: "ChangedMeanwhile" }>
   /**
    * Encoded forms of {@link ChangedMeanwhile}.
    *
-   * @category type-level
+   * @category models
    */
   export namespace ChangedMeanwhile {
     /**
      * Encoded form of {@link ChangedMeanwhile}.
      *
-     * @category type-level
+     * @category models
      */
     export interface Encoded {
       readonly _tag: "ChangedMeanwhile"
@@ -115,7 +109,7 @@ export declare namespace SaveAnswer {
   /**
    * Encoded form of {@link SaveAnswer}.
    *
-   * @category type-level
+   * @category models
    */
   export type Encoded = Saved.Encoded | Refused.Encoded | ChangedMeanwhile.Encoded
 }

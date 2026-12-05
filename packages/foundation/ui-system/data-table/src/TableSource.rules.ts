@@ -27,20 +27,6 @@ import type { Metadata } from "./Metadata.rules.ts"
 import { resolveWithin, withinFilter } from "./RelativeRange.rules.ts"
 import { summarize } from "./Summary.rules.ts"
 
-/**
- * A table's source of rows: the rows a query leaves, in its order, and the facets of its columns, or every reason the
- * query was refused.
- *
- * **Details**
- *
- * A facet counts, for one column, the rows the query's search and its other conditions leave (`facetScope`): its
- * values with their counts and its blank rows, or its lowest and highest value. A column kept within a relative range
- * ("Last 30 days") is kept within the days it covers today, read from the clock each time a query runs. A summary
- * works out, over the rows the whole query leaves, how many there are, each calculation chosen under a column (held to the port's metrics policy)
- * and, when the coverage line is on, how many rows hold a value in each column.
- *
- * @category models
- */
 export interface TableSource<Row> {
   readonly rows: (query: TableQuery) => Effect.Effect<TableRows<Row>, QueryRefused>
   readonly facets: {
@@ -113,6 +99,17 @@ const heldSource: {
 })
 
 /**
+ * A table's source of rows: the rows a query leaves, in its order, and the facets of its columns, or every reason the
+ * query was refused.
+ *
+ * **Details**
+ *
+ * A facet counts, for one column, the rows the query's search and its other conditions leave (`facetScope`): its
+ * values with their counts and its blank rows, or its lowest and highest value. A column kept within a relative range
+ * ("Last 30 days") is kept within the days it covers today, read from the clock each time a query runs. A summary
+ * works out, over the rows the whole query leaves, how many there are, each calculation chosen under a column (held to the port's metrics policy)
+ * and, when the coverage line is on, how many rows hold a value in each column.
+ *
  * Makes table sources.
  *
  * @category constructors

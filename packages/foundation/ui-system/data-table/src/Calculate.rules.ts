@@ -56,7 +56,7 @@ export interface TotalColumn {
  * The cells whose value is the column's own and not blank (R30: a value that is not the column's own is blank, as the
  * interpreter reads it), so Filled and the blanks add up to the rows.
  *
- * @category rules
+ * @category combinators
  */
 export const filledCells: {
   (type: PropertyType): (cells: ReadonlyArray<TotalCell>) => ReadonlyArray<TotalCell>
@@ -69,7 +69,7 @@ export const filledCells: {
 /**
  * How many of the cells hold a value: the coverage line's number, and Filled's.
  *
- * @category rules
+ * @category getters
  */
 export const coverageOf: {
   (type: PropertyType): (cells: ReadonlyArray<TotalCell>) => number
@@ -82,7 +82,7 @@ export const coverageOf: {
  * The one unit every cell with a value holds, or `MixedUnits` when they hold more than one (a cell with no unit counting
  * as one of its own). Count, Filled and Distinct count rows and values, never quantities, so they never ask.
  *
- * @category rules
+ * @category predicates
  */
 export const likeWithLike = (
   cells: ReadonlyArray<TotalCell>
@@ -397,7 +397,7 @@ const equalsOf: {
  * Whether two values of a column that reads a unit are the same value: the same number by the data type's equality,
  * and the same unit (both blank, or one text). Grouping and Distinct both key on it.
  *
- * @category rules
+ * @category predicates
  */
 export const sameInItsUnit =
   (equals: (self: unknown, that: unknown) => boolean) =>
@@ -447,7 +447,7 @@ const distinctOf: {
  * The calculation is taken as admitted for the column's data type: the source holds it to the port's metrics policy
  * first and refuses another (a sum of a text) with why.
  *
- * @category rules
+ * @category getters
  */
 export const calculate: {
   (column: TotalColumn, calculation: Calculation): (cells: ReadonlyArray<TotalCell>) => TotalValue

@@ -25,7 +25,7 @@ const readDayParts = S.decodeUnknownOption(S.Tuple([S.Unknown, S.Finite, S.Finit
 /**
  * The slider's step, as today's: 1 up to a span of 100, else the power of ten a hundredth of the span reaches.
  *
- * @category rules
+ * @category getters
  */
 export const getRangeStep: {
   (max: number): (min: number) => number
@@ -40,7 +40,7 @@ export const getRangeStep: {
  * The range the slider spans from a column's lowest and highest value, as today's `getFacetedRange`: one value
  * spans to the next whole number, none spans nothing.
  *
- * @category rules
+ * @category getters
  */
 export const facetedRange = (bounds: O.Option<readonly [number, number]>): O.Option<readonly [number, number]> =>
   O.map(bounds, ([min, max]) => (min === max ? ([min, min + 1] as const) : ([min, max] as const)))
@@ -77,7 +77,7 @@ const isAfter = ([start, end]: readonly [O.Option<number>, O.Option<number>]): b
  * The bounds two boxes give when they are committed, as today's: each read as a number and held inside the bounds,
  * an empty or unreadable box none, a start after its end swapped.
  *
- * @category rules
+ * @category getters
  */
 export const getRangeFilterBounds: {
   (options: RangeFilterOptions): (values: readonly [string, string]) => readonly [O.Option<number>, O.Option<number>]
@@ -99,7 +99,7 @@ export const getRangeFilterBounds: {
  * The bounds two boxes give while they are typed in, as today's: none while a box is unreadable, outside the bounds,
  * or the start is after the end (the box is then marked after a pause).
  *
- * @category rules
+ * @category getters
  */
 export const getValidRangeFilterBounds: {
   (
@@ -126,7 +126,7 @@ export const getValidRangeFilterBounds: {
 /**
  * What a box of a range filter shows: the text typed in it, or `held`, the end of the range the filter holds.
  *
- * @category rules
+ * @category formatting
  */
 export const boxText: {
   (held: string): (box: RangeBoxText) => string
@@ -139,7 +139,7 @@ export const boxText: {
  * The range a slider filter chooses from two ends over the span the slider is drawn over: an end left empty is the
  * span's own, and the whole span chooses no range (today's `setRangeFilter`).
  *
- * @category rules
+ * @category getters
  */
 export const chosenRange: {
   (
@@ -173,7 +173,7 @@ export const chosenRange: {
  * The span a slider filter is drawn over: the column's lowest and highest value (one value spans to the next whole
  * number), or 0 to 100 when no row has one, as today's.
  *
- * @category rules
+ * @category getters
  */
 export const sliderSpan = (bounds: O.Option<readonly [number, number]>): readonly [number, number] =>
   O.match(bounds, {
@@ -185,7 +185,7 @@ export const sliderSpan = (bounds: O.Option<readonly [number, number]>): readonl
  * A day as the calendar holds it: local midnight of that day (the calendar draws days in the browser's zone). None
  * for text that is not a day.
  *
- * @category rules
+ * @category converting
  */
 export const dateOfDay = (day: string): O.Option<Date> =>
   O.fromNullishOr(CALENDAR_DATE_PATTERN.exec(day)).pipe(
@@ -208,7 +208,7 @@ export const dateOfDay = (day: string): O.Option<Date> =>
 /**
  * The day the calendar chose, written year-month-day in the browser's zone, as today's `formatFilterDate`.
  *
- * @category rules
+ * @category converting
  */
 export const dayOfDate = (date: Date): string => {
   const month = pipe(String(date.getMonth() + 1), Str.padStart(2, "0"))
@@ -249,7 +249,7 @@ import * as S from "effect/Schema"
  * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "January 3, 2024 - February 1, 2024"
  * ```
  *
- * @category rules
+ * @category formatting
  */
 export const daysLabel: {
   (to: O.Option<string>, locale: string): (from: string) => string

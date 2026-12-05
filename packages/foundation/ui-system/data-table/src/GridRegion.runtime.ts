@@ -94,7 +94,7 @@ const isBodyRow = (row: Element): boolean => {
  * columns in order, and the lines one screen holds; none while no heading row is drawn. The body's lines are the drawn
  * rows, or, for a long body that draws a window of them, every line of `body`.
  *
- * @category effects
+ * @category getters
  */
 export const readOutline: {
   (body: O.Option<BodyLines>): (region: Element) => O.Option<GridOutline>
@@ -342,7 +342,7 @@ export interface GridRegionKit {
  * The focus listeners follow focus in the grid and into the menus opened from it (React passes their focus through
  * too), so a cell that goes while focus is on it, or on its menu, hands focus to the cell the rules settle on.
  *
- * @category effects
+ * @category constructors
  */
 export const gridRegion: {
   (state: Atom.Writable<GridState>): (registry: AtomRegistry.AtomRegistry) => GridRegionKit

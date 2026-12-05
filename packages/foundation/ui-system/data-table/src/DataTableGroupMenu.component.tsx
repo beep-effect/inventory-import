@@ -65,7 +65,7 @@ export interface DataTableGroupMenuProps {
 /**
  * The table's group menu.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   const dir = useDirection()

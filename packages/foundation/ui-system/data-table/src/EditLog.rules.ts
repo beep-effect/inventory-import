@@ -67,7 +67,7 @@ const withEdits: {
 /**
  * The log with every entry of `row` taken out: an undo of it was refused, so that record will not be unchanged again.
  *
- * @category rules
+ * @category combinators
  */
 export const forgetRow: {
   (row: RecordKey): (log: EditLog) => EditLog
@@ -79,7 +79,7 @@ export const forgetRow: {
 /**
  * The log as a save or an undo of `row` is sent: the row has one on its way, and no undo is sent until it answers.
  *
- * @category rules
+ * @category combinators
  */
 export const sending: {
   (row: RecordKey): (log: EditLog) => EditLog
@@ -160,7 +160,7 @@ const afterUndo: {
  * - A refused or conflicted save changes nothing but the row's save being out.
  * - An undo that wrote takes its entry out; a refused one takes every entry of its row out (`NotUndone`).
  *
- * @category rules
+ * @category getters
  */
 export const afterSent: {
   (sent: SentEdit, answer: SaveAnswer): (log: EditLog) => AfterSent
@@ -181,7 +181,7 @@ export const afterSent: {
  * - StillSaving: a save or an undo of this visit is on its way; an undo sent now would race it.
  * - ChangedSince: the row is newer than this visit last wrote it, or gone. Take its entries out with `forgetRow`.
  *
- * @category rules
+ * @category getters
  */
 export const undoOf: {
   (rows: HashMap.HashMap<RecordKey, Revision>): (log: EditLog) => Result.Result<CellEdit, UndoRefused>

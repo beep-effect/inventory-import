@@ -12,6 +12,10 @@ import { ValueTypeApiName } from "@beep/table-schema/Identifier"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * A value type the table of value types did not take.
+ *
+ * **Details**
+ *
  * What {@link ValueTypes} or a kit could not take. A table of value types, and every kit, is tested to have none.
  *
  * @category models
@@ -39,38 +43,70 @@ export const ValueTypeProblem = S.TaggedUnion({
   }
 }).pipe($I.annotate("ValueTypeProblem", { description: "A value type the table of value types did not take." }))
 
-/**
- * Runtime type of {@link ValueTypeProblem}.
- *
- * @category models
- */
 export type ValueTypeProblem = typeof ValueTypeProblem.Type
 
-/**
- * Each case of {@link ValueTypeProblem}, and its encoded value written out.
- *
- * @category type-level
- */
 export declare namespace ValueTypeProblem {
-  /** A value type with no identifier. */
+  /**
+   * A value type with no identifier.
+   *
+   * @category models
+   */
   export type Unidentified = Extract<ValueTypeProblem, { readonly _tag: "Unidentified" }>
+  /**
+   * The forms of a `Unidentified` problem outside the program.
+   *
+   * @category models
+   */
   export namespace Unidentified {
+    /**
+     * `Unidentified` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unidentified"
       readonly dataType: PropertyTypeKind.Encoded
     }
   }
-  /** A second value type of an identity already taken. */
+  /**
+   * A second value type of an identity already taken.
+   *
+   * @category models
+   */
   export type DuplicateIdentity = Extract<ValueTypeProblem, { readonly _tag: "DuplicateIdentity" }>
+  /**
+   * The forms of a `DuplicateIdentity` problem outside the program.
+   *
+   * @category models
+   */
   export namespace DuplicateIdentity {
+    /**
+     * `DuplicateIdentity` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DuplicateIdentity"
       readonly identity: ValueTypeApiName.Encoded
     }
   }
-  /** An entry's offers its data type's policy row forbids. */
+  /**
+   * An entry's offers its data type's policy row forbids.
+   *
+   * @category models
+   */
   export type OffersOutsidePolicy = Extract<ValueTypeProblem, { readonly _tag: "OffersOutsidePolicy" }>
+  /**
+   * The forms of a `OffersOutsidePolicy` problem outside the program.
+   *
+   * @category models
+   */
   export namespace OffersOutsidePolicy {
+    /**
+     * `OffersOutsidePolicy` on the wire.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OffersOutsidePolicy"
       readonly identity?: ValueTypeApiName.Encoded
@@ -78,5 +114,10 @@ export declare namespace ValueTypeProblem {
       readonly offers: readonly [string, ...ReadonlyArray<string>]
     }
   }
+  /**
+   * `ValueTypeProblem` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = Unidentified.Encoded | DuplicateIdentity.Encoded | OffersOutsidePolicy.Encoded
 }

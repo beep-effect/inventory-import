@@ -13,7 +13,7 @@ import type { ConditionKind, ConditionOperator } from "@beep/table-schema/Condit
  * additions after them: "starts with" and "ends with" on text, and a list's "has any of", "has all of" and "has none
  * of" (today's table filters no list).
  *
- * @category policies
+ * @category constants
  */
 export const operatorOrder = {
   Text: ["Contains", "DoesNotContain", "Is", "IsNot", "IsNotSet", "IsSet", "StartsWith", "EndsWith"],

@@ -47,7 +47,7 @@ const lessWidth: {
  * when they all fit beside `around` (the page's gutters and the frame), else the queue steps aside one by one, lowest
  * place first, each freeing its width, until the rest fit.
  *
- * @category rules
+ * @category getters
  */
 export const steppedAside: {
   (room: number, around: number): (layout: ReadonlyArray<ColumnLayout>) => ReadonlyArray<PropertyApiName>
@@ -101,7 +101,7 @@ const changeColumn: {
 /**
  * Hides a column, as its heading's "Hide" does; a hidden one stays hidden.
  *
- * @category rules
+ * @category combinators
  */
 export const hideColumn: {
   (property: PropertyApiName): (view: TableView) => TableView
@@ -113,7 +113,7 @@ export const hideColumn: {
 /**
  * Chooses a column's format by its id, or Default (none), in its place, as the heading's Format submenu does.
  *
- * @category rules
+ * @category combinators
  */
 export const chooseFormat: {
   (property: PropertyApiName, format: O.Option<FormatChoiceId>): (view: TableView) => TableView
@@ -125,7 +125,7 @@ export const chooseFormat: {
 /**
  * Chooses the calculation under a column in the totals row, or none ("None" in its menu), in its place.
  *
- * @category rules
+ * @category combinators
  */
 export const chooseTotal: {
   (property: PropertyApiName, total: O.Option<Calculation>): (view: TableView) => TableView
@@ -137,7 +137,7 @@ export const chooseTotal: {
 /**
  * Switches the coverage line under the headings on or off, as the View list's "Coverage" does.
  *
- * @category rules
+ * @category combinators
  */
 export const switchCoverage = (view: TableView): TableView => TableView.make({ ...view, coverage: !view.coverage })
 
@@ -145,7 +145,7 @@ export const switchCoverage = (view: TableView): TableView => TableView.make({ .
  * Switches the headings' type icons on or off, as the View list's "Type icons" does (decision
  * type-icons-are-off-until-switched-on-from-view).
  *
- * @category rules
+ * @category combinators
  */
 export const switchTypeIcons = (view: TableView): TableView => TableView.make({ ...view, typeIcons: !view.typeIcons })
 
@@ -153,7 +153,7 @@ export const switchTypeIcons = (view: TableView): TableView => TableView.make({ 
  * Groups the rows by these columns, outermost first, as the Group menu sets them; every group opens again, since a path
  * names a group only under the grouping it was closed in. None: the rows are not grouped.
  *
- * @category rules
+ * @category combinators
  */
 export const groupRowsBy: {
   (groupBy: ReadonlyArray<PropertyApiName>): (view: TableView) => TableView
@@ -166,7 +166,7 @@ export const groupRowsBy: {
  * A heading's "Group by": the column is added as the innermost grouping, or, when the rows are grouped by it already,
  * taken out.
  *
- * @category rules
+ * @category combinators
  */
 export const toggleGroupBy: {
   (property: PropertyApiName): (view: TableView) => TableView
@@ -201,7 +201,7 @@ export const isClosed: {
 /**
  * Opens a closed group or closes an open one, as its row's button does; the groups inside it keep their own state.
  *
- * @category rules
+ * @category combinators
  */
 export const toggleGroup: {
   (path: GroupPath): (view: TableView) => TableView
@@ -218,7 +218,7 @@ export const toggleGroup: {
 /**
  * Shows a hidden column or hides a shown one, in its place, as the View list's tick does.
  *
- * @category rules
+ * @category combinators
  */
 export const toggleColumn: {
   (property: PropertyApiName): (view: TableView) => TableView
@@ -242,7 +242,7 @@ export const shownColumns = (view: TableView): ReadonlyArray<ColumnView> =>
  * at rest, so the table is drawn at its set widths.
  * A width the view holds is always the column's own, without it.
  *
- * @category rules
+ * @category getters
  */
 export const iconRoom = (view: TableView): number => (view.typeIcons ? typeIconRoom : 0)
 
@@ -251,7 +251,7 @@ export const iconRoom = (view: TableView): number => (view.typeIcons ? typeIconR
  * width leave beside `around`, never less than {@link leastFlexible} (today's held list's flexible column); each with
  * the view's {@link iconRoom} added.
  *
- * @category rules
+ * @category getters
  */
 export const shownWidths: {
   (room: number, around: number): (view: TableView) => ReadonlyArray<readonly [PropertyApiName, number]>
@@ -293,7 +293,7 @@ const pinOrder: { readonly [K in ColumnPin]: number } = { Start: 0, None: 1, End
  * the held columns before it, one held at the end before the widths of the held columns after it. It also places
  * columns the view does not hold, such as a column of a row's buttons.
  *
- * @category rules
+ * @category getters
  */
 export const placeHeld = <C extends { readonly width: number; readonly pin: ColumnPin }>(
   columns: ReadonlyArray<C>
@@ -322,7 +322,7 @@ export const placeHeld = <C extends { readonly width: number; readonly pin: Colu
 /**
  * The shown columns as today's frame lays them out, by {@link placeHeld}.
  *
- * @category rules
+ * @category getters
  */
 export const shownLayout: {
   (room: number, around: number): (view: TableView) => ReadonlyArray<LaidOut>
@@ -354,7 +354,7 @@ const withColumns: {
  * ones held at the end, each group in its own order (a stable sort). Every rule below keeps a view grouped this way, so
  * the array's order is the drawn order and the View list, the heading row and the cards read one order. Idempotent.
  *
- * @category rules
+ * @category combinators
  */
 export const groupByPin = (view: TableView): TableView =>
   withColumns(
@@ -401,7 +401,7 @@ const indexOf: {
  * The shown column a move would swap a column with: the nearest shown one on that side held where it is held (a
  * hidden one keeps its slot), none at its group's edge or when either is held by the definition.
  *
- * @category rules
+ * @category getters
  */
 export const moveTarget: {
   (base: TableView, property: PropertyApiName, side: MoveSide): (view: TableView) => O.Option<number>
@@ -427,7 +427,7 @@ export const moveTarget: {
  * the columns held where it is held (start, none or end), never across that boundary; hidden columns keep their slots.
  * None where it cannot move (its heading then offers no entry).
  *
- * @category rules
+ * @category combinators
  */
 export const moveColumn: {
   (base: TableView, property: PropertyApiName, side: MoveSide): (view: TableView) => O.Option<TableView>
@@ -450,7 +450,7 @@ export const moveColumn: {
  * columns it does not list (the ones always shown) keep their slots. None when it is not a permutation, when a column
  * would leave the columns held where it is held, or when a column the definition holds would move.
  *
- * @category rules
+ * @category combinators
  */
 export const reorderColumns: {
   (base: TableView, order: ReadonlyArray<PropertyApiName>): (view: TableView) => O.Option<TableView>
@@ -488,7 +488,7 @@ export const reorderColumns: {
  * The run a column moves within in the View list: where it is held, or `Held` for a column the definition holds, which
  * does not move. {@link reorderColumns} refuses a move out of it, so the list offers none.
  *
- * @category rules
+ * @category getters
  */
 export const runOf: {
   (base: TableView, property: PropertyApiName): (view: TableView) => ColumnRun
@@ -512,7 +512,7 @@ interface ListedColumn {
  * above (-1) or below (1). None at the list's ends and where the neighbour is of another run, so a step never leaves
  * the column's run and never moves a held one.
  *
- * @category rules
+ * @category getters
  */
 export const stepInList: {
   (id: string, by: -1 | 1): (listed: ReadonlyArray<ListedColumn>) => O.Option<ReadonlyArray<string>>
@@ -591,7 +591,7 @@ export const leavesRoom: {
  * wide enough. A column the definition holds still offers no Pin, Unpin or Move while it is drawn as not held: the view
  * has not changed, only its drawing.
  *
- * @category rules
+ * @category getters
  */
 export const heldInRoom: {
   (
@@ -638,7 +638,7 @@ export const heldInRoom: {
  * definition holds it, it is held already, it is hidden, or holding it would leave no room ({@link leavesRoom}). A
  * person never holds a column at the end: the end is the definition's place for a row's actions.
  *
- * @category rules
+ * @category combinators
  */
 export const pinColumn: {
   (base: TableView, property: PropertyApiName, room: number): (view: TableView) => O.Option<TableView>
@@ -666,7 +666,7 @@ export const pinColumn: {
  *
  * Decided (an unpinned column returns to its defined place).
  *
- * @category rules
+ * @category combinators
  */
 export const unpinColumn: {
   (base: TableView, property: PropertyApiName): (view: TableView) => O.Option<TableView>
@@ -702,7 +702,7 @@ export const unpinColumn: {
  * column is held, no wider than keeps every value clear of the held columns ({@link leavesRoom}), never below 48. The
  * range is of the column's own width; the view's {@link iconRoom} is drawn beside it.
  *
- * @category rules
+ * @category getters
  */
 export const widthRange: {
   (property: PropertyApiName, room: number): (view: TableView) => readonly [number, number]
@@ -730,7 +730,7 @@ export const widthRange: {
 /**
  * A width held to a range and made whole.
  *
- * @category rules
+ * @category combinators
  */
 export const clampWidth: {
   (range: readonly [number, number]): (pixels: number) => number
@@ -743,7 +743,7 @@ export const clampWidth: {
  * A resize handle's drag or arrow key: the column takes `pixels`, held to {@link widthRange}. A column that had no
  * width (it took the room the others leave) has one from here on.
  *
- * @category rules
+ * @category combinators
  */
 export const resizeColumn: {
   (property: PropertyApiName, pixels: number, room: number): (view: TableView) => TableView
@@ -758,7 +758,7 @@ export const resizeColumn: {
  * A resize handle's reset (a double click, or Enter): the column's width as the table opened with it (none for a
  * column that takes the room the others leave).
  *
- * @category rules
+ * @category combinators
  */
 export const resetWidth: {
   (base: TableView, property: PropertyApiName): (view: TableView) => TableView
@@ -804,7 +804,7 @@ export const laidOutApart: {
  * its calculation; the coverage line, the type icons and the grouping stay. A column the view holds that the definition does not
  * (none today) keeps its place after them.
  *
- * @category rules
+ * @category combinators
  */
 export const resetColumns: {
   (base: TableView): (view: TableView) => TableView
@@ -845,7 +845,7 @@ export interface DragFrame {
  * narrower than its frame is spread to fill it, each column in proportion to its set width (the browser's fixed
  * layout), else drawn at the set widths.
  *
- * @category rules
+ * @category getters
  */
 export const drawnEdge = (frame: DragFrame): number => {
   const total = frame.before + frame.own + frame.after
@@ -858,7 +858,7 @@ export const drawnEdge = (frame: DragFrame): number => {
  * narrows with it, so the set width is worked back through {@link drawnEdge}; held to `range`, and of the whole widths
  * either side of it, the one whose drawn edge is nearer the pointer.
  *
- * @category rules
+ * @category getters
  */
 export const widthForEdge: {
   (frame: Omit<DragFrame, "own">, range: readonly [number, number]): (edge: number) => number
@@ -894,7 +894,7 @@ const placeLast = Order.make<O.Option<number>>((self, that) =>
  * Sort, Filter and Group menus, so each reads the columns as the table draws them. A thing whose column the view does
  * not hold comes after, in its own order. With nothing moved it is the definition's order.
  *
- * @category rules
+ * @category combinators
  */
 export const inViewOrder: {
   <A>(view: TableView, nameOf: (item: A) => string): (items: ReadonlyArray<A>) => ReadonlyArray<A>

@@ -44,7 +44,7 @@ const isTwo = S.is(TwoValueOperator)
  * menu's (a quick filter, Reset or the search changed them while the menu was shut), the menu starts again from the
  * query, its rows still being written after them.
  *
- * @category rules
+ * @category combinators
  */
 export const menuRows: {
   (query: TableQuery): (held: ReadonlyArray<FilterMenuRow>) => ReadonlyArray<FilterMenuRow>
@@ -84,7 +84,7 @@ export const menuRows: {
  * What a row reads as. None for a condition no row of the menu writes (a quick filter's "Not set" ticked with a
  * value, an `Or` of two fields): the menu says so and offers only Remove.
  *
- * @category rules
+ * @category getters
  */
 export const draftOf: (row: FilterMenuRow) => O.Option<RowDraft> = FilterMenuRow.match({
   // A day picked against a column of instants reads as that day first; every other condition as it was written.
@@ -103,7 +103,7 @@ export const draftOf: (row: FilterMenuRow) => O.Option<RowDraft> = FilterMenuRow
  * The text a row keeps when its comparison changes, as today's `coerceFilterValue`: nothing for "is empty", the
  * values picked kept for a list, the first value as a range's start, the first value typed for one value.
  *
- * @category rules
+ * @category combinators
  */
 export const textsFor: {
   (operator: ConditionOperator): (texts: ReadonlyArray<string>) => ReadonlyArray<string>
@@ -120,7 +120,7 @@ export const textsFor: {
  * The row a draft makes: `Applied` with its condition when every value it needs is read as the column's data type (a
  * day against a column of instants as that day's bounds), `Pending` otherwise (nothing typed yet, a range with one end, a value the column cannot read).
  *
- * @category rules
+ * @category constructors
  */
 export const rowFrom: {
   (key: RowKey, draft: RowDraft): (column: { readonly property: PropertyDescription }) => FilterMenuRow
@@ -142,7 +142,7 @@ export const rowFrom: {
  * The query a list of rows writes: the conditions of its `Applied` rows, in their order, under the join; a row still
  * being written writes nothing. The sort and the search are kept.
  *
- * @category rules
+ * @category combinators
  */
 export const queryOfRows: {
   (rows: ReadonlyArray<FilterMenuRow>, join: Join): (query: TableQuery) => TableQuery
@@ -160,7 +160,7 @@ export const queryOfRows: {
 /**
  * The rows with the one under a key replaced; a key the list does not hold changes nothing.
  *
- * @category rules
+ * @category combinators
  */
 export const replaceRow: {
   (row: FilterMenuRow): (rows: ReadonlyArray<FilterMenuRow>) => ReadonlyArray<FilterMenuRow>
@@ -173,7 +173,7 @@ export const replaceRow: {
  * The join the menu shows: the query's own whenever it holds a condition (a quick filter cleared to one condition
  * keeps the "any" the person chose), the one the menu kept only when the query holds none.
  *
- * @category rules
+ * @category getters
  */
 export const menuJoin: {
   (kept: Join): (query: TableQuery) => Join
@@ -197,7 +197,7 @@ export interface MenuField<C> {
  * The fields the filter menu offers: the table's columns in the table's own order, the order of its headings and of
  * the View list, each read as the kind `kindOf` gives it and kept when that kind offers it a comparison.
  *
- * @category rules
+ * @category getters
  */
 export const menuFields: {
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(

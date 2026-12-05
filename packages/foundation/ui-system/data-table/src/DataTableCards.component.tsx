@@ -80,7 +80,7 @@ const Lines = (props: { readonly lines: ReadonlyArray<CardLine> }) => (
 /**
  * The rows as cards.
  *
- * @category components
+ * @category constructors
  */
 export const DataTableCards = (props: DataTableCardsProps) => (
   // `relative` keeps visually hidden text (absolutely placed) inside this scroller, not the page.

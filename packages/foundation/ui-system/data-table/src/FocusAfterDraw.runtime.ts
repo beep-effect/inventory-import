@@ -16,7 +16,7 @@ import { focusIsLost } from "./Dom.browser.ts"
  * After the next draw, focuses the first element the selectors find inside `scope`, in their order; nothing when none
  * is there.
  *
- * @category effects
+ * @category programs
  */
 export const focusAfterDraw: {
   (selectors: ReadonlyArray<string>): (scope: Element | null) => void
@@ -37,7 +37,7 @@ export const focusAfterDraw: {
  * button sits in a held row and is in view already (the browser's own return scrolls the region under it, by whole
  * screens at the totals row). Focus stays where it went when the person clicked elsewhere to close the menu.
  *
- * @category effects
+ * @category programs
  */
 export const returnFocusInPlace = (event: Event): void => {
   event.preventDefault()

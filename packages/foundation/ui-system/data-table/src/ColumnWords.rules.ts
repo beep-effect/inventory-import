@@ -19,7 +19,7 @@ const sentence = (parts: ReadonlyArray<string>): string => A.join(A.filter(parts
 /**
  * The resize handle's name: "Resize Unit cost".
  *
- * @category rules
+ * @category formatting
  */
 export const resizeSentence = (label: string): string =>
   sentence([columnWords.resize.before, label, columnWords.resize.after])
@@ -27,7 +27,7 @@ export const resizeSentence = (label: string): string =>
 /**
  * A column's width as the resize handle says it: "104 pixels", "1 pixel".
  *
- * @category rules
+ * @category formatting
  */
 export const widthSentence = (pixels: number): string =>
   English.words.say(Counted.cases.Width.make({ pixels }), countedBook)
@@ -35,7 +35,7 @@ export const widthSentence = (pixels: number): string =>
 /**
  * The View list's reorder handle's name: "Reorder Tags column".
  *
- * @category rules
+ * @category formatting
  */
 export const reorderSentence = (label: string): string =>
   sentence([columnWords.reorder.before, label, columnWords.reorder.after])
@@ -44,7 +44,7 @@ export const reorderSentence = (label: string): string =>
  * A step of a column's move in the View list, in words: "Unit cost moved to position 2 of 14 columns.", or, for a move
  * refused, "Unit cost stays at position 1 of 14 columns: it moves only among the pinned columns."
  *
- * @category rules
+ * @category formatting
  */
 export const movingSentence = (options: {
   readonly label: string
@@ -68,7 +68,7 @@ export const movingSentence = (options: {
  * The columns a frame too narrow cannot keep held at the start, by label: "UoM and Name scroll with the other columns
  * here: ...".
  *
- * @category rules
+ * @category formatting
  */
 export const heldLetGoSentence = (labels: ReadonlyArray<string>): string => {
   const named =

@@ -10,7 +10,7 @@ import type { EditorKind } from "./values/EditorKind.value.ts"
 /**
  * What follows a column's heading when its box holds what the floor cannot read, by the column's editor.
  *
- * @category data
+ * @category constants
  */
 export const unreadWords = {
   Choice: "is not one of its values. Pick one from the list.",
@@ -29,7 +29,7 @@ export const unreadWords = {
  * (before the value as the box showed it), and a save to a record that is not there any more (decision
  * a-save-to-a-record-that-is-gone-says-so).
  *
- * @category data
+ * @category constants
  */
 export const checkWords = {
   empty: "is empty. It needs a value.",
@@ -42,7 +42,7 @@ export const checkWords = {
  * What the line says of this visit's saved edits and their undo, the record's name, the column's heading and the
  * values put in by `EditLog.rules.ts`'s sentences.
  *
- * @category data
+ * @category constants
  */
 export const logWords = {
   earlierDropped: { before: "Your earlier edits to", after: "can no longer be undone: someone changed it since." },
@@ -61,7 +61,7 @@ export const logWords = {
  * What a cell says when someone saved its record after its editor opened, and the words of the person's two choices,
  * each put before a value: take the stored one, or save their own.
  *
- * @category data
+ * @category constants
  */
 export const conflictWords = {
   meanwhile: "Someone saved this item meanwhile",
@@ -75,7 +75,7 @@ export const conflictWords = {
  * What the harness's controls are called: the role the table is given, and the two ways to change a stored record as
  * someone else would.
  *
- * @category data
+ * @category constants
  */
 export const harnessWords = {
   role: "Role",
@@ -90,7 +90,7 @@ export const harnessWords = {
 /**
  * The words of the editors' own controls.
  *
- * @category data
+ * @category constants
  */
 export const editorWords = {
   pickDay: "Pick a day"
@@ -100,7 +100,7 @@ export const editorWords = {
  * What the quiet line under an edited row held in place says it will do when focus leaves the row. The first two are
  * the editing report's words. PROVISIONAL, not asked: `reorders`, for a row the sort moves, is new.
  *
- * @category data
+ * @category constants
  */
 export const heldWords = {
   leaves: "No longer in this filter: it goes when you move on.",

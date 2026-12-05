@@ -40,7 +40,7 @@ import { saidOf } from "./Said.rules.ts"
  * A.sort(["Item 10", "item 2", "Árbol"], textOrder("en")) // => ["Árbol", "item 2", "Item 10"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const textOrder = (locale: string): Order.Order<string> => {
   const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true })
@@ -101,7 +101,7 @@ const scalars = (locale: string): { readonly [T in SharedValueKind]: Scalar } =>
  * The order and equality of a property type's values, or none for a type with no order of its own (a list, a group
  * of fields).
  *
- * @category rules
+ * @category getters
  */
 export const sortable: {
   (locale: string): (type: PropertyType) => O.Option<Scalar>
@@ -115,7 +115,7 @@ export const sortable: {
 /**
  * The order of a property type's values, or none for a type a sort cannot key on (a list, a group of fields).
  *
- * @category rules
+ * @category getters
  */
 export const valueOrder: {
   (locale: string): (type: PropertyType) => O.Option<Order.Order<unknown>>
@@ -220,7 +220,7 @@ export const codeWordsOf = <Row>(table: {
  * column in its own order, whatever words it is given (a number, a yes or no, a day). The sort, the facets' lists and
  * the groups all read it, so a list of values and the rows sort alike.
  *
- * @category rules
+ * @category combinators
  */
 export const shownOrder: {
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
@@ -262,7 +262,7 @@ export const shownOrder: {
  * A.sort([false, true], groupOrder(own, "isActive", type, { locale: "en" })) // => [true, false]
  * ```
  *
- * @category rules
+ * @category combinators
  */
 export const groupOrder: {
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
@@ -285,7 +285,7 @@ const readerOf: {
  * ordered by its owner's words. A key on a property the metadata does not have, or of a type that cannot sort, is
  * left out here: `checkOrdering` refuses it first. No key keeps every row where it was.
  *
- * @category rules
+ * @category getters
  */
 export const orderFor: {
   (orderBy: ReadonlyArray<PropertyOrdering>, reading: OrderReading): <Row>(metadata: Metadata<Row>) => Order.Order<Row>
@@ -319,7 +319,7 @@ export const orderFor: {
 /**
  * Sorts rows by an order, keeping rows that compare equal in the order they had (a stable sort).
  *
- * @category rules
+ * @category combinators
  */
 export const sortRows: {
   <Row>(order: Order.Order<Row>): (rows: ReadonlyArray<Row>) => ReadonlyArray<Row>

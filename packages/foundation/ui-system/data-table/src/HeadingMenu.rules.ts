@@ -59,7 +59,7 @@ const offered: { readonly [Entry in HeadingEntry]: (facts: HeadingFacts) => bool
 /**
  * The entries a heading's menu holds, in the menu's order; none when the heading is its label alone.
  *
- * @category rules
+ * @category getters
  */
 export const headingEntries = (facts: HeadingFacts): ReadonlyArray<HeadingEntry> =>
   A.filter(HeadingEntry.literals, (entry) => offered[entry](facts))

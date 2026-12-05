@@ -9,8 +9,12 @@ import * as S from "effect/Schema"
 import { $I } from "../internal/identity.ts"
 
 /**
- * What a heading's menu is decided from: whether today's table shows the heading as a plain label, and what its column
- * can do.
+ * What a heading's menu is decided from.
+ *
+ * **Details**
+ *
+ * What a heading's menu is decided from: whether today's table shows the heading as a plain label, and what its
+ * column can do.
  *
  * @category models
  */
@@ -34,16 +38,11 @@ export class HeadingFacts extends S.Opaque<HeadingFacts, { readonly brand: uniqu
   }).pipe($I.annotate("HeadingFacts", { description: "What a heading's menu is decided from." }))
 ) {}
 
-/**
- * Companion namespace for {@link HeadingFacts}.
- *
- * @category type-level
- */
 export declare namespace HeadingFacts {
   /**
    * Encoded form of {@link HeadingFacts}.
    *
-   * @category type-level
+   * @category models
    */
   export interface Encoded {
     readonly plain: boolean

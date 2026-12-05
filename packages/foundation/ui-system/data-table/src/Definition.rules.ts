@@ -44,7 +44,6 @@ export interface RowFacts {
   readonly held: Readonly<Record<PropertyApiName, HeldField>>
 }
 
-/** A definition checked against a specific row and kit, with the notes that do not refuse it. */
 class Checked {
   readonly #row: RowFacts
   readonly #kit: Kit
@@ -65,6 +64,11 @@ class Checked {
   } = dual(2, (row: RowFacts, kit: Kit): boolean => this.#row === row && this.#kit === kit)
 }
 
+/**
+ * A definition checked against a specific row and kit, with the notes that do not refuse it.
+ *
+ * @category models
+ */
 export type { Checked }
 
 type Problems = ReadonlyArray<DefinitionProblem>
@@ -257,7 +261,7 @@ const editProblems: {
 /**
  * Holds a definition against its row and kit and collects every incompatibility.
  *
- * @category validation
+ * @category predicates
  */
 export const checkDefinition: {
   (row: RowFacts, kit: Kit): (definition: TableDefinition) => CheckResult
@@ -315,7 +319,7 @@ const decode = S.decodeUnknownResult(TableDefinition, { errors: "all", onExcessP
 /**
  * Reads a definition from unknown input, refusing every decoding issue and every excess key before the row check.
  *
- * @category validation
+ * @category converting
  */
 export const decodeDefinition: {
   (row: RowFacts, kit: Kit): (input: unknown) => CheckResult
