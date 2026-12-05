@@ -967,6 +967,8 @@ too.
 Each step is small, leaves the scratch suite green and the Derived tab reading as today's with nothing edited (the
 handling build's bar), and is one commit. Slice 5's keyboard steps come first; this slice starts after them.
 
+Steps 1 to 5 are built (the experiment's NOTE.md, "Editing a value in its cell", says how and where they differ).
+
 1. The schemas: `table/Edit.ts` (`ColumnAccess`, `EditValue`, `RowKey`, `Revision`, `CellAt`, `CellEdit`,
    `SavedEdit`, `EditLog`, `EditProblem`), `table/TableWrite.ts` (`SaveRefused`, `TableWrite`), and `DecimalText`
    exported from `core/Value/Value.model.ts`. Tests: each generates only valid values and round-trips; a `SavedEdit`

@@ -1909,3 +1909,95 @@ Category, choosing Sum under Unit cost gave $554.7511 for the 29 components and 
 The browser console recorded zero errors and zero warnings during the final recheck. The wider interaction pass,
 including phone cards, keyboard controls and the long list, is in the
 [parity checklist](../../../explorations/data-table/research/09-parity-checklist.md#checks-after-switching-the-screens-to-table-definitions).
+
+## Editing a value in its cell
+
+Steps 1 to 5 of section 8 of
+[the editing report](../../../explorations/data-table/research/11-editing-in-a-cell.md#8-the-steps) are built,
+one commit each. Nothing on screen changes yet: no editor opens, and the screen is not given the write service.
+
+### What is built
+
+- The schemas (`table/Edit.ts`, `table/TableWrite.ts`). `ColumnAccess` (Reads, Edits); `EditValue`, a tagged union of
+  Blank, NotOwn and the five kinds that edit; `RecordKey`; `Revision`; `CellAt`, `CellEdit` and `SavedEdit`, each
+  extending the one before; `EditProblem`; `EditLog`. `SaveRefused` (Invalid, ChangedMeanwhile, NotAllowed,
+  Unavailable, Gone) and the `TableWrite` contract. `DecimalText` is exported from `core/Value/Value.model.ts`.
+- The policy (`table/Edit.policy.ts`). `EditorKind`, `editorKind` by data type (Boolean, Integer, Decimal, String
+  and Date edit; the other eight are None), and `editorOf`, which gives Choice to a text column that lists its values.
+  The matrix test covers all thirteen types, every column of Every type and the Items columns.
+- The readings (`table/EditReading.rules.ts`). There are three levels, and the most specific wins: the table's own
+  reading, then the value type's (`ValueType.reading`; the catalog's cost and day say one), then the floor, which
+  reads through `operandOf`. `readingOf` gives one `fieldCodec` per column. `ValueType` gains `write`, the value
+  written back as the row holds it, which only a value type made by `ValueType.reading` has. The Items table's
+  readings are in `source/ItemReadings.data.ts`, over `readCount`, `readUnitCost` and `readDate`, and use Items'
+  form sentences word for word.
+- The definition. `access` is a required field of every column in `TableDefinition`, with no default. The builder's
+  `edit: true` writes it, and the Items table marks its eight columns. `checkDefinition` refuses two cases, each
+  naming its column: a derived column marked to edit (`DerivedDoesNotEdit`), and a column whose type has no editor
+  (`KindDoesNotEdit`, which also names the type).
+- The store and the write.
+  - `source/HeldItems.service.ts` holds one `SubscriptionRef` of the two files' items. The query's handler reads it
+    on each page, and `scratchItemsLayer` provides it beside the API with `Layer.provideMerge`.
+  - `sampleRows` is now a read-only stream atom that collects the pages again on each change of the store.
+  - `source/HeldItems.write.ts` builds `save` and the harness's `meddle` (`saveAsSomeoneElse`, `remove`) over the
+    Items table. `save` writes with `SubscriptionRef.modifySomeEffect`, so a refusal and the already-stored answer
+    publish nothing. It checks the item whole against `S.toType(StoredItem)`, so -5 is Invalid whatever the box let
+    through, and it stores the item at one revision more.
+  - `source/ItemsWrite.service.ts` is the service tag and its layer.
+- Tests: 1028 in 75 files, up from 952 in 70. They cover each schema's generation and round trip; the policy matrix;
+  section 3.2's table with Items' words; `read(show(v)) = v` for each kind; 1.005 read exactly; Items and Every type
+  with no problems; both definition refusals; each of section 8's write tests; and the revision property over random
+  sequences of saves, meddles and removals.
+
+### Differences from the report
+
+- `RowKey` is `RecordKey`: the identity test refuses a second `RowKey`, because `FilterMenu.ts` has one.
+- `EditValue.NotOwn` carries `shown`, the words its cell said, so that the line under the decision on an edit over a
+  value its column cannot hold can name the old value.
+- `access` sits in the definition schema (`ColumnDefinition`) and is required. The report put `edit` on `Override`;
+  that is still how the builder says it. An annotation can never make a column edit: `ColumnAnnotation` has no
+  `access`, and an annotated column reads.
+- The two refusals are `DefinitionProblem`s, not `TableProblem`s, since the definition is what the tables are now
+  built from.
+- Who may edit is not in the definition. By decision the-editor-role-edits-a-cell, it goes to the table from its
+  screen: the screen provides `ItemsWrite` or does not.
+- `ValueType.write` takes `unknown`, and `ValueReading`'s members are methods. With `(value: A)`, a `ValueType<A>`
+  could not stand in the kit's `ValueType<unknown>` list.
+- The store is keyed by the two files (`FileSample`), not by `ItemSample`. The long sample is still built from the
+  messy one. It is made again only when the messy items change, and is remembered by the array it came from.
+- `sampleRows` scopes each collection (`Effect.scoped`), because the stream form of `runtime.atom` gives no `Scope`
+  and the in-process client needs one.
+- The floor's and the store's words are new and are not Items' own:
+  - "<Column> is empty. It needs a value."
+  - "<Column> is not one of its values. Pick one from the list."
+  - "<Column> is not a text."
+  - "<Column> does not change here." for NotAllowed.
+  - "<Column> cannot hold <value>." for Invalid from the store's check.
+- A test of "5.5" in Reorder point is added to section 3.2's table.
+- The matrix test's round trip for each kind is in `EditReading.test.ts`, as property tests per kind.
+
+### Seen on screen
+
+On the Derived tab at rest at 1440 × 900, after the store change:
+- The computed widths of the headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and Vendors were 200,
+  104, 136, 84, 104, 136, 98 and 232 px. Their bounding boxes measured 1.25 times that, which looks like the page's
+  zoom. The bar's figures are the computed widths.
+- Row 1 read: Brass Washer M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set.
+- The totals row read "155 items", then seven "Calculate".
+- The toolbar's controls were present: Sort, Filter, the quick facets and the sample buttons.
+- The grid had one `tabindex="0"`. The page showed no alert.
+
+390 × 844 and dark mode were not seen for this step.
+
+### For the next builder
+
+- A row of the long sample (ids `00000003-…`) is not in the store, so a save to it answers Gone.
+- `ItemsWrite` is not in the screen's runtime yet. Compose `itemsWriteLayer` with `Layer.provideMerge` over
+  `scratchItemsLayer`, so that it shares the one store, and read it with `Effect.serviceOption`. The harness's
+  meddling comes from `heldItemsWrite(table).meddle`, which needs `HeldItems`.
+- Each save collects all of the selected sample's pages again. The long list is collected only when
+  Long is selected, but a save then re-collects all of it. Watch the time a save takes on Long.
+- `save` answers `ItemRow` with Active and Discontinued derived again. The stored item keeps `stocking`, which no
+  cell edits.
+- `meddle.saveAsSomeoneElse` writes at the stored revision, so it always lands unless the value cannot be held.
+  `meddle.remove` answers Gone for a row that is already gone.
