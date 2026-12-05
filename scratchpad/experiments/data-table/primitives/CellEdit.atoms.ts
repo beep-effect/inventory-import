@@ -51,6 +51,7 @@ import { DraftReading, initial, Intent, Message, SaveAnswer, update } from "./Ce
 import { formatWhole } from "./CellFormat.rules.ts"
 import { EditAccess, EditIntent } from "./EditKeys.ts"
 import { EditLine } from "./EditLine.ts"
+import { lineAfterStep } from "./EditLine.rules.ts"
 import { goneWords, unreadWords } from "./EditWords.data.ts"
 import type { GridCell } from "./GridMove.ts"
 import { rowKeyOfLine } from "./GridMove.rules.ts"
@@ -248,8 +249,8 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           O.orElse(MutableHashMap.get(titles, key), () => O.map(rowOf(key), config.titleOf)),
           () => key
         )
-      const say = (lead: string, undo: boolean, after: ReadonlyArray<string> = []) =>
-        registry.set(line, O.some(EditLine.make({ lead, undo, after })))
+      const say = (lead: string, undo: boolean, after: ReadonlyArray<string> = [], about = O.none<CellAt>()) =>
+        registry.set(line, O.some(EditLine.make({ lead, undo, after, about })))
 
       const lineOfSave = (edit: CellEdit, answer: SaveAnswer, notes: ReadonlyArray<LogNote>) =>
         O.map(columnOf(edit.property), (column) => {
@@ -258,12 +259,13 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
             LogNote.guards.EarlierDropped(note) ? Result.succeed(earlierDroppedSentence(title)) : Result.failVoid
           )
           const words = { title, label: column.label, old: spoken(column, edit.before), now: spoken(column, edit.after) }
+          const about = O.some(CellAt.make({ row: edit.row, property: edit.property }))
           SaveAnswer.match(answer, {
             Saved: ({ saved }) =>
               A.some(notes, LogNote.guards.CannotUndo)
                 ? say(cannotUndoSentence(words), false, dropped)
                 : say(savedSentence(words), saved === edit.revision + 1, dropped),
-            Refused: ({ problem }) => say(refusedSentence({ title, words: problem.words }), false),
+            Refused: ({ problem }) => say(refusedSentence({ title, words: problem.words }), false, [], about),
             ChangedMeanwhile: ({ stored }) =>
               say(
                 refusedSentence({
@@ -274,7 +276,9 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
                     unchanged: sameValue(stored, edit.before)
                   })
                 }),
-                false
+                false,
+                [],
+                about
               )
           })
         })
@@ -333,6 +337,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
         const atom = stateOf(cell)
         const next = update(registry.get(atom), cell, message)
         registry.set(atom, next.state)
+        registry.set(line, lineAfterStep(registry.get(line), cell, message))
         A.forEach(next.intents, (intent) => {
           if (Intent.guards.Save(intent)) send(SentEdit.cases.Save.make({ edit: intent.edit }))
         })
@@ -436,7 +441,7 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
               const intents = step(cell, Message.cases.Confirmed.make({ leave, reading }))
               // A typed value refused is said on the line too, naming the record, while its words stay by the box.
               if (DraftReading.guards.Unread(reading) && registry.get(stateOf(cell))._tag === "Editing")
-                say(refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }), false)
+                say(refusedSentence({ title: titleOf(cell.row), words: reading.problem.words }), false, [], O.some(cell))
               return intents
             }
           }),

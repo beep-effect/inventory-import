@@ -10,6 +10,7 @@
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
+import { CellAt } from "../table/Edit.ts"
 
 /**
  * What the line under the toolbar says: its sentence, whether Undo follows it, and the notes after.
@@ -20,7 +21,12 @@ export class EditLine extends S.Class<EditLine, { readonly brand: unique symbol 
   {
     lead: S.NonEmptyString.pipe(S.annotateKey({ description: "The sentence, naming the record." })),
     undo: S.Boolean.pipe(S.annotateKey({ description: "Whether the line offers Undo after its sentence." })),
-    after: S.Array(S.String).pipe(S.annotateKey({ description: "What else the answer meant, each a sentence." }))
+    after: S.Array(S.String).pipe(S.annotateKey({ description: "What else the answer meant, each a sentence." })),
+    about: S.OptionFromOptionalKey(CellAt).pipe(
+      S.annotateKey({
+        description: "The cell whose refused value or conflict the line says, which leaving it with Escape or Take clears."
+      })
+    )
   },
   { description: "What the line under a table's toolbar says of the last save or undo." }
 ) {}
@@ -40,5 +46,6 @@ export declare namespace EditLine {
     readonly lead: string
     readonly undo: boolean
     readonly after: ReadonlyArray<string>
+    readonly about?: CellAt.Encoded
   }
 }
