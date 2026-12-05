@@ -31,7 +31,7 @@ open.
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | todo |
 | 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | todo |
-| 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | todo |
+| 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | todo |
 | 17 | Clips; design tokens | 3 | 12, 16 | todo |
 | 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
