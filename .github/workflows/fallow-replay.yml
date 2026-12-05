@@ -1,4 +1,4 @@
-name: Compare XLSX General and fixed-number display on matched boundary cases
+name: Measure the merged Fallow inventory and review repairs
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -9,19 +9,12 @@ env:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        source: [ebaa75018d5db189f91e8a45132d8dea90a50444, 9c0a7e89bfd8bca543086240fbcad6c3f0cce305]
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: e51098e35176fb9512e56871ebe4f0547e253f4d
           persist-credentials: false
-          fetch-depth: 0
-      - name: Use identical numeric boundary cases on both sources
-        run: git show 9c0a7e89bfd8bca543086240fbcad6c3f0cce305:packages/foundation/modeling/xlsx/test/oracle.property.test.ts > packages/foundation/modeling/xlsx/test/oracle.property.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -30,14 +23,40 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/foundation/modeling/xlsx
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/numberFormat.ts --coverage.reportsDirectory="$RUNNER_TEMP/date-formats"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/date-formats" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bunx fallow doctor --format json --quiet > "$RUNNER_TEMP/doctor.json"
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - run: bunx fallow health --complexity --complexity-breakdown --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: date-formats-${{ matrix.source }}
+          name: merged-workspace-inventory
+          if-no-files-found: error
           path: |
+            ${{ runner.temp }}/doctor.json
+            ${{ runner.temp }}/dead.json
+            ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/date-formats/coverage-final.json
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e51098e35176fb9512e56871ebe4f0547e253f4d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run beep laws defaults packages/review/src/Region/ReviewRegion.component.tsx packages/review/test/Region/ReviewRegion.render.test.ts
+      - run: bun run beep laws ref-callbacks
+      - run: bun run beep laws dual
+        if: ${{ !cancelled() }}
+      - run: bun run beep docs check
+        if: ${{ !cancelled() }}
+      - working-directory: packages/review
+        run: bun run test test/Region/ReviewRegion.render.test.ts
+        if: ${{ !cancelled() }}
