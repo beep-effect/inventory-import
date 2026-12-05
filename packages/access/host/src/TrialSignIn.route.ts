@@ -12,6 +12,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -39,6 +40,7 @@ import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { mcpIssuer } from "./McpIssuer.config.ts"
+import { configuredBilling } from "./OrganizationBilling.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
@@ -103,6 +105,12 @@ export const trialSignIn = (input: {
       const registry = yield* Effect.serviceOption(UsernameDirectory)
       const operators = yield* namedOperators
       const settings = yield* authSettings({ production: input.production })
+      const billing = configuredBilling({
+        secretKey: settings.stripeSecretKey,
+        webhookSecret: settings.stripeWebhookSecret
+      })
+      if (Result.isFailure(billing)) return yield* Effect.die(billing.failure)
+      const organizationBillingPlugin = billing.success
       const keys = BetterAuthSettings.make({
         secret: settings.secret,
         publicUrl: settings.publicUrl,
@@ -139,7 +147,8 @@ export const trialSignIn = (input: {
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
-              issuer: mcpIssuer(resolved.baseURL)
+              issuer: mcpIssuer(resolved.baseURL),
+              billing: organizationBillingPlugin
             })
           })
         })

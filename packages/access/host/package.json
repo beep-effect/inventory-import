@@ -54,7 +54,8 @@
     "./Username": "./src/Username.config.ts",
     "./AccountRecovery": "./src/AccountRecovery.config.ts",
     "./Authenticator": "./src/Authenticator.config.ts",
-    "./Passkey": "./src/Passkey.config.ts"
+    "./Passkey": "./src/Passkey.config.ts",
+    "./OrganizationBilling": "./src/OrganizationBilling.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -81,6 +82,7 @@
     "@better-auth/oauth-provider": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@better-auth/scim": "catalog:",
+    "@better-auth/stripe": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-contract": "workspace:*",
@@ -88,8 +90,10 @@
     "@inventory/kernel": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
+    "dub": "catalog:",
     "effect": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "stripe": "catalog:"
   },
   "devDependencies": {
     "@better-auth/utils": "0.5.1",

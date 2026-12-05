@@ -18,6 +18,9 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
+
+const optional = <A>(value: O.Option<A> | undefined): ReadonlyArray<A> =>
+  O.toArray(O.isOption(value) ? value : O.none())
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
@@ -50,6 +53,8 @@ export const authPlugins = (input: {
   readonly issuer?: string
   /** Accounts named as operators. None means the stage named nobody. */
   readonly operators?: ReadonlyArray<string>
+  /** Organization billing, present only when a test key and webhook secret are configured. */
+  readonly billing?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(input.issuer ?? loopbackIssuer),
   ...O.toArray(input.challenge),
@@ -61,5 +66,6 @@ export const authPlugins = (input: {
   browserAccounts,
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
-  ...O.toArray(input.directory)
+  ...O.toArray(input.directory),
+  ...optional(input.billing)
 ]

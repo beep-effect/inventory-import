@@ -17,6 +17,7 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
+import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -127,6 +128,11 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   here. Unset on a developer's machine and in production.
  * - `SIGN_UP`: who may make an account. `open`, `closed`, or the emails that may, separated by commas. Default:
  *   closed in a production build, open in development. A value that is not `open` never opens it.
+ * - `STRIPE_SECRET_KEY`: secret. A Stripe test key (`sk_test_` or `rk_test_`), supplied from an `op://` reference.
+ *   Empty leaves billing off. A live key (`sk_live_` or `rk_live_`) refuses to start. Set it only together with
+ *   `STRIPE_WEBHOOK_SECRET`.
+ * - `STRIPE_WEBHOOK_SECRET`: secret. The `whsec_` value Stripe signs webhooks with, supplied from an `op://` reference.
+ *   Empty leaves billing off.
  *
  * @category constructors
  */
@@ -141,7 +147,9 @@ export const authSettings = (build: { readonly production: boolean }) =>
     ),
     signUp: Config.schema(SignUpSetting, "SIGN_UP").pipe(
       Config.withDefault(build.production ? SignUpInvited.make({ emails: [] }) : SignUpOpen.make({}))
-    )
+    ),
+    stripeSecretKey: Config.schema(StripeSecretSetting, "STRIPE_SECRET_KEY").pipe(Config.withDefault(O.none())),
+    stripeWebhookSecret: Config.schema(WebhookSecretSetting, "STRIPE_WEBHOOK_SECRET").pipe(Config.withDefault(O.none()))
   })
 
 /**

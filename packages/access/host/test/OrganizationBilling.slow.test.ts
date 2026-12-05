@@ -1,0 +1,160 @@
+/**
+ * A signed Stripe webhook updates one organization's subscription and leaves the other organization's alone.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
+
+import { betterAuth } from "better-auth"
+import { memoryAdapter } from "better-auth/adapters/memory"
+import Stripe from "stripe"
+
+import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
+import { authOptions } from "@inventory/access-host/AuthOptions"
+import { authPlugins } from "@inventory/access-host/AuthPlugins"
+import { organizationBilling } from "@inventory/access-host/OrganizationBilling"
+
+import { choices, secret } from "./support/authOptions.ts"
+
+const baseURL = "https://inventory.example.test"
+const webhookSecret = "whsec_test_signing_secret"
+const key = `sk_test_${"0".repeat(24)}`
+
+const verifier = {
+  webhooks: {
+    constructEvent: (payload: string, header: string, signingSecret: string) =>
+      Stripe.webhooks.constructEvent(payload, header, signingSecret)
+  }
+} as Stripe
+
+type SubscriptionRow = {
+  id: string
+  plan: string
+  referenceId: string
+  stripeCustomerId: string
+  stripeSubscriptionId: string
+  status: string
+}
+
+const row = (organization: string): SubscriptionRow => ({
+  id: `row_${organization}`,
+  plan: "recorded",
+  referenceId: organization,
+  stripeCustomerId: `cus_${organization}`,
+  stripeSubscriptionId: `sub_${organization}`,
+  status: "incomplete"
+})
+
+const eventFor = (organization: string) =>
+  JSON.stringify({
+    id: `evt_${organization}`,
+    object: "event",
+    type: "customer.subscription.updated",
+    data: {
+      object: {
+        id: `sub_${organization}`,
+        object: "subscription",
+        customer: `cus_${organization}`,
+        status: "active",
+        cancel_at_period_end: false,
+        cancel_at: null,
+        canceled_at: null,
+        ended_at: null,
+        trial_start: null,
+        trial_end: null,
+        schedule: null,
+        metadata: {},
+        items: {
+          object: "list",
+          data: [
+            {
+              id: `si_${organization}`,
+              object: "subscription_item",
+              quantity: 1,
+              current_period_start: 1700000000,
+              current_period_end: 1702592000,
+              price: {
+                id: "price_unconfigured",
+                object: "price",
+                lookup_key: null,
+                recurring: { interval: "month" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  })
+
+const handler = () => {
+  const prairie = row("prairie")
+  const northline = row("northline")
+  const billing = organizationBilling({
+    secretKey: O.some(Redacted.make(key)),
+    webhookSecret: O.some(Redacted.make(webhookSecret)),
+    client: () => verifier
+  })
+  if (Result.isFailure(billing)) throw new Error("Billing did not configure")
+  if (O.isNone(billing.success)) throw new Error("Billing did not configure")
+  const auth = betterAuth(
+    composeAuth({
+      rules: authOptions({
+        ...choices,
+        database: memoryAdapter({
+          user: [],
+          session: [],
+          account: [],
+          verification: [],
+          organization: [],
+          member: [],
+          subscription: [prairie, northline]
+        }),
+        secret,
+        baseURL: O.some(baseURL),
+        rateLimit: false
+      }),
+      store: AuthStore.Enum.Postgres,
+      declared: authPlugins({
+        passkeySite: O.none(),
+        challenge: O.none(),
+        usernames: O.none(),
+        signInCodes: O.none(),
+        directory: O.none(),
+        billing: billing.success
+      })
+    })
+  )
+  return { auth, prairie, northline }
+}
+
+const post = (payload: string, signature: string) =>
+  new Request(`${baseURL}/api/auth/stripe/webhook`, {
+    method: "POST",
+    headers: { "stripe-signature": signature, "content-type": "application/json" },
+    body: payload
+  })
+
+it.effect(
+  "updates the organization named by a signed webhook and refuses a bad signature",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const signed = handler()
+    const payload = eventFor("prairie")
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: webhookSecret })
+    const updated = yield* Effect.promise(() => signed.auth.handler(post(payload, signature)))
+    expect(updated.status).toBe(200)
+    expect(signed.prairie).toMatchObject({ referenceId: "prairie", status: "active" })
+    expect(signed.northline).toMatchObject({ referenceId: "northline", status: "incomplete" })
+
+    const refused = handler()
+    const again = eventFor("prairie")
+    const bad = yield* Effect.promise(() => refused.auth.handler(post(again, "t=1,v1=not-a-signature")))
+    expect(bad.status).toBe(400)
+    expect(refused.prairie.status).toBe("incomplete")
+    expect(refused.northline.status).toBe("incomplete")
+  })
+)

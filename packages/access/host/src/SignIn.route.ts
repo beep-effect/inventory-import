@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -44,6 +45,7 @@ import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { mcpIssuer } from "./McpIssuer.config.ts"
+import { configuredBilling } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
@@ -77,6 +79,12 @@ export const signIn = (options: {
       const registry = yield* Effect.serviceOption(UsernameDirectory)
       const operators = yield* namedOperators
       const settings = yield* authSettings({ production: options.production })
+      const billing = configuredBilling({
+        secretKey: settings.stripeSecretKey,
+        webhookSecret: settings.stripeWebhookSecret
+      })
+      if (Result.isFailure(billing)) return yield* Effect.die(billing.failure)
+      const organizationBillingPlugin = billing.success
       const context = yield* Effect.context()
       return BetterAuth.layer(
         BetterAuthSettings.make({
@@ -117,7 +125,8 @@ export const signIn = (options: {
               signInCodes: options.signInCodes,
               directory: O.none(),
               issuer: mcpIssuer(resolved.baseURL),
-              operators
+              operators,
+              billing: organizationBillingPlugin
             })
           })
           return options.configureReference(composed)
