@@ -87,7 +87,7 @@ const post = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) =>
       headers: {
         "content-type": "application/json",
         origin,
-        ...(cookie === undefined ? {} : { cookie })
+        ...O.match(O.fromNullishOr(cookie), { onNone: () => ({}), onSome: (value) => ({ cookie: value }) })
       },
       body: json
     })
