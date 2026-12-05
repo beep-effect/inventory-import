@@ -6,8 +6,10 @@ description: The second half of catalog-06, once nothing but tests called the st
 
 # catalog-06b: the store's decide goes, 2026-12-05
 
-The first half (catalog-06a) removed the row save endpoint. Nothing in the app called `ImportStore.decide` after it:
-only tests did. This second half removes the store's decide and rewrites those tests. A colleague's decision now
+The first half removed the row save endpoint. The app then had no callers of `ImportStore.decide`, and the remaining
+callers were tests. [catalog-06a](2026-12-04-catalog-06a-the-row-save-endpoint-goes.md)
+
+This second half removes the store's decide and rewrites those tests. A colleague's decision now
 reaches the draft the way the screen sends it, as a `DecideRow` act that `DraftRows` writes.
 
 ## What left
@@ -20,7 +22,7 @@ reaches the draft the way the screen sends it, as a `DecideRow` act that `DraftR
   `SaveWrite` statement in `internal/importKit.ts`, and the `decide` line of `ImportStore.adapter.ts`.
 - The decide wrappers of `instrumentedImports.ts`, `FailedWrites.test.ts` and `FailedWrites.slow.test.ts`.
 - Three WriteLimits cases that measured the save's batch ("the most rows one save may name", "a save of long typed
-  values", "the save before the confirm is written"). The largest bind of the remaining statements is now 30.
+  values", "the save before the confirm is written"). Confirm still binds 31 values at most per statement.
 
 What stays: `StoredDecisions.saves`, `lastSavedBy` and `lastSavedOn`, since the confirm still writes who saved a
 decision last and `DraftStore.slow` reads `saves`; their columns stay, with no migration. `draftTries`, `withSaved`,

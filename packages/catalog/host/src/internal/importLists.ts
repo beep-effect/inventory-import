@@ -265,12 +265,12 @@ export const listsOf = Effect.fnUntraced(function* (
   //   the guard (itemsAsRead)      20 = items under the keys 5 (org, keys 3, found), each item read 3, created rows
   //                                     counted 3 and each 3, suggestions counted 3 and each 3
   //   matchedLine                  30 = 6 of the line, org, import, revision, choices, the guard 20
-  //   insertBatch                  29 = 6 of the confirm's row, org, import, revision, the guard 20
+  //   insertBatch                  31 = 8 of the confirm's row, org, import, revision, the guard 20
   //   saveChoice 9, closeDraft 6, countBatch 10, importedLine 14, openRevision 2, dropLists 2
   //   one per piece: rewriteDecisions 6, saveAtConfirm 10, clearAtConfirm 5, insertItems 9, keepReplaced 7,
   //     replaceItems 8, insertOutcomes 13, insertChanges 9; a read of stored items by key (findStored) 2
   //
-  // What grows with the file is how many statements a batch has, never what one binds: 30 at most, at 50,000 rows as
+  // What grows with the file is how many statements a batch has, never what one binds: 31 at most, at 50,000 rows as
   // at one. At 50,000 rows a list is put in 25 statements (decisions set) or 10 (cleared, keys, items found, each
   // 50,000 created rows); texts long enough to pass `pieceBytes` a piece make more of them. Every other
   // statement here binds a fixed handful, its rows (if any) as one JSON value (a take-back's confirms, at most 10).

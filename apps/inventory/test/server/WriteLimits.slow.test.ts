@@ -67,7 +67,7 @@ import { marcus } from "./support/members.ts"
 import { pressed } from "./support/press.ts"
 
 /** The most values a statement of a match or a confirm binds (the store's own arithmetic, beside its lists). */
-const mostBound = 30
+const mostBound = 31
 /** D1's limit on one bound text, in bytes of UTF-8, which the local D1 does not hold a statement to. */
 const longestBound = 2_000_000
 const encoder = new TextEncoder()
