@@ -70,7 +70,16 @@ export const leftToDecide = (progress: {
  * where the change was made: the person's own match on this screen can be the cause. Where the import had not changed
  * but a stored item the confirm compares with had, it says the server's sentence, which names the item (`said`).
  *
- * @example heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.none() }, accepts: "", words: englishWords }) // "Nothing was imported: 1 row is decided otherwise since you pressed Import. …"
+ * **Example** (Preserving the reason supplied for a refused import)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.some("Refresh row 12.") }, accepts: "", words: englishWords })
+ * // => "Refresh row 12."
+ * ```
  */
 export const heldBackSentence = (input: {
   readonly why: {

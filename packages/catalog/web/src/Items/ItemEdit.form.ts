@@ -278,7 +278,9 @@ export const itemAcross = [
  * Encoded through the boxes alone, not through the edit's schema, which would also check them: an item an import stored
  * with a description longer than an edit may hold still opens, and its box says so on Save.
  *
- * @example boxesOf(item) // succeeds with unitCost "12.5" for a cost of 12.50
+ * **Details**
+ *
+ * A stored cost of 12.50 opens in its edit box as “12.5”; the box holds the editable digits.
  */
 export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded, S.SchemaError> =>
   S.encodeResult(ItemBoxes)(

@@ -82,7 +82,16 @@ const decided: {
 /**
  * One row's decision in words, or what an empty one means: "left out", "kept the stored item", "no decision".
  *
- * @example decisionSentence(O.some(leftOut)) // "left out"
+ * **Example** (Describing a row left out by its reviewer)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { decisionSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * decisionSentence(O.some(decisionFromFlags({ out: true })))
+ * // => "left out"
+ * ```
  */
 const decisionSentenceFor =
   (words: WordsShape) =>
@@ -99,7 +108,9 @@ export const decisionSentence = decisionSentenceFor(englishWords)
  * The person's own decision of a row in words, where an empty one is a decision taken back: "left out", "took your
  * decision back". For a line that begins "you" or "yours".
  *
- * @example mineSentence(O.none(), englishWords) // "took your decision back"
+ * **Details**
+ *
+ * An absent decision means the person took their decision back.
  */
 const mineSentence: {
   (words: WordsShape): (change: O.Option<RowDecision>) => string
@@ -178,7 +189,9 @@ const refusedSentence: {
  * decision needs an editor, and a decision the server refused is never offered to be sent. While this tab's decision of
  * the row is on its way, nothing is offered: its answer may change what the server holds, and the line says so.
  *
- * @example lineSentence({ rowId: "row-12", line, canDecide: false, words: englishWords }).actions // [{ keep: Keep.cases.Theirs.make({}), label: "Keep theirs" }]
+ * **Details**
+ *
+ * When the person cannot decide, a disputed row offers only “Keep theirs”.
  */
 export const lineSentence = (input: {
   readonly rowId: string
@@ -306,7 +319,9 @@ const onAll: {
  * a line settled whose row this tab is still saving, and the button says how many it covers); refused ones are
  * dismissed together.
  *
- * @example lineGroups({ lines, canDecide: true, words: englishWords })[0].all // [{ label: "Use mine for all 400", picks }, …]
+ * **Details**
+ *
+ * For a group of 400 disputed rows, a reviewer with permission can apply “Use mine” to all 400 in one action.
  */
 export const lineGroups = (input: {
   readonly lines: Readonly<Record<string, LineShown>>
@@ -345,7 +360,20 @@ export const lineGroups = (input: {
  * The lines of one kind as they are drawn: the first `drawn` of them, and the press that draws more, with its words,
  * while some are left (none once all are drawn).
  *
- * @example linesDrawn({ lines, drawn: 10, words: englishWords }).more // O.some({ label: "Show more of the 390 rows left", drawn: 20 })
+ * **Example** (Showing ten disputed rows at a time)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { linesDrawn } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * const lines = Array.from({ length: 400 }, (_, i) => i + 1)
+ * const page = linesDrawn({ lines, drawn: 10, words: englishWords })
+ * page.shown.length
+ * // => 10
+ * O.getOrThrow(page.more).drawn
+ * // => 20
+ * ```
  */
 export const linesDrawn = <Line>({
   drawn,
@@ -375,7 +403,9 @@ export const linesDrawn = <Line>({
 /**
  * What the lines above the review ask, in a sentence, by the kinds there are.
  *
- * @example linesAsk(groups) // "1 row was decided since by someone else or another tab: pick whose decision stands."
+ * **Details**
+ *
+ * For a single row changed by another person or tab, the prompt asks whose decision should stand.
  *
  * @category formatting
  */
@@ -401,7 +431,9 @@ export const linesAsk = linesAskFor(englishWords)
 /**
  * How many rows wait for the person, as the lines' title says it.
  *
- * @example linesTitle(groups) // "3 rows wait for you"
+ * **Details**
+ *
+ * The title counts rows across all groups, so three waiting rows produce one total of three.
  *
  * @category formatting
  */
@@ -419,8 +451,16 @@ export const linesTitle = linesTitleFor(englishWords)
  * What a match did to the field whose decisions it took back: matched again, cleared, or moved off its column, led by
  * whoever matched. A match whose event has no recorded name says the same words without it (Benjamin, 2026-11-30).
  *
- * @example matchSentence({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false), words: englishWords })
- * // "The column of SKU was cleared"
+ * **Example** (Describing a cleared SKU match without an actor name)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { matchSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * matchSentence({ by: O.none(), field: "sku", matched: O.none(), reads: O.some(false), words: englishWords })
+ * // => "The column of SKU was cleared"
+ * ```
  */
 export const matchSentence = ({
   by,
@@ -458,8 +498,9 @@ export const matchSentence = ({
  * What one match took back, in a sentence: who did what to which field's column, how many decisions of which kind, and
  * on which rows (the first ten by number, the rest counted).
  *
- * @example takeBackSentence({ by: "Marcus", field: "sku", kind: "Stored", count: 2, rows: ["row-4", "row-9"] })
- * // "Marcus matched SKU again: 2 keep-or-replace answers were taken back, on rows 4 and 9."
+ * **Details**
+ *
+ * When a new SKU match invalidates two keep-or-replace answers, the sentence names both affected rows.
  */
 const takeBackSentenceFor =
   (words: WordsShape) =>
@@ -487,7 +528,9 @@ export const decidedAgain: {
  * One match's take-back as the line above the review says it, for the rows not decided again since: none once there is
  * no such row left. Only somebody who can decide is told to.
  *
- * @example O.isNone(takeBackLine({ taken, decisions, canDecide: true, words: englishWords })) // true: every row was decided again
+ * **Details**
+ *
+ * If every affected row has already been decided again, the take-back has no line to show.
  */
 export const takeBackLine = (input: {
   readonly taken: MatchTakeBack
@@ -543,7 +586,18 @@ export interface NamedLine {
  * Whatever else of the same row was alive (a closed tab's decision beside this tab's) is a line of its own after it. A
  * row decided since by someone else or another tab says what is saved instead.
  *
- * @example leftOverLines({ rows: { "row-12": O.some(leftOut) }, beside: {}, theirs: {} }) // [{ row: "Row 12", decided: "left out" }]
+ * **Example** (Preserving the file row number with the decision)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+ * import { leftOverLines } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * leftOverLines(named).map(({ row, decided }) => [row, decided])
+ * // => [["Row 12", "left out"]]
+ * ```
  */
 const leftOverLinesFor =
   (words: WordsShape) =>
@@ -573,7 +627,18 @@ export const leftOverLines = leftOverLinesFor(englishWords)
 /**
  * The decisions named, as one sentence's list: "Row 12: you left out; Row 31: you took your decision back".
  *
- * @example namedSentence({ rows: { "row-12": O.some(leftOut) }, beside: {}, theirs: {} }) // "Row 12: you left out"
+ * **Example** (Naming the decision left behind by a confirm)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+ * import { namedSentence } from "@inventory/catalog-web/Draft/LeftOver.rules"
+ *
+ * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * namedSentence(named)
+ * // => "Row 12: you left out"
+ * ```
  *
  * @category formatting
  */

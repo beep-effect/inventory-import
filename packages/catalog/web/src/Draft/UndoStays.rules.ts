@@ -69,6 +69,8 @@ export const staysAfterUndoFor =
 /**
  * Say which rows stay after a group undo, in English.
  *
- * @example staysAfterUndo({ before, after, undone: 5, me: "member-ana" }) // ["Row 14 was changed by Dana Whitfield and stays"]
+ * **Details**
+ *
+ * When Dana changes row 14 after the step being undone, the message names Dana and tells the reviewer that row 14 stays.
  */
 export const staysAfterUndo = staysAfterUndoFor(English.words)

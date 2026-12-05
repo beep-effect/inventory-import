@@ -53,10 +53,36 @@ const valueSentence: {
 /**
  * The change in the past tense, for the list of applied changes.
  *
- * @example describe(columns, { kind: "Sort", column: "name", direction: "Desc" }) // "Sorted by Name, Z to A"
+ * @category formatting
  */
 export const describe: {
+  /**
+   * Data-last: choose the change before looking up the columns.
+   *
+   * **Example** (Describing an ascending sort without a column label)
+   *
+   * ```ts
+   * import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+   * import { describe } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   *
+   * describe(ViewChange.cases.Sort.make({ column: "name", direction: "Asc" }))([])
+   * // => "Sorted by name, A to Z"
+   * ```
+   */
   (change: ViewChange): (columns: ColumnCatalog) => string
+  /**
+   * Data-first: describe the change with the supplied columns.
+   *
+   * **Example** (Describing a descending sort without a column label)
+   *
+   * ```ts
+   * import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+   * import { describe } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   *
+   * describe([], ViewChange.cases.Sort.make({ column: "name", direction: "Desc" }))
+   * // => "Sorted by name, Z to A"
+   * ```
+   */
   (columns: ColumnCatalog, change: ViewChange): string
 } = dual(2, (columns: ColumnCatalog, change: ViewChange): string =>
   ViewChange.match(change, {

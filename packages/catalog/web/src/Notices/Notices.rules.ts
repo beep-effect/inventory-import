@@ -89,7 +89,9 @@ export const newest = (stored: NoticesKept): DateTime.Utc =>
 /**
  * A notice in words: what happened, and to which rows of which import.
  *
- * @example noticeSentence(taken).text // "Row 12, row 31 of items_messy.csv: another tab of yours has them now, …"
+ * **Details**
+ *
+ * When another tab takes over two pending row decisions, the notice names both rows and their file and tells the person which tab holds the decisions.
  */
 export const noticeSentence = (notice: Notice): { readonly title: string; readonly text: string } =>
   Notice.match(notice, {

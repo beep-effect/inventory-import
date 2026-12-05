@@ -889,7 +889,9 @@ export const reviewStateOf = perKey((id: ImportId) =>
  * last value it had. When the draft changes on another screen the region is drawn again from the new one (a new
  * epoch); the one about to go is not handed the new draft first, where it would work every row out again only to leave.
  *
- * @example whileCurrent({ id, epoch: 3, source: reviewStateOf(id) })
+ * **Details**
+ *
+ * A subscriber opened for one import epoch keeps the last state it observed when a different epoch takes over.
  */
 export const whileCurrent = <A>(input: {
   readonly id: ImportId

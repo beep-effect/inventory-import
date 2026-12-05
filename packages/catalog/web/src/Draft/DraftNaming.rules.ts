@@ -88,7 +88,21 @@ export const leaving: {
 /**
  * Several namings as one: each decision of each row once.
  *
- * @example eachOnce([decisionsIn(own), decisionsIn(closedTabs)]).rows // { "row-12": some(left out) }
+ * **Example** (Combining two tabs that name the same decision)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+ * import { eachOnce } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+ *
+ * const named = Named.make({ rows: { "row-12": O.some(decisionFromFlags({ out: true })) }, beside: {}, theirs: {} })
+ * const merged = eachOnce([named, named])
+ * Object.keys(merged.rows)
+ * // => ["row-12"]
+ * Object.keys(merged.beside)
+ * // => []
+ * ```
  */
 export const eachOnce = (several: ReadonlyArray<Named>): Named =>
   naming(
@@ -100,7 +114,9 @@ export const eachOnce = (several: ReadonlyArray<Named>): Named =>
  * Every decision of the person's in what a browser kept, to be named: waiting, a side of a line with what the server
  * held beside it, or left over by an import that was closed.
  *
- * @example decisionsIn(kept).rows // { "row-12": some(left out) }
+ * **Details**
+ *
+ * If an import was closed, its saved leftover decisions are returned directly, including rows the person left out.
  */
 export const decisionsIn = (kept: Waiting): Named =>
   O.match(kept.leftOver, {
