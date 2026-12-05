@@ -10,7 +10,7 @@ description: The steps of the app-mapping-tools goal in seven pull requests and 
 [brief](../../explorations/app-mapping-tools/BRIEF.md) holds the sketch, step by step. Status is `todo`, `doing`,
 `done` or `dropped`.
 
-Steps 1 to 5, 8 and 9 have landed. On December 5 Benjamin authorized the browser and local server work required by
+Steps 1 to 5, 8, 9 and 11 have landed. On December 5 Benjamin authorized the browser and local server work required by
 this goal. Routine validation runs on hosted CI. Steps 6 and 7 have their parts on `main` (owner, lock and watchdog,
 sign-in handoff, pace, journal, recorder, worker refusal); the `map capture` command that runs them as one session is
 open.
@@ -27,7 +27,7 @@ open.
 | 8 | `map cleanup` | 1b | 6 | done [own-app cleanup](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command) |
 | 9 | Trial 4: the streaming fixture | 1b | 7 | done [trial 4](history/trial-4-streams.md#result) |
 | 10 | Trial 1: the driver | 2 | PR 1b merged | todo |
-| 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | todo |
+| 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | done [trial 2](history/trial-2-bunx.md) |
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
 | 13 | The `explorer` skill and `map routes` | 2 | 10 | todo |
 | 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | todo |
