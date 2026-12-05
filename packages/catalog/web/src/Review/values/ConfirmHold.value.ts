@@ -53,6 +53,11 @@ export class ConfirmHold extends S.Opaque<ConfirmHold, { readonly brand: unique 
   }).pipe($I.annotate("ConfirmHold", { description: "Where one import's confirm stands in this tab" }))
 ) {}
 export declare namespace ConfirmHold {
+  /**
+   * Where one import's confirm stands in this tab, in its encoded form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly out: boolean
     readonly confirmOn: number

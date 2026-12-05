@@ -11,12 +11,12 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import type * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
@@ -27,11 +27,12 @@ import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewF
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
   confirmHeldBackOf,
-  confirmingOf,
   confirmOnScreenOf,
+  confirmingOf,
   pressConfirmOf
 } from "@inventory/catalog-web/Review/ReviewConfirm.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
@@ -70,12 +71,33 @@ type Refusal = DraftMoved | AcceptsTakenBack | AlreadyImported
 
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 
+/** What a test holds of its world: the registry, the requests the server was sent, and the person's moves. */
+interface World {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly atRevision: (parts: Partial<ImportView> & { readonly revision: number }) => ImportView
+  readonly gets: ReadonlyArray<Deferred.Deferred<ImportView>>
+  readonly confirms: ReadonlyArray<{
+    readonly payload: ConfirmRequest
+    readonly answer: Deferred.Deferred<ImportView, Refusal>
+    readonly keptAlive: boolean
+  }>
+  /** Who is signed in is asked again. */
+  readonly asking: () => void
+  /** And answered: nobody. */
+  readonly signedOut: () => void
+  readonly sent: () => ReadonlyArray<Pick<ConfirmRequest, "revision" | "madeOn" | "set" | "clear">>
+  readonly press: () => void
+  readonly confirming: () => boolean
+  readonly heldBack: () => O.Option<HeldBack>
+}
+
 /**
- * A server for one import, with Dana signed in: every request answers only when the test says so, and is kept as it
- * was sent. The Review step is drawn (`confirmOnScreenOf` mounted) on the import at revision 10.
+ * A server for one import, with Dana signed in, on the clock of the `it.effect` test that asks for it: every request
+ * answers only when the test says so, and is kept as it was sent. The Review step is drawn (`confirmOnScreenOf`
+ * mounted) on the import at revision 10.
  */
-const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<never> }) => {
-  const { id, time } = options
+const world = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<World, never, Scope.Scope> {
+  const time = yield* testTime
   const signedIn = Atom.make<O.Option<Member>>(dana).pipe(Atom.keepAlive)
   // True while who is signed in is being asked again: a press waits for the answer.
   const asked = Atom.make(false).pipe(Atom.keepAlive)
@@ -85,7 +107,7 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
     readonly answer: Deferred.Deferred<ImportView, Refusal>
     readonly keptAlive: boolean
   }> = []
-  return registryOnTime({
+  const registry = yield* registryOnTime({
     ...registryStart,
     time,
     signedIn: O.some(signedIn),
@@ -106,37 +128,29 @@ const worldOn = (options: { readonly id: ImportId; readonly time: Layer.Layer<ne
           })
       }
     }
-  }).pipe(
-    Effect.map((registry) => {
-      const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
-      registry.set(importViewOf(id), atRevision({ revision: 10 }))
-      registry.mount(confirmOnScreenOf(id))
-      registry.mount(confirmHeldBackOf(id))
-      page.went.length = 0
-      page.said.length = 0
-      return {
-        registry,
-        atRevision,
-        gets,
-        confirms,
-        // Who is signed in is asked again, and answered: nobody.
-        asking: () => registry.set(asked, true),
-        signedOut: () => {
-          registry.set(signedIn, O.none())
-          registry.set(asked, false)
-        },
-        sent: () =>
-          A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
-        press: () => registry.set(pressConfirmOf(id), undefined),
-        confirming: () => registry.get(confirmingOf(id)),
-        heldBack: () => registry.get(confirmHeldBackOf(id))
-      }
-    })
-  )
-}
-
-/** The server for one import, on the clock of the `it.effect` test that asks for it. */
-const world = (id: ImportId): ReturnType<typeof worldOn> => Effect.flatMap(testTime, (time) => worldOn({ id, time }))
+  })
+  const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
+  registry.set(importViewOf(id), atRevision({ revision: 10 }))
+  registry.mount(confirmOnScreenOf(id))
+  registry.mount(confirmHeldBackOf(id))
+  page.went.length = 0
+  page.said.length = 0
+  return {
+    registry,
+    atRevision,
+    gets,
+    confirms,
+    asking: () => registry.set(asked, true),
+    signedOut: () => {
+      registry.set(signedIn, O.none())
+      registry.set(asked, false)
+    },
+    sent: () => A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
+    press: () => registry.set(pressConfirmOf(id), undefined),
+    confirming: () => registry.get(confirmingOf(id)),
+    heldBack: () => registry.get(confirmHeldBackOf(id))
+  }
+})
 
 describe("the review's confirm", () => {
   it.effect(
