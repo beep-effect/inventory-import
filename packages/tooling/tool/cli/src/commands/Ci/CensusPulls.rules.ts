@@ -154,8 +154,13 @@ const spread90Of = (times: ReadonlyArray<Duration.Duration>): Spread90 =>
   Spread90.make({ p50: percentile(times, 50), p90: percentile(times, 90) })
 
 /**
- * The time from a run being made to the later end of both required names, and whether both passed. None when either
- * is absent, did not conclude success or failure, or has no end.
+ * The time from a run being made to the later end of both required names, and whether both passed. None when the run
+ * was cancelled, or when either name is absent, did not conclude success or failure, or has no end.
+ *
+ * **Details**
+ *
+ * A cancelled run answers nothing, whatever its gates say: a required name still runs when the jobs it waits for were
+ * cancelled, and concludes failure within seconds.
  *
  * @category getters
  */
@@ -163,7 +168,10 @@ export const bothGates = (read: RunRead): O.Option<{ readonly time: Duration.Dur
   O.map(
     O.all(
       A.map(requiredNames, (name) =>
-        A.findFirst(read.jobs, (job) => job.name === name).pipe(
+        A.findFirst(
+          read.jobs,
+          (job) => job.name === name && !endedAs({ conclusion: read.run.conclusion, as: ["cancelled"] })
+        ).pipe(
           O.filter((job) => endedAs({ conclusion: job.conclusion, as: ["success", "failure"] })),
           O.flatMap((job) =>
             O.map(job.completed_at, (completed) => ({
@@ -377,7 +385,7 @@ export const pullsCensusLines = (census: PullsCensus): ReadonlyArray<string> => 
   ]),
   "",
   "From a push to both required gates, by class of change",
-  `First attempts of pull_request runs, from the run being made to the later end of "${A.join(requiredNames, '" and "')}"; ${groupedCount(census.gateRerunsLeftOut)} reruns left out. Answered: both concluded success or failure; green: both success. Seconds, nearest rank.`,
+  `First attempts of pull_request runs, from the run being made to the later end of "${A.join(requiredNames, '" and "')}"; ${groupedCount(census.gateRerunsLeftOut)} reruns left out. Answered: the run was not cancelled and both concluded success or failure; green: both success. Seconds, nearest rank.`,
   ...alignedRows([
     ["Class", "Runs", "Answered", "Answered p50", "Answered p90", "Green", "Green p50", "Green p90"],
     ...A.map(census.gates, (row) => gateRow({ label: classWord(row.changeClass), gates: row.gates })),

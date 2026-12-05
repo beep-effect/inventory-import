@@ -461,7 +461,7 @@ export declare namespace Spread90 {
 export class GateTimes extends S.Opaque<GateTimes, { readonly brand: unique symbol }>()(
   S.Struct({
     runs: count("The first attempts of pull request runs"),
-    answered: count("Of those, how many both required names answered, success or failure"),
+    answered: count("Of those, how many were not cancelled and both required names answered, success or failure"),
     green: count("Of those, how many both required names passed"),
     answeredTime: Spread90,
     greenTime: Spread90

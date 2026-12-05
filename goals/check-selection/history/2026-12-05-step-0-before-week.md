@@ -18,7 +18,8 @@ lacks ([SPEC](../SPEC.md), acceptance 1).
   those inside cancelled runs, each divided by the pull requests merged in the window. This is a ratio over the
   window, every run whether its pull request merged or not, not each pull request's own runs.
 - **Time to both gates.** Over first attempts of `pull_request` runs, from the run being made to the later end of the
-  two required names, at p50 and p90 by nearest rank, over the runs both answered and over those both passed.
+  two required names, at p50 and p90 by nearest rank, over the runs both answered and over those both passed. A cancelled run answers nothing: its required names
+  still run, and conclude failure within seconds.
 - **Class of change.** A run counts in the class of its pull request, the one of its branch whose life holds the run:
   code when any changed path is not a document, documents when every path is one and the list is whole, unread
   otherwise. Pull requests and their files are read through GraphQL, not REST.
