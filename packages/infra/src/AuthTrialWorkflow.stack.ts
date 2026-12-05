@@ -8,11 +8,14 @@
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Alchemy from "alchemy"
 import * as Secrets from "alchemy/Secrets"
+
+import { Email } from "@beep/schema/Email"
 
 import { opEnvReferences } from "./OpReferences.stack.ts"
 import { previewAccountVariable, previewTokenVariable } from "./StagePlan.rules.ts"
@@ -52,6 +55,18 @@ export default Alchemy.Stack(
     yield* GitHub.Variable("NeonOrganization", { ...target, name: organization, value: orgId })
     yield* GitHub.Secret("PreviewCloudflareToken", { ...target, name: "CLOUDFLARE_API_TOKEN", value: token })
     yield* GitHub.Secret("NeonApiKey", { ...target, name: neonKey, value: apiKey })
+    // The operator supplies a fresh domain-scoped key for one proof. Applying without it retires these three secrets.
+    const sendKeyName = "AUTH_INTEGRATION_RESEND_SEND_KEY"
+    const sendKey = yield* Config.Redacted(sendKeyName).pipe(Config.option)
+    if (O.isSome(sendKey)) {
+      const senderName = "AUTH_INTEGRATION_RESEND_FROM"
+      const mailboxName = "AUTH_INTEGRATION_MAILBOX"
+      const sender = yield* Config.schema(Email, senderName)
+      const mailbox = yield* Config.schema(Email, mailboxName)
+      yield* GitHub.Secret("TrialSender", { ...target, name: senderName, value: sender })
+      yield* GitHub.Secret("TrialMailbox", { ...target, name: mailboxName, value: mailbox })
+      yield* GitHub.Secret("TrialSendingKey", { ...target, name: sendKeyName, value: sendKey.value })
+    }
     return { environment: "auth-integration" }
   })
 )
