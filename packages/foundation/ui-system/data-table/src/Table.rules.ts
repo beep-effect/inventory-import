@@ -123,10 +123,15 @@ type OpeningOptions<Name extends string> = {
 
 interface DefinitionBuilder<Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape> {
   /** Refines a shown column. A named cell must draw every present value the column holds. */
-  readonly column: <K extends Names[number]>(
-    name: K,
-    options: ColumnOptions<CellFor<Cells, Present<Row[NoInfer<K>]>>>
-  ) => DefinitionBuilder<Row, Names, Cells>
+  readonly column: {
+    <K extends Names[number]>(
+      options: ColumnOptions<CellFor<Cells, Present<Row[NoInfer<K>]>>>
+    ): (name: K) => DefinitionBuilder<Row, Names, Cells>
+    <K extends Names[number]>(
+      name: K,
+      options: ColumnOptions<CellFor<Cells, Present<Row[NoInfer<K>]>>>
+    ): DefinitionBuilder<Row, Names, Cells>
+  }
   /** Where the query and view are kept. */
   readonly keep: (keep: TableKeep) => DefinitionBuilder<Row, Names, Cells>
   /** Initial order, toolbar controls, and columns kept visible. */
@@ -183,8 +188,9 @@ const definitionBuilder: {
     keep: TableKeep,
     opening: OpeningOptions<string>
   ): DefinitionBuilder<Row, Names, Cells> => ({
-    column: (name, options) =>
-      definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening),
+    column: dual(2, (name: string, options: ColumnOptions<string>): DefinitionBuilder<Row, Names, Cells> =>
+      definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening)
+    ),
     keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
     opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
     get definition() {
@@ -354,6 +360,35 @@ const fromDefinition: {
   })
 })
 
+const tableOf: {
+  <Cells extends CellsShape>(kit: Kit<Cells>): <Row>(metadata: Metadata<Row>) => TableBuilder<Row, Cells>
+  <Row, Cells extends CellsShape>(metadata: Metadata<Row>, kit: Kit<Cells>): TableBuilder<Row, Cells>
+} = dual(2, <Row, Cells extends CellsShape>(metadata: Metadata<Row>, kit: Kit<Cells>): TableBuilder<Row, Cells> => ({
+  columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
+    ...names: Once<Names>
+  ): DefinitionBuilder<Row, Names, Cells> => definitionBuilder(metadata, kit, names, HashMap.empty(), defaultKeep, {})
+}))
+
+const tableFromMetadata: {
+  (kit: Kit): (objectType: ObjectType) => Table<DynamicRow, ReadonlyArray<string>>
+  (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>>
+} = dual(2, (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>> => {
+  const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
+  const columns = A.map(metadata.ordered, (reader) =>
+    catalogued(metadata, resolveReader(kit, reader, {}), noParameters)
+  )
+  return {
+    metadata,
+    kit,
+    shows: (name) => A.some(columns, (column) => column.property.name === name),
+    columns,
+    problems: A.map(
+      A.filter(metadata.ordered, ({ name }) => isAddressKey(name)),
+      ({ name }) => TableProblem.NameIsAKey({ name })
+    )
+  }
+})
+
 /**
  * Makes tables: `of` for a known row's metadata, `fromMetadata` for an object type known only at run time.
  *
@@ -364,29 +399,10 @@ export const Table = {
   fromDefinition,
 
   /** Starts a typed definition for a known row. */
-  of: <Row, Cells extends CellsShape>(metadata: Metadata<Row>, kit: Kit<Cells>): TableBuilder<Row, Cells> => ({
-    columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
-      ...names: Once<Names>
-    ): DefinitionBuilder<Row, Names, Cells> => definitionBuilder(metadata, kit, names, HashMap.empty(), defaultKeep, {})
-  }),
+  of: tableOf,
 
   /** A table whose columns are known only at run time: every property of its object type, in its record's order. */
-  fromMetadata: (objectType: ObjectType, kit: Kit): Table<DynamicRow, ReadonlyArray<string>> => {
-    const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
-    const columns = A.map(metadata.ordered, (reader) =>
-      catalogued(metadata, resolveReader(kit, reader, {}), noParameters)
-    )
-    return {
-      metadata,
-      kit,
-      shows: (name) => A.some(columns, (column) => column.property.name === name),
-      columns,
-      problems: A.map(
-        A.filter(metadata.ordered, ({ name }) => isAddressKey(name)),
-        ({ name }) => TableProblem.NameIsAKey({ name })
-      )
-    }
-  }
+  fromMetadata: tableFromMetadata
 }
 
 type BuildFailure = Data.TaggedEnum<{
