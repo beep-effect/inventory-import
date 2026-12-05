@@ -1411,7 +1411,55 @@ const pickMutants = ({
  * @category programs
  */
 export const mutants: {
+  /**
+   * Data-last. Reporting an unknown mutant key before starting tests.
+   *
+   * **Example** (Reporting an unknown mutant key before starting tests)
+   *
+   * ```ts
+   * import * as Duration from "effect/Duration"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { mutants, type MutantsFlags } from "./Mutants.task.ts"
+   *
+   * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
+   * const flags: MutantsFlags = {
+   *   folder: ".", except: "", jobs: 1, keep: false, baseline: true, nice: 0,
+   *   timeout: Duration.seconds(30), proofLimit: O.none(),
+   *   all: false, list: false, sample: false, only: O.some("wrong-total")
+   * }
+   * const run = mutants(() => Effect.void)(flags).pipe(Effect.provide(Vitest.layer))
+   * const findings = await Effect.runPromise(inTree(tree, run))
+   * findings.flatMap((finding) => finding._tag === "Unknown" ? finding.keys : []) // => ["wrong-total"]
+   * ```
+   */
   (say: Say): (flags: MutantsFlags) => Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
+  /**
+   * Data-first. Refusing two conflicting mutant selections.
+   *
+   * **Example** (Refusing two conflicting mutant selections)
+   *
+   * ```ts
+   * import * as Duration from "effect/Duration"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { mutants, type MutantsFlags } from "./Mutants.task.ts"
+   *
+   * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
+   * const flags: MutantsFlags = {
+   *   folder: ".", except: "", jobs: 1, keep: false, baseline: true, nice: 0,
+   *   timeout: Duration.seconds(30), proofLimit: O.none(),
+   *   all: true, list: false, sample: true, only: O.none()
+   * }
+   * const run = mutants(flags, () => Effect.void).pipe(Effect.provide(Vitest.layer))
+   * const findings = await Effect.runPromise(inTree(tree, run))
+   * findings.map((finding) => finding._tag) // => ["Usage"]
+   * ```
+   */
   (flags: MutantsFlags, say: Say): Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
 } = dual(
   2,

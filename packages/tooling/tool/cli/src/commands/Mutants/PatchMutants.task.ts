@@ -212,9 +212,52 @@ const judged: {
  * @category programs
  */
 export const patchMutants: {
+  /**
+   * Data-last. Listing a patch mutant without running its tests.
+   *
+   * **Example** (Listing a patch mutant without running its tests)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { patchMutants } from "./PatchMutants.task.ts"
+   *
+   * const path = "packages/patches/test/math/add/mutants.json"
+   * const entry = { key: "subtract", file: "add.js", old: "+", new: "-", why: "Subtracts the second term" }
+   * const tree = { [path]: json({ package: "math", mutants: [entry] }) }
+   * const listed: Array<string> = []
+   * const run = patchMutants((finding) => Effect.sync(() => {
+   *   if (finding._tag === "Listed") listed.push(finding.key)
+   * }))({ list: true, only: O.none() }).pipe(Effect.provide(Vitest.layer))
+   * await Effect.runPromise(inTree(tree, run))
+   * listed // => ["subtract"]
+   * ```
+   */
   (
     say: SayPatchMutants
   ): (flags: PatchMutantsFlags) => Effect.Effect<void, RepoError | CheckFailed | CheckStopped, Repo | Vitest>
+  /**
+   * Data-first. Refusing a patch mutant key absent from the repository.
+   *
+   * **Example** (Refusing a patch mutant key absent from the repository)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { Vitest } from "./Vitest.service.ts"
+   * import { patchMutants } from "./PatchMutants.task.ts"
+   *
+   * const run = patchMutants({ list: true, only: O.some("missing") }, () => Effect.void).pipe(
+   *   Effect.provide(Vitest.layer),
+   *   Effect.match({ onFailure: (error) => error._tag, onSuccess: () => "listed" })
+   * )
+   * const answer = await Effect.runPromise(inTree({}, run))
+   * answer // => "CheckFailed"
+   * ```
+   */
   (
     flags: PatchMutantsFlags,
     say: SayPatchMutants
