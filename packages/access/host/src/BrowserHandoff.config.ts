@@ -1,0 +1,93 @@
+/**
+ * A member can carry a short-lived sign-in code to another browser at the issuing origin.
+ * Both stores consume Better Auth's verification row before the receiving browser gets a cookie.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as Base64Url from "effect/encoding/Base64Url"
+
+import { APIError, createAuthEndpoint } from "better-auth/api"
+import { setSessionCookie } from "better-auth/cookies"
+import { oneTimeToken } from "better-auth/plugins/one-time-token"
+
+import { hook } from "@beep/better-auth/Hooks"
+
+import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
+import { PluginStores } from "./AuthComposition.config.ts"
+
+const sameSite = (request: Request | undefined) => {
+  if (request === undefined || request.headers.get("origin") !== new URL(request.url).origin)
+    throw APIError.from("FORBIDDEN", { code: "HANDOFF_ORIGIN", message: "Open Inventory on the issuing site." })
+  return new URL(request.url).origin
+}
+
+/** Include the issuing origin in the lookup even when two hostnames reach the same database. */
+const tokensAt = (origin: string) =>
+  oneTimeToken({
+    disableClientRequest: true,
+    disableSetSessionCookie: true,
+    storeToken: {
+      type: "custom-hasher",
+      hash: (token) =>
+        Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(origin + "\n" + token))).pipe(
+          Effect.map((digest) => Base64Url.encode(new Uint8Array(digest))),
+          Effect.runPromise
+        )
+    }
+  }).endpoints
+
+const handoffRefused = () =>
+  APIError.from("BAD_REQUEST", {
+    code: "HANDOFF_REFUSED",
+    message: "That handoff code cannot be used. Start a new handoff from the signed-in browser."
+  })
+
+/**
+ * Two deliberate browser actions using Better Auth's one-time token. The native verifier returns the session to
+ * this handler so only a successful redemption can issue the receiving browser's session cookie.
+ *
+ * @category constants
+ */
+export const browserHandoff: AuthPluginDeclaration = {
+  id: "one-time-token",
+  stores: PluginStores.Enum.Both,
+  disabledPaths: [],
+  plugins: [
+    {
+      id: "one-time-token",
+      endpoints: {
+        startBrowserHandoff: createAuthEndpoint(
+          "/browser-handoff/start",
+          { method: "POST", metadata: { noStore: true } },
+          (ctx) => {
+            const native = tokensAt(sameSite(ctx.request))
+            return native.generateOneTimeToken({ context: ctx.context, headers: ctx.headers })
+          }
+        ),
+        redeemBrowserHandoff: createAuthEndpoint(
+          "/browser-handoff/redeem",
+          {
+            method: "POST",
+            metadata: { noStore: true },
+            body: oneTimeToken().endpoints.verifyOneTimeToken.options.body
+          },
+          (ctx) => {
+            const native = tokensAt(sameSite(ctx.request))
+            return hook(
+              Effect.gen(function* () {
+                const session = yield* Effect.tryPromise({
+                  try: () => native.verifyOneTimeToken({ context: ctx.context, body: ctx.body }),
+                  catch: handoffRefused
+                })
+                yield* Effect.promise(() => setSessionCookie(ctx, session, true))
+                return { status: true }
+              })
+            )
+          }
+        )
+      }
+    }
+  ]
+}

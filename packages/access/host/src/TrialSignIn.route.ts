@@ -40,6 +40,8 @@ import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
 const browserPaths = HashSet.fromIterable([
   "/api/auth/get-session",
+  "/api/auth/browser-handoff/start",
+  "/api/auth/browser-handoff/redeem",
   "/api/auth/organization/set-active",
   "/api/auth/sign-in/email",
   "/api/auth/email-otp/send-verification-otp",
