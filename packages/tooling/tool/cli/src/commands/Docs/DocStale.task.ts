@@ -402,6 +402,25 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
   )
 })
 
+/** Resolve a package name or directory to one queue. With no selector, visit every package. */
+const queuePackages = Effect.fn("Docs.queuePackages")(function* (
+  asked: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<DocPackage>, RepoError, Repo | DocExtractor> {
+  const extractor = yield* DocExtractor
+  const packages = yield* extractor.packages
+  if (O.isNone(asked)) return packages
+
+  const repo = yield* Repo
+  const name = asked.value
+  const path = repo.relative(repo.resolve(name), repo.root)
+  const chosen = A.filter(packages, (pkg) => pkg.dir === path || pkg.dir === name || pkg.name === name)
+  if (chosen.length === 1) return chosen
+  return yield* RepoError.make({
+    path: name,
+    message: "give the folder or name of one package under apps/ or packages/"
+  })
+})
+
 /**
  * Runs the documentation queue for one package or every package, with writes explicitly scoped to a review.
  *
@@ -419,21 +438,7 @@ export const docsStale = Effect.fn("Docs.stale")(function* (input: {
       path: "docs stale",
       message: "--write needs --package and cannot be combined with --seed. --reviewed needs --write."
     })
-  const repo = yield* Repo
-  const extractor = yield* DocExtractor
-  const packages = yield* extractor.packages
-  const chosen = O.match(asked, {
-    onNone: () => packages,
-    onSome: (name) => {
-      const path = repo.relative(repo.resolve(name), repo.root)
-      return A.filter(packages, (pkg) => pkg.dir === path || pkg.dir === name || pkg.name === name)
-    }
-  })
-  if (O.isSome(asked) && A.length(chosen) !== 1)
-    return yield* RepoError.make({
-      path: asked.value,
-      message: "give the folder or name of one package under apps/ or packages/"
-    })
+  const chosen = yield* queuePackages(asked)
   const queue = yield* Effect.forEach(chosen, (pkg) => stalePackage({ pkg, seed, write, reviewed }), { concurrency: 1 })
   const lines = A.flatMap(queue, (pkg) => [
     ...(pkg.written ? [out(`docs stale  wrote ${pkg.output}`)] : []),
