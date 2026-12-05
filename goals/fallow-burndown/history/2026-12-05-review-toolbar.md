@@ -40,3 +40,26 @@ caller's stacks. It keeps the same subscriptions and passes the selected steps i
 The flag explanation renderer is still called only when the sheet is open and the screen has
 flagged rows. The test-only revision `f84715520` exercises external history labels, the read-only
 toolbar, and availability of flag explanations in loaded and loading states through the public region.
+
+The history and explanation comparison passed 366 review tests at each revision. `RegionBody` fell
+from 40/77 to 36/71 cyclomatic/cognitive and from 40 to 36 measured CRAP, at 98.9% coverage on both sides.
+`ReviewHistoryButtons` measured 1/1 and `ReviewFlagExplanation` measured 4/4, each at 100% coverage.
+[Before](https://github.com/beep-effect/inventory-import/actions/runs/47518208027/artifacts/15932287821) · [After](https://github.com/beep-effect/inventory-import/actions/runs/47518208027/artifacts/15932715636)
+
+The layout comparison adds a phone-width render through the public region, including a failure with a
+retry action. All 367 review tests passed on the test-only revision `fcac4784a` and the refactor at
+`e8ff6502f`. The single labelled region contains either the phone queue or the table and owns their
+shared panels. The queue chooses its progress total for the active filter and keeps split groups in region state.
+
+| Function | Cyclomatic | Cognitive | Measured CRAP | Coverage |
+| --- | ---: | ---: | ---: | ---: |
+| `RegionBody` before | 36 | 71 | 36.0 | 100% |
+| `RegionBody` after | 22 | 44 | 22.0 | 100% |
+| `PhoneFrame` | 5 | 4 | 5.0 | 100% |
+| `PhoneQueue` | 4 | 8 | 4.0 | 100% |
+| `PhoneFooter` | 4 | 3 | 4.0 | 100% |
+| `TableFrame` | 3 | 2 | 3.0 | 100% |
+| `TableWithWorkList` | 3 | 2 | 3.0 | 100% |
+
+The parent passes the CRAP target and remains above both complexity limits.
+[Before](https://github.com/beep-effect/inventory-import/actions/runs/47518781782/artifacts/15931749229) · [After](https://github.com/beep-effect/inventory-import/actions/runs/47518781782/artifacts/15932770555)
