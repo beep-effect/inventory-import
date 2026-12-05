@@ -60,6 +60,15 @@ So the editor shows a forbidden named import as it is typed, a fifth of a second
 - The law on CI: `@beep/repo-cli#boundaries:check` ran 73.4 s in the root laws job of the same run, and finished about 1.5 min after that job started. Locally it took 50 to 65 s under the load above. It reads every source file of every workspace.
 - In CI, a forbidden named import would be reported twice, once by the package's lint task and once by the laws job, in different words. In the editor it would be reported once, since the law does not run there.
 
+## A package that already has a config
+
+Twelve workspaces have their own Oxlint config. Eight of them extend `.oxlintrc.atoms.jsonc`: `packages/review`, `access/web`, `catalog/web`, `client`, `foundation/ui-system/form`, `foundation/ui-system/ui`, `foundation/browser/browser` and `apps/inventory`. That profile already sets `no-restricted-imports`, and `review` and `form` set it in their own files too. A second trial in the catalog web, after the answer recorded in the [decision](../decisions/2026-12-05-editor-feedback-for-boundaries.md), checked whether one generated file can be added to those packages:
+
+- A generated `.oxlintrc.boundaries.json` that holds only top-level `rules`, added last to the package's `extends`, flagged the forbidden `@inventory/usage-domain` import in `oxlint --quiet src`.
+- The same run stopped flagging `./hooks/use-debounced-callback`, which the atoms profile forbids alone. A later `extends` replaces the rule's options; it does not add to them.
+
+So a generated group cannot sit beside the rule a package already inherits. The write command has to read the patterns from the profiles and the package's own config, then write their union with the boundary group. Otherwise each generated file silently switches off a law of goals/atoms. Both trial files were deleted.
+
 ## The answers this packet owes
 
 **Which check owns each boundary.** The law owns every boundary in CI: context ownership, cross-package relative paths, declarations (including one with no import), test-only dependencies, wildcard exports and their file kinds, and the special rows for tables, Drizzle and the infra stack. A generated Oxlint override can only mirror the context table for named imports, a subset of the first case, and only as early feedback. It never decides anything the law does not.
@@ -68,7 +77,7 @@ So the editor shows a forbidden named import as it is typed, a fifth of a second
 
 **How the result reaches the editor and CI.** The law reaches CI only, in the root laws job, after about a minute. A generated override would reach the editor through Oxlint's language server and CI through each package's existing lint task, with no new job and no measurable time. It needs three things this trial did not build:
 
-- one command that writes an override into every package; the [catalog web](../../../packages/catalog/web/.oxlintrc.json) and eleven other packages already have their own config to merge into;
+- one command that writes an override into every package, merging with the restrictions the [catalog web](../../../packages/catalog/web/.oxlintrc.json) and the other packages that have their own config already inherit (see "A package that already has a config");
 - a check in the law that refuses a stale override;
 - a trigger that regenerates after a manifest edit.
 

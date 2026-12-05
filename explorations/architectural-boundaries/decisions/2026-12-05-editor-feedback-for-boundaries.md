@@ -2,12 +2,15 @@
 type: Decision
 title: "How a boundary violation reaches the editor, beside the law that owns it in CI"
 date: 2026-12-05
-state: open
+state: answered
+chose: benjamin
+asked: dialog
 options:
-  - "Law in CI, generated Oxlint overrides for the editor"
+  - "Law in CI, generated Oxlint overrides in the editor"
   - "Keep the law alone"
-  - "Law plus a resolver-aware tool"
-recommended: "Law in CI, generated Oxlint overrides for the editor"
+  - "Law plus Fallow zones (resolver-aware)"
+recommended: "Law in CI, generated Oxlint overrides in the editor"
+answer: "Law in CI, generated Oxlint overrides in the editor"
 ---
 
 # How a boundary violation reaches the editor, beside the law that owns it in CI
@@ -22,21 +25,25 @@ Should anything besides the law give an author earlier feedback, and with which 
 
 ## Options
 
-- **Law in CI, generated Oxlint overrides for the editor** (recommended). The law stays the one authority. A write
+- **Law in CI, generated Oxlint overrides in the editor** (recommended). The law stays the one authority. A write
   mode of the boundary command generates each package's `no-restricted-imports` group from `allowed`, the law
   refuses a stale override, and a trigger regenerates after a manifest edit. Cost: the generator, a merge into the
   twelve packages that already have a config, and a second CI message for the same named import. Gain: the
   common mistake is underlined as it is typed. The missed cases still fail in CI.
 - **Keep the law alone.** Nothing new to maintain; every violation is found a minute into CI or by a local run of
   the law.
-- **Law plus a resolver-aware tool.** Fallow zones resolved relative and renamed imports in
+- **Law plus Fallow zones (resolver-aware).** Fallow zones resolved relative and renamed imports in
   [report 02](../research/02-boundary-checks.md). Cost: a second boundary description to keep in step with the
   law, a reversal of the [Fallow decision log](../../fallow/DECISIONS.md), which keeps its boundary rules off, and
   no editor diagnostic was shown for it in either trial.
 
 ## Answer
 
-Open.
+Benjamin chose "Law in CI, generated Oxlint overrides in the editor"; the agent recommended the same (dialog,
+2026-12-05). The law stays the one authority over every boundary. The boundary command gains a write mode that
+generates each package's restriction from `allowed`, the law refuses an override that is stale, and something
+regenerates the overrides after a manifest edit. That work is the goal
+[architectural-boundaries](../../../goals/architectural-boundaries/SPEC.md).
 
 ## Rationale
 

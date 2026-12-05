@@ -47,7 +47,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 
 - [Turbo's remote cache for every agent, worktree and machine](turbo-remote-cache/README.md) (graduated): one enrollment per machine through the CLI and a write token per machine, so every worktree reads and writes the shared turbo cache. Its [goal](../goals/turbo-remote-cache/SPEC.md) follows the approved brief.
 - [Worktree local development](worktree-local-dev/README.md) examines named local app URLs and private Docker services for concurrent agent worktrees.
-- [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
+- [Architectural boundaries](architectural-boundaries/README.md): which import boundaries Oxlint can enforce beside the repository's law. Three reports and three decisions: the law stays the authority, and its write mode generates each workspace's Oxlint restriction for the editor. Its brief waits for Benjamin; the goal `architectural-boundaries` is seeded.
 - [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
