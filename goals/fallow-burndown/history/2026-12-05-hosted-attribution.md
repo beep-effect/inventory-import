@@ -6,6 +6,7 @@ description: Two historical merge checkouts show which introduced findings faile
 
 # Reading the hosted Fallow verdict
 
+The [local boundary checks](2026-12-04-first-cleanup.md) exercised CLI versions 3.51.0 and 3.53.0.
 The [docs audit](https://github.com/beep-effect/inventory-import/actions/runs/47491125880/job/145583853626)
 ran CLI 3.53.0 from the workspace catalog through Action v3.51.0. Its sticky comment showed 78 warnings on
 changed lines. Its failure message counted 30 introduced findings across all severities.
