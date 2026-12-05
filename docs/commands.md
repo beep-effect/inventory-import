@@ -737,7 +737,7 @@ Guard application mapping requests and scrub captures
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep map capture` | Own the mapping browser and its target lock |
+| `bun run beep map capture` | Verify the signed-in landing after restart and record the guarded browser until Enter or EOF |
 | `bun run beep map cleanup` | Reconcile records from the target's exclusive capture session |
 | `bun run beep map introspect` | Send at most one GraphQL introspection request to the target, keep its dated answer or refusal in the raw folder, and refuse every later run. |
 | `bun run beep map operations` | Read a saved capture and bundles, group GraphQL operations by root fields and document hash, type them against the kept schema, and list rejected operations and unused root fields. Sends no request. |
@@ -747,7 +747,7 @@ Guard application mapping requests and scrub captures
 
 ### `bun run beep map capture`
 
-Own the mapping browser and its target lock
+Verify the signed-in landing after restart and record the guarded browser until Enter or EOF
 
 | Command | What it does |
 | --- | --- |
