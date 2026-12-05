@@ -12,8 +12,8 @@ import type * as S from "effect/Schema"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { DerivationName, DerivedProperty } from "@beep/table-schema/TableDefinition"
 
-import type { Derived } from "./Derived.rules.ts"
-import type { PropertySpec, RowOf } from "./Metadata.rules.ts"
+import type { Derived } from "@inventory/data-table/Derived.rules"
+import type { PropertySpec, RowOf } from "@inventory/data-table/Metadata.rules"
 
 /**
  * One computation, with the source it reads and the table property it produces.

@@ -121,7 +121,7 @@ export const gridKeyOf = (event: {
 
 const placeOf = (outline: GridOutline, line: number, column: number): GridFocus =>
   GridFocus.make({
-    cell: { line: lineKey(outline.lines[line]!), column: outline.columns[column]! },
+    cell: { line: lineKey(A.getUnsafe(outline.lines, line)), column: A.getUnsafe(outline.columns, column) },
     line,
     column
   })
@@ -202,7 +202,7 @@ export const gridIntent: {
   const pass = GridIntent.cases.Pass.make({})
   if (at.handle) return key === "Left" || key === "Right" || key === "Enter" || key === "Escape" ? pass : stay
   const here = settle(outline, O.some(at.focus))
-  const line = outline.lines[here.line]!
+  const line = A.getUnsafe(outline.lines, here.line)
   const lastLine = outline.lines.length - 1
   const lastColumn = outline.columns.length - 1
   const to = (lineAt: number, columnAt: number): GridIntent =>

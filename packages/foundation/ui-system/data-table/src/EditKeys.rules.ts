@@ -77,7 +77,7 @@ export const editIntent: {
   const open = (otherwise: () => EditIntent): EditIntent => {
     if (at.handle || at.control) return otherwise()
     const here = settle(outline, O.some(at.focus))
-    if (!GridLine.guards.Item(outline.lines[here.line]!)) return otherwise()
+    if (!GridLine.guards.Item(A.getUnsafe(outline.lines, here.line))) return otherwise()
     return EditAccess.match(access, {
       Viewer: otherwise,
       Editor: ({ edits }) =>

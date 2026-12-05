@@ -12,7 +12,7 @@ import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
 import { allowedGroupings, allowedMetrics } from "@beep/table-schema/AggregationPolicy"
 import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
-import * as Cell from "@inventory/data-table/Cell.component"
+import { CellCode, CellMoney, CellMoneyTotal } from "@inventory/data-table/Cell.component"
 import { floorKit } from "@inventory/data-table/FloorKit.data"
 import { asMoney } from "@inventory/data-table/FormatChoice.rules"
 import { Kit } from "@inventory/data-table/Kit.rules"
@@ -47,13 +47,13 @@ const fielded = {
 export const experimentKit = Kit.withCells(
   Kit.byValueType(floorKit, [
     Kit.valueType(unitCostType, {
-      cell: Cell.Money,
+      cell: CellMoney,
       // US dollars, two decimals at least and every decimal a cost holds, as the Currency (USD) choice writes them.
       writes: asMoney(PropertyOrConstant.cases.Constant.make({ value: "USD" })),
       // An average is rounded to a cost's own decimals and drawn by the cell above, as money
       // (decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md). This cell draws a total no cost holds,
       // a median between two costs with a fifth decimal or a sum past twelve whole digits, in dollars with every digit.
-      total: Cell.MoneyTotal,
+      total: CellMoneyTotal,
       filters: ["Exact", "Range", "Facet", "Blank"],
       metrics: allowedMetrics.Decimal,
       groupings: allowedGroupings.Decimal
@@ -64,7 +64,7 @@ export const experimentKit = Kit.withCells(
     Kit.valueType(dimensionsType, { cell: DimensionsCell, ...fielded })
   ]),
   {
-    Code: NamedCell.of(S.String, Cell.Code),
+    Code: NamedCell.of(S.String, CellCode),
     CommaList: NamedCell.of(S.Array(S.String), CommaListCell),
     VendorNames: NamedCell.of(S.Array(Vendor), VendorNamesCell),
     AddedBy: NamedCell.reading({ createdBy: S.String }, S.DateTimeUtc, AddedByCell)

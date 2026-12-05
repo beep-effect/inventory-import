@@ -93,7 +93,7 @@ export declare namespace HeadingFacts {
 }
 
 // A heading today's table shows as a plain label offers only Format and Group by where they apply, never Asc, Desc or
-// Hide, as decisions/2026-12-04-a-plain-heading-gains-a-menu-for-format-and-group.md says.
+// Hide, as the decision "a plain heading gains a menu for format and group" says.
 const sorts = (facts: HeadingFacts): boolean => !facts.plain && facts.sortable
 const hides = (facts: HeadingFacts): boolean => !facts.plain && facts.hideable
 

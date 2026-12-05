@@ -40,7 +40,7 @@ export const RefusalNote = (props: RefusalNoteProps) => {
   return (
     <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
       <p>{queryWords.refused}</p>
-      <ul className="flex list-disc flex-col gap-1 pl-5">
+      <ul className="flex list-disc flex-col gap-1 ps-5">
         {A.map(props.reasons, (reason, index) => (
           <li key={index}>{refusalSentence(reason, labelOf)}</li>
         ))}

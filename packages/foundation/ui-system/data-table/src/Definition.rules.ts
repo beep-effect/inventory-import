@@ -260,7 +260,7 @@ export const checkDefinition: {
 
 /**
  * Whether a table's definition marks a column to edit: such a table is an ARIA grid, and a table whose columns all read
- * stays a plain table (explorations/data-table, the table is an ARIA grid only where a column edits).
+ * stays a plain table (the decision "the table is an ARIA grid only where a column edits").
  *
  * @category predicates
  */

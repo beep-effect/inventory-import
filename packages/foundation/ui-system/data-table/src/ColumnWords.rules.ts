@@ -71,6 +71,6 @@ export const heldLetGoSentence = (labels: ReadonlyArray<string>): string => {
   const named =
     labels.length <= 1
       ? A.join(labels, "")
-      : `${A.join(A.dropRight(labels, 1), ", ")} and ${labels[labels.length - 1]!}`
+      : `${A.join(A.dropRight(labels, 1), ", ")} and ${A.getUnsafe(labels, labels.length - 1)}`
   return `${named} ${labels.length === 1 ? columnWords.letGo.one : columnWords.letGo.many}`
 }

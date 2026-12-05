@@ -8,7 +8,7 @@ import { pipe } from "effect/Function"
 import * as Str from "effect/String"
 
 // A label made from a field's name is the name in sentence case; a field's title is shown as written and never passes
-// through here (explorations/data-table/decisions/2026-12-04-a-fields-title-is-shown-as-written.md: "SKU" stays
+// through here (the decision "a fields title is shown as written": "SKU" stays
 // "SKU"). A column's override may relabel either.
 /**
  * A name in sentence case: `quantityOnHand` gives "Quantity on hand", `sku` gives "Sku", `StoredItem` gives

@@ -80,8 +80,8 @@ export interface Removals {
 }
 
 // Only a property override's cell receives the row beside its value, and a value type's and the floor's cells receive
-// the value alone, as explorations/data-table/decisions/2026-12-04-only-an-override-reads-the-row.md says (its answer
-// restated by explorations/data-table/decisions/2026-12-04-a-format-may-read-the-sibling-it-names.md, which superseded
+// the value alone, as the decision "only an override reads the row" says (its answer
+// restated by the decision "a format may read the sibling it names", which superseded
 // only its rejection of a sibling unit).
 /**
  * What an override's cell receives: its value, its property, and the whole row, typed.
@@ -144,7 +144,7 @@ export type ColumnProblem = Data.TaggedEnum<{
    * The column holds a value its floor cell cannot draw as its own: a value with its own value type's entry below the
    * top (a vendor's unit cost), or a list or a group of fields inside a list or a group. That such a column is reported
    * here, its nested value type's identity kept, is decided
-   * (explorations/data-table/decisions/2026-12-04-a-nested-value-keeps-its-identity-and-is-reported.md). PROVISIONAL:
+   * (the decision "a nested value keeps its identity and is reported"). PROVISIONAL:
    * how a nested value is drawn is not; that decision leaves it to the cells' step, and until then the floor draws it
    * as a count, never bare (its column problem says why), or as "not shown". Not asked yet.
    */

@@ -400,7 +400,7 @@ export const moveTarget: {
   (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<number>
 } = dual(4, (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<number> =>
   O.flatMap(indexOf(view, property), (at) => {
-    const column = view.columns[at]!
+    const column = A.getUnsafe(view.columns, at)
     if (heldByDefinition(base, property)) return O.none()
     const sameGroup = A.filterMap(
       A.map(view.columns, (other, index) => [other, index] as const),
@@ -410,7 +410,7 @@ export const moveTarget: {
           : Result.failVoid
     )
     const nearest = side === "Left" ? A.last(sameGroup) : A.head(sameGroup)
-    return O.filter(nearest, (index) => !heldByDefinition(base, view.columns[index]!.property))
+    return O.filter(nearest, (index) => !heldByDefinition(base, A.getUnsafe(view.columns, index).property))
   })
 )
 
@@ -430,7 +430,7 @@ export const moveColumn: {
       withColumns(
         view,
         A.map(view.columns, (column, index) =>
-          index === at ? view.columns[other]! : index === other ? view.columns[at]! : column
+          index === at ? A.getUnsafe(view.columns, other) : index === other ? A.getUnsafe(view.columns, at) : column
         )
       )
     )
@@ -466,11 +466,12 @@ export const reorderColumns: {
       }
     )
   )
-  const moved = A.some(placed, (column, index) => column.property !== view.columns[index]!.property)
-  const keepsGroups = A.every(placed, (column, index) => column.pin === view.columns[index]!.pin)
+  const moved = A.some(placed, (column, index) => column.property !== A.getUnsafe(view.columns, index).property)
+  const keepsGroups = A.every(placed, (column, index) => column.pin === A.getUnsafe(view.columns, index).pin)
   const keepsHeld = A.every(
     placed,
-    (column, index) => !heldByDefinition(base, column.property) || column.property === view.columns[index]!.property
+    (column, index) =>
+      !heldByDefinition(base, column.property) || column.property === A.getUnsafe(view.columns, index).property
   )
   return !moved ? O.some(view) : keepsGroups && keepsHeld ? O.some(withColumns(view, placed)) : O.none()
 })

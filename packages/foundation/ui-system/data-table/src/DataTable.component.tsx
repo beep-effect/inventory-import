@@ -172,7 +172,7 @@ const heldEdgeClass =
 // inside itself, on the side the table's cells keep theirs (`border-l`). Only a second held column is touched, so a
 // table with one held column or none is drawn as before.
 const heldSeamClass =
-  "[&_[data-pin=start]+[data-pin=start]]:border-l-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)]"
+  "[&_[data-pin=start]+[data-pin=start]]:border-s-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)]"
 
 const regionClass = `isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible ${heldEdgeClass} ${heldSeamClass}`
 

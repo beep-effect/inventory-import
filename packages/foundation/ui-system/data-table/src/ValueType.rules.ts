@@ -299,7 +299,7 @@ export class ValueTypes {
   static readonly empty: ValueTypes = new ValueTypes(HashMap.empty(), [])
 
   // The first value type of an identity wins, and a later one of that identity, or one with none, is listed as a problem
-  // at run time, as explorations/data-table/decisions/2026-12-04-a-value-types-identity-is-checked-at-run-time.md says.
+  // at run time, as the decision "a value types identity is checked at run time" says.
   /** Adds one value type; `taken` says whether it was added or listed as a problem. */
   static readonly add: {
     (

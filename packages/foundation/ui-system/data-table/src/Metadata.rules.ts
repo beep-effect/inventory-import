@@ -99,7 +99,7 @@ export interface Property<Row, K extends ColumnName<Row>> extends PropertyReader
 }
 
 // The primary key and the title property are both required options, typed by the row's names less the omitted ones, as
-// explorations/data-table/decisions/2026-12-04-key-and-title-in-the-derive-options.md says.
+// the decision "key and title in the derive options" says.
 /**
  * What the adapter needs besides the row: the port's primary key and title property, and the fields left out.
  *

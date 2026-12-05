@@ -36,7 +36,7 @@ const dayAt = (day: string): DateTime.Utc => DateTime.makeUnsafe(`${day}T00:00:0
 const written = (at: DateTime.Utc): string => DateTime.formatIsoDateUtc(at)
 
 // Each quick choice counts today, and This month and This year are the whole month and year, as
-// decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md says.
+// the decision "a quick range counts today and the whole month" says.
 const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => RangeDays } = {
   Last7Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 6 }), written), to: written(today) }),
   Last30Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 29 }), written), to: written(today) }),

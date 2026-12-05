@@ -147,7 +147,7 @@ const placeOf = (columns: ReadonlyArray<ViewColumn>, id: string) =>
   O.map(
     A.findFirstIndex(columns, (column) => column.id === id),
     (index) => ({
-      label: columns[index]!.label,
+      label: A.getUnsafe(columns, index).label,
       place: index + 1,
       of: columns.length
     })
@@ -266,7 +266,7 @@ const ReorderedColumns = (props: {
   <FacetedGroup>
     {A.map(runsOf(props.columns), (run) => (
       <ReorderedRun
-        key={run[0]!.id}
+        key={A.getUnsafe(run, 0).id}
         run={run}
         columns={props.columns}
         onToggle={props.onToggle}

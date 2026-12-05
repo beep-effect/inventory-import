@@ -68,8 +68,8 @@ export const withoutProperty: {
 
 // Under "any" a facet entry counts the rows that would show if it were ticked and nothing else changed, and under
 // "all" the rows the other conditions leave that hold the value, the facet's own choice left out, as
-// decisions/2026-12-04-a-facet-counts-what-ticking-it-shows.md and, for "all",
-// decisions/2026-12-04-a-facet-counts-the-rows-the-other-filters-leave.md say. Under "any" ticking a value adds it to
+// the decision "a facet counts what ticking it shows" and, for "all",
+// the decision "a facet counts the rows the other filters leave" say. Under "any" ticking a value adds it to
 // the facet's own choice, which is one more alternative of the whole `Or`: the count is the rows any condition keeps,
 // the facet's own ticks among them, plus those that hold the value. With no condition at all (under "all", none but the
 // facet's own) it is the rows that hold the value.

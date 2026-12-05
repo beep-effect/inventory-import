@@ -11,7 +11,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 import { catalogDayOf } from "./kit/CatalogValueTypes.data.ts"
-import { Derivation, Derivations } from "@inventory/data-table/Derivation.rules"
+import { Derivation, Derivations } from "./table/Derivation.ts"
 
 // The stocking's day is the catalog's IsoDate, held as midnight UTC on the day, and is read as the table's Day through
 // the same reading as every catalog day (`catalogDayOf`), so it always reads as the day written; one that did not would

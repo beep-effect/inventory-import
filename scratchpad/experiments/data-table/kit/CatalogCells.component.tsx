@@ -15,7 +15,7 @@ import type { DimensionsShown } from "@inventory/catalog-web/Items/ItemText.rule
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
 
-import { TitledText } from "@inventory/data-table/Cell.component"
+import { CellTitledText } from "@inventory/data-table/Cell.component"
 import type { CellProps } from "@inventory/data-table/Kit.rules"
 import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
 
@@ -24,7 +24,7 @@ import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
  *
  * @category components
  */
-export const CategoryCell = (props: CellProps<Category>) => <TitledText text={categoryWords[props.value]} />
+export const CategoryCell = (props: CellProps<Category>) => <CellTitledText text={categoryWords[props.value]} />
 
 /**
  * A set of dimensions as one line: "78.8 × 56.9 × 2.6 cm", its digits lined up.

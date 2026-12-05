@@ -23,7 +23,7 @@ import * as ReactDOMServer from "react-dom/server"
 import { inUom, itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
 import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
-import * as Cell from "@inventory/data-table/Cell.component"
+import { CellCode, CellTitledText } from "@inventory/data-table/Cell.component"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { floorKit } from "@inventory/data-table/FloorKit.data"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
@@ -69,10 +69,10 @@ const today = TablePreview.of(Result.getOrThrow(itemsMetadata), experimentKit)
       "createdAt"
     )
     .column("name", { label: labels.name })
-    .column("sku", { label: labels.sku, cell: Cell.Code })
+    .column("sku", { label: labels.sku, cell: CellCode })
     .column("category", {
       label: labels.category,
-      cell: ({ value }) => <Cell.TitledText text={categoryWords[value]} />,
+      cell: ({ value }) => <CellTitledText text={categoryWords[value]} />,
       words: (value) => categoryWords[value]
     })
     .column("uom", { label: labels.uom })

@@ -81,7 +81,7 @@ const lineAt = (tops: ReadonlyArray<number>, y: number): number => {
   let high = count - 1
   while (low < high) {
     const middle = Math.ceil((low + high) / 2)
-    if (tops[middle]! <= y) low = middle
+    if (A.getUnsafe(tops, middle) <= y) low = middle
     else high = middle - 1
   }
   return low
@@ -105,7 +105,7 @@ export const rowWindow: {
 } = dual(2, (tops: ReadonlyArray<number>, input: WindowInput): RowWindow => {
   const count = tops.length - 1
   if (count <= 0) return RowWindow.make({ segments: [], tail: 0 })
-  const total = tops[count]!
+  const total = A.getUnsafe(tops, count)
   const start = Num.clamp(input.offset, { minimum: 0, maximum: total })
   const end = start + Num.max(0, input.viewport)
   const seen = { first: lineAt(tops, start), last: Num.max(lineAt(tops, start), lineAt(tops, end - 1e-6)) }
@@ -124,8 +124,8 @@ export const rowWindow: {
           : [{ first: Num.min(near.first, line), last: Num.max(near.last, line) }]
   })
   const placed = A.mapAccum(runs, 0, (above, run) => [
-    tops[run.last + 1]!,
-    RowSegment.make({ first: run.first, last: run.last, spacer: tops[run.first]! - above })
+    A.getUnsafe(tops, run.last + 1),
+    RowSegment.make({ first: run.first, last: run.last, spacer: A.getUnsafe(tops, run.first) - above })
   ])
   return RowWindow.make({ segments: placed[1], tail: total - placed[0] })
 })

@@ -41,18 +41,18 @@ describe("a window over any body", () => {
     ([body]) => {
       const tops = lineTops(body.heights)
       const count = body.heights.length
-      const total = tops[count]!
+      const total = A.getUnsafe(tops, count)
       const window = rowWindow(tops, WindowInput.make(body))
       const drawn = drawnLines(window)
       // The rooms and the drawn lines add up to the whole height.
-      const drawnHeight = A.reduce(drawn, 0, (sum, line) => sum + body.heights[line]!)
+      const drawnHeight = A.reduce(drawn, 0, (sum, line) => sum + A.getUnsafe(body.heights, line))
       const rooms = A.reduce(window.segments, window.tail, (sum, segment) => sum + segment.spacer)
       expect(drawnHeight + rooms).toBeCloseTo(total, 6)
       // Runs in order and apart, each inside the body.
       A.forEach(window.segments, (segment, index) => {
         expect(segment.first).toBeLessThanOrEqual(segment.last)
         expect(segment.last).toBeLessThan(count)
-        if (index > 0) expect(segment.first).toBeGreaterThan(window.segments[index - 1]!.last + 1)
+        if (index > 0) expect(segment.first).toBeGreaterThan(A.getUnsafe(window.segments, index - 1).last + 1)
       })
       if (count === 0) expect(window.segments).toEqual([])
       else {
@@ -60,7 +60,7 @@ describe("a window over any body", () => {
         const start = Num.clamp(body.offset, { minimum: 0, maximum: total })
         const end = start + body.viewport
         A.forEach(A.range(0, count - 1), (line) => {
-          const meets = tops[line]! < end && tops[line + 1]! > start
+          const meets = A.getUnsafe(tops, line) < end && A.getUnsafe(tops, line + 1) > start
           if (meets) expect(drawn).toContain(line)
         })
         expect(drawn.length).toBeGreaterThan(0)
@@ -70,7 +70,10 @@ describe("a window over any body", () => {
           O.map((line) => expect(drawn).toContain(line))
         )
         // No more than the lines the view meets, the overscan each side and the kept line.
-        const met = A.filter(A.range(0, count - 1), (line) => tops[line]! < end && tops[line + 1]! > start).length
+        const met = A.filter(
+          A.range(0, count - 1),
+          (line) => A.getUnsafe(tops, line) < end && A.getUnsafe(tops, line + 1) > start
+        ).length
         expect(drawn.length).toBeLessThanOrEqual(Math.max(met, 1) + 2 * body.overscan + 1)
       }
     },

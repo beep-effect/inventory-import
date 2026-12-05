@@ -182,7 +182,7 @@ interface Bucket<Row> {
 }
 
 // Grouping by a column whose own format reads a unit from a sibling keys on the value and its unit together
-// (decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md, `sameInItsUnit` in `Calculate.rules.ts`, which
+// (the decision "a quantity groups by its value and unit", `sameInItsUnit` in `Calculate.rules.ts`, which
 // Distinct reads too), so 10 EA and 10 BX are two groups, each a quantity in one unit, and their subtotals add like
 // with like.
 const sameBucket = <Row>(

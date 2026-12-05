@@ -78,7 +78,7 @@ export const coverageOf: {
 } = dual(2, (cells: ReadonlyArray<TotalCell>, type: PropertyType): number => filledCells(cells, type).length)
 
 // Sum, Average, Min, Max and the median read "Mixed units" when the rows holding a value hold more than one unit of
-// the column's own definition, as decisions/2026-12-04-every-value-calculation-reads-mixed-units.md says.
+// the column's own definition, as the decision "every value calculation reads mixed units" says.
 /**
  * The one unit every cell with a value holds, or `MixedUnits` when they hold more than one (a cell with no unit counting
  * as one of its own). Count, Filled and Distinct count rows and values, never quantities, so they never ask.
@@ -107,7 +107,7 @@ const isFloatKind = (tag: PropertyTypeKind): boolean => A.contains<PropertyTypeK
 
 // A sum, an average or a median of floats is held at the 7 significant digits a float keeps ("763.4", out of range
 // beyond single precision's range) and of doubles at 15, so binary noise is never shown, as
-// decisions/2026-12-04-a-float-total-shows-the-digits-its-type-keeps.md says.
+// the decision "a float total shows the digits its type keeps" says.
 const floatTotal = (
   tag: PropertyTypeKind,
   calculation: Calculation,
@@ -196,12 +196,12 @@ const halfEven = (numerator: bigint, divisor: bigint): bigint => {
 
 // An average of a decimal whose type states the most decimals its values may hold (a unit cost's, read from its value
 // type's schema) is rounded once, half to even, to those decimals, as
-// decisions/2026-12-04-an-average-of-money-keeps-the-columns-decimals.md says.
+// the decision "an average of money keeps the columns decimals" says.
 const statedDecimals = (type: PropertyType): O.Option<number> => (type.type === "Decimal" ? type.scale : O.none())
 
 // An average of a column whose type states no decimals is exact division rounded once, half to even, at two decimals
 // more than the most any value holds (an Integer's to 2; of floats and doubles, a double, printed with every digit it
-// holds), as decisions/2026-12-04-an-average-of-whole-numbers-shows-two-decimals.md says.
+// holds), as the decision "an average of whole numbers shows two decimals" says.
 const averageOf = (
   type: PropertyType,
   values: A.NonEmptyReadonlyArray<unknown>,
@@ -249,7 +249,7 @@ const ordered = (column: TotalColumn, values: ReadonlyArray<unknown>): ReadonlyA
   })
 
 // The median of an even count is the mean of the middle two, and of days the earlier, as
-// decisions/2026-12-04-the-median-of-an-even-count.md says.
+// the decision "the median of an even count" says.
 // The mean is exact for whole numbers, longs and decimals (half of a sum has at most one more decimal: 1 and 2 give
 // 1.5) and a / 2 + b / 2 as a double for floats and doubles (no overflow); a whole-number median is drawn as a decimal,
 // since it may carry .5.
@@ -343,7 +343,7 @@ const equalsOf = (type: PropertyType, locale: string): ((self: unknown, that: un
   )
 
 // A value of a column whose own format reads a unit is its number and its unit together, for its groups and its
-// Distinct alike, as decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md says.
+// Distinct alike, as the decision "a quantity groups by its value and unit" says.
 /**
  * Whether two values of a column that reads a unit are the same value: the same number by the data type's equality,
  * and the same unit (both blank, or one text). Grouping and Distinct both key on it.
@@ -361,7 +361,7 @@ export const sameInItsUnit =
 const sameUnit = O.makeEquivalence(Str.Equivalence)
 
 // A list column counts its distinct elements, as the facets and the filters read a list, and a blank is never a
-// distinct value, as decisions/2026-12-04-distinct-of-a-list-counts-its-elements.md says.
+// distinct value, as the decision "distinct of a list counts its elements" says.
 const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number =>
   PropertyType.matchOrElse(
     column.type,

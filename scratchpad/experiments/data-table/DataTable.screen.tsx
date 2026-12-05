@@ -44,9 +44,10 @@ import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
-import * as Cell from "@inventory/data-table/Cell.component"
+import { CellBlank, CellMismatch, CellMissing, CellRefused } from "@inventory/data-table/Cell.component"
 import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
-import { EditableCell, EditLineBar } from "@inventory/data-table/CellEditor.component"
+import { EditableCell } from "@inventory/data-table/EditableCell.component"
+import { EditLineBar } from "@inventory/data-table/EditLineBar.component"
 import { theirValue } from "@inventory/data-table/CellEditor.rules"
 import { EditIntent } from "@inventory/data-table/values/EditKeys.value"
 import type { EditAccess } from "@inventory/data-table/values/EditKeys.value"
@@ -89,7 +90,8 @@ import { searchTextOf } from "@inventory/data-table/DataTableSearch.atoms"
 import { DataTableSearch } from "@inventory/data-table/DataTableSearch.component"
 import { totalsWords } from "@inventory/data-table/TotalsWords.data"
 import { typeIcon } from "@inventory/data-table/TypeIcon.rules"
-import { LeftOutNote, UntypedNote } from "@inventory/data-table/UntypedNote.component"
+import { LeftOutNote } from "@inventory/data-table/LeftOutNote.component"
+import { UntypedNote } from "@inventory/data-table/UntypedNote.component"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
@@ -260,11 +262,11 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
 const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode => {
   const drawn = column.draw(row)
   const inner = Drawn.$match(drawn, {
-    Blank: () => <Cell.Blank />,
-    Missing: () => <Cell.Missing />,
+    Blank: () => <CellBlank />,
+    Missing: () => <CellMissing />,
     Shown: ({ element }) => element,
-    Mismatch: ({ expected }) => <Cell.Mismatch expected={expected} />,
-    Refused: ({ reason, text }) => <Cell.Refused reason={reason} text={text} />
+    Mismatch: ({ expected }) => <CellMismatch expected={expected} />,
+    Refused: ({ reason, text }) => <CellRefused reason={reason} text={text} />
   })
   return alignsRight(column.property.definition.dataType) ? (
     <div className="text-end tabular-nums">{inner}</div>
@@ -282,10 +284,10 @@ const cellContent = <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Ro
 const drawnContent = (drawn: Drawn): React.ReactNode =>
   Drawn.$match(drawn, {
     Blank: () => null,
-    Missing: () => <Cell.Missing />,
+    Missing: () => <CellMissing />,
     Shown: ({ element }) => element,
-    Mismatch: ({ expected }) => <Cell.Mismatch expected={expected} />,
-    Refused: ({ reason, text }) => <Cell.Refused reason={reason} text={text} />
+    Mismatch: ({ expected }) => <CellMismatch expected={expected} />,
+    Refused: ({ reason, text }) => <CellRefused reason={reason} text={text} />
   })
 
 // What a calculation gave, as its cell reads it: a count in plain figures (PT5, `formatCount`: "133 of 155" for Filled), a value in the

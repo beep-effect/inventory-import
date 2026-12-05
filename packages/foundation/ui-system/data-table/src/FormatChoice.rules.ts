@@ -169,7 +169,7 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
 ]
 
 // PF3: "Relative to today, within a day" is listed wherever the type admits it, whatever the column holds, as
-// explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md
+// the decision "a column lists every admitted format with declared parameters"
 // lists every admitted rule; it comes last on a day and an instant alike, after every preset that writes the value out.
 const relativeLast = (presets: ReadonlyArray<DatetimePreset>): ReadonlyArray<DatetimePreset> =>
   A.appendAll(
@@ -235,7 +235,7 @@ const flagChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> 
   )
 
 // A column lists each rule its data type admits with the parameters its table declares, and nobody types one, as
-// explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md says.
+// the decision "a column lists every admitted format with declared parameters" says.
 /**
  * The format choices of one column: each rule its data type admits, with the parameters its table declares, kept only
  * where the formats policy passes it (a sibling that is missing or not text is never offered).
@@ -285,7 +285,7 @@ const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
     O.flatMap(figureOf)
   )
 
-// explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
+// the decision "a column that reads a unit lists only formats that keep it": a column
 // whose own format reads a unit from a sibling lists only the choices that keep that unit.
 /**
  * A column's choices less those that drop the unit its own format reads from a sibling. Read from each choice's rule by
@@ -328,7 +328,7 @@ export const choiceOf: {
 )
 
 // A group of a column is keyed on its value and its unit
-// (decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md, `sameInItsUnit` in `Calculate.rules.ts`), so a
+// (the decision "a quantity groups by its value and unit", `sameInItsUnit` in `Calculate.rules.ts`), so a
 // group names its unit after the value when the chosen rule reads none of its own (Number, Thousands), and the headings
 // of 0 BX and 0 EA never read the same; a rule that reads the sibling already says it.
 const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
@@ -341,7 +341,7 @@ const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
   })
 
 // One set of words per column, read from the chosen format
-// (decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md): a yes or no chosen in its table's
+// (the decision "a yes no column offers the words its table declares"): a yes or no chosen in its table's
 // declared words is said in them by the facet list and the filter menu too, as its cells, cards and group headings draw
 // it. A yes-or-no rule is the one choice that names a column's words; every other keeps the column's own.
 const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<string>> =>

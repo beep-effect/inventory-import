@@ -20,6 +20,7 @@ import * as React from "react"
 
 import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
@@ -453,7 +454,7 @@ interface FilterFieldSelectorProps extends FilterSelectorProps {
 
 // The row a column starts with, as today's `getDefaultFilter`: its first comparison and no value.
 const defaultDraft = (column: FilterMenuColumn): RowDraft => ({
-  property: column.id as RowDraft["property"],
+  property: PropertyApiName.make(column.id),
   operator: A.headNonEmpty(column.operators).value,
   texts: []
 })

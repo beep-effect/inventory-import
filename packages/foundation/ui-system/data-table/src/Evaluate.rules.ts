@@ -143,7 +143,7 @@ const decodeOperands = (
 // The three text leaves fold both sides (capitals and accents ignored, `fold`) and "is" on text is exact (a code), as
 // decided (text-matches-with-capitals-and-accents-ignored). PROVISIONAL R13, the rest, not asked: the filter's
 // orderings on text (less than, greater than) use the sort's collator;
-// decisions/2026-12-04-text-sorts-in-the-persons-language.md decides the sort only, and the filter's orderings are
+// the decision "text sorts in the persons language" decides the sort only, and the filter's orderings are
 // assumed to follow it.
 const textTest =
   (locale: string, test: (value: string, operand: string) => boolean) =>

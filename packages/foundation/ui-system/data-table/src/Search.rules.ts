@@ -120,7 +120,7 @@ const isText = (type: PropertyType): boolean =>
 
 // The search box reads the table's named columns that hold text, or a list of texts, each as the person reads it (in
 // the owner's words where the column gives them, else as stored), as
-// decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
+// the decision "search reads the text columns as shown" says.
 /**
  * The columns a table's search box reads: each named column of text or of a list of texts, in the owner's words where
  * the column gives them.

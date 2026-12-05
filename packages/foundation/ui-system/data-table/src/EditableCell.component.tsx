@@ -36,11 +36,11 @@ import { Spinner } from "@inventory/ui/components/spinner"
 import type { CellEditKit } from "./CellEdit.atoms.ts"
 import type { Intent, State } from "./CellEdit.state.ts"
 import { Intent as IntentOf, Message, State as StateOf } from "./CellEdit.state.ts"
-import { calendarOpenOf, highlightedOf } from "./CellEditor.atoms.ts"
 import { editorKeyOf, tabTarget } from "./EditKeys.rules.ts"
 import { conflictSentence } from "./EditLog.rules.ts"
 import { EditorKind } from "./EditPolicy.rules.ts"
 import { conflictWords, editorWords, logWords } from "./EditWords.data.ts"
+import { calendarOpenOf, highlightedOf } from "./EditableCell.atoms.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { itemLine } from "./GridMove.rules.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
@@ -303,10 +303,8 @@ const ChoiceEditor = <Row,>(
             focusCell(cell)
           }}
           onPointerDownOutside={(event) => {
-            if (
-              event.target instanceof Node &&
-              O.exists(cellElement(cell), (element) => element.contains(event.target as Node))
-            )
+            const target = event.target
+            if (target instanceof Node && O.exists(cellElement(cell), (element) => element.contains(target)))
               event.preventDefault()
           }}
         >
@@ -512,32 +510,3 @@ export const EditableCell = <Row,>(props: EditableCellProps<Row>) => {
     )
   })
 }
-
-/**
- * The line under the toolbar: what this visit's last save, undo or explanation did, naming the record, with Undo where
- * the newest saved edit may be undone. Not drawn, and taking no height, until the first.
- *
- * @category components
- */
-export const EditLineBar = <Row,>(props: { readonly kit: CellEditKit<Row> }) =>
-  O.match(useAtomValue(props.kit.line), {
-    onNone: () => null,
-    onSome: (line) => (
-      <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-1 px-1 text-sm">
-        <span>{line.lead}</span>
-        {line.undo ? (
-          <>
-            <span aria-hidden>·</span>
-            <Button variant="ghost" size="xs" onClick={props.kit.undo}>
-              {logWords.undo}
-            </Button>
-          </>
-        ) : null}
-        {A.map(line.after, (sentence) => (
-          <span key={sentence} className="text-muted-foreground">
-            {sentence}
-          </span>
-        ))}
-      </p>
-    )
-  })

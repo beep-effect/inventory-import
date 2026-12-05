@@ -13,7 +13,7 @@ import * as ReactDOMServer from "react-dom/server"
 
 import { CellName } from "@beep/table-schema/TableDefinition"
 
-import * as Cell from "@inventory/data-table/Cell.component"
+import { CellMismatch } from "@inventory/data-table/Cell.component"
 import { asANumber } from "@inventory/data-table/FormatChoice.rules"
 import type { CellEntry, CellProps } from "@inventory/data-table/Kit.rules"
 import { Drawn, Kit } from "@inventory/data-table/Kit.rules"
@@ -147,7 +147,7 @@ describe("a named cell in a column", () => {
     const drawn = column("code").draw(line)
     expect(drawn).toEqual(Drawn.Mismatch({ expected: "@inventory/data-table/Sku" }))
     const screenWords = Drawn.$is("Mismatch")(drawn)
-      ? ReactDOMServer.renderToStaticMarkup(React.createElement(Cell.Mismatch, { expected: drawn.expected }))
+      ? ReactDOMServer.renderToStaticMarkup(React.createElement(CellMismatch, { expected: drawn.expected }))
       : ""
     expect(screenWords).toContain(">Not a valid sku</span>")
     expect(markup(column("sku").draw(line))).toBe("sku ABC-1234")

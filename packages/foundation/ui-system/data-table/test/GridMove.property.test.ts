@@ -74,7 +74,7 @@ const atOf = (outline: GridOutline, shape: Shape): GridAt => {
   const column = shape.column % outline.columns.length
   return GridAt.make({
     focus: GridFocus.make({
-      cell: { line: lineKey(outline.lines[line]!), column: outline.columns[column]! },
+      cell: { line: lineKey(A.getUnsafe(outline.lines, line)), column: A.getUnsafe(outline.columns, column) },
       line,
       column
     }),
@@ -101,16 +101,16 @@ describe("a key press over any grid", () => {
       const intent = gridIntent(outline, at, shape.key)
       if (GridIntent.guards.Focus(intent)) expect(exists(outline, intent.cell)).toBe(true)
       if (GridIntent.guards.Open(intent) || GridIntent.guards.Close(intent))
-        expect(GridLine.guards.Group(outline.lines[lineIndex(outline, intent.line)]!)).toBe(true)
+        expect(GridLine.guards.Group(A.getUnsafe(outline.lines, lineIndex(outline, intent.line)))).toBe(true)
       // The stop over a table that lost lines and columns since it was taken.
       const fewer: GridOutline = {
         ...outline,
         lines: [
-          outline.lines[0]!,
+          A.getUnsafe(outline.lines, 0),
           ...A.filter(outline.lines.slice(1, -1), (_, index) => index % 2 === 0),
-          outline.lines.at(-1)!
+          A.getUnsafe(outline.lines, outline.lines.length - 1)
         ],
-        columns: [outline.columns.at(-1)!]
+        columns: [A.getUnsafe(outline.columns, outline.columns.length - 1)]
       }
       expect(exists(fewer, settle(fewer, O.some(at.focus)).cell)).toBe(true)
     },
@@ -133,7 +133,7 @@ describe("a key press over any grid", () => {
         })
         const returned = gridIntent(outline, there, backward)
         // On a group's row Left closes the group; it is one stop and does not move.
-        if (GridLine.guards.Group(outline.lines[there.focus.line]!)) return
+        if (GridLine.guards.Group(A.getUnsafe(outline.lines, there.focus.line))) return
         expect(returned).toEqual(GridIntent.cases.Focus.make({ cell: at.focus.cell }))
       }
       back("Down", "Up")
