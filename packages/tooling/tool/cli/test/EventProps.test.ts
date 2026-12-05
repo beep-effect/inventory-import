@@ -270,6 +270,16 @@ type ItemProps = {
     expect(at(source)).toEqual([])
   })
 
+  it("follows local props through wrappers and reads an indexed member from the second intersection part", () => {
+    const source = `type Identity = { id: string }
+interface Actions { save: () => void; pending: boolean }
+type Combined = Identity & Actions
+type EventFields = { onSave: Combined["save"]; onPending: Combined["pending"] }
+type ScreenProps = Readonly<(EventFields & Identity)>
+`
+    expect(at(source)).toEqual(["4 onPending NotFunction"])
+  })
+
   it("passes a type the file does not declare, which it cannot follow: an imported handler, a type parameter, typeof", () => {
     const source = `import type * as React from "react"
 import type { Handler } from "./handlers.ts"
