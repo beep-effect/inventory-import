@@ -38,10 +38,9 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../src/Cli.errors.ts"
 import { sayEnding } from "../src/Ending.rules.ts"
 import { GitHubMint } from "../src/commands/Secrets/SecretCapture.schema.ts"
-import type { GitHubSecretProviderShape } from "../src/commands/Secrets/SecretCapture.service.ts"
+import type { GitHubSecretProviderShape, SecretVault } from "../src/commands/Secrets/SecretCapture.service.ts"
 import {
   GitHubSecretProvider,
-  type SecretVault,
   gitHubSecretProvider,
   secretVaultLive
 } from "../src/commands/Secrets/SecretCapture.service.ts"
@@ -67,27 +66,33 @@ const decodeTemplate = S.decodeUnknownEffect(
 )
 
 const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
-const answer =
-  (stdout: string, diagnostic = canary) =>
-  (code: number) => {
-    const bytes = Stream.make(stdout).pipe(Stream.encodeText)
-    const stderr = Stream.make(diagnostic).pipe(Stream.encodeText)
-    const status = ChildProcessSpawner.ExitCode(code)
-    return ChildProcessSpawner.makeHandle({
-      pid: ChildProcessSpawner.ProcessId(1),
-      exitCode: Effect.succeed(status),
-      exitStatus: Effect.succeed(Exited({ code: status })),
-      isRunning: Effect.succeed(false),
-      kill: () => Effect.void,
-      stdin: Sink.drain,
-      stdout: bytes,
-      stderr,
-      all: stderr,
-      getInputFd: () => Sink.drain,
-      getOutputFd: () => Stream.empty,
-      unref: Effect.succeed(Effect.void)
-    })
-  }
+const answer = ({
+  stdout,
+  code,
+  diagnostic = canary
+}: {
+  readonly stdout: string
+  readonly code: number
+  readonly diagnostic?: string
+}) => {
+  const bytes = Stream.make(stdout).pipe(Stream.encodeText)
+  const stderr = Stream.make(diagnostic).pipe(Stream.encodeText)
+  const status = ChildProcessSpawner.ExitCode(code)
+  return ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(1),
+    exitCode: Effect.succeed(status),
+    exitStatus: Effect.succeed(Exited({ code: status })),
+    isRunning: Effect.succeed(false),
+    kill: () => Effect.void,
+    stdin: Sink.drain,
+    stdout: bytes,
+    stderr,
+    all: stderr,
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+    unref: Effect.succeed(Effect.void)
+  })
+}
 
 const exercise = Effect.fnUntraced(function* ({
   mint: mintResult,
@@ -131,7 +136,7 @@ const exercise = Effect.fnUntraced(function* ({
         expect(command.options.stdout).toBe("pipe")
         if (A.contains(command.args, "--generate-password=letters,digits,symbols,32")) {
           expect(command.options.stdin).toBe("ignore")
-          return answer(output, planted)(createCode)
+          return answer({ stdout: output, diagnostic: planted, code: createCode })
         }
         const stdin = command.options.stdin
         if (!Stream.isStream(stdin))
@@ -145,15 +150,15 @@ const exercise = Effect.fnUntraced(function* ({
           )
         )
         expect(Redacted.value(template.fields[0].value) === canary).toBe(true)
-        return answer(output)(0)
+        return answer({ stdout: output, code: 0 })
       }
       expect(command.options.stdin).toBe("ignore")
       if (A.contains(command.args, "--no-newline")) {
         expect(command.options.stdout).toBe("pipe")
-        return answer(readBack, planted)(verifyCode)
+        return answer({ stdout: readBack, diagnostic: planted, code: verifyCode })
       }
       expect(command.options.stdout).toBe("ignore")
-      return answer("")(verifyCode)
+      return answer({ stdout: "", code: verifyCode })
     })
   )
   const stdout: Array<string> = []
@@ -375,7 +380,7 @@ it.effect(
         return Effect.die(RepoError.make({ path: "secret capture test", message: "Expected an op key read" }))
       expect(command.command).toBe("op")
       expect(command.args).toEqual(["read", input.keyRef])
-      return Effect.succeed(answer(pem)(0))
+      return Effect.succeed(answer({ stdout: pem, code: 0 }))
     })
     const http = HttpClient.make((request, url) => {
       if (request.method === "DELETE") {
