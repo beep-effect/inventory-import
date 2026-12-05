@@ -1,4 +1,4 @@
-name: Measure category rewrites on the documentation maintenance fixtures
+name: Compare XLSX date format classification and section scanning
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,15 +13,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [742e49eccf931d6bf948d2632752836004735ce0, bd9afa40c0194b6dc95d1dee5f62c7e69d9cfec0]
+        source: [79a3fcb696fdbd098af70c6d769fdbdb395a8239, ebaa75018d5db189f91e8a45132d8dea90a50444]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
           persist-credentials: false
-          fetch-depth: 0
-      - name: Use the same CRLF category fixture on both revisions
-        run: git show bd9afa40c0194b6dc95d1dee5f62c7e69d9cfec0:packages/tooling/tool/cli/test/DocBlock.test.ts > packages/tooling/tool/cli/test/DocBlock.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -31,13 +28,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/DocBlock.test.ts test/DocExtract.test.ts test/DocLoopReview.test.ts test/DocLeadFix.test.ts test/DocMaintenance.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/DocBlock.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/foundation/modeling/xlsx
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/numberFormat.ts --coverage.reportsDirectory="$RUNNER_TEMP/date-formats"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/date-formats" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: doc-category-repairs-${{ matrix.source }}
+          name: date-formats-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/laws/coverage-final.json
+            ${{ runner.temp }}/date-formats/coverage-final.json
