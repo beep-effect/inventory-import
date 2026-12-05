@@ -95,6 +95,8 @@ starting the streak again at one.
 
 The next eligible candidates arrived while a main push was still running. The push on `a836a063f32ce17d7fdb3e2096ac623252306afe`
 was [cancelled](https://github.com/beep-effect/inventory-import/actions/runs/47302982177), breaking the sequence again.
+The [Actions jobs endpoint](https://api.github.com/repos/beep-effect/inventory-import/actions/runs/47302982177/jobs)
+reports zero jobs for that run, so the cancellation has no job log to attribute.
 The next push contains the cleanup and Alchemy updates, [#1049](https://github.com/beep-effect/inventory-import/pull/1049)
 and [#1046](https://github.com/beep-effect/inventory-import/pull/1046). Their timelines both record `merged`
 at 09:05:54 UTC. Their merge-group runs

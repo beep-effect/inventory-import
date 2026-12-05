@@ -111,8 +111,10 @@ most of it is research.
 - [x] **The queue holds.** `main`'s ruleset has the merge queue, the required checks run for the queue's own event,
       and a planted pair of pull requests that each pass and fail together is refused by it: the stack's test, and
       the pair's run.
-- [ ] **Each failing job has its cause written down**, as a flake, a limit under load or two branches that met, and
-      each flake is fixed or its test rewritten: the plan's table, one line a job.
+- [x] **Each failing job has its cause written down**, as a flake, a limit under load or two branches that met, and
+      each flake is fixed or its test rewritten. The [plan's audit](PLAN.md#step-2-why-main-failed) found no flakes in
+      its baseline CI window. The [live queue receipt](history/2026-12-04-live-queue-merge-runs.md) records the later
+      streak resets, including the review grid timing failure fixed by #1060.
 - [x] **The reference point moves forward after CI passes.** A passing push run advances it and a failing run
       leaves it in place. The ruleset refuses deletion and rewrites, with no bypass
       ([decision](../../explorations/ideal-architecture/decisions/2026-12-03-the-reference-point-moves-forward-only.md)).
