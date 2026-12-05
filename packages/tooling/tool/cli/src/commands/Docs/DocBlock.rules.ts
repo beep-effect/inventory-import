@@ -208,89 +208,97 @@ const parseDoc = (raw: string): O.Option<ts.JSDoc> => {
 const isDocTag = (node: ts.Node): node is ts.JSDocTag =>
   node.kind >= ts.SyntaxKind.FirstJSDocTagNode && node.kind <= ts.SyntaxKind.LastJSDocTagNode
 
-// TypeScript treats some code in fences as tags. Their spans locate the real tags once fenced spans are excluded.
-const tagsOf = ({
-  raw,
-  lines,
-  code,
-  doc,
-  preserveMarkdown
-}: {
+interface TagSource {
   readonly raw: string
   readonly lines: ReadonlyArray<BlockLine>
   readonly code: ReadonlyArray<BlockProblem["range"]>
-  readonly doc: ts.JSDoc
+  readonly doc?: ts.JSDoc
   readonly preserveMarkdown?: boolean
-}): ReadonlyArray<BlockTag> => {
-  let tags = A.empty<BlockTag>()
+}
+
+const tagNodes = ({ doc, preserveMarkdown }: { readonly doc: ts.JSDoc; readonly preserveMarkdown: boolean }) => {
   const nodes = A.empty<ts.JSDocTag>()
   const visit = (node: ts.Node): void => {
     if (isDocTag(node)) nodes.push(node)
     ts.forEachChild(node, visit)
   }
   visit(doc)
-  const ordered =
-    preserveMarkdown === true
-      ? A.sort(
-          nodes,
-          Order.mapInput(Order.Number, (node: ts.JSDocTag) => node.pos)
-        )
-      : nodes
+  return preserveMarkdown
+    ? A.sort(
+        nodes,
+        Order.mapInput(Order.Number, (node: ts.JSDocTag) => node.pos)
+      )
+    : nodes
+}
+
+// TypeScript can see tags in code. Only tags in the block's prose have a source line.
+const lineOfTag = (source: TagSource) => (start: number) => {
+  if (A.some(source.code, ([from, to]) => from <= start && start < to)) return O.none<number>()
+  return A.findFirstIndex(
+    source.lines,
+    ({ range, text }) =>
+      range[0] <= start && start < range[1] && !(source.preserveMarkdown === true && isTagBoundary(Str.trim(text)))
+  )
+}
+
+const tagValue = ({
+  rawValue,
+  end,
+  stopsAtMarkdown
+}: {
+  readonly rawValue: string
+  readonly end: number
+  readonly stopsAtMarkdown: boolean
+}) => {
+  const [first, ...rest] = A.map(A.fromIterable(Str.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)(rawValue)), (match) => {
+    const offset = match.index ?? 0
+    const written = Str.trimEnd(match[1] ?? "")
+    return {
+      text: Str.trim(offset === 0 ? written : Str.replace(/^[ \t]*\* ?/, "")(written)),
+      end: end + offset + written.length
+    }
+  })
+  const parts = A.prepend(
+    A.takeWhile(rest, ({ text }) => !isBlank(text) && !isFenceLine(text) && !(stopsAtMarkdown && isTagBoundary(text))),
+    first ?? { text: "", end }
+  )
+  return {
+    value: Str.trim(
+      A.join(
+        A.map(parts, (part) => part.text),
+        "\n"
+      )
+    ),
+    valueEnd: O.getOrElse(
+      O.map(A.last(parts), (part) => part.end),
+      () => end
+    )
+  }
+}
+
+const blockTags = (source: TagSource): ReadonlyArray<BlockTag> => {
+  const parsed = O.orElse(O.fromNullishOr(source.doc), () => parseDoc(source.raw))
+  if (O.isNone(parsed)) return []
+  const doc = parsed.value
+  const preserveMarkdown = source.preserveMarkdown === true
+  const ordered = tagNodes({ doc, preserveMarkdown })
+  const tags = A.empty<BlockTag>()
   for (const [index, node] of ordered.entries()) {
     const start = node.pos - doc.pos
+    const line = lineOfTag(source)(start)
+    if (O.isNone(line)) continue
     const end = node.tagName.end - doc.pos
-    if (!A.some(code, ([from, to]) => from <= start && start < to)) {
-      const line = A.findFirstIndex(
-        lines,
-        ({ range, text }) =>
-          range[0] <= start && start < range[1] && !(preserveMarkdown === true && isTagBoundary(Str.trim(text)))
-      )
-      if (O.isSome(line)) {
-        // A callback or typedef can own other tag nodes. Each tag gets only the text before the next tag.
-        const next = ordered[index + 1]
-        const valueLimit =
-          preserveMarkdown === true
-            ? Math.min(node.end - doc.pos, (next?.pos ?? doc.end) - doc.pos, raw.length - 2)
-            : node.end - doc.pos
-        const rawValue = Str.slice(end, valueLimit)(raw)
-        const [first, ...rest] = A.map(
-          A.fromIterable(Str.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)(rawValue)),
-          (match) => {
-            const offset = match.index ?? 0
-            const written = Str.trimEnd(match[1] ?? "")
-            return {
-              text: Str.trim(offset === 0 ? written : Str.replace(/^[ \t]*\* ?/, "")(written)),
-              end: end + offset + written.length
-            }
-          }
-        )
-        const parts = A.prepend(
-          A.takeWhile(
-            rest,
-            ({ text }) =>
-              !isBlank(text) &&
-              !isFenceLine(text) &&
-              (!(preserveMarkdown === true || node.tagName.text === "category") || !isTagBoundary(text))
-          ),
-          first ?? { text: "", end }
-        )
-        tags = A.append(tags, {
-          name: node.tagName.text,
-          value: Str.trim(
-            A.join(
-              A.map(parts, (part) => part.text),
-              "\n"
-            )
-          ),
-          line: line.value,
-          range: [start, end],
-          valueEnd: O.getOrElse(
-            O.map(A.last(parts), (part) => part.end),
-            () => end
-          )
-        })
-      }
-    }
+    // A nested tag starts a new range when repairing Markdown, even if TypeScript places it inside the parent tag.
+    const limit = preserveMarkdown
+      ? Math.min(node.end - doc.pos, (ordered[index + 1]?.pos ?? doc.end) - doc.pos, source.raw.length - 2)
+      : node.end - doc.pos
+    const name = node.tagName.text
+    const value = tagValue({
+      rawValue: Str.slice(end, limit)(source.raw),
+      end,
+      stopsAtMarkdown: preserveMarkdown || name === "category"
+    })
+    tags.push({ name, ...value, line: line.value, range: [start, end] })
   }
   return tags
 }
@@ -645,27 +653,6 @@ const fencesOf = ({
   })
   return O.isSome(open) ? A.append(fences, open.value) : fences
 }
-
-const blockTags = ({
-  raw,
-  lines,
-  code,
-  doc,
-  preserveMarkdown
-}: {
-  readonly raw: string
-  readonly lines: ReadonlyArray<BlockLine>
-  readonly code: ReadonlyArray<BlockProblem["range"]>
-  readonly doc?: ts.JSDoc
-  readonly preserveMarkdown?: boolean
-}): ReadonlyArray<BlockTag> =>
-  O.match(
-    O.orElse(O.fromNullishOr(doc), () => parseDoc(raw)),
-    {
-      onNone: () => A.empty<BlockTag>(),
-      onSome: (doc) => tagsOf({ raw, lines, code, doc, ...(preserveMarkdown === true ? { preserveMarkdown } : {}) })
-    }
-  )
 
 const removeTagRange =
   (raw: string) =>
