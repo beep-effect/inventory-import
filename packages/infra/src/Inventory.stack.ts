@@ -52,7 +52,9 @@ import {
   modelCollectorFor,
   modelKeyFor,
   planFor,
+  previewAccountVariable,
   previewPasswordVariable,
+  stagingPasswordVariable,
   telemetryFor,
   testPasswordOf,
   withoutModelKeyFlag
@@ -60,6 +62,12 @@ import {
 import { authIntegration } from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
+import {
+  productionAccountVariable,
+  stagingAccountVariable,
+  stagingCloudflareConfigLayer,
+  stagingTokenVariable
+} from "./internal/staging.ts"
 
 /**
  * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
@@ -218,7 +226,7 @@ export const inventory = Effect.gen(function* () {
   const headSamplingRate = yield* traceSamplingRate
 
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
-  // its own, kept in state. A preview is given the one every preview shares and stops without it.
+  // its own, kept in state. Previews use their shared password and staging uses its own password.
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
   const workflow = yield* inWorkflow
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
@@ -240,11 +248,16 @@ export const inventory = Effect.gen(function* () {
               : Output.map(minted.text, Redacted.value)
         }))
       ),
-    Given: () =>
-      secretOf(previewPasswordVariable).pipe(
+    Given: () => {
+      const staging = StagePlan.guards.Staging(plan)
+      return secretOf(staging ? stagingPasswordVariable : previewPasswordVariable).pipe(
         Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
-        Effect.map((password) => ({ secret: O.some(password), shown: "the one every preview shares; never shown" }))
+        Effect.map((password) => ({
+          secret: O.some(password),
+          shown: staging ? "the staging password; never shown" : "the one every preview shares; never shown"
+        }))
       )
+    }
   })
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
@@ -415,13 +428,27 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
 export default Alchemy.Stack(
   "inventory",
   {
-    providers: stackProviders,
-    state: Cloudflare.state(),
+    providers: stackProviders.pipe(Layer.provide(stagingCloudflareConfigLayer)),
+    state: Cloudflare.state().pipe(Layer.provide(stagingCloudflareConfigLayer)),
     // What a stage's plan names as a secret is asked of 1Password from a workstation; a workflow's job is given
     // its own. A `.env` at the root is still read first, as before this option was set.
     secrets: [
       Secrets.DotEnv(),
-      opEnvReferences((stage) => Result.match(planFor(stage), { onFailure: () => [], onSuccess: secretNamesOf }))
+      opEnvReferences((stage) =>
+        Result.match(planFor(stage), {
+          onFailure: () => [],
+          onSuccess: (plan) =>
+            StagePlan.guards.Staging(plan)
+              ? [
+                  ...secretNamesOf(plan),
+                  stagingAccountVariable,
+                  stagingTokenVariable,
+                  previewAccountVariable,
+                  productionAccountVariable
+                ]
+              : secretNamesOf(plan)
+        })
+      )
     ]
   },
   // The stack is the entry point the CLI runs: this is where the plan of its stage is given.

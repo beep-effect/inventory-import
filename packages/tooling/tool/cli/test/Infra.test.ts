@@ -149,6 +149,7 @@ layer(homeless)("infra export, with no HOME", (it) => {
           stage: "prod",
           dryRun: true,
           previewProfile: "inventory-preview",
+          stagingProfile: "inventory-staging",
           productionProfile: "inventory-production",
           home: O.none()
         }),

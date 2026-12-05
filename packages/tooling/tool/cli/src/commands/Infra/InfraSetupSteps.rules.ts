@@ -24,6 +24,9 @@ import {
   repositoryStack,
   shellQuoted,
   signUpName,
+  stagingAccountIdName,
+  stagingPasswordName,
+  stagingTokenName,
   strayLines
 } from "./InfraSetup.rules.ts"
 import type { Account, Call, Found, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
@@ -53,7 +56,7 @@ export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> =
     ...(A.isReadonlyArrayNonEmpty(roles) ? [Step.cases.Cloudflare.make({ roles })] : []),
     ...(preview
       ? [
-          // A preview or staging stage run by hand from this profile asks 1Password for the previews' password.
+          // A preview run by hand from this profile asks 1Password for the previews' password.
           Step.cases.Profile.make({ role: "Preview", github: false, onePassword: staging }),
           Step.cases.StateStore.make({ role: "Preview" })
         ]
@@ -102,13 +105,13 @@ export const stepTitle: (step: Step) => string = Step.match({
 
 /**
  * What each size a run was given reaches, said before anything else. `--staging` is the one whose name misleads:
- * it deploys no staging, it sets up what GitHub holds so the workflow can deploy, and that reaches both accounts.
+ * it deploys no staging, it sets up what GitHub holds so the workflow can deploy, and that reaches three accounts.
  */
 export const sizesSaid = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => [
   ...(has(sizes, "test-stage") ? ["`--test-stage`: a test stage of your own, in the previews' account."] : []),
   ...(has(sizes, "staging")
     ? [
-        "`--staging`: the repository's stack, which deploys no stage itself. It writes what GitHub must hold so the workflow can deploy previews, staging and production, and it reaches both Cloudflare accounts: the previews' (where previews and staging run) and production's (where it makes production's deploy token)."
+        "`--staging`: the repository's stack, which deploys no stage itself. It writes what GitHub must hold so the workflow can deploy previews, staging and production. It uses separate Cloudflare credentials for previews, staging and production, and makes production's deploy token."
       ]
     : []),
   ...(has(sizes, "production") ? ["`--production`: production itself, in production's account."] : [])
@@ -291,7 +294,7 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
         ...given,
         ...(step.target === "Repository"
           ? [
-              `  the stack asks 1Password itself for the previews' password, the model key, ${previewAccessName} (who may open a preview), ${signUpName} (production's sign-up list), and your own token and account id for the previews' account (${localEnvFile}); it writes the two lists to GitHub as secrets, writes that token for previews and staging, and makes none there`
+              `  the stack asks 1Password itself for the previews' password, the model key, ${previewAccessName} (who may open a preview), ${signUpName} (production's sign-up list), and the separate passwords and Cloudflare credentials for previews and staging (${localEnvFile}); it writes the two lists to GitHub as secrets and keeps the staging credentials in the staging environment`
             ]
           : [])
       ]
@@ -307,6 +310,9 @@ export const filesStop = (input: {
   readonly committed: string
   readonly token: TakenLine
   readonly accountId: TakenLine
+  readonly stagingToken: TakenLine
+  readonly stagingAccountId: TakenLine
+  readonly stagingPassword: TakenLine
   /** The lines the stacks take the emails that may open a preview, and production's sign-up list, from. */
   readonly access: TakenLine
   readonly signUp: TakenLine
@@ -326,7 +332,14 @@ export const filesStop = (input: {
   const misplaced = A.filterMap(
     [
       [previewTokenName, token],
-      [previewAccountIdName, accountId]
+      [previewAccountIdName, accountId],
+      ...(has(input.sizes, "staging")
+        ? ([
+            [stagingTokenName, input.stagingToken],
+            [stagingAccountIdName, input.stagingAccountId],
+            [stagingPasswordName, input.stagingPassword]
+          ] as const)
+        : [])
     ] as const,
     ([name, given]) =>
       !TakenLine.guards.Missing(given) && given.file === opEnvFile ? Result.succeed(name) : Result.failVoid
@@ -334,7 +347,7 @@ export const filesStop = (input: {
   if (A.isReadonlyArrayNonEmpty(misplaced)) {
     const one = misplaced.length === 1
     return O.some(
-      `${opEnvFile} names ${A.join(misplaced, " and ")}, and the repository's stack would take ${one ? "it" : "them"} from there. Your own token's references go in ${localEnvFile} (git ignores it): move ${one ? "that line" : "both lines"} there, then run this again. Nothing was started.`
+      `${opEnvFile} names ${A.join(misplaced, " and ")}, and the repository's stack would take ${one ? "it" : "them"} from there. Your own credential references go in ${localEnvFile} (git ignores it): move ${one ? "that line" : "those lines"} there, then run this again. Nothing was started.`
     )
   }
   if (
@@ -348,8 +361,24 @@ export const filesStop = (input: {
   }
   if (!input.previewByToken && has(input.sizes, "staging")) {
     return O.some(
-      `The repository's stack gives previews and staging your own token for the previews' account, and makes none there. Write ${previewTokenName}="op://<vault>/<item>/<field>" and ${previewAccountIdName}="op://<vault>/<item>/<field>" into ${localEnvFile} (git ignores it), then run this again. Nothing was started.`
+      `The repository's stack gives previews your own token for the previews' account, and makes none there. Write ${previewTokenName}="op://<vault>/<item>/<field>" and ${previewAccountIdName}="op://<vault>/<item>/<field>" into ${localEnvFile} (git ignores it), then run this again. Nothing was started.`
     )
+  }
+  if (has(input.sizes, "staging")) {
+    const missing = A.filter(
+      [
+        [stagingTokenName, input.stagingToken],
+        [stagingAccountIdName, input.stagingAccountId],
+        [stagingPasswordName, input.stagingPassword]
+      ] as const,
+      ([, line]) => !TakenLine.guards.Reference(line)
+    )
+    if (A.isReadonlyArrayNonEmpty(missing)) {
+      const lines = A.map(missing, ([name]) => `${name}="op://<vault>/<item>/<field>"`)
+      return O.some(
+        `The repository's stack needs separate staging credentials. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
+      )
+    }
   }
   // The two lists of emails are 1Password items the stacks ask for themselves (Benjamin, 2026-11-26): the repository's
   // stack writes both to GitHub, production's own reads its sign-up list. Without a reference a run stops here, never
@@ -399,6 +428,11 @@ export const dryRun = (input: {
       onNone: () => [],
       onSome: (said) => [`As things are, a run stops before step 1: ${said}`]
     }),
+    ...(has(options.sizes, "staging")
+      ? [
+          `Before step 1, the staging token in ${localEnvFile} is checked: ${shown(asStaging("cf accounts tokens verify"))}.`
+        ]
+      : []),
     ...(previewByToken
       ? [
           `Before step 1, the previews' token (${localEnvFile}) is checked, and the previews' account is asked of cf in no step:`,
@@ -415,8 +449,11 @@ export const dryRun = (input: {
   ]
 }
 
-/** A call under 1Password with the owner's own references filled, the two of the previews' account under cf's names. */
-export const asPreviews = (script: string): Call =>
+const cloudflareWithReferences = (input: {
+  readonly script: string
+  readonly token: string
+  readonly account: string
+}): Call =>
   toolCall({
     command: "op",
     args: [
@@ -426,9 +463,17 @@ export const asPreviews = (script: string): Call =>
       "--",
       "sh",
       "-c",
-      `CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" ${script}`
+      `CLOUDFLARE_API_TOKEN="$${input.token}" CLOUDFLARE_ACCOUNT_ID="$${input.account}" ${input.script}`
     ]
   })
+
+/** A call under 1Password with the previews' account and token under cf's names. */
+export const asPreviews = (script: string): Call =>
+  cloudflareWithReferences({ script, token: previewTokenName, account: previewAccountIdName })
+
+/** A call under 1Password with staging's account and token under cf's names. */
+export const asStaging = (script: string): Call =>
+  cloudflareWithReferences({ script, token: stagingTokenName, account: stagingAccountIdName })
 
 /**
  * The question that asks Cloudflare for the previews' account's workers.dev subdomain, the one Alchemy's state store

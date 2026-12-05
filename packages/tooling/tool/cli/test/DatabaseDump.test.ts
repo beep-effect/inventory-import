@@ -12,6 +12,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -171,6 +172,7 @@ const options = {
   stage: "staging",
   dryRun: false,
   previewProfile: "inventory-preview",
+  stagingProfile: "inventory-staging",
   productionProfile: "inventory-production"
 }
 
@@ -271,9 +273,53 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       )
       expect(result.there).toBe(false)
       const text = A.join(w.current.log, "\n")
-      assertTrue(Str.includes("bunx alchemy state read inventory/staging/Database --profile inventory-preview")(text))
+      assertTrue(Str.includes("bunx alchemy state read inventory/staging/Database --profile inventory-staging")(text))
       assertTrue(Str.includes(`stopped after ${Duration.toMinutes(exportLimit)} minutes`)(text))
       assertTrue(Str.includes("Nothing is uploaded")(text))
+    })
+  )
+
+  it.effect(
+    "ambient Cloudflare credentials cannot override the staging profile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const w = world()
+      const result = yield* run(w, {}).pipe(
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnv({
+            env: { CLOUDFLARE_API_TOKEN: "synthetic-token" }
+          })
+        )
+      )
+      assertSome(
+        result.stopped,
+        "Unset CLOUDFLARE_API_TOKEN for the staging export. Alchemy reads these credentials before the inventory-staging profile. Nothing was exported."
+      )
+      expect(started(w)).toEqual([])
+      expect(result.there).toBe(false)
+    })
+  )
+
+  it.effect(
+    "an explicitly selected legacy profile can read staging's source database",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const legacyAccount = "fedcba9876543210fedcba9876543210"
+      const legacyDatabase = "legacy-staging-database"
+      const w = world({
+        state: workstationAnswer({
+          stdout: json({ status: "created", attr: { databaseName: legacyDatabase, accountId: legacyAccount } }),
+          stderr: "",
+          code: 0
+        })
+      })
+      const result = yield* run(w, { stagingProfile: "inventory-preview" })
+      assertNone(result.stopped)
+      expect(A.take(started(w), 2)).toEqual([
+        "ask: bunx alchemy state read inventory/staging/Database --profile inventory-preview",
+        `ask: env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 execute ${legacyDatabase} --remote --json --command ${tablesQuery}`
+      ])
+      const exportPrefix = `hand: env CLOUDFLARE_ACCOUNT_ID=${legacyAccount} bunx wrangler d1 export ${legacyDatabase} --remote --no-schema --table item --table user --output `
+      expect(O.exists(A.last(started(w)), Str.startsWith(exportPrefix))).toBe(true)
     })
   )
 
@@ -318,7 +364,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
         )
       )
       expect(started(w)).toEqual([
-        "ask: bunx alchemy state read inventory/staging/Database --profile inventory-preview",
+        "ask: bunx alchemy state read inventory/staging/Database --profile inventory-staging",
         `ask: env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 execute inventory-staging-database-1a2b --remote --json --command ${tablesQuery}`,
         `hand: env CLOUDFLARE_ACCOUNT_ID=${account} bunx wrangler d1 export inventory-staging-database-1a2b --remote --no-schema --table item --table user --output ${result.file}`
       ])

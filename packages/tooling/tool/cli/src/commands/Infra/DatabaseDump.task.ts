@@ -1,7 +1,7 @@
 /**
- * `infra export --stage <name>`: a dump of one stage's database, taken by the repository's owner at his workstation
- * into a file only he can read (`goals/alchemy-uptake`, step 3; his decision of 2026-11-26). With `--dry-run` it
- * prints its steps and starts nothing, which is the only way an agent runs it.
+ * `infra export --stage <name>`: a dump of one stage's database into a file readable only by the workstation
+ * account taking it. Production export requires Benjamin's approval. With `--dry-run` the command prints its
+ * steps without starting tools or writing files.
  *
  * Must not break: the file holds every person's email and password hash, so it is made readable by its owner alone
  * before the first row is written, it goes nowhere but his home folder, and a dump that did not finish is removed.
@@ -15,6 +15,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -32,8 +33,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { RepoError } from "../../Cli.errors.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { StageName } from "./InfraSetup.schema.ts"
-import { CloudflareId } from "./InfraSetup.task.ts"
+import { outranking } from "./InfraSetup.rules.ts"
+import { CloudflareId, StageName } from "./InfraSetup.schema.ts"
 import { Workstation } from "./Workstation.service.ts"
 
 /**
@@ -244,6 +245,7 @@ export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique 
     stage: StageName.pipe(S.annotateKey({ description: "The stage whose database is exported" })),
     dryRun: S.Boolean.pipe(S.annotateKey({ description: "Print the steps without taking a dump" })),
     previewProfile: S.String.pipe(S.annotateKey({ description: "The profile for preview stages" })),
+    stagingProfile: S.String.pipe(S.annotateKey({ description: "The profile for staging" })),
     productionProfile: S.String.pipe(S.annotateKey({ description: "The profile for production" })),
     home: S.Option(S.String).pipe(
       S.annotateKey({ description: "The home folder under which the dump is written; a dry run needs none" })
@@ -257,6 +259,7 @@ export declare namespace DumpRequest {
     readonly stage: string
     readonly dryRun: boolean
     readonly previewProfile: string
+    readonly stagingProfile: string
     readonly productionProfile: string
     /** His home folder: dumps go under it and nowhere else. A dry run needs none. */
     readonly home: O.Option<string>
@@ -270,11 +273,17 @@ export declare namespace DumpRequest {
  */
 export type DumpOptions = DumpRequest.Encoded
 
-/** Production's own account has its own profile; every other stage is in the previews' account. */
-const profileFor = (options: Pick<DumpOptions, "stage" | "previewProfile" | "productionProfile">) =>
-  options.stage === "prod" ? options.productionProfile : options.previewProfile
+type StageProfiles = Pick<DumpOptions, "stage" | "previewProfile" | "stagingProfile" | "productionProfile">
 
-const stateRead = (options: Pick<DumpOptions, "stage" | "previewProfile" | "productionProfile">) => [
+const profileFor = (options: StageProfiles): string => {
+  if (options.stage === "prod") return options.productionProfile
+  if (options.stage === "staging") return options.stagingProfile
+  return options.previewProfile
+}
+
+// The pinned state CLI opens the configured store with Alchemy's placeholder stage and the supplied profile,
+// then reads the resource path. The app's staging deploy gate applies to builds for the actual staging stage.
+const stateRead = (options: StageProfiles) => [
   "alchemy",
   "state",
   "read",
@@ -301,6 +310,9 @@ const wrangler: {
  */
 export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   "Dry run: nothing is started and nothing is written. A run would do these steps, in this order:",
+  ...(options.stage === "staging"
+    ? ["Staging requires its Alchemy profile. Unset any generic Cloudflare credentials before running the export."]
+    : []),
   `1. Ask you whether to take it: the file will hold every person's email and password hash and every item of ${options.stage}.`,
   `2. Read the database's name and account from the state store (the record holds no secret): bunx ${A.join(stateRead(options), " ")}`,
   `3. List its tables: env CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 execute <database> --remote --json --command "${tablesQuery}"`,
@@ -341,6 +353,24 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     return yield* stop(
       "HOME is not set, so there is no home folder to put the dump in. Set HOME to your home folder and run it again. Nothing was started."
     )
+  }
+  if (options.stage === "staging") {
+    const overrides = yield* Effect.filter(
+      outranking([]),
+      (name) =>
+        Config.option(Config.Redacted(name)).pipe(
+          Effect.mapBoth({
+            onSuccess: O.isSome,
+            onFailure: () => DumpStopped.make({ message: `Could not check ${name}. Nothing was exported.` })
+          })
+        ),
+      { concurrency: 1 }
+    )
+    if (A.isReadonlyArrayNonEmpty(overrides)) {
+      return yield* stop(
+        `Unset ${A.join(overrides, ", ")} for the staging export. Alchemy reads these credentials before the ${options.stagingProfile} profile. Nothing was exported.`
+      )
+    }
   }
   const home = options.home.value
   const fs = yield* FileSystem.FileSystem

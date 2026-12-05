@@ -24,7 +24,7 @@ Use the [review and fix loop](../../.agents/skills/quality-review-fix-loop/SKILL
 
 ## Acceptance
 
-- [ ] A frozen install and `bun audit` confirm that the dependency advisories have been addressed.
+- [x] A frozen install and `bun audit` confirm that the dependency advisories have been addressed.
 - [ ] The staging account and deploy credential are distinct from preview and production. Account policy or a read-only control-plane check verifies that the preview credential cannot access staging.
 - [ ] The security and tenancy Vitest suites and checks for each repaired boundary pass.
 - [ ] The review inventory names each round's commit and disposition. A fresh panel identifies zero findings and enhancements in scope.

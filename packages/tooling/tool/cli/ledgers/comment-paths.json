@@ -61,7 +61,7 @@
   "packages/tooling/tool/cli/src/commands/Forward/Forward.schema.ts": 3,
   "packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts": 2,
+  "packages/tooling/tool/cli/src/commands/Infra/DatabaseDump.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.rules.ts": 2,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetupSteps.rules.ts": 1,

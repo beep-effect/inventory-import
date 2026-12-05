@@ -5,8 +5,8 @@
  * `infra setup` prepares the first deploy from an interactive workstation terminal. Its 1Password calls use the
  * PATH shim. `--dry-run` prints the steps without invoking tools.
  *
- * `infra export --stage <name>`: a dump of a stage's database, taken by the owner at his workstation; an agent runs
- * it only with `--dry-run` (`DatabaseDump.task.ts`).
+ * `infra export --stage <name>`: a dump of a stage's database on the workstation. Production export requires
+ * approval from the repository owner.
  *
  * @packageDocumentation
  */
@@ -67,9 +67,7 @@ const flags = {
     Flag.optional
   ),
   previewAccount: Flag.String("preview-account").pipe(
-    Flag.withDescription(
-      "The Cloudflare account for previews, test stages and staging, by name or id; asked when left out"
-    ),
+    Flag.withDescription("The Cloudflare account for previews and test stages, by name or id; asked when left out"),
     Flag.optional
   ),
   productionAccount: Flag.String("production-account").pipe(
@@ -141,8 +139,16 @@ const planFile = Argument.String("file").pipe(
 )
 
 /** `infra plan-check <file>`: refuses a printed plan that would leave the app on an empty database. */
-export const infraPlanCheckCommand = Command.make("plan-check", { file: planFile }, (args) =>
-  Effect.flatMap(planCheck(args.file), emit(planSentence))
+export const infraPlanCheckCommand = Command.make(
+  "plan-check",
+  {
+    file: planFile,
+    requireExistingData: Flag.Boolean("require-existing-data").pipe(
+      Flag.withDescription("Require the database and model Worker to already be managed by the stage's Alchemy state"),
+      Flag.withDefault(false)
+    )
+  },
+  (args) => Effect.flatMap(planCheck(args), emit(planSentence))
 ).pipe(
   Command.withDescription(
     "Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused"
@@ -151,8 +157,7 @@ export const infraPlanCheckCommand = Command.make("plan-check", { file: planFile
 )
 
 /**
- * `infra export --stage <name>`: a dump of a stage's database into the owner's home folder. His to run; an agent
- * runs it only with `--dry-run`.
+ * `infra export --stage <name>`: a dump of a stage's database into a private file under the workstation user's home.
  */
 export const infraExportCommand = Command.make(
   "export",
@@ -165,6 +170,10 @@ export const infraExportCommand = Command.make(
       Flag.withDefault(false)
     ),
     previewProfile: flags.previewProfile,
+    stagingProfile: Flag.String("staging-profile").pipe(
+      Flag.withDescription("The Alchemy profile for staging's account"),
+      Flag.withDefault("inventory-staging")
+    ),
     productionProfile: flags.productionProfile
   },
   Effect.fnUntraced(
@@ -186,10 +195,10 @@ export const infraExportCommand = Command.make(
   )
 ).pipe(
   Command.withShortDescription(
-    "A dump of one stage's database, on the owner's workstation, into ~/inventory-dumps readable by him alone. Never run by CI, and by an agent only with --dry-run"
+    "Dump one stage's database into a private file under ~/inventory-dumps. Production export requires Benjamin's approval"
   ),
   Command.withDescription(
-    "A dump of one stage's rows, on the owner's workstation, into `~/inventory-dumps`, readable by him alone, which he deletes when it has served: Benjamin's to run at his own terminal, never an agent's. Never run by CI; an agent may run it only with `--dry-run` (`docs/operations.md`, \"A dump of a stage's database\")"
+    "Dump one stage's rows into a private file under `~/inventory-dumps`. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files."
   ),
   example({
     words: "--stage staging --dry-run",

@@ -173,8 +173,10 @@ const named = (line: string) =>
  *
  * @category rules
  */
-export const planFinding = (printed: string): PlanFinding => {
-  const lines = Str.split("\n")(Str.replace(colourCodes, "")(printed))
+export const planFinding = (printed: string): PlanFinding => inspectPlan({ printed, requireExistingData: false })
+
+const inspectPlan = (input: { readonly printed: string; readonly requireExistingData: boolean }): PlanFinding => {
+  const lines = Str.split("\n")(Str.replace(colourCodes, "")(input.printed))
   const summary = A.findFirst(lines, Str.includes("Plan: "))
   if (O.isNone(summary)) {
     return PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' })
@@ -184,7 +186,21 @@ export const planFinding = (printed: string): PlanFinding => {
   if (A.isReadonlyArrayEmpty(resources) && !empty) {
     return PlanFinding.cases.Unreadable.make({ why: "the plan names no resource" })
   }
-  const loses = (name: string) => A.findFirst(resources, (one) => one.resource === name && losesRows(one.action))
+  if (input.requireExistingData) {
+    for (const name of [databaseResource, modelWorkerResource]) {
+      if (!A.some(resources, (one) => one.resource === name)) {
+        return PlanFinding.cases.Unreadable.make({ why: `the plan does not show an existing ${name} resource` })
+      }
+    }
+  }
+  const loses = (name: string) =>
+    A.findFirst(
+      resources,
+      (one) =>
+        one.resource === name &&
+        (losesRows(one.action) ||
+          (input.requireExistingData && (PlanAction.is.create(one.action) || PlanAction.is.adopted(one.action))))
+    )
   return pipe(
     loses(databaseResource),
     O.map(({ action }): PlanFinding => PlanFinding.cases.LosesDatabase.make({ action })),
@@ -206,11 +222,15 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
     out(`infra plan-check OK  the plan names ${resources} resources and keeps the database's rows`),
   LosesDatabase: ({ action }) =>
     err(
-      `infra plan-check REFUSED  the plan would ${action} the database, and the app would then hold none of its rows. Nothing was deployed. If this is meant, take a dump first (docs/operations.md, "A dump of a stage's database") and deploy from a workstation.`
+      PlanAction.is.create(action) || PlanAction.is.adopted(action)
+        ? "infra plan-check REFUSED  the plan must keep the existing database in staging's Alchemy state. Verify the staged data and state before retrying. Nothing was deployed."
+        : `infra plan-check REFUSED  the plan would ${action} the database, and the app would then hold none of its rows. Nothing was deployed. If this is meant, take a dump first (docs/operations.md, "A dump of a stage's database") and deploy from a workstation.`
     ),
   LosesModels: ({ action }) =>
     err(
-      `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
+      PlanAction.is.create(action) || PlanAction.is.adopted(action)
+        ? "infra plan-check REFUSED  the plan must keep the existing model Worker in staging's Alchemy state. Verify its Durable Objects and state before retrying. Nothing was deployed."
+        : `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
     ),
   Unreadable: ({ why }) =>
     err(
@@ -223,10 +243,11 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
  *
  * @category rules
  */
-export const planCheck = Effect.fn("Infra.planCheck")(function* (
-  file: string
-): Effect.fn.Return<A.NonEmptyReadonlyArray<PlanFinding>, RepoError, Repo> {
+export const planCheck = Effect.fn("Infra.planCheck")(function* (input: {
+  readonly file: string
+  readonly requireExistingData: boolean
+}): Effect.fn.Return<A.NonEmptyReadonlyArray<PlanFinding>, RepoError, Repo> {
   const repo = yield* Repo
-  const printed = yield* repo.text(repo.resolve(file))
-  return A.of(planFinding(printed))
+  const printed = yield* repo.text(repo.resolve(input.file))
+  return A.of(inspectPlan({ printed, requireExistingData: input.requireExistingData }))
 })

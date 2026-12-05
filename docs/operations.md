@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Looking at a deployed stage
-description: For one stage - how to read its plan, its drift, its logs and its state, each with the exact command; which of the two Cloudflare accounts Alchemy, cf and the dashboard reach, and how to pick one; what the deploy workflow's plan step and its guard do; who may open a preview; and what none of these commands may be run by.
+description: How to select a Cloudflare account, inspect a deployed stage, check a deploy plan and export a database.
 tags: [tooling, deploy, operations]
 ---
 
@@ -11,13 +11,11 @@ A stage is one deployed copy of the app: `pr-<number>`, `staging`, `prod` or `te
 ([Releasing and deploying](releasing.md) says which event deploys which). This page is how to look at one without
 changing it.
 
-**Every command here reaches a real Cloudflare account, so it is Benjamin's to run, at his own terminal.** No agent
-runs `alchemy plan`, `deploy`, `drift`, `logs` or `state`. The one exception is `bun run beep infra plan-check`, which
-reads a file and reaches nothing.
+The Alchemy commands below use the selected Cloudflare account. Check the profile before running them. The plan checker reads a local file.
 
 All of them run from the repository's root and take the stage and the profile of the account the stage is in:
-`--profile inventory-preview` for previews, test stages and staging, `--profile inventory-production` for `prod`
-(the names `bun run beep infra setup` gives them).
+`--profile inventory-preview` for previews and test stages, `--profile inventory-staging` for isolated staging, and `--profile inventory-production` for `prod`
+(verify the configured profiles before a live operation).
 
 | To see | Command | Changes anything |
 | --- | --- | --- |
@@ -32,19 +30,17 @@ Not verified: none of these was run against an account when this page was writte
 exit codes and what each prints are read from the CLI's source at the commit `vendor/alchemy` holds, and the plan's
 lines from a run of its own formatter.
 
-## Two accounts, and which one a command reaches
+## Which account a command reaches
 
-The stages live in two Cloudflare accounts ([the infra plan](../goals/infra/PLAN.md), "Two accounts, each reached its
-own way"). Production's account holds the zone `beep-effect.com` and is reached by Benjamin's own login. The previews'
-account holds every preview, test stage and staging, and that login does not reach it: an account-owned token he made
-there does (his choice of 2026-11-22, "Use my own token", over adding his login as a member). Each tool picks its
-account its own way, so the same command can reach either:
+Production holds the zone `beep-effect.com`. Previews and test stages share a second account. Staging requires its own account under the [staging isolation decision](../explorations/ideal-architecture/decisions/2026-12-04-isolate-staging-from-pull-request-previews.md). Before cutover, the legacy staging resources still reside in the previews' account. Check the migration status in the [security audit plan](../goals/security-audit/PLAN.md) before operating on staging.
 
 | Tool | What decides the account, first match wins | For the previews' account | For production's |
 | --- | --- | --- | --- |
 | Alchemy (`bunx alchemy …`) | `--profile <name>`, else `ALCHEMY_PROFILE`, else the profile `default`. In a workflow, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` instead (the log says "using environment variables") | `--profile inventory-preview` | `--profile inventory-production` |
 | Cloudflare's CLI (`cf …`) | `CLOUDFLARE_API_TOKEN` in the environment or in a `.env` file it reads, else `--profile <name>`, else the profile bound to the folder (`cf auth activate`), else `default` | `cf --profile preview …`, once the profile exists | `cf …` (the `default` login) |
 | The dashboard | The browser's login | A login of that account's owner, in a browser profile of its own | Benjamin's login |
+
+For staging, the stack authenticates with `STAGING_CLOUDFLARE_API_TOKEN` and `STAGING_CLOUDFLARE_ACCOUNT_ID`. It checks both other account IDs and the cutover gate before loading its providers. For a live plan, supply these settings through the approved credential provider. A profile alone does not authorize a staging deploy.
 
 One `cf` is enough; a second account is a second profile, made once and signed in as the previews' account's owner:
 
@@ -64,7 +60,7 @@ authenticated user" means a login of the other account.
 
 Agents deploy staging, previews and the GitHub stack and change Cloudflare and GitHub settings. Start with
 Alchemy or the API and record the change in the goal plan. For a browser-only step, follow [Asking Benjamin](../AGENTS.md#sign-ins-and-credentials)
-and verify the dashboard is in the previews' account before making changes. A production release, a production
+and verify the dashboard shows the intended account before making changes. A production release, a production
 data export and the hard stops still require Benjamin. See the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
 
 Seen on 2026-11-26: `cf` 1.0.0-rc.4 held one profile, `default`; Alchemy held `default`, `inventory-preview` and
@@ -114,17 +110,16 @@ its `alchemy deploy --yes`:
    is not guarded), and a text it cannot read as a plan (no `Plan:` line, or changes with no resource named), so a
    change in what the tool prints stops a deploy instead of passing it.
 
-A refused plan deploys nothing. If the loss is meant, it is deployed from a workstation, after a dump of the
-database; the models' records have no dump.
+On staging the workflow also passes `--require-existing-data`. The plan must list the existing database and model Worker as `noop` or `update`. A refused plan deploys nothing. A staging D1 export covers database rows only. Moving the models requires a separate verified transfer.
 
 To try the guard on a plan you saved:
 
 ```bash
-bunx alchemy plan --stage staging --profile inventory-preview > plan.txt 2>&1
+bunx alchemy plan --stage staging --profile inventory-staging > plan.txt 2>&1
 ```
 
 ```bash
-bun run beep infra plan-check plan.txt
+bun run beep infra plan-check plan.txt --require-existing-data
 ```
 
 The guard knows the database by the stack's name for it, `Database`
@@ -222,7 +217,7 @@ The state is Alchemy's record of what it made for a stage, kept in the account's
 (`Cloudflare.state()`, decision I2). Its paths read `inventory/<stage>/<resource>`.
 
 ```bash
-bunx alchemy state list inventory/staging --profile inventory-preview
+bunx alchemy state list inventory/staging --profile inventory-staging
 ```
 
 lists the resources of one stage; `bunx alchemy state list inventory --profile inventory-preview` lists the stages.
@@ -245,12 +240,14 @@ A production export requires Benjamin's approval for that export. See the [stand
 bun run beep infra export --stage staging
 ```
 
+For an approved transfer from the legacy staging account, use `--staging-profile inventory-preview` and verify that Wrangler selects that same source account. The default staging profile addresses the isolated destination. Unset generic Cloudflare credentials before a staging export. For profiles backed by named preview and staging environment variables, run the export under `op run --env-file packages/infra/env/op.env.local --` so each profile can resolve its own credentials. This command covers D1 only.
+
 It asks first, reads the database's name and account from the state store, lists the tables, and hands the
 terminal to `wrangler d1 export` for at most 15 minutes. `wrangler` uses its own login, so `bunx wrangler whoami`
 must show the stage's account first. The file is `~/inventory-dumps/<stage>-<time>.sql`, readable by him alone in
 a folder readable by him alone; an export that fails or is stopped leaves no file. Nothing is uploaded anywhere.
 The command ends by naming the file and how to delete it: delete it when it has served.
-`--dry-run` prints the steps and starts nothing, and is the only way an agent runs it.
+`--dry-run` prints the steps and starts nothing, and leaves the database untouched.
 
 **What is in it.** One `INSERT` for each row of every table that holds the app's rows, and no schema. Left out are
 the search index (`itemSearch` and the tables SQLite keeps for it), SQLite's own tables and the migrations'

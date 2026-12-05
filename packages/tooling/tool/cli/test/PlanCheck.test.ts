@@ -196,10 +196,42 @@ describe("a printed plan", () => {
     ])
   })
 
+  it.effect("staging requires the managed database and model Worker to keep their state", () =>
+    inTree(
+      {
+        "database-create.txt": printed("Plan: 1 to create", "[Database] create", "[ModelWorker] noop"),
+        "model-create.txt": printed("Plan: 1 to create", "[Database] noop", "[ModelWorker] create"),
+        "database-adopt.txt": printed("Plan: no changes", "[Database] adopted", "[ModelWorker] noop"),
+        "missing-model.txt": unchanged,
+        "missing-database.txt": printed("Plan: no changes", "[ModelWorker] noop"),
+        "kept-data.txt": printed("Plan: 1 to update", "[Database] noop", "[ModelWorker] update")
+      },
+      Effect.gen(function* () {
+        const read = (file: string) => planCheck({ file, requireExistingData: true })
+        const databaseCreate = yield* read("database-create.txt")
+        expect(databaseCreate).toEqual([PlanFinding.cases.LosesDatabase.make({ action: "create" })])
+        const modelCreate = yield* read("model-create.txt")
+        expect(modelCreate).toEqual([PlanFinding.cases.LosesModels.make({ action: "create" })])
+        const databaseAdopt = yield* read("database-adopt.txt")
+        expect(databaseAdopt).toEqual([PlanFinding.cases.LosesDatabase.make({ action: "adopted" })])
+        const missingModel = yield* read("missing-model.txt")
+        expect(missingModel).toEqual([
+          PlanFinding.cases.Unreadable.make({ why: "the plan does not show an existing ModelWorker resource" })
+        ])
+        const missingDatabase = yield* read("missing-database.txt")
+        expect(missingDatabase).toEqual([
+          PlanFinding.cases.Unreadable.make({ why: "the plan does not show an existing Database resource" })
+        ])
+        const keptData = yield* read("kept-data.txt")
+        expect(keptData).toEqual([PlanFinding.cases.Keeps.make({ resources: 2 })])
+      })
+    )
+  )
+
   it.effect("reads the plan from the file the workflow wrote it to", () =>
     inTree(
       { "plan.txt": replaced },
-      Effect.map(planCheck("plan.txt"), (findings) =>
+      Effect.map(planCheck({ file: "plan.txt", requireExistingData: false }), (findings) =>
         expect(findings).toEqual([PlanFinding.cases.LosesDatabase.make({ action: "replace" })])
       )
     )
