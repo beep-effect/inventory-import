@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -24,7 +25,7 @@ const baseURL = "https://inventory.example.test"
 const binding = { baseURL, sitekey: "trial-public-key", secret: O.some(Redacted.make("trial-widget-secret")) }
 
 it("refuses partial widget bindings and an insecure or missing verification origin", () => {
-  expect(trialTurnstile({ baseURL: undefined, sitekey: undefined, secret: O.none() })).toEqual(Result.succeed(O.none()))
+  assertSuccess(trialTurnstile({ baseURL: undefined, sitekey: undefined, secret: O.none() }), O.none())
   for (const invalid of [
     { sitekey: "" },
     { sitekey: undefined },
@@ -32,7 +33,10 @@ it("refuses partial widget bindings and an insecure or missing verification orig
     { baseURL: undefined },
     { baseURL: "http://inventory.example.test" }
   ]) {
-    expect(Result.isFailure(trialTurnstile({ ...binding, ...invalid }))).toBe(true)
+    assertFailure(
+      trialTurnstile({ ...binding, ...invalid }),
+      "The trial widget requires both keys and the deployed HTTPS origin."
+    )
   }
 })
 

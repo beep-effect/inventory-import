@@ -33,20 +33,17 @@ export const trialTurnstile = ({
   readonly baseURL: string | undefined
 }): Result.Result<O.Option<AuthPluginDeclaration>, string> => {
   if (sitekey === undefined && O.isNone(secret)) return Result.succeed(O.none())
-  const url = origin(baseURL)
-  if (
-    !text(sitekey) ||
-    O.isNone(secret) ||
-    !text(Redacted.value(secret.value)) ||
-    O.isNone(url) ||
-    url.value.protocol !== "https:"
-  )
-    return Result.fail("The trial widget requires both keys and the deployed HTTPS origin.")
+  const configured = O.all({
+    sitekey: O.filter(O.fromUndefinedOr(sitekey), text),
+    secret: O.filter(secret, (value) => text(Redacted.value(value))),
+    url: O.filter(origin(baseURL), (value) => value.protocol === "https:")
+  })
+  if (O.isNone(configured)) return Result.fail("The trial widget requires both keys and the deployed HTTPS origin.")
   const plugin = captcha({
     provider: "cloudflare-turnstile",
-    secretKey: Redacted.value(secret.value),
+    secretKey: Redacted.value(configured.value.secret),
     expectedAction: "inventory_auth",
-    allowedHostnames: [url.value.hostname],
+    allowedHostnames: [configured.value.url.hostname],
     endpoints: [
       "/sign-in/email",
       "/sign-in/email-otp",
