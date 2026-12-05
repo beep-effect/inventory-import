@@ -25,6 +25,7 @@ export const AccountEmail = S.String.check(S.isMaxLength(254)).pipe(
   $I.annotate("AccountEmail", { description: "The email an account signs in with" }),
   S.annotateEncoded($I.named("AccountEmail", { description: "The email an account signs in with" })),
   withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
     decodeOption: S.decodeOption(schema),
     decodeResult: S.decodeResult(schema)
   }))

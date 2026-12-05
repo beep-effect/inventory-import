@@ -30,6 +30,8 @@ export class GroupNotFound extends S.TaggedError<GroupNotFound, { readonly brand
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }
 
 /**
@@ -51,6 +53,8 @@ export class TeamMemberRefused extends S.TaggedError<TeamMemberRefused, { readon
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }
 
 /**
@@ -72,4 +76,6 @@ export class DefinedRoleRefused extends S.TaggedError<DefinedRoleRefused, { read
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }

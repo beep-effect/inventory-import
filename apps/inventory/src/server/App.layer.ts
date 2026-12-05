@@ -185,7 +185,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
         list: (organizationId) =>
           imports
             .items(organizationId)
-            .pipe(Effect.flatMap(S.encodeEffect(S.Array(StoredItem))), Effect.flatMap(S.decodeEffect(S.Array(S.Json))))
+            .pipe(Effect.flatMap(StoredItem.Collection.encodeEffect), Effect.flatMap(S.decodeEffect(S.Array(S.Json))))
       }
     })
   ).pipe(Layer.provide(catalog))

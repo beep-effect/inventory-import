@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Role } from "@inventory/kernel/Role"
 
@@ -56,7 +57,14 @@ export class PluginPermissions extends S.Opaque<PluginPermissions, { readonly br
       description: "The organization plugin's permissions a role keeps. A defined role can only take actions away."
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+
+  /** The permission lists as JSON text, as the defined role's row stores them. */
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) }))
+  )
+}
 
 export declare namespace PluginPermissions {
   /**
@@ -118,7 +126,8 @@ export const DefinedRoleName = S.String.check(
   $I.annotate("DefinedRoleName", {
     description: "The name an admin gives a role. It is not admin, editor or viewer.",
     examples: ["floor-lead"]
-  })
+  }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
 export type DefinedRoleName = typeof DefinedRoleName.Type

@@ -42,6 +42,7 @@ export const OrganizationId = IdText.pipe(
     description: "The organization (tenant) a row belongs to. It always comes from the actor, never from a request."
   }),
   withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
     decodeOption: S.decodeOption(schema),
     is: S.is(schema)
   }))

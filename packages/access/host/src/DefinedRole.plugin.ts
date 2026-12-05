@@ -17,6 +17,8 @@ import type { BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware, sessionMiddleware } from "better-auth/api"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { PluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import { permissionsFitBase, teamActionAllowed } from "@inventory/access-domain/People/PluginPermission.rules"
@@ -38,13 +40,13 @@ const CreateRoleBody = S.Struct({
   additionalFields: S.Struct({
     base: Role
   })
-})
+}).pipe(withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) })))
 
 const asPermissions = (value: unknown): O.Option<PluginPermissions> => {
   const record = S.decodeUnknownOption(S.Record(S.String, S.Array(S.String)))(value)
   if (O.isNone(record)) return O.none()
   const read = (key: string): ReadonlyArray<string> => A.flatten(O.toArray(R.get(record.value, key)))
-  return S.decodeUnknownOption(PluginPermissions)({
+  return PluginPermissions.decodeUnknownOption({
     organization: read("organization"),
     member: read("member"),
     invitation: read("invitation"),
@@ -60,7 +62,7 @@ const reserved = (name: string): boolean => reservedName.test(name)
 
 /** Refuses a defined role that would grant more than its base. */
 const guardCreateRole = (body: unknown): Effect.Effect<void, APIError> => {
-  const decoded = S.decodeUnknownOption(CreateRoleBody)(body)
+  const decoded = CreateRoleBody.decodeUnknownOption(body)
   if (O.isNone(decoded) || reserved(decoded.value.role)) return Effect.fail(beyondBase)
   const permissions = asPermissions(decoded.value.permission)
   if (
@@ -107,7 +109,9 @@ const teamActionOf = (path: string): TeamAction => {
   return "delete"
 }
 
-const OrganizationBody = S.Struct({ organizationId: S.String })
+const OrganizationBody = S.Struct({ organizationId: S.String }).pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 interface TeamScope {
   readonly organizationId: string
@@ -116,7 +120,7 @@ interface TeamScope {
 
 /** The organization named in the request body, or else the session's active one. */
 const organizationIdOf = (body: unknown, active: string | null | undefined): O.Option<string> =>
-  S.decodeUnknownOption(OrganizationBody)(body).pipe(
+  OrganizationBody.decodeUnknownOption(body).pipe(
     O.map((decoded) => decoded.organizationId),
     O.orElse(() => O.fromNullishOr(active))
   )
@@ -131,7 +135,7 @@ const definedRoleName = (member: MemberRow | null): O.Option<string> =>
   O.fromNullishOr(member?.definedRole).pipe(O.filter(Str.isNonEmpty))
 
 const permissionsOfStored = (permission: unknown): O.Option<PluginPermissions> =>
-  O.flatMap(S.decodeUnknownOption(S.fromJsonString(S.Unknown))(permission), asPermissions)
+  O.flatMap(UnknownValue.FromJson.decodeUnknownOption(permission), asPermissions)
 
 const findMember = (ctx: TeamChangeContext, scope: TeamScope) =>
   Effect.tryPromise({
@@ -171,7 +175,7 @@ const guardTeamChange = Effect.fnUntraced(function* (ctx: TeamChangeContext, pat
   const member = yield* findMember(ctx, scope.value)
   const definedRole = definedRoleName(member)
   if (O.isNone(definedRole)) return
-  const role = S.decodeUnknownOption(Role)(member?.role)
+  const role = Role.decodeUnknownOption(member?.role)
   if (O.isNone(role)) return yield* Effect.fail(teamRefused)
   const stored = yield* findDefinedRole(ctx, scope.value.organizationId, definedRole.value)
   if (!allowsTeamChange(role.value, stored?.permission, teamActionOf(path))) {

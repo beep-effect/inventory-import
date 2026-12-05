@@ -311,6 +311,10 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
 
   static readonly decodeEffect = S.decodeEffect(Target)
 
+  static readonly decodeResult = S.decodeResult(Target)
+
+  static readonly encodeResult = S.encodeResult(Target)
+
   static readonly FromJson = S.fromJsonString(Target).pipe(
     withStatics((codec) => ({
       decodeEffect: S.decodeEffect(codec),

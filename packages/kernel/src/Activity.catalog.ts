@@ -168,7 +168,13 @@ export const ActivityFact = S.TaggedUnion({
   ItemEdited: { sku: S.String, name: S.String },
   Imported: { fileName: S.String, created: S.Natural, updated: S.Natural },
   TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
-}).pipe($I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }))
+}).pipe(
+  $I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }),
+  withStatics((schema) => ({
+    /** The fact as JSON text, as an Activity row stores it. */
+    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
+  }))
+)
 export type MatchPart = typeof MatchPart.Type
 export declare namespace MatchPart {
   /**
