@@ -89,3 +89,21 @@ The trace of the Inventory API's `apiPrefix` names the live import from the serv
 Fallow could not trace `EditBody` as an export because it is private. Source inspection shows that the public
 `EditForm` consumes `value` to initialize its provider, and the body reads the editing atom. Passing only
 `label`, `size` and `onSave` into the body keeps the public prop and removes the unused private one.
+
+## CSV byte decoding
+
+[PR 1249](https://github.com/beep-effect/inventory-import/pull/1249) changed the CSV decoder at `e517e3834`.
+Its base was `9e8896cb9`. Both hosted runs passed. The base CSV suite passed 151 tests and the changed suite passed 157. Fallow 3.53.0
+reported 100% measured coverage of each function in the table on both revisions. The changed width classifier
+measured 6 cyclomatic, 5 cognitive and 6.0 CRAP. Sequence validation at the current offset measured 6/6 and
+6.0 CRAP. The extracted encoding detector measured 3/2 and 3.0 CRAP.
+
+| Function | Base cyclomatic / cognitive | Changed cyclomatic / cognitive | Base measured CRAP | Changed measured CRAP |
+| --- | --- | --- | ---: | ---: |
+| `firstInvalidUtf8` | 20 / 29 | 3 / 3 | 20.0 | 3.0 |
+| `bomOf` | 8 / 6 | 3 / 3 | 8.0 | 3.0 |
+| `decodeInput` | 7 / 12 | 5 / 8 | 7.0 | 5.0 |
+
+The artifacts include each suite's Istanbul map and Fallow's per-function report.
+[Base measurements](https://github.com/beep-effect/inventory-import/actions/runs/47502898469/artifacts/15925966180)
+and [changed measurements](https://github.com/beep-effect/inventory-import/actions/runs/47503074716/artifacts/15925238191).
