@@ -63,7 +63,9 @@ describe("config-sync", () => {
       expect(result.files[manifest]).toContain("beep-cli docs model --package . --force")
       expect(result.files[manifest]).toContain("beep-cli laws doc-blocks --local")
       expect(result.files["turbo.json"]).toMatch(/"docs:model",\s*"@fixture\/next#docs:model"/)
-      expect(result.files["turbo.json"]).toMatch(/"@beep\/repo-cli#patches:installed",\s*"@fixture\/next#doc-findings"/)
+      expect(result.files["turbo.json"]).toMatch(
+        /"@inventory\/patches#patches:installed",\s*"@fixture\/next#doc-findings"/
+      )
       expect(result.files["turbo.json"]).not.toContain("gone#doc-findings")
       expect(result.files["turbo.json"]).not.toContain("gone#docs:model")
       expect(result.files["turbo.json"]).not.toContain("@fixture/asset#docs:model")

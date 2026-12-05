@@ -72,17 +72,11 @@ import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import {
-  docPackageScripts,
-  isDocLedgerTask,
-  lawPackage,
-  lawPackageDir,
-  lawsOf,
-  rootTaskOf
-} from "../../Turbo.schema.ts"
+import { docPackageScripts, isDocLedgerTask, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
+import { installedTask } from "../Patches/PatchesCheck.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 /**
@@ -939,10 +933,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       A.map(dependencies, (task) => {
         const links = task === "doc-links:check"
         const script = links ? "docs:model" : "doc-findings"
-        const expected = [
-          links ? "docs:model" : `${lawPackage}#patches:installed`,
-          ...A.map(names, (name) => `${name}#${script}`)
-        ]
+        const expected = [links ? "docs:model" : installedTask, ...A.map(names, (name) => `${name}#${script}`)]
         const location = O.flatMap(objectOf(task)(at.text), (outer) =>
           O.map(arrayOf("dependsOn")(Str.slice(outer.start, outer.end)(at.text)), (inner) =>
             placed({ start: outer.start + inner.start, end: outer.start + inner.end })(at.text)

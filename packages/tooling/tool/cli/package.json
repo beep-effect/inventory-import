@@ -79,7 +79,6 @@
     "option-identity:check": "bun src/bin.main.ts laws option-identity",
     "or-die:check": "bun src/bin.main.ts laws or-die",
     "patches:check": "bun src/bin.main.ts patches check",
-    "patches:installed": "bun src/bin.main.ts patches installed",
     "patches:prove": "bun src/bin.main.ts patches prove",
     "pattern-keys:check": "bun src/bin.main.ts laws pattern-keys",
     "plural-helpers:check": "bun src/bin.main.ts laws plural-helpers",

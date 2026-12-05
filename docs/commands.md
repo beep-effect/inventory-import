@@ -122,7 +122,6 @@ ledger rises once for a new rule").
 | `option-identity:check` | Where the defaults law (`defaults:check`) does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`), an Option with a fallback is O.getOrElse, never O.match with an identity onSome (one whose `onSome` gives its value back), but in the files its ledger lists (`docs/laws.md`) |
 | `or-die:check` | No Effect.orDie or Effect.orDieWith in code that is not a test: a failure a person can meet is typed, a defect is named at its place, with `Effect.die` and an `Invariant` (`docs/standards/errors.md`) |
 | `patches:check` | Every patch to a dependency has its header and a test of its own, is for what bun.lock holds, applies, and is what is installed (`docs/patches.md`) |
-| `patches:installed` | What is in node_modules holds what every registered patch writes; every task that runs code waits until it does (`docs/patches.md`) |
 | `patches:prove` | Every patch is needed: each patch's test fails when it is run beside the package with that one patch left out and the others applied (`docs/patches.md`) |
 | `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `plural-helpers:check` | Plural words come from the catalog |

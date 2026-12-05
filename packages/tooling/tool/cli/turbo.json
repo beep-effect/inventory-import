@@ -223,7 +223,7 @@
     // linter of `deprecated:check` reads that project otherwise, and an import that does not resolve there would
     // hide a deprecated call.
     "configs:check": {
-      "dependsOn": ["patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": [
         "$TURBO_ROOT$/tsconfig.config.json",
         "$TURBO_ROOT$/tsconfig.base.json",
@@ -319,7 +319,7 @@
     // Left out by name: what git ignores and the law does not read (`.agents`, the scratchpad, and `.claude`, which
     // in the main checkout holds every other checkout of this repository).
     "deprecated:check": {
-      "dependsOn": ["patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": [
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/.gitignore",
@@ -798,21 +798,6 @@
     // node_modules, which no input can stand for: bun leaves a patch out with one warning line and exit 0. So this
     // runs every time; it takes about a second.
     "patches:check": { "cache": false },
-    // What is in node_modules holds what every registered patch writes (`beep patches installed`). The patch files
-    // are in every task's hash and node_modules is in none, so a task run after a patch changed and before
-    // `bun install` would run on the package as it was and be stored under the new patch's hash, then replayed
-    // after the install. So every task that runs or type-checks code waits for this one, whichever script started
-    // it (`bun run test` and `bun run beep check proofs` too), and a failure here runs none of them: every package task below
-    // (`beep patches check` refuses one that does not), and the two root tasks that read installed types. Never
-    // replayed; under a second. A waiting task takes this one's hash into its own: the files bun applies, which
-    // every task has already, and the root's package.json, which says which file bun applies to which package
-    // (turbo adds a package's own package.json to each of its tasks). So an edit to the root's package.json runs
-    // every task again: without it, a line taken out of `patchedDependencies` would replay results made with the
-    // patch.
-    "patches:installed": {
-      "cache": false,
-      "inputs": ["$TURBO_ROOT$/packages/patches/*.patch", "$TURBO_ROOT$/package.json"]
-    },
     // Each patch's test fails beside the package with that one patch left out and the others applied (`beep patches
     // prove`): the patches and their tests, the kept files they are applied to, and what the tests are run with.
     "patches:prove": {

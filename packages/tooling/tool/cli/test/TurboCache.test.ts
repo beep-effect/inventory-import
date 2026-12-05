@@ -6,7 +6,8 @@
  * that workspace's source into every task's hash; the one Node every task runs under is in every hash; and every file
  * of another package the CLI's own tests read is an input of their task, so a change there runs them again; and
  * every package's `encoded:write` and `examples:write` read the CLI's files that write their generated tests, and no
- * other CLI file; and a package's check hashes the CLI's source only where its script starts the CLI.
+ * other CLI file; a package's check hashes the CLI's source only where its script starts the CLI; and the task every
+ * task waits for, `patches:installed`, is the patches folder's, never the CLI's.
  *
  * @packageDocumentation
  */
@@ -29,6 +30,7 @@ import { decodeJsonc } from "../src/Text.schema.ts"
 import { lawPackage } from "../src/Turbo.schema.ts"
 import { rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
+import { installedTask } from "../src/commands/Patches/PatchesCheck.check.ts"
 import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -156,7 +158,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
       expect(root.tasks["doc-links:check"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["docs:model", ...models])
       expect(root.tasks["doc-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual(["@beep/repo-cli#doc-workspace-inputs"])
       expect(root.tasks["@beep/repo-cli#doc-workspace-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
-        "@beep/repo-cli#patches:installed"
+        "@inventory/patches#patches:installed"
       ])
       expect(root.tasks["docs:model"]?.inputs.pipe(O.getOrThrow)).toContainEqual({
         mode: "jit",
@@ -326,6 +328,36 @@ layer(here)("turbo's results, shared between machines", (it) => {
       // The UI's check runs `beep-cli laws exports`: were the list empty, the rule would hold nothing.
       expect(starting).toContain("@inventory/ui")
       expect(A.filter(starting, (name) => !waitsForCli(`${name}#check`))).toEqual([])
+    })
+  )
+
+  it.effect(
+    "the task every task waits for is the patches folder's, hashing the patches and the root's package.json alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      // Turbo adds a package's own package.json and turbo.json to each of its tasks, and so to every task that waits
+      // for it: in the CLI's package, every new law gave every task a new hash (goals/check-footprint, step 6).
+      const declared = A.flatMap(files, ({ file, decoded }) =>
+        R.has(decoded.tasks, "patches:installed") || R.has(decoded.tasks, installedTask) ? [file] : []
+      )
+      expect(declared).toEqual(["packages/patches/turbo.json"])
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/patches/turbo.json" ? O.toArray(R.get(decoded.tasks, "patches:installed")) : []
+      )
+      expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([false])
+      expect(A.flatMap(task, (one) => one.inputs.pipe(O.toArray, A.flatten))).toEqual([
+        "*.patch",
+        "$TURBO_ROOT$/package.json"
+      ])
+      // No turbo.json waits for the task under the CLI's name, which would bring the CLI's turbo.json back.
+      const stale = A.flatMap(files, ({ file, decoded }) =>
+        A.flatMap(R.toEntries(decoded.tasks), ([name, one]) =>
+          A.contains(one.dependsOn.pipe(O.toArray, A.flatten), `${lawPackage}#patches:installed`)
+            ? [`${file} ${name}`]
+            : []
+        )
+      )
+      expect(stale).toEqual([])
     })
   )
 

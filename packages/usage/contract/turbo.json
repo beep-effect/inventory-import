@@ -11,7 +11,7 @@
     // contract by its own name, so its package.json is read. The CLI's `transit` brings the runner's source; the
     // kernel's brings what it is built on, including the vendored schema helpers and owned identity composer.
     "mutants:sample": {
-      "dependsOn": ["@beep/repo-cli#patches:installed", "@inventory/kernel#transit", "@beep/repo-cli#transit"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/kernel#transit", "@beep/repo-cli#transit"],
       "inputs": [
         "package.json",
         "turbo.json",
@@ -29,7 +29,7 @@
       "outputs": []
     },
     "mutants": {
-      "dependsOn": ["@beep/repo-cli#patches:installed", "@inventory/kernel#transit", "@beep/repo-cli#transit"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/kernel#transit", "@beep/repo-cli#transit"],
       "inputs": [
         "package.json",
         "turbo.json",
