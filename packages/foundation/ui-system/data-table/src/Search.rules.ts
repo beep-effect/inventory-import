@@ -43,7 +43,30 @@ export const fold = (locale: string): ((text: string) => string) =>
  * @category converting
  */
 export const wordsOf: {
+  /**
+   * Data-last: the locale first, for a reader made once and asked of each search.
+   *
+   * **Example** (Fold a typed search in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { wordsOf } from "@inventory/data-table/Search.rules"
+   *
+   * pipe("  Crème  Brûlée ", wordsOf("en")) // => ["creme", "brulee"]
+   * ```
+   */
   (locale: string): (text: string) => ReadonlyArray<string>
+  /**
+   * Data-first: the typed text and the locale.
+   *
+   * **Example** (A blank search has no words)
+   *
+   * ```ts
+   * import { wordsOf } from "@inventory/data-table/Search.rules"
+   *
+   * wordsOf("   ", "en") // => []
+   * ```
+   */
   (text: string, locale: string): ReadonlyArray<string>
 } = dual(2, (text: string, locale: string): ReadonlyArray<string> =>
   pipe(text, Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
@@ -88,10 +111,42 @@ export const searchColumn = <Row, A>(column: {
  * @category predicates
  */
 export const matchesSearch: {
+  /**
+   * Data-last: the searched columns and the locale first, then the words: a matcher kept while the columns stay.
+   *
+   * **Example** (Keep the matcher, change the words)
+   *
+   * ```ts
+   * import { matchesSearch, wordsOf } from "@inventory/data-table/Search.rules"
+   *
+   * interface Item {
+   *   readonly sku: string
+   *   readonly name: string
+   * }
+   * const matching = matchesSearch<Item>([{ texts: (item) => [item.sku, item.name] }], "en")
+   * const found = matching(wordsOf("crème", "en"))({ sku: "SHH-9574", name: "Crème brûlée" })
+   * found // => true
+   * ```
+   */
   <Row>(
     columns: ReadonlyArray<SearchColumn<Row>>,
     locale: string
   ): (words: ReadonlyArray<string>) => (row: Row) => boolean
+  /**
+   * Data-first: the words, the searched columns and the locale; the answer reads one row.
+   *
+   * **Example** (Every word must be found)
+   *
+   * ```ts
+   * import { matchesSearch, wordsOf } from "@inventory/data-table/Search.rules"
+   *
+   * interface Item {
+   *   readonly name: string
+   * }
+   * const matches = matchesSearch<Item>(wordsOf("brulee tart", "en"), [{ texts: (item) => [item.name] }], "en")
+   * matches({ name: "Crème brûlée" }) // => false
+   * ```
+   */
   <Row>(words: ReadonlyArray<string>, columns: ReadonlyArray<SearchColumn<Row>>, locale: string): (row: Row) => boolean
 } = dual(
   3,

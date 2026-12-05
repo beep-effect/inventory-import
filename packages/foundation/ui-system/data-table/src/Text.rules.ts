@@ -28,7 +28,31 @@ const readUpperCased = S.decodeOption(UpperCased)
  * @category predicates
  */
 export const isKeyAmong: {
+  /**
+   * Data-last: the keys first, for a check made once and asked of each key pressed.
+   *
+   * **Example** (Ask each key pressed)
+   *
+   * ```ts
+   * import { isKeyAmong } from "@inventory/data-table/Text.rules"
+   *
+   * const isUndo = isKeyAmong(["z"])
+   * const pressed = [isUndo("Z"), isUndo("y")]
+   * pressed // => [true, false]
+   * ```
+   */
   (keys: ReadonlyArray<string>): (key: string) => boolean
+  /**
+   * Data-first: the key pressed and the keys it may be.
+   *
+   * **Example** (Read a key pressed with Shift)
+   *
+   * ```ts
+   * import { isKeyAmong } from "@inventory/data-table/Text.rules"
+   *
+   * isKeyAmong("Z", ["z", "y"]) // => true
+   * ```
+   */
   (key: string, keys: ReadonlyArray<string>): boolean
 } = dual(2, (key: string, keys: ReadonlyArray<string>): boolean =>
   O.exists(readLowerCased(key), (lower) => A.contains(keys, lower))
@@ -40,7 +64,31 @@ export const isKeyAmong: {
  * @category predicates
  */
 export const isTagAmong: {
+  /**
+   * Data-last: the tags first, for a check made once and asked of each element.
+   *
+   * **Example** (Ask each tag name)
+   *
+   * ```ts
+   * import { isTagAmong } from "@inventory/data-table/Text.rules"
+   *
+   * const isField = isTagAmong(["INPUT", "TEXTAREA"])
+   * const tags = [isField("input"), isField("div")]
+   * tags // => [true, false]
+   * ```
+   */
   (tags: ReadonlyArray<string>): (tag: string) => boolean
+  /**
+   * Data-first: the tag name and the tags it may be.
+   *
+   * **Example** (Read a tag spelled in lower case)
+   *
+   * ```ts
+   * import { isTagAmong } from "@inventory/data-table/Text.rules"
+   *
+   * isTagAmong("textarea", ["INPUT", "TEXTAREA"]) // => true
+   * ```
+   */
   (tag: string, tags: ReadonlyArray<string>): boolean
 } = dual(2, (tag: string, tags: ReadonlyArray<string>): boolean =>
   O.exists(readUpperCased(tag), (upper) => A.contains(tags, upper))

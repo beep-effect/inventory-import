@@ -26,7 +26,32 @@ import type { ResizeKeyAt } from "./values/ResizeKeyAt.value.ts"
  * @category getters
  */
 export const resizeKey: {
+  /**
+   * Data-last: where the key was pressed first, for a reader of each key.
+   *
+   * **Example** (Narrow the column from its handle)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { resizeKey } from "@inventory/data-table/ColumnResize.rules"
+   *
+   * const onHandle = resizeKey("Handle")
+   * onHandle("ArrowLeft") // => O.some("Narrow")
+   * ```
+   */
   (at: ResizeKeyAt): (key: string) => O.Option<ResizeKey>
+  /**
+   * Data-first: the key and where it was pressed.
+   *
+   * **Example** (F2 on the heading enters the handle)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { resizeKey } from "@inventory/data-table/ColumnResize.rules"
+   *
+   * resizeKey("F2", "Heading") // => O.some("Enter")
+   * ```
+   */
   (key: string, at: ResizeKeyAt): O.Option<ResizeKey>
 } = dual(2, (key: string, at: ResizeKeyAt): O.Option<ResizeKey> =>
   at === "Heading"

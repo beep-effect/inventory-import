@@ -37,7 +37,32 @@ export const estimatedPitch: LinePitch = LinePitch.make({ item: 37, group: 37 })
  * @category getters
  */
 export const heightOf: {
+  /**
+   * Data-last: the kind of line first, for a pipe from the pitch.
+   *
+   * **Example** (An item's row)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { heightOf } from "@inventory/data-table/RowWindow.rules"
+   * import { LinePitch } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * pipe(LinePitch.make({ item: 33, group: 41 }), heightOf("Item")) // => 33
+   * ```
+   */
   (kind: BodyLineKind): (pitch: LinePitch) => number
+  /**
+   * Data-first: the pitch and the kind of line.
+   *
+   * **Example** (A group's row)
+   *
+   * ```ts
+   * import { heightOf } from "@inventory/data-table/RowWindow.rules"
+   * import { LinePitch } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * heightOf(LinePitch.make({ item: 33, group: 41 }), "Group") // => 41
+   * ```
+   */
   (pitch: LinePitch, kind: BodyLineKind): number
 } = dual(2, (pitch: LinePitch, kind: BodyLineKind): number => (kind === "Group" ? pitch.group : pitch.item))
 
@@ -80,7 +105,38 @@ const lineAt: {
  * @category getters
  */
 export const rowWindow: {
+  /**
+   * Data-last: the view first, for a pipe from the line tops.
+   *
+   * **Example** (Keep the focused line drawn far below the view)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { drawnLines, lineTops, rowWindow } from "@inventory/data-table/RowWindow.rules"
+   * import { WindowInput } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const view = WindowInput.make({ offset: 0, viewport: 60, overscan: 0, keep: O.some(9) })
+   * drawnLines(pipe(lineTops([30, 30, 30, 30, 30, 30, 30, 30, 30, 30]), rowWindow(view))) // => [0, 1, 9]
+   * ```
+   */
   (view: WindowInput): (tops: ReadonlyArray<number>) => RowWindow
+  /**
+   * Data-first: the line tops and the view.
+   *
+   * **Example** (Draw the lines the view meets and one more each side)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { drawnLines, lineTops, rowWindow } from "@inventory/data-table/RowWindow.rules"
+   * import { WindowInput } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const tops = lineTops([30, 30, 30, 30, 30, 30, 30, 30, 30, 30])
+   * const window = rowWindow(tops, WindowInput.make({ offset: 60, viewport: 60, overscan: 1, keep: O.none() }))
+   * drawnLines(window) // => [1, 2, 3, 4]
+   * window.tail // => 150
+   * ```
+   */
   (tops: ReadonlyArray<number>, view: WindowInput): RowWindow
 } = dual(2, (tops: ReadonlyArray<number>, view: WindowInput): RowWindow => {
   const count = tops.length - 1
@@ -126,7 +182,32 @@ export const drawnLines = (window: RowWindow): ReadonlyArray<number> =>
  * @category constructors
  */
 export const scrollBand: {
+  /**
+   * Data-last: the step first, for a pipe from each scroll position.
+   *
+   * **Example** (Round the first screen out)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { scrollBand } from "@inventory/data-table/RowWindow.rules"
+   * import { ScrollBand } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * pipe({ top: 0, height: 250 }, scrollBand(100)) // => ScrollBand.make({ offset: 0, viewport: 400 })
+   * ```
+   */
   (step: number): (view: { readonly top: number; readonly height: number }) => ScrollBand
+  /**
+   * Data-first: the view and the step.
+   *
+   * **Example** (A view part way down)
+   *
+   * ```ts
+   * import { scrollBand } from "@inventory/data-table/RowWindow.rules"
+   * import { ScrollBand } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * scrollBand({ top: 130, height: 500 }, 100) // => ScrollBand.make({ offset: 100, viewport: 600 })
+   * ```
+   */
   (view: { readonly top: number; readonly height: number }, step: number): ScrollBand
 } = dual(2, (view: { readonly top: number; readonly height: number }, step: number): ScrollBand => {
   const size = Num.max(1, step)
@@ -148,7 +229,38 @@ const median = (values: ReadonlyArray<number>): O.Option<number> => {
  * @category combinators
  */
 export const measuredPitch: {
+  /**
+   * Data-last: the measured rows first, for a pipe from the pitch held.
+   *
+   * **Example** (No group row drawn keeps the group's pitch)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { measuredPitch } from "@inventory/data-table/RowWindow.rules"
+   * import { LinePitch } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const held = LinePitch.make({ item: 33, group: 41 })
+   * pipe(held, measuredPitch([{ kind: "Item", pitch: 36 }])) // => LinePitch.make({ item: 36, group: 41 })
+   * ```
+   */
   (samples: ReadonlyArray<{ readonly kind: BodyLineKind; readonly pitch: number }>): (now: LinePitch) => LinePitch
+  /**
+   * Data-first: the pitch held and the measured rows.
+   *
+   * **Example** (Take the median of the rows measured)
+   *
+   * ```ts
+   * import { measuredPitch } from "@inventory/data-table/RowWindow.rules"
+   * import { LinePitch } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const samples = [
+   *   { kind: "Item", pitch: 34 },
+   *   { kind: "Item", pitch: 36 },
+   *   { kind: "Item", pitch: 35 }
+   * ] as const
+   * measuredPitch(LinePitch.make({ item: 33, group: 41 }), samples) // => LinePitch.make({ item: 35, group: 41 })
+   * ```
+   */
   (now: LinePitch, samples: ReadonlyArray<{ readonly kind: BodyLineKind; readonly pitch: number }>): LinePitch
 } = dual(
   2,
@@ -175,7 +287,38 @@ export const measuredPitch: {
  * @category predicates
  */
 export const sameWindow: {
+  /**
+   * Data-last: one window first, for a check asked of each next window.
+   *
+   * **Example** (Skip a redraw that changes nothing)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { lineTops, rowWindow, sameWindow } from "@inventory/data-table/RowWindow.rules"
+   * import { WindowInput } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const tops = lineTops([30, 30, 30])
+   * const view = WindowInput.make({ offset: 0, viewport: 60, overscan: 0, keep: O.none() })
+   * const unchanged = sameWindow(rowWindow(tops, view))
+   * unchanged(rowWindow(tops, view)) // => true
+   * ```
+   */
   (that: RowWindow): (self: RowWindow) => boolean
+  /**
+   * Data-first: the two windows.
+   *
+   * **Example** (Two windows over different lines)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { lineTops, rowWindow, sameWindow } from "@inventory/data-table/RowWindow.rules"
+   * import { WindowInput } from "@inventory/data-table/values/RowWindow.value"
+   *
+   * const tops = lineTops([30, 30, 30, 30, 30])
+   * const at = (offset: number) => rowWindow(tops, WindowInput.make({ offset, viewport: 30, overscan: 0, keep: O.none() }))
+   * sameWindow(at(0), at(90)) // => false
+   * ```
+   */
   (self: RowWindow, that: RowWindow): boolean
 } = dual(
   2,

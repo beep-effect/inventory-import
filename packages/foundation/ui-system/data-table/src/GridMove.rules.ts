@@ -128,7 +128,37 @@ const placeOf: {
  * @category getters
  */
 export const settle: {
+  /**
+   * Data-last: the stop held first, for a pipe from each new outline.
+   *
+   * **Example** (A grid that never held the stop starts at its first cell)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { settle } from "@inventory/data-table/GridMove.rules"
+   * import { GridFocus, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku", "name"], page: 10 })
+   * pipe(outline, settle(O.none())) // => GridFocus.make({ cell: { line: "heading", column: "sku" }, line: 0, column: 0 })
+   * ```
+   */
   (stop: O.Option<GridFocus>): (outline: GridOutline) => GridFocus
+  /**
+   * Data-first: the outline and the stop held.
+   *
+   * **Example** (A stop whose cell is still drawn stays)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { settle } from "@inventory/data-table/GridMove.rules"
+   * import { GridFocus, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku", "name"], page: 10 })
+   * const stop = GridFocus.make({ cell: { line: "heading", column: "name" }, line: 0, column: 1 })
+   * settle(outline, O.some(stop)) // => stop
+   * ```
+   */
   (outline: GridOutline, stop: O.Option<GridFocus>): GridFocus
 } = dual(2, (outline: GridOutline, stop: O.Option<GridFocus>): GridFocus =>
   O.match(stop, {
@@ -169,7 +199,30 @@ export const settle: {
  * @category getters
  */
 export const pageLines: {
+  /**
+   * Data-last: a line's height first, for a pipe from the room measured.
+   *
+   * **Example** (No room still pages by one line)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { pageLines } from "@inventory/data-table/GridMove.rules"
+   *
+   * pipe(0, pageLines(33)) // => 1
+   * ```
+   */
   (lineHeight: number): (room: number) => number
+  /**
+   * Data-first: the room and a line's height.
+   *
+   * **Example** (Lines on one screen)
+   *
+   * ```ts
+   * import { pageLines } from "@inventory/data-table/GridMove.rules"
+   *
+   * pageLines(400, 33) // => 12
+   * ```
+   */
   (room: number, lineHeight: number): number
 } = dual(2, (room: number, lineHeight: number): number =>
   lineHeight > 0 && Number.isFinite(room) ? Num.max(1, Math.floor(room / lineHeight)) : 1
@@ -198,7 +251,44 @@ export const pageLines: {
  * @category getters
  */
 export const gridIntent: {
+  /**
+   * Data-last: where focus is and the key first, for a pipe from the outline.
+   *
+   * **Example** (A key the resize handle does not own stays put)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { gridIntent } from "@inventory/data-table/GridMove.rules"
+   * import { GridAt, GridIntent, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku"], page: 10 })
+   * const onHandle = GridAt.make({
+   *   focus: { cell: { line: "heading", column: "sku" }, line: 0, column: 0 },
+   *   control: false,
+   *   handle: true
+   * })
+   * pipe(outline, gridIntent(onHandle, "Up")) // => GridIntent.cases.Stay.make({})
+   * ```
+   */
   (at: GridAt, key: GridKey): (outline: GridOutline) => GridIntent
+  /**
+   * Data-first: the outline, where focus is and the key.
+   *
+   * **Example** (The resize handle's own keys pass to it)
+   *
+   * ```ts
+   * import { gridIntent } from "@inventory/data-table/GridMove.rules"
+   * import { GridAt, GridIntent, GridOutline } from "@inventory/data-table/values/GridState.value"
+   *
+   * const outline = GridOutline.make({ lines: [{ _tag: "Heading" }], columns: ["sku"], page: 10 })
+   * const onHandle = GridAt.make({
+   *   focus: { cell: { line: "heading", column: "sku" }, line: 0, column: 0 },
+   *   control: false,
+   *   handle: true
+   * })
+   * gridIntent(outline, onHandle, "Left") // => GridIntent.cases.Pass.make({})
+   * ```
+   */
   (outline: GridOutline, at: GridAt, key: GridKey): GridIntent
 } = dual(3, (outline: GridOutline, at: GridAt, key: GridKey): GridIntent => {
   const stay = GridIntent.cases.Stay.make({})

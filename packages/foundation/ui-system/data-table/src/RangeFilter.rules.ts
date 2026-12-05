@@ -28,7 +28,30 @@ const readDayParts = S.decodeUnknownOption(S.Tuple([S.Unknown, S.Finite, S.Finit
  * @category getters
  */
 export const getRangeStep: {
+  /**
+   * Data-last: the highest value first, for a pipe from the lowest.
+   *
+   * **Example** (Step over a wide span)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { getRangeStep } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * pipe(0, getRangeStep(25_000)) // => 100
+   * ```
+   */
   (max: number): (min: number) => number
+  /**
+   * Data-first: the lowest and the highest value.
+   *
+   * **Example** (A narrow span steps by one)
+   *
+   * ```ts
+   * import { getRangeStep } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * getRangeStep(0, 80) // => 1
+   * ```
+   */
   (min: number, max: number): number
 } = dual(2, (min: number, max: number): number => {
   const rangeSize = max - min
@@ -80,7 +103,32 @@ const isAfter = ([start, end]: readonly [O.Option<number>, O.Option<number>]): b
  * @category getters
  */
 export const getRangeFilterBounds: {
+  /**
+   * Data-last: the filter's options first, for a reader of each pair of boxes.
+   *
+   * **Example** (Hold a typed end inside the bounds)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { getRangeFilterBounds } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * const committed = getRangeFilterBounds({ bounds: [0, 100] })
+   * committed(["150", "abc"]) // => [O.some(100), O.none()]
+   * ```
+   */
   (options: RangeFilterOptions): (values: readonly [string, string]) => readonly [O.Option<number>, O.Option<number>]
+  /**
+   * Data-first: the two boxes' texts and the filter's options.
+   *
+   * **Example** (Swap a start typed after its end)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { getRangeFilterBounds } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * getRangeFilterBounds(["40", "10"], {}) // => [O.some(10), O.some(40)]
+   * ```
+   */
   (values: readonly [string, string], options: RangeFilterOptions): readonly [O.Option<number>, O.Option<number>]
 } = dual(
   2,
@@ -102,9 +150,34 @@ export const getRangeFilterBounds: {
  * @category getters
  */
 export const getValidRangeFilterBounds: {
+  /**
+   * Data-last: the filter's options first, for a reader of each pair of boxes.
+   *
+   * **Example** (An end outside the bounds gives nothing yet)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { getValidRangeFilterBounds } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * const typed = getValidRangeFilterBounds({ bounds: [0, 100] })
+   * typed(["150", ""]) // => O.none()
+   * ```
+   */
   (
     options: RangeFilterOptions
   ): (values: readonly [string, string]) => O.Option<readonly [O.Option<number>, O.Option<number>]>
+  /**
+   * Data-first: the two boxes' texts and the filter's options.
+   *
+   * **Example** (An empty box is an open end)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { getValidRangeFilterBounds } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * getValidRangeFilterBounds(["10", ""], { bounds: [0, 100] }) // => O.some([O.some(10), O.none<number>()] as const)
+   * ```
+   */
   (
     values: readonly [string, string],
     options: RangeFilterOptions
@@ -129,7 +202,32 @@ export const getValidRangeFilterBounds: {
  * @category formatting
  */
 export const boxText: {
+  /**
+   * Data-last: the end the filter holds first, for a pipe from a box.
+   *
+   * **Example** (A settled box shows the held end)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { boxText } from "@inventory/data-table/RangeFilter.rules"
+   * import { RangeBoxText } from "@inventory/data-table/values/BoundsDraft.value"
+   *
+   * pipe(RangeBoxText.cases.Settled.make({}), boxText("100")) // => "100"
+   * ```
+   */
   (held: string): (box: RangeBoxText) => string
+  /**
+   * Data-first: the box and the end the filter holds.
+   *
+   * **Example** (A typed box shows what was typed)
+   *
+   * ```ts
+   * import { boxText } from "@inventory/data-table/RangeFilter.rules"
+   * import { RangeBoxText } from "@inventory/data-table/values/BoundsDraft.value"
+   *
+   * boxText(RangeBoxText.cases.Typed.make({ text: "4" }), "100") // => "4"
+   * ```
+   */
   (box: RangeBoxText, held: string): string
 } = dual(2, (box: RangeBoxText, held: string): string =>
   RangeBoxText.match(box, { Typed: ({ text }) => text, Settled: () => held })
@@ -142,9 +240,34 @@ export const boxText: {
  * @category getters
  */
 export const chosenRange: {
+  /**
+   * Data-last: the slider's span first, for a pipe from the two ends.
+   *
+   * **Example** (The whole span chooses no range)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { chosenRange } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * pipe([O.some(0), O.some(100)] as const, chosenRange([0, 100])) // => O.none()
+   * ```
+   */
   (
     span: readonly [number, number]
   ): (ends: readonly [O.Option<number>, O.Option<number>]) => O.Option<readonly [number, number]>
+  /**
+   * Data-first: the two ends and the slider's span.
+   *
+   * **Example** (An empty end is the span's own)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { chosenRange } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * chosenRange([O.some(20), O.none()], [0, 100]) // => O.some([20, 100] as const)
+   * ```
+   */
   (
     ends: readonly [O.Option<number>, O.Option<number>],
     span: readonly [number, number]
@@ -239,20 +362,35 @@ const dayInSentence: {
  * is its first and last day joined by " - ", one day when both are the same, as today's. The cells still read a day as
  * written (decision a-day-in-a-table-reads-as-written). Text that is not a day reads as written.
  *
- * **Example** (Read a picked range in English words)
- *
- * ```ts
- * import * as O from "effect/Option"
-import * as S from "effect/Schema"
- * import { daysLabel } from "./RangeFilter.rules.ts"
- *
- * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "January 3, 2024 - February 1, 2024"
- * ```
- *
  * @category formatting
  */
 export const daysLabel: {
+  /**
+   * Data-last: the last day and the locale first, for a pipe from the first day.
+   *
+   * **Example** (One day picked)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { daysLabel } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * pipe("2024-01-03", daysLabel(O.none(), "en")) // => "January 3, 2024"
+   * ```
+   */
   (to: O.Option<string>, locale: string): (from: string) => string
+  /**
+   * Data-first: the first day, the last day and the locale.
+   *
+   * **Example** (Read a picked range in English words)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { daysLabel } from "@inventory/data-table/RangeFilter.rules"
+   *
+   * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "January 3, 2024 - February 1, 2024"
+   * ```
+   */
   (from: string, to: O.Option<string>, locale: string): string
 } = dual(3, (from: string, to: O.Option<string>, locale: string): string =>
   to.pipe(
