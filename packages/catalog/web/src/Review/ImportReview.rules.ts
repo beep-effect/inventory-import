@@ -693,55 +693,58 @@ const samplesOf: {
   )
 })
 
-/**
- * Our fields as the region's columns, the name first, each saying which file column fed it. A required field with
- * no column is marked unmatched with the unused file columns as candidates: the region then asks for it before
- * anything can be imported.
- *
- * @category constructors
- */
-export const regionColumns: {
+/** The region's columns, from the file's mapping, its unused columns and its staged table. */
+type ColumnsOf = {
   /**
-   * Data-last. Keeping the stored-item answer separate from the file columns.
-   *
-   * **Example** (Keeping the stored-item answer separate from the file columns)
-   *
-   * ```ts
-   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
-   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-   * import * as O from "effect/Option"
-   *
-   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
-   *
-   * regionColumns([], table)([]).at(-1)?.label // => "Stored item"
-   * ```
+   * Data-last: the unused columns and the table first, for a pipe over the mapping.
    */
   (
     unused: ReadonlyArray<UnusedColumn>,
     table: StagedTable
   ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
   /**
-   * Data-first. Including the stored-item answer as a hidden column.
-   *
-   * **Example** (Including the stored-item answer as a hidden column)
-   *
-   * ```ts
-   * import * as A from "effect/Array"
-   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
-   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-   * import * as O from "effect/Option"
-   *
-   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
-   *
-   * O.map(A.findFirst(regionColumns([], [], table), (column) => column.id === "storedItem"), (column) => column.hidden) // => O.some(true)
-   * ```
+   * Data-first: the mapping, the unused columns and the table.
    */
   (
     mapping: ReadonlyArray<ColumnMatch>,
     unused: ReadonlyArray<UnusedColumn>,
     table: StagedTable
   ): ReadonlyArray<ReviewColumn>
-} = dual(
+}
+
+/**
+ * Our fields as the region's columns, the name first, each saying which file column fed it. A required field with
+ * no column is marked unmatched with the unused file columns as candidates: the region then asks for it before
+ * anything can be imported.
+ *
+ * **Example** (Keeping the stored-item answer separate from the file columns)
+ *
+ * ```ts
+ * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import * as O from "effect/Option"
+ *
+ * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+ *
+ * regionColumns([], table)([]).at(-1)?.label // => "Stored item"
+ * ```
+ *
+ * **Example** (Including the stored-item answer as a hidden column)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
+ * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+ * import * as O from "effect/Option"
+ *
+ * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+ *
+ * O.map(A.findFirst(regionColumns([], [], table), (column) => column.id === "storedItem"), (column) => column.hidden) // => O.some(true)
+ * ```
+ *
+ * @category constructors
+ */
+export const regionColumns: ColumnsOf = dual(
   3,
   (
     mapping: ReadonlyArray<ColumnMatch>,
@@ -754,17 +757,7 @@ export const regionColumns: {
   ]
 )
 
-const itemColumns: {
-  (
-    unused: ReadonlyArray<UnusedColumn>,
-    table: StagedTable
-  ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
-  (
-    mapping: ReadonlyArray<ColumnMatch>,
-    unused: ReadonlyArray<UnusedColumn>,
-    table: StagedTable
-  ): ReadonlyArray<ReviewColumn>
-} = dual(
+const itemColumns: ColumnsOf = dual(
   3,
   (
     mapping: ReadonlyArray<ColumnMatch>,

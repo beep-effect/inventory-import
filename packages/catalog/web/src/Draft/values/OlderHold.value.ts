@@ -5,30 +5,13 @@
  */
 
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
+
+import { tagOrLegacy } from "@beep/schema/Wire"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
-
-const heldKind = <const Current extends string, const Legacy extends string>({
-  current,
-  legacy
-}: {
-  readonly current: Current
-  readonly legacy: Legacy
-}) =>
-  // literal-case: the reader accepts the old browser's stored discriminator
-  S.Union([S.Literal(current), S.Literal(legacy)]).pipe(
-    S.decodeTo(
-      S.tag(current),
-      SchemaTransformation.transform({
-        decode: (_input: Current | Legacy) => current,
-        encode: (_value: Current): Current | Legacy => current
-      })
-    )
-  )
 
 /**
  * Why one of the person's rows was held, as an older page kept it
@@ -40,10 +23,10 @@ const heldKind = <const Current extends string, const Legacy extends string>({
  * @category models
  */
 export const OlderHold = S.Union([
-  S.Struct({ kind: heldKind({ current: "Refused", legacy: "refused" }), reason: S.String }),
-  S.Struct({ kind: heldKind({ current: "Elsewhere", legacy: "elsewhere" }), theirs: StoredDecision }),
+  S.Struct({ kind: tagOrLegacy({ current: "Refused", legacy: "refused" }), reason: S.String }),
+  S.Struct({ kind: tagOrLegacy({ current: "Elsewhere", legacy: "elsewhere" }), theirs: StoredDecision }),
   S.Struct({
-    kind: heldKind({ current: "OtherTab", legacy: "othertab" }),
+    kind: tagOrLegacy({ current: "OtherTab", legacy: "othertab" }),
     thisTab: StoredDecision.pipe(S.OptionFromOptionalKey)
   })
 ]).pipe(

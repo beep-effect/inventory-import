@@ -187,6 +187,18 @@ const leftByMatch: {
   )
 })
 
+/** A question about one row's decision on this tab, against what the server may hold of the row. */
+type HoldCheck = {
+  /**
+   * Data-first: the tab's draft, the row, this tab's side of it and the decision the server may hold.
+   */
+  (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
+  /**
+   * Data-last: the row, the side and the server's decision first, for a pipe over the draft.
+   */
+  (rowId: string, side: Side, theirs: O.Option<RowDecision>): (draft: State) => boolean
+}
+
 /**
  * True when what the server holds of a row is, as far as this tab can tell, what this decision stands over: one of the
  * decisions the server may hold of it from this tab, or what a match has left of one: a match that took it back from
@@ -195,45 +207,36 @@ const leftByMatch: {
  * earlier decision was made, so it takes any part gone where a match was as gone by it; the server, which knows, has
  * the last word when the row is sent. Values do not say who wrote them: a colleague's equal decision reads the same.
  *
+ * **Example** (Recognizing a previously seen empty row)
+ *
+ * ```ts
+ * import { ownEarlier } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+ * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+ * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+ * import * as O from "effect/Option"
+ *
+ * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+ *
+ * ownEarlier(State.make({}), "sku", side, O.none()) // => true
+ * ```
+ *
+ * **Example** (Rejecting an unseen decision before any match)
+ *
+ * ```ts
+ * import { ownEarlier } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+ * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+ * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+ * import * as O from "effect/Option"
+ *
+ * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+ *
+ * const changed = Side.make({ ...side, seen: [] })
+ * ownEarlier("sku", changed, O.none())(State.make({})) // => false
+ * ```
+ *
  * @category getters
  */
-export const ownEarlier: {
-  /**
-   * Data-first. Recognizing a previously seen empty row.
-   *
-   * **Example** (Recognizing a previously seen empty row)
-   *
-   * ```ts
-   * import { ownEarlier } from "@inventory/catalog-web/Draft/DraftHolds.rules"
-   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
-   * import * as O from "effect/Option"
-   *
-   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
-   *
-   * ownEarlier(State.make({}), "sku", side, O.none()) // => true
-   * ```
-   */
-  (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
-  /**
-   * Data-last. Rejecting an unseen decision before any match.
-   *
-   * **Example** (Rejecting an unseen decision before any match)
-   *
-   * ```ts
-   * import { ownEarlier } from "@inventory/catalog-web/Draft/DraftHolds.rules"
-   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
-   * import * as O from "effect/Option"
-   *
-   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
-   *
-   * const changed = Side.make({ ...side, seen: [] })
-   * ownEarlier("sku", changed, O.none())(State.make({})) // => false
-   * ```
-   */
-  (rowId: string, side: Side, theirs: O.Option<RowDecision>): (draft: State) => boolean
-} = dual(
+export const ownEarlier: HoldCheck = dual(
   4,
   (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean =>
     hasDecision(side.seen, theirs) ||
@@ -247,45 +250,36 @@ export const ownEarlier: {
  * the decisions the server may hold of it, or what a match since has left of one. The server has the last word when the
  * row is sent; this is what the screen says before that.
  *
+ * **Example** (Keeping a local decision above its predecessor)
+ *
+ * ```ts
+ * import { standsOver } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+ * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+ * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+ * import * as O from "effect/Option"
+ *
+ * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+ *
+ * standsOver(State.make({}), "sku", side, O.none()) // => true
+ * ```
+ *
+ * **Example** (Ignoring a decision another edit has overtaken)
+ *
+ * ```ts
+ * import { standsOver } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+ * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+ * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+ * import * as O from "effect/Option"
+ *
+ * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+ *
+ * const changed = Side.make({ ...side, overtaken: true })
+ * standsOver("sku", changed, O.none())(State.make({})) // => false
+ * ```
+ *
  * @category predicates
  */
-export const standsOver: {
-  /**
-   * Data-first. Keeping a local decision above its predecessor.
-   *
-   * **Example** (Keeping a local decision above its predecessor)
-   *
-   * ```ts
-   * import { standsOver } from "@inventory/catalog-web/Draft/DraftHolds.rules"
-   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
-   * import * as O from "effect/Option"
-   *
-   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
-   *
-   * standsOver(State.make({}), "sku", side, O.none()) // => true
-   * ```
-   */
-  (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean
-  /**
-   * Data-last. Ignoring a decision another edit has overtaken.
-   *
-   * **Example** (Ignoring a decision another edit has overtaken)
-   *
-   * ```ts
-   * import { standsOver } from "@inventory/catalog-web/Draft/DraftHolds.rules"
-   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
-   * import * as O from "effect/Option"
-   *
-   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
-   *
-   * const changed = Side.make({ ...side, overtaken: true })
-   * standsOver("sku", changed, O.none())(State.make({})) // => false
-   * ```
-   */
-  (rowId: string, side: Side, theirs: O.Option<RowDecision>): (draft: State) => boolean
-} = dual(
+export const standsOver: HoldCheck = dual(
   4,
   (draft: State, rowId: string, side: Side, theirs: O.Option<RowDecision>): boolean =>
     !side.overtaken && ownEarlier(draft, rowId, side, theirs)
