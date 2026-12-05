@@ -51,25 +51,24 @@ const ObjectTypeKeyChecks = S.makeFilterGroup(
     S.makeFilter(({ primaryKey, properties }: ObjectTypeRecord) => R.has(properties, primaryKey), {
       title: "Primary Key Declared",
       description: "An object type whose primary key names one of its declared properties.",
-      message: "The primary key must name a declared property"
+      expected: "a primary key that names a declared property"
     }),
     S.makeFilter(({ titleProperty, properties }: ObjectTypeRecord) => R.has(properties, titleProperty), {
       title: "Title Property Declared",
       description: "An object type whose title property names one of its declared properties.",
-      message: "The title property must name a declared property"
+      expected: "a title property that names a declared property"
     }),
     S.makeFilter(
       ({ primaryKey, properties }: ObjectTypeRecord) =>
-        pipe(
-          R.get(properties, primaryKey),
-          O.map((definition) => isPrimaryKeyKind(definition.dataType.type)),
-          O.getOrElse(() => true)
-        ),
+        O.match(R.get(properties, primaryKey), {
+          onNone: () => true,
+          onSome: (definition) => isPrimaryKeyKind(definition.dataType.type)
+        }),
       {
         title: "Primary Key Type",
         description: "An object type whose primary key holds a value that can identify an object.",
-        message:
-          "The primary key must be a string, integer, long, short, byte, double, boolean, date or timestamp property"
+        expected:
+          "a primary key that is a string, integer, long, short, byte, double, boolean, date or timestamp property"
       }
     )
   ],

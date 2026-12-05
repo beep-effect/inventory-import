@@ -82,8 +82,7 @@ describe("a table's definition as a schema", () => {
             isDefinition(definition) &&
             S.encodeResult(TableDefinition)(definition).pipe(
               Result.flatMap(decode),
-              Result.map((back) => equivalent(back, definition)),
-              Result.getOrElse(() => false)
+              Result.match({ onFailure: () => false, onSuccess: (back) => equivalent(back, definition) })
             )
           )
         },
@@ -100,7 +99,7 @@ describe("a table's definition as a schema", () => {
   it("reads the Items definition of the report, with the defaults where a key is left out", () => {
     expect(
       Result.map(decode(itemsJson), (definition) => {
-        const [name, sku, , , , quantity, , active] = definition.columns
+        const [name, , , , , quantity, , active] = definition.columns
         return [
           definition.columns.length,
           definition.keep._tag,
@@ -114,7 +113,11 @@ describe("a table's definition as a schema", () => {
           name.opening.filterKind,
           name.parameters.patterns,
           name.without.filters,
-          sku !== undefined && ColumnDrawing.guards.Cell(sku.drawing) ? sku.drawing.name : "not a cell",
+          A.get(definition.columns, 1).pipe(
+            O.map((column) => column.drawing),
+            O.filter(ColumnDrawing.guards.Cell),
+            O.map((drawing) => drawing.name)
+          ),
           quantity?.drawing._tag,
           active?.opening.filterKind,
           active?.opening.plainHeading,
@@ -138,7 +141,7 @@ describe("a table's definition as a schema", () => {
         O.none(),
         [],
         [],
-        "Code",
+        O.some("Code"),
         "Format",
         O.some("Select"),
         true,

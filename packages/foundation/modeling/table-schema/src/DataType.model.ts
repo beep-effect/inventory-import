@@ -243,7 +243,7 @@ export class DecimalType extends S.Opaque<DecimalType, { readonly brand: unique 
         {
           title: "Scale within precision",
           description: "When both are stated, the scale does not exceed the precision.",
-          message: "Expected the decimal scale to be at most its precision"
+          expected: "the decimal scale to be at most its precision"
         }
       )
     ),

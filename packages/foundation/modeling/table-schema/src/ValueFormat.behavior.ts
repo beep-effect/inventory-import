@@ -425,7 +425,7 @@ const throughIntl: {
     reason: FormatRefusedReason,
     fault: string
   ): Result.Result<string, FormatRefused> => {
-    const parenthesis = O.getOrElse(options.convertNegativeToParenthesis, () => false) && BigDecimal.isNegative(value)
+    const parenthesis = O.contains(options.convertNegativeToParenthesis, true) && BigDecimal.isNegative(value)
     const shown = parenthesis ? BigDecimal.abs(value) : value
     const digits = BigDecimal.format(shown)
     return Result.mapError(
@@ -486,8 +486,11 @@ const formatDuration: {
     const seconds = (total % 60_000n) / 1000n
     return `${sign}${two(hours)}:${two(minutes)}:${two(seconds)}`
   }
-  const full = O.getOrElse(rule.formatStyle.showFullUnits, () => false)
-  const units = A.take(durationUnits, precisionDepth[O.getOrElse(rule.precision, () => "Auto" as const)])
+  const full = O.contains(rule.formatStyle.showFullUnits, true)
+  const units = A.take(
+    durationUnits,
+    O.match(rule.precision, { onNone: () => precisionDepth.Auto, onSome: (precision) => precisionDepth[precision] })
+  )
   const parts = A.map(units, (unit, index) => {
     const above = index === 0 ? total : total % A.getUnsafe(units, index - 1).ms
     return { unit, count: above / unit.ms }
@@ -495,8 +498,10 @@ const formatDuration: {
   const word = (part: (typeof parts)[number]) =>
     full ? `${part.count} ${part.count === 1n ? part.unit.one : part.unit.many}` : `${part.count}${part.unit.short}`
   const shown = A.filter(parts, (part) => part.count !== 0n)
-  const smallest = O.getOrElse(A.last(units), () => durationUnits[3])
-  const written = A.isReadonlyArrayNonEmpty(shown) ? shown : [{ unit: smallest, count: 0n }]
+  // Nothing to show: nought of the smallest unit the precision keeps.
+  const written = A.isReadonlyArrayNonEmpty(shown)
+    ? shown
+    : A.map(A.takeRight(units, 1), (unit) => ({ unit, count: 0n }))
   return `${sign}${A.join(A.map(written, word), " ")}`
 })
 
@@ -545,12 +550,14 @@ const formatNumber: {
         ),
       Affix: (format) =>
         Result.map(plain(format.baseFormatOptions), (number) => {
-          const side = (source: O.Option<PropertyOrConstant>) =>
-            source.pipe(
-              O.flatMap((found) => siblingText(found, context)),
-              O.getOrElse(() => "")
-            )
-          return `${side(format.decoration.prefix)}${number}${side(format.decoration.postfix)}`
+          const withPrefix = format.decoration.prefix.pipe(
+            O.flatMap((found) => siblingText(found, context)),
+            O.match({ onNone: () => number, onSome: (prefix) => `${prefix}${number}` })
+          )
+          return format.decoration.postfix.pipe(
+            O.flatMap((found) => siblingText(found, context)),
+            O.match({ onNone: () => withPrefix, onSome: (postfix) => `${withPrefix}${postfix}` })
+          )
         }),
       Duration: (format) => value.pipe(formatDuration(format), Result.succeed),
       Scale: (format) => {
@@ -627,20 +634,15 @@ const byPattern: {
       )
 )
 
-const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
-
-const dayMoment = (day: Day): Moment =>
-  O.fromNullishOr(dayPattern.exec(day)).pipe(
-    O.map((match) => ({
-      year: match[1] ?? "",
-      month: match[2] ?? "",
-      day: match[3] ?? "",
-      hour: "00",
-      minute: "00",
-      second: "00"
-    })),
-    O.getOrElse(() => ({ year: day, month: "", day: "", hour: "00", minute: "00", second: "00" }))
-  )
+// A day is written year-month-day, the month and the day two digits each, so they are read from its end.
+const dayMoment = (day: Day): Moment => ({
+  year: Str.slice(0, -6)(day),
+  month: Str.slice(-5, -3)(day),
+  day: Str.slice(-2)(day),
+  hour: "00",
+  minute: "00",
+  second: "00"
+})
 
 // The day at midnight UTC: printed in UTC, a day reads as itself in every zone.
 const dayMillis = (day: string): number => DateTime.toEpochMillis(DateTime.makeUnsafe(`${day}T00:00:00.000Z`))
@@ -693,9 +695,9 @@ const zonedMoment: {
         hourCycle: "h23"
       }).formatToParts(millis)
       const part = (type: Intl.DateTimeFormatPartTypes) =>
-        A.findFirst(parts, (found) => found.type === type).pipe(
-          O.map((found) => found.value),
-          O.getOrElse(() => "")
+        A.join(
+          A.filterMap(parts, (found) => (found.type === type ? Result.succeed(found.value) : Result.failVoid)),
+          ""
         )
       return {
         year: part("year"),
@@ -744,13 +746,14 @@ const formatDay: {
   )
 })
 
-const zoneOf: {
-  (timezone: DatetimeTimezone, context: FormatContext): string
-  (context: FormatContext): (timezone: DatetimeTimezone) => string
-} = dual(2, (timezone: DatetimeTimezone, context: FormatContext): string =>
+// The zone a rule fixes: a static zone's text, none for the reader's own (or a sibling that holds no zone).
+const fixedZoneOf: {
+  (timezone: DatetimeTimezone, context: FormatContext): O.Option<string>
+  (context: FormatContext): (timezone: DatetimeTimezone) => O.Option<string>
+} = dual(2, (timezone: DatetimeTimezone, context: FormatContext): O.Option<string> =>
   DatetimeTimezone.match(timezone, {
-    User: () => context.zone,
-    Static: ({ zoneId }) => O.getOrElse(siblingText(zoneId, context), () => context.zone)
+    User: () => O.none(),
+    Static: ({ zoneId }) => siblingText(zoneId, context)
   })
 )
 
@@ -792,19 +795,22 @@ const formatInstant: {
     timezone: DatetimeTimezone,
     context: FormatContext
   ): Result.Result<string, FormatRefused> => {
-    const zone = zoneOf(timezone, context)
     const millis = DateTime.toEpochMillis(instant)
-    if (DatetimeFormat.guards.StringFormat(format))
-      return Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
-    return DatetimePreset.match(format.preset, {
-      DateFormatDate: () => intlDate(context, zone, millis, dayParts),
-      DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
-      DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
-      DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
-      DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
-      DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
-      DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
-    })
+    const printIn = (zone: string): Result.Result<string, FormatRefused> =>
+      DatetimeFormat.guards.StringFormat(format)
+        ? Result.map(zonedMoment(zone, millis), (moment) => byPattern(format.pattern, moment))
+        : printPreset(format.preset, zone)
+    const printPreset = (preset: DatetimePreset, zone: string): Result.Result<string, FormatRefused> =>
+      DatetimePreset.match(preset, {
+        DateFormatDate: () => intlDate(context, zone, millis, dayParts),
+        DateFormatYearAndMonth: () => intlDate(context, zone, millis, yearAndMonth),
+        DateFormatDateTime: () => intlDate(context, zone, millis, dateTimeParts),
+        DateFormatDateTimeShort: () => intlDate(context, zone, millis, { dateStyle: "medium", timeStyle: "short" }),
+        DateFormatTime: () => intlDate(context, zone, millis, { timeStyle: "medium" }),
+        DateFormatIsoInstant: () => Result.succeed(pipe(instant, DateTime.formatIso)),
+        DateFormatRelativeToNow: () => relativeInstant(instant, zone, context)
+      })
+    return O.match(fixedZoneOf(timezone, context), { onNone: () => printIn(context.zone), onSome: printIn })
   }
 )
 

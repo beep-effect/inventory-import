@@ -441,10 +441,10 @@ const checkGrouping =
     O.match(selectedType(grouping.property, properties), {
       onNone: () => A.of(UnknownAggregatedProperty.make({ operation: grouping.type, property: grouping.property })),
       // Declared, but of a type a property table cannot tell: nothing to check the grouping against.
-      onSome: flow(
-        O.map((dataType) => checkTypedGrouping(grouping, dataType)),
-        O.getOrElse(A.empty<AggregationViolation>)
-      )
+      onSome: O.match({
+        onNone: A.empty<AggregationViolation>,
+        onSome: (dataType) => checkTypedGrouping(grouping, dataType)
+      })
     })
 
 const isPropertyMetric = (metric: Aggregation): metric is PropertyMetric => !Aggregation.guards.Count(metric)

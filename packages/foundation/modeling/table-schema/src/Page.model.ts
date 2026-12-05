@@ -85,7 +85,7 @@ export const PageSize = S.Int.check(
   S.isGreaterThanOrEqualTo(1, {
     title: "Page Size",
     description: "A page size of at least one item.",
-    message: "Expected a page size of at least one item"
+    expected: "a page size of at least one item"
   })
 ).pipe(
   $I.annotate("PageSize", {
@@ -148,7 +148,7 @@ export const TotalCount = S.BigIntFromString.check(
   S.isGreaterThanOrEqualToBigInt(BigInt("0"), {
     title: "Total Count",
     description: "A count of items that is zero or more.",
-    message: "Expected a total count of zero or more"
+    expected: "a total count of zero or more"
   })
 ).pipe(
   $I.annotate("TotalCount", {

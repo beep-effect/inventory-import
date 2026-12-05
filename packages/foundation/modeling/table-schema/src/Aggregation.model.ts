@@ -442,7 +442,7 @@ export declare namespace FilledAggregation {
 export const PercentileFraction = S.Finite.check(
   S.isBetween(
     { minimum: 0, maximum: 1 },
-    { title: "Percentile", description: "A fraction from 0 to 1.", message: "Expected a fraction from 0 to 1" }
+    { title: "Percentile", description: "A fraction from 0 to 1.", expected: "a fraction from 0 to 1" }
   )
 ).pipe(
   $I.annotate("PercentileFraction", { description: "Which percentile a metric takes, as a fraction from 0 to 1." })
@@ -623,7 +623,7 @@ export class ExactGrouping extends S.Opaque<ExactGrouping, { readonly brand: uni
         {
           title: "Exclusive null handling",
           description: "An exact grouping that sets a default value or keeps a null group, never both.",
-          message: "An exact grouping cannot set both a default value and a null group"
+          expected: "an exact grouping that sets a default value or keeps a null group, never both"
         }
       )
     )
@@ -722,12 +722,12 @@ export const AggregationOrderingChecks = S.makeFilterGroup<{
     S.makeFilter(({ aggregations, groupBy }) => groupBy.length <= 1 || !ordersTheResult(aggregations), {
       title: "Ordered by a single grouping",
       description: "An aggregation that sorts its result by a metric and has at most one grouping.",
-      message: "A metric can order the result only when there is at most one grouping"
+      expected: "a request whose ordering metric comes with at most one grouping"
     }),
     S.makeFilter(({ aggregations, groupBy }) => !A.some(groupBy, keepsNullGroup) || !ordersTheResult(aggregations), {
       title: "Ordered without a null group",
       description: "An aggregation that sorts its result by a metric and keeps no null group.",
-      message: "A metric cannot order the result when a grouping keeps a null group"
+      expected: "a request whose ordering metric comes with no grouping that keeps a null group"
     })
   ],
   {

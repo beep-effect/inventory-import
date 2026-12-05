@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { dual, flow, identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -674,10 +674,10 @@ const checkProperty = (properties: PropertyTable) => {
     O.match(resolve(filter.property), {
       onNone: () => A.of(UnknownProperty.make({ operator: filter.type, property: filter.property })),
       // Declared, but of a type a property table cannot tell: nothing to check the operator against.
-      onSome: flow(
-        O.map((dataType) => checkTyped(filter, dataType)),
-        O.getOrElse(A.empty<FilterViolation>)
-      )
+      onSome: O.match({
+        onNone: A.empty<FilterViolation>,
+        onSome: (dataType) => checkTyped(filter, dataType)
+      })
     })
 }
 

@@ -67,7 +67,7 @@ const regexFilter = ({ pattern, partialMatch }: RegexConstraint): O.Option<Schem
       description: partialMatch
         ? `Text that contains a match for the pattern ${pattern}.`
         : `Text that matches the pattern ${pattern} from start to end.`,
-      message: `Expected text matching the pattern ${pattern}`
+      expected: `text matching the pattern ${pattern}`
     })
   )
 
@@ -77,19 +77,19 @@ const lengthFilter = ({ minimumLength, maximumLength }: LengthConstraint): O.Opt
       S.isMinLength(shortest, {
         title: "Length Constraint",
         description: `Text at least ${shortest} long.`,
-        message: `Expected text with a length of at least ${shortest}`
+        expected: `text with a length of at least ${shortest}`
       }),
     atMost: (longest) =>
       S.isMaxLength(longest, {
         title: "Length Constraint",
         description: `Text at most ${longest} long.`,
-        message: `Expected text with a length of at most ${longest}`
+        expected: `text with a length of at most ${longest}`
       }),
     between: (shortest, longest) =>
       S.isBetweenLength(shortest, longest, {
         title: "Length Constraint",
         description: `Text between ${shortest} and ${longest} long, both inclusive.`,
-        message: `Expected text with a length between ${shortest} and ${longest}`
+        expected: `text with a length between ${shortest} and ${longest}`
       })
   })
 
@@ -106,13 +106,13 @@ const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Op
         S.isGreaterThanOrEqualTo(least, {
           title: "Value Range Constraint",
           description: `A number of ${least} or more.`,
-          message: `Expected a number of ${least} or more`
+          expected: `a number of ${least} or more`
         }),
       atMost: (most) =>
         S.isLessThanOrEqualTo(most, {
           title: "Value Range Constraint",
           description: `A number of ${most} or less.`,
-          message: `Expected a number of ${most} or less`
+          expected: `a number of ${most} or less`
         }),
       between: (least, most) =>
         S.isBetween(
@@ -120,7 +120,7 @@ const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Op
           {
             title: "Value Range Constraint",
             description: `A number from ${least} to ${most}, both inclusive.`,
-            message: `Expected a number from ${least} to ${most}`
+            expected: `a number from ${least} to ${most}`
           }
         )
     })
@@ -131,7 +131,7 @@ const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {
   return S.makeFilter<unknown>((input) => A.some(allowed, Eq.equals(input)), {
     title: "Enum Constraint",
     description: `One of ${A.length(allowed)} allowed values.`,
-    message: `Expected one of the ${A.length(allowed)} allowed values`
+    expected: `one of the ${A.length(allowed)} allowed values`
   })
 }
 

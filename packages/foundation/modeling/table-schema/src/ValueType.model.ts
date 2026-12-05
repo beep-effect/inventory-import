@@ -627,8 +627,7 @@ export class ValueRangeConstraint extends S.Opaque<ValueRangeConstraint, { reado
       S.makeFilter(({ minimumValue, maximumValue }) => O.isSome(minimumValue) || O.isSome(maximumValue), {
         title: "Value Range Bound",
         description: "A range that states a smallest value, a largest value or both.",
-        expected: "a range with at least one bound",
-        message: "A range constraint needs a minimum value, a maximum value or both"
+        expected: "a range with at least one bound"
       })
     )
     .pipe(

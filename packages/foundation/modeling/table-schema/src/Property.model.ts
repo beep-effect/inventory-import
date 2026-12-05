@@ -147,7 +147,7 @@ export class StructType extends S.Opaque<StructType, { readonly brand: unique sy
           {
             title: "Unique struct field names",
             description: "No two fields of a struct share an API name.",
-            message: "Expected every struct field to have a distinct API name"
+            expected: "every struct field to have a distinct API name"
           }
         )
       )

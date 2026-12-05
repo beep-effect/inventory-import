@@ -179,13 +179,6 @@ export const metricKeyOf: (aggregation: Aggregation) => O.Option<MetricKey> = Ag
 
 const decodeMetricKey = S.decodeOption(MetricKeyFromName)
 
-const metricsOf: {
-  (lookup: MetricLookup, property: PropertyApiName): PropertyMetricValues
-  (property: PropertyApiName): (lookup: MetricLookup) => PropertyMetricValues
-} = dual(2, (lookup: MetricLookup, property: PropertyApiName): PropertyMetricValues =>
-  O.getOrElse(R.get(lookup.properties, property), () => PropertyMetricValues.make({}))
-)
-
 const placeMetric: {
   (lookup: MetricLookup, name: MetricName, value: S.Json): MetricLookup
   (name: MetricName, value: S.Json): (lookup: MetricLookup) => MetricLookup
@@ -200,7 +193,10 @@ const placeMetric: {
           properties: R.set(
             lookup.properties,
             property,
-            PropertyMetricValues.make({ ...metricsOf(lookup, property), [metric]: O.some(value) })
+            O.match(R.get(lookup.properties, property), {
+              onNone: () => PropertyMetricValues.make({ [metric]: O.some(value) }),
+              onSome: (held) => PropertyMetricValues.make({ ...held, [metric]: O.some(value) })
+            })
           )
         })
     })

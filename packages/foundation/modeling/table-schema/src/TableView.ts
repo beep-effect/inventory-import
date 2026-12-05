@@ -80,7 +80,7 @@ export const ColumnWidth = S.Int.check(
     {
       title: "Column width",
       description: "A column's width in pixels, from 48 to 800.",
-      message: "Expected a column width from 48 to 800 pixels"
+      expected: "a column width from 48 to 800 pixels"
     }
   )
 ).pipe($I.annotate("ColumnWidth", { description: "A column's width in pixels, from 48 to 800." }))
@@ -157,14 +157,14 @@ const eachOnce = S.makeFilter(
   {
     title: "Each column once",
     description: "A view names each property at most once.",
-    message: "A view names a property twice"
+    expected: "a view that names each property at most once"
   }
 )
 
 const groupedOnce = S.makeFilter((names: ReadonlyArray<PropertyApiName>) => A.dedupe(names).length === names.length, {
   title: "Each grouping once",
   description: "A view groups by each property at most once.",
-  message: "A view groups by a property twice"
+  expected: "a view that groups by each property at most once"
 })
 
 /**

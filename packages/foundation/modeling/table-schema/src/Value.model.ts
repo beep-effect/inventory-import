@@ -27,7 +27,7 @@ const DecimalNumberText = S.String.check(
   S.isPattern(/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/, {
     title: "Decimal number text",
     description: "A base-10 number: optional sign, digits with an optional fraction, optional exponent.",
-    message: "Expected a base-10 number such as 31, -2.5 or 1e3"
+    expected: "a base-10 number such as 31, -2.5 or 1e3"
   })
 )
 
@@ -90,7 +90,7 @@ const ByteRange = S.Int.check(
     {
       title: "Signed 8-bit range",
       description: "An integer in the inclusive range -128 through 127.",
-      message: "Expected a signed 8-bit integer between -128 and 127"
+      expected: "a signed 8-bit integer between -128 and 127"
     }
   )
 )
@@ -136,7 +136,7 @@ const ShortRange = S.Int.check(
     {
       title: "Signed 16-bit range",
       description: "An integer in the inclusive range -32768 through 32767.",
-      message: "Expected a signed 16-bit integer between -32768 and 32767"
+      expected: "a signed 16-bit integer between -32768 and 32767"
     }
   )
 )
@@ -224,7 +224,7 @@ const Int64FromString = S.BigIntFromString.check(
     {
       title: "Signed 64-bit range",
       description: "An integer in the inclusive signed 64-bit range.",
-      message: "Expected a signed 64-bit integer"
+      expected: "a signed 64-bit integer"
     }
   )
 )
@@ -276,7 +276,7 @@ const Float32Range = S.Finite.check(
     {
       title: "32-bit float range",
       description: "A finite number whose magnitude a 32-bit float can hold.",
-      message: "Expected a finite number within the 32-bit float range"
+      expected: "a finite number within the 32-bit float range"
     }
   )
 )
@@ -392,7 +392,7 @@ const PlainDecimalText = S.String.check(
   S.isPattern(/^-?(?:\d+(?:\.\d*)?|\.\d+)$/, {
     title: "Plain decimal text",
     description: "A base-10 number written out in full: optional sign, digits, optional fraction, no exponent.",
-    message: "Expected a plain decimal number such as 2.718281828"
+    expected: "a plain decimal number such as 2.718281828"
   })
 )
 
@@ -407,7 +407,7 @@ const BoundedDecimal = S.BigDecimal.check(
   S.makeFilter(({ scale }) => Num.between(scale, { minimum: -maximumDecimalScale, maximum: maximumDecimalScale }), {
     title: "Bounded decimal scale",
     description: "A decimal whose scale is small enough to be written out in full.",
-    message: "Expected a decimal whose scale is within 4096 digits"
+    expected: "a decimal whose scale is within 4096 digits"
   })
 )
 
@@ -645,12 +645,12 @@ export const TimestampValue = S.String.check(
     title: "ISO 8601 instant",
     description:
       "An ISO 8601 extended date-time with a time zone designator; years beyond 9999 use the signed six-digit form.",
-    message: "Expected an ISO 8601 instant such as 2021-01-04T05:00:00Z"
+    expected: "an ISO 8601 instant such as 2021-01-04T05:00:00Z"
   }),
   S.makeFilter(hasRealCalendarDay, {
     title: "Calendar day of an instant",
     description: "The date part names a day that exists in its month and year.",
-    message: "Expected the date part of the instant to be a day that exists in its month"
+    expected: "the date part of the instant to be a day that exists in its month"
   })
 ).pipe(
   S.decodeTo(S.DateTimeUtcFromString),

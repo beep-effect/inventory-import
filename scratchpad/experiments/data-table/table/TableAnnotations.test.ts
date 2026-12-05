@@ -130,7 +130,7 @@ describe("a row's default table annotations", () => {
       }
     })
     expect(refusal(malformed)).toEqual([{ _tag: "TableAnnotationNotRead" }])
-    expect(refusal(invalidOpening)).toMatchObject([{ _tag: "DefinitionNotRead", issue: expect.stringContaining("does not show") }])
+    expect(refusal(invalidOpening)).toMatchObject([{ _tag: "DefinitionNotRead", issue: expect.stringContaining("only columns the definition shows") }])
   })
 
   it("keeps field annotations off value nodes and row annotations off keys at compile time", () => {

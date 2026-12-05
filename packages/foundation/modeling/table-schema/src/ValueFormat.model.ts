@@ -246,11 +246,10 @@ const FractionDigitCount = S.Option(S.Int.check(S.isBetween({ minimum: 0, maximu
 const isOrdered: {
   (minimum: O.Option<number>, maximum: O.Option<number>): boolean
   (maximum: O.Option<number>): (minimum: O.Option<number>) => boolean
-} = dual(2, (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
-  minimum.pipe(
-    O.zipWith(maximum, (least, most) => least <= most),
-    O.getOrElse(() => true)
-  )
+} = dual(
+  2,
+  (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
+    !O.exists(minimum, (least) => O.exists(maximum, (most) => least > most))
 )
 
 /**
@@ -291,7 +290,7 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
     S.makeFilter((options) => S.is(IntegerDigitCount)(options.minimumIntegerDigits), {
       title: "Integer Digit Count",
       description: "A minimum integer digit count that is a whole number from 1 to 21.",
-      message: "minimumIntegerDigits must be a whole number from 1 to 21"
+      expected: "a minimumIntegerDigits that is a whole number from 1 to 21"
     }),
     S.makeFilter(
       (options) =>
@@ -300,7 +299,7 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
       {
         title: "Fraction Digit Count",
         description: "Fraction digit counts that are whole numbers from 0 to 100.",
-        message: "minimumFractionDigits and maximumFractionDigits must be whole numbers from 0 to 100"
+        expected: "minimumFractionDigits and maximumFractionDigits that are whole numbers from 0 to 100"
       }
     ),
     S.makeFilter(
@@ -310,7 +309,7 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
       {
         title: "Significant Digit Count",
         description: "Significant digit counts that are whole numbers from 1 to 21.",
-        message: "minimumSignificantDigits and maximumSignificantDigits must be whole numbers from 1 to 21"
+        expected: "minimumSignificantDigits and maximumSignificantDigits that are whole numbers from 1 to 21"
       }
     ),
     S.makeFilter(
@@ -320,7 +319,7 @@ export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
       {
         title: "Ordered Digit Counts",
         description: "Minimum digit counts that do not exceed their maximum.",
-        message: "A minimum digit count must not exceed its maximum"
+        expected: "minimum digit counts that do not exceed their maximums"
       }
     )
   ],
@@ -532,7 +531,7 @@ const FixedValueKey = S.String.check(
   S.isPattern(/^-?[0-9]+$/, {
     title: "Fixed Value Key",
     description: "An integer written in base ten, the stored number a label stands for.",
-    message: "Expected an integer key such as 1 or -3"
+    expected: "an integer key such as 1 or -3"
   })
 )
 
@@ -543,7 +542,7 @@ const FixedValueLabels = S.Record(S.String, S.String)
     S.isPropertyNames(FixedValueKey, {
       title: "Fixed Value Keys",
       description: "A label table whose every key is an integer written in base ten.",
-      message: "Every key of a fixed-value table must be an integer"
+      expected: "a fixed-value table whose every key is an integer"
     })
   )
   .pipe(S.decodeTo(S.Record(FixedValueKey, S.String)))
