@@ -89,6 +89,16 @@ function TestAccountsCard({
 /** What the page takes: what the server offers on it (test accounts, sign-up), once known. */
 export type SignInProps = { readonly features: O.Option<SignInFeatures> }
 
+function OtherSignInMethods({ features }: SignInProps) {
+  const emailCode = O.exists(features, (offer) => O.contains(offer.emailCode, true))
+  return (
+    <>
+      <BrowserHandoffSignIn />
+      {emailCode ? <EmailCodeSignIn /> : null}
+    </>
+  )
+}
+
 /**
  * The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. A good
  * sign-in or sign-up asks who is signed in again (`SignIn.form.ts`), and the app follows the answer.
@@ -286,14 +296,7 @@ export function SignIn(props: SignInProps) {
           </form>
           {ShownForm.match(current, {
             SignUp: () => null,
-            SignIn: () => (
-              <>
-                <BrowserHandoffSignIn />
-                {O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
-                  <EmailCodeSignIn />
-                ) : null}
-              </>
-            )
+            SignIn: () => <OtherSignInMethods features={props.features} />
           })}
         </CardContent>
       </Card>

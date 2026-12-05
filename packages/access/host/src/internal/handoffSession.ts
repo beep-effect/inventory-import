@@ -22,16 +22,23 @@ export const isHandoffSession = (token: string) => Str.startsWith(token, prefix)
 
 type Update = Parameters<DBTransactionAdapter["update"]>[0]
 
+/** An invalid deadline on a handoff token expires it immediately. */
+const handoffDeadline = (token: unknown): O.Option<number> => {
+  if (!P.isString(token) || !isHandoffSession(token)) return O.none()
+  const [, milliseconds] = Str.split(token, "-")
+  const deadline = Number(milliseconds)
+  return O.some(Number.isSafeInteger(deadline) ? deadline : 0)
+}
+
 /** The native refresh updates by token and may propose a whole new session lifetime. */
 const boundExpiry = (query: Update): Update => {
   const proposed: unknown = query.update["expiresAt"]
   if (query.model !== "session" || !P.isDate(proposed)) return query
-  const token = A.findFirst(query.where, (condition) => condition.field === "token")
-  if (O.isNone(token) || !P.isString(token.value.value) || !isHandoffSession(token.value.value)) return query
-  const [, milliseconds] = Str.split(token.value.value, "-")
-  const deadline = Number(milliseconds)
-  const cap = Number.isSafeInteger(deadline) ? deadline : 0
-  return proposed.getTime() <= cap ? query : { ...query, update: { ...query.update, expiresAt: new Date(cap) } }
+  const cap = A.findFirst(query.where, (condition) => condition.field === "token").pipe(
+    O.flatMap((condition) => handoffDeadline(condition.value))
+  )
+  if (O.isNone(cap) || proposed.getTime() <= cap.value) return query
+  return { ...query, update: { ...query.update, expiresAt: new Date(cap.value) } }
 }
 
 const boundWrites = (db: DBTransactionAdapter): DBTransactionAdapter => ({
