@@ -1,0 +1,195 @@
+/**
+ * Target policy and the two files that describe a capture. Only confirmed records confer ownership.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "./internal/identity.ts"
+
+const text = S.NonEmptyString
+const path = text.check(S.isPattern(/^\/(?!\/)/))
+const field = text.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/))
+const positive = S.Int.check(S.isGreaterThan(0))
+const hash = text.check(S.isPattern(/^[a-f0-9]{64}$/))
+const address = S.TaggedUnion({
+  Graphql: { field: field.pipe(S.annotateKey({ description: "Unaliased schema field name" })) },
+  Http: {
+    method: text.pipe(S.annotateKey({ description: "HTTP request method" })),
+    route: path.pipe(S.annotateKey({ description: "Route template with named path parameters" }))
+  }
+})
+
+/**
+ * Policy for one application's hosts, request rules, capture settings and storage.
+ *
+ * @category schemas
+ */
+export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" })),
+    hosts: S.NonEmptyArray(text).pipe(S.annotateKey({ description: "Hosts and ports the session may reach" })),
+    apiHost: text.pipe(S.annotateKey({ description: "Host subject to the API request budget" })),
+    graphqlPaths: S.Array(path).pipe(S.annotateKey({ description: "Paths mapped to the saved GraphQL schema" })),
+    denyPaths: S.Array(path).pipe(S.annotateKey({ description: "Routes excluded for every request method" })),
+    rules: S.Array(
+      S.Struct({
+        address: address.pipe(S.annotateKey({ description: "HTTP route or schema root field" })),
+        action: S.TaggedUnion({
+          Create: {
+            nameField: field.pipe(S.annotateKey({ description: "Argument path carrying the new record name" }))
+          },
+          Update: {
+            idField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned record IDs" }))
+          },
+          Delete: {
+            idField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned record IDs" }))
+          },
+          Child: {
+            parentField: field.pipe(S.annotateKey({ description: "Argument path selecting the owned parent" }))
+          },
+          Call: {}
+        }).pipe(S.annotateKey({ description: "Operation permitted by the target owner" })),
+        idFields: S.Array(field).pipe(S.annotateKey({ description: "Argument paths that reference existing records" })),
+        // Explicit leaf paths prevent unknown filters, links and selectors in REST and custom inputs.
+        fields: S.Array(field).pipe(S.annotateKey({ description: "Permitted scalar argument paths" }))
+      })
+    ).pipe(S.annotateKey({ description: "Explicitly authorized operations" })),
+    prefix: S.optionalKey(text.check(S.isPattern(/^[A-Za-z0-9]{7,}[-_:]$/))).pipe(
+      S.annotateKey({ description: "Required start of each new record name" })
+    ),
+    pace: S.Struct({
+      requestsPerMinute: positive.pipe(S.annotateKey({ description: "Maximum API requests released in one minute" })),
+      actionIntervalMs: positive.pipe(
+        S.annotateKey({ description: "Minimum interval between agent actions in milliseconds" })
+      )
+    }).pipe(S.annotateKey({ description: "Independent request and action limits" })),
+    capture: S.Struct({
+      denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
+      denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
+      maskFields: S.Array(text).pipe(S.annotateKey({ description: "Field selectors masked in captures" }))
+    }).pipe(S.annotateKey({ description: "Images and fields excluded from recording" })),
+    components: S.Array(
+      S.Struct({
+        pattern: text.pipe(S.annotateKey({ description: "Selector identifying a component" })),
+        name: text.pipe(S.annotateKey({ description: "Name recorded for the component" }))
+      })
+    ).pipe(S.annotateKey({ description: "Target component identification rules" })),
+    secrets: S.Array(text.check(S.isPattern(/^op:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+$/))).pipe(
+      S.annotateKey({ description: "Secret inventory supplied by the session owner" })
+    ),
+    folders: S.Struct({
+      raw: text.pipe(S.annotateKey({ description: "Folder for raw capture files" })),
+      records: S.optionalKey(text).pipe(S.annotateKey({ description: "Record journal location" })),
+      lock: text.pipe(S.annotateKey({ description: "Exclusive session lock location" })),
+      map: text.pipe(S.annotateKey({ description: "Folder for scrubbed mapping artifacts" }))
+    }).pipe(S.annotateKey({ description: "Storage locations for this target" }))
+  }).pipe($I.annotate("Target", { description: "The request authority, pace and capture settings of one target" }))
+) {}
+
+/**
+ * Paths and SHA-256 hashes of the original capture files.
+ *
+ * @category schemas
+ */
+export class CaptureManifest extends S.Opaque<CaptureManifest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    target: text.pipe(S.annotateKey({ description: "Target identifier" })),
+    files: S.Array(
+      S.Struct({
+        path: text.pipe(S.annotateKey({ description: "Location of the raw capture file" })),
+        sha256: hash.pipe(S.annotateKey({ description: "SHA-256 digest" }))
+      })
+    ).pipe(S.annotateKey({ description: "Capture artifact references" }))
+  }).pipe($I.annotate("CaptureManifest", { description: "References to files held outside the repository" }))
+) {}
+
+/**
+ * Journal of writes for one target. A pending request records intent before a server supplies IDs and versions.
+ *
+ * @category schemas
+ */
+export class RecordList extends S.Opaque<RecordList, { readonly brand: unique symbol }>()(
+  S.Struct({
+    target: text.pipe(S.annotateKey({ description: "Target identifier" })),
+    entries: S.Array(
+      S.TaggedUnion({
+        Pending: {
+          requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
+          operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" }))
+        },
+        Confirmed: {
+          requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
+          operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" })),
+          id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" })),
+          version: text.pipe(S.annotateKey({ description: "Version returned by the server" }))
+        },
+        Removed: {
+          requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
+          id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" }))
+        }
+      })
+    ).pipe(S.annotateKey({ description: "Entries in capture order" }))
+  }).pipe(
+    $I.annotate("RecordList", { description: "Pending writes and the record IDs and versions confirmed by the server" })
+  )
+) {}
+
+/** The target settings as written in JSON. */
+export declare namespace Target {
+  export interface Encoded {
+    readonly id: string
+    readonly hosts: readonly [string, ...Array<string>]
+    readonly apiHost: string
+    readonly graphqlPaths: ReadonlyArray<string>
+    readonly denyPaths: ReadonlyArray<string>
+    readonly rules: ReadonlyArray<{
+      readonly address:
+        | { readonly _tag: "Graphql"; readonly field: string }
+        | { readonly _tag: "Http"; readonly method: string; readonly route: string }
+      readonly action:
+        | { readonly _tag: "Create"; readonly nameField: string }
+        | { readonly _tag: "Update"; readonly idField: string }
+        | { readonly _tag: "Delete"; readonly idField: string }
+        | { readonly _tag: "Child"; readonly parentField: string }
+        | { readonly _tag: "Call" }
+      readonly idFields: ReadonlyArray<string>
+      readonly fields: ReadonlyArray<string>
+    }>
+    readonly prefix?: string
+    readonly pace: { readonly requestsPerMinute: number; readonly actionIntervalMs: number }
+    readonly capture: {
+      readonly denyRoutes: ReadonlyArray<string>
+      readonly denyDialogs: ReadonlyArray<string>
+      readonly maskFields: ReadonlyArray<string>
+    }
+    readonly components: ReadonlyArray<{ readonly pattern: string; readonly name: string }>
+    readonly secrets: ReadonlyArray<string>
+    readonly folders: { readonly raw: string; readonly records?: string; readonly lock: string; readonly map: string }
+  }
+}
+/** Digest manifest on disk. */
+export declare namespace CaptureManifest {
+  export interface Encoded {
+    readonly target: string
+    readonly files: ReadonlyArray<{ readonly path: string; readonly sha256: string }>
+  }
+}
+/** On-disk journal entries in chronological order. */
+export declare namespace RecordList {
+  export interface Encoded {
+    readonly target: string
+    readonly entries: ReadonlyArray<
+      | { readonly _tag: "Pending"; readonly requestId: string; readonly operation: string }
+      | {
+          readonly _tag: "Confirmed"
+          readonly requestId: string
+          readonly operation: string
+          readonly id: string
+          readonly version: string
+        }
+      | { readonly _tag: "Removed"; readonly requestId: string; readonly id: string }
+    >
+  }
+}

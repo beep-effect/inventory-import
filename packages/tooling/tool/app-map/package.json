@@ -2,15 +2,18 @@
   "name": "@beep/app-map",
   "version": "0.0.0",
   "private": true,
-  "description": "the app-map tool: what it holds is said here once it holds something",
+  "description": "Guard mapping requests and scrub capture data before publication.",
   "license": "MIT",
+  "bin": {
+    "app-map": "./src/bin.main.ts"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "check": "tsrs -p tsconfig.test.json",
     "doc-findings": "beep-cli laws doc-findings",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
@@ -20,8 +23,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/redaction": "workspace:*",
+    "@effect/platform-bun": "catalog:",
+    "effect": "catalog:",
+    "graphql": "16.11.0"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

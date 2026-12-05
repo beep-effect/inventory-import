@@ -1,0 +1,53 @@
+/**
+ * Scrub one capture from standard input and release the checked bundle on standard output.
+ * @packageDocumentation
+ */
+
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import * as Stdio from "effect/Stdio"
+import * as Stream from "effect/Stream"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+
+import type { ScrubHit } from "./Scrub.schema.ts"
+import { CaptureInput } from "./Scrub.schema.ts"
+import { scrub } from "./Scrub.task.ts"
+import { Target } from "./Target.schema.ts"
+
+const scrubCommand = Command.make(
+  "scrub",
+  {
+    target: Flag.String("target").pipe(Flag.withDescription("Path to the target JSON file"))
+  },
+  Effect.fn("Map.scrubCommand")(function* ({
+    target
+  }): Effect.fn.Return<
+    void,
+    string | ScrubHit | S.SchemaError | PlatformError.PlatformError,
+    FileSystem.FileSystem | Stdio.Stdio
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const file = yield* fs.readFileString(target)
+    yield* S.decodeUnknownEffect(S.fromJsonString(Target))(file).pipe(Effect.mapError(() => "Invalid target file"))
+    const stdio = yield* Stdio.Stdio
+    const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
+    const input = yield* S.decodeUnknownEffect(S.fromJsonString(CaptureInput))(text).pipe(
+      Effect.mapError(() => "Invalid capture input")
+    )
+    const bundle = yield* scrub(input)
+    yield* Console.log(bundle)
+  })
+).pipe(
+  Command.withDescription(
+    "Read a JSON object with har, streams and secrets from stdin. Print the checked bundle only after every file passes."
+  )
+)
+
+/** The package CLI forwarded by beep.
+ * @category commands
+ */
+export const mapCommand = Command.make("map").pipe(Command.withSubcommands([scrubCommand]))
