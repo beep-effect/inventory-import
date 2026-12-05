@@ -174,6 +174,198 @@ export type GridRowProps = {
   readonly cellEditor: O.Option<NonNullable<ReviewRegionProps["cellEditor"]>>
 }
 
+type HeaderProps = Pick<GridRowProps, "view" | "folded" | "expanded" | "onExpand" | "dense" | "under" | "group"> & {
+  readonly first: ReviewColumn
+  readonly name: string
+  readonly danger: boolean
+  readonly hiddenSubject: O.Option<ReviewColumn>
+  readonly value: (column: ReviewColumn) => React.ReactNode
+}
+
+function FoldedFields(props: Pick<HeaderProps, "view" | "folded" | "expanded" | "onExpand">) {
+  const { view } = props
+  const say = useControls()
+  const c = RegionControl.cases
+  return A.isReadonlyArrayEmpty(props.folded) ? null : (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      className="-mr-1.5 flex-none"
+      aria-expanded={props.expanded}
+      aria-label={say(
+        (props.expanded ? c.HideFields : c.ShowFields).make({
+          fields: A.join(
+            A.map(props.folded, (column) => column.label),
+            ", "
+          ),
+          row: rowName(view.row)
+        })
+      )}
+      onClick={() => props.onExpand(view.row.id)}
+    >
+      {props.expanded ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
+    </Button>
+  )
+}
+
+function RowNameCell(props: Pick<HeaderProps, "view" | "name" | "first" | "value">) {
+  const { view, name, first, value } = props
+  const say = useControls()
+  return RowView.guards.Out(view) ? (
+    <del className="block font-normal text-muted-foreground">
+      <CutText text={name} />
+    </del>
+  ) : Str.isEmpty(cellText(view.cells, first.id)) && O.isNone(R.get(view.marks, first.id)) ? (
+    // An empty name with a suggestion for it shows the suggestion (who made it, Why?, Reject) instead.
+    <span className="font-normal text-destructive">{say(RegionControl.cases.EmptyCell.make({}))}</span>
+  ) : (
+    <span className="flex min-w-0">{value(first)}</span>
+  )
+}
+
+function FieldsUnderName(props: Pick<HeaderProps, "dense" | "under" | "hiddenSubject" | "value">) {
+  const { hiddenSubject, value } = props
+  return A.isReadonlyArrayEmpty(props.under) && O.isNone(hiddenSubject) ? null : (
+    <span
+      className={cn(
+        "flex gap-2 truncate font-normal text-muted-foreground",
+        // In a 36px row the line is tighter than in a 44px one.
+        props.dense ? "text-xs leading-3.5" : "items-center text-xs leading-4"
+      )}
+    >
+      {A.map(props.under, (column) => (
+        <span key={column.id} className="min-w-0">
+          <span className="sr-only">{column.label} </span>
+          {value(column)}
+        </span>
+      ))}
+      {/* The row's problem is in a column this width has no room for: its change is shown here, so
+          every row under a heading still says what it was and what it becomes. */}
+      {O.match(hiddenSubject, {
+        onNone: () => null,
+        onSome: (hidden) => (
+          <span className="min-w-0 flex-none">
+            {hidden.label} {value(hidden)}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function GridRowHeader(props: HeaderProps) {
+  const { view } = props
+  const say = useControls()
+  return (
+    <StickyTableRowHeader grouped={O.isSome(props.group)} tone={props.danger ? "danger" : undefined}>
+      <span className="flex items-center gap-2.5">
+        <FoldedFields view={view} folded={props.folded} expanded={props.expanded} onExpand={props.onExpand} />
+        <span className="w-7 flex-none text-right text-xs font-normal text-muted-foreground tabular-nums">
+          {view.row.line}
+        </span>
+        <span className="min-w-0 flex-1">
+          <RowNameCell view={view} first={props.first} name={props.name} value={props.value} />
+          {O.match(view.row.decidedBy, {
+            onNone: () => null,
+            onSome: (name) => (
+              <span className="block text-xs font-normal text-muted-foreground">
+                {say(RegionControl.cases.ChangedBy.make({ name }))}
+              </span>
+            )
+          })}
+          <FieldsUnderName
+            dense={props.dense}
+            under={props.under}
+            hiddenSubject={props.hiddenSubject}
+            value={props.value}
+          />
+        </span>
+      </span>
+    </StickyTableRowHeader>
+  )
+}
+
+/** The reason may wrap across several lines. Stored rows have no reason in this column. */
+function ReasonCell(props: Pick<GridRowProps, "view" | "kinds" | "words">) {
+  const reader = useRegionReader()
+  const reason = readerReasonOf(reader.words)(props)
+  return Str.isEmpty(reason) || RowView.guards.Stored(props.view) ? null : (
+    <span className="block py-1.5 leading-snug whitespace-normal">{reason}</span>
+  )
+}
+
+type DataValueProps = {
+  readonly view: RowView
+  readonly column: ReviewColumn
+  readonly isSubject: boolean
+  readonly highlight: boolean
+  readonly banded: boolean
+  readonly children: React.ReactNode
+}
+
+function EmptyCellValue({ view, column, isSubject }: Pick<DataValueProps, "column" | "isSubject" | "view">) {
+  const say = useControls()
+  return isSubject ? (
+    <span className="text-destructive">{say(RegionControl.cases.EmptyCell.make({}))}</span>
+  ) : (
+    O.match(column.byDefault, {
+      onNone: () => <span className="sr-only">{say(RegionControl.cases.Unset.make({}))}</span>,
+      onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />
+    })
+  )
+}
+
+function GridDataValue({ view, column, isSubject, highlight, banded, children }: DataValueProps) {
+  const text = cellText(view.cells, column.id)
+  const out = RowView.guards.Out(view)
+  const mark = out ? O.none<CellMark>() : R.get(view.marks, column.id)
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1.5",
+        codeFace(column),
+        out && "text-muted-foreground",
+        highlight && "font-medium text-destructive"
+      )}
+    >
+      {O.isNone(mark) && Str.isNonEmpty(text) ? (
+        // A plain value that does not fit ends in an ellipsis; its whole text is one hover, focus or tap away.
+        <CutText text={shownWith(column, text, view.cells)} className="min-w-0" />
+      ) : (
+        <span className="min-w-0 truncate">
+          <CellValue
+            value={text}
+            display={(text) => shownWith(column, text, view.cells)}
+            mark={mark}
+            accepted={O.contains(decidedOf(view), "Accepted")}
+            stated={banded}
+            empty={<EmptyCellValue view={view} column={column} isSubject={isSubject} />}
+          />
+        </span>
+      )}
+      {children}
+    </span>
+  )
+}
+
+/** A problem in a folded column still needs a visible value beneath the row name. */
+const foldedProblemColumn = ({
+  props,
+  subject,
+  subjectEmpty
+}: {
+  readonly props: GridRowProps
+  readonly subject: O.Option<string>
+  readonly subjectEmpty: boolean
+}): O.Option<ReviewColumn> => {
+  if (O.isNone(subject) || RowView.guards.Out(props.view)) return O.none()
+  const id = subject.value
+  if (subjectEmpty && O.isNone(R.get(props.view.marks, id))) return O.none()
+  const matches = (column: ReviewColumn) => column.id === id
+  if (A.some(props.columns, matches) || A.some(props.under, matches)) return O.none()
+  return A.findFirst(props.allColumns, matches)
+}
+
 export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)
@@ -196,22 +388,17 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   // One status mark per row: the tag. Only a required cell with nothing in it is also tinted, because an empty cell
   // has no ink to point at; a bad value is red text, a proposal is its own mark.
   const subjectEmpty = O.isSome(subject) && Str.isEmpty(cellText(view.cells, subject.value))
-  const hiddenSubject =
-    out ||
-    O.isNone(subject) ||
-    (O.isNone(R.get(view.marks, subject.value)) && subjectEmpty) ||
-    A.some(columns, (column) => O.contains(subject, column.id)) ||
-    A.some(props.under, (column) => O.contains(subject, column.id))
-      ? O.none<ReviewColumn>()
-      : A.findFirst(props.allColumns, (column) => O.contains(subject, column.id))
-  const bad =
+  const hiddenSubject = foldedProblemColumn({ props, subject, subjectEmpty })
+  const highlightProblem =
     O.contains(
       O.orElse(
         O.flatMap(shownProblem, (problem) => problem.tone),
         () => O.map(kind, (kind) => kind.tone)
       ),
       "Blocker"
-    ) && !subjectEmpty
+    ) &&
+    !subjectEmpty &&
+    O.isNone(fix)
   // A row left out for a kept row still offers that row side by side, and a new value for what the two share.
   const offered = props.readOnly ? O.none() : rivalOf(view)
   const rival = O.flatMap(
@@ -332,52 +519,20 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   }
 
   const value = (column: ReviewColumn): React.ReactNode => {
-    if (column.id === reasonColumn.id) {
-      // The whole reason, on as many lines as it takes: it is the sentence the person acts on.
-      const said = readerReasonOf(reader.words)({ view, kinds: props.kinds, words: props.words })
-      return Str.isEmpty(said) || RowView.guards.Stored(view) ? null : (
-        <span className="block py-1.5 leading-snug whitespace-normal">{said}</span>
-      )
-    }
+    if (column.id === reasonColumn.id) return <ReasonCell view={view} kinds={props.kinds} words={props.words} />
     const isSubject = O.contains(subject, column.id)
-    const text = cellText(view.cells, column.id)
     return (
-      <span
-        className={cn(
-          "inline-flex max-w-full items-center gap-1.5",
-          codeFace(column),
-          out && "text-muted-foreground",
-          isSubject && bad && O.isNone(fix) && "font-medium text-destructive"
-        )}
+      <GridDataValue
+        view={view}
+        column={column}
+        isSubject={isSubject}
+        highlight={isSubject && highlightProblem}
+        banded={props.banded}
       >
-        {(out || O.isNone(R.get(view.marks, column.id))) && Str.isNonEmpty(text) ? (
-          // A plain value that does not fit ends in an ellipsis; its whole text is one hover, focus or tap away.
-          <CutText text={shownWith(column, text, view.cells)} className="min-w-0" />
-        ) : (
-          <span className="min-w-0 truncate">
-            <CellValue
-              value={text}
-              display={(text) => shownWith(column, text, view.cells)}
-              mark={out ? O.none() : R.get(view.marks, column.id)}
-              accepted={O.contains(decided, "Accepted")}
-              stated={props.banded}
-              empty={
-                isSubject ? (
-                  <span className="text-destructive">{say(RegionControl.cases.EmptyCell.make({}))}</span>
-                ) : (
-                  O.match(column.byDefault, {
-                    onNone: () => <span className="sr-only">{say(RegionControl.cases.Unset.make({}))}</span>,
-                    onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />
-                  })
-                )
-              }
-            />
-          </span>
-        )}
         {isSubject && !props.showStatus ? compare : null}
         {isSubject ? why : null}
         {whyApplied(column)}
-      </span>
+      </GridDataValue>
     )
   }
 
@@ -571,82 +726,20 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
       {O.match(first, {
         onNone: () => null,
         onSome: (first) => (
-          <StickyTableRowHeader
-            grouped={O.isSome(props.group)}
-            tone={O.contains(subject, first.id) && subjectEmpty ? "danger" : undefined}
-          >
-            <span className="flex items-center gap-2.5">
-              {A.isReadonlyArrayEmpty(props.folded) ? null : (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="-mr-1.5 flex-none"
-                  aria-expanded={props.expanded}
-                  aria-label={say(
-                    (props.expanded ? c.HideFields : c.ShowFields).make({
-                      fields: A.join(
-                        A.map(props.folded, (column) => column.label),
-                        ", "
-                      ),
-                      row: rowName(view.row)
-                    })
-                  )}
-                  onClick={() => props.onExpand(view.row.id)}
-                >
-                  {props.expanded ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
-                </Button>
-              )}
-              <span className="w-7 flex-none text-right text-xs font-normal text-muted-foreground tabular-nums">
-                {view.row.line}
-              </span>
-              <span className="min-w-0 flex-1">
-                {out ? (
-                  <del className="block font-normal text-muted-foreground">
-                    <CutText text={name} />
-                  </del>
-                ) : Str.isEmpty(cellText(view.cells, first.id)) && O.isNone(R.get(view.marks, first.id)) ? (
-                  // An empty name with a suggestion for it shows the suggestion (who made it, Why?, Reject) instead.
-                  <span className="font-normal text-destructive">{say(RegionControl.cases.EmptyCell.make({}))}</span>
-                ) : (
-                  <span className="flex min-w-0">{value(first)}</span>
-                )}
-                {O.match(view.row.decidedBy, {
-                  onNone: () => null,
-                  onSome: (name) => (
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {say(RegionControl.cases.ChangedBy.make({ name }))}
-                    </span>
-                  )
-                })}
-                {A.isReadonlyArrayEmpty(props.under) && O.isNone(hiddenSubject) ? null : (
-                  <span
-                    className={cn(
-                      "flex gap-2 truncate font-normal text-muted-foreground",
-                      // In a 36px row the line is tighter than in a 44px one.
-                      props.dense ? "text-xs leading-3.5" : "items-center text-xs leading-4"
-                    )}
-                  >
-                    {A.map(props.under, (column) => (
-                      <span key={column.id} className="min-w-0">
-                        <span className="sr-only">{column.label} </span>
-                        {value(column)}
-                      </span>
-                    ))}
-                    {/* The row's problem is in a column this width has no room for: its change is shown here, so
-                      every row under a heading still says what it was and what it becomes. */}
-                    {O.match(hiddenSubject, {
-                      onNone: () => null,
-                      onSome: (hidden) => (
-                        <span className="min-w-0 flex-none">
-                          {hidden.label} {value(hidden)}
-                        </span>
-                      )
-                    })}
-                  </span>
-                )}
-              </span>
-            </span>
-          </StickyTableRowHeader>
+          <GridRowHeader
+            view={view}
+            folded={props.folded}
+            expanded={props.expanded}
+            onExpand={props.onExpand}
+            dense={props.dense}
+            under={props.under}
+            group={props.group}
+            first={first}
+            name={name}
+            danger={O.contains(subject, first.id) && subjectEmpty}
+            hiddenSubject={hiddenSubject}
+            value={value}
+          />
         )
       })}
       {props.showStatus ? (
