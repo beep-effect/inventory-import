@@ -1,27 +1,30 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { ComparatorOperator } from "@beep/semver/ComparatorOperator"
 
-import { desugarCaret, desugarHyphen, desugarTilde, desugarXRange, PartialParts } from "../../src/internal/desugar.ts"
+import { PartialParts, desugarCaret, desugarHyphen, desugarTilde, desugarXRange } from "../../src/internal/desugar.ts"
 import { formatRange, parseRange } from "../../src/internal/grammar.ts"
 import type { ComparatorParts } from "../../src/internal/order.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const Component = S.Int.check(S.isBetween({ minimum: 0, maximum: 1000000 }))
-const Sample = PartialParts.mapFields((fields) => ({
-  ...fields,
-  major: Component,
-  minor: Component,
-  patch: Component,
-  prerelease: S.Array(S.Never),
-  build: S.Array(S.Never),
-  depth: S.Literals([0, 1, 2, 3])
-}))
-const parts = (sample: typeof Sample.Type): PartialParts.Encoded => ({
+class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(
+  PartialParts.mapFields((fields) => ({
+    ...fields,
+    major: Component,
+    minor: Component,
+    patch: Component,
+    prerelease: S.Array(S.Never),
+    build: S.Array(S.Never),
+    depth: S.Literals([0, 1, 2, 3])
+  }))
+) {}
+const parts = (sample: Sample): PartialParts.Encoded => ({
   major: sample.depth >= 1 ? sample.major : null,
   minor: sample.depth >= 2 ? sample.minor : null,
   patch: sample.depth >= 3 ? sample.patch : null,
@@ -36,7 +39,10 @@ const spelling = (value: PartialParts.Encoded): string =>
       : value.patch === null
         ? `${value.major}.${value.minor}`
         : `${value.major}.${value.minor}.${value.patch}`
-const faithful = (input: string, expanded: ReadonlyArray<ComparatorParts>) => {
+const faithful: {
+  (expanded: ReadonlyArray<ComparatorParts>): (input: string) => void
+  (input: string, expanded: ReadonlyArray<ComparatorParts>): void
+} = dual(2, (input: string, expanded: ReadonlyArray<ComparatorParts>): void => {
   const expected = { ok: true as const, value: [expanded] }
   assert.deepStrictEqual(parseRange(input), expected)
   const canonical = formatRange([expanded])
@@ -46,7 +52,7 @@ const faithful = (input: string, expanded: ReadonlyArray<ComparatorParts>) => {
     assert.strictEqual(formatRange(parsed.value), canonical)
     assert.deepStrictEqual(parseRange(formatRange(parsed.value)), parsed)
   }
-}
+})
 
 describe("desugar property floor", () => {
   it.effect.prop(

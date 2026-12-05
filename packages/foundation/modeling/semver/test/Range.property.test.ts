@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -13,21 +14,23 @@ import { SemVer } from "@beep/semver/SemVer"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
+const roundTrips: {
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>): void
+} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
   it.effect.prop(
     `${name}: encoding then decoding preserves the value and never fails`,
     [Arbitrary.schema(schema)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(schema)(value)
-        const decoded = yield* S.decodeEffect(schema)(encoded)
-        assert.isTrue(S.toEquivalence(schema)(value, decoded))
-        const value1 = yield* S.encodeEffect(schema)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(schema)(value)
+      const decoded = yield* S.decodeEffect(schema)(encoded)
+      assert.isTrue(S.toEquivalence(schema)(value, decoded))
+      const value1 = yield* S.encodeEffect(schema)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
-}
+})
 
 describe("Range property floor", () => {
   roundTrips("Range", Range)
@@ -50,24 +53,23 @@ describe("Range property floor", () => {
       ),
       Arbitrary.schema(SemVer)
     ],
-    ([range, version]) =>
-      Effect.gen(function* () {
-        const text = yield* S.encodeEffect(Range.FromString)(range)
-        const parsed = yield* S.decodeEffect(Range.FromString)(text)
-        assert.isTrue(S.toEquivalence(Range)(parsed, range))
-        assert.strictEqual(parsed.test(version), range.test(version))
-        const canonical = parsed.toString()
-        assert.strictEqual(inspect(parsed), canonical)
-        const again = yield* Range.parse(canonical)
-        assert.strictEqual(again.toString(), canonical)
-        const value2 = yield* S.encodeEffect(Range)(again)
-        const value4 = yield* S.encodeEffect(Range)(parsed)
-        assert.deepStrictEqual(value2, value4)
-        const result = yield* Effect.fromResult(Range.parseResult(canonical))
-        const value3 = yield* S.encodeEffect(Range)(result)
-        const value5 = yield* S.encodeEffect(Range)(parsed)
-        assert.deepStrictEqual(value3, value5)
-      }),
+    Effect.fnUntraced(function* ([range, version]): Effect.fn.Return<void, InvalidRangeError | S.SchemaError> {
+      const text = yield* S.encodeEffect(Range.FromString)(range)
+      const parsed = yield* S.decodeEffect(Range.FromString)(text)
+      assert.isTrue(S.toEquivalence(Range)(parsed, range))
+      assert.strictEqual(parsed.test(version), range.test(version))
+      const canonical = parsed.toString()
+      assert.strictEqual(inspect(parsed), canonical)
+      const again = yield* Range.parse(canonical)
+      assert.strictEqual(again.toString(), canonical)
+      const value2 = yield* S.encodeEffect(Range)(again)
+      const value4 = yield* S.encodeEffect(Range)(parsed)
+      assert.deepStrictEqual(value2, value4)
+      const result = yield* Effect.fromResult(Range.parseResult(canonical))
+      const value3 = yield* S.encodeEffect(Range)(result)
+      const value5 = yield* S.encodeEffect(Range)(parsed)
+      assert.deepStrictEqual(value3, value5)
+    }),
     runs
   )
   it.effect.prop(
@@ -78,12 +80,11 @@ describe("Range property floor", () => {
       ),
       Arbitrary.schema(SemVer)
     ],
-    ([range, version]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(Range.FromString)(range)
-        const normalized = yield* Range.parse(encoded)
-        assert.strictEqual(normalized.test(version), range.test(version))
-      }),
+    Effect.fnUntraced(function* ([range, version]): Effect.fn.Return<void, InvalidRangeError | S.SchemaError> {
+      const encoded = yield* S.encodeEffect(Range.FromString)(range)
+      const normalized = yield* Range.parse(encoded)
+      assert.strictEqual(normalized.test(version), range.test(version))
+    }),
     runs
   )
 })

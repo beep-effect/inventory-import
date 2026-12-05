@@ -7,13 +7,14 @@ import * as S from "effect/Schema"
 import { Comparator, InvalidComparatorError } from "@beep/semver/Comparator"
 
 describe("Comparator coverage boundaries", () => {
-  it.effect("reports position-free errors and rejects invalid codec input", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports position-free errors and rejects invalid codec input",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidComparatorError> {
       assert.strictEqual(InvalidComparatorError.make({ input: "bad" }).message, 'Invalid comparator: "bad"')
       const result1 = yield* Effect.result(
-        S.decodeEffect(Comparator.FromString)(">=bad").pipe(Effect.mapError((error) => error._tag))
+        S.decodeEffect(Comparator.FromString)(">=bad").pipe(Effect.mapError(S.isSchemaError))
       )
-      assertFailure(result1, "SchemaError")
+      assertFailure(result1, true)
       const comparator = yield* Comparator.parse(">=1.2.3")
       assert.strictEqual(inspect(comparator), ">=1.2.3")
     })

@@ -22,6 +22,7 @@ const Version = VersionParts.mapFields((fields) => ({
   major: Component,
   minor: Component,
   patch: Component,
+  // literal-case: prerelease and build identifiers as SemVer versions spell them
   prerelease: S.Array(S.Union([Component, S.Literals(["alpha", "RC", "01a", "-", "beta-2"])])),
   build: S.Array(S.Literals(["001", "Build", "sha-1", "-"]))
 }))

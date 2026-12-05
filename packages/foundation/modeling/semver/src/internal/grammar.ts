@@ -76,20 +76,26 @@ const peekIdentChar = (s: ParserState): boolean => {
   return ch !== undefined && isIdentChar(ch)
 }
 
-const accept = (s: ParserState, ch: string): boolean => {
+const accept: {
+  (ch: string): (s: ParserState) => boolean
+  (s: ParserState, ch: string): boolean
+} = dual(2, (s: ParserState, ch: string): boolean => {
   if (peek(s) !== ch) return false
   MutableRef.increment(s.pos)
   return true
-}
+})
 
-const toNumericIdentifier = (s: ParserState, start: number, digits: string): Parsed<number> => {
+const toNumericIdentifier: {
+  (start: number, digits: string): (s: ParserState) => Parsed<number>
+  (s: ParserState, start: number, digits: string): Parsed<number>
+} = dual(3, (s: ParserState, start: number, digits: string): Parsed<number> => {
   const value = Number(digits)
   if ((digits.length > 1 && digits[0] === "0") || !Number.isSafeInteger(value)) {
     MutableRef.set(s.pos, start)
     return fail(s, start)
   }
   return Result.succeed(value)
-}
+})
 
 const scanIdentifier = (s: ParserState): Parsed<string> => {
   if (!peekIdentChar(s)) {
@@ -128,7 +134,10 @@ const parsePrereleaseIdentifier = (s: ParserState): Parsed<string | number> => {
 const parseBuildIdentifier = scanIdentifier
 
 // One identifier, then more after each ".", as prerelease and build identifiers are written.
-const parseDotted = <A>(s: ParserState, identifier: (s: ParserState) => Parsed<A>): Parsed<Array<A>> =>
+const parseDotted: {
+  <A>(identifier: (s: ParserState) => Parsed<A>): (s: ParserState) => Parsed<Array<A>>
+  <A>(s: ParserState, identifier: (s: ParserState) => Parsed<A>): Parsed<Array<A>>
+} = dual(2, <A>(s: ParserState, identifier: (s: ParserState) => Parsed<A>): Parsed<Array<A>> =>
   Result.gen(function* () {
     const identifiers: Array<A> = [yield* identifier(s)]
     while (!atEnd(s) && peek(s) === ".") {
@@ -137,13 +146,17 @@ const parseDotted = <A>(s: ParserState, identifier: (s: ParserState) => Parsed<A
     }
     return identifiers
   })
+)
 
 const parsePreRelease = (s: ParserState): Parsed<Array<string | number>> => parseDotted(s, parsePrereleaseIdentifier)
 
 const parseBuild = (s: ParserState): Parsed<Array<string>> => parseDotted(s, parseBuildIdentifier)
 
 // The next character must be `ch`, which is consumed.
-const expect = (s: ParserState, ch: string): Parsed<void> => (accept(s, ch) ? Result.void : fail(s))
+const expect: {
+  (ch: string): (s: ParserState) => Parsed<void>
+  (s: ParserState, ch: string): Parsed<void>
+} = dual(2, (s: ParserState, ch: string): Parsed<void> => (accept(s, ch) ? Result.void : fail(s)))
 
 const parseVersionBody = (s: ParserState): Parsed<VersionParts> =>
   Result.gen(function* () {
@@ -160,11 +173,15 @@ const parseVersionBody = (s: ParserState): Parsed<VersionParts> =>
     return VersionParts.make({ major, minor, patch, prerelease, build })
   })
 
-const atEntryPoint = <A>(trimmed: string, core: (s: ParserState) => Parsed<A>): ParseResult<A> =>
+const atEntryPoint: {
+  <A>(core: (s: ParserState) => Parsed<A>): (trimmed: string) => ParseResult<A>
+  <A>(trimmed: string, core: (s: ParserState) => Parsed<A>): ParseResult<A>
+} = dual(2, <A>(trimmed: string, core: (s: ParserState) => Parsed<A>): ParseResult<A> =>
   Result.match(core({ input: trimmed, pos: MutableRef.make(0), len: trimmed.length }), {
     onSuccess: (value): ParseResult<A> => ({ ok: true, value }),
     onFailure: (position): ParseResult<A> => ({ ok: false, input: trimmed, position })
   })
+)
 
 const parseVersionCore = (s: ParserState): Parsed<VersionParts> => {
   const first = peek(s)
@@ -221,19 +238,20 @@ const parseXR = (s: ParserState): Parsed<number | null> => {
   return parseNumericIdentifier(s)
 }
 
-const finishPartial = (
-  s: ParserState,
-  major: number | null,
-  minor: number | null,
-  patch: number | null
-): Parsed<PartialParts.Encoded> =>
-  patch === null
-    ? Result.succeed({ major, minor, patch, prerelease: [], build: [] })
-    : Result.gen(function* () {
-        const prerelease = accept(s, "-") ? yield* parsePreRelease(s) : []
-        const build = accept(s, "+") ? yield* parseBuild(s) : []
-        return { major, minor, patch, prerelease, build }
-      })
+const finishPartial: {
+  (major: number | null, minor: number | null, patch: number | null): (s: ParserState) => Parsed<PartialParts.Encoded>
+  (s: ParserState, major: number | null, minor: number | null, patch: number | null): Parsed<PartialParts.Encoded>
+} = dual(
+  4,
+  (s: ParserState, major: number | null, minor: number | null, patch: number | null): Parsed<PartialParts.Encoded> =>
+    patch === null
+      ? Result.succeed({ major, minor, patch, prerelease: [], build: [] })
+      : Result.gen(function* () {
+          const prerelease = accept(s, "-") ? yield* parsePreRelease(s) : []
+          const build = accept(s, "+") ? yield* parseBuild(s) : []
+          return { major, minor, patch, prerelease, build }
+        })
+)
 
 const parsePartial = (s: ParserState): Parsed<PartialParts.Encoded> =>
   Result.gen(function* () {
@@ -246,8 +264,12 @@ const parsePartial = (s: ParserState): Parsed<PartialParts.Encoded> =>
     return yield* finishPartial(s, major, minor, patch)
   })
 
-const parseRelation = (s: ParserState, strict: ComparatorOperator, inclusive: ComparatorOperator): ComparatorOperator =>
+const parseRelation: {
+  (strict: ComparatorOperator, inclusive: ComparatorOperator): (s: ParserState) => ComparatorOperator
+  (s: ParserState, strict: ComparatorOperator, inclusive: ComparatorOperator): ComparatorOperator
+} = dual(3, (s: ParserState, strict: ComparatorOperator, inclusive: ComparatorOperator): ComparatorOperator =>
   accept(s, "=") ? inclusive : strict
+)
 
 const parseOperator = (s: ParserState): ComparatorOperator | null => {
   if (accept(s, ">")) return parseRelation(s, ">", ">=")

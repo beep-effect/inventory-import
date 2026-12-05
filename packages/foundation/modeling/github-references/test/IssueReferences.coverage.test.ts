@@ -6,8 +6,8 @@ import * as Str from "effect/String"
 import {
   BareLineReference,
   CLOSING_KEYWORDS,
-  harvestIssueReferences,
   IssueReference,
+  harvestIssueReferences,
   parseBareLineReference
 } from "@beep/github-references/IssueReferences"
 

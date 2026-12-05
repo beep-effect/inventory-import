@@ -8,28 +8,32 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { InvalidRangeError, Range, UnsatisfiableConstraintError } from "@beep/semver/Range"
+import type { InvalidVersionError } from "@beep/semver/SemVer"
 import { SemVer } from "@beep/semver/SemVer"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
 describe("Range", () => {
   describe("parse", () => {
-    it.effect("desugars caret ranges into primitive comparators", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "desugars caret ranges into primitive comparators",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const range = yield* Range.parse("^1.2.3")
         assert.strictEqual(range.toString(), ">=1.2.3 <2.0.0-0")
       })
     )
 
-    it.effect("parses OR unions of comparator sets", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "parses OR unions of comparator sets",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const range = yield* Range.parse("^1.2.0 || 2.x")
         assert.strictEqual(range.sets.length, 2)
       })
     )
 
-    it.effect("parses the empty string as match-all", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "parses the empty string as match-all",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
         const range = yield* Range.parse("")
         const parsed = yield* SemVer.parse("0.0.1")
         assert.isTrue(range.test(parsed))
@@ -38,26 +42,29 @@ describe("Range", () => {
       })
     )
 
-    it.effect("normalizes duplicate comparators differing only in build metadata", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "normalizes duplicate comparators differing only in build metadata",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const range = yield* Range.parse(">=1.0.0+a >=1.0.0+b")
         assert.strictEqual(range.sets[0]?.length, 1)
       })
     )
 
-    it.effect("fails with InvalidRangeError carrying input and position", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "fails with InvalidRangeError carrying input and position",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Range> {
         const error = yield* Effect.flip(Range.parse("~>1.0.0"))
         assert.instanceOf(error, InvalidRangeError)
-        assert.strictEqual(error._tag, "InvalidRangeError")
+        assert.instanceOf(error, InvalidRangeError)
         assert.strictEqual(error.input, "~>1.0.0")
         assert.isNumber(error.position)
       })
     )
   })
 
-  it.effect("partial strict upper bounds exclude boundary prereleases even with tuple permission", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "partial strict upper bounds exclude boundary prereleases even with tuple permission",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
       for (const [upper, tuple] of [
         ["1.x", "1.0.0"],
         ["1", "1.0.0"],
@@ -84,8 +91,9 @@ describe("Range", () => {
     })
   )
 
-  it.effect("caret and hyphen ranges discard lower components after the first wildcard", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "caret and hyphen ranges discard lower components after the first wildcard",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
       const cases: ReadonlyArray<readonly [string, string, string]> = [
         ["^1.x.3", ">=1.0.0 <2.0.0-0", "1.0.0"],
         ["^1.*.3", ">=1.0.0 <2.0.0-0", "1.0.0"],
@@ -128,8 +136,9 @@ describe("Range", () => {
     })
   )
 
-  it.effect("primitive X-ranges reject concrete components following a wildcard", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "primitive X-ranges reject concrete components following a wildcard",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError | Range> {
       for (const input of ["1.x.2", "1.*.0", "1.*.2", "*.1", "*.1.2", "x.1", "x.1.2", ">1.x.2", ">=*.1", ">*.1"]) {
         const error = yield* Effect.flip(Range.parse(input))
         assert.instanceOf(error, InvalidRangeError)
@@ -147,8 +156,9 @@ describe("Range", () => {
   )
 
   describe("FromString", () => {
-    it.effect("decodes and encodes canonically", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "decodes and encodes canonically",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const range = yield* S.decodeEffect(Range.FromString)("^1.0.0 || 2.x")
         assert.instanceOf(range, Range)
         const encoded = yield* S.encodeUnknownEffect(Range.FromString)(range)
@@ -160,8 +170,9 @@ describe("Range", () => {
 
   describe("test and filter", () => {
     for (const input of ["~*", "~x", "^*", "^x"]) {
-      it.effect(`${input} admits every stable version and excludes prereleases`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `${input} admits every stable version and excludes prereleases`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
           const range = yield* Range.parse(input)
           assert.strictEqual(range.toString(), ">=0.0.0")
           assertSuccess(Range.parseResult(input), range)
@@ -183,8 +194,9 @@ describe("Range", () => {
     }
 
     for (const input of [">*", ">x", "<*", "<x"]) {
-      it.effect(`${input} matches and filters no stable or prerelease version`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `${input} matches and filters no stable or prerelease version`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
           const range = yield* Range.parse(input)
           assert.strictEqual(range.toString(), "<0.0.0-0")
           assertSuccess(Range.parseResult(input), range)
@@ -211,8 +223,9 @@ describe("Range", () => {
       { arbitrary: fcRuns(100) }
     )
 
-    it.effect("matches instance and static forms identically", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "matches instance and static forms identically",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
         const range = yield* Range.parse("^1.0.0")
         const versions = yield* Effect.forEach(["0.9.0", "1.0.0", "1.9.9", "2.0.0"], (s) => SemVer.parse(s), {
           concurrency: 1
@@ -227,8 +240,9 @@ describe("Range", () => {
       })
     )
 
-    it.effect("enforces the prerelease tuple restriction", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "enforces the prerelease tuple restriction",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
         const range = yield* Range.parse(">=1.0.0 <2.0.0")
         const parsed8 = yield* SemVer.parse("1.5.0-alpha")
         assert.isFalse(range.test(parsed8))
@@ -240,8 +254,9 @@ describe("Range", () => {
   })
 
   describe("maxSatisfying / minSatisfying", () => {
-    it.effect("finds the extremum satisfying version as an Option", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "finds the extremum satisfying version as an Option",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
         const versions = yield* Effect.forEach(["0.9.0", "1.0.0", "1.5.0", "1.9.9", "2.0.0"], (s) => SemVer.parse(s), {
           concurrency: 1
         })
@@ -260,8 +275,9 @@ describe("Range", () => {
       ["~1.2.3", ">=1.2.5", ">=1.2.3 <1.3.0-0 >=1.2.5"]
     ]
     for (const [input, lower, expected] of preservedBounds) {
-      it.effect(`intersect preserves ${input} formatting and its prerelease upper bound`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `intersect preserves ${input} formatting and its prerelease upper bound`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | UnsatisfiableConstraintError> {
           const left = yield* Range.parse(input)
           const right = yield* Range.parse(lower)
           const both = yield* Range.intersect(left, right)
@@ -276,8 +292,9 @@ describe("Range", () => {
       )
     }
 
-    it.effect("union combines with OR semantics", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "union combines with OR semantics",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
         const parsed11 = yield* Range.parse("^1.0.0")
         const parsed33 = yield* Range.parse("^2.0.0")
         const combined = Range.union(parsed11, parsed33)
@@ -290,8 +307,12 @@ describe("Range", () => {
       })
     )
 
-    it.effect("intersect keeps only versions matching both", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "intersect keeps only versions matching both",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        InvalidRangeError | InvalidVersionError | UnsatisfiableConstraintError
+      > {
         const parsed15 = yield* Range.parse(">=1.0.0")
         const parsed34 = yield* Range.parse("<2.0.0")
         const both = yield* Range.intersect(parsed15, parsed34)
@@ -304,8 +325,12 @@ describe("Range", () => {
       })
     )
 
-    it.effect("intersect supports the data-last call form", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "intersect supports the data-last call form",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        InvalidRangeError | InvalidVersionError | UnsatisfiableConstraintError
+      > {
         const lower = yield* Range.parse(">=1.0.0")
         const upper = yield* Range.parse("<2.0.0")
         const both = yield* Range.intersect(upper)(lower)
@@ -316,20 +341,22 @@ describe("Range", () => {
       })
     )
 
-    it.effect("intersect fails typed on unsatisfiable constraints", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "intersect fails typed on unsatisfiable constraints",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | Range> {
         const parsed21 = yield* Range.parse("<1.0.0")
         const parsed35 = yield* Range.parse(">=2.0.0")
         const error = yield* Effect.flip(Range.intersect(parsed21, parsed35))
         assert.instanceOf(error, UnsatisfiableConstraintError)
-        assert.strictEqual(error._tag, "UnsatisfiableConstraintError")
+        assert.instanceOf(error, UnsatisfiableConstraintError)
         assert.strictEqual(error.constraints.length, 2)
         assert.strictEqual(error.message, "No version satisfies all 2 constraints")
       })
     )
 
-    it.effect("isSubset detects containment and documents its conservative approximation", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "isSubset detects containment and documents its conservative approximation",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const parsed22 = yield* Range.parse("^1.2.0")
         const parsed36 = yield* Range.parse(">=1.0.0")
         assert.isTrue(Range.isSubset(parsed22, parsed36))
@@ -345,8 +372,9 @@ describe("Range", () => {
       })
     )
 
-    it.effect("equivalent is mutual subset", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "equivalent is mutual subset",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const parsed25 = yield* Range.parse("^1.2.3")
         const parsed39 = yield* Range.parse(">=1.2.3 <2.0.0-0")
         assert.isTrue(Range.equivalent(parsed25, parsed39))
@@ -356,8 +384,9 @@ describe("Range", () => {
       })
     )
 
-    it.effect("simplify drops redundant comparator sets", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "simplify drops redundant comparator sets",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const range = yield* Range.parse("^1.2.0 || >=1.0.0")
         const simplified = Range.simplify(range)
         assert.strictEqual(simplified.sets.length, 1)
@@ -381,8 +410,9 @@ describe("Range", () => {
     ]
 
     for (const [label, input] of parseRows) {
-      it.effect(`parse and parseResult agree on ${label}`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `parse and parseResult agree on ${label}`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const viaEffect = yield* Effect.result(Range.parse(input))
           assert.deepStrictEqual(Range.parseResult(input), viaEffect)
         })
@@ -417,8 +447,9 @@ describe("Range", () => {
     ]
 
     for (const [label, a, b] of intersectRows) {
-      it.effect(`intersect and intersectResult agree on ${label}`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `intersect and intersectResult agree on ${label}`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
           const left = yield* Range.parse(a)
           const right = yield* Range.parse(b)
           const viaEffect = yield* Effect.result(Range.intersect(left, right))
@@ -427,8 +458,9 @@ describe("Range", () => {
       )
     }
 
-    it.effect("the data-last forms of both agree too, applied directly because a Schema.Class is not Pipeable", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the data-last forms of both agree too, applied directly because a Schema.Class is not Pipeable",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const left = yield* Range.parse("^1.0.0")
         const right = yield* Range.parse(">=1.5.0")
         const viaEffect = yield* Effect.result(Range.intersect(right)(left))
@@ -438,8 +470,9 @@ describe("Range", () => {
       })
     )
 
-    it.effect("intersectResult carries the typed failure, not a throw", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "intersectResult carries the typed failure, not a throw",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
         const left = yield* Range.parse("^1.0.0")
         const right = yield* Range.parse("^2.0.0")
         const result = Range.intersectResult(left, right)
@@ -454,8 +487,9 @@ describe("Range", () => {
 })
 
 describe("Range round-1 regressions, added without changing the upstream assertions above", () => {
-  it.effect("simplify retains the earliest duplicate alongside unrelated branches", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "simplify retains the earliest duplicate alongside unrelated branches",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
       const range = yield* Range.parse(">=1.0.0+a || >=1.0.0+b || <0.5.0")
       const simplified = Range.simplify(range)
       assert.strictEqual(simplified.sets.length, 2)
@@ -467,8 +501,9 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("simplify retains the earliest mutually containing but distinct set", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "simplify retains the earliest mutually containing but distinct set",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
       const range = yield* Range.parse(">=1.0.0 <2.0.0 || >=0.0.0 >=1.0.0 <2.0.0 || >=3.0.0")
       const simplified = Range.simplify(range)
       assert.strictEqual(simplified.toString(), ">=1.0.0 <2.0.0 || >=3.0.0")
@@ -479,8 +514,12 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("intersection does not inherit a prerelease permission from just one operand", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "intersection does not inherit a prerelease permission from just one operand",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      InvalidRangeError | InvalidVersionError | UnsatisfiableConstraintError
+    > {
       const a = yield* Range.parse(">=1.0.0-alpha")
       const b = yield* Range.parse("<2.0.0")
       const v = yield* SemVer.parse("1.0.0-beta")
@@ -492,8 +531,9 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("intersection membership equals conjunction across stable and prerelease branches", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "intersection membership equals conjunction across stable and prerelease branches",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
       const ranges = yield* Effect.forEach(
         [
           ">=1.0.0-alpha",
@@ -549,8 +589,9 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("subset and union simplification preserve prerelease tuple permissions", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "subset and union simplification preserve prerelease tuple permissions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | InvalidVersionError> {
       const sub = yield* Range.parse(">=1.0.0-alpha <2.0.0")
       const sup = yield* Range.parse(">=0.0.0 <2.0.0")
       assert.isFalse(Range.isSubset(sub, sup))
@@ -571,8 +612,12 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("intersection rejects adjacent stable gaps and checks actual prerelease witnesses", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "intersection rejects adjacent stable gaps and checks actual prerelease witnesses",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      InvalidRangeError | InvalidVersionError | Range | UnsatisfiableConstraintError
+    > {
       for (const [a, b] of [
         [">1.0.0", "<1.0.1"],
         [">1.0.0-alpha", "<1.0.0-alpha.0"],
@@ -597,8 +642,9 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("incrementing sugar overflow fails typed through parseResult and parse", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "incrementing sugar overflow fails typed through parseResult and parse",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | Range> {
       for (const input of [
         "^9007199254740991.0.0",
         "~1.9007199254740991.0",
@@ -623,8 +669,9 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("FromString round-trips empty unions without inventing members", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "FromString round-trips empty unions without inventing members",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidVersionError | S.SchemaError> {
       const original = Range.make({ sets: [] })
       const encoded = yield* S.encodeEffect(Range.FromString)(original)
       assert.strictEqual(encoded, "<0.0.0-0")
@@ -638,21 +685,23 @@ describe("Range round-1 regressions, added without changing the upstream asserti
     })
   )
 
-  it.effect("FromString rejects unrepresentable unrestricted empty sets with a schema issue", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "FromString rejects unrepresentable unrestricted empty sets with a schema issue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidVersionError | string> {
       for (const sets of [[[]], [[], []]]) {
         const original = Range.make({ sets })
         const parsed32 = yield* SemVer.parse("1.0.0-beta")
         assert.isTrue(original.test(parsed32))
         const error = yield* Effect.flip(S.encodeEffect(Range.FromString)(original))
-        assert.strictEqual(error._tag, "SchemaError")
+        assert.instanceOf(error, S.SchemaError)
         assert.include(error.message, "unrestricted empty comparator set")
       }
     })
   )
 
-  it.effect("normalization preserves operator weights, stable ties and build deduplication", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "normalization preserves operator weights, stable ties and build deduplication",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
       const range = yield* Range.parse("<=2.0.0 =1.0.0+b >1.0.0 <2.0.0 >=1.0.0 >=0.5.0 =1.0.0+a")
       assert.strictEqual(range.toString(), ">=0.5.0 >=1.0.0 >1.0.0 1.0.0+b <2.0.0 <=2.0.0")
     })

@@ -11,8 +11,8 @@ import {
   BareLineReference,
   CLOSING_KEYWORDS,
   ClosingKeyword,
-  harvestIssueReferences,
   IssueReference,
+  harvestIssueReferences,
   parseBareLineReference,
   parseBareLines
 } from "@beep/github-references/IssueReferences"

@@ -33,12 +33,13 @@ describe("VersionDiff", () => {
   })
 
   describe("schema", () => {
-    it.effect("round-trips through its encoded form with the tag preserved", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "round-trips through its encoded form with the tag preserved",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const diff = VersionDiff.between(SemVer.of(1, 0, 0), SemVer.of(2, 0, 0))
         const encoded = yield* S.encodeUnknownEffect(VersionDiff)(diff)
         const decoded = yield* S.decodeEffect(VersionDiff)(encoded)
-        assert.strictEqual(decoded._tag, "VersionDiff")
+        assert.instanceOf(decoded, VersionDiff)
         assert.strictEqual(decoded.type, "major")
         assert.instanceOf(decoded.from, SemVer)
       })

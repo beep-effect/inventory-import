@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
+// literal-case: the relational operators as SemVer ranges write them
 export const ComparatorOperator = LiteralKit(["=", ">", ">=", "<", "<="]).pipe(
   $I.annotate("ComparatorOperator", {
     description: "The five relational operators supported by SemVer comparators."

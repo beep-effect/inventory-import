@@ -7,45 +7,51 @@ import * as S from "effect/Schema"
 
 import { Comparator, InvalidComparatorError } from "@beep/semver/Comparator"
 import { ComparatorOperator } from "@beep/semver/ComparatorOperator"
+import type { InvalidVersionError } from "@beep/semver/SemVer"
 import { SemVer } from "@beep/semver/SemVer"
 
 describe("Comparator", () => {
   describe("parse", () => {
-    it.effect("parses operator and version", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "parses operator and version",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidComparatorError> {
         const c = yield* Comparator.parse(">=1.2.3")
         assert.strictEqual(c.operator, ">=")
         assert.strictEqual(c.version.toString(), "1.2.3")
       })
     )
 
-    it.effect("defaults to = when no operator is given", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "defaults to = when no operator is given",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidComparatorError> {
         const c = yield* Comparator.parse("1.2.3")
         assert.strictEqual(c.operator, "=")
       })
     )
 
-    it.effect("rejects wildcards and range sugar", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "rejects wildcards and range sugar",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Comparator> {
         const error = yield* Effect.flip(Comparator.parse(">=1.x"))
         assert.instanceOf(error, InvalidComparatorError)
-        assert.strictEqual(error._tag, "InvalidComparatorError")
+        assert.instanceOf(error, InvalidComparatorError)
         assert.strictEqual(error.input, ">=1.x")
       })
     )
 
-    it.effect("rejects doubled operators", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "rejects doubled operators",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Comparator> {
         const error = yield* Effect.flip(Comparator.parse(">>1.0.0"))
-        assert.strictEqual(error._tag, "InvalidComparatorError")
+        assert.instanceOf(error, InvalidComparatorError)
       })
     )
   })
 
   describe("FromString", () => {
-    it.effect("decodes and encodes canonically", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "decodes and encodes canonically",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const c = yield* S.decodeEffect(Comparator.FromString)("<=2.0.0")
         assert.instanceOf(c, Comparator)
         const encoded = yield* S.encodeUnknownEffect(Comparator.FromString)(c)
@@ -53,8 +59,10 @@ describe("Comparator", () => {
       })
     )
 
-    it.effect.prop("round-trips decode(encode(c))", [Comparator], ([c]) =>
-      Effect.gen(function* () {
+    it.effect.prop(
+      "round-trips decode(encode(c))",
+      [Comparator],
+      Effect.fnUntraced(function* ([c]): Effect.fn.Return<void, S.SchemaError> {
         const encoded = yield* S.encodeUnknownEffect(Comparator.FromString)(c)
         const decoded = yield* S.decodeEffect(Comparator.FromString)(encoded)
         assert.isTrue(Eq.equals(decoded, c), `expected ${decoded.toString()} to equal ${c.toString()}`)
@@ -64,8 +72,9 @@ describe("Comparator", () => {
   })
 
   describe("test", () => {
-    it.effect("evaluates every operator against SemVer precedence", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "evaluates every operator against SemVer precedence",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidComparatorError | InvalidVersionError> {
         const v = yield* SemVer.parse("1.5.0")
         assert.isTrue((yield* Comparator.parse(">=1.0.0")).test(v))
         assert.isTrue((yield* Comparator.parse(">1.0.0")).test(v))
@@ -77,8 +86,9 @@ describe("Comparator", () => {
       })
     )
 
-    it.effect("ignores build metadata when matching", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "ignores build metadata when matching",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidComparatorError | InvalidVersionError> {
         const c = yield* Comparator.parse("1.5.0+abc")
         const parsed = yield* SemVer.parse("1.5.0+xyz")
         assert.isTrue(c.test(parsed))
@@ -87,8 +97,9 @@ describe("Comparator", () => {
   })
 
   describe("toString", () => {
-    it.effect("prints the operator with = implicit", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "prints the operator with = implicit",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidComparatorError> {
         assert.strictEqual((yield* Comparator.parse(">=1.2.3")).toString(), ">=1.2.3")
         assert.strictEqual((yield* Comparator.parse("=1.2.3")).toString(), "1.2.3")
         assert.strictEqual((yield* Comparator.parse("1.2.3")).toString(), "1.2.3")
@@ -109,8 +120,9 @@ describe("Comparator", () => {
     ]
 
     for (const [label, input] of rows) {
-      it.effect(`parse and parseResult agree on ${label}`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `parse and parseResult agree on ${label}`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const viaEffect = yield* Effect.result(Comparator.parse(input))
           assert.deepStrictEqual(Comparator.parseResult(input), viaEffect)
         })

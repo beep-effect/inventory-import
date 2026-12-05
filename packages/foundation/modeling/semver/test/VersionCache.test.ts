@@ -5,14 +5,17 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 
-import { Range } from "@beep/semver/Range"
+import { InvalidRangeError, Range } from "@beep/semver/Range"
+import type { InvalidVersionError } from "@beep/semver/SemVer"
 import { SemVer } from "@beep/semver/SemVer"
 import { EmptyCacheError, UnsatisfiedRangeError, VersionCache, VersionNotFoundError } from "@beep/semver/VersionCache"
+import type { VersionDiff } from "@beep/semver/VersionDiff"
 
 layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
   describe("mutation and query", () => {
-    it.effect("load replaces contents, sorted and deduplicated by precedence", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "load replaces contents, sorted and deduplicated by precedence",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([
           SemVer.of(2, 0, 0),
@@ -25,8 +28,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("add inserts in order and ignores build-metadata duplicates", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "add inserts in order and ignores build-metadata duplicates",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0), SemVer.of(2, 0, 0)])
         yield* cache.add(SemVer.of(1, 5, 0))
@@ -36,8 +40,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("remove drops the precedence-equal version", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "remove drops the precedence-equal version",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0), SemVer.of(1, 5, 0)])
         yield* cache.remove(SemVer.of(1, 5, 0, [], ["build"]))
@@ -46,8 +51,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("versions returns [] on an empty cache without failing", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "versions returns [] on an empty cache without failing",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([])
         const versions3 = yield* cache.versions
@@ -55,20 +61,22 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("latest and oldest fail EmptyCacheError on an empty cache", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "latest and oldest fail EmptyCacheError on an empty cache",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SemVer, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([])
         const error = yield* Effect.flip(cache.latest)
         assert.instanceOf(error, EmptyCacheError)
         assert.strictEqual(error.message, "Version cache is empty")
         const error2 = yield* Effect.flip(cache.oldest)
-        assert.strictEqual(error2._tag, "EmptyCacheError")
+        assert.instanceOf(error2, EmptyCacheError)
       })
     )
 
-    it.effect("latest and oldest return the extremes", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "latest and oldest return the extremes",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, EmptyCacheError, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0), SemVer.of(3, 0, 0), SemVer.of(2, 0, 0)])
         const latest4 = yield* cache.latest
@@ -78,8 +86,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("query effects read current state on every execution", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "query effects read current state on every execution",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, EmptyCacheError | SemVer, VersionCache> {
         const cache = yield* VersionCache
         const { versions, latest, oldest } = cache
         yield* cache.load([SemVer.of(2, 0, 0)])
@@ -108,15 +117,22 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
         yield* cache.load([])
         const versions15 = yield* versions
         assert.deepStrictEqual(versions15, [])
-        assert.strictEqual((yield* Effect.flip(latest))._tag, "EmptyCacheError")
-        assert.strictEqual((yield* Effect.flip(oldest))._tag, "EmptyCacheError")
+        const latestError = yield* Effect.flip(latest)
+        const oldestError = yield* Effect.flip(oldest)
+        assert.instanceOf(latestError, EmptyCacheError)
+        assert.instanceOf(oldestError, EmptyCacheError)
       })
     )
   })
 
   describe("resolution", () => {
-    it.effect("resolveString rejects partial upper boundary prereleases despite lower tuple permission", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "resolveString rejects partial upper boundary prereleases despite lower tuple permission",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        InvalidRangeError | InvalidVersionError | SemVer | UnsatisfiedRangeError,
+        VersionCache
+      > {
         const cache = yield* VersionCache
         for (const [upper, tuple] of [
           ["1.x", "1.0.0"],
@@ -139,8 +155,13 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("resolveString treats wildcard-major tilde and caret as stable wildcards", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "resolveString treats wildcard-major tilde and caret as stable wildcards",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        InvalidRangeError | SemVer | UnsatisfiedRangeError,
+        VersionCache
+      > {
         const cache = yield* VersionCache
         yield* cache.load([
           SemVer.of(0, 5, 0),
@@ -156,29 +177,31 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
         for (const input of ["~*", "~x", "^*", "^x"]) {
           const error = yield* Effect.flip(cache.resolveString(input))
           assert.instanceOf(error, UnsatisfiedRangeError)
-          assert.strictEqual(error._tag, "UnsatisfiedRangeError")
+          assert.instanceOf(error, UnsatisfiedRangeError)
           assert.strictEqual(error.range.toString(), ">=0.0.0")
         }
       })
     )
 
-    it.effect("resolveString rejects strict comparisons against full wildcards", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "resolveString rejects strict comparisons against full wildcards",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SemVer, VersionCache> {
         const cache = yield* VersionCache
         const versions = [SemVer.of(0, 0, 0, [0]), SemVer.of(0, 0, 0), SemVer.of(1, 0, 0, ["beta"]), SemVer.of(2, 0, 0)]
         yield* cache.load(versions)
         for (const input of [">*", ">x", "<*", "<x"]) {
           const error = yield* Effect.flip(cache.resolveString(input))
           assert.instanceOf(error, UnsatisfiedRangeError)
-          assert.strictEqual(error._tag, "UnsatisfiedRangeError")
+          assert.instanceOf(error, UnsatisfiedRangeError)
           assert.strictEqual(error.range.toString(), "<0.0.0-0")
           assert.deepStrictEqual(error.available, versions)
         }
       })
     )
 
-    it.effect("resolve returns the highest satisfying version", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "resolve returns the highest satisfying version",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | UnsatisfiedRangeError, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0), SemVer.of(1, 5, 0), SemVer.of(1, 9, 0), SemVer.of(2, 0, 0)])
         const range = yield* Range.parse("^1.0.0")
@@ -187,8 +210,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("resolve fails UnsatisfiedRangeError with range and available versions", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "resolve fails UnsatisfiedRangeError with range and available versions",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError | SemVer, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0)])
         const range = yield* Range.parse(">=2.0.0")
@@ -200,21 +224,27 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("resolveString parses then resolves, surfacing both failure modes", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "resolveString parses then resolves, surfacing both failure modes",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        InvalidRangeError | SemVer | UnsatisfiedRangeError,
+        VersionCache
+      > {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 2, 0)])
         const resolvedString = yield* cache.resolveString("^1.0.0")
         assert.strictEqual(String(resolvedString), "1.2.0")
         const parseError = yield* Effect.flip(cache.resolveString("not a range!"))
-        assert.strictEqual(parseError._tag, "InvalidRangeError")
+        assert.instanceOf(parseError, InvalidRangeError)
         const matchError = yield* Effect.flip(cache.resolveString("^9.0.0"))
-        assert.strictEqual(matchError._tag, "UnsatisfiedRangeError")
+        assert.instanceOf(matchError, UnsatisfiedRangeError)
       })
     )
 
-    it.effect("filter returns [] uniformly for empty cache and no matches", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "filter returns [] uniformly for empty cache and no matches",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError, VersionCache> {
         const cache = yield* VersionCache
         const range = yield* Range.parse("^1.0.0")
         yield* cache.load([])
@@ -231,8 +261,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
   })
 
   describe("navigation", () => {
-    it.effect("diff computes between cached versions", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "diff computes between cached versions",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, VersionNotFoundError, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0), SemVer.of(2, 0, 0)])
         const diff = yield* cache.diff(SemVer.of(1, 0, 0), SemVer.of(2, 0, 0))
@@ -240,8 +271,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("diff fails VersionNotFoundError for uncached versions", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "diff fails VersionNotFoundError for uncached versions",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, VersionDiff, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0)])
         const error = yield* Effect.flip(cache.diff(SemVer.of(1, 0, 0), SemVer.of(9, 9, 9)))
@@ -251,8 +283,9 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
       })
     )
 
-    it.effect("next/prev return Option neighbours and fail for uncached pivots", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "next/prev return Option neighbours and fail for uncached pivots",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<SemVer> | VersionNotFoundError, VersionCache> {
         const cache = yield* VersionCache
         yield* cache.load([SemVer.of(1, 0, 0), SemVer.of(2, 0, 0), SemVer.of(3, 0, 0)])
         assertSome((yield* cache.next(SemVer.of(2, 0, 0))).pipe(O.map(String)), "3.0.0")
@@ -262,7 +295,7 @@ layer(VersionCache.layer, { timeout: "30 seconds" })("VersionCache", (it) => {
         const prev20 = yield* cache.prev(SemVer.of(1, 0, 0))
         assertNone(prev20)
         const error = yield* Effect.flip(cache.next(SemVer.of(9, 9, 9)))
-        assert.strictEqual(error._tag, "VersionNotFoundError")
+        assert.instanceOf(error, VersionNotFoundError)
       })
     )
   })

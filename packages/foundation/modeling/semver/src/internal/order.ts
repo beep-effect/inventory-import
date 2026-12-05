@@ -167,25 +167,37 @@ export const versionConstructor = <A>(
 
 const sign = (n: number): -1 | 0 | 1 => (n < 0 ? -1 : n > 0 ? 1 : 0)
 
-const compareNumber = (a: number, b: number): -1 | 0 | 1 => (a === b ? 0 : a > b ? 1 : -1)
+const compareNumber: {
+  (b: number): (a: number) => -1 | 0 | 1
+  (a: number, b: number): -1 | 0 | 1
+} = dual(2, (a: number, b: number): -1 | 0 | 1 => (a === b ? 0 : a > b ? 1 : -1))
 
-const compareCodeUnits = (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0)
+const compareCodeUnits: {
+  (b: string): (a: string) => -1 | 0 | 1
+  (a: string, b: string): -1 | 0 | 1
+} = dual(2, (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0))
 
-const compareSequences = <I>(a: ReadonlyArray<I>, b: ReadonlyArray<I>, compare: (x: I, y: I) => number): -1 | 0 | 1 => {
+const compareSequences: {
+  <I>(b: ReadonlyArray<I>, compare: (x: I, y: I) => number): (a: ReadonlyArray<I>) => -1 | 0 | 1
+  <I>(a: ReadonlyArray<I>, b: ReadonlyArray<I>, compare: (x: I, y: I) => number): -1 | 0 | 1
+} = dual(3, <I>(a: ReadonlyArray<I>, b: ReadonlyArray<I>, compare: (x: I, y: I) => number): -1 | 0 | 1 => {
   const len = Math.min(a.length, b.length)
   for (let i = 0; i < len; i++) {
     const cmp = compare(A.getUnsafe(a, i), A.getUnsafe(b, i))
     if (cmp !== 0) return sign(cmp)
   }
   return compareNumber(a.length, b.length)
-}
+})
 
-const compareCore = (a: VersionParts.Encoded, b: VersionParts.Encoded): -1 | 0 | 1 => {
+const compareCore: {
+  (b: VersionParts.Encoded): (a: VersionParts.Encoded) => -1 | 0 | 1
+  (a: VersionParts.Encoded, b: VersionParts.Encoded): -1 | 0 | 1
+} = dual(2, (a: VersionParts.Encoded, b: VersionParts.Encoded): -1 | 0 | 1 => {
   const major = compareNumber(a.major, b.major)
   if (major !== 0) return major
   const minor = compareNumber(a.minor, b.minor)
   return minor === 0 ? compareNumber(a.patch, b.patch) : minor
-}
+})
 
 /**
  * Compares two prerelease identifiers per SemVer 2.0.0 §11.
@@ -230,10 +242,14 @@ export const comparePrereleaseIdentifier: {
   return P.isString(b) ? compareCodeUnits(a, b) : 1
 })
 
-const comparePrerelease = (a: ReadonlyArray<string | number>, b: ReadonlyArray<string | number>): -1 | 0 | 1 =>
+const comparePrerelease: {
+  (b: ReadonlyArray<string | number>): (a: ReadonlyArray<string | number>) => -1 | 0 | 1
+  (a: ReadonlyArray<string | number>, b: ReadonlyArray<string | number>): -1 | 0 | 1
+} = dual(2, (a: ReadonlyArray<string | number>, b: ReadonlyArray<string | number>): -1 | 0 | 1 =>
   A.isReadonlyArrayEmpty(a) || A.isReadonlyArrayEmpty(b)
     ? compareNumber(b.length, a.length)
     : compareSequences(a, b, comparePrereleaseIdentifier)
+)
 
 /**
  * Compares two versions per SemVer 2.0.0 precedence (§11).

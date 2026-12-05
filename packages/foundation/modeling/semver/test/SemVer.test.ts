@@ -3,36 +3,45 @@ import { assertFailure, assertNone, assertSome, assertSuccess } from "@effect/vi
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 
 import { InvalidVersionError, SemVer } from "@beep/semver/SemVer"
 import { SemVerBumpComponent, SemVerBumpOverflowError } from "@beep/semver/SemVer"
 
 const SemVerBumpOverflowErrorJson = S.fromJsonString(SemVerBumpOverflowError)
 
-const expectFilterGroup = <T>(check: SchemaAST.Check<T> | undefined, message: string): SchemaAST.FilterGroup<T> => {
-  if (check?._tag !== "FilterGroup") return assert.fail(message)
+const expectFilterGroup: {
+  <T>(message: string): (check: SchemaAST.Check<T> | undefined) => SchemaAST.FilterGroup<T>
+  <T>(check: SchemaAST.Check<T> | undefined, message: string): SchemaAST.FilterGroup<T>
+} = dual(2, <T>(check: SchemaAST.Check<T> | undefined, message: string): SchemaAST.FilterGroup<T> => {
+  if (!(check instanceof SchemaAST.FilterGroup)) return assert.fail(message)
   return check
-}
+})
 
-const assertAnnotatedFilter = <T>(name: string, check: SchemaAST.Check<T> | undefined): void => {
-  assert.strictEqual(check?._tag, "Filter")
+const assertAnnotatedFilter: {
+  <T>(check: SchemaAST.Check<T> | undefined): (name: string) => void
+  <T>(name: string, check: SchemaAST.Check<T> | undefined): void
+} = dual(2, <T>(name: string, check: SchemaAST.Check<T> | undefined): void => {
+  assert.instanceOf(check, SchemaAST.Filter)
   const annotations = check?.annotations
   assert.isUndefined(annotations?.identifier, `${name} is a check, which takes no name`)
   assert.isString(annotations?.description)
   assert.isNotEmpty(annotations?.description)
-}
+})
 
 const versionStringPrefix = "@beep/semver/"
 
-const assertVersionStringMetadata = (name: string, schema: S.Top): void => {
+const assertVersionStringMetadata: {
+  (schema: S.Top): (name: string) => void
+  (name: string, schema: S.Top): void
+} = dual(2, (name: string, schema: S.Top): void => {
   const annotations = S.resolveAnnotations(schema)
   assert.strictEqual(annotations?.identifier, `${versionStringPrefix}${name}`)
   assert.isString(annotations?.description)
@@ -40,7 +49,7 @@ const assertVersionStringMetadata = (name: string, schema: S.Top): void => {
   const checkAnnotations = check?.annotations
   assert.isUndefined(checkAnnotations?.identifier)
   assert.isString(checkAnnotations?.description)
-}
+})
 
 const versionStringInputs = [
   "1.2.3",
@@ -55,32 +64,31 @@ const versionStringInputs = [
   ""
 ] as const
 
-const assertVersionStringValidation = (
-  name: string,
-  schema: S.Codec<string, string>,
-  valid: (input: string) => boolean
-): void => {
+const assertVersionStringValidation: {
+  (schema: S.Codec<string, string>, valid: (input: string) => boolean): (name: string) => void
+  (name: string, schema: S.Codec<string, string>, valid: (input: string) => boolean): void
+} = dual(3, (name: string, schema: S.Codec<string, string>, valid: (input: string) => boolean): void => {
   for (const input of versionStringInputs) {
     const result = S.decodeResult(schema)(input)
     assert.strictEqual(Result.isSuccess(result), valid(input), `${name}: ${input}`)
     if (Result.isSuccess(result)) assert.strictEqual(result.success, input)
   }
-}
+})
 
-const expectGroupKeysAndFirstGroupMembers = (
-  versions: ReadonlyArray<SemVer>,
-  strategy: "minor" | "patch",
-  keys: ReadonlyArray<string>
-): void => {
+const expectGroupKeysAndFirstGroupMembers: {
+  (strategy: "minor" | "patch", keys: ReadonlyArray<string>): (versions: ReadonlyArray<SemVer>) => void
+  (versions: ReadonlyArray<SemVer>, strategy: "minor" | "patch", keys: ReadonlyArray<string>): void
+} = dual(3, (versions: ReadonlyArray<SemVer>, strategy: "minor" | "patch", keys: ReadonlyArray<string>): void => {
   const grouped = SemVer.groupBy(versions, strategy)
   assert.deepStrictEqual(R.keys(grouped), keys)
   assert.deepStrictEqual(A.map(grouped[keys[0] ?? ""] ?? [], String), ["1.0.0-alpha", "1.0.0+z", "1.0.0+a"])
-}
+})
 
 describe("SemVer", () => {
   describe("parse", () => {
-    it.effect("parses a full version", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "parses a full version",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidVersionError> {
         const v = yield* SemVer.parse("1.2.3-beta.1+build.42")
         assert.strictEqual(v.major, 1)
         assert.strictEqual(v.minor, 2)
@@ -90,28 +98,31 @@ describe("SemVer", () => {
       })
     )
 
-    it.effect("fails with InvalidVersionError carrying input and position", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "fails with InvalidVersionError carrying input and position",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SemVer> {
         const error = yield* Effect.flip(SemVer.parse("01.2.3"))
         assert.instanceOf(error, InvalidVersionError)
-        assert.strictEqual(error._tag, "InvalidVersionError")
+        assert.instanceOf(error, InvalidVersionError)
         assert.strictEqual(error.input, "01.2.3")
         assert.strictEqual(error.position, 0)
         assert.strictEqual(error.message, 'Invalid version string: "01.2.3" at position 0')
       })
     )
 
-    it.effect("rejects v-prefixed versions", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "rejects v-prefixed versions",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SemVer> {
         const error = yield* Effect.flip(SemVer.parse("v1.0.0"))
-        assert.strictEqual(error._tag, "InvalidVersionError")
+        assert.instanceOf(error, InvalidVersionError)
       })
     )
   })
 
   describe("FromString", () => {
-    it.effect("decodes a version string to a SemVer instance", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "decodes a version string to a SemVer instance",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const v = yield* S.decodeEffect(SemVer.FromString)("2.0.0-rc.1")
         assert.instanceOf(v, SemVer)
         assert.strictEqual(v.major, 2)
@@ -119,23 +130,27 @@ describe("SemVer", () => {
       })
     )
 
-    it.effect("encodes back to the canonical string", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "encodes back to the canonical string",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidVersionError | S.SchemaError> {
         const v = yield* SemVer.parse("1.2.3-beta.1+build.42")
         const encoded = yield* S.encodeUnknownEffect(SemVer.FromString)(v)
         assert.strictEqual(encoded, "1.2.3-beta.1+build.42")
       })
     )
 
-    it.effect("fails decoding invalid input with a SchemaError", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "fails decoding invalid input with a SchemaError",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SemVer> {
         const error = yield* Effect.flip(S.decodeEffect(SemVer.FromString)("nope"))
-        assert.strictEqual(error._tag, "SchemaError")
+        assert.instanceOf(error, S.SchemaError)
       })
     )
 
-    it.effect.prop("round-trips decode(encode(v))", [SemVer], ([v]) =>
-      Effect.gen(function* () {
+    it.effect.prop(
+      "round-trips decode(encode(v))",
+      [SemVer],
+      Effect.fnUntraced(function* ([v]): Effect.fn.Return<void, S.SchemaError> {
         const encoded = yield* S.encodeUnknownEffect(SemVer.FromString)(v)
         const decoded = yield* S.decodeEffect(SemVer.FromString)(encoded)
         assert.isTrue(Eq.equals(decoded, v), `expected ${decoded.toString()} to equal ${v.toString()}`)
@@ -163,8 +178,9 @@ describe("SemVer", () => {
   })
 
   describe("comparison", () => {
-    it.effect("instance methods agree with the spec", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "instance methods agree with the spec",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidVersionError> {
         const a = yield* SemVer.parse("1.0.0")
         const b = yield* SemVer.parse("2.0.0")
         assert.strictEqual(a.compare(b), -1)
@@ -371,8 +387,9 @@ describe("SemVer", () => {
     ]
 
     for (const [label, input] of rows) {
-      it.effect(`parse and parseResult agree on ${label}`, () =>
-        Effect.gen(function* () {
+      it.effect(
+        `parse and parseResult agree on ${label}`,
+        Effect.fnUntraced(function* (): Effect.fn.Return<void> {
           const viaEffect = yield* Effect.result(SemVer.parse(input))
           assert.deepStrictEqual(SemVer.parseResult(input), viaEffect)
         })
@@ -545,8 +562,9 @@ describe("SemVer round-1 regressions", () => {
     }
   })
 
-  it.effect("bump overflow exposes structured components and a serializable Defect cause", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "bump overflow exposes structured components and a serializable Defect cause",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       assert.deepStrictEqual(SemVerBumpComponent.literals, ["major", "minor", "patch", "prerelease"])
       assert.strictEqual(SemVerBumpComponent.ast.annotations?.identifier, "@beep/semver/SemVerBumpComponent")
       const max = Number.MAX_SAFE_INTEGER

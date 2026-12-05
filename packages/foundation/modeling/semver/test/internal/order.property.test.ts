@@ -5,7 +5,7 @@ import * as S from "effect/Schema"
 
 import { ComparatorOperator } from "@beep/semver/ComparatorOperator"
 
-import { compareBuild, compareParts, comparePrereleaseIdentifier, VersionParts } from "../../src/internal/order.ts"
+import { VersionParts, compareBuild, compareParts, comparePrereleaseIdentifier } from "../../src/internal/order.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -25,12 +25,11 @@ describe("order property floor", () => {
   it.effect.prop(
     "ComparatorOperator decodes every encoded operator without failure and preserves it",
     [Arbitrary.schema(ComparatorOperator)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(ComparatorOperator)(value)
-        const decoded = yield* S.decodeEffect(ComparatorOperator)(encoded)
-        assert.strictEqual(S.toEquivalence(ComparatorOperator)(decoded, value), true)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(ComparatorOperator)(value)
+      const decoded = yield* S.decodeEffect(ComparatorOperator)(encoded)
+      assert.strictEqual(S.toEquivalence(ComparatorOperator)(decoded, value), true)
+    }),
     runs
   )
 

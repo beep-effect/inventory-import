@@ -11,17 +11,17 @@ import * as Str from "effect/String"
 
 import {
   ClosingList,
-  collectReferenceLists,
   HarvestedReferenceList,
-  harvestReferenceLists,
   ListKeyword,
+  REFERENCE_KEYWORDS,
+  ReferenceKeyword,
+  ReferenceList,
+  collectReferenceLists,
+  harvestReferenceLists,
   parseClosingList,
   parseClosingLists,
   parseReferenceList,
-  parseReferenceLists,
-  REFERENCE_KEYWORDS,
-  ReferenceKeyword,
-  ReferenceList
+  parseReferenceLists
 } from "@beep/github-references/ClosingList"
 import { CLOSING_KEYWORDS, ClosingKeyword } from "@beep/github-references/IssueReferences"
 

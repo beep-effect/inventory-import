@@ -258,7 +258,7 @@ export interface VersionCacheShape {
      * Effect.runSync(program.pipe(Effect.provide(VersionCache.layer))) // => "major"
      * ```
      */
-    (a: SemVer, b: SemVer): Effect.Effect<VersionDiff, VersionNotFoundError>
+    (self: SemVer, b: SemVer): Effect.Effect<VersionDiff, VersionNotFoundError>
     /**
      * Data-last: the version diffed to first, giving a function of the version diffed from.
      *
@@ -280,7 +280,7 @@ export interface VersionCacheShape {
      * Effect.runSync(program.pipe(Effect.provide(VersionCache.layer))) // => "minor"
      * ```
      */
-    (b: SemVer): (a: SemVer) => Effect.Effect<VersionDiff, VersionNotFoundError>
+    (b: SemVer): (self: SemVer) => Effect.Effect<VersionDiff, VersionNotFoundError>
   }
   /** All cached versions satisfying a range; `[]` when empty or none match. */
   readonly filter: (range: Range) => Effect.Effect<ReadonlyArray<SemVer>>
@@ -396,7 +396,7 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
         return arr
       })
 
-      const resolve = Effect.fn("VersionCache.resolve")(function* (
+      const resolve: VersionCacheShape["resolve"] = Effect.fn("VersionCache.resolve")(function* (
         range: Range
       ): Effect.fn.Return<SemVer, UnsatisfiedRangeError> {
         const arr = yield* Ref.get(ref)
@@ -417,83 +417,98 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
         return result.found ? O.some(result.index) : O.none()
       })
 
-      return {
-        load: (versions) => Ref.set(ref, dedupeSorted(versions)),
+      const load: VersionCacheShape["load"] = (versions) => Ref.set(ref, dedupeSorted(versions))
 
-        add: (version) =>
-          Ref.update(ref, (arr) => {
-            const result = search(arr, version)
-            if (result.found) return arr
-            return [...A.take(arr, result.index), version, ...A.drop(arr, result.index)]
-          }),
-
-        remove: (version) =>
-          Ref.update(ref, (arr) => {
-            const result = search(arr, version)
-            if (!result.found) return arr
-            return [...A.take(arr, result.index), ...A.drop(arr, result.index + 1)]
-          }),
-
-        versions: Ref.get(ref),
-
-        latest: Effect.map(requireNonEmpty, A.lastNonEmpty).pipe(Effect.withSpan("VersionCache.latest")),
-
-        oldest: Effect.map(requireNonEmpty, A.headNonEmpty).pipe(Effect.withSpan("VersionCache.oldest")),
-
-        resolve,
-
-        resolveString: Effect.fn("VersionCache.resolveString")(function* (
-          input: string
-        ): Effect.fn.Return<SemVer, InvalidRangeError | UnsatisfiedRangeError> {
-          const range = yield* Range.parse(input)
-          return yield* resolve(range)
-        }),
-
-        filter: (range) =>
-          ref.pipe(
-            Ref.get,
-            Effect.map((arr) => A.filter(arr, (v) => range.test(v)))
-          ),
-
-        diff: dual(
-          2,
-          Effect.fn("VersionCache.diff")(function* (
-            a: SemVer,
-            b: SemVer
-          ): Effect.fn.Return<VersionDiff, VersionNotFoundError> {
-            const arr = yield* Ref.get(ref)
-            if (O.isNone(locate(arr, a))) {
-              return yield* VersionNotFoundError.make({ version: a })
-            }
-            if (O.isNone(locate(arr, b))) {
-              return yield* VersionNotFoundError.make({ version: b })
-            }
-            return VersionDiff.between(a, b)
-          })
-        ),
-
-        next: Effect.fn("VersionCache.next")(function* (
-          version: SemVer
-        ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
-          const arr = yield* Ref.get(ref)
-          const index = locate(arr, version)
-          if (O.isNone(index)) {
-            return yield* VersionNotFoundError.make({ version })
-          }
-          return A.get(arr, index.value + 1)
-        }),
-
-        prev: Effect.fn("VersionCache.prev")(function* (
-          version: SemVer
-        ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
-          const arr = yield* Ref.get(ref)
-          const index = locate(arr, version)
-          if (O.isNone(index)) {
-            return yield* VersionNotFoundError.make({ version })
-          }
-          return A.get(arr, index.value - 1)
+      const add: VersionCacheShape["add"] = (version) =>
+        Ref.update(ref, (arr) => {
+          const result = search(arr, version)
+          if (result.found) return arr
+          return [...A.take(arr, result.index), version, ...A.drop(arr, result.index)]
         })
-      } satisfies VersionCacheShape
+
+      const remove: VersionCacheShape["remove"] = (version) =>
+        Ref.update(ref, (arr) => {
+          const result = search(arr, version)
+          if (!result.found) return arr
+          return [...A.take(arr, result.index), ...A.drop(arr, result.index + 1)]
+        })
+
+      const versions: VersionCacheShape["versions"] = Ref.get(ref)
+
+      const latest: VersionCacheShape["latest"] = Effect.map(requireNonEmpty, A.lastNonEmpty).pipe(
+        Effect.withSpan("VersionCache.latest")
+      )
+
+      const oldest: VersionCacheShape["oldest"] = Effect.map(requireNonEmpty, A.headNonEmpty).pipe(
+        Effect.withSpan("VersionCache.oldest")
+      )
+
+      const resolveString: VersionCacheShape["resolveString"] = Effect.fn("VersionCache.resolveString")(function* (
+        input: string
+      ): Effect.fn.Return<SemVer, InvalidRangeError | UnsatisfiedRangeError> {
+        const range = yield* Range.parse(input)
+        return yield* resolve(range)
+      })
+
+      const filter: VersionCacheShape["filter"] = (range) =>
+        ref.pipe(
+          Ref.get,
+          Effect.map((arr) => A.filter(arr, (v) => range.test(v)))
+        )
+
+      const diff: VersionCacheShape["diff"] = dual(
+        2,
+        Effect.fn("VersionCache.diff")(function* (
+          self: SemVer,
+          b: SemVer
+        ): Effect.fn.Return<VersionDiff, VersionNotFoundError> {
+          const arr = yield* Ref.get(ref)
+          if (O.isNone(locate(arr, self))) {
+            return yield* VersionNotFoundError.make({ version: self })
+          }
+          if (O.isNone(locate(arr, b))) {
+            return yield* VersionNotFoundError.make({ version: b })
+          }
+          return VersionDiff.between(self, b)
+        })
+      )
+
+      const next: VersionCacheShape["next"] = Effect.fn("VersionCache.next")(function* (
+        version: SemVer
+      ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
+        const arr = yield* Ref.get(ref)
+        const index = locate(arr, version)
+        if (O.isNone(index)) {
+          return yield* VersionNotFoundError.make({ version })
+        }
+        return A.get(arr, index.value + 1)
+      })
+
+      const prev: VersionCacheShape["prev"] = Effect.fn("VersionCache.prev")(function* (
+        version: SemVer
+      ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
+        const arr = yield* Ref.get(ref)
+        const index = locate(arr, version)
+        if (O.isNone(index)) {
+          return yield* VersionNotFoundError.make({ version })
+        }
+        return A.get(arr, index.value - 1)
+      })
+
+      return VersionCache.of({
+        load,
+        add,
+        remove,
+        versions,
+        latest,
+        oldest,
+        resolve,
+        resolveString,
+        filter,
+        diff,
+        next,
+        prev
+      })
     })
   )
 }

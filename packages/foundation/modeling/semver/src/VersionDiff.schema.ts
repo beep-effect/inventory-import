@@ -57,6 +57,7 @@ export class VersionDiff extends S.TaggedClass<VersionDiff, { readonly brand: un
   "VersionDiff",
   {
     /** The highest-precedence field that differs between `from` and `to`; see the class doc for the classification order. */
+    // literal-case: the release types as node-semver names them
     type: S.Literals(["major", "minor", "patch", "prerelease", "build", "none"]).pipe(
       S.annotateKey({
         description:

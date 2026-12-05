@@ -5,20 +5,15 @@ import * as S from "effect/Schema"
 
 import {
   ComparatorParts,
+  VersionParts,
   compareBuild,
   compareParts,
-  comparePrereleaseIdentifier,
-  VersionParts
+  comparePrereleaseIdentifier
 } from "../../src/internal/order.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
-const version = (
-  major = 1,
-  minor = 2,
-  patch = 3,
-  prerelease: ReadonlyArray<string | number> = [],
-  build: ReadonlyArray<string> = []
-): VersionParts => VersionParts.make({ major, minor, patch, prerelease, build })
+const base: VersionParts.Encoded = { major: 1, minor: 2, patch: 3, prerelease: [], build: [] }
+const version = (parts: Partial<VersionParts.Encoded>): VersionParts => VersionParts.make({ ...base, ...parts })
 
 describe("internal order branch coverage", () => {
   it.effect("identifier ordering is numeric, lexical, and numeric-before-text in both call forms", () =>
@@ -43,20 +38,40 @@ describe("internal order branch coverage", () => {
   it.effect("core components, release status, identifier precedence and prefix length determine version order", () =>
     Effect.sync(() => {
       const cases: ReadonlyArray<readonly [VersionParts, VersionParts, -1 | 0 | 1]> = [
-        [version(0), version(), -1],
-        [version(2), version(), 1],
-        [version(1, 1), version(), -1],
-        [version(1, 3), version(), 1],
-        [version(1, 2, 2), version(), -1],
-        [version(1, 2, 4), version(), 1],
-        [version(), version(1, 2, 3, [], ["ignored"]), 0],
-        [version(), version(1, 2, 3, ["alpha"]), 1],
-        [version(1, 2, 3, ["alpha"]), version(), -1],
-        [version(1, 2, 3, ["alpha", 1]), version(1, 2, 3, ["alpha", 2]), -1],
-        [version(1, 2, 3, ["beta"]), version(1, 2, 3, ["alpha"]), 1],
-        [version(1, 2, 3, ["alpha"]), version(1, 2, 3, ["alpha", 1]), -1],
-        [version(1, 2, 3, ["alpha", 1]), version(1, 2, 3, ["alpha"]), 1],
-        [version(1, 2, 3, ["alpha", 1], ["first"]), version(1, 2, 3, ["alpha", 1], ["second"]), 0]
+        [version({ major: 0 }), version({}), -1],
+        [version({ major: 2 }), version({}), 1],
+        [version({ major: 1, minor: 1 }), version({}), -1],
+        [version({ major: 1, minor: 3 }), version({}), 1],
+        [version({ major: 1, minor: 2, patch: 2 }), version({}), -1],
+        [version({ major: 1, minor: 2, patch: 4 }), version({}), 1],
+        [version({}), version({ major: 1, minor: 2, patch: 3, prerelease: [], build: ["ignored"] }), 0],
+        [version({}), version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha"] }), 1],
+        [version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha"] }), version({}), -1],
+        [
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha", 1] }),
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha", 2] }),
+          -1
+        ],
+        [
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["beta"] }),
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha"] }),
+          1
+        ],
+        [
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha"] }),
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha", 1] }),
+          -1
+        ],
+        [
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha", 1] }),
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha"] }),
+          1
+        ],
+        [
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha", 1], build: ["first"] }),
+          version({ major: 1, minor: 2, patch: 3, prerelease: ["alpha", 1], build: ["second"] }),
+          0
+        ]
       ]
       for (const [a, b, expected] of cases) {
         assert.strictEqual(compareParts(a, b), expected)
@@ -87,9 +102,16 @@ describe("internal order branch coverage", () => {
 })
 
 describe("structural order schemas", () => {
-  it.effect("VersionParts and ComparatorParts preserve plain numeric intermediate records and codec fidelity", () =>
-    Effect.gen(function* () {
-      const parts = version(-1, 1.5, Number.MAX_SAFE_INTEGER + 1, ["alpha", 0], ["001"])
+  it.effect(
+    "VersionParts and ComparatorParts preserve plain numeric intermediate records and codec fidelity",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const parts = version({
+        major: -1,
+        minor: 1.5,
+        patch: Number.MAX_SAFE_INTEGER + 1,
+        prerelease: ["alpha", 0],
+        build: ["001"]
+      })
       assert.strictEqual(S.is(VersionParts)(parts), true)
       const decoded = yield* S.decodeEffect(VersionParts)(parts)
       assert.deepStrictEqual(decoded, parts)
@@ -109,13 +131,12 @@ describe("structural order schemas", () => {
   it.effect.prop(
     "generated structural comparators survive an encode/decode round trip unchanged",
     [Arbitrary.schema(ComparatorParts)],
-    ([comparator]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(ComparatorParts)(comparator)
-        const decoded = yield* S.decodeEffect(ComparatorParts)(encoded)
-        assert.isTrue(S.toEquivalence(ComparatorParts)(decoded, comparator))
-        assert.isTrue(S.is(VersionParts)(decoded.version))
-      }),
+    Effect.fnUntraced(function* ([comparator]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(ComparatorParts)(comparator)
+      const decoded = yield* S.decodeEffect(ComparatorParts)(encoded)
+      assert.isTrue(S.toEquivalence(ComparatorParts)(decoded, comparator))
+      assert.isTrue(S.is(VersionParts)(decoded.version))
+    }),
     { arbitrary: fcRuns(100) }
   )
 

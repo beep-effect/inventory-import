@@ -2,14 +2,16 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 
+import type { InvalidRangeError } from "@beep/semver/Range"
 import { Range } from "@beep/semver/Range"
 import { SemVer } from "@beep/semver/SemVer"
 import { UnsatisfiedRangeError, VersionCache, VersionNotFoundError } from "@beep/semver/VersionCache"
 
 describe("VersionCache coverage boundaries", () => {
   it.layer(VersionCache.layer, { timeout: "10 seconds" })("cache", (it) => {
-    it.effect("missing neighbors fail, absent removal preserves state and singular errors stay grammatical", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "missing neighbors fail, absent removal preserves state and singular errors stay grammatical",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError, VersionCache> {
         const cache = yield* VersionCache
         const v = SemVer.of(1, 0, 0)
         const missing = SemVer.of(0, 0, 0)

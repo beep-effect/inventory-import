@@ -5,45 +5,36 @@ import * as S from "effect/Schema"
 
 import type { ComparatorOperator } from "@beep/semver/ComparatorOperator"
 
-import { desugarCaret, desugarHyphen, desugarTilde, desugarXRange, PartialParts } from "../../src/internal/desugar.ts"
+import { PartialParts, desugarCaret, desugarHyphen, desugarTilde, desugarXRange } from "../../src/internal/desugar.ts"
 import { formatComparator } from "../../src/internal/grammar.ts"
 import type { ComparatorParts } from "../../src/internal/order.ts"
 
-const partial = (
-  major: number | null,
-  minor: number | null = null,
-  patch: number | null = null
-): PartialParts.Encoded => ({
-  major,
-  minor,
-  patch,
-  prerelease: [],
-  build: []
-})
+const unwritten: PartialParts.Encoded = { major: null, minor: null, patch: null, prerelease: [], build: [] }
+const partial = (written: Partial<PartialParts.Encoded>): PartialParts.Encoded => ({ ...unwritten, ...written })
 const print = (parts: ReadonlyArray<ComparatorParts>) => A.join(A.map(parts, formatComparator), " ")
 
 describe("desugar coverage", () => {
   it.effect("expands every tilde and caret compatibility boundary", () =>
     Effect.sync(() => {
       const tilde: ReadonlyArray<readonly [PartialParts.Encoded, string]> = [
-        [partial(null), ">=0.0.0"],
-        [partial(1), ">=1.0.0 <2.0.0-0"],
-        [partial(1, 2), ">=1.2.0 <1.3.0-0"],
-        [partial(1, 2, 3), ">=1.2.3 <1.3.0-0"]
+        [partial({ major: null }), ">=0.0.0"],
+        [partial({ major: 1 }), ">=1.0.0 <2.0.0-0"],
+        [partial({ major: 1, minor: 2 }), ">=1.2.0 <1.3.0-0"],
+        [partial({ major: 1, minor: 2, patch: 3 }), ">=1.2.3 <1.3.0-0"]
       ]
       const caret: ReadonlyArray<readonly [PartialParts.Encoded, string]> = [
-        [partial(null), ">=0.0.0"],
-        [partial(1), ">=1.0.0 <2.0.0-0"],
-        [partial(1, 2, 3), ">=1.2.3 <2.0.0-0"],
-        [partial(0), ">=0.0.0 <1.0.0-0"],
-        [partial(0, 2, 3), ">=0.2.3 <0.3.0-0"],
-        [partial(0, 0), ">=0.0.0 <0.1.0-0"],
-        [partial(0, 0, 3), ">=0.0.3 <0.0.4-0"],
-        [partial(0, 0, 0), ">=0.0.0 <0.0.1-0"]
+        [partial({ major: null }), ">=0.0.0"],
+        [partial({ major: 1 }), ">=1.0.0 <2.0.0-0"],
+        [partial({ major: 1, minor: 2, patch: 3 }), ">=1.2.3 <2.0.0-0"],
+        [partial({ major: 0 }), ">=0.0.0 <1.0.0-0"],
+        [partial({ major: 0, minor: 2, patch: 3 }), ">=0.2.3 <0.3.0-0"],
+        [partial({ major: 0, minor: 0 }), ">=0.0.0 <0.1.0-0"],
+        [partial({ major: 0, minor: 0, patch: 3 }), ">=0.0.3 <0.0.4-0"],
+        [partial({ major: 0, minor: 0, patch: 0 }), ">=0.0.0 <0.0.1-0"]
       ]
       for (const [input, expected] of tilde) assert.strictEqual(print(desugarTilde(input)), expected)
       for (const [input, expected] of caret) assert.strictEqual(print(desugarCaret(input)), expected)
-      const suffix = { ...partial(1, 2, 3), prerelease: ["rc", 1], build: ["build"] }
+      const suffix = { ...partial({ major: 1, minor: 2, patch: 3 }), prerelease: ["rc", 1], build: ["build"] }
       assert.strictEqual(print(desugarTilde(suffix)), ">=1.2.3-rc.1 <1.3.0-0")
       assert.strictEqual(print(desugarCaret(suffix)), ">=1.2.3-rc.1 <2.0.0-0")
     })
@@ -60,15 +51,17 @@ describe("desugar coverage", () => {
         ["<=", "<=1.2.3", "<2.0.0-0", "<1.3.0-0"]
       ]
       for (const [operator, full, minor, patch] of cases) {
-        assert.strictEqual(print(desugarXRange(operator, partial(1, 2, 3))), full)
-        assert.strictEqual(print(desugarXRange(operator, partial(1))), minor)
-        assert.strictEqual(print(desugarXRange(partial(1, 2))(operator)), patch)
+        assert.strictEqual(print(desugarXRange(operator, partial({ major: 1, minor: 2, patch: 3 }))), full)
+        assert.strictEqual(print(desugarXRange(operator, partial({ major: 1 }))), minor)
+        assert.strictEqual(print(desugarXRange(partial({ major: 1, minor: 2 }))(operator)), patch)
         const wildcard = operator === "<" || operator === ">" ? "<0.0.0-0" : ">=0.0.0"
-        assert.strictEqual(print(desugarXRange(operator, partial(null))), wildcard)
-        assert.strictEqual(print(desugarXRange(partial(null))(operator)), wildcard)
+        assert.strictEqual(print(desugarXRange(operator, partial({ major: null }))), wildcard)
+        assert.strictEqual(print(desugarXRange(partial({ major: null }))(operator)), wildcard)
       }
       assert.strictEqual(
-        print(desugarXRange(null, { ...partial(1, 2, 3), prerelease: ["rc", 1], build: ["007"] })),
+        print(
+          desugarXRange(null, { ...partial({ major: 1, minor: 2, patch: 3 }), prerelease: ["rc", 1], build: ["007"] })
+        ),
         "1.2.3-rc.1+007"
       )
     })
@@ -77,21 +70,21 @@ describe("desugar coverage", () => {
   it.effect("expands full and partial hyphen bounds, preserving prereleases and dropping builds", () =>
     Effect.sync(() => {
       const bounds: ReadonlyArray<readonly [PartialParts.Encoded, string]> = [
-        [partial(2, 3, 4), ">=1.2.3 <=2.3.4"],
-        [partial(2, 3), ">=1.2.3 <2.4.0-0"],
-        [partial(2), ">=1.2.3 <3.0.0-0"],
-        [partial(null), ">=1.2.3"]
+        [partial({ major: 2, minor: 3, patch: 4 }), ">=1.2.3 <=2.3.4"],
+        [partial({ major: 2, minor: 3 }), ">=1.2.3 <2.4.0-0"],
+        [partial({ major: 2 }), ">=1.2.3 <3.0.0-0"],
+        [partial({ major: null }), ">=1.2.3"]
       ]
       for (const [upper, expected] of bounds) {
-        assert.strictEqual(print(desugarHyphen(partial(1, 2, 3), upper)), expected)
-        assert.strictEqual(print(desugarHyphen(upper)(partial(1, 2, 3))), expected)
+        assert.strictEqual(print(desugarHyphen(partial({ major: 1, minor: 2, patch: 3 }), upper)), expected)
+        assert.strictEqual(print(desugarHyphen(upper)(partial({ major: 1, minor: 2, patch: 3 }))), expected)
       }
-      assert.strictEqual(print(desugarHyphen(partial(null), partial(null))), ">=0.0.0")
+      assert.strictEqual(print(desugarHyphen(partial({ major: null }), partial({ major: null }))), ">=0.0.0")
       assert.strictEqual(
         print(
           desugarHyphen(
-            { ...partial(1, 2, 3), prerelease: ["a"], build: ["ignored"] },
-            { ...partial(2, 3, 4), prerelease: ["b"], build: ["ignored"] }
+            { ...partial({ major: 1, minor: 2, patch: 3 }), prerelease: ["a"], build: ["ignored"] },
+            { ...partial({ major: 2, minor: 3, patch: 4 }), prerelease: ["b"], build: ["ignored"] }
           )
         ),
         ">=1.2.3-a <=2.3.4-b"
@@ -104,11 +97,11 @@ describe("desugar round-3 regressions", () => {
   it.effect("caret floors discard numeric and prerelease suffixes after a wildcard", () =>
     Effect.sync(() => {
       for (const [input, expected] of [
-        [partial(1, null, 3), ">=1.0.0 <2.0.0-0"],
-        [{ ...partial(1, null, 0), prerelease: ["alpha"] }, ">=1.0.0 <2.0.0-0"],
-        [partial(0, null, 5), ">=0.0.0 <1.0.0-0"],
-        [partial(1, null, 2), ">=1.0.0 <2.0.0-0"],
-        [partial(0, null, 2), ">=0.0.0 <1.0.0-0"]
+        [partial({ major: 1, minor: null, patch: 3 }), ">=1.0.0 <2.0.0-0"],
+        [{ ...partial({ major: 1, minor: null, patch: 0 }), prerelease: ["alpha"] }, ">=1.0.0 <2.0.0-0"],
+        [partial({ major: 0, minor: null, patch: 5 }), ">=0.0.0 <1.0.0-0"],
+        [partial({ major: 1, minor: null, patch: 2 }), ">=1.0.0 <2.0.0-0"],
+        [partial({ major: 0, minor: null, patch: 2 }), ">=0.0.0 <1.0.0-0"]
       ] satisfies ReadonlyArray<readonly [PartialParts.Encoded, string]>) {
         assert.strictEqual(print(desugarCaret(input)), expected)
       }
@@ -118,16 +111,20 @@ describe("desugar round-3 regressions", () => {
   it.effect("hyphen floors stop at the first wildcard and omit a wildcard-major floor", () =>
     Effect.sync(() => {
       const cases: ReadonlyArray<readonly [PartialParts.Encoded, PartialParts.Encoded, string]> = [
-        [partial(1, null, 3), partial(2), ">=1.0.0 <3.0.0-0"],
-        [partial(null, 1, 3), partial(2), "<3.0.0-0"],
-        [partial(null, 2), partial(1, 0, 0), "<=1.0.0"],
-        [partial(null, 2, 3), partial(2, 0, 0), "<=2.0.0"],
-        [partial(null, 2, 3), partial(2, 1), "<2.2.0-0"],
-        [partial(1, null, 2), partial(2, 0, 0), ">=1.0.0 <=2.0.0"],
-        [{ ...partial(1, null, 0), prerelease: ["alpha"] }, partial(2), ">=1.0.0 <3.0.0-0"],
-        [{ ...partial(1, 2), prerelease: ["alpha"] }, partial(2), ">=1.2.0 <3.0.0-0"],
-        [partial(null, 2, 3), partial(null), ">=0.0.0"],
-        [partial(1, null, 2), partial(null), ">=1.0.0"]
+        [partial({ major: 1, minor: null, patch: 3 }), partial({ major: 2 }), ">=1.0.0 <3.0.0-0"],
+        [partial({ major: null, minor: 1, patch: 3 }), partial({ major: 2 }), "<3.0.0-0"],
+        [partial({ major: null, minor: 2 }), partial({ major: 1, minor: 0, patch: 0 }), "<=1.0.0"],
+        [partial({ major: null, minor: 2, patch: 3 }), partial({ major: 2, minor: 0, patch: 0 }), "<=2.0.0"],
+        [partial({ major: null, minor: 2, patch: 3 }), partial({ major: 2, minor: 1 }), "<2.2.0-0"],
+        [partial({ major: 1, minor: null, patch: 2 }), partial({ major: 2, minor: 0, patch: 0 }), ">=1.0.0 <=2.0.0"],
+        [
+          { ...partial({ major: 1, minor: null, patch: 0 }), prerelease: ["alpha"] },
+          partial({ major: 2 }),
+          ">=1.0.0 <3.0.0-0"
+        ],
+        [{ ...partial({ major: 1, minor: 2 }), prerelease: ["alpha"] }, partial({ major: 2 }), ">=1.2.0 <3.0.0-0"],
+        [partial({ major: null, minor: 2, patch: 3 }), partial({ major: null }), ">=0.0.0"],
+        [partial({ major: 1, minor: null, patch: 2 }), partial({ major: null }), ">=1.0.0"]
       ]
       for (const [lower, upper, expected] of cases) {
         assert.strictEqual(print(desugarHyphen(lower, upper)), expected)
@@ -136,8 +133,9 @@ describe("desugar round-3 regressions", () => {
     })
   )
 
-  it.effect("PartialParts is an annotated structural schema without early component validation", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "PartialParts is an annotated structural schema without early component validation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const value = {
         major: null,
         minor: 1.5,

@@ -1005,7 +1005,10 @@ const nextStable = (v: SemVer): O.Option<SemVer> => {
 
 const isLowerBound = (c: Comparator): boolean => c.operator === ">" || c.operator === ">=" || c.operator === "="
 
-const maxVersion = (a: SemVer, b: SemVer): SemVer => (b.gt(a) ? b : a)
+const maxVersion: {
+  (b: SemVer): (a: SemVer) => SemVer
+  (a: SemVer, b: SemVer): SemVer
+} = F.dual(2, (a: SemVer, b: SemVer): SemVer => (b.gt(a) ? b : a))
 
 const stableLowerBound = (c: Comparator): O.Option<SemVer> =>
   c.operator === ">" && c.version.isStable
@@ -1027,10 +1030,14 @@ const leastPrereleaseAboveSkippingNone = (prerelease: ReadonlyArray<string | num
   0
 ]
 
-const prereleaseLowerBound = (c: Comparator, tuple: SemVer): SemVer =>
+const prereleaseLowerBound: {
+  (tuple: SemVer): (c: Comparator) => SemVer
+  (c: Comparator, tuple: SemVer): SemVer
+} = F.dual(2, (c: Comparator, tuple: SemVer): SemVer =>
   c.operator === ">"
     ? SemVer.of(tuple.major, tuple.minor, tuple.patch, leastPrereleaseAboveSkippingNone(c.version.prerelease))
     : c.version
+)
 
 const prereleaseWitness: {
   (set: ComparatorSet, tuple: SemVer): O.Option<SemVer>
@@ -1131,8 +1138,12 @@ const isComparatorImplied: {
   return false
 })
 
-const coversPrereleaseTuples = (sub: ComparatorSet, sup: ComparatorSet): boolean =>
+const coversPrereleaseTuples: {
+  (sup: ComparatorSet): (sub: ComparatorSet) => boolean
+  (sub: ComparatorSet, sup: ComparatorSet): boolean
+} = F.dual(2, (sub: ComparatorSet, sup: ComparatorSet): boolean =>
   A.every(prereleaseTuples(sub), (tuple) => admitsTuple(sup, tuple) || O.isNone(prereleaseWitness(sub, tuple)))
+)
 
 const isComparatorSetSubset: {
   (sub: ComparatorSet, sup: ComparatorSet): boolean

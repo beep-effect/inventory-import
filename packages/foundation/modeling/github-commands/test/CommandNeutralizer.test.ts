@@ -7,7 +7,7 @@ import * as Str from "effect/String"
 
 import { CommandNeutralizer } from "@beep/github-commands/CommandNeutralizer"
 
-import { commandLines, isCommand, isDotNetWhitespace, LINE_BREAK } from "./helpers/runnerCommands.ts"
+import { LINE_BREAK, commandLines, isCommand, isDotNetWhitespace } from "./helpers/runnerCommands.ts"
 
 const UnknownJson = S.fromJsonString(S.Unknown)
 

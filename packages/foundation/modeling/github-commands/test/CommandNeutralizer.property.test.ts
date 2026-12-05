@@ -7,7 +7,7 @@ import * as Str from "effect/String"
 
 import { CommandNeutralizer } from "@beep/github-commands/CommandNeutralizer"
 
-import { commandLines, LINE_BREAK } from "./helpers/runnerCommands.ts"
+import { LINE_BREAK, commandLines } from "./helpers/runnerCommands.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }

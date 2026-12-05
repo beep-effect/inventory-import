@@ -1304,6 +1304,7 @@ export declare namespace SemVer {
  *
  * @category models
  */
+// literal-case: the version components as SemVer and node-semver name them
 export const SemVerBumpComponent = LiteralKit(["major", "minor", "patch", "prerelease"]).pipe(
   $I.annotate("SemVerBumpComponent", { description: "The component whose bump exceeded the safe-integer cap." })
 )

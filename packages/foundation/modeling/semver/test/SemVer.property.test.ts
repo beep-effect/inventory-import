@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -9,21 +10,23 @@ import { InvalidVersionError, SemVer, SemVerBumpComponent, SemVerBumpOverflowErr
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
+const roundTrips: {
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>): void
+} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
   it.effect.prop(
     `${name}: encoding then decoding preserves the value and never fails`,
     [Arbitrary.schema(schema)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(schema)(value)
-        const decoded = yield* S.decodeEffect(schema)(encoded)
-        assert.isTrue(S.toEquivalence(schema)(value, decoded))
-        const value1 = yield* S.encodeEffect(schema)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(schema)(value)
+      const decoded = yield* S.decodeEffect(schema)(encoded)
+      assert.isTrue(S.toEquivalence(schema)(value, decoded))
+      const value1 = yield* S.encodeEffect(schema)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
-}
+})
 
 describe("SemVer property floor", () => {
   it.effect.prop(
@@ -46,20 +49,19 @@ describe("SemVer property floor", () => {
   it.effect.prop(
     "parse and parseResult preserve every identifier and formatting is idempotent",
     [Arbitrary.schema(SemVer)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const text = value.toString()
-        assert.strictEqual(inspect(value), text)
-        const parsed = yield* SemVer.parse(` ${text} `)
-        const value2 = yield* S.encodeEffect(SemVer)(parsed)
-        const value4 = yield* S.encodeEffect(SemVer)(value)
-        assert.deepStrictEqual(value2, value4)
-        assert.strictEqual(parsed.toString(), text)
-        const again = yield* Effect.fromResult(SemVer.parseResult(parsed.toString()))
-        const value3 = yield* S.encodeEffect(SemVer)(again)
-        const value5 = yield* S.encodeEffect(SemVer)(parsed)
-        assert.deepStrictEqual(value3, value5)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, InvalidVersionError | S.SchemaError> {
+      const text = value.toString()
+      assert.strictEqual(inspect(value), text)
+      const parsed = yield* SemVer.parse(` ${text} `)
+      const value2 = yield* S.encodeEffect(SemVer)(parsed)
+      const value4 = yield* S.encodeEffect(SemVer)(value)
+      assert.deepStrictEqual(value2, value4)
+      assert.strictEqual(parsed.toString(), text)
+      const again = yield* Effect.fromResult(SemVer.parseResult(parsed.toString()))
+      const value3 = yield* S.encodeEffect(SemVer)(again)
+      const value5 = yield* S.encodeEffect(SemVer)(parsed)
+      assert.deepStrictEqual(value3, value5)
+    }),
     runs
   )
 })
@@ -77,13 +79,12 @@ for (const [name, schema, samples] of [
   it.effect.prop(
     `${name}: encoded strings decode unchanged and formatting preserves them`,
     [Arbitrary.schema(samples)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(schema)(value)
-        const decoded = yield* S.decodeEffect(schema)(encoded)
-        assert.strictEqual(decoded, value)
-        assert.strictEqual((yield* SemVer.parse(decoded)).toString(), value)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, InvalidVersionError | S.SchemaError> {
+      const encoded = yield* S.encodeEffect(schema)(value)
+      const decoded = yield* S.decodeEffect(schema)(encoded)
+      assert.strictEqual(decoded, value)
+      assert.strictEqual((yield* SemVer.parse(decoded)).toString(), value)
+    }),
     runs
   )
 }

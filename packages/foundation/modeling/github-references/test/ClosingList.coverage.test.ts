@@ -4,9 +4,9 @@ import * as Effect from "effect/Effect"
 
 import {
   HarvestedReferenceList,
+  ReferenceList,
   harvestReferenceLists,
-  parseReferenceList,
-  ReferenceList
+  parseReferenceList
 } from "@beep/github-references/ClosingList"
 
 describe("ClosingList whitespace branch coverage", () => {

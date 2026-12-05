@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { normalizeSets } from "../../src/internal/normalize.ts"
-import { ComparatorParts, compareParts, VersionParts } from "../../src/internal/order.ts"
+import { ComparatorParts, VersionParts, compareParts } from "../../src/internal/order.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }

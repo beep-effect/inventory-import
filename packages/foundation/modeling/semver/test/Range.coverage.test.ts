@@ -9,13 +9,14 @@ import { InvalidRangeError, Range, UnsatisfiableConstraintError } from "@beep/se
 import { SemVer } from "@beep/semver/SemVer"
 
 describe("Range coverage boundaries", () => {
-  it.effect("reports position-free and singular errors, invalid decoding, empty extrema and inspection", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports position-free and singular errors, invalid decoding, empty extrema and inspection",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
       assert.strictEqual(InvalidRangeError.make({ input: "bad" }).message, 'Invalid range expression: "bad"')
       const result1 = yield* Effect.result(
-        S.decodeEffect(Range.FromString)("bad").pipe(Effect.mapError((error) => error._tag))
+        S.decodeEffect(Range.FromString)("bad").pipe(Effect.mapError(S.isSchemaError))
       )
-      assertFailure(result1, "SchemaError")
+      assertFailure(result1, true)
       const range = yield* Range.parse(">=1.0.0")
       assert.strictEqual(inspect(range), ">=1.0.0")
       assert.strictEqual(
@@ -28,8 +29,9 @@ describe("Range coverage boundaries", () => {
     })
   )
 
-  it.effect("subset implication covers strict upper bounds and exact equality", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "subset implication covers strict upper bounds and exact equality",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
       const cases = [
         [">1.0.0", ">1.0.0", true],
         [">=2.0.0", ">1.0.0", true],
@@ -63,8 +65,9 @@ describe("Range coverage boundaries", () => {
     })
   )
 
-  it.effect("stable successor carries across patch and minor and fails at the domain ceiling", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "stable successor carries across patch and minor and fails at the domain ceiling",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, UnsatisfiableConstraintError> {
       const cap = Number.MAX_SAFE_INTEGER
       const unrestricted = Range.make({ sets: [[]] })
       for (const [lower, witness] of [
@@ -86,8 +89,9 @@ describe("Range coverage boundaries", () => {
     })
   )
 
-  it.effect("a stable lower bound cannot supply a prerelease witness on its own tuple", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a stable lower bound cannot supply a prerelease witness on its own tuple",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidRangeError> {
       const impossible = yield* Range.parse(">=1.0.0 <1.0.0-rc")
       const parsed2 = yield* Range.parse("2.0.0")
       assert.isTrue(Range.isSubset(impossible, parsed2))
