@@ -300,10 +300,8 @@ describe("the host's memory from /proc", () => {
               ConfigProvider.fromUnknown({ HOME: repo.root, BEEP_MEMORY_FLOOR_GIB: "24 GiB" })
             )
           )
-          const missing = Context.get(
-            yield* Layer.build(HostBudget.layerAt({ procRoot: repo.join(repo.root, "no-proc") })),
-            HostBudget
-          )
+          const noProc = yield* Layer.build(HostBudget.layerAt({ procRoot: repo.join(repo.root, "no-proc") }))
+          const missing = Context.get(noProc, HostBudget)
           return { before, after, readings, wrong, unread: yield* missing.memory }
         })
       )
@@ -348,7 +346,8 @@ describe("the check runner under the floor's budget", () => {
           const [logs] = yield* linesSince(mark)
           expect(String(logs[0])).toContain("Memory: started at once: 28.0 GiB available")
           expect(String(logs[1])).toContain("at most 1 by the memory above the floor, about 3 GiB a task")
-          return Str.split("\n")(Str.trim(yield* repo.text(repo.join(repo.root, "words.txt"))))
+          const written = yield* repo.text(repo.join(repo.root, "words.txt"))
+          return Str.split("\n")(Str.trim(written))
         })
       )
       expect(A.filter(words, Str.startsWith("--concurrency"))).toEqual(["--concurrency=1"])
