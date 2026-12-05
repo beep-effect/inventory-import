@@ -12,12 +12,12 @@ import { TooltipProvider } from "@inventory/ui/components/tooltip"
 import { itemsTable } from "../DataTable.data.tsx"
 import { GroupedValue } from "@beep/table-schema/Group"
 import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
-import { withFormat } from "../table/FormatChoice.rules.ts"
-import { drawKey } from "../table/GroupHeading.rules.ts"
-import { Drawn } from "../table/Kit.ts"
-import { DataTableGroupRow, DataTableGroupToggle } from "./DataTable.component.tsx"
-import { DataTableCards } from "./DataTableCards.component.tsx"
-import { DataTableGroupMenu } from "./DataTableGroupMenu.component.tsx"
+import { withFormat } from "@inventory/data-table/FormatChoice.rules"
+import { drawKey } from "@inventory/data-table/GroupHeading.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import { DataTableGroupRow, DataTableGroupToggle } from "@inventory/data-table/DataTable.component"
+import { DataTableCards } from "@inventory/data-table/DataTableCards.component"
+import { DataTableGroupMenu } from "@inventory/data-table/DataTableGroupMenu.component"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>

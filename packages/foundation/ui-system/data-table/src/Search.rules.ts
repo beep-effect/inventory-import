@@ -1,0 +1,150 @@
+/**
+ * The search box over held rows: the typed text split into words, each word found in the text of the searched
+ * columns, case and accents ignored.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual, flow, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
+
+import { PropertyType } from "@beep/table-schema/Property"
+
+import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
+import type { ResolvedColumn } from "./Resolve.rules.ts"
+
+// Text matches with capitals and accents ignored, and no further (decision
+// text-matches-with-capitals-and-accents-ignored): both sides are decomposed (NFD), their combining marks removed and
+// lower-cased in the reader's language, so "cafe" finds "Café". A letter that is not a base letter plus a mark stays
+// itself: "ß" is not "ss" and "ø" is not "o".
+/**
+ * Folds text for matching: decomposed, its combining marks removed, lower-cased in the reader's language.
+ *
+ * **Example** (Fold an accented word)
+ *
+ * ```ts
+ * import { fold } from "./Search.rules.ts"
+ *
+ * fold("en")("Árbol Größe") // => "arbol große"
+ * ```
+ *
+ * @category rules
+ */
+export const fold = (locale: string): ((text: string) => string) =>
+  flow(Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.toLocaleLowerCase(locale))
+
+/**
+ * The words of a search, folded: the text trimmed and split on white space. No words searches nothing.
+ *
+ * @category rules
+ */
+export const wordsOf: {
+  (locale: string): (text: string) => ReadonlyArray<string>
+  (text: string, locale: string): ReadonlyArray<string>
+} = dual(2, (text: string, locale: string): ReadonlyArray<string> =>
+  pipe(Str.trim(text), Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
+)
+
+/**
+ * One column the search reads: the texts a row shows in it, as the person reads them.
+ *
+ * @category models
+ */
+export interface SearchColumn<Row> {
+  readonly texts: (row: Row) => ReadonlyArray<string>
+}
+
+const textsOf = (value: unknown): ReadonlyArray<string> =>
+  P.isString(value) ? A.of(value) : A.isArray(value) ? A.flatMap(value, textsOf) : A.empty()
+
+/**
+ * A searched column read from a property: its text, or each text of a list, put in the owner's words when the column
+ * gives them. A value that is not text gives nothing to search.
+ *
+ * @category constructors
+ */
+export const searchColumn = <Row, A>(column: {
+  readonly reader: PropertyReader<Row, A>
+  readonly words?: (stored: string) => string
+}): SearchColumn<Row> => {
+  const words = column.words ?? ((stored: string) => stored)
+  return {
+    texts: (row) => O.match(column.reader.value(row), { onNone: A.empty<string>, onSome: flow(textsOf, A.map(words)) })
+  }
+}
+
+/**
+ * Whether a row matches a search: every word is found in the folded texts of the searched columns, joined by spaces.
+ * No words matches every row.
+ *
+ * @category rules
+ */
+export const matchesSearch: {
+  <Row>(
+    columns: ReadonlyArray<SearchColumn<Row>>,
+    locale: string
+  ): (words: ReadonlyArray<string>) => (row: Row) => boolean
+  <Row>(words: ReadonlyArray<string>, columns: ReadonlyArray<SearchColumn<Row>>, locale: string): (row: Row) => boolean
+} = dual(
+  3,
+  <Row>(
+    words: ReadonlyArray<string>,
+    columns: ReadonlyArray<SearchColumn<Row>>,
+    locale: string
+  ): ((row: Row) => boolean) => {
+    if (A.isReadonlyArrayEmpty(words)) {
+      return () => true
+    }
+    const folded = fold(locale)
+    return (row) => {
+      const haystack = folded(
+        A.join(
+          A.flatMap(columns, (column) => column.texts(row)),
+          " "
+        )
+      )
+      return A.every(words, (word) => Str.includes(word)(haystack))
+    }
+  }
+)
+
+const isText = (type: PropertyType): boolean =>
+  PropertyType.matchOrElse(
+    type,
+    { String: () => true, Array: ({ elementType }) => PropertyType.guards.String(elementType) },
+    () => false
+  )
+
+// The search box reads the table's named columns that hold text, or a list of texts, each as the person reads it (in
+// the owner's words where the column gives them, else as stored), as
+// decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
+/**
+ * The columns a table's search box reads: each named column of text or of a list of texts, in the owner's words where
+ * the column gives them.
+ *
+ * @category constructors
+ */
+export const searchColumnsOf = <Row>(table: {
+  readonly metadata: Metadata<Row>
+  readonly columns: ReadonlyArray<ResolvedColumn<Row>>
+}): ReadonlyArray<SearchColumn<Row>> =>
+  A.flatMap(table.columns, (column) =>
+    isText(column.property.definition.dataType)
+      ? pipe(
+          A.findFirst(table.metadata.ordered, (reader) => reader.name === column.property.name),
+          O.map((reader) =>
+            searchColumn({
+              reader,
+              words: (stored: string) =>
+                column.words.pipe(
+                  O.flatMap((say) => say(stored)),
+                  O.getOrElse(() => stored)
+                )
+            })
+          ),
+          O.toArray
+        )
+      : A.empty()
+  )

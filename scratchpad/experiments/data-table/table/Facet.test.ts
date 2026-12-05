@@ -20,10 +20,10 @@ import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import type { Facet } from "@beep/table-schema/Facet"
 import { FacetRequest } from "@beep/table-schema/Facet"
-import { facetBounds, facetScope, facetValues, withoutProperty } from "./Facet.rules.ts"
-import { addCondition, setJoin, setSearch } from "./QueryEdit.rules.ts"
+import { facetBounds, facetScope, facetValues, withoutProperty } from "@inventory/data-table/Facet.rules"
+import { addCondition, setJoin, setSearch } from "@inventory/data-table/QueryEdit.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
-import { TableSource } from "./TableSource.ts"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const options = { locale: "en", search: itemsSearch, words: itemsWords }

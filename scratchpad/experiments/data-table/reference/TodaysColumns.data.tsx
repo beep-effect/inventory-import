@@ -19,7 +19,7 @@ import { day, when } from "@inventory/ui/Dates.rules"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
 import { NotSet } from "@inventory/ui/NotSet.component"
 
-import { formatWhole } from "../primitives/CellFormat.rules.ts"
+import { formatWhole } from "@inventory/data-table/CellFormat.rules"
 
 const column = (id: keyof typeof widths, rest: Omit<ListColumn<StoredItem>, "id" | "label" | "width">): ListColumn<StoredItem> => ({
   id,

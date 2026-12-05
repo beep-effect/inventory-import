@@ -11,7 +11,7 @@ import * as Formatters from "@beep/locale/Formatters"
 import { Reader } from "@beep/locale/Reader"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
-import { formatMoney } from "../primitives/CellFormat.rules.ts"
+import { formatMoney } from "@inventory/data-table/CellFormat.rules"
 import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { FormatContext, FormatInput as FormatInputType } from "@beep/table-schema/ValueFormatBehavior"

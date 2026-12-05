@@ -17,10 +17,10 @@ import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifi
 import { orderable } from "@beep/table-schema/OrderingPolicy"
 import { ArrayType, PropertyDefinition, StructFieldType, StructType } from "@beep/table-schema/Property"
 import type { PropertyType } from "@beep/table-schema/Property"
-import { floorKit } from "../kit/ExperimentKit.data.ts"
+import { floorKit } from "@inventory/data-table/FloorKit.data"
 import type { ConditionOperator } from "@beep/table-schema/Condition"
 import { Condition, NoValueOperator, OneValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
-import { operatorsFor, toFilter } from "./QueryEdit.rules.ts"
+import { operatorsFor, toFilter } from "@inventory/data-table/QueryEdit.rules"
 
 const property = PropertyApiName.make("field")
 

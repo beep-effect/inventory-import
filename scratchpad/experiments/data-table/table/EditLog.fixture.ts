@@ -19,8 +19,8 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 
 import { itemsTable } from "../DataTable.data.tsx"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "../primitives/CellEdit.state.ts"
-import type { State as CellState } from "../primitives/CellEdit.state.ts"
+import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "@inventory/data-table/CellEdit.state"
+import type { State as CellState } from "@inventory/data-table/CellEdit.state"
 import { HeldItems } from "../source/HeldItems.service.ts"
 import { heldItemsWrite } from "../source/HeldItems.write.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
@@ -28,8 +28,8 @@ import { heldSamples } from "../source/LongSample.rules.ts"
 import { SampleItems } from "../source/SampleItems.service.ts"
 import type { CellEdit, LogNote, Revision } from "@beep/table-schema/Edit"
 import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
-import { afterSent, forgetRow, sending, undoOf } from "./EditLog.rules.ts"
-import { SaveRefused } from "./TableWrite.ts"
+import { afterSent, forgetRow, sending, undoOf } from "@inventory/data-table/EditLog.rules"
+import { SaveRefused } from "@inventory/data-table/values/SaveRefused.value"
 
 /**
  * One write to the store: the row, the revision it wrote, whose it was, and the quantity it left.
@@ -105,7 +105,7 @@ export const visitOf = Effect.fnUntraced(function* () {
   const rows = A.map(A.take(samples.Messy, 4), (item) => RecordKey.make(item.id))
 
   const storedOf = (row: RecordKey): Effect.Effect<O.Option<StoredItem>> =>
-    Effect.map(SubscriptionRef.get(store), (held) => A.findFirst(held.Messy, (item) => String(item.id) === row))
+    SubscriptionRef.get(store).pipe(Effect.map((held) => A.findFirst(held.Messy, (item) => String(item.id) === row)))
 
   const quantityOf = (row: RecordKey) =>
     Effect.map(storedOf(row), O.map((item) => item.quantityOnHand))

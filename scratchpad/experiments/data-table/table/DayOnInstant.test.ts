@@ -12,9 +12,9 @@ import * as Str from "effect/String"
 
 import { everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
 import type { ConditionOperator } from "@beep/table-schema/Condition"
-import { FilterMenuRow } from "./FilterMenu.ts"
-import { draftOf, rowFrom } from "./FilterMenu.rules.ts"
-import { interpret } from "./Interpret.rules.ts"
+import { FilterMenuRow } from "@inventory/data-table/values/FilterMenu.value"
+import { draftOf, rowFrom } from "@inventory/data-table/FilterMenu.rules"
+import { interpret } from "@inventory/data-table/Interpret.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 

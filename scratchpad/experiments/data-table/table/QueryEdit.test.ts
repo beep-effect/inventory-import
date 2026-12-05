@@ -24,8 +24,8 @@ import {
   TwoValueOperator
 } from "@beep/table-schema/Condition"
 import { FacetChoice } from "@beep/table-schema/Facet"
-import { queryOfRows, rowFrom } from "./FilterMenu.rules.ts"
-import { interpret } from "./Interpret.rules.ts"
+import { queryOfRows, rowFrom } from "@inventory/data-table/FilterMenu.rules"
+import { interpret } from "@inventory/data-table/Interpret.rules"
 import {
   DraftProblem,
   addCondition,
@@ -66,7 +66,7 @@ import {
   sortPriority,
   replaceCondition,
   toFilter
-} from "./QueryEdit.rules.ts"
+} from "@inventory/data-table/QueryEdit.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 
 const metadata = Result.getOrThrow(itemsMetadata)

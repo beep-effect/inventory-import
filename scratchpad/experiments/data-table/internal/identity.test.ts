@@ -77,8 +77,9 @@ describe("the experiment's composer", () => {
   })
 
   it("reads every file that names something", () => {
-    expect(A.length(named)).toBeGreaterThan(50)
-    expect(named).toEqual(expect.arrayContaining(["ItemRow", "Sku", "ValueTypeProblem", "RowWindow"]))
+    // The table's own names moved to `@inventory/data-table` with its code: what is left names the Items harness.
+    expect(A.length(named)).toBeGreaterThan(10)
+    expect(named).toEqual(expect.arrayContaining(["AnnotatedItemRow", "EveryTypeRow", "HeldItems", "TableTab"]))
   })
 
   it("gives every name as a literal", () => {
@@ -110,7 +111,7 @@ describe("the experiment's composer", () => {
   })
 
   it("names every exported schema, and no two schemas share an identifier", () => {
-    expect(A.length(declared)).toBeGreaterThan(15)
+    expect(A.length(declared)).toBeGreaterThan(1)
     expect(
       pipe(
         A.filter(declared, ({ identifier }) => !Str.startsWith(`${$I.packageName}/`)(identifier)),

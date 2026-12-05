@@ -788,7 +788,16 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/locale": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/table-schema": "workspace:*",
+        "@effect/atom-react": "catalog:",
+        "@inventory/form": "workspace:*",
+        "@inventory/ui": "workspace:*",
+        "cn": "catalog:",
         "effect": "catalog:",
+        "lucide-react": "catalog:",
+        "react-day-picker": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",

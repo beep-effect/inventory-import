@@ -20,7 +20,7 @@ import { itemsTable } from "../DataTable.data.tsx"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { CalendarDay } from "@beep/schema/LocalDate"
 import { CellAt, CellEdit, EditValue, RecordKey } from "@beep/table-schema/Edit"
-import { SaveRefused } from "../table/TableWrite.ts"
+import { SaveRefused } from "@inventory/data-table/values/SaveRefused.value"
 import { HeldItems } from "./HeldItems.service.ts"
 import { heldItemsWrite } from "./HeldItems.write.ts"
 import { heldSamples } from "./LongSample.rules.ts"
@@ -50,7 +50,7 @@ const fresh = Effect.gen(function* () {
   const { write, meddle } = yield* heldItemsWrite(items).pipe(Effect.provideService(HeldItems, store))
   const first = A.headNonEmpty(samples.Messy as A.NonEmptyReadonlyArray<StoredItem>)
   const storedOf = (id: string) =>
-    Effect.map(SubscriptionRef.get(store), (held) => A.findFirst(held.Messy, (item) => item.id === id))
+    SubscriptionRef.get(store).pipe(Effect.map((held) => A.findFirst(held.Messy, (item) => item.id === id)))
   return { store, write, meddle, first, storedOf }
 })
 

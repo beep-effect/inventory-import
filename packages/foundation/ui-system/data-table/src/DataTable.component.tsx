@@ -1,0 +1,721 @@
+/**
+ * Today's data table frame (`data-table.tsx`), carried over the table's own query and view: the toolbar above, a
+ * bordered region that scrolls inside the page with its heading row held at the top, fixed column widths, and one row
+ * that says why there are none, and the columns held at the start or the end as it scrolls sideways (sticky over the
+ * background, the row's hover colour mixed in, no edge shadow). The classes are today's; the paging and the selection
+ * are not here (the page footer is the one removal, and no list today selects rows). Added: a second heading row held
+ * with the headings (the coverage line), the totals row held at the foot of the region over a hairline, and a group's
+ * row: its button under the title column, indented a step a level, its subtotals under the other columns; a handle on a
+ * heading's trailing edge that sizes its column, drawn only while hovered, focused or dragged; and the table is one tab
+ * stop that the arrow keys move through, cell by cell, over the headings, the groups, the rows and the totals
+ * (`GridMove.rules.ts`), each row and cell marked with its line and column for it. The table keeps its table semantics:
+ * no grid role is added. A body of more than 500 lines draws only the lines near the view and the line the grid's
+ * focus is on, spacers holding the room of the rest (`RowWindow.rules.ts`), with the row count and each drawn row's
+ * place said to a screen reader; a body of 500 or fewer is drawn whole, as before.
+ *
+ * @packageDocumentation
+ */
+import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+
+import { cn } from "cn"
+import { ChevronRight } from "lucide-react"
+import type * as React from "react"
+
+import { ColumnPin } from "@beep/table-schema/TableView"
+
+import { Button } from "@inventory/ui/components/button"
+import { useDirection } from "@inventory/ui/components/direction"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow
+} from "@inventory/ui/components/table"
+
+import { resizeKey } from "./ColumnResize.rules.ts"
+import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
+import { GridScope } from "./GridFocus.atoms.ts"
+import { headingLine, totalsLine } from "./GridMove.rules.ts"
+import type { BodyLines, GridEdit } from "./GridRegion.runtime.ts"
+import { gridMarks } from "./GridRegion.runtime.ts"
+import { RowWindowScope } from "./RowWindow.atoms.ts"
+import { heightOf, isWindowed, lineTops, overscanLines, rowWindow } from "./RowWindow.rules.ts"
+import { WindowInput } from "./values/RowWindow.value.ts"
+
+/**
+ * A shown column's place in the frame: its id, its width in pixels, where it is held and how far from that edge it
+ * sticks (`shownLayout`).
+ *
+ * @category models
+ */
+export interface FrameColumn {
+  readonly id: string
+  readonly width: number
+  readonly pin: ColumnPin
+  readonly offset: number
+}
+
+/**
+ * The body's lines, drawn or not: each one's kind, line key and, for a group's row, whether it is open, and how the
+ * screen draws the line at `index` (a {@link DataTableRow} or a {@link DataTableGroupRow}), given its place among the
+ * table's rows when the body draws only a window of them (`rowIndex`, for a screen reader), else none.
+ *
+ * @category models
+ */
+export interface DataTableLines extends BodyLines {
+  readonly draw: (index: number, rowIndex: number | undefined) => React.ReactNode
+}
+
+/**
+ * What {@link DataTable} takes.
+ *
+ * @category models
+ */
+export interface DataTableProps {
+  /** What the table holds, for the screen reader ("Items"). */
+  readonly label: string
+  readonly toolbar: React.ReactNode
+  readonly columns: ReadonlyArray<FrameColumn>
+  /** One {@link DataTableHead} for each column, in order. */
+  readonly head: React.ReactNode
+  /** A second heading row's cells, held under the headings with them: the coverage line ({@link DataTableSubhead}). */
+  readonly subhead?: React.ReactNode
+  /** The body's lines; a long body draws a window of them. */
+  readonly lines?: DataTableLines
+  /** What the body holds when it holds no lines: {@link DataTableEmpty}. */
+  readonly children?: React.ReactNode
+  /** The totals row's cells, held at the foot of the scrolling region ({@link DataTableFootCell}). */
+  readonly foot?: React.ReactNode
+  /** What a table that edits does with Enter, F2, a double-click and Ctrl+Z; none for a table that reads. */
+  readonly edit?: GridEdit
+  readonly className?: string
+}
+
+// A cell's place, as today's `getColumnPinningStyle` sets it: sticky at its offset with z-index 20 when held, else
+// relative; its width the column's.
+const placeStyle = (column: FrameColumn): React.CSSProperties =>
+  ColumnPin.match(column.pin, {
+    Start: (): React.CSSProperties => ({
+      insetInlineStart: `${column.offset}px`,
+      position: "sticky",
+      width: `${column.width}px`,
+      zIndex: 20
+    }),
+    End: (): React.CSSProperties => ({
+      insetInlineEnd: `${column.offset}px`,
+      position: "sticky",
+      width: `${column.width}px`,
+      zIndex: 20
+    }),
+    None: (): React.CSSProperties => ({ position: "relative", width: `${column.width}px` })
+  })
+
+const heldClass =
+  "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
+
+// Today's `getCellClassName`: a held cell keeps the row's background under it, the hover colour mixed in.
+const placeClass = (column: FrameColumn): string =>
+  ColumnPin.match(column.pin, { Start: () => heldClass, End: () => heldClass, None: () => "overflow-hidden" })
+
+// A cell held at the start says so, so the region can draw the held columns' trailing edge (`regionClass`).
+const pinMark = (column: FrameColumn): { readonly "data-pin"?: "start" } =>
+  ColumnPin.is.Start(column.pin) ? { "data-pin": "start" } : {}
+
+// How wide the held columns are at each edge.
+const heldWidth = (columns: ReadonlyArray<FrameColumn>, pin: ColumnPin): number =>
+  A.reduce(
+    A.filter(columns, (column) => column.pin === pin),
+    0,
+    (sum, column) => Num.sum(sum, column.width)
+  )
+
+/**
+ * The scrolling region's inline padding: the held columns' widths at each edge, as today's `scroll-pt-10` keeps the
+ * held heading row clear. A cell the browser scrolls into view (a heading's menu reached with Tab, a focused cell) is
+ * brought to the held columns' inner edge, never left under them.
+ *
+ * @category rules
+ */
+export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSProperties => ({
+  scrollPaddingInlineStart: `${heldWidth(columns, "Start")}px`,
+  scrollPaddingInlineEnd: `${heldWidth(columns, "End")}px`
+})
+
+// A cell the keys can focus: never a Tab stop of its own (the grid's one stop is set as focus moves), its ring the
+// theme's, drawn inside the cell as a heading's menu draws its own.
+const cellFocus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+
+// The columns held at the start draw a hairline on their trailing edge while the region is scrolled sideways: a
+// column's divider is the next cell's leading border, which scrolls under the held ones, so without it the held
+// column has no edge and the half-hidden column's text runs into it. At rest (not scrolled) nothing is added, so the
+// look is unchanged. The heading and the totals keep their own hairline below and above.
+const heldEdgeClass =
+  "[--held-edge:-1px] rtl:[--held-edge:1px] [&[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_thead_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_-1px_0_var(--border),inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_tfoot_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_1px_0_var(--border),inset_var(--held-edge)_0_var(--border)]"
+
+// A held column that follows a held column draws its own divider. The table's borders are collapsed, so the browser
+// paints a cell's leading border where the table's grid has it, not where the held cell stands: once the region is
+// scrolled the border is gone from between the two held columns, and the held cell's background stops short of it, so
+// the cells scrolled underneath show through one pixel wide. The cell gives the border up and draws the same hairline
+// inside itself, on the side the table's cells keep theirs (`border-l`). Only a second held column is touched, so a
+// table with one held column or none is drawn as before.
+const heldSeamClass =
+  "[&_[data-pin=start]+[data-pin=start]]:border-l-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)]"
+
+const regionClass = `isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible ${heldEdgeClass} ${heldSeamClass}`
+
+// Marks the region while it is scrolled sideways (either way, for a right-to-left table), for `heldEdgeClass`.
+const markScrolled = (event: React.UIEvent<HTMLDivElement>): void => {
+  event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft !== 0)
+}
+
+// The scrolling region: the grid's keys and focus are followed here, and each draw settles the tab stop. While a long
+// body draws a window, the keys read its every line, and the browser does not move the scroll to keep a row in place
+// as the spacers change.
+const GridRegion = (props: {
+  readonly columns: ReadonlyArray<FrameColumn>
+  readonly body: O.Option<BodyLines>
+  readonly edit: O.Option<GridEdit>
+  readonly children: React.ReactNode
+}) => {
+  const grid = useAtomValue(GridScope.use())
+  return (
+    <div
+      ref={grid.ref}
+      onKeyDownCapture={(event) => grid.onKeyDownCapture(event, props.body, props.edit)}
+      {...(O.isSome(props.edit)
+        ? {
+            onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) =>
+              grid.onDoubleClick(event, props.body, props.edit)
+          }
+        : {})}
+      onFocus={(event) => grid.onFocus(event, props.edit)}
+      onBlur={(event) => grid.onBlur(event, props.edit)}
+      onScroll={markScrolled}
+      className={O.isSome(props.body) ? `${regionClass} [overflow-anchor:none]` : regionClass}
+      style={scrollPadding(props.columns)}
+    >
+      {props.children}
+    </div>
+  )
+}
+
+/**
+ * The frame: the toolbar, then the table in its bordered, scrolling region, its heading row held at the top.
+ *
+ * @category components
+ */
+export const DataTable = (props: DataTableProps) => {
+  const lines = O.fromNullishOr(props.lines)
+  const windowed = O.filter(lines, (all) => isWindowed(all.count))
+  // While windowed, each row says its place among them all: the heading row first, the coverage line, the body, the
+  // totals.
+  const headRows = props.subhead === undefined ? 1 : 2
+  const count = lines.pipe(
+    O.map((all) => all.count),
+    O.getOrElse(() => 0)
+  )
+  const rowIndex = (index: number): number | undefined => (O.isSome(windowed) ? index : undefined)
+  return (
+    <div
+      data-slot="data-table"
+      dir={useDirection()}
+      className={cn("flex w-full flex-col gap-2.5 overflow-auto", props.className)}
+    >
+      {props.toolbar}
+      <GridScope.Provider>
+        <GridRegion columns={props.columns} body={windowed} edit={O.fromNullishOr(props.edit)}>
+          {/* Decided (a plain table with arrow keys, not a grid): the table keeps its table semantics, no `role="grid"`,
+          with the arrow keys added on top as one tab stop; the cells are read-only, so a screen reader's table
+          commands and browse mode serve better than a grid's forced focus mode. */}
+          <Table
+            className="table-fixed"
+            aria-label={props.label}
+            aria-rowcount={O.isSome(windowed) ? headRows + count + (props.foot === undefined ? 0 : 1) : undefined}
+            style={{ minWidth: `${A.reduce(props.columns, 0, (sum, column) => Num.sum(sum, column.width))}px` }}
+          >
+            <TableHeader className="sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0">
+              <TableRow
+                className="group/row"
+                aria-rowindex={rowIndex(1)}
+                {...{ [gridMarks.line]: headingLine, [gridMarks.kind]: "Heading" }}
+              >
+                {props.head}
+              </TableRow>
+              {props.subhead === undefined ? null : (
+                <TableRow className="hover:bg-transparent" aria-rowindex={rowIndex(2)}>
+                  {props.subhead}
+                </TableRow>
+              )}
+            </TableHeader>
+            {O.match(lines, {
+              onNone: () => <TableBody>{props.children}</TableBody>,
+              onSome: (all) =>
+                O.isSome(windowed) ? (
+                  <RowWindowScope.Provider>
+                    <WindowedBody lines={all} columns={props.columns.length} before={headRows} />
+                  </RowWindowScope.Provider>
+                ) : (
+                  <TableBody>
+                    {all.count > 0 ? A.map(A.range(0, all.count - 1), (index) => all.draw(index, undefined)) : null}
+                  </TableBody>
+                )
+            })}
+            {props.foot === undefined ? null : (
+              // Held at the foot as the headings are at the top: a hairline above it, no colour of its own.
+              <TableFooter className="sticky bottom-0 z-30 border-t-0 bg-background font-normal [&_td]:shadow-[inset_0_1px_0_var(--border)] [&>tr]:border-b-0">
+                <TableRow
+                  className="hover:bg-transparent"
+                  aria-rowindex={rowIndex(headRows + count + 1)}
+                  {...{ [gridMarks.line]: totalsLine, [gridMarks.kind]: "Totals" }}
+                >
+                  {props.foot}
+                </TableRow>
+              </TableFooter>
+            )}
+          </Table>
+        </GridRegion>
+      </GridScope.Provider>
+    </div>
+  )
+}
+
+/**
+ * The room of lines a long body does not draw: one row across every column, hidden from a screen reader, as tall as
+ * the lines it stands for.
+ *
+ * @category components
+ */
+export const DataTableSpacer = (props: { readonly columns: number; readonly height: number }) => (
+  <TableRow aria-hidden className="border-0 hover:bg-transparent">
+    <TableCell colSpan={Num.max(props.columns, 1)} className="border-0 p-0" style={{ height: `${props.height}px` }} />
+  </TableRow>
+)
+
+// A long body: the lines near the view and the line holding the grid's tab stop, each run of them after a spacer as
+// tall as the lines it leaves out, and one after the last. It alone reads the view and the stop, so a scroll or a key
+// draws it again, never the heading, the toolbar or the totals. The spacers keep their keys (above, between, below)
+// and the rows theirs, so a row that stays drawn is never moved and keeps its focus.
+const WindowedBody = (props: { readonly lines: DataTableLines; readonly columns: number; readonly before: number }) => {
+  const kit = useAtomValue(RowWindowScope.use())
+  const band = useAtomValue(kit.band)
+  const pitch = useAtomValue(kit.pitch)
+  const stopLine = useAtomValue(useAtomValue(GridScope.use()).stopLine)
+  const lines = props.lines
+  const all = A.range(0, lines.count - 1)
+  const tops = lineTops(A.map(all, (index) => heightOf(pitch, lines.kindOf(index))))
+  const keep = O.flatMap(stopLine, (key) => A.findFirstIndex(all, (index) => lines.keyOf(index) === key))
+  const window = rowWindow(
+    tops,
+    WindowInput.make({ offset: band.offset, viewport: band.viewport, overscan: overscanLines, keep })
+  )
+  // One flat list of keyed rows: a row that stays drawn keeps its element whichever run it falls in.
+  const drawn = A.flatMap(window.segments, (segment, at) => [
+    ...(segment.spacer > 0
+      ? [
+          <DataTableSpacer
+            key={at === 0 ? "spacer:above" : "spacer:between"}
+            columns={props.columns}
+            height={segment.spacer}
+          />
+        ]
+      : []),
+    ...A.map(A.range(segment.first, segment.last), (index) => lines.draw(index, props.before + index + 1))
+  ])
+  return (
+    <TableBody ref={kit.ref}>
+      {drawn}
+      {window.tail > 0 ? <DataTableSpacer key="spacer:below" columns={props.columns} height={window.tail} /> : null}
+    </TableBody>
+  )
+}
+
+/**
+ * What a heading's resize handle does: the column's label and width now, the least and most it may take, and what a
+ * drag, an arrow key, the end of either and a reset do. The handle measures the frame; the screen works out widths.
+ *
+ * @category models
+ */
+export interface ColumnResize {
+  readonly label: string
+  readonly width: number
+  readonly range: readonly [number, number]
+  /** A drag begins at the pointer's `x`, in a frame `frame` pixels wide inside. */
+  readonly onStart: (x: number, frame: number) => void
+  readonly onMove: (x: number) => void
+  /** An arrow key: a step narrower (-1) or wider (1). */
+  readonly onStep: (steps: -1 | 1) => void
+  /** The drag or the key ended: the width is written. */
+  readonly onEnd: () => void
+  readonly onReset: () => void
+}
+
+const handleSlot = "column-resize-handle"
+const targetSelector = `[${gridMarks.target}]`
+
+// The frame's inner width: the table's container, as wide as the scrolling region inside its border.
+const frameWidth = (from: Element): number =>
+  O.fromNullishOr(from.closest("[data-slot=table-container]")).pipe(
+    O.map((container) => container.clientWidth),
+    O.getOrElse(() => 0)
+  )
+
+// Focuses what the selector finds in a cell, else the cell itself (a heading with no menu).
+const focusIn = (cell: Element | null, selector: string): void =>
+  O.match(O.fromNullishOr(cell?.querySelector<HTMLElement>(selector) ?? (cell instanceof HTMLElement ? cell : null)), {
+    onNone: () => undefined,
+    onSome: (found) => found.focus()
+  })
+
+/**
+ * A heading's resize handle: a strip on its trailing edge that is not drawn at rest, shown while hovered, focused or
+ * dragged in the theme's ring colour. It is a separator named for its column ("Resize Unit cost") whose value is the
+ * width ("104 pixels"); Left and Right size it a step, Enter or a double click return it to its defined width, F2 or
+ * Escape go back to the heading. It is not a Tab stop: F2 on the heading reaches it. These keys are the handle's own:
+ * the grid's rule passes them here and keeps every other key it reads from moving off the handle.
+ *
+ * @category components
+ */
+export const DataTableResizeHandle = (props: { readonly resize: ColumnResize }) => {
+  const resize = props.resize
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={resizeSentence(resize.label)}
+      aria-valuenow={resize.width}
+      aria-valuemin={resize.range[0]}
+      aria-valuemax={resize.range[1]}
+      aria-valuetext={widthSentence(resize.width)}
+      tabIndex={-1}
+      data-slot={handleSlot}
+      className="absolute inset-y-0 end-0 z-10 flex w-1.5 cursor-col-resize touch-none justify-center opacity-0 select-none after:w-0.5 after:bg-ring hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none active:opacity-100"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        resize.onStart(event.clientX, frameWidth(event.currentTarget))
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) resize.onMove(event.clientX)
+      }}
+      onPointerUp={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId))
+          event.currentTarget.releasePointerCapture(event.pointerId)
+        resize.onEnd()
+      }}
+      onPointerCancel={resize.onEnd}
+      onDoubleClick={resize.onReset}
+      onKeyDown={(event) =>
+        O.map(resizeKey(event.key, "Handle"), (key) => {
+          event.preventDefault()
+          event.stopPropagation()
+          if (key === "Narrow" || key === "Widen") resize.onStep(key === "Narrow" ? -1 : 1)
+          if (key === "Reset") resize.onReset()
+          if (key === "Leave") focusIn(event.currentTarget.parentElement, targetSelector)
+        })
+      }
+      onKeyUp={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") resize.onEnd()
+      }}
+      onBlur={resize.onEnd}
+    />
+  )
+}
+
+/**
+ * What {@link DataTableHead} takes.
+ *
+ * @category models
+ */
+export interface DataTableHeadProps {
+  readonly column: FrameColumn
+  /** How the rows are sorted by this column, when it is the sort's first key (today's `getAriaSort`). */
+  readonly sort: "ascending" | "descending" | undefined
+  /** The handle on its trailing edge that sizes the column; none for a column the view does not size. */
+  readonly resize?: ColumnResize
+  readonly children: React.ReactNode
+}
+
+/**
+ * One heading cell; a heading that is a sort menu fills it, as today's does, and takes the keys' focus for it. A
+ * column that may be sized has its handle on the trailing edge, and F2 on the heading reaches it.
+ *
+ * @category components
+ */
+export const DataTableHead = (props: DataTableHeadProps) => (
+  <TableHead
+    aria-sort={props.sort}
+    className={cn(placeClass(props.column), cellFocus, "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    style={placeStyle(props.column)}
+    {...pinMark(props.column)}
+    tabIndex={-1}
+    {...{ [gridMarks.column]: props.column.id }}
+    {...(props.resize === undefined
+      ? {}
+      : {
+          onKeyDown: (event: React.KeyboardEvent<HTMLTableCellElement>) => {
+            if (
+              event.target === event.currentTarget ||
+              (event.target instanceof Element && event.target.matches(targetSelector))
+            )
+              O.map(resizeKey(event.key, "Heading"), () => {
+                event.preventDefault()
+                focusIn(event.currentTarget, `[data-slot=${handleSlot}]`)
+              })
+          }
+        })}
+  >
+    {props.children}
+    {props.resize === undefined ? null : <DataTableResizeHandle resize={props.resize} />}
+  </TableHead>
+)
+
+/**
+ * What {@link DataTableRow} takes.
+ *
+ * @category models
+ */
+export interface DataTableRowProps {
+  /** The row's line key (`itemLine`), which the keys move by. */
+  readonly line: string
+  /** Its place among the table's rows, said while a long body draws only some of them. */
+  readonly rowIndex?: number | undefined
+  readonly children: React.ReactNode
+}
+
+/**
+ * One row of cells.
+ *
+ * @category components
+ */
+export const DataTableRow = (props: DataTableRowProps) => (
+  <TableRow
+    className="group/row"
+    aria-rowindex={props.rowIndex}
+    {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Item" }}
+  >
+    {props.children}
+  </TableRow>
+)
+
+/**
+ * What {@link DataTableCell} takes.
+ *
+ * @category models
+ */
+export interface DataTableCellProps {
+  readonly column: FrameColumn
+  /** A refused or a missing required value: the cell is tinted red (the experiment's own; today's has none). */
+  readonly refused: boolean
+  readonly children: React.ReactNode
+}
+
+/**
+ * One body cell.
+ *
+ * @category components
+ */
+export const DataTableCell = (props: DataTableCellProps) => (
+  <TableCell
+    className={cn(cellFocus, placeClass(props.column), props.refused && "bg-danger text-danger-foreground")}
+    style={placeStyle(props.column)}
+    {...pinMark(props.column)}
+    tabIndex={-1}
+    {...{ [gridMarks.column]: props.column.id }}
+  >
+    {props.children}
+  </TableCell>
+)
+
+/**
+ * What {@link DataTableEmpty} takes.
+ *
+ * @category models
+ */
+export interface DataTableEmptyProps {
+  readonly columns: number
+  readonly children: React.ReactNode
+}
+
+/**
+ * The one row that says why there are no rows, across every column.
+ *
+ * @category components
+ */
+export const DataTableEmpty = (props: DataTableEmptyProps) => (
+  <TableRow>
+    <TableCell colSpan={Num.max(props.columns, 1)} className="h-24 text-center whitespace-normal">
+      {props.children}
+    </TableCell>
+  </TableRow>
+)
+
+/**
+ * What {@link DataTableSubhead} takes.
+ *
+ * @category models
+ */
+export interface DataTableSubheadProps {
+  readonly column: FrameColumn
+  /** Lined up at the end, as the column's numbers are. */
+  readonly end: boolean
+  readonly children: React.ReactNode
+}
+
+/**
+ * One cell of the second heading row: a small line in muted figures under the column's heading.
+ *
+ * @category components
+ */
+export const DataTableSubhead = (props: DataTableSubheadProps) => (
+  <TableHead
+    className={cn(placeClass(props.column), "h-6 py-0 text-xs tabular-nums", props.end && "text-end")}
+    style={placeStyle(props.column)}
+    {...pinMark(props.column)}
+  >
+    {props.children}
+  </TableHead>
+)
+
+/**
+ * What {@link DataTableFootCell} takes.
+ *
+ * @category models
+ */
+export interface DataTableFootCellProps {
+  readonly column: FrameColumn
+  readonly children: React.ReactNode
+}
+
+/**
+ * One cell of the totals row; a calculation's menu fills it, as a heading's menu fills its heading.
+ *
+ * @category components
+ */
+export const DataTableFootCell = (props: DataTableFootCellProps) => (
+  <TableCell
+    // Words in a cell that holds no menu sit on the lower line, as a calculation's result does when the row is two high.
+    className={cn(placeClass(props.column), cellFocus, "align-bottom has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+    style={placeStyle(props.column)}
+    {...pinMark(props.column)}
+    tabIndex={-1}
+    {...{ [gridMarks.column]: props.column.id }}
+  >
+    {props.children}
+  </TableCell>
+)
+
+/**
+ * What {@link DataTableGroupToggle} takes.
+ *
+ * @category models
+ */
+export interface DataTableGroupToggleProps {
+  /** The group's column, for a screen reader ("Category"). */
+  readonly label: string
+  /** The value its rows hold, drawn as its cell would, or "Not set". */
+  readonly value: React.ReactNode
+  /** How many rows it holds, in the table's noun ("29 items"). */
+  readonly count: string
+  readonly open: boolean
+  readonly onToggle: () => void
+}
+
+/**
+ * A group's button: a chevron that turns as it opens, the value its rows hold and their count, with `aria-expanded`.
+ *
+ * @category components
+ */
+export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
+  <Button
+    variant="ghost"
+    size="sm"
+    tabIndex={-1}
+    {...{ [gridMarks.target]: "" }}
+    aria-expanded={props.open}
+    onClick={props.onToggle}
+    // It may shrink, its value truncating, so the title column's subtotal beside it is never cut.
+    className="h-7 max-w-full min-w-0 shrink justify-start gap-1.5 px-1 font-medium"
+  >
+    <ChevronRight className={cn("transition-transform rtl:-scale-x-100", props.open && "rotate-90 rtl:scale-x-100")} />
+    <span className="sr-only">{props.label}: </span>
+    <span className="min-w-0 truncate">{props.value}</span>
+    <span className="shrink-0 font-normal text-muted-foreground tabular-nums">· {props.count}</span>
+  </Button>
+)
+
+/**
+ * What {@link DataTableGroupRow} takes.
+ *
+ * @category models
+ */
+export interface DataTableGroupRowProps {
+  /** The group's line key (`groupLine`), which the keys move by. */
+  readonly line: string
+  /** Whether the group is open: Left closes it and Right opens it. */
+  readonly open: boolean
+  /** Its place among the table's rows, said while a long body draws only some of them. */
+  readonly rowIndex?: number | undefined
+  readonly columns: ReadonlyArray<FrameColumn>
+  /** How deep the group is: 0 outermost. */
+  readonly depth: number
+  /** The place of the title column among `columns`, where the button is drawn (`titleAt`). */
+  readonly titleAt: number
+  /** The group's button ({@link DataTableGroupToggle}). */
+  readonly toggle: React.ReactNode
+  /** Under each column, the totals row's calculation over the group's rows, or nothing. */
+  readonly cells: ReadonlyArray<React.ReactNode>
+  /** Lined up at the end, as each column's numbers are. */
+  readonly end: ReadonlyArray<boolean>
+}
+
+/**
+ * A group's row: its button under the title column wherever it is drawn, a step in a level, that column's subtotal
+ * after it; under each other column, before it or after it, its subtotal. The row is tinted as a heading, whether it is open or closed.
+ *
+ * @category components
+ */
+export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
+  // Tinted open or closed alike (the row's own tint marks only an open one, as it marks an open menu), held cells too.
+  <TableRow
+    className="group/row"
+    aria-rowindex={props.rowIndex}
+    {...{ [gridMarks.line]: props.line, [gridMarks.kind]: "Group", [gridMarks.open]: String(props.open) }}
+  >
+    {A.map(props.columns, (column, index) => (
+      <TableCell
+        key={column.id}
+        tabIndex={-1}
+        {...{ [gridMarks.column]: column.id }}
+        className={cn(
+          cellFocus,
+          placeClass(column),
+          "bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] py-1 tabular-nums",
+          props.end[index] === true && "text-end"
+        )}
+        style={placeStyle(column)}
+        {...pinMark(column)}
+      >
+        {index === props.titleAt ? (
+          <div
+            className="flex min-w-0 items-center justify-between gap-2"
+            style={{ paddingInlineStart: `${props.depth}rem` }}
+          >
+            {props.toggle}
+            {props.cells[index] === null || props.cells[index] === undefined ? null : (
+              <span className="shrink-0 tabular-nums">{props.cells[index]}</span>
+            )}
+          </div>
+        ) : (
+          (props.cells[index] ?? null)
+        )}
+      </TableCell>
+    ))}
+  </TableRow>
+)

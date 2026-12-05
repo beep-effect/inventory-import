@@ -16,7 +16,7 @@ import * as Str from "effect/String"
 
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
-import { readView, writeView } from "./TableAddress.rules.ts"
+import { readView, writeView } from "@inventory/data-table/TableAddress.rules"
 import {
   groupByPin,
   heldByDefinition,
@@ -37,7 +37,7 @@ import {
   widthForEdge,
   widthLeast,
   widthMost
-} from "./TableView.rules.ts"
+} from "@inventory/data-table/TableView.rules"
 import { ColumnPin, ColumnView } from "@beep/table-schema/TableView"
 import type { TableView } from "@beep/table-schema/TableView"
 

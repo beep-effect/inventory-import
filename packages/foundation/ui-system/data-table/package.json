@@ -2,12 +2,20 @@
   "name": "@inventory/data-table",
   "version": "0.0.0",
   "private": true,
-  "description": "the data-table package of the design system (library): what it holds is said here once it holds something",
+  "description": "The table derived from a row's schema: the adapter that turns the schema into the port's metadata, the kit of cells and their offers, the definition's check and the table it builds, the interpreter over held rows, the source's read and write contracts, the primitives that draw it, and the editing code",
   "license": "MIT",
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./internal/*": null,
+    "./*.component": "./src/*.component.tsx",
+    "./*.atoms": "./src/*.atoms.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.runtime": "./src/*.runtime.ts",
+    "./*.data": "./src/*.data.ts",
+    "./*.value": "./src/*.value.ts",
+    "./CellEdit.state": "./src/CellEdit.state.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
@@ -21,7 +29,16 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
-    "effect": "catalog:"
+    "@beep/locale": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/table-schema": "workspace:*",
+    "@effect/atom-react": "catalog:",
+    "@inventory/form": "workspace:*",
+    "@inventory/ui": "workspace:*",
+    "cn": "catalog:",
+    "effect": "catalog:",
+    "lucide-react": "catalog:",
+    "react-day-picker": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

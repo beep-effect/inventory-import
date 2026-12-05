@@ -12,7 +12,7 @@ import * as R from "effect/Record"
 
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
-import { formatWhole } from "../primitives/CellFormat.rules.ts"
+import { formatWhole } from "@inventory/data-table/CellFormat.rules"
 import { EditValue } from "@beep/table-schema/Edit"
 import type { ItemRow } from "./ItemsSource.service.ts"
 

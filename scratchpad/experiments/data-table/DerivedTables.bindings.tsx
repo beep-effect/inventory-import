@@ -23,13 +23,13 @@ import {
 } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround } from "./EveryType.data.tsx"
-import { cellEditKit } from "./primitives/CellEdit.atoms.ts"
-import { queryWords } from "./primitives/QueryWords.data.ts"
-import { itemsNoun } from "./primitives/QueryWords.rules.ts"
+import { cellEditKit } from "@inventory/data-table/CellEdit.atoms"
+import { queryWords } from "@inventory/data-table/QueryWords.data"
+import { itemsNoun } from "@inventory/data-table/QueryWords.rules"
 import { itemNoticeOf } from "./source/ItemNotices.rules.ts"
 import { itemReadingOf } from "./source/ItemReadings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
-import type { Held } from "./table/HoldInPlace.rules.ts"
+import type { Held } from "@inventory/data-table/HoldInPlace.rules"
 
 // What a box shows beside what is typed in the Items table: the currency before a cost, the row's unit after a
 // quantity.

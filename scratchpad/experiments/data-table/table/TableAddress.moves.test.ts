@@ -6,7 +6,7 @@ import * as Result from "effect/Result"
 import { itemsLayout, itemsTable } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout, everyTypeTable } from "../EveryType.data.tsx"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { readQuery, readView, writeView } from "./TableAddress.rules.ts"
+import { readQuery, readView, writeView } from "@inventory/data-table/TableAddress.rules"
 import { QueryKey, ViewKey } from "@beep/table-schema/TableAddress"
 import {
   initialView,
@@ -15,7 +15,7 @@ import {
   resetWidth,
   resizeColumn,
   unpinColumn
-} from "./TableView.rules.ts"
+} from "@inventory/data-table/TableView.rules"
 import { ColumnView, TableView } from "@beep/table-schema/TableView"
 
 const name = PropertyApiName.make

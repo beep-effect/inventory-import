@@ -19,7 +19,7 @@ import { PropertyOrdering } from "@beep/table-schema/Ordering"
 import { itemsMetadata, itemsSearch, itemsWords } from "./DataTable.data.tsx"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { interpret } from "./table/Interpret.rules.ts"
+import { interpret } from "@inventory/data-table/Interpret.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 
 const metadata = Result.getOrThrow(itemsMetadata)

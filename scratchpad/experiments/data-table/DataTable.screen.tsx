@@ -44,14 +44,14 @@ import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
-import * as Cell from "./primitives/Cell.component.tsx"
-import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
-import { EditableCell, EditLineBar } from "./primitives/CellEditor.component.tsx"
-import { theirValue } from "./primitives/CellEditor.rules.ts"
-import { EditIntent } from "./primitives/EditKeys.ts"
-import type { EditAccess } from "./primitives/EditKeys.ts"
-import { harnessWords } from "./primitives/EditWords.data.ts"
-import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
+import * as Cell from "@inventory/data-table/Cell.component"
+import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+import { EditableCell, EditLineBar } from "@inventory/data-table/CellEditor.component"
+import { theirValue } from "@inventory/data-table/CellEditor.rules"
+import { EditIntent } from "@inventory/data-table/values/EditKeys.value"
+import type { EditAccess } from "@inventory/data-table/values/EditKeys.value"
+import { harnessWords } from "@inventory/data-table/EditWords.data"
+import { alignsRight, formatCount, formatWhole } from "@inventory/data-table/CellFormat.rules"
 import {
   DataTable,
   DataTableCell,
@@ -62,33 +62,33 @@ import {
   DataTableHead,
   DataTableRow,
   DataTableSubhead
-} from "./primitives/DataTable.component.tsx"
-import type { DataTableColumnHeaderProps, HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
-import { DataTableColumnHeader, headingFactsOf } from "./primitives/DataTableColumnHeader.component.tsx"
-import type { ColumnResize, DataTableLines } from "./primitives/DataTable.component.tsx"
-import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
-import { resizeDraft } from "./primitives/ColumnResize.atoms.ts"
-import { resizable } from "./primitives/HeadingMenu.rules.ts"
-import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.tsx"
-import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
-import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.tsx"
-import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
-import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
-import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
-import { groupLine, itemLine, rowKeyOfLine } from "./primitives/GridMove.rules.ts"
-import { groupIconAlone } from "./primitives/GroupMenu.rules.ts"
-import { groupWords } from "./primitives/GroupWords.data.ts"
-import { queryWords } from "./primitives/QueryWords.data.ts"
-import type { CountNoun } from "./primitives/QueryWords.rules.ts"
-import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
-import { columnWords } from "./primitives/ColumnWords.data.ts"
-import { heldLetGoSentence } from "./primitives/ColumnWords.rules.ts"
-import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
-import { SearchScope } from "./primitives/Search.atoms.ts"
-import { TableSearch } from "./primitives/TableSearch.component.tsx"
-import { totalsWords } from "./primitives/TotalsWords.data.ts"
-import { typeIcon } from "./primitives/TypeIcon.rules.ts"
-import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
+} from "@inventory/data-table/DataTable.component"
+import type { DataTableColumnHeaderProps, HeadingFormats } from "@inventory/data-table/DataTableColumnHeader.component"
+import { DataTableColumnHeader, headingFactsOf } from "@inventory/data-table/DataTableColumnHeader.component"
+import type { ColumnResize, DataTableLines } from "@inventory/data-table/DataTable.component"
+import type { DragStart } from "@inventory/data-table/ColumnResize.atoms"
+import { resizeDraft } from "@inventory/data-table/ColumnResize.atoms"
+import { resizable } from "@inventory/data-table/HeadingMenu.rules"
+import type { FacetOption } from "@inventory/data-table/DataTableFacetedFilter.component"
+import { DataTableFacetedFilter } from "@inventory/data-table/DataTableFacetedFilter.component"
+import type { CardGroup, CardRow } from "@inventory/data-table/DataTableCards.component"
+import { DataTableCards } from "@inventory/data-table/DataTableCards.component"
+import { DataTableToolbar } from "@inventory/data-table/DataTableToolbar.component"
+import { DataTableTotal } from "@inventory/data-table/DataTableTotal.component"
+import { groupLine, itemLine, rowKeyOfLine } from "@inventory/data-table/GridMove.rules"
+import { groupIconAlone } from "@inventory/data-table/GroupMenu.rules"
+import { groupWords } from "@inventory/data-table/GroupWords.data"
+import { queryWords } from "@inventory/data-table/QueryWords.data"
+import type { CountNoun } from "@inventory/data-table/QueryWords.rules"
+import { countSentence, itemsNoun } from "@inventory/data-table/QueryWords.rules"
+import { columnWords } from "@inventory/data-table/ColumnWords.data"
+import { heldLetGoSentence } from "@inventory/data-table/ColumnWords.rules"
+import { RefusalNote } from "@inventory/data-table/RefusalNote.component"
+import { SearchScope } from "@inventory/data-table/Search.atoms"
+import { TableSearch } from "@inventory/data-table/TableSearch.component"
+import { totalsWords } from "@inventory/data-table/TotalsWords.data"
+import { typeIcon } from "@inventory/data-table/TypeIcon.rules"
+import { LeftOutNote, UntypedNote } from "@inventory/data-table/UntypedNote.component"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
@@ -97,13 +97,13 @@ import { ItemSample } from "./source/ScratchItems.query.ts"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { Facet } from "@beep/table-schema/Facet"
 import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
-import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
+import { withFormat, withFormats } from "@inventory/data-table/FormatChoice.rules"
 import type { GroupPath } from "@beep/table-schema/Group"
-import { groups, pathOf } from "./table/Group.rules.ts"
-import { heldMove, heldMoveSentence, holdInPlace } from "./table/HoldInPlace.rules.ts"
-import { drawKey } from "./table/GroupHeading.rules.ts"
+import { groups, pathOf } from "@inventory/data-table/Group.rules"
+import { heldMove, heldMoveSentence, holdInPlace } from "@inventory/data-table/HoldInPlace.rules"
+import { drawKey } from "@inventory/data-table/GroupHeading.rules"
 import { ColumnAccess } from "@beep/table-schema/Edit"
-import { Drawn } from "./table/Kit.ts"
+import { Drawn } from "@inventory/data-table/Kit.rules"
 import {
   chooseOrder,
   clearAll,
@@ -114,9 +114,9 @@ import {
   sortFirst,
   tickedChoice,
   withOrderShown
-} from "./table/QueryEdit.rules.ts"
+} from "@inventory/data-table/QueryEdit.rules"
 import { QueryRefused } from "@beep/table-schema/QueryRefused"
-import type { ResolvedColumn } from "./table/Resolve.ts"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 import {
   chooseFormat,
   chooseTotal,
@@ -147,10 +147,10 @@ import {
   widthForEdge,
   widthRange,
   widthStep
-} from "./table/TableView.rules.ts"
+} from "@inventory/data-table/TableView.rules"
 import type { ColumnPin, TableView } from "@beep/table-schema/TableView"
-import { titleAt } from "./table/TitleColumn.rules.ts"
-import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
+import { titleAt } from "@inventory/data-table/TitleColumn.rules"
+import { calculationsOf, offers } from "@inventory/data-table/TotalChoice.rules"
 import type { Calculation, GroupNode, TableSummary } from "@beep/table-schema/Totals"
 import { TotalValue } from "@beep/table-schema/Totals"
 
@@ -170,7 +170,7 @@ const LazyFilterMenu = React.lazy(() => menus().then((module) => ({ default: mod
 const LazyRangeStrip = React.lazy(() => menus().then((module) => ({ default: module.RangeStrip })))
 const LazyGroupMenu = React.lazy(() => menus().then((module) => ({ default: module.GroupMenu })))
 const LazyViewOptions = React.lazy(() =>
-  import("./primitives/DataTableViewOptions.component.tsx").then((module) => ({ default: module.DataTableViewOptions }))
+  import("@inventory/data-table/DataTableViewOptions.component").then((module) => ({ default: module.DataTableViewOptions }))
 )
 
 // A menu's place while its code loads: today's `FilterStandIn`, the button it will be, disabled.
@@ -815,7 +815,10 @@ const DerivedTable = <Row,>(props: {
   const isKey = (key: string) => (row: Row) => binding.rowKey(row) === key
   const holding = O.map(hold, (held) => ({
     held,
-    row: O.getOrElse(O.orElse(A.findFirst(props.rows, isKey(held.key)), () => A.findFirst(all, isKey(held.key))), () => held.item)
+    row: A.findFirst(props.rows, isKey(held.key)).pipe(
+      O.orElse(() => A.findFirst(all, isKey(held.key))),
+      O.getOrElse(() => held.item)
+    )
   }))
   const entries: ReadonlyArray<Entry<Row>> = O.match(holding, {
     onNone: () => queried,
@@ -832,12 +835,10 @@ const DerivedTable = <Row,>(props: {
     const text = A.lastNonEmpty(group.path)
     return Str.isEmpty(text)
       ? queryWords.notSet
-      : O.getOrElse(
-          O.flatMap(
-            O.flatMap(columnNamed(binding, group.node.property), (column) => column.words),
-            (say) => say(text)
-          ),
-          () => text
+      : columnNamed(binding, group.node.property).pipe(
+          O.flatMap((column) => column.words),
+          O.flatMap((say) => say(text)),
+          O.getOrElse(() => text)
         )
   }
   // What the quiet line under the held row says it will do when focus leaves it.
@@ -847,15 +848,13 @@ const DerivedTable = <Row,>(props: {
       heldMove({
         inTable: A.some(all, isKey(held.key)),
         inQuery: A.some(props.rows, isKey(held.key)),
-        groupThen: O.map(
-          O.flatMap(A.findFirstIndex(entries, (entry) => O.exists(entryKey(entry), (key) => key === held.key)), (index) =>
-            groupAbove(entries, index)
-          ),
-          (group) => groupLine(group.path)
+        groupThen: A.findFirstIndex(entries, (entry) => O.exists(entryKey(entry), (key) => key === held.key)).pipe(
+          O.flatMap((index) => groupAbove(entries, index)),
+          O.map((group) => groupLine(group.path))
         ),
-        groupNow: O.map(
-          O.flatMap(indexNow, (index) => groupAbove(queried, index)),
-          (group) => ({ line: groupLine(group.path), words: groupSaid(group) })
+        groupNow: indexNow.pipe(
+          O.flatMap((index) => groupAbove(queried, index)),
+          O.map((group) => ({ line: groupLine(group.path), words: groupSaid(group) }))
         ),
         indexThen: held.index,
         indexNow
@@ -868,9 +867,9 @@ const DerivedTable = <Row,>(props: {
     access,
     act: (intent: EditIntent) => {
       if (EditIntent.guards.Edit(intent))
-        O.map(
-          O.filter(rowKeyOfLine(intent.cell.line), (key) => !O.exists(hold, (held) => held.key === key)),
-          (key) =>
+        rowKeyOfLine(intent.cell.line).pipe(
+          O.filter((key) => !O.exists(hold, (held) => held.key === key)),
+          O.map((key) =>
             O.map(
               A.findFirst(
                 A.map(entries, (entry, index) => ({ entry, index })),
@@ -880,13 +879,14 @@ const DerivedTable = <Row,>(props: {
                 if (entry.kind === "Row") setHold(O.some({ key, index, item: entry.row }))
               }
             )
+          )
         )
       kit.act(intent)
     },
     focusLine: (line: O.Option<string>) =>
-      O.map(
-        O.filter(hold, (held) => !O.exists(line, (found) => found === itemLine(held.key))),
-        () => setHold(O.none())
+      hold.pipe(
+        O.filter((held) => !O.exists(line, (found) => found === itemLine(held.key))),
+        O.map(() => setHold(O.none()))
       )
   }))
   // A group's button: its column's label, its value drawn as the column's cell draws it (in the chosen format), its
@@ -983,9 +983,9 @@ const DerivedTable = <Row,>(props: {
           )
         })}
       </DataTableRow>
-      {O.match(
-        O.filter(heldNote, (note) => note.key === binding.rowKey(entry.row)),
-        {
+      {heldNote.pipe(
+        O.filter((note) => note.key === binding.rowKey(entry.row)),
+        O.match({
           onNone: () => null,
           onSome: (note) => (
             <TableRow className="hover:bg-transparent">
@@ -994,7 +994,7 @@ const DerivedTable = <Row,>(props: {
               </TableCell>
             </TableRow>
           )
-        }
+        })
       )}
       </React.Fragment>
     )

@@ -15,9 +15,9 @@ import { allowedGroupings } from "@beep/table-schema/AggregationPolicy"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { GroupLevel } from "@beep/table-schema/Group"
-import { groupableColumns, groups } from "./Group.rules.ts"
+import { groupableColumns, groups } from "@inventory/data-table/Group.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
-import { TableSource } from "./TableSource.ts"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
 import { SummaryRequest } from "@beep/table-schema/Totals"
 
 const table = Result.getOrThrow(everyTypeTable)

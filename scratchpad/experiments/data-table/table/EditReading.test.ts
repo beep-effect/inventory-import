@@ -15,8 +15,8 @@ import { sharedCodec } from "@beep/table-schema/ValueBehavior"
 import { DecimalText } from "@beep/table-schema/Value"
 import { itemFormWords, itemReadingOf } from "../source/ItemReadings.data.ts"
 import { EditValue } from "@beep/table-schema/Edit"
-import { floorReading, readingOf } from "./EditReading.rules.ts"
-import type { ResolvedColumn } from "./Resolve.ts"
+import { floorReading, readingOf } from "@inventory/data-table/EditReading.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 
 const items = Result.getOrThrow(itemsTable)
 const everyType = Result.getOrThrow(everyTypeTable)

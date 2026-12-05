@@ -26,10 +26,10 @@ import { allowedDatetimePresets, allowedFormats, allowedNumberFormats } from "@b
 import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
 import { NumberFormatKind } from "@beep/table-schema/ValueFormatValues"
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
-import { todayOf } from "./DayOnInstant.rules.ts"
-import { everyDigitOptions, formatChoicesFor, keptInItsUnit, withheldKinds } from "./FormatChoice.rules.ts"
-import { Drawn } from "./Kit.ts"
-import type { ResolvedColumn } from "./Resolve.ts"
+import { todayOf } from "@inventory/data-table/DayOnInstant.rules"
+import { everyDigitOptions, formatChoicesFor, keptInItsUnit, withheldKinds } from "@inventory/data-table/FormatChoice.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 
 const columns = Result.match(everyTypeTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 

@@ -18,15 +18,15 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import { cannotHoldWords, unreadWords } from "../primitives/EditWords.data.ts"
-import { heldRepresentation } from "../table/Classify.rules.ts"
+import { cannotHoldWords, unreadWords } from "@inventory/data-table/EditWords.data"
+import { heldRepresentation } from "@inventory/data-table/Classify.rules"
 import type { CellAt, RecordKey, Revision } from "@beep/table-schema/Edit"
 import { CellEdit, ColumnAccess, EditProblem, EditValue } from "@beep/table-schema/Edit"
-import { floorReading, heldOf, rowValueOf } from "../table/EditReading.rules.ts"
-import type { ResolvedColumn } from "../table/Resolve.ts"
-import type { DefinedTable } from "../table/Table.ts"
-import type { TableWrite } from "../table/TableWrite.ts"
-import { SaveRefused } from "../table/TableWrite.ts"
+import { floorReading, heldOf, rowValueOf } from "@inventory/data-table/EditReading.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import type { DefinedTable } from "@inventory/data-table/Table.rules"
+import type { TableWrite } from "@inventory/data-table/values/SaveRefused.value"
+import { SaveRefused } from "@inventory/data-table/values/SaveRefused.value"
 import type { HeldSamples as Held } from "./HeldItems.service.ts"
 import { HeldItems } from "./HeldItems.service.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
@@ -92,9 +92,9 @@ export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<I
   const heldValue = (column: ResolvedColumn<ItemRow>, after: EditValue): O.Option<unknown> => {
     if (EditValue.guards.NotOwn(after)) return O.none()
     const definition = column.property.definition
-    const write = O.flatMap(
-      O.flatMap(definition.valueTypeApiName, (name) => HashMap.get(metadata.valueTypes.known, name)),
-      (type) => type.write
+    const write = definition.valueTypeApiName.pipe(
+      O.flatMap((name) => HashMap.get(metadata.valueTypes.known, name)),
+      O.flatMap((type) => type.write)
     )
     const written = O.match(heldOf(after), {
       onNone: () => O.some(O.none()),

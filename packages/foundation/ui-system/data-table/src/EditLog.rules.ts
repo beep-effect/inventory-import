@@ -1,0 +1,285 @@
+/**
+ * This visit's saved edits and their undo, pure: what a save or an undo sent does to the log, which undo is sent next
+ * or why none is, and the line's sentences of each.
+ *
+ * The log is a chain. An entry may be undone only while every write to its row since it was this visit's, each sent at
+ * the revision the one before it wrote. A save sent at a revision this visit did not last write (someone wrote in
+ * between) takes the row's earlier entries out; an undo is sent at the revision this visit last wrote, and is refused
+ * before sending when the row as the table holds it is newer. So an undo never writes over a change the person has not
+ * seen. A revision rises by one with each write, so a save answered at its own revision and one more is the one that
+ * wrote it.
+ *
+ * Decisions a-saved-edit-is-undone-while-the-record-is-unchanged and
+ * an-edit-over-a-value-its-column-cannot-hold-is-not-undone.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+
+import type { RecordKey, Revision } from "@beep/table-schema/Edit"
+import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
+
+import { SaveAnswer } from "./CellEdit.state.ts"
+import { cannotHoldWords, conflictWords, logWords } from "./EditWords.data.ts"
+
+/**
+ * The log after an answer, and what its line says of it.
+ *
+ * @category models
+ */
+export interface AfterSent {
+  readonly log: EditLog
+  readonly notes: ReadonlyArray<LogNote>
+}
+
+const withEdits = (
+  log: EditLog,
+  change: {
+    readonly edits?: ReadonlyArray<SavedEdit>
+    readonly wrote?: HashMap.HashMap<RecordKey, Revision>
+    readonly out?: HashSet.HashSet<RecordKey>
+  }
+): EditLog => EditLog.make({ edits: log.edits, wrote: log.wrote, out: log.out, ...change })
+
+/**
+ * The log with every entry of `row` taken out: an undo of it was refused, so that record will not be unchanged again.
+ *
+ * @category rules
+ */
+export const forgetRow: {
+  (row: RecordKey): (log: EditLog) => EditLog
+  (log: EditLog, row: RecordKey): EditLog
+} = dual(2, (log: EditLog, row: RecordKey): EditLog =>
+  withEdits(log, { edits: A.filter(log.edits, (edit) => edit.row !== row) })
+)
+
+/**
+ * The log as a save or an undo of `row` is sent: the row has one on its way, and no undo is sent until it answers.
+ *
+ * @category rules
+ */
+export const sending: {
+  (row: RecordKey): (log: EditLog) => EditLog
+  (log: EditLog, row: RecordKey): EditLog
+} = dual(2, (log: EditLog, row: RecordKey): EditLog => withEdits(log, { out: HashSet.add(log.out, row) }))
+
+// The row's earlier entries out, with the note when there were any.
+const dropRow = (log: EditLog, row: RecordKey, note: LogNote): AfterSent => {
+  const kept = forgetRow(log, row)
+  return { log: kept, notes: kept.edits.length < log.edits.length ? [note] : [] }
+}
+
+const afterSave = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent => {
+  if (!SaveAnswer.guards.Saved(answer)) return { log, notes: [] }
+  const { saved } = answer
+  // Written by this save: answered one revision on from the one it was sent at, and sent at the one this visit last
+  // wrote (or at the first this visit saw of the row).
+  const wroteIt = saved === edit.revision + 1
+  const chained = log.wrote.pipe(
+    HashMap.get(edit.row),
+    O.match({
+      onNone: () => true,
+      onSome: (wrote) => wrote === edit.revision
+    })
+  )
+  const dropped =
+    wroteIt && chained
+      ? { log, notes: [] }
+      : dropRow(log, edit.row, LogNote.cases.EarlierDropped.make({ row: edit.row }))
+  const wrote = HashMap.set(dropped.log.wrote, edit.row, saved)
+  if (!wroteIt) return { log: withEdits(dropped.log, { wrote }), notes: dropped.notes }
+  const entry = SavedEdit.make({ ...edit, saved })
+  // The value it replaced is not one its column can hold: nothing is written back, so the edit is not undone.
+  if (EditValue.guards.NotOwn(edit.before))
+    return {
+      log: withEdits(dropped.log, { wrote }),
+      notes: A.append(dropped.notes, LogNote.cases.CannotUndo.make({ edit: entry }))
+    }
+  return { log: withEdits(dropped.log, { wrote, edits: A.prepend(dropped.log.edits, entry) }), notes: dropped.notes }
+}
+
+const afterUndo = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent => {
+  const refused = dropRow(log, edit.row, LogNote.cases.NotUndone.make({ row: edit.row }))
+  if (!SaveAnswer.guards.Saved(answer) || answer.saved !== edit.revision + 1)
+    return { log: refused.log, notes: [LogNote.cases.NotUndone.make({ row: edit.row })] }
+  // The undone entry is the row's newest; the rest of its chain stays, at the revision the undo wrote.
+  const newest = A.findFirstIndex(log.edits, (entry) => entry.row === edit.row)
+  return {
+    log: withEdits(log, {
+      edits: O.match(newest, { onNone: () => log.edits, onSome: (index) => A.remove(log.edits, index) }),
+      wrote: HashMap.set(log.wrote, edit.row, answer.saved)
+    }),
+    notes: []
+  }
+}
+
+/**
+ * The log after the source answered what this visit sent, and what the line says of it.
+ *
+ * **Details**
+ *
+ * - A save that wrote, sent at the revision this visit last wrote to its row (or the first it saw), joins the log at
+ *   its head. Sent at another revision, someone wrote in between: the row's earlier entries leave the log
+ *   (`EarlierDropped`) and the save joins alone.
+ * - A save over a value its column cannot hold is not logged (`CannotUndo`): nothing is written back that its column
+ *   could not hold.
+ * - A save the source answered without writing (someone else had stored the very value) is not this visit's: the
+ *   row's earlier entries leave.
+ * - A refused or conflicted save changes nothing but the row's save being out.
+ * - An undo that wrote takes its entry out; a refused one takes every entry of its row out (`NotUndone`).
+ *
+ * @category rules
+ */
+export const afterSent: {
+  (sent: SentEdit, answer: SaveAnswer): (log: EditLog) => AfterSent
+  (log: EditLog, sent: SentEdit, answer: SaveAnswer): AfterSent
+} = dual(3, (log: EditLog, sent: SentEdit, answer: SaveAnswer): AfterSent => {
+  const answered = withEdits(log, { out: HashSet.remove(log.out, sent.edit.row) })
+  return SentEdit.match(sent, {
+    Save: ({ edit }) => afterSave(answered, edit, answer),
+    Undo: ({ edit }) => afterUndo(answered, edit, answer)
+  })
+})
+
+/**
+ * The undo to send next, or why none: the newest entry's values swapped, sent at the revision this visit last wrote to
+ * its row. `rows` is each row's revision as the table holds it; a row it does not hold is gone.
+ *
+ * - Nothing: the log is empty.
+ * - StillSaving: a save or an undo of this visit is on its way; an undo sent now would race it.
+ * - ChangedSince: the row is newer than this visit last wrote it, or gone. Take its entries out with `forgetRow`.
+ *
+ * @category rules
+ */
+export const undoOf: {
+  (rows: HashMap.HashMap<RecordKey, Revision>): (log: EditLog) => Result.Result<CellEdit, UndoRefused>
+  (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused>
+} = dual(2, (log: EditLog, rows: HashMap.HashMap<RecordKey, Revision>): Result.Result<CellEdit, UndoRefused> =>
+  O.match(A.head(log.edits), {
+    onNone: () => Result.fail(UndoRefused.cases.Nothing.make({})),
+    onSome: (entry) =>
+      O.match(log.out.pipe(A.fromIterable, A.head), {
+        onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
+        onNone: () => {
+          const wrote = log.wrote.pipe(
+            HashMap.get(entry.row),
+            O.getOrElse(() => entry.saved)
+          )
+          const changed = rows.pipe(
+            HashMap.get(entry.row),
+            O.match({
+              onNone: () => true,
+              onSome: (held) => held > wrote
+            })
+          )
+          return changed
+            ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
+            : Result.succeed(
+                CellEdit.make({
+                  row: entry.row,
+                  property: entry.property,
+                  before: entry.after,
+                  after: entry.before,
+                  revision: wrote
+                })
+              )
+        }
+      })
+  })
+)
+
+// -----------------------------------------------------------------------------
+// The line's sentences
+// -----------------------------------------------------------------------------
+
+/**
+ * What the line says when a row's earlier edits can no longer be undone, naming the record.
+ *
+ * @category formatting
+ */
+export const earlierDroppedSentence = (title: string): string =>
+  `${logWords.earlierDropped.before} ${title} ${logWords.earlierDropped.after}`
+
+/**
+ * The line after a save over a value its column cannot hold: the record, the column, the value set, and why it cannot
+ * be undone, naming the column and the old value.
+ *
+ * @category formatting
+ */
+export const cannotUndoSentence = (input: {
+  readonly title: string
+  readonly label: string
+  readonly old: string
+  readonly now: string
+}): string =>
+  `${input.title} · ${input.label}: ${logWords.setTo} ${input.now} · ${input.label} ${cannotHoldWords} ${input.old}, ${logWords.cannotUndo}`
+
+/**
+ * What the line says when no undo is sent, naming the record where there is one.
+ *
+ * @category formatting
+ */
+export const undoRefusedSentence: {
+  (titleOf: (row: RecordKey) => string): (refused: UndoRefused) => string
+  (refused: UndoRefused, titleOf: (row: RecordKey) => string): string
+} = dual(2, (refused: UndoRefused, titleOf: (row: RecordKey) => string): string =>
+  UndoRefused.match(refused, {
+    Nothing: () => logWords.nothing,
+    StillSaving: ({ row }) => `${logWords.stillSaving.before} ${titleOf(row)} ${logWords.stillSaving.after}`,
+    ChangedSince: ({ row }) => `${logWords.changedSince.before} ${titleOf(row)} ${logWords.changedSince.after}`
+  })
+)
+
+/**
+ * The line after a save: the record, the column, and the value before and after ("Brass Pallet Wrap · Qty on hand: 8
+ * to 12"); the line's Undo follows it (decision the-line-after-a-save-sits-under-the-toolbar-and-names-the-record).
+ *
+ * @category formatting
+ */
+export const savedSentence = (input: {
+  readonly title: string
+  readonly label: string
+  readonly old: string
+  readonly now: string
+}): string => `${input.title} · ${input.label}: ${input.old} ${logWords.to} ${input.now}`
+
+/**
+ * The line after an undo: the record, the column, and the value put back ("Brass Pallet Wrap · Qty on hand: 12 back to
+ * 8").
+ *
+ * @category formatting
+ */
+export const undoneSentence = (input: {
+  readonly title: string
+  readonly label: string
+  readonly old: string
+  readonly now: string
+}): string => `${input.title} · ${input.label}: ${input.old} ${logWords.backTo} ${input.now}`
+
+/**
+ * The line after a save the source refused: the record, then the source's words.
+ *
+ * @category formatting
+ */
+export const refusedSentence = (input: { readonly title: string; readonly words: string }): string =>
+  `${input.title} · ${input.words}`
+
+/**
+ * What a cell says when someone saved its record after its editor opened: the value stored now, or that it is still
+ * the value the editor opened on.
+ *
+ * @category formatting
+ */
+export const conflictSentence = (input: {
+  readonly label: string
+  readonly stored: string
+  readonly unchanged: boolean
+}): string =>
+  input.unchanged
+    ? `${conflictWords.meanwhile}; ${input.label} ${conflictWords.isStill} ${input.stored}.`
+    : `${conflictWords.meanwhile}: ${input.label} ${conflictWords.isNow} ${input.stored}.`

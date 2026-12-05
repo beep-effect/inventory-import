@@ -25,17 +25,17 @@ import type { DecodedValue } from "@beep/table-schema/ValueBehavior"
 import { isValue } from "@beep/table-schema/ValueBehavior"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
 import { experimentKit } from "../kit/ExperimentKit.data.ts"
-import type { CellValue } from "./CellValue.ts"
-import type { CellFor, CellProps, Entry, ValueEntry } from "./Kit.ts"
-import { Drawn, Kit } from "./Kit.ts"
-import type { DynamicRow } from "./Metadata.ts"
-import { Metadata } from "./Metadata.ts"
-import type { CellReadingProps } from "./NamedCell.ts"
-import { NamedCell } from "./NamedCell.ts"
-import { Table } from "./Table.ts"
-import { asANumber } from "./FormatChoice.rules.ts"
-import { resolve } from "./Resolve.ts"
-import type { Cents, Sku as SkuValue } from "./Table.fixture.ts"
+import type { CellValue } from "@inventory/data-table/CellValue.rules"
+import type { CellFor, CellProps, Entry, ValueEntry } from "@inventory/data-table/Kit.rules"
+import { Drawn, Kit } from "@inventory/data-table/Kit.rules"
+import type { DynamicRow } from "@inventory/data-table/Metadata.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
+import { NamedCell } from "@inventory/data-table/NamedCell.rules"
+import { Table } from "@inventory/data-table/Table.rules"
+import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+import { resolve } from "@inventory/data-table/Resolve.rules"
+import type { Cents, Sku as SkuValue } from "../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
 import {
   catalogKit,
   CentsType,
@@ -46,8 +46,8 @@ import {
   testFloor,
   Text,
   Whole
-} from "./Table.fixture.ts"
-import { ValueType, ValueTypes } from "./ValueType.ts"
+} from "../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
+import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
 
 // Only declared: they exist for the checker, and the attacks below read them inside a function nobody calls.
 declare const metadata: Metadata<ItemRow>

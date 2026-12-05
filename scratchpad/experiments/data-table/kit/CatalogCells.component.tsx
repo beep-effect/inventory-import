@@ -15,9 +15,9 @@ import type { DimensionsShown } from "@inventory/catalog-web/Items/ItemText.rule
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
 
-import { TitledText } from "../primitives/Cell.component.tsx"
-import type { CellProps } from "../table/Kit.ts"
-import type { CellReadingProps } from "../table/NamedCell.ts"
+import { TitledText } from "@inventory/data-table/Cell.component"
+import type { CellProps } from "@inventory/data-table/Kit.rules"
+import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
 
 /**
  * A category in the catalog's words ("raw-materials"), the words on hover too.

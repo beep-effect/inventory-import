@@ -1,10 +1,7 @@
 /**
- * The experiment's kit: a floor of the house-style cells, one for each data type, refined by the catalog's cost (its
- * own money cell), its day (made known, drawn by the floor), its category (in its words) and an item's dimensions (one
- * line), with the cells the Items table names: a code, a comma line, the vendors' summary and the day added with who
- * added it. Each entry's metrics and groupings are its data type's
- * policy rows, read from the port, never restated: the totals row offers every calculation the policy admits, and the
- * Group menu every column the policy lets be grouped (by its tag: a list or a group of fields never is).
+ * The experiment's kit: the table package's floor refined by the catalog's cost (its own money cell), its day (made
+ * known, drawn by the floor), its category (in its words) and an item's dimensions (one line), with the cells the Items
+ * table names: a code, a comma line, the vendors' summary and the day added with who added it.
  *
  * @packageDocumentation
  */
@@ -14,79 +11,28 @@ import { categoryWords } from "@inventory/catalog-contract/values/Category.value
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
 import { allowedGroupings, allowedMetrics } from "@beep/table-schema/AggregationPolicy"
-import * as Cell from "../primitives/Cell.component.tsx"
-import { cellWords } from "../primitives/CellWords.data.ts"
-import { DatetimeFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
-import { asANumber, asMoney, inReadersZone } from "../table/FormatChoice.rules.ts"
-import { Kit } from "../table/Kit.ts"
-import { NamedCell } from "../table/NamedCell.ts"
+import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
+import * as Cell from "@inventory/data-table/Cell.component"
+import { floorKit } from "@inventory/data-table/FloorKit.data"
+import { asMoney } from "@inventory/data-table/FormatChoice.rules"
+import { Kit } from "@inventory/data-table/Kit.rules"
+import { NamedCell } from "@inventory/data-table/NamedCell.rules"
 import { AddedByCell, CategoryCell, CommaListCell, DimensionsCell, VendorNamesCell } from "./CatalogCells.component.tsx"
 import { categoryType, dimensionsType, receivedDayType, unitCostType } from "./CatalogValueTypes.data.ts"
 
-// A text's offers, the floor's and a category's alike: a category filters, totals and groups as any text does.
+// A text's offers, as the floor gives them: a category filters, totals and groups as any text does.
 const textual = {
   filters: ["Text", "Exact", "Facet", "Blank"],
   metrics: allowedMetrics.String,
   groupings: allowedGroupings.String
 } as const
 
-// A group of fields' offers, the floor's and a set of dimensions' alike.
+// A group of fields' offers, as the floor gives them to a set of dimensions.
 const fielded = {
   filters: ["Blank"],
   metrics: allowedMetrics.Struct,
   groupings: allowedGroupings.Struct
 } as const
-
-// Every number cell writes the number with thousands separators and every digit it holds, as the Number choice does.
-const numeric = {
-  cell: Cell.Number,
-  filters: ["Exact", "Range", "Facet", "Blank"],
-  metrics: allowedMetrics.Integer,
-  groupings: allowedGroupings.Integer,
-  writes: asANumber
-} as const
-
-/**
- * The floor: a cell and its offers for every data type. Each offer is held to the data type's policy row by the
- * compiler, and the filters are widened to every input of today's comparisons the row allows ("is" and "is not" by
- * `Exact`, the strict bounds by `Range` and `DateRange`, a quick facet where values repeat).
- *
- * @category data
- */
-export const floorKit = Kit.byDataType({
-  Boolean: {
-    cell: Cell.Boolean,
-    filters: ["Toggle", "Exact", "Facet", "Blank"],
-    metrics: allowedMetrics.Boolean,
-    groupings: allowedGroupings.Boolean,
-    // A yes or no reads as its cell says it, in every list and chip.
-    words: (value) => (value ? cellWords.yes : cellWords.no)
-  },
-  Byte: { ...numeric, metrics: allowedMetrics.Byte, groupings: allowedGroupings.Byte },
-  Short: { ...numeric, metrics: allowedMetrics.Short, groupings: allowedGroupings.Short },
-  Integer: numeric,
-  Long: { ...numeric, metrics: allowedMetrics.Long, groupings: allowedGroupings.Long },
-  Float: { ...numeric, cell: Cell.Float, metrics: allowedMetrics.Float, groupings: allowedGroupings.Float },
-  Double: { ...numeric, metrics: allowedMetrics.Double, groupings: allowedGroupings.Double },
-  Decimal: { ...numeric, cell: Cell.Decimal, metrics: allowedMetrics.Decimal, groupings: allowedGroupings.Decimal },
-  String: { cell: Cell.Text, ...textual },
-  Date: {
-    cell: Cell.Date,
-    filters: ["Exact", "DateRange", "Facet", "Blank"],
-    metrics: allowedMetrics.Date,
-    groupings: allowedGroupings.Date
-  },
-  Timestamp: {
-    cell: Cell.Timestamp,
-    // Today's `when`: the medium date and the short time, in the reader's zone.
-    writes: inReadersZone(DatetimeFormat.cases.LocalizedFormat.make({ preset: "DateFormatDateTimeShort" })),
-    filters: ["Exact", "DateRange", "Blank"],
-    metrics: allowedMetrics.Timestamp,
-    groupings: allowedGroupings.Timestamp
-  },
-  Array: { cell: Cell.Tag, filters: ["Contains", "Blank"], metrics: allowedMetrics.Array, groupings: allowedGroupings.Array },
-  Struct: { cell: Cell.Fields, ...fielded }
-})
 
 /**
  * The floor refined by the catalog's value types, then given the cells the Items table names. A unit cost is drawn as

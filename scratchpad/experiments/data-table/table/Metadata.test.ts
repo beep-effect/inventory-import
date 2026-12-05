@@ -18,10 +18,10 @@ import type { PropertyType } from "@beep/table-schema/Property"
 import { PropertyDefinition } from "@beep/table-schema/Property"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
 import { ScratchItems } from "../source/ScratchItems.query.ts"
-import type { DeriveOptions } from "./Metadata.ts"
-import { Metadata } from "./Metadata.ts"
+import type { DeriveOptions } from "@inventory/data-table/Metadata.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
-import { ValueType, ValueTypes } from "./ValueType.ts"
+import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
 
 // -----------------------------------------------------------------------------
 // What a test reads of a derived property

@@ -15,9 +15,9 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { loadSampleItems } from "../source/SampleItems.layer.ts"
 import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
-import { Message } from "./CellEdit.state.ts"
-import { EditLine } from "./EditLine.ts"
-import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
+import { Message } from "@inventory/data-table/CellEdit.state"
+import { EditLine } from "@inventory/data-table/values/EditLine.value"
+import { cellWords, lineAfterStep } from "@inventory/data-table/EditLine.rules"
 
 const cellOf = (row: string, property: string) =>
   CellAt.make({ row: RecordKey.make(row), property: PropertyApiName.make(property) })

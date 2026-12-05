@@ -16,8 +16,8 @@ import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Rev
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
 
 import { catalogDayOf } from "../kit/CatalogValueTypes.data.ts"
-import type { ColumnReading, ReadColumn } from "../table/EditReading.rules.ts"
-import { belowZeroSentence, ownReading } from "../table/EditReading.rules.ts"
+import type { ColumnReading, ReadColumn } from "@inventory/data-table/EditReading.rules"
+import { belowZeroSentence, ownReading } from "@inventory/data-table/EditReading.rules"
 import { EditValue } from "@beep/table-schema/Edit"
 
 /**

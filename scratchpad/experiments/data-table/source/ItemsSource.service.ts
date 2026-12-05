@@ -4,8 +4,8 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 
 import { $I } from "../internal/identity.ts"
 import type { itemsDerived } from "../ItemsDerived.data.ts"
-import type { RowOf, Without } from "../table/Metadata.ts"
-import type { TableSource } from "../table/TableSource.ts"
+import type { RowOf, Without } from "@inventory/data-table/Metadata.rules"
+import type { TableSource } from "@inventory/data-table/TableSource.rules"
 
 /**
  * An item as the items table reads it: the catalog's stored item, its stocking left out, with Active and Discontinued

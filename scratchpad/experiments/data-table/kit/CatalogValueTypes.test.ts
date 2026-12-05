@@ -14,13 +14,13 @@ import * as ReactDOMServer from "react-dom/server"
 import * as Filter from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { PropertyOrdering } from "@beep/table-schema/Ordering"
-import { interpret } from "../table/Interpret.rules.ts"
-import { Drawn } from "../table/Kit.ts"
-import { Metadata } from "../table/Metadata.ts"
+import { interpret } from "@inventory/data-table/Interpret.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 import { catalogDayOf, catalogValueTypes } from "./CatalogValueTypes.data.ts"
 import { experimentKit } from "./ExperimentKit.data.ts"
-import { TablePreview } from "../table/TablePreview.fixture.ts"
+import { TablePreview } from "../../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 
 // A row of the catalog's days under names no catalog field has: the day is found by IsoDate's identity, never by a name.
 const Delivery = S.Struct({

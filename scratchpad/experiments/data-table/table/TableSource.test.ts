@@ -15,13 +15,13 @@ import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { ItemsSource } from "../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
-import { interpret } from "./Interpret.rules.ts"
-import { Metadata } from "./Metadata.ts"
+import { interpret } from "@inventory/data-table/Interpret.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
 import type { Calculation } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
-import { ValueTypes } from "./ValueType.ts"
+import { ValueTypes } from "@inventory/data-table/ValueType.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
-import { TableSource } from "./TableSource.ts"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const options = { locale: "en", search: itemsSearch, words: itemsWords }

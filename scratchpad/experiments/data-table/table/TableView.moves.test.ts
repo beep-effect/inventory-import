@@ -30,7 +30,7 @@ import {
   unpinColumn,
   widthForEdge,
   widthRange
-} from "./TableView.rules.ts"
+} from "@inventory/data-table/TableView.rules"
 import type { TableView } from "@beep/table-schema/TableView"
 
 const name = PropertyApiName.make

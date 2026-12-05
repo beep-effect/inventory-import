@@ -10,9 +10,9 @@ import * as S from "effect/Schema"
 
 import { itemsAround, itemsLayout, itemsTable } from "../DataTable.data.tsx"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { chooseTotal, groupRowsBy, initialView, moveColumn, reorderColumns, switchCoverage } from "./TableView.rules.ts"
+import { chooseTotal, groupRowsBy, initialView, moveColumn, reorderColumns, switchCoverage } from "@inventory/data-table/TableView.rules"
 import type { TableView } from "@beep/table-schema/TableView"
-import { summaryRequestOf } from "./TotalChoice.rules.ts"
+import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
 import { SummaryRequest } from "@beep/table-schema/Totals"
 
 const name = PropertyApiName.make

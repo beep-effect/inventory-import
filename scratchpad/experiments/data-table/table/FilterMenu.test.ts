@@ -9,9 +9,9 @@ import * as Filter from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { FacetChoice } from "@beep/table-schema/Facet"
 import type { ConditionOperator } from "@beep/table-schema/Condition"
-import { FilterMenuRow, RowKey } from "./FilterMenu.ts"
-import { draftOf, menuFields, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "./FilterMenu.rules.ts"
-import { conditionKindOf, conditionsOf, joinOf, setFacet } from "./QueryEdit.rules.ts"
+import { FilterMenuRow, RowKey } from "@inventory/data-table/values/FilterMenu.value"
+import { draftOf, menuFields, menuJoin, menuRows, queryOfRows, replaceRow, rowFrom, textsFor } from "@inventory/data-table/FilterMenu.rules"
+import { conditionKindOf, conditionsOf, joinOf, setFacet } from "@inventory/data-table/QueryEdit.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 
 const table = Result.getOrThrow(itemsTable)

@@ -13,28 +13,29 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import type { MenuBinding, MenuColumn } from "./DerivedTable.binding.ts"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { ScalarValue } from "@beep/table-schema/Value"
-import { DataTableDateFilter } from "./primitives/DataTableDateFilter.component.tsx"
-import type { FilterMenuColumn } from "./primitives/DataTableFilterMenu.component.tsx"
-import { DataTableFilterMenu } from "./primitives/DataTableFilterMenu.component.tsx"
-import { DataTableGroupMenu } from "./primitives/DataTableGroupMenu.component.tsx"
-import { DataTableSliderFilter } from "./primitives/DataTableSliderFilter.component.tsx"
-import type { SortMenuKey } from "./primitives/DataTableSortMenu.component.tsx"
-import { DataTableSortMenu } from "./primitives/DataTableSortMenu.component.tsx"
-import { FilterMenuScope } from "./primitives/FilterMenu.atoms.ts"
-import { operatorWord } from "./primitives/QueryWords.data.ts"
-import { relativeWords } from "./primitives/RelativeWords.data.ts"
+import { DataTableDateFilter } from "@inventory/data-table/DataTableDateFilter.component"
+import type { FilterMenuColumn } from "@inventory/data-table/DataTableFilterMenu.component"
+import { DataTableFilterMenu } from "@inventory/data-table/DataTableFilterMenu.component"
+import { DataTableGroupMenu } from "@inventory/data-table/DataTableGroupMenu.component"
+import { DataTableSliderFilter } from "@inventory/data-table/DataTableSliderFilter.component"
+import type { SortMenuKey } from "@inventory/data-table/DataTableSortMenu.component"
+import { DataTableSortMenu } from "@inventory/data-table/DataTableSortMenu.component"
+import { FilterMenuScope } from "@inventory/data-table/FilterMenu.atoms"
+import { operatorWord } from "@inventory/data-table/QueryWords.data"
+import { relativeWords } from "@inventory/data-table/RelativeWords.data"
 import { ConditionKind } from "@beep/table-schema/Condition"
-import { holdsInstants } from "./table/DayOnInstant.rules.ts"
+import { holdsInstants } from "@inventory/data-table/DayOnInstant.rules"
 import { Facet } from "@beep/table-schema/Facet"
-import { FilterMenuRow } from "./table/FilterMenu.ts"
-import type { RowDraft } from "./table/FilterMenu.ts"
-import { menuFields, replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
-import { groups } from "./table/Group.rules.ts"
-import type { ResolvedColumn } from "./table/Resolve.ts"
-import { groupRowsBy } from "./table/TableView.rules.ts"
+import { FilterMenuRow } from "@inventory/data-table/values/FilterMenu.value"
+import type { RowDraft } from "@inventory/data-table/values/FilterMenu.value"
+import { menuFields, replaceRow, rowFrom } from "@inventory/data-table/FilterMenu.rules"
+import { groups } from "@inventory/data-table/Group.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import { groupRowsBy } from "@inventory/data-table/TableView.rules"
 import type { TableView } from "@beep/table-schema/TableView"
 import { PropertyOrdering } from "@beep/table-schema/Ordering"
 import {
@@ -51,7 +52,7 @@ import {
   setOrderBy,
   setRangeOf,
   withinChosen
-} from "./table/QueryEdit.rules.ts"
+} from "@inventory/data-table/QueryEdit.rules"
 import { RelativeRange } from "@beep/table-schema/RelativeRange"
 
 const isRange = S.is(RelativeRange)
@@ -176,9 +177,11 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
       onNone: () => FilterMenuRow.cases.Pending.make({ key, ...draft }),
       onSome: (column) => rowFrom(column, key, draft)
     })
+  const locale = useAtomValue(readerLocale)
   return (
     <DataTableFilterMenu
       columns={columns}
+      locale={locale}
       rows={state.rows}
       join={state.join}
       align="end"
@@ -255,9 +258,11 @@ const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: Me
   const property = PropertyApiName.make(props.column.property.name)
   // A column of instants takes its days as the filter menu writes them there: from a day's start to the next's.
   const instants = holdsInstants(props.column)
+  const locale = useAtomValue(readerLocale)
   return (
     <DataTableDateFilter
       title={props.column.label}
+      locale={locale}
       multiple
       value={
         instants

@@ -12,8 +12,8 @@ import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value
 import { ValueTypeApiName } from "@beep/table-schema/Identifier"
 import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
 import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
-import { alignsRight, formatFloat, formatMoney, formatWhole, mismatchSentence } from "./CellFormat.rules.ts"
-import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
+import { alignsRight, formatFloat, formatMoney, formatWhole, mismatchSentence } from "@inventory/data-table/CellFormat.rules"
+import { leftOutSentence, untypedFieldSentence } from "@inventory/data-table/UntypedNote.rules"
 
 // The identifier the table gives the unit cost's column: the one the catalog's schema declares.
 const unitCostIdentifier = O.fromNullishOr(SchemaAST.resolveIdentifier(UnitCost.ast))
