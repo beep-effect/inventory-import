@@ -92,21 +92,25 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
   yield* Effect.reduce(
     findings,
     () => ({ reviewed: HashMap.empty<string, ReadonlyArray<Span>>(), findingIds: HashSet.empty<string>() }),
-    ({ reviewed, findingIds }, finding) =>
-      Effect.gen(function* () {
-        if (HashSet.has(findingIds, finding.id)) return yield* refusal(`Duplicate finding "${finding.id}".`)
-        const target = HashMap.get(targetsById, finding.targetId)
-        if (O.isNone(target))
-          return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
-        if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
-        const span = yield* evidenceSpan({ finding, target: target.value })
-        const prior = O.getOrElse(HashMap.get(reviewed, finding.targetId), A.empty<Span>)
-        if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)
-        return {
-          reviewed: HashMap.set(reviewed, finding.targetId, A.append(prior, span)),
-          findingIds: HashSet.add(findingIds, finding.id)
-        }
-      })
+    Effect.fnUntraced(function* (
+      { reviewed, findingIds },
+      finding
+    ): Effect.fn.Return<
+      { readonly reviewed: HashMap.HashMap<string, ReadonlyArray<Span>>; readonly findingIds: HashSet.HashSet<string> },
+      RepoError
+    > {
+      if (HashSet.has(findingIds, finding.id)) return yield* refusal(`Duplicate finding "${finding.id}".`)
+      const target = HashMap.get(targetsById, finding.targetId)
+      if (O.isNone(target)) return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
+      if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
+      const span = yield* evidenceSpan({ finding, target: target.value })
+      const prior = O.getOrElse(HashMap.get(reviewed, finding.targetId), A.empty<Span>)
+      if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)
+      return {
+        reviewed: HashMap.set(reviewed, finding.targetId, A.append(prior, span)),
+        findingIds: HashSet.add(findingIds, finding.id)
+      }
+    })
   )
   return findings
 })

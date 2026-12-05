@@ -475,7 +475,7 @@ class Run {
 
   /** Finishes the current record's last field and emits the record with how it ended. */
   endRecord(end: CsvRecordEnd): void {
-    if (!Mode.is.FieldStart(this.mode.current) || this.cells.head === undefined || this.content.current) this.endField()
+    if (!Mode.is.FieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
     if (this.stopped.current) return
     const cells = MutableList.takeAll(this.cells)
     const recordIndex = this.record.current

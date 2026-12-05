@@ -1130,12 +1130,15 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   const ledger = decoded.success
   const examined = yield* Effect.forEach(
     files,
-    Effect.fnUntraced(function* (file) {
-      const calls = unsafeCalls({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-      return O.liftPredicate(calls, A.isReadonlyArrayNonEmpty).pipe(
-        O.map((calls) => ({ file, total: calls.length, ...unsafeCallCounts({ file, calls }) }))
-      )
-    }),
+    (file) =>
+      repo.text(repo.join(repo.root, file)).pipe(
+        Effect.map((source) => {
+          const calls = unsafeCalls({ file, source })
+          return O.liftPredicate(calls, A.isReadonlyArrayNonEmpty).pipe(
+            O.map((calls) => ({ file, total: calls.length, ...unsafeCallCounts({ file, calls }) }))
+          )
+        })
+      ),
     { concurrency: 1 }
   )
   const called = A.getSomes(examined)

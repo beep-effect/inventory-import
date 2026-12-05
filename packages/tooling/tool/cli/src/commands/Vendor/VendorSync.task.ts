@@ -264,10 +264,13 @@ const vendorClosure = Effect.fnUntraced(function* ({
     readonly chosen: Chunk.Chunk<Chosen>
     readonly introduced: Chunk.Chunk<PatchImport>
   }
-  const step = Effect.fnUntraced(function* (
-    state: Closure,
-    pending: A.NonEmptyReadonlyArray<Chosen>
-  ): Effect.fn.Return<Closure, RepoError> {
+  const step = Effect.fnUntraced(function* ({
+    state,
+    pending
+  }: {
+    readonly state: Closure
+    readonly pending: A.NonEmptyReadonlyArray<Chosen>
+  }): Effect.fn.Return<Closure, RepoError> {
     const next = A.lastNonEmpty(pending)
     const queue = A.initNonEmpty(pending)
     if (Iterable.some(state.chosen, ({ pkg, file }) => pkg === next.pkg && file === next.file)) {
@@ -310,7 +313,9 @@ const vendorClosure = Effect.fnUntraced(function* ({
     }
   })
   const visit = (state: Closure): Effect.Effect<Closure, RepoError> =>
-    A.isReadonlyArrayNonEmpty(state.queue) ? Effect.flatMap(step(state, state.queue), visit) : Effect.succeed(state)
+    A.isReadonlyArrayNonEmpty(state.queue)
+      ? Effect.flatMap(step({ state, pending: state.queue }), visit)
+      : Effect.succeed(state)
   const { chosen, introduced } = yield* visit({
     queue: A.getSomes(first),
     chosen: Chunk.empty(),

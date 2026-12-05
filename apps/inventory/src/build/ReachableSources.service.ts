@@ -274,7 +274,9 @@ const make = Effect.gen(function* () {
     const inside = (file: string) =>
       Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))
     const follows = (file: string) => inside(file) && !HashSet.has(except, file)
-    const importsOf = Effect.fnUntraced(function* (file: string) {
+    const importsOf = Effect.fnUntraced(function* (
+      file: string
+    ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
       const text = yield* fs
         .readFileString(file)
         .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
@@ -290,19 +292,24 @@ const make = Effect.gen(function* () {
     })
 
     // Take the last import next so the depth-first walk keeps naming the same first failure.
-    const visit = (
-      pending: ReadonlyArray<string>,
-      seen: HashSet.HashSet<string>
-    ): Effect.Effect<HashSet.HashSet<string>, SourcesUnreachable> =>
+    const visit = ({
+      pending,
+      seen
+    }: {
+      readonly pending: ReadonlyArray<string>
+      readonly seen: HashSet.HashSet<string>
+    }): Effect.Effect<HashSet.HashSet<string>, SourcesUnreachable> =>
       Effect.suspend(() => {
         if (!A.isReadonlyArrayNonEmpty(pending)) return Effect.succeed(seen)
         const file = A.lastNonEmpty(pending)
         const rest = A.initNonEmpty(pending)
-        if (HashSet.has(seen, file)) return visit(rest, seen)
-        return Effect.flatMap(importsOf(file), (next) => visit(A.appendAll(rest, next), HashSet.add(seen, file)))
+        if (HashSet.has(seen, file)) return visit({ pending: rest, seen })
+        return Effect.flatMap(importsOf(file), (next) =>
+          visit({ pending: A.appendAll(rest, next), seen: HashSet.add(seen, file) })
+        )
       })
 
-    const seen = yield* visit([path.resolve(input.entry)], HashSet.empty<string>())
+    const seen = yield* visit({ pending: [path.resolve(input.entry)], seen: HashSet.empty<string>() })
     return A.sort(A.fromIterable(seen), Order.String)
   })
 

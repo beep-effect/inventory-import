@@ -172,7 +172,13 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
   const { byTarget } = confirmations(linked)
   const wanted = wantedFolders(packets)
   const bodies = R.fromEntries(A.map(files, ({ file, text }) => [file, text] as const))
-  type Section = "confirmed" | "unconfirmed" | "confirmedLegacy" | "legacy"
+  const sections = [
+    ["Unconfirmed", "Unconfirmed delegated choices"],
+    ["Confirmed", "Confirmed delegated choices"],
+    ["ConfirmedLegacy", "Confirmed choices without who-chose fields"],
+    ["Legacy", "Cannot tell who chose from fields; legacy evidence of delegation"]
+  ] as const
+  type Section = (typeof sections)[number][0]
   const grouped = Iterable.groupBy(
     Iterable.flatMap(linked, (one): ReadonlyArray<{ readonly section: Section; readonly line: string }> => {
       if (
@@ -195,38 +201,25 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
       const { choice } = choiceOf(one.fields)
       if (O.contains(choice.chose, "orchestrator")) {
         const line = `  ${one.file}  ${typeof one.fields.title === "string" ? one.fields.title : baseName(one.file)}  ${typeof one.fields.date === "string" ? one.fields.date : "(not said)"}  answer: ${O.getOrElse(choice.answer, () => "(not said)")}${witness}${previously}`
-        return [{ section: A.isReadonlyArrayNonEmpty(by) ? "confirmed" : "unconfirmed", line }]
+        return [{ section: A.isReadonlyArrayNonEmpty(by) ? "Confirmed" : "Unconfirmed", line }]
       }
       if (A.some(ChoiceKey.literals, (key) => R.has(one.fields, key))) return []
       if (A.isReadonlyArrayNonEmpty(by))
-        return [{ section: "confirmedLegacy", line: `  ${one.file}${witness}${previously}` }]
+        return [{ section: "ConfirmedLegacy", line: `  ${one.file}${witness}${previously}` }]
       if (A.isReadonlyArrayNonEmpty(former) || O.exists(R.get(bodies, one.file), reportsDelegation))
-        return [{ section: "legacy", line: `  ${one.file}${previously}` }]
+        return [{ section: "Legacy", line: `  ${one.file}${previously}` }]
       return []
     }),
     (row) => row.section
   )
-  const lines = (section: Section) =>
-    O.match(O.fromUndefinedOr(grouped[section]), {
-      onNone: () => [],
-      onSome: (rows) => A.map(rows, (row) => row.line)
+  return [
+    ...A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
+    ...A.map(refused, (finding) => `Skipped confirmation: ${freezeSentence(finding).text}`),
+    ...A.flatMap(sections, ([section, heading]) => {
+      const lines = A.map(grouped[section] ?? [], (row) => row.line)
+      return [`${heading} (${lines.length}):`, ...lines]
     })
-  const unconfirmed = lines("unconfirmed")
-  const confirmed = lines("confirmed")
-  const confirmedLegacy = lines("confirmedLegacy")
-  const legacy = lines("legacy")
-  return A.flatten([
-    A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
-    A.map(refused, (finding) => `Skipped confirmation: ${freezeSentence(finding).text}`),
-    [`Unconfirmed delegated choices (${unconfirmed.length}):`],
-    unconfirmed,
-    [`Confirmed delegated choices (${confirmed.length}):`],
-    confirmed,
-    [`Confirmed choices without who-chose fields (${confirmedLegacy.length}):`],
-    confirmedLegacy,
-    [`Cannot tell who chose from fields; legacy evidence of delegation (${legacy.length}):`],
-    legacy
-  ])
+  ]
 })
 
 /**

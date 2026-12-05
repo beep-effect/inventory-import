@@ -67,6 +67,6 @@ export const categoryFindings = (api: DocApi) => {
       : [])
   ])
   return tags.length > 1
-    ? A.prepend(found, { rule: "duplicate", message: "JSDoc blocks may contain at most one @category tag" })
+    ? A.prepend(found, { rule: "duplicate" as const, message: "JSDoc blocks may contain at most one @category tag" })
     : found
 }

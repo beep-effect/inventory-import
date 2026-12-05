@@ -40,9 +40,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -441,6 +443,12 @@ interface Imported {
   readonly unresolved: ReadonlyArray<Unresolved>
 }
 
+/** The current read wave and the files already discovered by the walk. */
+interface ImportFrontier {
+  readonly frontier: ReadonlyArray<string>
+  readonly seen: HashSet.HashSet<string>
+}
+
 /** One file the walk reached, the file it started from, and whether that file imports it or names it. */
 interface Reached {
   readonly file: string
@@ -526,28 +534,41 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
   })
   // Every file one start reaches, itself first, with the imports on the way that name no file.
   const reached = Effect.fnUntraced(function* (start: string): Effect.fn.Return<Omit<Walk, "start">, RepoError> {
-    let seen: ReadonlyArray<string> = A.of(start)
-    let frontier: ReadonlyArray<string> = A.of(start)
-    let unresolved: ReadonlyArray<Unresolved> = []
-    while (A.isReadonlyArrayNonEmpty(frontier)) {
-      const next: ReadonlyArray<Imported> = yield* Effect.forEach(frontier, importsOf, { concurrency: 1 })
-      unresolved = A.appendAll(
-        unresolved,
-        A.flatMap(next, (one) => one.unresolved)
-      )
-      const fresh = A.dedupe(
-        A.filter(
-          A.flatMap(next, (one) => one.found),
-          (file) => !A.contains(seen, file)
-        )
-      )
-      seen = A.appendAll(seen, fresh)
-      frontier = fresh
+    const initial: ImportFrontier = {
+      frontier: [start],
+      seen: HashSet.make(start)
     }
+    const waves = yield* Stream.runCollect(
+      Stream.unfold(
+        initial,
+        Effect.fnUntraced(function* ({
+          frontier,
+          seen
+        }: ImportFrontier): Effect.fn.Return<readonly [Imported, ImportFrontier] | undefined, RepoError> {
+          if (A.isReadonlyArrayEmpty(frontier)) return undefined
+          const next = yield* Effect.forEach(frontier, importsOf, { concurrency: 1 })
+          const unresolved = A.flatMap(next, (one) => one.unresolved)
+          const found = A.dedupe(
+            A.filter(
+              A.flatMap(next, (one) => one.found),
+              (file) => !HashSet.has(seen, file)
+            )
+          )
+          return [
+            { found, unresolved },
+            { frontier: found, seen: HashSet.union(seen, HashSet.fromIterable(found)) }
+          ] as const
+        })
+      )
+    )
+    const found = A.prepend(
+      A.flatMap(waves, (wave) => wave.found),
+      start
+    )
     const walk: Omit<Walk, "start"> = {
-      found: seen,
-      unresolved,
-      files: A.map(seen, (file): Reached => ({ file, from: start, by: ReachedBy.Enum.Imports }))
+      found,
+      unresolved: A.flatMap(waves, (wave) => wave.unresolved),
+      files: A.map(found, (file): Reached => ({ file, from: start, by: ReachedBy.Enum.Imports }))
     }
     return walk
   })

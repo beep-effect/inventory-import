@@ -166,13 +166,17 @@ describe("MySteps on the memory host", () => {
         const sawUndone = yield* Effect.reduce(
           [3, 2, 1],
           () => 0,
-          (sawUndone, change) =>
-            Effect.gen(function* () {
-              const under = yield* a.MyStepUnder({ importId, change })
-              assertTrue(O.isSome(under))
-              yield* synced(a.UndoRowStep(undo({ undo: change, ...under.value, sawUndone })))
-              return change
-            })
+          Effect.fnUntraced(function* (sawUndone, change): Effect.fn.Return<
+            number,
+            | Effect.Error<ReturnType<MemberClient["MyStepUnder"]>>
+            | Effect.Error<ReturnType<MemberClient["UndoRowStep"]>>
+            | ConsistencyTimeout
+          > {
+            const under = yield* a.MyStepUnder({ importId, change })
+            assertTrue(O.isSome(under))
+            yield* synced(a.UndoRowStep(undo({ undo: change, ...under.value, sawUndone })))
+            return change
+          })
         )
         const undone = yield* a.MySteps({ importId })
         expect(readyToRedo(undone.entries)).toEqual([1, 2, 3])

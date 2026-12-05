@@ -112,3 +112,5 @@ builders for aliases and reducer seeds. Direct file edits are confined to the as
 - Focused compiler runs identified thunk seeds for `Effect.reduce`, direct `Effect.succeedNone` and a typed AST
   write array. Those issues were corrected. Some package compiler runs reported diagnostics in the other migration
   files of the shared worktree. Hosted checking remains the integrated compiler and test gate.
+
+Benjamin subsequently chose to [treat all component names as data](../../../explorations/traits/decisions/2026-12-05-openapi-component-keys.md). The integrated implementation groups entries by their resolved name and maps each group to its first schema. The reserved-name regression exercises the public document transform.

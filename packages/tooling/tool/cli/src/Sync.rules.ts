@@ -21,11 +21,14 @@ import { $I } from "./internal/identity.ts"
 /** The widest line the formatter leaves alone (`printWidth` in `.oxfmtrc.json`). */
 export const printWidth = 120
 
-const quotedEnd = (text: string, start: number, limit: number): number => {
+const quotedEnd: {
+  (start: number, limit: number): (text: string) => number
+  (text: string, start: number, limit: number): number
+} = dual(3, (text: string, start: number, limit: number): number => {
   let i = start + 1
   while (i < limit && text[i] !== '"') i += text[i] === "\\" ? 2 : 1
   return i + 1
-}
+})
 
 /**
  * JSON-with-comments text with every comment turned into spaces, so an offset into the result is the same offset

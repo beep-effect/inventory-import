@@ -636,7 +636,7 @@ const setextOf = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<WrittenHead
       if (line === undefined || first === undefined || start === index) continue
       const level = underlineOf(line.text)
       if (O.isNone(level)) continue
-      const words = A.map(lines.slice(start, index), (word) => Str.trim(word.text))
+      const words = A.makeBy(index - start, (offset) => Str.trim(A.getUnsafe(lines, start + offset).text))
       yield WrittenHeading.make({ line: first.number, level: level.value, text: Str.trim(A.join(words, " ")) })
       start = index + 1
     }

@@ -56,12 +56,15 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
   const standalone = yield* Stream.runFoldEffect(
     Stream.fromIterable(HashMap.values(snapshot.objects), { chunkSize: 1 }),
     HashSet.empty<string>,
-    (matched, object) =>
-      Effect.gen(function* () {
-        const bytes = yield* fs.readFile(object.path)
-        const matches = yield* scanChunks({ target, chunks: [{ bytes, key: object.key }] })
-        return HashSet.union(matched, matches)
-      })
+    Effect.fnUntraced(function* (matched, object): Effect.fn.Return<
+      HashSet.HashSet<string>,
+      PlatformError.PlatformError,
+      Digest.Digest
+    > {
+      const bytes = yield* fs.readFile(object.path)
+      const matches = yield* scanChunks({ target, chunks: [{ bytes, key: object.key }] })
+      return HashSet.union(matched, matches)
+    })
   )
   const segments = Iterable.flatMap(snapshot.captures, ({ sender, run, manifest }) => {
     const prefix = `evidence/${sender.person}/${sender.machine}/${run}`
@@ -75,8 +78,14 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
   })
   const referenced = HashSet.fromIterable(Iterable.map(segments, ({ key }) => key))
   const ranges = yield* Stream.fromIterable(segments, { chunkSize: 1 }).pipe(
-    Stream.mapEffect(({ sender, segment, index, prefix, key }) =>
-      Effect.gen(function* () {
+    Stream.mapEffect(
+      Effect.fnUntraced(function* ({
+        sender,
+        segment,
+        index,
+        prefix,
+        key
+      }): Effect.fn.Return<O.Option<Range>, RebuildStopped> {
         if (!Cursor.guards.Bytes(segment.cursor)) return O.none<Range>()
         const object = HashMap.get(snapshot.objects, key)
         if (O.isNone(object)) return yield* incomplete(key)
@@ -115,46 +124,59 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
   const joined = yield* Effect.reduce(
     R.values(A.groupBy(ranges, (range) => range.source)),
     HashSet.empty<string>,
-    (joined, group) =>
-      Effect.gen(function* () {
-        const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}:${range.object.digest}`)
-        const ordered = A.sort(A.map(R.values(aliases), A.headNonEmpty), byOffset)
-        const scanned = yield* Effect.reduce(
-          ordered,
-          () => ({ to: 0, suffix: A.empty<{ readonly bytes: Uint8Array; readonly key: string }>(), joined }),
-          ({ to, suffix, joined }, range) =>
-            Effect.gen(function* () {
-              if (range.from !== to || range.to < range.from) return yield* incomplete(range.object.key)
-              const bytes = yield* fs.readFile(range.object.path)
-              if (bytes.length !== range.to - range.from) return yield* incomplete(range.object.key)
-              const key = `${range.from}:${range.to}:${range.object.digest}`
-              // A crossing window needs at most length-1 new bytes and length-1 earlier bytes.
-              const boundary = yield* scanChunks({
-                target,
-                chunks: [...suffix, { key, bytes: bytes.subarray(0, target.byteLength - 1) }]
-              })
-              const matches = Iterable.flatMap(boundary, (id) =>
-                Iterable.map(aliases[id] ?? [], (occurrence) => occurrence.key)
-              )
-              const pieces = A.append(suffix, { key, bytes })
-              const keep = A.unfold({ index: pieces.length - 1, left: target.byteLength - 1 }, ({ index, left }) => {
-                const piece = pieces[index]
-                if (piece === undefined || left === 0) return O.none()
-                const tail = new Uint8Array(piece.bytes.subarray(Math.max(0, piece.bytes.length - left)))
-                return O.some([
-                  { key: piece.key, bytes: tail },
-                  { index: index - 1, left: left - tail.length }
-                ] as const)
-              })
-              return {
-                to: range.to,
-                suffix: A.reverse(keep),
-                joined: Iterable.reduce(matches, joined, (all, match) => HashSet.add(all, match))
-              }
-            })
-        )
-        return scanned.joined
-      })
+    Effect.fnUntraced(function* (joined, group): Effect.fn.Return<
+      HashSet.HashSet<string>,
+      PlatformError.PlatformError | RebuildStopped,
+      Digest.Digest
+    > {
+      const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}:${range.object.digest}`)
+      const ordered = A.sort(A.map(R.values(aliases), A.headNonEmpty), byOffset)
+      const scanned = yield* Effect.reduce(
+        ordered,
+        () => ({ to: 0, suffix: A.empty<{ readonly bytes: Uint8Array; readonly key: string }>(), joined }),
+        Effect.fnUntraced(function* (
+          { to, suffix, joined },
+          range
+        ): Effect.fn.Return<
+          {
+            readonly to: number
+            readonly suffix: Array<{ readonly bytes: Uint8Array; readonly key: string }>
+            readonly joined: HashSet.HashSet<string>
+          },
+          PlatformError.PlatformError | RebuildStopped,
+          Digest.Digest
+        > {
+          if (range.from !== to || range.to < range.from) return yield* incomplete(range.object.key)
+          const bytes = yield* fs.readFile(range.object.path)
+          if (bytes.length !== range.to - range.from) return yield* incomplete(range.object.key)
+          const key = `${range.from}:${range.to}:${range.object.digest}`
+          // A crossing window needs at most length-1 new bytes and length-1 earlier bytes.
+          const boundary = yield* scanChunks({
+            target,
+            chunks: [...suffix, { key, bytes: bytes.subarray(0, target.byteLength - 1) }]
+          })
+          const matches = Iterable.flatMap(boundary, (id) =>
+            Iterable.map(aliases[id] ?? [], (occurrence) => occurrence.key)
+          )
+          const pieces = A.append(suffix, { key, bytes })
+          const keep = A.unfold({ index: pieces.length - 1, left: target.byteLength - 1 }, ({ index, left }) => {
+            const piece = pieces[index]
+            if (piece === undefined || left === 0) return O.none()
+            const tail = new Uint8Array(piece.bytes.subarray(Math.max(0, piece.bytes.length - left)))
+            return O.some([
+              { key: piece.key, bytes: tail },
+              { index: index - 1, left: left - tail.length }
+            ] as const)
+          })
+          return {
+            to: range.to,
+            suffix: A.reverse(keep),
+            joined: Iterable.reduce(matches, joined, (all, match) => HashSet.add(all, match))
+          }
+        })
+      )
+      return scanned.joined
+    })
   )
   const standaloneEdits = HashMap.fromIterable(
     Iterable.filterMap(
@@ -170,45 +192,45 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
   const edits = yield* Effect.reduce(
     snapshot.captures,
     () => standaloneEdits,
-    (edits, { sender, run, manifest }) =>
-      Effect.gen(function* () {
-        const prefix = `evidence/${sender.person}/${sender.machine}/${run}`
-        const key = `${prefix}/manifest.json`
-        const old = HashMap.get(snapshot.objects, key)
-        if (O.isNone(old)) return yield* incomplete(key)
-        const retained = A.filter(
-          manifest.segments,
-          (segment, index) =>
-            !HashSet.has(standalone, `${prefix}/segments/${segment.sha256}.seg`) &&
-            !HashSet.has(joined, `${prefix}:${index}`)
-        )
-        if (HashSet.has(standalone, key) && A.isReadonlyArrayNonEmpty(retained))
-          return yield* RebuildStopped.make({
-            reason: "The fingerprint matches a manifest that also describes surviving evidence. No erase started."
-          })
-        if (retained.length === manifest.segments.length) return edits
-        const kept = HashSet.fromIterable(A.map(retained, (segment) => segment.sha256))
-        const blobs = yield* Effect.reduce(
-          manifest.segments,
-          () => edits,
-          (edits, segment) =>
-            Effect.gen(function* () {
-              if (HashSet.has(kept, segment.sha256)) return edits
-              const blob = HashMap.get(snapshot.objects, `${prefix}/segments/${segment.sha256}.seg`)
-              if (O.isNone(blob)) return yield* incomplete(key)
-              return HashMap.set(
-                edits,
-                blob.value.key,
-                EraseEdit.make({ key: blob.value.key, before: blob.value.digest })
-              )
-            })
-        )
-        const replacement =
-          A.isReadonlyArrayNonEmpty(retained) && !HashSet.has(standalone, key)
-            ? { retained: Manifest.make({ ...manifest, segments: retained }) }
-            : {}
-        return HashMap.set(blobs, key, EraseEdit.make({ key, before: old.value.digest, ...replacement }))
-      })
+    Effect.fnUntraced(function* (
+      edits,
+      { sender, run, manifest }
+    ): Effect.fn.Return<HashMap.HashMap<string, EraseEdit>, RebuildStopped> {
+      const prefix = `evidence/${sender.person}/${sender.machine}/${run}`
+      const key = `${prefix}/manifest.json`
+      const old = HashMap.get(snapshot.objects, key)
+      if (O.isNone(old)) return yield* incomplete(key)
+      const retained = A.filter(
+        manifest.segments,
+        (segment, index) =>
+          !HashSet.has(standalone, `${prefix}/segments/${segment.sha256}.seg`) &&
+          !HashSet.has(joined, `${prefix}:${index}`)
+      )
+      if (HashSet.has(standalone, key) && A.isReadonlyArrayNonEmpty(retained))
+        return yield* RebuildStopped.make({
+          reason: "The fingerprint matches a manifest that also describes surviving evidence. No erase started."
+        })
+      if (retained.length === manifest.segments.length) return edits
+      const kept = HashSet.fromIterable(A.map(retained, (segment) => segment.sha256))
+      const blobs = yield* Effect.reduce(
+        manifest.segments,
+        () => edits,
+        Effect.fnUntraced(function* (edits, segment): Effect.fn.Return<
+          HashMap.HashMap<string, EraseEdit>,
+          RebuildStopped
+        > {
+          if (HashSet.has(kept, segment.sha256)) return edits
+          const blob = HashMap.get(snapshot.objects, `${prefix}/segments/${segment.sha256}.seg`)
+          if (O.isNone(blob)) return yield* incomplete(key)
+          return HashMap.set(edits, blob.value.key, EraseEdit.make({ key: blob.value.key, before: blob.value.digest }))
+        })
+      )
+      const replacement =
+        A.isReadonlyArrayNonEmpty(retained) && !HashSet.has(standalone, key)
+          ? { retained: Manifest.make({ ...manifest, segments: retained }) }
+          : {}
+      return HashMap.set(blobs, key, EraseEdit.make({ key, before: old.value.digest, ...replacement }))
+    })
   )
   return edits.pipe(HashMap.values, A.fromIterable)
 })

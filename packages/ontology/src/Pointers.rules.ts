@@ -351,8 +351,11 @@ const sameMark = S.toEquivalence(MarkReading)
  * A class and every class of the vocabulary it falls under, the class first: its local parent and its category parents
  * (decision 12), and theirs in turn. A cycle stops at the class seen twice.
  */
-const lineage = (vocabulary: Vocabulary, key: string): Iterable<string> =>
-  (function* () {
+const lineage: {
+  (key: string): (vocabulary: Vocabulary) => Iterable<string>
+  (vocabulary: Vocabulary, key: string): Iterable<string>
+} = dual(2, (vocabulary: Vocabulary, key: string): Iterable<string> =>
+  (function* (): Generator<string> {
     const pending = [key]
     const seen = MutableHashSet.empty<string>()
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
@@ -365,6 +368,7 @@ const lineage = (vocabulary: Vocabulary, key: string): Iterable<string> =>
       if (ParentLink.guards.Local(term.value.parent)) pending.push(term.value.parent.key)
     }
   })()
+)
 
 /** Whether `domain` is absent or names `key` or one of its ancestors. */
 const domainFits: {

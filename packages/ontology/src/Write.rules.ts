@@ -233,8 +233,12 @@ export const writeTurtle = Effect.fnUntraced(function* (
       },
       Text: (words) => ({ text: `"${quoted(words.value)}"@${words.language}`, prefix: O.none<string>() })
     })
-  const markPrefix = (used: HashSet.HashSet<string>, prefix: O.Option<string>) =>
+  const markPrefix: {
+    (prefix: O.Option<string>): (used: HashSet.HashSet<string>) => HashSet.HashSet<string>
+    (used: HashSet.HashSet<string>, prefix: O.Option<string>): HashSet.HashSet<string>
+  } = dual(2, (used: HashSet.HashSet<string>, prefix: O.Option<string>) =>
     O.isSome(prefix) ? HashSet.add(used, prefix.value) : used
+  )
   if (O.isSome(A.findFirst(projection.header, (line) => !S.is(HeaderLine)(line)))) {
     return yield* WriteRefused.make({ reason: "a header line holds a line break" })
   }

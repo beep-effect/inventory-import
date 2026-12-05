@@ -80,7 +80,12 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
   )
   const downloaded = Stream.mapEffect(
     keys,
-    Effect.fnUntraced(function* (key: string) {
+    Effect.fnUntraced(function* (
+      key: string
+    ): Effect.fn.Return<
+      { readonly evidence: LocalEvidence; readonly capture: O.Option<StoredCapture> },
+      PlatformError.PlatformError | RebuildStopped
+    > {
       const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
       if (prefix !== "evidence") return yield* stopped("an unrecognized evidence key")
       const [person, machine, run, file] = yield* S.decodeUnknownEffect(location)([

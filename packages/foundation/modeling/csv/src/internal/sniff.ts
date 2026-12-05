@@ -63,20 +63,21 @@ export const sniffDelimiter = (input: {
     candidates,
     O.none<{ readonly delimiter: CsvDelimiter; readonly delta: number; readonly average: number }>(),
     (best, delimiter) => {
-    const widths = widthsWith(sample, delimiter, limits)
-    const [first, ...rest] = widths
-    if (first === undefined) return best
-    const { delta } = A.reduce(rest, { previous: first, delta: 0 }, ({ previous, delta }, width) => ({
-      previous: width,
-      delta: delta + Math.abs(width - previous)
-    }))
-    const average = A.reduce(widths, 0, (sum, width) => sum + width) / widths.length
-    if (average <= 1.99) return best
-    const better = O.match(best, {
-      onNone: () => true,
-      onSome: (current) => delta < current.delta || (delta === current.delta && average > current.average)
-    })
-    return better ? O.some({ delimiter, delta, average }) : best
-  })
+      const widths = widthsWith(sample, delimiter, limits)
+      const [first, ...rest] = widths
+      if (first === undefined) return best
+      const { delta } = A.reduce(rest, { previous: first, delta: 0 }, ({ previous, delta }, width) => ({
+        previous: width,
+        delta: delta + Math.abs(width - previous)
+      }))
+      const average = A.reduce(widths, 0, (sum, width) => sum + width) / widths.length
+      if (average <= 1.99) return best
+      const better = O.match(best, {
+        onNone: () => true,
+        onSome: (current) => delta < current.delta || (delta === current.delta && average > current.average)
+      })
+      return better ? O.some({ delimiter, delta, average }) : best
+    }
+  )
   return O.map(best, (found) => found.delimiter)
 }

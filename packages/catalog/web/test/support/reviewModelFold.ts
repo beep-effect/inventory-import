@@ -1766,7 +1766,10 @@ export const screenReads = Effect.fnUntraced(function* (input: {
   const initialSnapshot = yield* read([])
   const replay = yield* Effect.forEach(
     pressed,
-    Effect.fnUntraced(function* (press, index) {
+    Effect.fnUntraced(function* (press, index): Effect.fn.Return<{
+      readonly apart: ReadonlyArray<string>
+      readonly saved: O.Option<{ readonly snapshot: ReviewSnapshot; readonly cursor: number }>
+    }> {
       const current = yield* read(press)
       const expected = readings[index]
       assertDefined(expected)
@@ -2115,6 +2118,24 @@ export const walk: {
     // With two people, some presses target a row the other person's last press named.
     const first: { readonly by: string; readonly rows: ReadonlyArray<string> } = { by: "", rows: [] }
     type Refusal = { readonly text: string; readonly previous: O.Option<Refusal> }
+    const startTally = {
+      last: first,
+      refusals: O.none<Refusal>(),
+      groupActs: 0,
+      groupUndos: 0,
+      rowActs: 0,
+      rowUndos: 0,
+      mostInForce: 0,
+      deepest: 0,
+      redos: 0,
+      groupRedos: 0,
+      rowRedos: 0,
+      splitGroups: 0,
+      stacked: A.empty<string>(),
+      noAnswer: 0,
+      groupedAfter: 0,
+      notYourStep: 0
+    }
     const {
       last: _last,
       refusals,
@@ -2125,25 +2146,8 @@ export const walk: {
       ...tally
     } = yield* Effect.reduce(
       picks,
-      () => ({
-        last: first,
-        refusals: O.none<Refusal>(),
-        groupActs: 0,
-        groupUndos: 0,
-        rowActs: 0,
-        rowUndos: 0,
-        mostInForce: 0,
-        deepest: 0,
-        redos: 0,
-        groupRedos: 0,
-        rowRedos: 0,
-        splitGroups: 0,
-        stacked: A.empty<string>(),
-        noAnswer: 0,
-        groupedAfter: 0,
-        notYourStep: 0
-      }),
-      Effect.fnUntraced(function* (tally, pick) {
+      () => startTally,
+      Effect.fnUntraced(function* (tally, pick): Effect.fn.Return<typeof startTally> {
         const actor = people === "Two" && pick >= 500_000 ? ana : dana
         const following = people === "Two" && tally.last.by !== actor.memberId && Math.floor(pick / 100_000) % 5 < 2
         const shown = live.look()

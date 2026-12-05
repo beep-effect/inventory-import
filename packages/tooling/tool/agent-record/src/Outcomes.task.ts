@@ -190,7 +190,10 @@ const sweepRepository = Effect.fn("outcomes.sweepRepository")(function* (input: 
   const { written } = yield* Effect.reduce(
     pending,
     () => ({ previous: checkpoint, written: 0 }),
-    Effect.fnUntraced(function* ({ previous, written }, line) {
+    Effect.fnUntraced(function* (
+      { previous, written },
+      line
+    ): Effect.fn.Return<{ readonly previous: CommitId | null; readonly written: number }, Failure, ProcessServices> {
       const commit = yield* readCommit({ line, previous })
       const payload = yield* observe(commit)
       const created = yield* client

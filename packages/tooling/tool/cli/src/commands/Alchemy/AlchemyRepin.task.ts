@@ -143,7 +143,11 @@ const fetchAll = Effect.fn("AlchemyRepin.fetchAll")(function* (
   return yield* Stream.runCollect(
     Stream.unfold(
       undefined,
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        readonly [Fetched, undefined] | undefined,
+        RepoError,
+        AlchemyRegistry | Deflate | Repo
+      > {
         for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
           const [name, named] = next
           const before = MutableHashMap.get(addresses, name)

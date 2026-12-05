@@ -57,14 +57,28 @@ export const fixDocRecords = Effect.fn("Docs.fixRecords")(function* (input: {
   const workspaceHash = yield* extractor.workspaceHash(all)
   const plans = yield* Effect.forEach(
     selected,
-    Effect.fnUntraced(function* (pkg) {
+    Effect.fnUntraced(function* (pkg): Effect.fn.Return<
+      {
+        readonly line: Line
+        readonly edits: ReadonlyArray<{ readonly path: string; readonly source: string; readonly next: string }>
+      },
+      RepoError
+    > {
       const packages = [pkg]
       const inputHash = yield* extractor.inputHash({ packages, workspaceHash })
       const model = yield* extractor.model({ packages, generatedAt: O.none(), inputHash })
       const byFile = A.groupBy(model.apis, (api) => api.source.file)
       const modules = yield* Effect.forEach(
         model.modules,
-        Effect.fnUntraced(function* (module) {
+        Effect.fnUntraced(function* (module): Effect.fn.Return<
+          O.Option<{
+            readonly places: number
+            readonly removed: number
+            readonly left: number
+            readonly change: O.Option<{ readonly path: string; readonly source: string; readonly next: string }>
+          }>,
+          RepoError
+        > {
           const records = byFile[module.file] ?? []
           if (kind !== "tags" && A.isReadonlyArrayEmpty(records)) return O.none()
           const path = repo.join(repo.root, module.file)

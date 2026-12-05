@@ -12,6 +12,7 @@ import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -162,8 +163,8 @@ export const partsOf = (
     MutableHashSet.add(seen, cell.format.id)
     return Result.succeed(cell.format)
   })
-  const styles = new Map(A.map(formats, (format, index) => [format.id, index + 1] as const))
-  const styleOf = (id: number): number => styles.get(id) ?? 0
+  const styles = MutableHashMap.fromIterable(Iterable.map(formats, (format, index) => [format.id, index + 1] as const))
+  const styleOf = (id: number): number => O.getOrElse(MutableHashMap.get(styles, id), () => 0)
   const custom = A.filter(formats, (format) => format.id >= FIRST_CUSTOM_FORMAT)
   const numFmts = A.isReadonlyArrayEmpty(custom)
     ? ""

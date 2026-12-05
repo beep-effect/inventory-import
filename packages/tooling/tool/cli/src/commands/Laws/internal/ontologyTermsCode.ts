@@ -555,7 +555,7 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   const second = MutableHashSet.empty<number>()
 
   /** Findings under one root, in the order the AST is read. */
-  function* read(root: Node, owner: O.Option<string>): Generator<Finding> {
+  function* read({ root, owner }: { readonly root: Node; readonly owner: O.Option<string> }): Generator<Finding> {
     const left: Array<Node> = [root]
     for (let node = left.pop(); node !== undefined; node = left.pop()) {
       const skipped: Array<string> = []
@@ -730,11 +730,11 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
     for (const statement of statements) {
       const declarations = declared(statement)
       if (A.isReadonlyArrayEmpty(declarations)) {
-        for (const finding of read(statement, O.none())) if (finding.kind !== "name") yield finding
+        for (const finding of read({ root: statement, owner: O.none() })) if (finding.kind !== "name") yield finding
         continue
       }
       for (const { constant, name, node } of declarations) {
-        const [reads, other] = A.partition(read(node, O.some(name)), (finding) =>
+        const [reads, other] = A.partition(read({ root: node, owner: O.some(name) }), (finding) =>
           finding.kind === "name" ? Result.succeed(finding.value) : Result.fail(finding)
         )
         yield* other

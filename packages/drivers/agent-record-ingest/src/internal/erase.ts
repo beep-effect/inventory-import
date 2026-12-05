@@ -95,16 +95,15 @@ export const eraseHandlers = (env: IngestBindings) => {
     const stamp = yield* Stream.runFoldEffect(
       pages,
       () => "",
-      (stamp, objects) =>
-        Effect.gen(function* () {
-          const entries = A.join(
-            A.map(objects, (entry) => `${entry.key.length}:${entry.key}:${entry.etag}`),
-            "\n"
-          )
-          const bytes = new TextEncoder().encode(stamp + entries)
-          const hashed = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: failed })
-          return Hex.encode(new Uint8Array(hashed))
-        })
+      Effect.fnUntraced(function* (stamp, objects): Effect.fn.Return<string, HttpApiError.InternalServerError> {
+        const entries = A.join(
+          A.map(objects, (entry) => `${entry.key.length}:${entry.key}:${entry.etag}`),
+          "\n"
+        )
+        const bytes = new TextEncoder().encode(stamp + entries)
+        const hashed = yield* Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", bytes), catch: failed })
+        return Hex.encode(new Uint8Array(hashed))
+      })
     )
     return Sha256.make(stamp)
   })
@@ -163,16 +162,15 @@ export const eraseHandlers = (env: IngestBindings) => {
         else {
           const selected = yield* Effect.forEach(
             keys,
-            (key) =>
-              Effect.gen(function* () {
-                const object = yield* read(key)
-                if (O.isNone(object)) return O.none()
-                const candidate = yield* textOf(object.value).pipe(
-                  Effect.flatMap(S.decodeEffect(candidateJson)),
-                  Effect.mapError(failed)
-                )
-                return A.some(candidate.segments, (sha256) => HashSet.has(removed, sha256)) ? O.some(key) : O.none()
-              }),
+            Effect.fnUntraced(function* (key): Effect.fn.Return<O.Option<string>, HttpApiError.InternalServerError> {
+              const object = yield* read(key)
+              if (O.isNone(object)) return O.none()
+              const candidate = yield* textOf(object.value).pipe(
+                Effect.flatMap(S.decodeEffect(candidateJson)),
+                Effect.mapError(failed)
+              )
+              return A.some(candidate.segments, (sha256) => HashSet.has(removed, sha256)) ? O.some(key) : O.none()
+            }),
             { concurrency: 1 }
           )
           matches = A.getSomes(selected)

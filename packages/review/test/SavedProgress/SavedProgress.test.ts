@@ -402,16 +402,22 @@ describe("saved progress", () => {
       undos: S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
     },
     Effect.fnUntraced(function* ({ steps, undos }): Effect.fn.Return<void, S.SchemaError> {
-      const press = (state: ReviewState, action: Action) =>
-        act({
-          columns: reviewColumns,
-          recheck: O.none(),
-          fixable: fixableBy([]),
-          rejects: false,
-          rows,
-          state,
-          action
-        }).state
+      const press: {
+        (action: Action): (state: ReviewState) => ReviewState
+        (state: ReviewState, action: Action): ReviewState
+      } = dual(
+        2,
+        (state: ReviewState, action: Action) =>
+          act({
+            columns: reviewColumns,
+            recheck: O.none(),
+            fixable: fixableBy([]),
+            rejects: false,
+            rows,
+            state,
+            action
+          }).state
+      )
       const written = A.reduce(steps, emptyState, (state, step) => {
         const row = rows[step.row]
         assertDefined(row)
@@ -420,11 +426,7 @@ describe("saved progress", () => {
           : Action.cases.Edit.make({ rowId: row.id, column: "qty", value: step.value })
         return press(state, action)
       })
-      const undone = A.reduce(
-        Array.from({ length: undos }, () => Action.cases.Undo.make({})),
-        written,
-        press
-      )
+      const undone = A.reduce(undos === 0 ? [] : A.makeBy(undos, () => Action.cases.Undo.make({})), written, press)
       // And one redo, so the redo history makes the trip too.
       const state = undos > 1 ? press(undone, Action.cases.Redo.make({})) : undone
       // What a refresh does: the decisions handed out, kept as JSON text, decoded and handed back.

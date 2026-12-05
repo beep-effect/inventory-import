@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -50,7 +51,7 @@ export const tradeEntries = (source: string): Result.Result<ReadonlyArray<Glossa
   const body = Str.slice(glossaryHeader.length + 2)(normalized)
   const entries = function* (): Generator<Result.Result<GlossaryEntry, string>> {
     let section = ""
-    const slugs = new Set<string>()
+    const slugs = MutableHashSet.empty<string>()
     for (const line of pipe(body, Str.replace(/\n {2}(?=\S)/g, " "), Str.split("\n"))) {
       if (Str.isEmpty(line)) continue
       if (Str.startsWith("## ")(line)) {
@@ -69,11 +70,11 @@ export const tradeEntries = (source: string): Result.Result<ReadonlyArray<Glossa
         return
       }
       const slug = slugOf(title)
-      if (Str.isEmpty(slug) || slugs.has(slug)) {
+      if (Str.isEmpty(slug) || MutableHashSet.has(slugs, slug)) {
         yield Result.fail(`duplicate or empty term identifier: ${title}`)
         return
       }
-      slugs.add(slug)
+      MutableHashSet.add(slugs, slug)
       yield Result.succeed({ slug, description, term: { type: "Term", title, description, section, mistake } })
     }
   }

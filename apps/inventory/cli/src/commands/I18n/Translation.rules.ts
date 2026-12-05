@@ -18,26 +18,17 @@ import { isMarkup, isSelectMessage, parseMessage, validate } from "messageformat
 
 const readPattern = (pattern: Model.Pattern) => {
   // Placeholders can move within a markup span, but moving across a tag changes what that tag applies to.
-  const markup = A.flatMap(pattern, (part, index) => (isMarkup(part) ? [{ part, index }] : []))
-  const expressions = (start: number, end: number) =>
-    A.reduce(pattern.slice(start, end), HashMap.empty<Model.Expression, number>(), (counts, part) =>
-      P.isString(part) || isMarkup(part)
-        ? counts
-        : HashMap.modifyAt(counts, part, (count) => O.some(O.getOrElse(count, () => 0) + 1))
-    )
-  const structure = [
-    ...A.flatMap(markup, ({ part, index }, position) => [
-      expressions((markup[position - 1]?.index ?? -1) + 1, index),
-      part
-    ]),
-    expressions(
-      A.last(markup).pipe(
-        O.map(({ index }) => index),
-        O.getOrElse(() => -1)
-      ) + 1,
-      pattern.length
-    )
-  ]
+  type Counts = HashMap.HashMap<Model.Expression, number>
+  const [trailing, spans] = A.mapAccum(
+    pattern,
+    HashMap.empty<Model.Expression, number>(),
+    (counts, part): readonly [Counts, ReadonlyArray<Counts | Model.Markup>] => {
+      if (P.isString(part)) return [counts, []]
+      if (isMarkup(part)) return [HashMap.empty(), [counts, part]]
+      return [HashMap.modifyAt(counts, part, (count) => O.some(O.getOrElse(count, () => 0) + 1)), []]
+    }
+  )
+  const structure = A.append(A.flatten(spans), trailing)
   return { structure, phrases: A.filter(pattern, P.isString) }
 }
 

@@ -124,12 +124,7 @@ describe("signing out", () => {
       t.registry.mount(t.rows)
       const seen = yield* Effect.forEach(
         A.range(1, 10),
-        () =>
-          Effect.gen(function* () {
-            const value = AsyncResult.value(t.registry.get(t.rows))
-            yield* pass("10 millis")
-            return value
-          }),
+        () => Effect.sync(() => AsyncResult.value(t.registry.get(t.rows))).pipe(Effect.tap(() => pass("10 millis"))),
         { concurrency: 1 }
       )
       const first = seen[0]

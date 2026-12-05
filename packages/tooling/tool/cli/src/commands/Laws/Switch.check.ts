@@ -42,17 +42,19 @@ export const readSwitches = (input: { readonly file: string; readonly source: st
       inTree: (program) =>
         nodesIn({ program, pick: (node) => (node.type === "SwitchStatement" ? O.some(true) : O.none()) }),
       inScan: (code) =>
-        A.fromIterable(Iterable.flatMap(wordsOf(code), ({ at, after, before, word }) =>
-          word === "switch" &&
-              before !== "." &&
-              O.isSome(
-                Str.match(/^\s*(?:(?:\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\r\n\u2028\u2029]*)\s*)*\(/)(
-                  Str.slice(after)(code)
-                )
+        A.fromIterable(
+          Iterable.flatMap(wordsOf(code), ({ at, after, before, word }) =>
+            word === "switch" &&
+            before !== "." &&
+            O.isSome(
+              Str.match(/^\s*(?:(?:\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\r\n\u2028\u2029]*)\s*)*\(/)(
+                Str.slice(after)(code)
               )
-            ? [{ at, form: true as const }]
-            : []
-        ))
+            )
+              ? [{ at, form: true as const }]
+              : []
+          )
+        )
     }
   })
 

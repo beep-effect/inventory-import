@@ -211,7 +211,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     return O.none()
   }
   type Reachable = HashMap.HashMap<Node, string>
-  const expose = (reachable: Reachable, at: { readonly node: Node; readonly name: string }): Reachable => {
+  const expose: {
+    (at: { readonly node: Node; readonly name: string }): (reachable: Reachable) => Reachable
+    (reachable: Reachable, at: { readonly node: Node; readonly name: string }): Reachable
+  } = dual(2, (reachable: Reachable, at: { readonly node: Node; readonly name: string }): Reachable => {
     const value = resolve(at.node)
     if (HashMap.has(reachable, value)) return reachable
     const next = HashMap.set(reachable, value, at.name)
@@ -235,8 +238,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         return O.isSome(entry) ? expose(seen, { node: entry.value, name: O.getOrElse(key, () => "") }) : seen
       })
     return next
-  }
-  const exposeExports = (reachable: Reachable, body: Node): Reachable => {
+  })
+  const exposeExports: {
+    (body: Node): (reachable: Reachable) => Reachable
+    (reachable: Reachable, body: Node): Reachable
+  } = dual(2, (reachable: Reachable, body: Node): Reachable => {
     const names = exportedNames(body)
     return A.reduce(list(body, "body"), reachable, (seen, statement) => {
       const decl = O.getOrElse(bareAt(statement, "declaration"), () => statement)
@@ -258,7 +264,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         })
       return bound
     })
-  }
+  })
   const reachable = exposeExports(HashMap.empty(), program)
   // These indexes are shared by declaration readers and the pre-order walk.
   let declarationNames = HashMap.empty<number, string>()

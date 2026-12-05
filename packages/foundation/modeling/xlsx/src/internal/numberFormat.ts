@@ -11,8 +11,8 @@
  */
 
 import * as A from "effect/Array"
-import * as Iterable from "effect/Iterable"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -171,7 +171,10 @@ const literalFrom: {
       if (c === "[" && code[i + 1] === "$") {
         const end = blockEnd(code, i)
         const inside = Str.slice(i + 2, end - 1)(code)
-        const piece = O.match(Str.indexOf("-")(inside), { onNone: () => inside, onSome: (dash) => Str.slice(0, dash)(inside) })
+        const piece = O.match(Str.indexOf("-")(inside), {
+          onNone: () => inside,
+          onSome: (dash) => Str.slice(0, dash)(inside)
+        })
         return O.some([[piece, end], end])
       }
       return Str.includes(c)(bareLiteral) ? O.some([[c, i + 1], i + 1]) : O.none()
@@ -235,7 +238,7 @@ export const renderGeneral = (value: number): string => {
 
 const grouped = (digits: string): string => {
   const first = digits.length % 3
-  const groups = A.unfold(first, (i) => i < digits.length ? O.some([Str.slice(i, i + 3)(digits), i + 3]) : O.none())
+  const groups = A.unfold(first, (i) => (i < digits.length ? O.some([Str.slice(i, i + 3)(digits), i + 3]) : O.none()))
   return A.join(first === 0 ? groups : A.prepend(groups, Str.slice(0, first)(digits)), ",")
 }
 
@@ -385,8 +388,7 @@ const dateLetterFrom: {
 const resolveMinutes = (tokens: ReadonlyArray<DateToken>): ReadonlyArray<DateToken> => {
   const [, resolved] = A.mapAccum(A.reverse(tokens), "", (after, token) => {
     if (DateToken.isAnyOf(["Text", "AmPm"])(token)) return [after, token]
-    if (DateToken.guards.Month(token) && after === "Second")
-      return [after, DateToken.cases.Minute.make({ n: token.n })]
+    if (DateToken.guards.Month(token) && after === "Second") return [after, DateToken.cases.Minute.make({ n: token.n })]
     return [token.t, token]
   })
   return A.reverse(resolved)
@@ -394,31 +396,34 @@ const resolveMinutes = (tokens: ReadonlyArray<DateToken>): ReadonlyArray<DateTok
 
 /** The tokens of a date format, or None when it holds something this package does not render. */
 const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
-  const tokens = Iterable.unfold({ i: 0, last: "" }, ({ i, last }): O.Option<readonly [O.Option<DateToken>, { i: number; last: string }]> => {
-    while (i < section.length) {
-      const c = Str.slice(i, i + 1)(section)
-      if (c === "*") {
-        i += 2
-        continue
+  const tokens = Iterable.unfold(
+    { i: 0, last: "" },
+    ({ i, last }): O.Option<readonly [O.Option<DateToken>, { i: number; last: string }]> => {
+      while (i < section.length) {
+        const c = Str.slice(i, i + 1)(section)
+        if (c === "*") {
+          i += 2
+          continue
+        }
+        if (c === "[") {
+          const end = blockEnd(section, i)
+          if (elapsed.test(Str.slice(i, end)(section))) return O.some([O.none(), { i: end, last }])
+          i = end
+          continue
+        }
+        const lower = Str.toLowerCase(c)
+        if (isDateTokenLetter(lower)) {
+          const [token, next] = dateLetterFrom(section, i, lower, last)
+          return O.some([O.some(token), { i: next, last: lower }])
+        }
+        const literal = dateTextFrom(section, i, c)
+        if (O.isNone(literal)) return O.some([O.none(), { i: section.length, last }])
+        const [v, next] = literal.value
+        return O.some([O.some(DateToken.cases.Text.make({ v })), { i: next, last }])
       }
-      if (c === "[") {
-        const end = blockEnd(section, i)
-        if (elapsed.test(Str.slice(i, end)(section))) return O.some([O.none(), { i: end, last }])
-        i = end
-        continue
-      }
-      const lower = Str.toLowerCase(c)
-      if (isDateTokenLetter(lower)) {
-        const [token, next] = dateLetterFrom(section, i, lower, last)
-        return O.some([O.some(token), { i: next, last: lower }])
-      }
-      const literal = dateTextFrom(section, i, c)
-      if (O.isNone(literal)) return O.some([O.none(), { i: section.length, last }])
-      const [v, next] = literal.value
-      return O.some([O.some(DateToken.cases.Text.make({ v })), { i: next, last }])
+      return O.none()
     }
-    return O.none()
-  })
+  )
   return O.map(O.all(tokens), resolveMinutes)
 }
 

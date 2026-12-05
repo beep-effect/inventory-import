@@ -345,7 +345,22 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const initial: ReadonlyArray<string> = A.of(`${cli}/${writer}`)
       const waves = Stream.unfold(
         { seen: initial, frontier: initial, packages: A.empty<string>() },
-        Effect.fnUntraced(function* ({ seen, frontier, packages }) {
+        Effect.fnUntraced(function* ({
+          seen,
+          frontier,
+          packages
+        }): Effect.fn.Return<
+          | readonly [
+              { readonly seen: ReadonlyArray<string>; readonly packages: Array<string> },
+              {
+                readonly seen: ReadonlyArray<string>
+                readonly frontier: ReadonlyArray<string>
+                readonly packages: Array<string>
+              }
+            ]
+          | undefined,
+          RepoError
+        > {
           if (A.isReadonlyArrayEmpty(frontier)) return undefined
           const specifiers = yield* Effect.forEach(
             frontier,

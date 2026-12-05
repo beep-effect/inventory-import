@@ -8,10 +8,12 @@
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -166,130 +168,156 @@ const build: {
     const original = totalCells(columns, row.cells)
     if (ReviewRow.isStored(row))
       return { row, status: "Stored", cells: original, original, written: row.cells, marks: {} }
-    // Marks and written cells are gathered in hash maps, not plain objects: a column named `__proto__` is a key like any
-    // other, never the object's prototype.
-    const marked = MutableHashMap.empty<string, CellMark>()
-    const writes = MutableHashMap.empty<string, string>()
+    type Written = { readonly column: string; readonly mark: CellMark; readonly value: string }
     const reverted = O.isSome(decision) ? decision.value.reverted : noColumns
-    // Where a fix the person undid or rejected stays rejected (`rejects`), its problem is left without the proposal:
-    // the file's value stands and the row waits for a typed value.
+    // Where a fix the person undid or rejected stays rejected, the file's value stands and the row waits.
     const gone = (fix: O.Option<Fix>): boolean => rejects && O.exists(fix, (fix) => A.contains(reverted, fix.column))
     const settled = (problem: Problem): Problem =>
       gone(Problem.fixOf(problem)) ? Problem.withoutFix(problem) : problem
-    const open: Array<Problem> = A.map(O.toArray(ReviewRow.problemOf(row)), settled)
+    const initial = O.map(ReviewRow.problemOf(row), settled)
     const accepted = O.isSome(decision) ? decision.value.accepted : noColumns
     const edits = O.isSome(decision) ? decision.value.edits : noEdits
-    let auto = false
-    let took = false
+    const appliedByColumn = R.fromEntries(
+      Iterable.filterMap(row.applied, (fix) => {
+        if (A.contains(reverted, fix.column)) return Result.failVoid
+        const took = A.contains(accepted, fix.column)
+        const mark = appliedMark(fix, originText(original, fix.column), took)
+        return Result.succeed([fix.column, { took, column: fix.column, mark, value: fix.to }] as const)
+      })
+    )
+    const applied = R.values(appliedByColumn)
+    const revertedProblems = A.filterMap(row.applied, (fix) =>
+      A.contains(reverted, fix.column)
+        ? Result.succeed(
+            Problem.make({
+              kind: fix.kind,
+              answer: rejects
+                ? ({ kind: "Type", column: fix.column } satisfies ProblemAnswer)
+                : ({ kind: "Fix", fix, column: O.some(fix.column) } satisfies ProblemAnswer),
+              reason: fix.reason
+            })
+          )
+        : Result.failVoid
+    )
+    const open = A.appendAll(O.toArray(initial), revertedProblems)
 
-    for (const fix of row.applied) {
-      if (A.contains(reverted, fix.column))
-        open.push(
-          Problem.make({
-            kind: fix.kind,
-            answer: rejects
-              ? ({ kind: "Type", column: fix.column } satisfies ProblemAnswer)
-              : ({ kind: "Fix", fix, column: O.some(fix.column) } satisfies ProblemAnswer),
-            reason: fix.reason
-          })
-        )
-      else {
-        const acceptedHere = A.contains(accepted, fix.column)
-        if (acceptedHere) took = true
-        else auto = true
-        MutableHashMap.set(marked, fix.column, appliedMark(fix, originText(original, fix.column), acceptedHere))
-        MutableHashMap.set(writes, fix.column, fix.to)
-      }
+    type Questions = {
+      readonly problem: O.Option<Problem>
+      readonly keeper: O.Option<string>
+      readonly rival: O.Option<Problem>
     }
-
-    let problem: O.Option<Problem> = O.none()
-    // The kept rival whose keep leaves this row out: a keep is one decision, on the kept row, and nothing is written
-    // here. A row the person kept, or typed a value on, is never left out this way: it stays a question.
-    let keeper: O.Option<string> = O.none()
-    // What such a row still offers: the problem it shared with the kept row, that row its one rival.
-    let rival: O.Option<Problem> = O.none()
     const own = ReviewDecision.protectsRival(decision)
-    for (const candidate of open) {
-      const column = Problem.columnOf(candidate)
-      if (O.exists(column, (column) => R.has(edits, column))) continue
-      const candidateFix = Problem.fixOf(candidate)
-      if (O.isSome(candidateFix) && A.contains(accepted, candidateFix.value.column)) {
-        const fix = candidateFix.value
-        MutableHashMap.set(marked, fix.column, appliedMark(fix, originText(original, fix.column), true))
-        MutableHashMap.set(writes, fix.column, fix.to)
-        took = true
-        continue
-      }
-      if (O.isSome(candidate.rivals)) {
-        const named = candidate.rivals.value
-        const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
-        const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.Kept(standing))
-        // The caller's rule already left the row out: the rival it names is the kept row, whatever is known of it here.
-        const keptFor = O.orElse(
-          O.map(keptRival, ([id]) => id),
-          () => O.flatMap(ReviewRow.leftOutOf(row), () => A.head(named))
-        )
-        if (!own && O.isSome(keptFor)) {
-          const id = keptFor.value
-          keeper = O.orElse(keeper, () => O.some(id))
-          rival = O.orElse(rival, () => O.some(Problem.withRivals(Problem.withoutFix(candidate), [id])))
-          continue
+    const first: Questions = { problem: O.none(), keeper: O.none(), rival: O.none() }
+    const [questions, answered] = A.mapAccum(
+      open,
+      first,
+      (state, candidate): readonly [Questions, O.Option<Written>] => {
+        const column = Problem.columnOf(candidate)
+        if (O.exists(column, (column) => R.has(edits, column))) return [state, O.none()]
+        const candidateFix = Problem.fixOf(candidate)
+        if (O.isSome(candidateFix) && A.contains(accepted, candidateFix.value.column)) {
+          const fix = candidateFix.value
+          return [
+            state,
+            O.some({
+              column: fix.column,
+              mark: appliedMark(fix, originText(original, fix.column), true),
+              value: fix.to
+            })
+          ]
         }
-        // Once a row is kept, its undecided rivals are left out for it: only a rival kept or decided on purpose still
-        // contends, and then both rows wait.
-        const kept = O.isSome(keptRival) || (O.isSome(decision) && remembersKeep(decision.value.place))
-        // The question names only the rivals that still contend: a rival gone, or left out by this keep, is no longer
-        // a row to compare with or to keep over.
-        const contending = A.map(
-          A.filter(
-            standings,
-            ([, standing]) => !(Standing.is.Gone(standing) || (kept && Standing.is.Undecided(standing)))
-          ),
-          ([id]) => id
-        )
-        if (A.isReadonlyArrayEmpty(contending)) continue
-        if (O.isNone(problem))
-          problem = O.some(contending.length === named.length ? candidate : Problem.withRivals(candidate, contending))
-        continue
+        if (O.isSome(candidate.rivals)) {
+          const named = candidate.rivals.value
+          const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
+          const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.Kept(standing))
+          // A caller-supplied leave-out names the kept row even when its standing is unknown here.
+          const keptFor = O.orElse(
+            O.map(keptRival, ([id]) => id),
+            () => O.flatMap(ReviewRow.leftOutOf(row), () => A.head(named))
+          )
+          if (!own && O.isSome(keptFor)) {
+            const id = keptFor.value
+            return [
+              {
+                ...state,
+                keeper: O.orElse(state.keeper, () => O.some(id)),
+                rival: O.orElse(state.rival, () => O.some(Problem.withRivals(Problem.withoutFix(candidate), [id])))
+              },
+              O.none()
+            ]
+          }
+          // Once a row is kept, only a rival kept or decided on purpose still contends.
+          const kept = O.isSome(keptRival) || (O.isSome(decision) && remembersKeep(decision.value.place))
+          const contending = A.map(
+            A.filter(
+              standings,
+              ([, standing]) => !(Standing.is.Gone(standing) || (kept && Standing.is.Undecided(standing)))
+            ),
+            ([id]) => id
+          )
+          if (A.isReadonlyArrayEmpty(contending) || O.isSome(state.problem)) return [state, O.none()]
+          return [
+            {
+              ...state,
+              problem: O.some(
+                contending.length === named.length ? candidate : Problem.withRivals(candidate, contending)
+              )
+            },
+            O.none()
+          ]
+        }
+        return [{ ...state, problem: O.orElse(state.problem, () => O.some(candidate)) }, O.none()]
       }
-      if (O.isNone(problem)) problem = O.some(candidate)
-    }
-    // A kept row names this one as its rival though the problem shown here is another: its keep leaves this row out too.
-    if (!own && O.isNone(keeper)) keeper = rivals.keeperOf(row.id)
-
-    let typed = false
-    for (const [column, value] of R.toEntries(edits)) {
-      MutableHashMap.set(marked, column, typedMark(originText(original, column), value))
-      MutableHashMap.set(writes, column, value)
-      typed = true
-    }
-    // Only a write needs its own sparse working copy; a plain row already has an immutable source record. Spread and
-    // `R.fromEntries` define own keys, so a written `__proto__` is kept as a cell.
-    const cells: Record<string, string> =
-      MutableHashMap.size(writes) === 0 ? row.cells : { ...row.cells, ...R.fromEntries(writes) }
-    // The caller's rules never saw a typed value, so they look at the row again. Accepted fixes came from them.
-    // What the rules say then stands, a row they find nothing wrong with included: a pick written to another column
-    // (an empty Discontinued on) settles a question asked on this one. Only a copy's problem is kept when they find
-    // nothing, since whether it was kept is a decision they do not see.
-    if (typed && O.isSome(recheck))
-      problem = O.orElse(recheck.value({ row, cells }), () => O.filter(problem, (problem) => O.isSome(problem.rivals)))
-    problem = O.map(problem, settled)
+    )
+    // A kept row can name this one even when the problem shown here names no rival.
+    const keeper = own ? questions.keeper : O.orElse(questions.keeper, () => rivals.keeperOf(row.id))
+    const edited = A.map(R.toEntries(edits), ([column, value]): Written => ({
+      column,
+      mark: typedMark(originText(original, column), value),
+      value
+    }))
+    const typed = A.isReadonlyArrayNonEmpty(edited)
+    const taken = A.getSomes(answered)
+    const took = A.isReadonlyArrayNonEmpty(taken) || A.some(applied, (fix) => fix.took)
+    const auto = A.some(applied, (fix) => !fix.took)
+    const writes = [...applied, ...taken, ...edited]
+    // An untouched row reuses the source record. Record construction also keeps a written `__proto__` as an own key.
+    const cells = A.isReadonlyArrayEmpty(writes)
+      ? row.cells
+      : { ...row.cells, ...R.fromEntries(A.map(writes, ({ column, value }) => [column, value] as const)) }
+    // The caller's rules see typed values on the second pass. A copy's problem remains when those rules find nothing.
+    const rechecked =
+      typed && O.isSome(recheck)
+        ? O.orElse(recheck.value({ row, cells }), () =>
+            O.filter(questions.problem, (problem) => O.isSome(problem.rivals))
+          )
+        : questions.problem
+    const problem = O.map(rechecked, settled)
 
     const complete = auto || took || typed ? totalCells(columns, cells) : original
-    const proposal = O.flatMap(problem, Problem.fixOf)
-    if (O.isSome(proposal) && !leftOutRow(decision)) {
-      const fix = proposal.value
-      MutableHashMap.set(marked, fix.column, proposalMark(fix, originText(complete, fix.column)))
-    }
+    const proposal = leftOutRow(decision) ? O.none() : O.flatMap(problem, Problem.fixOf)
+    const marks = R.fromEntries(
+      A.appendAll(
+        A.map(writes, ({ column, mark }) => [column, mark] as const),
+        O.toArray(O.map(proposal, (fix) => [fix.column, proposalMark(fix, originText(complete, fix.column))] as const))
+      )
+    )
 
     // Left out by the caller's rule, or by this one: the sentence that says why, naming the kept row.
     const supplied = ReviewRow.leftOutOf(row)
     const keptBy = leftOutRow(decision) || O.isSome(supplied) ? O.none() : O.map(keeper, rivals.name)
     const ruled = leftOutRow(decision) ? O.none() : O.orElse(supplied, () => O.map(keptBy, leftOutForKept))
-    const common = { row, cells: complete, original, written: cells, marks: R.fromEntries(marked) }
+    const common = { row, cells: complete, original, written: cells, marks }
     if (leftOutRow(decision) || O.isSome(ruled))
       // What a row left out by a keep still offers. It is not asked and not counted.
-      return { ...common, status: "Out", problem, keptBy, leftOut: ruled, rival: O.flatMap(ruled, () => rival) }
+      return {
+        ...common,
+        status: "Out",
+        problem,
+        keptBy,
+        leftOut: ruled,
+        rival: O.flatMap(ruled, () => questions.rival)
+      }
     if (O.isSome(problem)) {
       // A problem nothing here can settle is counted apart from the ones the person can decide.
       if (!fixable(problem.value.kind)) return { ...common, status: "Cannot", problem: problem.value }
@@ -363,37 +391,38 @@ export function viewRows(input: {
         ? Standing.Enum.Decided
         : Standing.Enum.Undecided
   })
-  const keptOver = MutableHashMap.empty<string, string>()
-  // The kept rows a row is left out for now: by this rule, or by the caller's (it names the kept row first).
-  const keeping = MutableHashSet.empty<string>()
-  if (!none) {
-    let anyKept = false
-    for (const [rowId, decision] of decisions) {
-      if (!isKept(decision.place)) continue
-      anyKept = true
+  const kept = Iterable.reduce(
+    decisions,
+    { any: false, over: HashMap.empty<string, string>(), keeping: HashSet.empty<string>() },
+    (found, [rowId, decision]) => {
+      if (!isKept(decision.place)) return found
       const problem = O.flatMap(MutableHashMap.get(indexed(), rowId), ReviewRow.problemOf)
-      if (O.isNone(problem) || O.isNone(problem.value.rivals)) continue
+      const active = found.any ? found : { ...found, any: true }
+      if (O.isNone(problem) || O.isNone(problem.value.rivals)) return active
       const column = Problem.columnOf(problem.value)
-      if (O.exists(column, (column) => R.has(decision.edits, column))) continue
-      for (const rival of problem.value.rivals.value) {
-        if (!MutableHashMap.has(keptOver, rival)) MutableHashMap.set(keptOver, rival, rowId)
-        if (Standing.is.Undecided(standing(rival, column))) MutableHashSet.add(keeping, rowId)
-      }
+      if (O.exists(column, (column) => R.has(decision.edits, column))) return active
+      return A.reduce(problem.value.rivals.value, active, (kept, rival) => ({
+        ...kept,
+        over: HashMap.has(kept.over, rival) ? kept.over : HashMap.set(kept.over, rival, rowId),
+        keeping: Standing.is.Undecided(standing(rival, column)) ? HashSet.add(kept.keeping, rowId) : kept.keeping
+      }))
     }
-    if (anyKept)
-      for (const row of input.rows) {
-        if (!RowStanding.guards.LeftOut(row.standing)) continue
-        const kept = O.flatMap(
+  )
+  // The caller's reason names the kept row first, even when the row's own displayed problem names nobody.
+  const keeping = kept.any
+    ? A.reduce(input.rows, kept.keeping, (keeping, row) => {
+        if (!RowStanding.guards.LeftOut(row.standing)) return keeping
+        const keeper = O.flatMap(
           O.flatMap(row.standing.problem, (problem) => problem.rivals),
           A.head
         )
-        if (O.isSome(kept)) MutableHashSet.add(keeping, kept.value)
-      }
-  }
+        return O.match(keeper, { onNone: () => keeping, onSome: (id) => HashSet.add(keeping, id) })
+      })
+    : kept.keeping
   const rivals: Rivals = {
-    keeperOf: (rowId) => MutableHashMap.get(keptOver, rowId),
+    keeperOf: (rowId) => HashMap.get(kept.over, rowId),
     standing,
-    keeps: (rowId) => MutableHashSet.has(keeping, rowId),
+    keeps: (rowId) => HashSet.has(keeping, rowId),
     name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: ReviewRow.nameOf })
   }
   return A.map(input.rows, (row) => {
@@ -401,8 +430,7 @@ export function viewRows(input: {
     if (
       O.isNone(decision) &&
       (none ||
-        (!O.exists(ReviewRow.problemOf(row), (problem) => O.isSome(problem.rivals)) &&
-          !MutableHashMap.has(keptOver, row.id)))
+        (!O.exists(ReviewRow.problemOf(row), (problem) => O.isSome(problem.rivals)) && !HashMap.has(kept.over, row.id)))
     ) {
       return viewUntouched(row, fixable, input.columns)
     }

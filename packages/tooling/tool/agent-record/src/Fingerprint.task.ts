@@ -32,8 +32,10 @@ export const scanChunks = Effect.fn("erase.scanChunks")(function* (input: {
     A.isReadonlyArrayNonEmpty(input.chunks) && input.chunks.length === 1
       ? A.headNonEmpty(input.chunks).bytes
       : Bytes.concat(A.map(input.chunks, (chunk) => chunk.bytes))
-  return yield* Stream.runFoldEffect(Stream.range(0, length - byteLength), HashSet.empty<string>, (matches, offset) =>
-    Effect.gen(function* () {
+  return yield* Stream.runFoldEffect(
+    Stream.range(0, length - byteLength),
+    HashSet.empty<string>,
+    Effect.fnUntraced(function* (matches, offset): Effect.fn.Return<HashSet.HashSet<string>> {
       if ((yield* digest.digestHex(Digest.sha256, bytes.subarray(offset, offset + byteLength))) !== fingerprint)
         return matches
       return A.reduce(input.chunks, { matches, start: 0 }, (state, chunk) => {

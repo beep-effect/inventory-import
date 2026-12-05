@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -768,7 +769,7 @@ const overlaps: {
  */
 const samePathsOnce = (paths: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<ReadonlyArray<string>> => {
   const unique = function* (): Generator<Result.Result<ReadonlyArray<string>, void>> {
-    const seen = new Set<string>()
+    const seen = MutableHashSet.empty<string>()
     for (const path of paths) {
       if (!tick({ count: path.length + 1 })) {
         yield Result.fail(undefined)
@@ -778,8 +779,8 @@ const samePathsOnce = (paths: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArr
         A.map(path, (key) => `${key.length}:${key}`),
         ""
       )
-      if (seen.has(spelled)) continue
-      seen.add(spelled)
+      if (MutableHashSet.has(seen, spelled)) continue
+      MutableHashSet.add(seen, spelled)
       yield Result.succeed(path)
     }
   }

@@ -486,7 +486,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       const computed = yield* Effect.reduce(
         configs,
         HashMap.empty<string, string>,
-        Effect.fnUntraced(function* (computed, config) {
+        Effect.fnUntraced(function* (computed, config): Effect.fn.Return<HashMap.HashMap<string, string>, RepoError> {
           const inputs = yield* Effect.try({
             try: () => {
               const texts = MutableHashMap.empty<string, string>()
@@ -509,7 +509,10 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
           return yield* Effect.reduce(
             inputs,
             () => computed,
-            Effect.fnUntraced(function* (hashes, [filename, content]) {
+            Effect.fnUntraced(function* (
+              hashes,
+              [filename, content]
+            ): Effect.fn.Return<HashMap.HashMap<string, string>> {
               const path = repo.relative(filename, repo.root)
               if (HashMap.has(hashes, path)) return hashes
               const hash = yield* repo.sha256(encoder.encode(content))

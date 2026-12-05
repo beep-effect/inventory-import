@@ -344,7 +344,13 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
   const visible = HashSet.fromIterable(files)
   const checked = yield* Effect.forEach(
     A.sort(A.filter(found.changed, isDecisionFile), Order.String),
-    Effect.fnUntraced(function* (file) {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<
+      | { readonly kind: "Skipped" }
+      | { readonly kind: "Added"; readonly file: string; readonly after: string }
+      | { readonly kind: "Missing"; readonly file: string; readonly before: string }
+      | { readonly kind: "Compared"; readonly heldAnswer: boolean; readonly findings: ReadonlyArray<FreezeFinding> },
+      RepoError | MainBase.Uncompared
+    > {
       const path = repo.join(repo.root, file)
       const exists = HashSet.has(visible, file)
       if (!HashSet.has(held, file)) {

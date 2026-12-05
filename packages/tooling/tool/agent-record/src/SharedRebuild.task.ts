@@ -100,25 +100,27 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   ).pipe(
     Stream.runFoldEffect(
       HashMap.empty<string, { readonly person: GitHubLogin; readonly machine: MachineName }>,
-      (senders, key) =>
-        Effect.gen(function* () {
-          const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-          const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
-            prefix,
-            personPart,
-            machinePart,
-            runPart,
-            A.join(rest, "/")
-          ])
-          const bytes = yield* client
-            .read({ query: { person, machine, run, file } })
-            .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
-          const folder = `${person}.${machine}.${run}`
-          const target = path.join(data, "sent", folder, file)
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-          yield* fs.writeFile(target, bytes)
-          return HashMap.set(senders, folder, { person, machine })
-        })
+      Effect.fnUntraced(function* (senders, key): Effect.fn.Return<
+        HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>,
+        S.SchemaError | RebuildStopped | PlatformError.PlatformError
+      > {
+        const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
+        const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+          prefix,
+          personPart,
+          machinePart,
+          runPart,
+          A.join(rest, "/")
+        ])
+        const bytes = yield* client
+          .read({ query: { person, machine, run, file } })
+          .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
+        const folder = `${person}.${machine}.${run}`
+        const target = path.join(data, "sent", folder, file)
+        yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+        yield* fs.writeFile(target, bytes)
+        return HashMap.set(senders, folder, { person, machine })
+      })
     )
   )
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())

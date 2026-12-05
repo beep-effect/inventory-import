@@ -272,26 +272,29 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   )
   const runs = yield* Effect.forEach(
     A.sort(A.dedupe(A.flatten(queues)), Str.Order),
-    (run) =>
-      Effect.gen(function* () {
-        const sender = senders === undefined ? O.none() : HashMap.get(senders, run)
-        const sent = path.join(data, "sent", run)
-        const evidence = (yield* fs.exists(sent))
-          ? yield* runEvidence({ folder: sent, run, sender, observeUnread })
-          : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread }).pipe(
-              Effect.result,
-              Effect.flatMap((attempt) =>
-                fs
-                  .exists(sent)
-                  .pipe(
-                    Effect.flatMap((moved) =>
-                      moved ? runEvidence({ folder: sent, run, sender, observeUnread }) : Effect.fromResult(attempt)
-                    )
+    Effect.fnUntraced(function* (run): Effect.fn.Return<
+      { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
+      PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path
+    > {
+      const sender = senders === undefined ? O.none() : HashMap.get(senders, run)
+      const sent = path.join(data, "sent", run)
+      const evidence = (yield* fs.exists(sent))
+        ? yield* runEvidence({ folder: sent, run, sender, observeUnread })
+        : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread }).pipe(
+            Effect.result,
+            Effect.flatMap((attempt) =>
+              fs
+                .exists(sent)
+                .pipe(
+                  Effect.flatMap((moved) =>
+                    moved ? runEvidence({ folder: sent, run, sender, observeUnread }) : Effect.fromResult(attempt)
                   )
-              )
+                )
             )
-        return evidence
-      }),
+          )
+      return evidence
+    }),
     { concurrency: 1 }
   )
   return {
@@ -397,33 +400,40 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       sessionDays: HashMap.empty<string, string>(),
       unreadFiles: Chunk.empty<{ readonly segment: Segment; readonly batch: DatedRows }>()
     }),
-    (state, group) =>
-      Effect.gen(function* () {
-        const replicas = A.groupBy(
-          A.sort(group, byOffset),
-          (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
-        )
-        const loaded = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
-        if (!A.isArrayNonEmpty(loaded)) return state
-        const location = A.headNonEmpty(group)
-        const key = fileKey(location)
-        const { segment } = location
-        const adapter = evidenceAdapter(segment.source.harness)
-        const batch = O.match(adapter, {
-          onNone: () => parseTranscript(loaded),
-          onSome: (reader) => reader.parse(loaded)
-        })
-        const observations = O.isNone(adapter)
-          ? Chunk.append(
-              state.observations,
-              observeFile({ key, scope: sourceFile({ segment, file: "" }), segment, batch })
-            )
-          : state.observations
-        if (!A.some(batch.rows, WitnessRow.guards.session))
-          return { ...state, observations, unreadFiles: Chunk.append(state.unreadFiles, { segment, batch }) }
-        const stats = yield* write({ state: state.stats, key, batch, repository: segment.source.repository })
-        return { ...state, stats, observations, sessionDays: HashMap.set(state.sessionDays, key, batch.day) }
+    Effect.fnUntraced(function* (state, group): Effect.fn.Return<
+      {
+        readonly stats: typeof initial
+        readonly observations: Chunk.Chunk<ObservedFile>
+        readonly sessionDays: HashMap.HashMap<string, string>
+        readonly unreadFiles: Chunk.Chunk<{ readonly segment: Segment; readonly batch: DatedRows }>
+      },
+      Failure
+    > {
+      const replicas = A.groupBy(
+        A.sort(group, byOffset),
+        (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
+      )
+      const loaded = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
+      if (!A.isArrayNonEmpty(loaded)) return state
+      const location = A.headNonEmpty(group)
+      const key = fileKey(location)
+      const { segment } = location
+      const adapter = evidenceAdapter(segment.source.harness)
+      const batch = O.match(adapter, {
+        onNone: () => parseTranscript(loaded),
+        onSome: (reader) => reader.parse(loaded)
       })
+      const observations = O.isNone(adapter)
+        ? Chunk.append(
+            state.observations,
+            observeFile({ key, scope: sourceFile({ segment, file: "" }), segment, batch })
+          )
+        : state.observations
+      if (!A.some(batch.rows, WitnessRow.guards.session))
+        return { ...state, observations, unreadFiles: Chunk.append(state.unreadFiles, { segment, batch }) }
+      const stats = yield* write({ state: state.stats, key, batch, repository: segment.source.repository })
+      return { ...state, stats, observations, sessionDays: HashMap.set(state.sessionDays, key, batch.day) }
+    })
   )
   const { counts, unreadByHarness, witnessedHarnesses } = yield* Effect.reduce(
     rebuilt.unreadFiles,

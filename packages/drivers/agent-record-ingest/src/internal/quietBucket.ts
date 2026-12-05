@@ -114,31 +114,35 @@ const arrivals = Effect.fnUntraced(function* ({
   const { found } = yield* Stream.fromIterable(A.sort(objects, newest)).pipe(
     Stream.scanEffect(
       () => ({ missing, found: Chunk.empty<Arrival>() }),
-      (state, object) =>
-        Effect.gen(function* () {
-          if (HashSet.size(state.missing) === 0) return state
-          const person = object.customMetadata?.person
-          const machine = object.customMetadata?.machine
-          if (!HashSet.some(state.missing, (key) => Str.startsWith(`${person}/${machine}/`)(key))) return state
-          const receipts = yield* receivedHarnesses({ bucket, key: object.key })
-          return yield* Effect.reduce(
-            receipts,
-            () => state,
-            (state, receipt) =>
-              Effect.gen(function* () {
-                const harness = receipt.source.harness
-                const key = `${person}/${machine}/${harness}`
-                if (!HashSet.has(state.missing, key)) return state
-                const arrival = yield* S.decodeUnknownEffect(Arrival)({
-                  person,
-                  machine,
-                  harness,
-                  receivedAt: stamp(object)
-                }).pipe(Effect.mapError(failed))
-                return { found: Chunk.append(state.found, arrival), missing: HashSet.remove(state.missing, key) }
-              })
-          )
-        })
+      Effect.fnUntraced(function* (state, object): Effect.fn.Return<
+        { readonly missing: HashSet.HashSet<string>; readonly found: Chunk.Chunk<Arrival> },
+        Failed
+      > {
+        if (HashSet.size(state.missing) === 0) return state
+        const person = object.customMetadata?.person
+        const machine = object.customMetadata?.machine
+        if (!HashSet.some(state.missing, (key) => Str.startsWith(`${person}/${machine}/`)(key))) return state
+        const receipts = yield* receivedHarnesses({ bucket, key: object.key })
+        return yield* Effect.reduce(
+          receipts,
+          () => state,
+          Effect.fnUntraced(function* (state, receipt): Effect.fn.Return<
+            { readonly missing: HashSet.HashSet<string>; readonly found: Chunk.Chunk<Arrival> },
+            Failed
+          > {
+            const harness = receipt.source.harness
+            const key = `${person}/${machine}/${harness}`
+            if (!HashSet.has(state.missing, key)) return state
+            const arrival = yield* S.decodeUnknownEffect(Arrival)({
+              person,
+              machine,
+              harness,
+              receivedAt: stamp(object)
+            }).pipe(Effect.mapError(failed))
+            return { found: Chunk.append(state.found, arrival), missing: HashSet.remove(state.missing, key) }
+          })
+        )
+      })
     ),
     Stream.takeUntil((state) => HashSet.size(state.missing) === 0),
     Stream.runLast,
@@ -218,13 +222,12 @@ export const quietBucketLayer = (env: QuietBindings) =>
         const tokens = yield* list({ bucket, prefix: "tokens/", keep: () => true })
         const grants = yield* Effect.forEach(
           tokens,
-          (token) =>
-            Effect.gen(function* () {
-              const text = yield* read({ bucket, key: token.key })
-              return O.isSome(text)
-                ? yield* S.decodeEffect(grantsJson)(text.value).pipe(Effect.mapError(failed), Effect.asSome)
-                : O.none()
-            }),
+          Effect.fnUntraced(function* (token): Effect.fn.Return<O.Option<WriterGrant>, Failed> {
+            const text = yield* read({ bucket, key: token.key })
+            return O.isSome(text)
+              ? yield* S.decodeEffect(grantsJson)(text.value).pipe(Effect.mapError(failed), Effect.asSome)
+              : O.none()
+          }),
           { concurrency: 1 }
         ).pipe(Effect.map(A.getSomes))
         const receipts = yield* arrivals({ bucket, grants })

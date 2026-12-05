@@ -148,7 +148,10 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   const numFmts = child({ of: root, name: "numFmts" })
   const codes = HashMap.fromIterable(
     A.filterMap(
-      O.getOrElse(O.map(numFmts, (of) => children({ of, name: "numFmt" })), A.empty),
+      O.getOrElse(
+        O.map(numFmts, (of) => children({ of, name: "numFmt" })),
+        A.empty
+      ),
       (numFmt) => {
         const id = Number(numFmt.attributes["numFmtId"])
         const code = numFmt.attributes["formatCode"] ?? ""
@@ -249,9 +252,13 @@ const stringsOf = Effect.fnUntraced(function* (input: {
     Comment: () => O.none<string>(),
     ProcessingInstruction: () => O.none<string>()
   })
-  const strings = yield* eventsOf({ path: input.path, body: Stream.make(input.bytes), cellChars: input.limits.maxCellChars }).pipe(
+  const strings = yield* eventsOf({
+    path: input.path,
+    body: Stream.make(input.bytes),
+    cellChars: input.limits.maxCellChars
+  }).pipe(
     Stream.takeWhile(() => O.isNone(failed)),
-    Stream.filterMap(Filter.fromPredicateOption((event) => O.isNone(failed) ? step(event) : O.none())),
+    Stream.filterMap(Filter.fromPredicateOption((event) => (O.isNone(failed) ? step(event) : O.none()))),
     Stream.runCollect
   )
   if (O.isSome(failed)) {
@@ -411,8 +418,11 @@ export const open = Effect.fnUntraced(function* (input: {
   const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
   let count = 0
   const sheets = yield* Effect.filterMapEffect(
-    O.getOrElse(O.map(listed, (of) => children({ of, name: "sheet" })), A.empty),
-    (sheet) => Effect.gen(function* () {
+    O.getOrElse(
+      O.map(listed, (of) => children({ of, name: "sheet" })),
+      A.empty
+    ),
+    Effect.fnUntraced(function* (sheet): Effect.fn.Return<Result.Result<SheetEntry, void>, XlsxFatal> {
       const id = attribute({ attributes: sheet.attributes, name: "id" })
       const link = O.flatMap(id, (value) => A.findFirst(links, (r) => r.id === value))
       if (O.isNone(link))
@@ -424,7 +434,8 @@ export const open = Effect.fnUntraced(function* (input: {
       }
       const written = sheet.attributes["name"] ?? ""
       const name = Str.isEmpty(written) ? `Sheet${count + 1}` : written
-      if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
+      if (!S.is(XlsxSheetName)(name))
+        return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
       const key = sheetNameKey(name)
       if (MutableHashSet.has(names, key)) {
         return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
@@ -438,8 +449,7 @@ export const open = Effect.fnUntraced(function* (input: {
         })
       )
       count += 1
-      if (count > limits.maxSheets)
-        return yield* Effect.fail(stop(LimitExceeded.make({ limit: "Sheets", path: "" })))
+      if (count > limits.maxSheets) return yield* Effect.fail(stop(LimitExceeded.make({ limit: "Sheets", path: "" })))
       return Result.succeed(entry)
     }),
     { concurrency: 1 }
@@ -467,7 +477,8 @@ export const open = Effect.fnUntraced(function* (input: {
     : []
   const dropped = A.filterMap(first.paths, (path) => {
     if (path.length > 1024 || Str.endsWith(".rels")(path) || path === "[Content_Types].xml") return Result.failVoid
-    if (!MutableHashSet.has(read, path)) return Result.succeed(XlsxDroppedPart.make({ path, kind: droppedKindOf(path) }))
+    if (!MutableHashSet.has(read, path))
+      return Result.succeed(XlsxDroppedPart.make({ path, kind: droppedKindOf(path) }))
     return styled.more && O.contains(stylesPath, path)
       ? Result.succeed(XlsxDroppedPart.make({ path, kind: "Styles" }))
       : Result.failVoid

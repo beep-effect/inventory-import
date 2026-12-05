@@ -196,33 +196,39 @@ const make = Effect.gen(function* () {
     const { latest, leaves } = yield* Effect.reduce(
       ordered,
       () => ({ known: HashSet.empty<string>(), leaves: HashSet.empty<string>(), latest: O.none<Snapshot>() }),
-      (history, folder) =>
-        Effect.gen(function* () {
-          const { known, leaves } = history
-          const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
-          if (/^\s*PRAGMA\s+foreign_keys\b/im.test(migration))
-            return yield* fail(`Write the rebuild in ${folder} with --custom and remove PRAGMA foreign_keys.`)
-          const file = app.file("migrations", folder, "snapshot.json")
-          if (folder < baseline && !(yield* fs.exists(file))) return history
-          const raw = yield* fs.readFileString(file)
-          const stored = yield* S.decodeEffect(Snapshot)(raw)
-          const parents = stored.prevIds
-          if (stored.id === origin || HashSet.has(known, stored.id))
-            return yield* fail(`Give the snapshot in ${folder} a unique ID.`)
-          const validParents =
-            folder === baseline
-              ? isDeepStrictEqual(parents, [origin])
-              : A.dedupe(parents).length === parents.length && A.every(parents, (parent) => HashSet.has(known, parent))
-          if (!validParents) return yield* fail(`Repair the snapshot parent in ${folder}.`)
-          return {
-            known: HashSet.add(known, stored.id),
-            leaves: HashSet.add(
-              A.reduce(parents, leaves, (remaining, parent) => HashSet.remove(remaining, parent)),
-              stored.id
-            ),
-            latest: O.some(stored)
-          }
-        })
+      Effect.fnUntraced(function* (history, folder): Effect.fn.Return<
+        {
+          readonly known: HashSet.HashSet<string>
+          readonly leaves: HashSet.HashSet<string>
+          readonly latest: O.Option<Snapshot>
+        },
+        CommandFailed | S.SchemaError | PlatformError.PlatformError
+      > {
+        const { known, leaves } = history
+        const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
+        if (/^\s*PRAGMA\s+foreign_keys\b/im.test(migration))
+          return yield* fail(`Write the rebuild in ${folder} with --custom and remove PRAGMA foreign_keys.`)
+        const file = app.file("migrations", folder, "snapshot.json")
+        if (folder < baseline && !(yield* fs.exists(file))) return history
+        const raw = yield* fs.readFileString(file)
+        const stored = yield* S.decodeEffect(Snapshot)(raw)
+        const parents = stored.prevIds
+        if (stored.id === origin || HashSet.has(known, stored.id))
+          return yield* fail(`Give the snapshot in ${folder} a unique ID.`)
+        const validParents =
+          folder === baseline
+            ? isDeepStrictEqual(parents, [origin])
+            : A.dedupe(parents).length === parents.length && A.every(parents, (parent) => HashSet.has(known, parent))
+        if (!validParents) return yield* fail(`Repair the snapshot parent in ${folder}.`)
+        return {
+          known: HashSet.add(known, stored.id),
+          leaves: HashSet.add(
+            A.reduce(parents, leaves, (remaining, parent) => HashSet.remove(remaining, parent)),
+            stored.id
+          ),
+          latest: O.some(stored)
+        }
+      })
     )
     if (O.isNone(latest) || HashSet.size(leaves) !== 1)
       return yield* fail("Resolve the migration snapshot history to one latest snapshot.")

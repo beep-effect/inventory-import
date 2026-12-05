@@ -534,17 +534,23 @@ const rootIndexFindings = (input: {
 const logFindings = (document: Document): ReadonlyArray<OkfFinding> => {
   const file = document.path
   const dated = A.filter(document.headings, (heading) => heading.level === 2)
-  const [, refused] = A.mapAccum(dated, O.none<CivilDay>(), (last, heading): readonly [O.Option<CivilDay>, O.Option<OkfFinding>] =>
-    O.match(S.decodeOption(CivilDay)(heading.text), {
-      onNone: () => [last, O.some(OkfFinding.cases.LogDate.make({ file, line: heading.line, heading: heading.text }))],
-      onSome: (date) => [
-        O.some(date),
-        O.map(
-          O.filter(last, (previous) => DateTime.isLessThanOrEqualTo(previous, date)),
-          (previous) => OkfFinding.cases.LogOrder.make({ file, line: heading.line, date, previous })
-        )
-      ]
-    })
+  const [, refused] = A.mapAccum(
+    dated,
+    O.none<CivilDay>(),
+    (last, heading): readonly [O.Option<CivilDay>, O.Option<OkfFinding>] =>
+      O.match(S.decodeOption(CivilDay)(heading.text), {
+        onNone: () => [
+          last,
+          O.some(OkfFinding.cases.LogDate.make({ file, line: heading.line, heading: heading.text }))
+        ],
+        onSome: (date) => [
+          O.some(date),
+          O.map(
+            O.filter(last, (previous) => DateTime.isLessThanOrEqualTo(previous, date)),
+            (previous) => OkfFinding.cases.LogOrder.make({ file, line: heading.line, date, previous })
+          )
+        ]
+      })
   )
   return A.getSomes(refused)
 }

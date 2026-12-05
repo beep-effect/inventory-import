@@ -283,9 +283,10 @@ const decide: {
     const result = write({ views, viewOf: (rowId) => MutableHashMap.get(byId, rowId), decisionOf, accept })
     if (O.isNone(result)) return unchanged(state)
     // Repeated writes keep the last value at the row's first position.
-    const changes = A.fromIterable(
-      new Map(Iterable.map(result.value.writes, (change) => [change.row, change] as const)).values()
+    const latest = MutableHashMap.fromIterable(
+      Iterable.map(result.value.writes, (change) => [change.row, change] as const)
     )
+    const changes = A.fromIterable(MutableHashMap.values(latest))
     if (A.isReadonlyArrayEmpty(changes)) return unchanged(state)
     const notice = result.value.notice(changes.length)
     const label = english(notice)

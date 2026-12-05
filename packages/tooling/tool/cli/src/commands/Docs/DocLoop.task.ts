@@ -120,7 +120,7 @@ const reviewBatches = (targets: ReadonlyArray<DocReviewTarget>): ReadonlyArray<R
       characters += size
       end += 1
     }
-    return O.some([targets.slice(start, end), end] as const)
+    return O.some([A.makeBy(end - start, (offset) => A.getUnsafe(targets, start + offset)), end] as const)
   })
 
 const verdictsFor = Effect.fn("Docs.loopVerdictsFor")(function* (

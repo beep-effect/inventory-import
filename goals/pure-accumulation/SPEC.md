@@ -18,14 +18,14 @@ Redesigning callback recorders, caches, queues and lifecycle state is outside th
 
 ## Constraints
 
-Preserve order, duplicate handling, equality, short-circuiting, typed failures, single consumption, complexity and public representations. Verify combinators against the local Effect reference and the repository pin.
+With the [approved reserved component name change](../../explorations/traits/decisions/2026-12-05-openapi-component-keys.md), preserve order, duplicate handling, equality, short-circuiting, typed failures, single consumption, complexity and public representations. Verify combinators against the local Effect reference and the repository pin.
 
 ## Acceptance
 
 - [ ] The inventory identifies owned traversal results, records stateful candidates and explains exclusions. A final search reconciles each site.
-- [ ] A separate reviewer for each of the 21 requested Effect modules records applicable APIs, semantics and fit against the inventory.
+- [x] A separate reviewer for each of the 21 requested Effect modules records applicable APIs, semantics and fit against the inventory.
 - [ ] Every accepted builder has a behavior-preserving pure implementation and verification.
-- [ ] The migration notes inform a five-field trait approved in dialog and listed in the traits standard.
+- [x] The migration notes inform a five-field trait approved in dialog and listed in the traits standard.
 - [ ] One mergeable pull request contains the inventory, implementations, research, trait and verification evidence.
 
 ## Decisions

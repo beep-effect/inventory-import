@@ -114,8 +114,8 @@ const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ParsedLine>
   }
   const lines = Iterable.unfold({ start: 0, lineNumber: 1 }, ({ start, lineNumber }) => {
     if (lineNumber > 1 && start >= buffer.length) return O.none()
-    const newline = buffer.indexOf(10, start)
-    const end = newline === -1 ? buffer.length : newline
+    let end = start
+    while (end < buffer.length && buffer[end] !== 10) end += 1
     return O.some([read({ start, end, lineNumber }), { start: end + 1, lineNumber: lineNumber + 1 }])
   })
   return A.fromIterable(Iterable.getSomes(lines))

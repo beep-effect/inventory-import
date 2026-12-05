@@ -10,6 +10,7 @@ import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { FilterId } from "../Region/values/FilterId.value.ts"
@@ -105,8 +106,9 @@ export const variantsOf = (
   const tally = A.reduce(froms, HashMap.empty<string, number>(), (counts, from) =>
     HashMap.modifyAt(counts, from, (count) => O.some(O.getOrElse(count, () => 0) + 1))
   )
+  const unique = A.dedupe(froms)
   return pipe(
-    Array.from(new Set(froms), (from) => ({ from, count: HashMap.getUnsafe(tally, from) })),
+    A.map(unique, (from) => ({ from, count: HashMap.getUnsafe(tally, from) })),
     A.sort(Order.mapInput(Order.flip(Order.Number), (variant: { readonly count: number }) => variant.count))
   )
 }
@@ -144,21 +146,20 @@ export function waitingGroups(input: {
       }
     }
   }
+  // Prefix the record keys so integer-like ids also enumerate in the order first seen.
+  const groups = A.groupBy(rows(), (row): string => `:${row.groupId}`)
   return pipe(
-    A.flatMap(A.fromIterable(Map.groupBy(rows(), (row) => row.groupId)), ([id, group]) => {
-      if (!A.isReadonlyArrayNonEmpty(group)) return []
-      const { fix } = group[0]
-      return [
-        fixGroupOf([
-          id,
-          {
-            fix,
-            rowIds: A.map(group, (row) => row.rowId),
-            froms: A.map(group, (row) => row.from),
-            mixed: A.some(group, (row) => row.fix.to !== fix.to)
-          }
-        ])
-      ]
+    A.map(R.values(groups), (group) => {
+      const { groupId, fix } = A.headNonEmpty(group)
+      return fixGroupOf([
+        groupId,
+        {
+          fix,
+          rowIds: A.map(group, (row) => row.rowId),
+          froms: A.map(group, (row) => row.from),
+          mixed: A.some(group, (row) => row.fix.to !== fix.to)
+        }
+      ])
     }),
     A.sort(Order.mapInput(Order.flip(Order.Number), (group: FixGroup) => group.rowIds.length))
   )

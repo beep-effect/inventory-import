@@ -48,13 +48,15 @@ const termList = Effect.fn("I18n.termList")(function* (): Effect.fn.Return<
   const documents = yield* Effect.forEach(
     ["packages/ontology/generated/inventory.owl.ttl", "packages/ontology/generated/inventory.skos.ttl"],
     (path) =>
-      Effect.gen(function* () {
-        const turtle = yield* readCatalogFile(app.file("..", "..", path))
-        return yield* Effect.try({
-          try: () => new Parser().parse(turtle),
-          catch: () => catalogFailure({ path, message: "The ontology could not be read as Turtle" })
-        })
-      })
+      readCatalogFile(app.file("..", "..", path)).pipe(
+        Effect.flatMap((turtle) =>
+          Effect.try({
+            try: () => new Parser().parse(turtle),
+            catch: () => catalogFailure({ path, message: "The ontology could not be read as Turtle" })
+          })
+        )
+      ),
+    { concurrency: 1 }
   )
   const graph = new Store(A.flatten(documents))
   return A.flatMap(graph.getQuads(null, labels, null, null), (quad) => {

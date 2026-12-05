@@ -102,64 +102,64 @@ export const packetInverseCheck = Effect.fn("Docs.packetInverseCheck")(function*
   }
   const outcomes = yield* Effect.forEach(
     packets(graph),
-    (doc) =>
-      Effect.gen(function* () {
-        const mapping = doc.frontmatter
-        if (!Frontmatter.guards.Mapping(mapping)) return O.none()
-        const text = yield* repo.text(repo.join(repo.root, doc.path))
-        const tables = goalTables(text)
-        if (A.isReadonlyArrayEmpty(tables) && !R.has(mapping.fields, "goals")) return O.none()
-        const held = O.isSome(base) ? yield* repo.run("git", ["show", base.value + ":" + doc.path]) : undefined
-        const prior = held?.code === 0 ? held.stdout : ""
-        const before = frontmatterOf(prior)
-        const inherited =
-          Frontmatter.guards.Mapping(before) &&
-          O.contains(typeOf(before), "Exploration") &&
-          R.has(mapping.fields, "goals") &&
-          Eq.equals(before.fields.goals, mapping.fields.goals)
-        const list = mapping.fields.goals
-        const actual = inherited && A.isArray(list) ? packetGoals({ graph, identifier: packetOf(doc) }) : undefined
-        const differences =
-          actual !== undefined && Result.isSuccess(actual) && A.isArray(list)
-            ? (() => {
-                const expected = A.map(actual.success, (goal) =>
-                  Str.replace(/(?:^goals\/|\/SPEC\.md$)/g, "")(goal.path)
-                )
-                const stated = A.flatMap(list, (entry: unknown) =>
-                  typeof entry === "string" ? [Str.replace(/^goals\//, "")(entry)] : []
-                )
-                return [
-                  ...A.map(A.difference(expected, stated), (slug) =>
-                    out(doc.path + ": goals/" + slug + " names this packet but its hand-written list omits it")
-                  ),
-                  ...A.map(A.difference(stated, expected), (slug) =>
-                    out(
-                      doc.path +
-                        ": its hand-written list names goals/" +
-                        slug +
-                        " but that goal does not name this packet"
-                    )
-                  )
-                ]
-              })()
-            : []
-        const old = A.map(goalTables(prior), (table) => table.raw)
-        const changed = tables.length > old.length || !A.every(tables, (table) => A.contains(old, table.raw))
-        const findings = changed
-          ? A.append(
-              differences,
-              err(
-                doc.path +
-                  ":" +
-                  ((tables[0]?.first ?? 0) + 1) +
-                  " is a hand-written goals table. Use bun run beep docs links " +
-                  packetOf(doc) +
-                  "."
+    Effect.fnUntraced(function* (doc): Effect.fn.Return<
+      O.Option<{ readonly path: string; readonly inherited: boolean; readonly findings: ReadonlyArray<Line> }>,
+      RepoError
+    > {
+      const mapping = doc.frontmatter
+      if (!Frontmatter.guards.Mapping(mapping)) return O.none()
+      const text = yield* repo.text(repo.join(repo.root, doc.path))
+      const tables = goalTables(text)
+      if (A.isReadonlyArrayEmpty(tables) && !R.has(mapping.fields, "goals")) return O.none()
+      const held = O.isSome(base) ? yield* repo.run("git", ["show", base.value + ":" + doc.path]) : undefined
+      const prior = held?.code === 0 ? held.stdout : ""
+      const before = frontmatterOf(prior)
+      const inherited =
+        Frontmatter.guards.Mapping(before) &&
+        O.contains(typeOf(before), "Exploration") &&
+        R.has(mapping.fields, "goals") &&
+        Eq.equals(before.fields.goals, mapping.fields.goals)
+      const list = mapping.fields.goals
+      const actual = inherited && A.isArray(list) ? packetGoals({ graph, identifier: packetOf(doc) }) : undefined
+      const differences =
+        actual !== undefined && Result.isSuccess(actual) && A.isArray(list)
+          ? (() => {
+              const expected = A.map(actual.success, (goal) => Str.replace(/(?:^goals\/|\/SPEC\.md$)/g, "")(goal.path))
+              const stated = A.flatMap(list, (entry: unknown) =>
+                typeof entry === "string" ? [Str.replace(/^goals\//, "")(entry)] : []
               )
+              return [
+                ...A.map(A.difference(expected, stated), (slug) =>
+                  out(doc.path + ": goals/" + slug + " names this packet but its hand-written list omits it")
+                ),
+                ...A.map(A.difference(stated, expected), (slug) =>
+                  out(
+                    doc.path +
+                      ": its hand-written list names goals/" +
+                      slug +
+                      " but that goal does not name this packet"
+                  )
+                )
+              ]
+            })()
+          : []
+      const old = A.map(goalTables(prior), (table) => table.raw)
+      const changed = tables.length > old.length || !A.every(tables, (table) => A.contains(old, table.raw))
+      const findings = changed
+        ? A.append(
+            differences,
+            err(
+              doc.path +
+                ":" +
+                ((tables[0]?.first ?? 0) + 1) +
+                " is a hand-written goals table. Use bun run beep docs links " +
+                packetOf(doc) +
+                "."
             )
-          : differences
-        return O.some({ path: doc.path, inherited, findings })
-      }),
+          )
+        : differences
+      return O.some({ path: doc.path, inherited, findings })
+    }),
     { concurrency: 1 }
   )
   const checked = A.getSomes(outcomes)
@@ -225,178 +225,176 @@ export const docsMigratePacketGoals = Effect.fn("Docs.migratePacketGoals")(funct
   const planned = yield* Effect.reduce(
     packets(graph),
     (): PacketEdits => ({ specs: O.none(), readmes: O.none(), seen: HashSet.empty() }),
-    (state, doc) =>
-      Effect.gen(function* () {
-        const packet = packetOf(doc)
-        const before = yield* repo.text(repo.join(root, doc.path))
-        const mapping = doc.frontmatter
-        if (!Frontmatter.guards.Mapping(mapping)) return yield* problem(doc.path + ": expected exploration metadata")
-        const goals = packetGoals({ graph, identifier: packet })
-        if (Result.isFailure(goals)) return yield* problem(goals.failure)
-        const members = HashSet.fromIterable(A.map(goals.success, (one) => one.path))
-        if (R.has(mapping.fields, "goals")) {
-          const list = mapping.fields.goals
-          if (
-            !A.isArray(list) ||
-            !A.every(
-              list,
-              (value) =>
-                typeof value === "string" &&
-                HashSet.has(members, (Str.startsWith("goals/")(value) ? value : "goals/" + value) + "/SPEC.md")
-            )
-          )
-            return yield* problem(doc.path + ": cannot place a goals entry in this packet")
-        }
-        const dropped = dropGoals({ text: before, mapping })
-        if (Result.isFailure(dropped)) return yield* problem(doc.path + ": " + dropped.failure)
-        const afterMapping = frontmatterOf(dropped.success)
+    Effect.fnUntraced(function* (state, doc): Effect.fn.Return<PacketEdits, RepoError> {
+      const packet = packetOf(doc)
+      const before = yield* repo.text(repo.join(root, doc.path))
+      const mapping = doc.frontmatter
+      if (!Frontmatter.guards.Mapping(mapping)) return yield* problem(doc.path + ": expected exploration metadata")
+      const goals = packetGoals({ graph, identifier: packet })
+      if (Result.isFailure(goals)) return yield* problem(goals.failure)
+      const members = HashSet.fromIterable(A.map(goals.success, (one) => one.path))
+      if (R.has(mapping.fields, "goals")) {
+        const list = mapping.fields.goals
         if (
-          !Frontmatter.guards.Mapping(afterMapping) ||
-          !Eq.equals(R.remove(mapping.fields, "goals"), afterMapping.fields)
-        )
-          return yield* problem(doc.path + ": cannot remove just the goals field")
-        const newline = Str.includes("\r\n")(before) ? "\r\n" : "\n"
-        let lines: ReadonlyArray<string> = Str.split(/\r?\n/)(dropped.success)
-        const tables = goalTables(dropped.success)
-        if (tables.length > 1) return yield* problem(doc.path + ": multiple goals tables cannot be placed")
-        const sentence = goalsSentence(packet)
-        const first = A.head(tables)
-        let rows = state
-        if (O.isSome(first)) {
-          const table = first.value
-          const opened = A.makeEquivalence(Str.Equivalence)(table.header, ["Goal", "Opened from", "Status"])
-          const overview = A.makeEquivalence(Str.Equivalence)(table.header, ["Goal", "What it is", "Waits on"])
-          if (!opened && !overview) return yield* problem(doc.path + ": unrecognized goals table columns")
-          if (
-            overview &&
-            (!HashMap.has(graph.documents, packet + "/BRIEF.md") || !Str.includes("came from the brief")(before))
+          !A.isArray(list) ||
+          !A.every(
+            list,
+            (value) =>
+              typeof value === "string" &&
+              HashSet.has(members, (Str.startsWith("goals/")(value) ? value : "goals/" + value) + "/SPEC.md")
           )
-            return yield* problem(doc.path + ": the opening brief is not established")
-          rows = yield* Effect.reduce(
-            table.rows,
-            () => state,
-            (plan, cells) =>
-              Effect.gen(function* () {
-                const named = /^\[([^\]]+)\]\(\.\.\/\.\.\/goals\/([a-z0-9-]+)\/SPEC\.md\)$/.exec(cells[0] ?? "")
-                const slug = named?.[2]
-                const fact = cells[1]
-                if (
-                  cells.length !== 3 ||
-                  slug === undefined ||
-                  named?.[1] !== slug ||
-                  fact === undefined ||
-                  Str.isEmpty(fact) ||
-                  cells[2] === undefined ||
-                  Str.isEmpty(cells[2])
-                )
-                  return yield* problem(doc.path + ": cannot place goals row " + A.join(cells, " | "))
-                const path = "goals/" + slug + "/SPEC.md"
-                if (!HashSet.has(members, path) || HashSet.has(plan.seen, path))
-                  return yield* problem(doc.path + ": repeated or wrong-packet goal " + path)
-                const seen = HashSet.add(plan.seen, path)
-                const relative = (target: string) => repo.relative(target, repo.dirname(path))
-                let statement = ""
-                if (overview)
-                  statement =
-                    "Opened from [the packet brief](" +
-                    relative(packet + "/BRIEF.md") +
-                    "). " +
-                    fact +
-                    ". Waits on: " +
-                    cells[2] +
-                    "."
-                else {
-                  const { bad, linked, text } = Iterable.reduce(
-                    Str.matchAll(/\]\(([^)]+)\)/g)(fact),
-                    { bad: false, linked: false, text: fact },
-                    (current, match) => {
-                      const [file, anchor] = Str.split("#")(match[1] ?? "")
-                      const target = repo.join(packet, file)
-                      return {
-                        bad: !HashMap.has(graph.documents, target) || current.bad,
-                        linked: true,
-                        text: Str.replace(
-                          match[0],
-                          "](" + relative(target) + (anchor === undefined ? "" : "#" + anchor) + ")"
-                        )(current.text)
-                      }
-                    }
-                  )
-                  if (bad) return yield* problem(doc.path + ": cannot place opening link for " + slug)
-                  if (linked) statement = (Str.startsWith("from ")(text) ? "Opened " : "Opened from ") + text + "."
-                  else {
-                    const record = openingSource[slug]
-                    const target = record?.source
-                    if (
-                      packet !== "explorations/ideal-architecture" ||
-                      record?.fact !== fact ||
-                      target === undefined ||
-                      !HashMap.has(graph.documents, target)
-                    )
-                      return yield* problem(doc.path + ": cannot place opening source for " + slug)
-                    statement = "Opened from " + fact + ". [Opening record](" + relative(target) + ")."
+        )
+          return yield* problem(doc.path + ": cannot place a goals entry in this packet")
+      }
+      const dropped = dropGoals({ text: before, mapping })
+      if (Result.isFailure(dropped)) return yield* problem(doc.path + ": " + dropped.failure)
+      const afterMapping = frontmatterOf(dropped.success)
+      if (
+        !Frontmatter.guards.Mapping(afterMapping) ||
+        !Eq.equals(R.remove(mapping.fields, "goals"), afterMapping.fields)
+      )
+        return yield* problem(doc.path + ": cannot remove just the goals field")
+      const newline = Str.includes("\r\n")(before) ? "\r\n" : "\n"
+      let lines: ReadonlyArray<string> = Str.split(/\r?\n/)(dropped.success)
+      const tables = goalTables(dropped.success)
+      if (tables.length > 1) return yield* problem(doc.path + ": multiple goals tables cannot be placed")
+      const sentence = goalsSentence(packet)
+      const first = A.head(tables)
+      let rows = state
+      if (O.isSome(first)) {
+        const table = first.value
+        const opened = A.makeEquivalence(Str.Equivalence)(table.header, ["Goal", "Opened from", "Status"])
+        const overview = A.makeEquivalence(Str.Equivalence)(table.header, ["Goal", "What it is", "Waits on"])
+        if (!opened && !overview) return yield* problem(doc.path + ": unrecognized goals table columns")
+        if (
+          overview &&
+          (!HashMap.has(graph.documents, packet + "/BRIEF.md") || !Str.includes("came from the brief")(before))
+        )
+          return yield* problem(doc.path + ": the opening brief is not established")
+        rows = yield* Effect.reduce(
+          table.rows,
+          () => state,
+          Effect.fnUntraced(function* (plan, cells): Effect.fn.Return<PacketEdits, RepoError> {
+            const named = /^\[([^\]]+)\]\(\.\.\/\.\.\/goals\/([a-z0-9-]+)\/SPEC\.md\)$/.exec(cells[0] ?? "")
+            const slug = named?.[2]
+            const fact = cells[1]
+            if (
+              cells.length !== 3 ||
+              slug === undefined ||
+              named?.[1] !== slug ||
+              fact === undefined ||
+              Str.isEmpty(fact) ||
+              cells[2] === undefined ||
+              Str.isEmpty(cells[2])
+            )
+              return yield* problem(doc.path + ": cannot place goals row " + A.join(cells, " | "))
+            const path = "goals/" + slug + "/SPEC.md"
+            if (!HashSet.has(members, path) || HashSet.has(plan.seen, path))
+              return yield* problem(doc.path + ": repeated or wrong-packet goal " + path)
+            const seen = HashSet.add(plan.seen, path)
+            const relative = (target: string) => repo.relative(target, repo.dirname(path))
+            let statement = ""
+            if (overview)
+              statement =
+                "Opened from [the packet brief](" +
+                relative(packet + "/BRIEF.md") +
+                "). " +
+                fact +
+                ". Waits on: " +
+                cells[2] +
+                "."
+            else {
+              const { bad, linked, text } = Iterable.reduce(
+                Str.matchAll(/\]\(([^)]+)\)/g)(fact),
+                { bad: false, linked: false, text: fact },
+                (current, match) => {
+                  const [file, anchor] = Str.split("#")(match[1] ?? "")
+                  const target = repo.join(packet, file)
+                  return {
+                    bad: !HashMap.has(graph.documents, target) || current.bad,
+                    linked: true,
+                    text: Str.replace(
+                      match[0],
+                      "](" + relative(target) + (anchor === undefined ? "" : "#" + anchor) + ")"
+                    )(current.text)
                   }
                 }
-                const original = yield* repo.text(repo.join(root, path))
-                if (A.contains(Str.split(/\r?\n/)(original), statement)) return { ...plan, seen }
-                const eol = Str.includes("\r\n")(original) ? "\r\n" : "\n"
-                const edit = {
-                  path,
-                  before: original,
-                  after: Str.replace(/(?:\r?\n)*$/, "")(original) + eol + eol + statement + eol
-                }
-                return { ...plan, specs: O.some({ edit, previous: plan.specs }), seen }
-              })
-          )
-          lines = [...A.take(lines, table.first), sentence, ...A.drop(lines, table.end)]
-        }
-        let after = A.join(lines, newline)
-        if (packet === "explorations/ideal-architecture" && A.isReadonlyArrayNonEmpty(tables)) {
-          after = Str.replace(
-            /^next: its goals carry the work \(the table "Goals" below\);/m,
-            "next: its goals carry the work (see Goals below);"
-          )(after)
-          after = Str.replace(
-            A.join(
-              [
-                "Eighteen goals name this packet in their `from:`. Eight came from a brief Benjamin said matches; the other ten were",
-                'opened by a request of his or by a logged decision, which their SPEC cites (DECISIONS.md, "goals without a brief").',
-                "Status as of 2026-11-29; each goal's SPEC is the current word."
-              ],
-              newline
-            ) +
-              newline +
-              newline,
-            ""
-          )(after)
-        }
-        if (A.isReadonlyArrayNonEmpty(tables) && packet === "explorations/agent-metrics")
-          after = Str.replace(
-            " All four came from the brief, are built in this order," + newline + "and none is started.",
-            ""
-          )(after)
-        if (A.isReadonlyArrayNonEmpty(tables) && packet === "explorations/knowledge-format")
-          after = Str.replace(" All three came from the brief.", "")(after)
-        if (!A.contains(lines, sentence)) {
-          const heading = A.findFirst(readBody(bodyOf(after)).headings, (one) => one.text === "Goals")
-          if (O.isSome(heading)) {
-            const at = heading.value.line + (/^ *(?:-+|=+) *$/.test(lines[heading.value.line] ?? "") ? 1 : 0)
-            after = A.join([...A.take(lines, at), "", sentence, ...A.drop(lines, at)], newline)
-          } else
-            after =
-              Str.replace(/(?:\r?\n)*$/, "")(after) +
-              newline +
-              newline +
-              "## Goals" +
-              newline +
-              newline +
-              sentence +
-              newline
-        }
-        if (after === before) return rows
-        const edit = { path: doc.path, before, after }
-        return { ...rows, readmes: O.some({ edit, previous: rows.readmes }) }
-      })
+              )
+              if (bad) return yield* problem(doc.path + ": cannot place opening link for " + slug)
+              if (linked) statement = (Str.startsWith("from ")(text) ? "Opened " : "Opened from ") + text + "."
+              else {
+                const record = openingSource[slug]
+                const target = record?.source
+                if (
+                  packet !== "explorations/ideal-architecture" ||
+                  record?.fact !== fact ||
+                  target === undefined ||
+                  !HashMap.has(graph.documents, target)
+                )
+                  return yield* problem(doc.path + ": cannot place opening source for " + slug)
+                statement = "Opened from " + fact + ". [Opening record](" + relative(target) + ")."
+              }
+            }
+            const original = yield* repo.text(repo.join(root, path))
+            if (A.contains(Str.split(/\r?\n/)(original), statement)) return { ...plan, seen }
+            const eol = Str.includes("\r\n")(original) ? "\r\n" : "\n"
+            const edit = {
+              path,
+              before: original,
+              after: Str.replace(/(?:\r?\n)*$/, "")(original) + eol + eol + statement + eol
+            }
+            return { ...plan, specs: O.some({ edit, previous: plan.specs }), seen }
+          })
+        )
+        lines = [...A.take(lines, table.first), sentence, ...A.drop(lines, table.end)]
+      }
+      let after = A.join(lines, newline)
+      if (packet === "explorations/ideal-architecture" && A.isReadonlyArrayNonEmpty(tables)) {
+        after = Str.replace(
+          /^next: its goals carry the work \(the table "Goals" below\);/m,
+          "next: its goals carry the work (see Goals below);"
+        )(after)
+        after = Str.replace(
+          A.join(
+            [
+              "Eighteen goals name this packet in their `from:`. Eight came from a brief Benjamin said matches; the other ten were",
+              'opened by a request of his or by a logged decision, which their SPEC cites (DECISIONS.md, "goals without a brief").',
+              "Status as of 2026-11-29; each goal's SPEC is the current word."
+            ],
+            newline
+          ) +
+            newline +
+            newline,
+          ""
+        )(after)
+      }
+      if (A.isReadonlyArrayNonEmpty(tables) && packet === "explorations/agent-metrics")
+        after = Str.replace(
+          " All four came from the brief, are built in this order," + newline + "and none is started.",
+          ""
+        )(after)
+      if (A.isReadonlyArrayNonEmpty(tables) && packet === "explorations/knowledge-format")
+        after = Str.replace(" All three came from the brief.", "")(after)
+      if (!A.contains(lines, sentence)) {
+        const heading = A.findFirst(readBody(bodyOf(after)).headings, (one) => one.text === "Goals")
+        if (O.isSome(heading)) {
+          const at = heading.value.line + (/^ *(?:-+|=+) *$/.test(lines[heading.value.line] ?? "") ? 1 : 0)
+          after = A.join([...A.take(lines, at), "", sentence, ...A.drop(lines, at)], newline)
+        } else
+          after =
+            Str.replace(/(?:\r?\n)*$/, "")(after) +
+            newline +
+            newline +
+            "## Goals" +
+            newline +
+            newline +
+            sentence +
+            newline
+      }
+      if (after === before) return rows
+      const edit = { path: doc.path, before, after }
+      return { ...rows, readmes: O.some({ edit, previous: rows.readmes }) }
+    })
   )
   const edits = [...orderedEdits(planned.specs), ...orderedEdits(planned.readmes)]
   const close = HashMap.has(graph.documents, packetCommandHistory) && !HashMap.has(graph.documents, packetSweepHistory)

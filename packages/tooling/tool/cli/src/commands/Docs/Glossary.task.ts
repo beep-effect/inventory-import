@@ -63,18 +63,17 @@ const readTerms = Effect.fn("Glossary.readTerms")(function* (): Effect.fn.Return
   if (O.isSome(unread)) return yield* problem(unread.value.path, unread.value.reason)
   const terms = yield* Effect.forEach(
     A.filter(HashMap.values(graph.documents), (doc) => isTermFile(doc.path)),
-    (doc) =>
-      Effect.gen(function* () {
-        if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
-        const parsed = S.decodeUnknownOption(TermFrontmatter)(doc.frontmatter.fields)
-        if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")
-        return {
-          slug: Str.slice("docs/terms/".length, -3)(doc.path),
-          term: yield* S.encodeEffect(TermFrontmatter)(parsed.value).pipe(
-            Effect.mapError((cause) => problem(doc.path, cause.message))
-          )
-        }
-      }),
+    Effect.fnUntraced(function* (doc): Effect.fn.Return<GlossaryEntry, RepoError> {
+      if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
+      const parsed = S.decodeUnknownOption(TermFrontmatter)(doc.frontmatter.fields)
+      if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")
+      return {
+        slug: Str.slice("docs/terms/".length, -3)(doc.path),
+        term: yield* S.encodeEffect(TermFrontmatter)(parsed.value).pipe(
+          Effect.mapError((cause) => problem(doc.path, cause.message))
+        )
+      }
+    }),
     { concurrency: 1 }
   )
   for (const { slug, term } of terms) {
@@ -200,22 +199,24 @@ export const migrateGlossary = Effect.fn("Docs.migrateGlossary")(function* (
     return yield* problem(directory, "expected a regular term directory")
   const checked = yield* Effect.forEach(
     parsed.success,
-    (entry) =>
-      Effect.gen(function* () {
-        const file = repo.join(directory, entry.slug + ".md")
-        if (yield* repo.exists(file)) {
-          if (
-            (yield* fs.realPath(file)) !== file ||
-            (yield* repo.text(file)) !== tradeTermFile(entry) ||
-            !A.some(existing, (one) => one.slug === entry.slug)
-          )
-            return yield* problem(file, "an existing term differs from the migration or is outside the corpus")
-          return O.none()
-        }
-        const ignored = yield* repo.run("git", ["check-ignore", "-q", "--", file])
-        if (ignored.code !== 1) return yield* problem(file, "cannot add this term to the Git corpus")
-        return O.some(entry)
-      }),
+    Effect.fnUntraced(function* (entry): Effect.fn.Return<
+      O.Option<GlossaryEntry>,
+      RepoError | PlatformError.PlatformError
+    > {
+      const file = repo.join(directory, entry.slug + ".md")
+      if (yield* repo.exists(file)) {
+        if (
+          (yield* fs.realPath(file)) !== file ||
+          (yield* repo.text(file)) !== tradeTermFile(entry) ||
+          !A.some(existing, (one) => one.slug === entry.slug)
+        )
+          return yield* problem(file, "an existing term differs from the migration or is outside the corpus")
+        return O.none()
+      }
+      const ignored = yield* repo.run("git", ["check-ignore", "-q", "--", file])
+      if (ignored.code !== 1) return yield* problem(file, "cannot add this term to the Git corpus")
+      return O.some(entry)
+    }),
     { concurrency: 1 }
   )
   const additions = A.getSomes(checked)

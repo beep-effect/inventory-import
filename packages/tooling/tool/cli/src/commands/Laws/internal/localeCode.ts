@@ -152,21 +152,31 @@ const moneyOffsets =
     const message = O.liftThrowable((input: string) => messageFromCST(parseCST(input)))(text)
     if (O.isNone(message)) return []
     const model = message.value
-    const monetary = (aliases: HashSet.HashSet<string>, name: string) =>
-      HashSet.has(names, name) ||
-      HashSet.has(aliases, name) ||
-      /(?:^|[^a-z])(?:money|amount|price|cost|balance|cents)(?:$|[^a-z])/i.test(
-        Str.replace(name, /([a-z])([A-Z])/g, "$1 $2")
-      )
-    const offset = (aliases: HashSet.HashSet<string>, expression: (typeof model.declarations)[number]["value"]) => {
+    const monetary: {
+      (aliases: HashSet.HashSet<string>): (name: string) => boolean
+      (name: string, aliases: HashSet.HashSet<string>): boolean
+    } = dual(
+      2,
+      (name: string, aliases: HashSet.HashSet<string>) =>
+        HashSet.has(names, name) ||
+        HashSet.has(aliases, name) ||
+        /(?:^|[^a-z])(?:money|amount|price|cost|balance|cents)(?:$|[^a-z])/i.test(
+          Str.replace(name, /([a-z])([A-Z])/g, "$1 $2")
+        )
+    )
+    type Expression = (typeof model.declarations)[number]["value"]
+    const offset: {
+      (aliases: HashSet.HashSet<string>): (expression: Expression) => ReadonlyArray<number>
+      (expression: Expression, aliases: HashSet.HashSet<string>): ReadonlyArray<number>
+    } = dual(2, (expression: Expression, aliases: HashSet.HashSet<string>) => {
       const { arg, functionRef: fn } = expression
       const source = fn?.[cstKey]
       return fn !== undefined &&
         source !== undefined &&
-        (fn.name === "currency" || (fn.name === "number" && isVariableRef(arg) && monetary(aliases, arg.name)))
+        (fn.name === "currency" || (fn.name === "number" && isVariableRef(arg) && monetary(arg.name, aliases)))
         ? [source.start]
         : []
-    }
+    })
     const patterns = isSelectMessage(model) ? A.map(model.variants, (variant) => variant.value) : [model.pattern]
     return A.fromIterable(
       Iterable.flatten(
@@ -175,12 +185,12 @@ const moneyOffsets =
           if (declaration !== undefined) {
             const arg = declaration.value.arg
             const next =
-              isVariableRef(arg) && monetary(aliases, arg.name) ? HashSet.add(aliases, declaration.name) : aliases
-            return O.some([offset(next, declaration.value), { index: index + 1, aliases: next }] as const)
+              isVariableRef(arg) && monetary(arg.name, aliases) ? HashSet.add(aliases, declaration.name) : aliases
+            return O.some([offset(declaration.value, next), { index: index + 1, aliases: next }] as const)
           }
           if (index > model.declarations.length) return O.none()
           const places = A.flatMap(patterns, (pattern) =>
-            A.flatMap(pattern, (part) => (!P.isString(part) && part.type === "expression" ? offset(aliases, part) : []))
+            A.flatMap(pattern, (part) => (!P.isString(part) && part.type === "expression" ? offset(part, aliases) : []))
           )
           return O.some([places, { index: index + 1, aliases }] as const)
         })

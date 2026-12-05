@@ -642,7 +642,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     )
   }
   /** A call of the old composer, or its template tag. */
-  const oldRule = (node: Node, parent: O.Option<Node>): Finding | undefined => {
+  const oldRule = ({ node, parent }: { readonly node: Node; readonly parent: O.Option<Node> }): Finding | undefined => {
     if (MutableHashSet.has(taken, node.start)) return
     if (node.type === "TaggedTemplateExpression") {
       const root = O.flatMap(bareAt(node, "tag"), (tag) => createRoot(tag, oldNames))
@@ -743,7 +743,13 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   }
 
   /** A record with a hand-written `identifier:` (a literal, or the old composer's `make`). */
-  const recordRule = (node: Node, parent: O.Option<Node>): Finding | undefined => {
+  const recordRule = ({
+    node,
+    parent
+  }: {
+    readonly node: Node
+    readonly parent: O.Option<Node>
+  }): Finding | undefined => {
     if (MutableHashSet.has(taken, node.start) || node.type !== "ObjectExpression") return
     if (
       O.exists(parent, (call) =>
@@ -852,7 +858,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
   }
 
   /** A class: a schema class, an `S.Opaque`, a service, a middleware or a request context. */
-  function* classRule(node: Node, scope: Scope): Generator<Finding> {
+  function* classRule({ node, scope }: { readonly node: Node; readonly scope: Scope }): Generator<Finding> {
     const name = O.orElse(O.flatMap(field(node, "id"), identifierOf), () => scope.binding)
     const heritage = O.filter(bareAt(node, "superClass"), (h) => h.type === "CallExpression")
     if (O.isNone(heritage) || O.isNone(name)) return
@@ -1089,7 +1095,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       )
     })
 
-  const blockRule = (call: Node, scope: Scope): Finding | undefined => {
+  const blockRule = ({ call, scope }: { readonly call: Node; readonly scope: Scope }): Finding | undefined => {
     const args = argumentsOf(call)
     // A block's name is its own literal; a decision has none (it takes its command), and is named by its class.
     const own = stepName(call) === "Decision" ? scope.binding : O.flatMap(A.head(args), textOf)
@@ -1210,7 +1216,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
           (input.tests !== true || A.isReadonlyArrayNonEmpty(oldNames)) &&
           (node.type === "ClassDeclaration" || node.type === "ClassExpression")
         )
-          yield* classRule(node, scope)
+          yield* classRule({ node, scope })
         if (input.tests !== true && node.type === "VariableDeclarator")
           yield* A.fromNullishOr(
             O.match(O.all({ name: O.flatMap(field(node, "id"), identifierOf), init: bareAt(node, "init") }), {
@@ -1219,10 +1225,11 @@ export const fixIdentity = (input: FixInput): FixOutput => {
             })
           )
         if (input.tests !== true && node.type === "CallExpression" && isBlockCall(node))
-          yield* A.fromNullishOr(blockRule(node, scope))
-        if (input.tests !== true && node.type === "ObjectExpression") yield* A.fromNullishOr(recordRule(node, parent))
+          yield* A.fromNullishOr(blockRule({ call: node, scope }))
+        if (input.tests !== true && node.type === "ObjectExpression")
+          yield* A.fromNullishOr(recordRule({ node, parent }))
         if (node.type === "CallExpression" || node.type === "TaggedTemplateExpression")
-          yield* A.fromNullishOr(oldRule(node, parent))
+          yield* A.fromNullishOr(oldRule({ node, parent }))
         if (input.tests !== true) yield* A.fromNullishOr(namedRule(node))
         const keep =
           node.type === "Program" ||
