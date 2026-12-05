@@ -48,3 +48,13 @@ makes.
 
 No test ran on the workstation when this was written: CI runs them. The four pushes that landed carried the keepalive
 before the install wrote it; no push is yet known to have gone through the value the install writes.
+
+## A 25-minute hook followed by its remote ref update
+
+On December 5, DankStation recorded hook run `mxa513wg-jnj58b` for `refs/heads/security-audit/review`.
+It started at 08:15:38.752 UTC and passed at 08:40:47.636 UTC, **25m 8.884s** later. All 18 of its recorded steps
+passed. GitHub's repository activity records creation of that branch at 08:40:49 UTC, with exactly the head in the
+hook record, `f9a53fdb0dbe4604c7570904029b6eff9212ff1f`. The head contains the install change from #1130.
+This verifies that the ref reached the remote after a hook longer than twenty minutes. The record does not identify
+which SSH options the process inherited. [Branch activity](https://github.com/beep-effect/inventory-import/activity?ref=refs%2Fheads%2Fsecurity-audit%2Freview)
+· [Published pull request](https://github.com/beep-effect/inventory-import/pull/1239)
