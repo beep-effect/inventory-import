@@ -19,4 +19,4 @@ and dark at 1,320 px and in light at 390 px. The test compared the document widt
 
 The staging stack declares the public static Worker once `DOCS_PUBLIC_HOSTNAME` names a host in the
 `beep-effect.com` zone. The staging workflow reads this value from its environment’s GitHub variable.
-The setting awaits Benjamin's deployment authorization.
+Benjamin authorized staging deployment after the integration pull request meets its remaining acceptance criteria, passes CI and lands. Live verification and selection of the staging hostname are pending.
