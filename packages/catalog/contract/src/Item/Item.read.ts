@@ -5,6 +5,8 @@
  * every value is read from the text as written (a cost from its digits as a decimal string, never through a float; a
  * date only when it has one reading), never through a guess.
  *
+ * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
+ *
  * @packageDocumentation
  */
 
@@ -46,8 +48,7 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
       examples: [1],
       messageMissingKey: "Send the revision of the item the change was made on."
     }),
-    // Trimmed before it is checked, so a name typed with spaces round it is stored without them; the length and
-    // not-only-spaces rules are the stored name's (Benjamin, 2026-12-01: "Item edits trim the name").
+    // Trim before checking the stored name’s length and nonblank constraints.
     name: S.String.pipe(
       S.decodeTo(ItemFields.fields.name.check(S.isTrimmed()), SchemaTransformation.trim())
     ).annotateKey({

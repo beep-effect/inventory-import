@@ -2,6 +2,8 @@
  * A day on the calendar from year 1000, written year-month-day, and the import's own reading of a year, a month and a
  * day.
  *
+ * decision: 2026-12-03-a-calendar-day-goes-to-beep-schema-upstream-first
+ *
  * @packageDocumentation
  */
 
@@ -16,9 +18,7 @@ import { CalendarDay, calendarDayFromParts } from "@beep/schema/LocalDate"
 
 import { $I } from "../../internal/identity.ts"
 
-// `CalendarDay` (@beep/schema) decides which days exist, from year 1 to 9999. The import also refuses a year before
-// 1000: a file's 0024-03-04 is a typo, not a day of the first century (2026-12-03, "a calendar day goes to @beep/schema
-// upstream first").
+// CalendarDay validates the calendar itself. The importer also rejects years below 1000 to catch mistyped years.
 const firstYear = 1000
 const yearOf = (day: string): number => Number(Str.slice(0, 4)(day))
 const isCalendarDay = S.is(CalendarDay)

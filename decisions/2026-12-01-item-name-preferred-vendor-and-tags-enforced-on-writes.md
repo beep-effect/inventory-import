@@ -4,6 +4,8 @@ title: "An item's name, preferred vendor and tags are enforced on writes, stored
 date: 2026-12-01
 state: answered
 governs:
+  - packages/catalog/contract/src/Item/values/ItemFields.value.ts
+  - packages/catalog/contract/src/Item/Item.read.ts
   - packages/catalog/contract/test/ItemFieldsOnWrites.test.ts
 ---
 
