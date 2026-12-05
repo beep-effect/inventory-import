@@ -275,9 +275,9 @@ export declare namespace MemoryBudget {
  *
  * **Details**
  *
- * The floor is the 24 GiB proposed for the workstation when runs were let wait for memory. The figure a task holds is the
- * worst of the records taken so far, one `check:changed` holding 9.1 GiB private at three turbo tasks; the
- * baseline's numbers replace it here, and nowhere else.
+ * The floor is the 24 GiB proposed for the workstation when runs were let wait for memory. The figure a task holds is
+ * the baseline's first pass: a one-file `check:changed` held 9.1 GiB private at the median of ten runs at three turbo
+ * tasks. A later measurement replaces it here, and nowhere else.
  *
  * @category constants
  */
@@ -290,7 +290,7 @@ export const memoryBudget: MemoryBudget = MemoryBudget.make({
   perTask: MemoryFigure.make({
     gib: 3,
     source:
-      "the records so far, one check:changed holding 5.7 to 9.1 GiB private at 3 to 4 turbo tasks: 9.1 GiB at 3 tasks, the worst, is about 3 GiB a task"
+      "the baseline's first pass: a one-file check:changed held 9.1 GiB private at the median of ten runs, 10.8 GiB at most, at three turbo tasks: about 3 GiB a task, 3.6 at most"
   })
 })
 

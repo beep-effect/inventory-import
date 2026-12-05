@@ -48,9 +48,15 @@ memory cap, and says so.
 | Figure | Value | Rests on |
 | --- | --- | --- |
 | `floor` | 24 GiB | the floor the decision of 2026-12-04 proposed for the workstation |
-| `perTask` | 3 GiB | the records so far: one `check:changed` held 5.7 to 9.1 GiB private at 3 to 4 turbo tasks; 9.1 GiB at 3 tasks, the worst, is about 3 GiB a task |
+| `perTask` | 3 GiB | the baseline's first pass (under node 26): a one-file `check:changed` held 9.1 GiB private at the median of ten runs, 10.8 GiB at most, at three turbo tasks: about 3 GiB a task, 3.6 at most |
 
-The baseline's numbers replace `perTask` there and nowhere else.
+The same first pass measured a warm `bun run check` at 7.3 GiB (8.7 at most), `promises:check` alone at 4.7 GiB (5.3),
+the tooling package's test run alone at 1.9 GiB (2.9), and one push of 2026-12-04 at 14.5 GiB. A second pass under the
+pinned node was running; its numbers replace `perTask` there and nowhere else. The three turbo tasks are the width
+the budget derives on the workstation, not a number the pass reported.
+
+How long a hook step waits was put to Benjamin:
+[he chose the ten-minute cap](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-how-long-a-hook-step-waits-for-memory.md).
 
 ## The floor a run is held to, and CI
 
@@ -111,7 +117,7 @@ lint here. CI ran them; the pull request says how it ended.
 
   The hold takes the host 8 GiB under the floor, and letting it go brings it 8 GiB over, so the host needs more than
   16 GiB available to begin with. A floor at or above all the host's memory is off, so name none that high.
-- The per-task figure is the records' worst so far, not the baseline's; nothing was measured for this step.
+- The per-task figure is the baseline's first pass, under node 26, not the second pass under the pinned node.
 - A test that runs a real check through `HostBudget.layer` (`PrePushPlan.test.ts`, which this lane may not edit) reads
   the machine's memory: on a workstation under 24 GiB available it would wait until memory returned. On CI no floor
   holds it.
