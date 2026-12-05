@@ -355,6 +355,36 @@ const applyReview = Effect.fn("Docs.applyLoopReview")(function* (
   yield* savedWorktree({ receipt, applying: false })
 })
 
+const planCategoryLedger = Effect.fn("Docs.planCategoryLedger")(function* (input: {
+  readonly pkg: DocPackage
+  readonly receipt: ReviewReceipt
+  readonly files: ReadonlyArray<ReviewFile>
+}): Effect.fn.Return<ReadonlyArray<ReviewFile>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  const { pkg, receipt, files } = input
+  const categoryFile = categoryLedgerFile(pkg)
+  yield* checkDocLoopWrites({ dir: pkg.dir, files: [categoryFile] })
+  const ledger = yield* readCategoryLedger(categoryFile)
+  const categories = yield* categoryReviewTargets(pkg)
+  yield* savedWorktree({ receipt, applying: false })
+  const content = yield* encodeCategoryLedger({
+    file: categoryFile,
+    hashes: A.map(categories.rows, ({ hash }) => hash)
+  })
+  const original = yield* contentAt(categoryFile)
+  if (original.content !== ledger.before)
+    return yield* RepoError.make({ path: categoryFile, message: "The category ledger changed during the review" })
+  if (content !== ledger.before && (ledger.before !== null || A.isReadonlyArrayNonEmpty(categories.rows))) {
+    yield* assertBaseMode({
+      base: receipt.base,
+      file: categoryFile,
+      mode: original.mode,
+      isNew: ledger.before === null
+    })
+    return A.append(files, ReviewFile.make({ file: categoryFile, before: ledger.before, content, mode: original.mode }))
+  }
+  return files
+})
+
 const planLedger = Effect.fn("Docs.planLoopLedger")(function* (input: {
   readonly pkg: DocPackage
   readonly receipt: ReviewReceipt
@@ -376,7 +406,7 @@ const planLedger = Effect.fn("Docs.planLoopLedger")(function* (input: {
     O.exists(planned.update, (update) => update.before !== receipt.ledgerBefore)
   )
     return yield* refuse()
-  let files = O.match(planned.update, {
+  const fingerprintFiles = O.match(planned.update, {
     onNone: () => receipt.files,
     onSome: (update) =>
       A.append(
@@ -389,32 +419,9 @@ const planLedger = Effect.fn("Docs.planLoopLedger")(function* (input: {
         })
       )
   })
-  if (receipt.writtenCategories) {
-    const categoryFile = categoryLedgerFile(pkg)
-    yield* checkDocLoopWrites({ dir: pkg.dir, files: [categoryFile] })
-    const ledger = yield* readCategoryLedger(categoryFile)
-    const categories = yield* categoryReviewTargets(pkg)
-    yield* savedWorktree({ receipt, applying: false })
-    const content = yield* encodeCategoryLedger({
-      file: categoryFile,
-      hashes: A.map(categories.rows, ({ hash }) => hash)
-    })
-    const original = yield* contentAt(categoryFile)
-    if (original.content !== ledger.before)
-      return yield* RepoError.make({ path: categoryFile, message: "The category ledger changed during the review" })
-    if (content !== ledger.before && (ledger.before !== null || A.isReadonlyArrayNonEmpty(categories.rows))) {
-      yield* assertBaseMode({
-        base: receipt.base,
-        file: categoryFile,
-        mode: original.mode,
-        isNew: ledger.before === null
-      })
-      files = A.append(
-        files,
-        ReviewFile.make({ file: categoryFile, before: ledger.before, content, mode: original.mode })
-      )
-    }
-  }
+  const files = receipt.writtenCategories
+    ? yield* planCategoryLedger({ pkg, receipt, files: fingerprintFiles })
+    : fingerprintFiles
   const checkpoint = ReviewReceipt.make({ ...receipt, files, planned: true })
   yield* putReceipt({ path, receipt: checkpoint, first: false })
   return checkpoint
