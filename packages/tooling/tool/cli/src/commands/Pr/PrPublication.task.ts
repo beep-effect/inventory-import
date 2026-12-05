@@ -17,6 +17,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
 import { preflight } from "../Ci/PrePush.task.ts"
+import type { PrePushLeases } from "../Ci/PrePushLeases.service.ts"
 import { GitHub } from "./GitHub.service.ts"
 import { MergeGitHub } from "./MergeGitHub.service.ts"
 import type { PrOutcome } from "./Pr.task.ts"
@@ -162,7 +163,13 @@ export const readyAfterPreflight = Effect.fn("Pr.readyAfterPreflight")(function*
 ): Effect.fn.Return<
   string,
   RepoError | Config.ConfigError | PlatformError.PlatformError,
-  Repo | MergeGitHub | Path.Path | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner | HostBudget
+  | Repo
+  | MergeGitHub
+  | Path.Path
+  | FileSystem.FileSystem
+  | ChildProcessSpawner.ChildProcessSpawner
+  | HostBudget
+  | PrePushLeases
 > {
   const draft = yield* requireDraft(number)
   yield* report({

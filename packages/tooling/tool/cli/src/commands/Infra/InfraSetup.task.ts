@@ -24,8 +24,8 @@
  * - A run again changes nothing it was not asked to: production's sign-up list and the emails that may open a
  *   preview are 1Password items the stacks ask for themselves (Benjamin, 2026-11-26), never a default, and a run
  *   without their references stops before step 1.
- * - Decision I4 holds until the owner says otherwise: production and the previews are two Cloudflare accounts, and
- *   a run that would give both roles to one account stops.
+ * - Preview, staging and production use separate Cloudflare accounts. The repository stack checks their account
+ *   IDs before writing any GitHub environment.
  *
  * @packageDocumentation
  */
@@ -74,6 +74,9 @@ import {
   referenceGiven,
   referencesRefused,
   signUpName,
+  stagingAccountIdName,
+  stagingPasswordName,
+  stagingTokenName,
   stop,
   withReference
 } from "./InfraSetup.rules.ts"
@@ -102,6 +105,7 @@ import { profile, stateStore } from "./InfraSetupProfile.task.ts"
 import {
   accountSaid,
   asPreviews,
+  asStaging,
   deployCall,
   dryRun,
   filesStop,
@@ -505,10 +509,10 @@ const cloudflare: {
     if (both && unnamed && O.isSome(holder) && A.isReadonlyArrayNonEmpty(rest)) {
       const previews = yield* pick({ role: "Preview", wanted: O.none(), accounts: rest, holder })
       yield* workstation.say(
-        `Cloudflare: production is "${holder.value.name}"; previews, test stages and staging are "${previews.name}".`
+        `Cloudflare: production is "${holder.value.name}"; previews and test stages are "${previews.name}".`
       )
       const yes = yield* workstation.confirm(
-        `Use "${holder.value.name}" for production and "${previews.name}" for previews, test stages and staging?`
+        `Use "${holder.value.name}" for production and "${previews.name}" for previews and test stages?`
       )
       if (!yes) {
         return yield* stop(
@@ -539,7 +543,7 @@ const cloudflare: {
     }
     if (both && O.isSome(preview) && O.isSome(production)) {
       const yes = yield* workstation.confirm(
-        `Use "${production.value.name}" for production and "${preview.value.name}" for previews, test stages and staging?`
+        `Use "${production.value.name}" for production and "${preview.value.name}" for previews and test stages?`
       )
       if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
     }
@@ -733,6 +737,20 @@ const tokenChecked = Effect.gen(function* () {
   return O.some(said.success.hostname)
 })
 
+const stagingTokenChecked = Effect.gen(function* () {
+  const workstation = yield* Workstation
+  const verified = yield* heard(Verified, {
+    call: asStaging("cf accounts tokens verify"),
+    what: "staging's `cf accounts tokens verify`"
+  })
+  if (Result.isFailure(verified) || !TokenStatus.is.active(verified.success.status)) {
+    return yield* stop(
+      `Cloudflare could not verify an active account token for staging. Check ${stagingTokenName} and ${stagingAccountIdName} in ${localEnvFile}. Nothing was changed.`
+    )
+  }
+  yield* workstation.say("Cloudflare: the staging token is active in its configured account.")
+})
+
 const opFailed: {
   (said: string): (what: string) => Effect.Effect<never, SetupStopped, never>
   (what: string, said: string): Effect.Effect<never, SetupStopped, never>
@@ -766,7 +784,7 @@ const previewPassword: {
     const given = referenceGiven({ committed: text, own: mine, name: previewPasswordName })
     if (TakenLine.guards.Reference(given)) {
       yield* workstation.say(
-        `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews and staging take their password from it. Left as it is.`
+        `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews take their password from it. Left as it is.`
       )
       return found
     }
@@ -953,7 +971,7 @@ const deploy: {
     const what = Target.match(target, {
       TestStage: () => `your test stage ${stage}`,
       Repository: () =>
-        "the repository's stack (GitHub's environments, their secrets and rules; two Cloudflare tokens)",
+        "the repository's stack (GitHub's environments, their secrets and rules; three Cloudflare credentials)",
       Production: () => "production"
     })
     const plan = deployCall(options, target, "plan")
@@ -963,7 +981,7 @@ const deploy: {
     const into = Target.match(target, {
       TestStage: () => ` into ${accountSaid(found, "Preview")}`,
       Repository: () =>
-        ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "Production")}; previews and staging then deploy into ${accountSaid(found, "Preview")} with your token)`,
+        ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "Production")}; previews deploy into ${accountSaid(found, "Preview")}, and staging uses its own account and credential)`,
       Production: () => ` into ${accountSaid(found, "Production")}`
     })
     const yes = yield* workstation.confirm(`Deploy ${what}${into} as that plan says?`)
@@ -977,7 +995,7 @@ const deploy: {
         TestStage: () =>
           `Deployed ${stage}. Its address is in Alchemy's output above. Its password was left out of this run on purpose. To read it, run \`bunx alchemy deploy --stage ${stage} --profile ${options.previewProfile}\` yourself: it should change nothing, and its output shows testAccountPassword. Sign in as dana@example-works.test with it. To remove the stage: \`bunx alchemy destroy --stage ${stage} --profile ${options.previewProfile}\`, yours to run too.`,
         Repository: () =>
-          "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with the previews' token. To rotate it, mint a replacement in the previews' account, send it directly to the existing 1Password item through the op shim via stdin, then run this again.",
+          "Deployed the repository's stack. A pull request can now deploy a preview. The staging workflow waits for the staging environment's STAGING_DEPLOY_ENABLED flag. Enable it after verifying the staging cutover as described in docs/operations.md.",
         Production: () =>
           `Deployed production. Open its address: an email on the sign-up list (your 1Password item for ${signUpName}) can open an account there; with \`closed\` in it, nobody can, you included.`
       })
@@ -1010,6 +1028,38 @@ const perform: {
     })
 )
 
+/** Read the effective credential references once for previewing and executing the same setup. */
+const setupFiles = Effect.fn("InfraSetup.setupFiles")(function* (
+  sizes: SetupOptions["sizes"]
+): Effect.fn.Return<{ readonly stopsBefore: O.Option<string>; readonly previewByToken: boolean }, RepoError, Repo> {
+  const repo = yield* Repo
+  const local = repo.join(repo.root, localEnvFile)
+  const own = (yield* repo.exists(local)) ? yield* repo.text(local) : ""
+  const committed = yield* repo.text(repo.join(repo.root, opEnvFile))
+  // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
+  const token = referenceGiven({ committed, own, name: previewTokenName })
+  const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
+  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
+  const access = referenceGiven({ committed, own, name: previewAccessName })
+  const signUp = referenceGiven({ committed, own, name: signUpName })
+  const stagingToken = referenceGiven({ committed, own, name: stagingTokenName })
+  const stagingAccountId = referenceGiven({ committed, own, name: stagingAccountIdName })
+  const stagingPassword = referenceGiven({ committed, own, name: stagingPasswordName })
+  const stopsBefore = filesStop({
+    committed,
+    token,
+    accountId,
+    stagingToken,
+    stagingAccountId,
+    stagingPassword,
+    access,
+    signUp,
+    previewByToken,
+    sizes
+  })
+  return { stopsBefore, previewByToken }
+})
+
 /**
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
  * terminal, then does each step in order and stops at the first one that cannot go on.
@@ -1035,17 +1085,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
       `"test_${options.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
     )
   }
-  const repo = yield* Repo
-  const local = repo.join(repo.root, localEnvFile)
-  const own = (yield* repo.exists(local)) ? yield* repo.text(local) : ""
-  const committed = yield* repo.text(repo.join(repo.root, opEnvFile))
-  // Read as the repository's stack reads them: the last line of a name across op.env and then op.env.local.
-  const token = referenceGiven({ committed, own, name: previewTokenName })
-  const accountId = referenceGiven({ committed, own, name: previewAccountIdName })
-  const previewByToken = isOwnReference(token) && isOwnReference(accountId)
-  const access = referenceGiven({ committed, own, name: previewAccessName })
-  const signUp = referenceGiven({ committed, own, name: signUpName })
-  const stopsBefore = filesStop({ committed, token, accountId, access, signUp, previewByToken, sizes: options.sizes })
+  const { stopsBefore, previewByToken } = yield* setupFiles(options.sizes)
   if (options.dryRun) {
     const said = unsized ? ["No size was given, so these are the steps of all three sizes at once."] : []
     return yield* Effect.forEach([...said, ...dryRun({ options, previewByToken, stopsBefore })], workstation.say, {
@@ -1061,6 +1101,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   const preview = previewByToken
     ? PreviewAccount.cases.ByToken.make({ subdomain: yield* tokenChecked })
     : PreviewAccount.cases.Unchosen.make({})
+  if (has(options.sizes, "staging")) yield* stagingTokenChecked
   const steps = stepsFor(options.sizes)
   yield* Effect.reduce(
     steps,

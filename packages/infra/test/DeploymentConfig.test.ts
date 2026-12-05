@@ -15,6 +15,8 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import * as Alchemy from "alchemy"
+
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import {
@@ -31,6 +33,7 @@ import {
   signUpListOf,
   textOf
 } from "../src/internal/deployment.ts"
+import { stagingCloudflareConfig } from "../src/internal/staging.ts"
 
 const provider = ConfigProvider.layer(
   ConfigProvider.fromEnv({
@@ -49,6 +52,83 @@ const provider = ConfigProvider.layer(
     }
   })
 )
+
+const stagingConfig = {
+  STAGING_DEPLOY_ENABLED: "true",
+  STAGING_CLOUDFLARE_ACCOUNT_ID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  PREVIEW_CLOUDFLARE_ACCOUNT_ID: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "cccccccccccccccccccccccccccccccc",
+  STAGING_CLOUDFLARE_API_TOKEN: "synthetic-staging-token",
+  CLOUDFLARE_ACCOUNT_ID: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  CLOUDFLARE_API_TOKEN: "synthetic-preview-token"
+}
+
+describe("staging Cloudflare authentication", () => {
+  it.effect.each([
+    {
+      stage: "staging",
+      account: stagingConfig.STAGING_CLOUDFLARE_ACCOUNT_ID,
+      token: stagingConfig.STAGING_CLOUDFLARE_API_TOKEN
+    },
+    {
+      stage: "pr-42",
+      account: stagingConfig.CLOUDFLARE_ACCOUNT_ID,
+      token: stagingConfig.CLOUDFLARE_API_TOKEN
+    }
+  ])(
+    "supplies the account and token that Alchemy reads for $stage",
+    Effect.fnUntraced(function* ({
+      stage,
+      account,
+      token
+    }: {
+      readonly stage: string
+      readonly account: string
+      readonly token: string
+    }): Effect.fn.Return<void, Config.ConfigError> {
+      const config = yield* stagingCloudflareConfig.pipe(
+        refusalsAsConfig,
+        Effect.provideService(Alchemy.Stage, stage),
+        Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(stagingConfig))
+      )
+      const resolvedAccount = yield* accountIdOf("CLOUDFLARE_ACCOUNT_ID").parse(config)
+      const resolvedToken = yield* secretOf("CLOUDFLARE_API_TOKEN").parse(config)
+      expect(resolvedAccount).toBe(account)
+      assertSome(resolvedToken, Redacted.make(token))
+    })
+  )
+
+  it.effect.each([
+    { env: { STAGING_DEPLOY_ENABLED: "false" }, setting: "STAGING_DEPLOY_ENABLED" },
+    { env: { STAGING_CLOUDFLARE_API_TOKEN: " \t " }, setting: "STAGING_CLOUDFLARE_API_TOKEN" },
+    { env: { STAGING_CLOUDFLARE_ACCOUNT_ID: "" }, setting: "STAGING_CLOUDFLARE_ACCOUNT_ID" },
+    {
+      env: { STAGING_CLOUDFLARE_ACCOUNT_ID: stagingConfig.PREVIEW_CLOUDFLARE_ACCOUNT_ID },
+      setting: "three different Cloudflare accounts"
+    },
+    {
+      env: { STAGING_CLOUDFLARE_ACCOUNT_ID: stagingConfig.PRODUCTION_CLOUDFLARE_ACCOUNT_ID },
+      setting: "three different Cloudflare accounts"
+    }
+  ])(
+    "refuses staging credentials before provider or state access when missing $setting",
+    Effect.fnUntraced(function* ({
+      env,
+      setting
+    }: {
+      readonly env: Readonly<Record<string, string>>
+      readonly setting: string
+    }): Effect.fn.Return<void> {
+      const config = yield* stagingCloudflareConfig.pipe(
+        refusalsAsConfig,
+        Effect.provideService(Alchemy.Stage, "staging"),
+        Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ ...stagingConfig, ...env })),
+        Effect.result
+      )
+      expect(Result.mapError(config, (error) => Str.includes(error.message, setting))).toEqual(Result.fail(true))
+    })
+  )
+})
 
 layer(provider)("deploy settings", (it) => {
   it.effect(

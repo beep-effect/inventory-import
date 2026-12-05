@@ -10,6 +10,8 @@
  */
 
 import { describe, expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -19,7 +21,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as References from "effect/References"
+import * as S from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 import * as Headers from "effect/http/Headers"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as TestConsole from "effect/testing/TestConsole"
 
 import type { Expiry } from "@alchemy.run/domain/RequestContext"
 import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
@@ -35,7 +41,15 @@ import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
-import { asCatalogMember, asCatalogServerCall, asSessionMember, verdictOn } from "../src/Session.layer.ts"
+import { addressedMemberHeader } from "../src/HostedModel.schema.ts"
+import {
+  asCatalogMember,
+  asCatalogServerCall,
+  asSessionMember,
+  serveMemberRequest,
+  verdictOn
+} from "../src/Session.layer.ts"
+import { ModelLogging } from "../src/Telemetry.layer.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),
@@ -56,6 +70,13 @@ const vic = Member.make({
   organizationName: "Harbor Supply (test)"
 })
 
+const upgradeFor = ({ member, prefix }: { readonly member: Member; readonly prefix: string }) =>
+  HttpServerRequest.fromWeb(
+    new Request(`https://model.test${prefix}/usage/member/${member.id}`, {
+      headers: { upgrade: "websocket", [addressedMemberHeader]: member.id }
+    })
+  )
+
 /** An effect run on a lookup whose verdict on every call is `member`, until a minute on. */
 const judging = (member: Member) =>
   Layer.sync(SessionLookup, () => {
@@ -75,6 +96,12 @@ const judging = (member: Member) =>
   })
 
 const anaUntilAMinuteOn = judging(ana)
+
+const sessionLogging = ModelLogging.pipe(
+  Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
+  Layer.provideMerge(TestConsole.layer),
+  Layer.merge(anaUntilAMinuteOn)
+)
 
 /** What a call run as the session's member sees: the actor, and what its spans and log lines are annotated with. */
 const seenInside = Effect.gen(function* () {
@@ -112,6 +139,58 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
   )
 
   it.effect(
+    "refuses a live read whose address belongs to a different membership before setting the expiry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const expiry: Expiry = { at: undefined }
+      const different = Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        upgradeFor({ member: vic, prefix: "" })
+      )
+      const expected = O.some(
+        NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+      )
+      const usage = yield* serveMemberRequest({
+        model: "usage",
+        fetch: asSessionMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(different, Effect.exit)
+      const catalog = yield* serveMemberRequest({
+        model: "catalog",
+        fetch: asCatalogMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(different, Effect.exit)
+      expect([Exit.findErrorOption(usage), Exit.findErrorOption(catalog)]).toEqual([expected, expected])
+      const judged = yield* serveMemberRequest({ model: "usage", fetch: verdictOn(Headers.empty) }).pipe(
+        different,
+        Effect.provideService(CurrentExpiry, expiry),
+        Effect.exit
+      )
+      expect(Exit.findErrorOption(judged)).toEqual(expected)
+      expect(expiry.at).toBeUndefined()
+      const same = Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor({ member: ana, prefix: "" }))
+      const ownUsage = yield* serveMemberRequest({
+        model: "usage",
+        fetch: asSessionMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(same)
+      const ownCatalog = yield* serveMemberRequest({
+        model: "catalog",
+        fetch: asCatalogMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(same)
+      expect([ownUsage, ownCatalog]).toEqual(["read", "read"])
+    })
+  )
+
+  it.effect(
+    "uses only session and page-member checks for an ordinary member call",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const rpcHeaders = Headers.fromInput({ [addressedMemberHeader]: vic.id })
+      const request = HttpServerRequest.fromWeb(new Request("https://model.test/usage/member", { method: "POST" }))
+      const verdict = yield* serveMemberRequest({ model: "usage", fetch: verdictOn(rpcHeaders) }).pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, request)
+      )
+      expect(verdict.member).toEqual(ana)
+    })
+  )
+
+  it.effect(
     "keeps an earlier expiry another middleware set: one verdict never extends another",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const earlier = Duration.toMillis(Duration.seconds(30))
@@ -126,6 +205,51 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const verdict = yield* verdictOn(Headers.empty)
       expect(verdict.until).toEqual(aMinuteOn)
+    })
+  )
+})
+
+layer(sessionLogging)("model session refusal telemetry", (it) => {
+  it.effect.each([
+    { source: "service binding", prefix: "" },
+    { source: "public", prefix: "/api/model" }
+  ])(
+    "reports a refusal for the $source upgrade path once, using only the canonical path and verified member",
+    Effect.fnUntraced(function* ({
+      prefix
+    }): Effect.fn.Return<void, S.SchemaError, SessionLookup | TestConsole.TestConsole> {
+      const spans: Array<Tracer.NativeSpan> = []
+      const tracer = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+          spans.push(span)
+          return span
+        }
+      })
+      const loggedBefore = (yield* TestConsole.logLines).length
+      const refused = yield* serveMemberRequest({ model: "usage", fetch: verdictOn(Headers.empty) }).pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor({ member: vic, prefix })),
+        Effect.provideService(Tracer.Tracer, tracer),
+        Effect.exit
+      )
+      expect(Exit.findErrorOption(refused)).toEqual(
+        NotSignedIn.makeOption({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
+      )
+      const verdict = A.findFirst(spans, (span) => span.name === "Usage.verdictOn")
+      const who = { "actor.id": ana.id, "actor.role": ana.role, "organization.id": ana.organizationId }
+      expect(O.map(verdict, (span) => R.fromEntries(span.attributes))).toMatchObject(
+        O.some({ ...who, "app.outcome": "Refused", "error.type": "NotSignedIn" })
+      )
+      const lines = yield* Effect.map(TestConsole.logLines, A.drop(loggedBefore))
+      expect(lines).toHaveLength(1)
+      const line = yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(lines[0])
+      expect(line).toMatchObject({
+        level: "INFO",
+        message: "Refused GET /usage/member: NotSignedIn",
+        annotations: { ...who, "app.not_signed_in.cause": "another member", "error.kind": "failure" }
+      })
+      expect(lines[0]).not.toContain(vic.id)
+      expect(lines[0]).not.toContain(ana.name)
     })
   )
 })
