@@ -7,7 +7,6 @@
   "packages/catalog/web/src/Reading/Reader.browser.ts": 1,
   "packages/catalog/web/src/Reading/Reader.rules.ts": 1,
   "packages/catalog/web/test/Catalog/Drawn.test.ts": 1,
-  "packages/catalog/web/test/Draft/TabRows.test.ts": 1,
   "packages/catalog/web/test/Draft/UndoStays.test.ts": 3,
   "packages/catalog/web/test/Items/ItemEdit.form.test.ts": 1,
   "packages/catalog/web/test/Items/ItemEditor.test.ts": 1,

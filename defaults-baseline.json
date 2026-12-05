@@ -172,7 +172,6 @@
       "from": ["packages/catalog/web/src/internal/WhyFlagged.tsx"]
     },
     "packages/catalog/web/test/Draft/DraftModel.test.ts": [2, 0, 0, 0],
-    "packages/catalog/web/test/Draft/TabRows.test.ts": [3, 0, 0, 0],
     "packages/catalog/web/test/Match/ModelColumnMatch.test.ts": [1, 0, 0, 0],
     "packages/catalog/web/test/support/reviewModelFold.ts": [3, 0, 0, 0],
     "packages/catalog/web/test/xlsxParityCases.ts": [1, 0, 0, 0],

@@ -3,7 +3,6 @@
   "packages/catalog/web/test/Draft/DraftModel.test.ts": 1,
   "packages/catalog/web/test/Draft/RefusedStorage.test.ts": 1,
   "packages/catalog/web/test/Draft/ReviewActStorage.test.ts": 1,
-  "packages/catalog/web/test/Draft/TabRows.test.ts": 1,
   "packages/catalog/web/test/Import/ImportViewAnswers.test.ts": 1,
   "packages/catalog/web/test/Import/RemoveImport.test.ts": 1,
   "packages/catalog/web/test/Items/ItemColumns.test.ts": 1,

@@ -9,7 +9,6 @@
   "packages/catalog/web/src/Review/ImportReview.rules.ts": 3,
   "packages/catalog/web/src/Review/ReviewDraft.atoms.ts": 1,
   "packages/catalog/web/src/Upload/Upload.atoms.ts": 1,
-  "packages/catalog/web/test/Draft/TabRows.test.ts": 1,
   "packages/catalog/web/test/Draft/UndoStays.test.ts": 3,
   "packages/catalog/web/test/Items/ItemEdit.form.test.ts": 2,
   "packages/catalog/web/test/Items/ItemsTableAddress.test.ts": 1,
