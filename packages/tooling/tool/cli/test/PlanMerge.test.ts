@@ -60,8 +60,10 @@ describe("conflicts merge, a plan's tables", () => {
         "| 18 | The longest laws first | doing |",
         "| 19 | The longest files first | doing |"
       ])
-      expect(yield* merged({ base, ours, theirs })).toEqual({ report: [], text: expected })
-      expect(yield* merged({ base, ours: theirs, theirs: ours })).toEqual({ report: [], text: expected })
+      const forward = yield* merged({ base, ours, theirs })
+      expect(forward).toEqual({ report: [], text: expected })
+      const reverse = yield* merged({ base, ours: theirs, theirs: ours })
+      expect(reverse).toEqual({ report: [], text: expected })
     })
   )
 
@@ -71,7 +73,8 @@ describe("conflicts merge, a plan's tables", () => {
       const base = plan(["| 3 | Old words | todo |"])
       const ours = plan(["| 3 | New words | todo |"])
       const theirs = plan(["| 3 | Old words | done |"])
-      expect(yield* merged({ base, ours, theirs })).toEqual({ report: [], text: plan(["| 3 | New words | done |"]) })
+      const actual = yield* merged({ base, ours, theirs })
+      expect(actual).toEqual({ report: [], text: plan(["| 3 | New words | done |"]) })
     })
   )
 
