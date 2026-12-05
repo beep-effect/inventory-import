@@ -79,22 +79,22 @@ a file sees nothing change, and no stored row is changed or lost.
 - [x] `drizzle-orm` and `drizzle-kit` are exact `1.0.0-rc.6` in the root catalog, one syncpack group
       (`bun run check`). `docs/standards/tables.md` holds the rules below, each with its check, listed in
       `docs/index.md`; the Drizzle skill is back and points to it; no Drizzle MCP is configured.
-- [ ] `apps/inventory/migrations` holds one folder a migration. A slow test in the app applies the flat folder at
+- [x] `apps/inventory/migrations` holds one folder a migration. A slow test in the app applies the flat folder at
       `v0.7.0` and at the commit before the re-housing, then the folders, with the installed `@alchemy.run/sql`, and
       no migration runs twice. `bun run db:migrate` on a local database made before the re-housing keeps its rows.
-- [ ] `table` is a kind in the registry; every `*.table.ts` holds one table exported under its SQL name; a host
+- [x] `table` is a kind in the registry; every `*.table.ts` holds one table exported under its SQL name; a host
       imports another context's `.table.ts` and nothing else of it (`bun run beep laws boundaries`, with a test for
       the refusal).
-- [ ] Every ordinary stored table is declared. The undeclared usage table `modelCall` is accounted for pending its disposition.
+- [x] Every ordinary stored table is declared. The undeclared usage table `modelCall` is accounted for pending its disposition.
 - [x] `bun run db:make-migrations -- --check` reports no change against the snapshot or a database built from the migrations. The CI package tier includes this check.
 - [x] The parity tests in the owning hosts pass: each table's columns equal its row schema's encoded fields.
 - [ ] Every constrained column has a named check `<table>_<column>_<rule>` or a ledgered reason (the checks law,
       ledger empty at close). A derived check is derived by the helper; a hand-written one has a property test as
       its twin. `bun run beep db violations` (or the name its step gives it) prints zero for every shipped check on
       local and staging. An agent counts production rows from the export Benjamin approves before the release that carries a check.
-- [ ] No migration contains `PRAGMA foreign_keys` (law), and after migrating a fresh database the three search
+- [x] No migration contains `PRAGMA foreign_keys` (law), and after migrating a fresh database the three search
       triggers exist and a search finds an imported item (slow test).
-- [ ] Better Auth runs on `@better-auth/drizzle-adapter` on both Workers; Kysely is gone from the site Worker's
+- [x] Better Auth runs on `@better-auth/drizzle-adapter` on both Workers; Kysely is gone from the site Worker's
       bundle (`better-auth/minimal`); `diffSchema` of our tables against Better Auth's expected schema is empty
       (test); joins are on and the query-plan test shows the session lookup and the earliest-membership lookup each
       use an index. Sign-in, sign-up by invitation and sign-out are seen on screen on a fresh database.
