@@ -346,7 +346,9 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["~DEFAULT_BRANCH"] },
     bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
-    mergeQueue: { mergeMethod: "MERGE" },
+    // The queue builds two groups at once, about 30 jobs, which leaves half the runners to pull requests. Every other
+    // setting of the queue stays GitHub's default.
+    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2 },
     requiredStatusChecks: {
       checks: A.map(requiredChecks, (context) => ({ context })),
       strictRequiredStatusChecksPolicy: false
