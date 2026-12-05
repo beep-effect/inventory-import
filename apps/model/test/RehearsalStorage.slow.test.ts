@@ -43,6 +43,7 @@ it.effect(
     const target = StorageFixture.getByName("target")
     const unsupported = StorageFixture.getByName("unsupported")
     yield* Effect.promise(() => source.seed())
+    yield* Effect.promise(() => expect(source.inspect(true)).rejects.toThrow(/Source storage changed during capture/))
     const snapshot = yield* Effect.promise(() => source.inspect())
     expect(snapshot.nativeAlarmMs).toBe(4_102_444_800_000)
     expect(snapshot.kv).toHaveLength(10)

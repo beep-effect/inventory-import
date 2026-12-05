@@ -26,8 +26,19 @@ export class RehearsalStorageFixture extends DurableObject {
     await this.ctx.storage.sync()
   }
 
-  async inspect() {
-    return capture(this.ctx.storage)
+  async inspect(changingBookmark = false) {
+    const storage = this.ctx.storage
+    let reads = 0
+    // Local workerd has no PITR service. Keep SQL, KV and alarm reads native and supply only the bookmark.
+    return capture({
+      kv: storage.kv,
+      sql: storage.sql,
+      getAlarm: () => storage.getAlarm(),
+      getCurrentBookmark: () => {
+        reads += 1
+        return Promise.resolve(changingBookmark ? `fixture-bookmark-${reads}` : "fixture-stable-bookmark")
+      }
+    })
   }
 
   async rehearse(snapshot: RehearsalStorageSnapshot, approvedSchemaSha256: string) {

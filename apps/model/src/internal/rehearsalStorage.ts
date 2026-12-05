@@ -100,9 +100,11 @@ type SqlTable = typeof SqlTable.Type
 type Cell = typeof Cell.Type
 type SqlObject = typeof SqlObject.Type
 type Content = Pick<RehearsalStorageSnapshot, "kv" | "schema" | "tables">
+type ContentStorage = Pick<DurableObjectStorage, "kv" | "sql">
+type CaptureStorage = ContentStorage & Pick<DurableObjectStorage, "getAlarm" | "getCurrentBookmark">
 
 const quote = (name: string) => `"${Str.replaceAll(name, '"', '""')}"`
-const reservedName = /^(?:sqlite_|_cf_)/i
+const reservedName = /^(?:sqlite_|_{1,2}cf_)/i
 const rowidNames = ["rowid", "_rowid_", "oid"]
 const rowidAlias = (columns: ReadonlyArray<string>): string =>
   rowidNames.find((alias) => columns.every((column) => Str.toLowerCase(column) !== alias)) ??
@@ -135,7 +137,7 @@ const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
     readonly ddl: string | null
   }>(
     `SELECT type, name, tbl_name AS "table", sql AS ddl FROM sqlite_master
-     WHERE lower(substr(name, 1, 4)) <> '_cf_'
+     WHERE NOT (type = 'table' AND lower(name) IN ('_cf_kv', '__cf_kv'))
        AND NOT (type = 'index' AND sql IS NULL AND lower(substr(name, 1, 17)) = 'sqlite_autoindex_')
      ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name COLLATE BINARY
      LIMIT ?`,
@@ -216,7 +218,7 @@ const tableFrom = (sql: SqlStorage, name: string, countRow: () => void, spend: (
   return { name, columns, rows }
 }
 
-const contents = (storage: DurableObjectStorage): Content => {
+const contents = (storage: ContentStorage): Content => {
   const spend = bounded()
   const schema = schemaFrom(storage.sql)
   spend(schema)
@@ -252,7 +254,7 @@ const contents = (storage: DurableObjectStorage): Content => {
  *
  * @category helpers
  */
-export const capture = async (storage: DurableObjectStorage): Promise<RehearsalStorageSnapshot> => {
+export const capture = async (storage: CaptureStorage): Promise<RehearsalStorageSnapshot> => {
   const bookmark = await storage.getCurrentBookmark()
   const nativeAlarmMs = await storage.getAlarm()
   const snapshot = { ...contents(storage), bookmark, nativeAlarmMs }
