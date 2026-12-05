@@ -6,7 +6,7 @@ import * as Result from "effect/Result"
 import { itemsLayout, itemsTable } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout, everyTypeTable } from "../EveryType.data.tsx"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { readView, writeView } from "./TableAddress.rules.ts"
+import { readQuery, readView, writeView } from "./TableAddress.rules.ts"
 import { QueryKey, ViewKey } from "./TableAddress.ts"
 import {
   initialView,
@@ -135,6 +135,24 @@ describe("moving, pinning and sizing in the address", () => {
     const widthOf = (property: string) =>
       O.getOrUndefined(O.flatMap(A.findFirst(read.value.columns, (column) => column.property === property), (c) => c.width))
     expect([widthOf("tags"), widthOf("vendors")]).toEqual([150, 300])
+  })
+
+  it("reads a key the address holds twice once, and refuses the second by name", () => {
+    const read = readView([["width", "name.300"], ["width", "name.200"], ["pin", "uom.start"], ["pin", "sku.start"]], options)
+    expect(read.refused).toEqual([
+      'pin: "sku.start" is a second pin key',
+      'width: "name.200" is a second width key'
+    ])
+    const widthOf = (property: string) =>
+      O.getOrUndefined(O.flatMap(A.findFirst(read.value.columns, (column) => column.property === property), (c) => c.width))
+    expect([widthOf("name"), order(read.value)[0]]).toEqual([300, "uom"])
+    const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (found) => found.columns })
+    const query = readQuery([["sort", "name.desc"], ["sort", "sku.asc"]], {
+      prefix: "",
+      columns
+    })
+    expect(query.refused).toEqual(['sort: "sku.asc" is a second sort key'])
+    expect(A.map(query.value.orderBy, (key) => key.property)).toEqual(["name"])
   })
 
   it("names no column after a key of the view or the query, on either table", () => {

@@ -109,6 +109,20 @@ export interface AddressRead<A> {
 
 const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? key : `${prefix}.${key}`)
 
+// A key the address holds more than once is one setting said twice: the first is read, each later one refused by name,
+// so no value of the address is dropped without a word.
+const secondKeys = (
+  entries: ReadonlyArray<AddressEntry>,
+  prefix: string,
+  keys: ReadonlyArray<string>
+): ReadonlyArray<string> =>
+  A.flatMap(keys, (key) =>
+    A.map(
+      A.drop(A.filter(entries, ([found]) => found === keyOf(prefix, key)), 1),
+      ([, text]) => `${key}: "${text}" is a second ${key} key`
+    )
+  )
+
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
 const queryKeys = QueryKey.literals
 /** The view's keys. */
@@ -515,7 +529,7 @@ const writeWhole = (query: TableQuery, options: QueryAddressOptions): ReadonlyAr
  * Reads a table's query from the address: its sort, its search, and either the conditions of its column keys joined
  * by `joinOperator` (and when not said) in the order the address holds them, or the whole tree from `where`; and the
  * columns kept within a relative range from `within` ("firstReceivedOn.Last30Days"). Each key that cannot be read is
- * refused with why and read as absent.
+ * refused with why and read as absent; a key said twice is read once, the second refused.
  *
  * @category rules
  */
@@ -620,7 +634,8 @@ export const readQuery: {
       failure(join),
       failure(whole),
       O.isSome(fromWhole) ? besideWhole : A.getFailures(chips),
-      A.getFailures(within)
+      A.getFailures(within),
+      secondKeys(entries, options.prefix, queryKeys)
     ])
   }
 })
@@ -811,8 +826,8 @@ const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string):
  * groups, `order` the columns' order (a column it leaves out keeps the table's order after the ones it names, so a link
  * still opens when the table gains a column), `width` each column's width. A name the table does not have, a format or
  * a calculation its column does not offer, another `coverage`, a column that may not be grouped (a list, a group of
- * fields) or one grouped twice, a column ordered twice, a width that is not a whole number from 48 to 800 or a second
- * width of a column, is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
+ * fields) or one grouped twice, a column ordered twice, a width that is not a whole number from 48 to 800, a second
+ * width of a column or a key said twice (its first is read), is refused with why; the rest still apply. A closed path that names no group is kept harmlessly.
  * The columns come out grouped by where they are held.
  *
  * @category rules
@@ -1033,7 +1048,10 @@ export const readView: {
             O.match(groups, { onNone: () => [], onSome: A.getFailures }),
             A.appendAll(
               O.match(ordering, { onNone: () => [], onSome: A.getFailures }),
-              O.match(sizes, { onNone: () => [], onSome: A.getFailures })
+              A.appendAll(
+                O.match(sizes, { onNone: () => [], onSome: A.getFailures }),
+                secondKeys(entries, options.prefix, ViewKey.literals)
+              )
             )
           )
         )
