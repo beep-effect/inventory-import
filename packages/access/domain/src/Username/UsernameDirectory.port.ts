@@ -23,7 +23,7 @@ export type UsernameClient = Effect.Effect<ClientOf<typeof UsernameServerApi>, n
 /**
  * The private client available to a browser authentication request.
  *
- * @category models
+ * @category services
  */
 export interface UsernameDirectoryShape {
   readonly client: UsernameClient

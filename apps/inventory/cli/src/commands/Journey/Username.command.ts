@@ -8,7 +8,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 
-import type { Page } from "playwright-core"
+import type { Page, Response } from "playwright-core"
 
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
@@ -36,12 +36,29 @@ const changeUsername = Effect.fnUntraced(function* (input: {
   yield* step("The signed-in member's account menu did not open.")(() =>
     page.getByRole("button", { name: member }).click()
   )
-  yield* step("The account menu did not open the username setting.")(() =>
-    page.getByRole("menuitem", { name: "Sign-in username" }).click()
-  )
   const dialog = page.getByRole("dialog", { name: "Sign-in username" })
-  yield* step("The username field could not be filled.")(() =>
-    dialog.getByLabel("Username", { exact: true }).fill(username)
+  let status = "no response"
+  const observed = (response: Response) => {
+    if (new URL(response.url()).pathname === "/api/auth/username/current") status = String(response.status())
+  }
+  yield* Effect.acquireUseRelease(
+    Effect.sync(() => page.on("response", observed)),
+    () =>
+      Effect.gen(function* () {
+        yield* step("The account menu did not open the username setting.")(() =>
+          page.getByRole("menuitem", { name: "Sign-in username" }).click()
+        )
+        yield* step("The username settings dialog did not open.")(() => dialog.waitFor())
+        const field = dialog.getByRole("textbox", { name: "Username", exact: true })
+        const error = dialog.getByRole("alert")
+        yield* step("The settings read did not settle.")(() => field.or(error).waitFor())
+        if (yield* step("Could not read the username settings state.")(() => error.isVisible()))
+          return yield* CommandFailed.make({
+            message: `The setting refused its username read before submitting ${username} (HTTP ${status}).`
+          })
+        yield* step("The visible username field could not be filled.")(() => field.fill(username))
+      }),
+    () => Effect.sync(() => page.off("response", observed))
   )
   yield* step("The username could not be submitted.")(() =>
     dialog.getByRole("button", { name: "Save username" }).click()

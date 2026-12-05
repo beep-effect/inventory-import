@@ -54,7 +54,7 @@ const usernameLookup =
       const registry = yield* client
       const id = yield* registry
         .UsernameOwner({ username: canonical })
-        .pipe(Effect.mapError(failed), Effect.map(O.fromNullOr))
+        .pipe(Effect.mapBoth({ onFailure: failed, onSuccess: O.fromNullOr }))
       if (O.isNone(id)) return null
       return yield* Effect.tryPromise({
         try: () => adapter.findOne<T>({ ...query, where: [{ field: "id", value: id.value }] }),
