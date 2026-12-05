@@ -218,7 +218,12 @@ export declare namespace EditDone {
 }
 
 /**
- * One law's counts in one call: places its fix rewrote, and lines of its refusal.
+ * One law's counts in one call: the places its fix rewrote, and the lines its refusal said.
+ *
+ * **Details**
+ *
+ * `refusedLines` is not a count of places: the judging laws hand the hook their report as rendered lines, so it counts
+ * those lines, a heading or a summary line among them. A law that refuses one place says one line or more.
  *
  * @category models
  */
@@ -226,8 +231,8 @@ export class LawCount extends S.Opaque<LawCount, { readonly brand: unique symbol
   S.Struct({
     law: S.NonEmptyString.pipe(S.annotateKey({ description: "The law, as `bun run beep laws <name>` names it" })),
     fixed: S.Natural.pipe(S.annotateKey({ description: "How many places its fix rewrote in the written file" })),
-    refused: S.Natural.pipe(
-      S.annotateKey({ description: "How many lines its refusal said: one a place it names, with any heading" })
+    refusedLines: S.Natural.pipe(
+      S.annotateKey({ description: "How many lines its refusal said, headings and summary lines included; not places" })
     )
   }).pipe($I.annotate("LawCount", { description: "One law's counts in one call of the edit hook" }))
 ) {}
@@ -241,7 +246,7 @@ export declare namespace LawCount {
   export interface Encoded {
     readonly law: string
     readonly fixed: number
-    readonly refused: number
+    readonly refusedLines: number
   }
 }
 
@@ -431,7 +436,7 @@ const linesOf = countOf((refused: LawRefused) => refused.lines)
  * lawCountsOf({
  *   fixed: [LawFixed.make({ law: "hazards", places: 2 })],
  *   refused: [LawRefused.make({ law: "shapes", lines: 3 })]
- * }).map(({ law, fixed, refused }) => [law, fixed, refused])
+ * }).map(({ law, fixed, refusedLines }) => [law, fixed, refusedLines])
  * // => [["hazards", 2, 0], ["shapes", 0, 3]]
  * ```
  *
@@ -449,7 +454,7 @@ export const lawCountsOf = (at: {
       LawCount.make({
         law,
         fixed: placesOf({ entries: at.fixed, law }),
-        refused: linesOf({ entries: at.refused, law })
+        refusedLines: linesOf({ entries: at.refused, law })
       })
     )
   )

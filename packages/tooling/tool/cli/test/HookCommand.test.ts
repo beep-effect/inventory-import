@@ -741,7 +741,7 @@ const recordFile = Effect.fn("HookCommandTest.recordFile")(function* (): Effect.
 })
 
 /** Each law of a record line, as the case compares it. */
-const countsOf = (line: EditRecord) => A.map(line.laws, ({ law, fixed, refused }) => [law, fixed, refused] as const)
+const countsOf = (line: EditRecord) => A.map(line.laws, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines] as const)
 
 layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and record", (it) => {
   it.effect(
@@ -802,7 +802,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const { lines } = yield* recordsIn(record)
       expect(A.map(lines, (line) => line.outcome)).toEqual(["Refused"])
       expect(A.flatMap(lines, (line) => A.take(countsOf(line), 1))).toEqual([["hazards", 1, 0]])
-      expect(A.some(A.flatMap(lines, countsOf), ([, , refused]) => refused > 0)).toBe(true)
+      expect(A.some(A.flatMap(lines, countsOf), ([, , refusedLines]) => refusedLines > 0)).toBe(true)
     }, Effect.scoped)
   )
 

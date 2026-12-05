@@ -61,11 +61,11 @@ describe("the schemas of hook edit's outcome and record", () => {
         passes: 2,
         deferred: 0,
         failed: [],
-        laws: [LawCount.make({ law: "option-identity", fixed: 2, refused: 0 })],
+        laws: [LawCount.make({ law: "option-identity", fixed: 2, refusedLines: 0 })],
         ms: EditTimes.make({ fix: 40, total: 900 })
       })
       const text = yield* S.encodeEffect(EditRecordText)(line)
-      expect(text).toContain('"law":"option-identity","fixed":2,"refused":0')
+      expect(text).toContain('"law":"option-identity","fixed":2,"refusedLines":0')
       expect(text).toContain('"at":"2026-12-05T10:00:00.000Z"')
       const back = yield* S.decodeEffect(EditRecordText)(text)
       expect(back.laws).toEqual(line.laws)
