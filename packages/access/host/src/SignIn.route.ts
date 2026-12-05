@@ -36,8 +36,10 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { authSettings } from "./Auth.config.ts"
+import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
-import { authOptions, withSignInCodes } from "./AuthOptions.config.ts"
+import { authOptions } from "./AuthOptions.config.ts"
+import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
@@ -91,9 +93,11 @@ export const signIn = (options: {
             rateLimit: options.rateLimit,
             logContext: context
           })
-          return O.match(options.signInCodes, {
-            onNone: () => built,
-            onSome: (delivery) => withSignInCodes(built, delivery)
+          // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.
+          return composeAuth({
+            rules: built,
+            store: AuthStore.Enum.D1,
+            declared: authPlugins({ signInCodes: options.signInCodes, directory: O.none() })
           })
         }
       )

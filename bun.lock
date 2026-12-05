@@ -224,6 +224,7 @@
         "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
+        "@beep/schema": "workspace:*",
         "@better-auth/core": "catalog:",
         "@better-auth/drizzle-adapter": "catalog:",
         "@better-auth/scim": "catalog:",
