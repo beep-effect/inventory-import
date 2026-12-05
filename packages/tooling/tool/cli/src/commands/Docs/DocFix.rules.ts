@@ -278,7 +278,7 @@ export const fixSource = (input: DocFixInput) => {
           } else if (twinHasAdditionalWords({ twin: raw, value: next })) {
             leftTwins.push({
               offset: block.pos,
-              message: `${api.apiFqn}: the ${twin.form} twin has words absent from the value's block`
+              message: `${api.apiFqn}: the ${twin.form} twin has words absent from the value's block. Move any useful extra wording into the value's JSDoc block, then remove the twin's block.`
             })
             continue
           }

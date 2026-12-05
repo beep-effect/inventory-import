@@ -1,6 +1,6 @@
 /**
  * SETTINGS. Every setting and secret the server reads is declared here, as an `effect/Config`, and nowhere else reads
- * the environment. The Worker builds a ConfigProvider from its `env` (worker.main.ts); a test passes its own. Secrets
+ * the environment. The Worker builds a ConfigProvider from its `env` (WorkerApp.layer.ts); a test passes its own. Secrets
  * are `Config.Redacted`: printed, logged or serialised they read "<redacted>", and only `Redacted.value` at the one
  * call that needs the key opens them. Each variable, with its valid values, is listed in `.dev.vars.example`.
  *

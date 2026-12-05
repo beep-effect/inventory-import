@@ -177,7 +177,13 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     ): Effect.fn.Return<O.Option<string>> {
       return yield* Effect.succeedNone
     })
+    const cwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<string>> {
+      return yield* Effect.succeedNone
+    })
+    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
     const host: ProcessTableShape["host"] = Effect.succeedNone
     const self: ProcessTableShape["self"] = Effect.succeed(own)
-    return ProcessTable.of({ stats, stat, memory, commandLine, host, self })
+    return ProcessTable.of({ stats, stat, memory, commandLine, cwd, uptime, host, self })
   })
