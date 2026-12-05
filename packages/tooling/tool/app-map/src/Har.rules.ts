@@ -15,7 +15,7 @@ import type { Target } from "./Target.schema.ts"
  * Match complete authorities and exclude sensitive route subtrees. Ignore hosts outside the request policy.
  * The browser supplies serialized URLs, so escapes in a path are withheld when their meaning is uncertain.
  *
- * @category getters
+ * @category rules
  */
 export const harUrlFilter = (target: Pick<Target, "hosts" | "denyPaths" | "capture">): O.Option<RegExp> => {
   const hosts = A.filter(

@@ -47,8 +47,6 @@ interface CleanupRecord<E, R> {
 /**
  * Clean one listed record within the target's exclusive, paced session.
  *
- * **Details**
- *
  * The read adapter checks the target's record type and scope before projecting id, name and version.
  * The delete adapter guards the exact request containing the supplied journal version and must use a server
  * operation that atomically enforces it. Its send succeeds only on a confirmed deletion. An uncertain reply
