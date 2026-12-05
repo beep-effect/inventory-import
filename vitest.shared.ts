@@ -68,7 +68,7 @@ const fallbackWorkers = 4
  * How many workers a Vitest run starts when its config is the one to say: none on GitHub's runner, and none where
  * `VITEST_MAX_WORKERS` is set, which Vitest applies after the config in every project; otherwise 4 capped at the CPUs
  * less one (and never under one). The host's budget file is not read: a config could read a file only with a Promise
- * or a Node module, and neither is written here.
+ * or `node:fs`, and neither is written here.
  */
 export const defaultMaxWorkers = (input: {
   readonly githubActions: boolean
