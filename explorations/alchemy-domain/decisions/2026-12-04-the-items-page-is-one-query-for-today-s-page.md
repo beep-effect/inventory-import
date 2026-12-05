@@ -3,7 +3,7 @@ type: Decision
 title: "The Items page is one query for today's page"
 date: 2026-12-04
 state: answered
-chose: orchestrator
+chose: benjamin
 asked: dialog
 options:
   - "Today's page as one query"
@@ -20,8 +20,7 @@ per page, the sort, the filters and the search, it answers the rows, the total a
 same moment from the rows `ItemRows` writes. The other option was Next and Previous by cursor, with the total from a
 second query that could be read at another moment than the rows.
 
-Answered in the dialog the implementation agent put up; the answer was given in that dialog, and is recorded as the
-orchestrator's until Benjamin confirms it. The brief recommended the same.
+I chose; the agent recommended the same, as the brief did.
 
 **What it changes for the person:** nothing they would notice. "N of M items", the page numbers and the page count
 stay as they are, and always agree with the rows on screen.
