@@ -102,6 +102,19 @@ For 116 rows, the owning package's generated `Encoded.types.test.ts` also import
 
 The three duplicate-export aliases each have a module contract. The data-table toolbar imports the named date and slider filter types and loads their modules through the default component export. The UI package publishes both modules. The review package publishes the named `PhoneDrawer` component through its component subpath, and its lazy loader takes the default export. Keep both names in all three modules. [Toolbar](../../../packages/foundation/ui-system/ui/src/components/data-table/data-table-toolbar.tsx), [UI exports](../../../packages/foundation/ui-system/ui/package.json), [drawer loader](../../../packages/review/src/Region/PhoneDrawerLazy.component.tsx) and [review exports](../../../packages/review/package.json).
 
+### Duplicate export names
+
+At `13d64e58b`, the second cleanup left 146 findings: 130 schema namespaces, 13 pairs of export names and three aliases. There were zero unused files, unused exports or unused component props. The catalog domain passed 575 tests, the catalog web package passed 487 and the two changed CLI laws passed 51. Native traces for every location of every pair and alias are in the same artifact. [Second scan and traces](https://github.com/beep-effect/inventory-import/actions/runs/47505501017/artifacts/15926817572) and [consumer checks](https://github.com/beep-effect/inventory-import/actions/runs/47505501017).
+
+| Names | Traced contract and disposition |
+| --- | --- |
+| `Node`, `children`, `isNode` | The identity reader and try-statement reader had identical implementations. PR 1253 consolidated them. Its hosted scan counted 10 duplicate names after the change, down from 13, and its three identity suites passed 87 tests. [Changed report](https://github.com/beep-effect/inventory-import/actions/runs/47506025130/artifacts/15926344649) |
+| `Marked`, `NotMarked` | The tuple guard imports the exact fixture's event and rejection. The unread fixture's five commands use their own local classes. Both unread-fixture exports had zero references or re-exports. Keep the classes in the fixture the prover reads and remove the two export modifiers. |
+| `Entry`, `Frontmatter` | The repository service returns directory entries to three CLI readers. Decisions reads a title-bearing entry. The text schema decodes a frontmatter mapping. The corpus schema models the result of looking for frontmatter. Both schemas have traced consumers. |
+| `TestFile`, `TurboTask` | The idioms law uses a test path predicate and mutation tests use a mutant test record. The Turbo configuration schema identifies a root or package task. The check summary records the result of running one. |
+| `emailMissing`, `emailRefused` | The sign-in form and add-person form give instructions specific to the person using that form. Tests for each form import its own messages. |
+| `scriptsCommand`, `sourceOf` | The commands live under different parents and run different checks. The Effect-import reader returns an optional source; the try-statement reader returns an empty string for a missing source. Both contracts have callers. |
+
 ## CSV byte decoding
 
 [PR 1249](https://github.com/beep-effect/inventory-import/pull/1249) changed the CSV decoder at `e517e3834`.
