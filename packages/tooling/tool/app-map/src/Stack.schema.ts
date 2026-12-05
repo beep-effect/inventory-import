@@ -78,22 +78,40 @@ export class TechnologyRules extends S.Opaque<TechnologyRules, { readonly brand:
   }).pipe($I.annotate("TechnologyRules", { description: "The fingerprint rules of one pinned commit" }))
 ) {}
 
-/** One rules file: technologies by name. */
+/**
+ * One rules file: technologies by name
+ *
+ * @category models
+ */
 export const TechnologyFile = S.Record(S.String, TechnologyRule).pipe(
   $I.annotate("TechnologyFile", { description: "One rules file: technologies by name" })
 )
 export type TechnologyFile = typeof TechnologyFile.Type
 export declare namespace TechnologyFile {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [name: string]: TechnologyRule.Encoded }
 }
 
-/** The rules' category list: a name by number. */
+/**
+ * The rules' category list: a name by number
+ *
+ * @category models
+ */
 export const CategoryFile = S.Record(
   S.String,
   S.Struct({ name: text.pipe(S.annotateKey({ description: "Category name" })) })
 ).pipe($I.annotate("CategoryFile", { description: "The rules' category list: a name by number" }))
 export type CategoryFile = typeof CategoryFile.Type
 export declare namespace CategoryFile {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [id: string]: { readonly name: string } }
 }
 
@@ -149,12 +167,21 @@ export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly bran
   )
 ) {}
 
-/** The library signatures of one pinned commit, by library. */
+/**
+ * The library signatures of one pinned commit, by library
+ *
+ * @category models
+ */
 export const SignatureSet = S.Record(S.String, LibrarySignature).pipe(
   $I.annotate("SignatureSet", { description: "The library signatures of one pinned commit, by library" })
 )
 export type SignatureSet = typeof SignatureSet.Type
 export declare namespace SignatureSet {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [library: string]: LibrarySignature.Encoded }
 }
 
@@ -227,7 +254,11 @@ export class SavedCapture extends S.Opaque<SavedCapture, { readonly brand: uniqu
   }).pipe($I.annotate("SavedCapture", { description: "A saved capture in HTTP archive form" }))
 ) {}
 
-/** Where in a capture entry a rule matched. */
+/**
+ * Where in a capture entry a rule matched
+ *
+ * @category models
+ */
 export const CapturePart = LiteralKit([
   "Header",
   "Cookie",
@@ -241,6 +272,11 @@ export const CapturePart = LiteralKit([
 ]).pipe($I.annotate("CapturePart", { description: "Where in a capture entry a rule matched" }))
 export type CapturePart = typeof CapturePart.Type
 export declare namespace CapturePart {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export type Encoded = CapturePart
 }
 
@@ -284,8 +320,23 @@ export const Evidence = S.TaggedUnion({
 )
 export type Evidence = typeof Evidence.Type
 export declare namespace Evidence {
+  /**
+   * The `Capture` case of the union, narrowed by its tag.
+   *
+   * @category models
+   */
   export type Capture = Extract<Evidence, { readonly _tag: "Capture" }>
+  /**
+   * The encoded side of the `Capture` case.
+   *
+   * @category models
+   */
   export namespace Capture {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Capture"
       readonly file: string
@@ -296,8 +347,23 @@ export declare namespace Evidence {
       readonly matched: string
     }
   }
+  /**
+   * The `Bundle` case of the union, narrowed by its tag.
+   *
+   * @category models
+   */
   export type Bundle = Extract<Evidence, { readonly _tag: "Bundle" }>
+  /**
+   * The encoded side of the `Bundle` case.
+   *
+   * @category models
+   */
   export namespace Bundle {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Bundle"
       readonly file: string
@@ -306,8 +372,23 @@ export declare namespace Evidence {
       readonly matched: string
     }
   }
+  /**
+   * The `Dns` case of the union, narrowed by its tag.
+   *
+   * @category models
+   */
   export type Dns = Extract<Evidence, { readonly _tag: "Dns" }>
+  /**
+   * The encoded side of the `Dns` case.
+   *
+   * @category models
+   */
   export namespace Dns {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Dns"
       readonly apex: string
@@ -315,18 +396,42 @@ export declare namespace Evidence {
       readonly answer: string
     }
   }
+  /**
+   * The `Implied` case of the union, narrowed by its tag.
+   *
+   * @category models
+   */
   export type Implied = Extract<Evidence, { readonly _tag: "Implied" }>
+  /**
+   * The encoded side of the `Implied` case.
+   *
+   * @category models
+   */
   export namespace Implied {
+    /**
+     * Fields carried by the encoded representation.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Implied"
       readonly by: string
       readonly rule: string
     }
   }
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export type Encoded = Capture.Encoded | Bundle.Encoded | Dns.Encoded | Implied.Encoded
 }
 
-/** Observed: a rule matched a saved string. Inferred: derived from a host list, a decoded key or another finding. */
+/**
+ * Observed: a rule matched a saved string. Inferred: derived from a host list, a decoded key or another finding
+ *
+ * @category models
+ */
 export const FindingKind = LiteralKit(["Observed", "Inferred"]).pipe(
   $I.annotate("FindingKind", {
     description:
@@ -335,15 +440,29 @@ export const FindingKind = LiteralKit(["Observed", "Inferred"]).pipe(
 )
 export type FindingKind = typeof FindingKind.Type
 export declare namespace FindingKind {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export type Encoded = FindingKind
 }
 
-/** Which reader made a finding. */
+/**
+ * Which reader made a finding
+ *
+ * @category models
+ */
 export const FindingSource = LiteralKit(["Fingerprint", "HostList", "LibrarySignature", "PageKey"]).pipe(
   $I.annotate("FindingSource", { description: "Which reader made a finding" })
 )
 export type FindingSource = typeof FindingSource.Type
 export declare namespace FindingSource {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
   export type Encoded = FindingSource
 }
 

@@ -32,7 +32,11 @@ interface Match {
   readonly matched: string
 }
 
-/** One string a rule may match, and how to cite it. */
+/**
+ * One string a rule may match, and how to cite it.
+ *
+ * @category models
+ */
 export interface Observation {
   readonly surface: Surface
   readonly name: O.Option<string>
@@ -40,14 +44,22 @@ export interface Observation {
   readonly cite: (match: Match) => Evidence
 }
 
-/** A saved script or page body, and how to cite a key or a library found in it. */
+/**
+ * A saved script or page body, and how to cite a key or a library found in it.
+ *
+ * @category models
+ */
 export interface SavedText {
   readonly value: string
   readonly script: boolean
   readonly cite: (match: Match & { readonly part: CapturePart }) => Evidence
 }
 
-/** The strings read from a capture or a bundle. */
+/**
+ * The strings read from a capture or a bundle.
+ *
+ * @category models
+ */
 export interface Readings {
   readonly observations: ReadonlyArray<Observation>
   readonly texts: ReadonlyArray<SavedText>
@@ -92,6 +104,8 @@ const isScript = (entry: CaptureEntry) =>
 
 /**
  * Every string of a saved capture the fingerprint rules read, and the page and script bodies keys are read from.
+ *
+ * **Details**
  *
  * Reply headers that carry session state (`set-cookie`) are left out; cookies are read by name only.
  *
@@ -253,6 +267,8 @@ const impliedName = (raw: string) => O.getOrElse(A.head(Str.split(separator)(raw
 
 /**
  * Match the fingerprint rules against the saved strings, then add what the matched technologies imply.
+ *
+ * **Details**
  *
  * A technology is Observed when one of its rules matched a saved string, and Inferred when only another
  * finding's `implies` names it. Each rule cites its first match only. Cookie rules are read for a cookie's name,
