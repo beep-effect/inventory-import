@@ -1,4 +1,4 @@
-name: Compare catalog total-row warning coverage on matched sources
+name: Measure catalog transition rules with their proof suites
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -10,21 +10,10 @@ jobs:
   measured:
     runs-on: ubuntu-latest
     timeout-minutes: 85
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - owner: packages/catalog/domain
-            name: catalog-before
-            source: 742e49eccf931d6bf948d2632752836004735ce0
-          - owner: packages/catalog/domain
-            name: catalog-with-total-fixtures
-            source: f03ef5c6873288fdc76829eac0dbd8ae3c0f5d06
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: 742e49eccf931d6bf948d2632752836004735ce0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -35,17 +24,17 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+        working-directory: packages/catalog/domain
+        run: bunx vitest run --project fast --project prove --coverage --coverage.reporter=json '--coverage.include=src/**/*.transition.ts' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - name: Save all measured results for the owning package
         env:
-          OWNER: ${{ matrix.owner }}
+          OWNER: packages/catalog/domain
         run: |
           jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: measured-${{ matrix.name }}
+          name: catalog-transition-rules-with-proofs
           path: |
             ${{ runner.temp }}/package-health.json
             ${{ runner.temp }}/coverage/coverage-final.json
