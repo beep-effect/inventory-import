@@ -29,11 +29,11 @@ layer(signInApp(signInStart), { timeout: "60 seconds" })("shared-browser sign-ou
       const cookies = () => R.fromEntries(jar)
       const post = (body: unknown) => ({ method: "POST", body: O.some(body), extra: cookies() }) as const
       const list = "/api/auth/browser-accounts/list"
-      const current = S.Struct({ current: S.NonEmptyString })
+      const current = answerAs(S.Struct({ current: S.NonEmptyString }))
       const dana = yield* shared.signIn("dana@example-works.test")
       expect(dana.status).toBe(200)
       applySetCookies(jar, dana.headers.getSetCookie())
-      const first = yield* shared.send(list, { ...read, extra: cookies() }).pipe(Effect.flatMap(answerAs(current)))
+      const first = yield* shared.send(list, { ...read, extra: cookies() }).pipe(Effect.flatMap(current))
       const elena = yield* shared.send(
         "/api/auth/sign-in/email",
         post({ email: "elena@sample-supply.test", password: testAccountPassword })
@@ -41,7 +41,7 @@ layer(signInApp(signInStart), { timeout: "60 seconds" })("shared-browser sign-ou
       expect(elena.status).toBe(200)
       applySetCookies(jar, elena.headers.getSetCookie())
       const both = yield* shared.send(list, { ...read, extra: cookies() })
-      const second = yield* answerAs(both, current)
+      const second = yield* current(both)
       expect(both.json).toEqual({
         current: second.current,
         accounts: expect.arrayContaining([

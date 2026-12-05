@@ -8,7 +8,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import type { AuthContext } from "better-auth"
 import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api"
@@ -35,6 +35,8 @@ const changed = () =>
 const list = (input: { readonly headers: Headers; readonly context: AuthContext }) =>
   Effect.tryPromise({ try: () => native.endpoints.listDeviceSessions(input), catch: unavailable })
 
+const cookieSuffix = S.decodeEffect(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+
 const selection = S.toStandardSchemaV1(S.Struct({ current: UserId, account: UserId }))
 const options = {
   method: "POST" as const,
@@ -44,14 +46,7 @@ const options = {
   metadata: { noStore: true }
 }
 
-type DeviceChange = (input: {
-  readonly context: AuthContext
-  readonly headers: Headers
-  readonly body: { readonly sessionToken: string }
-  readonly returnHeaders: true
-}) => Promise<{ readonly headers: Headers }>
-
-const change = (action: DeviceChange) =>
+const change = (action: typeof native.endpoints.setActiveSession | typeof native.endpoints.revokeDeviceSession) =>
   Effect.fn("BrowserAccounts.change")(function* (input: {
     readonly context: AuthContext
     readonly headers: Headers
@@ -59,7 +54,7 @@ const change = (action: DeviceChange) =>
     readonly current: string
     readonly expected: string
     readonly account: string
-  }): Effect.fn.Return<{ status: true }, APIError> {
+  }): Effect.fn.Return<{ readonly status: true }, APIError> {
     if (input.current !== input.expected) return yield* Effect.fail(changed())
     const accounts = yield* list({ context: input.context, headers: input.headers })
     const target = A.findFirst(accounts, ({ user }) => user.id === input.account)
@@ -116,18 +111,23 @@ export const browserAccounts: AuthPluginDeclaration = {
           },
           (ctx) => {
             const { user, session } = ctx.context.session
-            if (ctx.body.current !== user.id) throw changed()
-            const cookie = ctx.context.authCookies.sessionToken
-            return Effect.tryPromise({
-              try: () =>
-                ctx.setSignedCookie(
-                  cookie.name + "_multi-" + Str.toLowerCase(session.token),
-                  session.token,
-                  ctx.context.secret,
-                  cookie.attributes
-                ),
-              catch: unavailable
-            }).pipe(Effect.as({ status: true }), hook)
+            const remember = Effect.fnUntraced(function* (): Effect.fn.Return<{ readonly status: true }, APIError> {
+              if (ctx.body.current !== user.id) return yield* Effect.fail(changed())
+              const cookie = ctx.context.authCookies.sessionToken
+              const suffix = yield* cookieSuffix(session.token).pipe(Effect.mapError(unavailable))
+              yield* Effect.tryPromise({
+                try: () =>
+                  ctx.setSignedCookie(
+                    cookie.name + "_multi-" + suffix,
+                    session.token,
+                    ctx.context.secret,
+                    cookie.attributes
+                  ),
+                catch: unavailable
+              })
+              return { status: true }
+            })
+            return remember().pipe(hook)
           }
         ),
         selectBrowserAccount: createAuthEndpoint("/browser-accounts/select", options, (ctx) =>

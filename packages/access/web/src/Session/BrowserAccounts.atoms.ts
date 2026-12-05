@@ -29,7 +29,9 @@ const load = (input: { readonly path: string; readonly init: RequestInit }) =>
     Effect.mapError(refused),
     Effect.flatMap((response) =>
       response.ok
-        ? Effect.tryPromise({ try: () => response.json() as Promise<unknown>, catch: refused })
+        ? Effect.tryPromise({ try: () => response.text(), catch: refused }).pipe(
+            Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Unknown)))
+          )
         : Effect.fail(refused())
     )
   )
