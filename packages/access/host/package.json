@@ -25,6 +25,7 @@
     "./AuthOptions": "./src/AuthOptions.config.ts",
     "./AuthComposition": "./src/AuthComposition.config.ts",
     "./AuthPlugins": "./src/AuthPlugins.config.ts",
+    "./AuthReference": "./src/AuthReference.config.ts",
     "./TestAccounts": "./src/TestAccounts.config.ts",
     "./Account.table": "./src/Account.table.ts",
     "./Activity.table": "./src/Activity.table.ts",

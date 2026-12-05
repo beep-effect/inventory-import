@@ -33,6 +33,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 
+import { LogKey, SpanValue } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
 
 import { TraceId } from "@inventory/kernel/Ids"
@@ -72,6 +73,32 @@ const tagOfCause = (cause: Cause.Cause<unknown>): O.Option<string> =>
     cause.pipe(Cause.findDefect, Result.getSuccess, O.flatMap(tagOf))
   )
 
+const isLogKey = S.is(LogKey)
+const isLogValue = S.is(SpanValue)
+
+/** A scalar message, or the registered scalar fields of a structured message. */
+const exportablePart = (part: unknown): O.Option<SpanValue | Record<string, unknown>> => {
+  if (isLogValue(part)) return O.some(part)
+  if (!P.isObject(part)) return O.none()
+  const fields = R.filter(part, (value, key) => isLogKey(key) && isLogValue(value))
+  return O.liftPredicate(fields, (fields) => !R.isEmptyReadonlyRecord(fields))
+}
+
+/**
+ * Sends browser message text, scalars and registered structured fields to OTLP. Raw failure objects and causes
+ * can carry request data and are removed before the exporter encodes the log.
+ *
+ * @category combinators
+ */
+export const exportedLogger = (logger: Logger.Logger<unknown, void>): Logger.Logger<unknown, void> =>
+  Logger.make((options) =>
+    logger.log({
+      ...options,
+      message: A.getSomes(A.map(A.ensure(options.message), exportablePart)),
+      cause: Cause.empty
+    })
+  )
+
 /** The trace id of the span a fiber runs in, and none where it runs in no span: never a made-up id. */
 const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
   O.flatMap(Context.getOption(fiber.context, Tracer.ParentSpan), (span) => S.decodeOption(TraceId)(span.traceId))
@@ -104,9 +131,9 @@ export const quietConsole = Logger.make<unknown, void>((options) => {
 })
 
 /**
- * Reports a defect, and nothing else: one Error line with the whole cause, on the reporting fiber's own services, so
- * it carries that fiber's trace id (as `reference`, the server's name for it) and goes to whatever the runtime logs to. A typed failure is a refusal the person
- * reads, and an interrupt is not a failure: neither is reported.
+ * Reports a defect as one Error line on the reporting fiber's own services, so
+ * it carries that fiber's trace id as `reference`. The development console can render its cause. The OTLP exporter
+ * receives the message, identifiers and failure kind.
  */
 export const browserReporter: ErrorReporter.ErrorReporter = (() => {
   // One line per cause: Effect reports a cause once per reason. Weak, so a cause already written is let go with it;

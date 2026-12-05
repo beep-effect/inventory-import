@@ -7,6 +7,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
@@ -15,6 +16,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -22,7 +24,7 @@ import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpRouter from "effect/http/HttpRouter"
 import type * as HttpServerRequest from "effect/http/HttpServerRequest"
-import type * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { betterAuth } from "better-auth"
@@ -87,6 +89,10 @@ const developmentOptions = () => {
       {
         id: "trace-routes",
         endpoints: {
+          serverFailure: createAuthEndpoint("/synthetic-server-failure", { method: "GET" }, ({ json, setStatus }) => {
+            setStatus(500)
+            return json({ ok: false })
+          }),
           longRoute: createAuthEndpoint(oversizedTemplate, { method: "GET" }, ({ json }) => json({ ok: true })),
           serverOnly: createAuthEndpoint(
             "/synthetic-server-only",
@@ -110,6 +116,8 @@ const namedSpans: {
 } = dual(2, (recorded: ReadonlyArray<Tracer.NativeSpan>, name: string) =>
   A.filter(recorded, (span) => span.name === name)
 )
+
+const extensionMethod = "PROPFIND"
 
 const assertRequestTrace = Effect.fnUntraced(function* ({
   auth,
@@ -145,9 +153,12 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   expect(payload).toBe(directPayload)
   const span = A.get(namedSpans(recorded, "BetterAuth.handle"), count)
   assertTrue(O.isSome(span), `Expected a handler span for ${request.method} ${new URL(request.url).pathname}`)
+  const method = request.method === extensionMethod ? "OTHER" : request.method
   expect(span.value.attributes.get("auth.endpoint")).toBe(endpoint)
-  expect(span.value.attributes.get("http.request.method")).toBe(request.method)
+  expect(span.value.attributes.get("http.request.method")).toBe(method)
   expect(span.value.attributes.get("http.response.status_code")).toBe(response.status)
+  const outcome = response.status >= 500 ? "Defect" : response.status >= 400 ? "Refused" : "Ok"
+  expect(span.value.attributes.get("app.outcome")).toBe(outcome)
   // A write (a sign-in, a sign-up, a sign-out) is said once, by the endpoint's template and the status; a read
   // writes no line.
   const lines = A.map(span.value.events, ([words, , annotations]) => [words, annotations])
@@ -158,8 +169,9 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
         "Auth request answered",
         {
           "auth.endpoint": endpoint,
-          "http.request.method": request.method,
-          "http.response.status_code": response.status
+          "http.request.method": method,
+          "http.response.status_code": response.status,
+          "app.outcome": outcome
         }
       ]
     ])
@@ -255,6 +267,32 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), structur
         markers: [oversizedTemplate]
       })
       expect(status).toBe(200)
+      yield* assertRequestTrace({
+        auth,
+        direct,
+        recorded: spans,
+        endpoint: "unknown",
+        request: new Request(`${origin}/api/auth/sign-in/email`, { method: extensionMethod }),
+        markers: [extensionMethod]
+      })
+    })
+  )
+})
+
+layer(development.pipe(Layer.provideMerge(recording(spans))))("a handled 500", (it) => {
+  it.effect(
+    "marks the Better Auth response as a defect",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth> {
+      const auth = yield* BetterAuth
+      const request = new Request(`${origin}/api/auth/synthetic-server-failure`)
+      const start = A.length(namedSpans(spans, "BetterAuth.handle"))
+      const response = yield* auth.handle(request)
+      expect(response.status).toBe(500)
+      const trace = A.get(namedSpans(spans, "BetterAuth.handle"), start)
+      assertSome(
+        O.map(trace, (span) => [span.attributes.get("app.outcome"), span.attributes.get("error.type")]),
+        ["Defect", "BetterAuthError"]
+      )
     })
   )
 })
@@ -512,28 +550,135 @@ describe("the mounted auth route", () => {
     guard: dual(
       2,
       (
-        _request: HttpServerRequest.HttpServerRequest,
+        request: HttpServerRequest.HttpServerRequest,
         _publicOrigin: O.Option<string>
-      ): Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>> => Effect.succeedNone
+      ): Effect.Effect<O.Option<HttpServerResponse.HttpServerResponse>> =>
+        request.method === extensionMethod
+          ? Effect.succeedSome(HttpServerResponse.empty({ status: 403 }))
+          : Effect.succeedNone
     )
   }).pipe(Layer.provide(failingAuth), Layer.provideMerge(recording(mountedSpans)))
-  it.effect("answers a server failure with an empty 503, never a defect", () =>
-    Effect.acquireUseRelease(
-      Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
-      Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, BetterAuthError> {
-        const response = yield* Effect.tryPromise({
-          try: () => handler(new Request(`${origin}/api/auth/ok`)),
-          catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
-        })
-        expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(1)
-        expect(response.status).toBe(503)
-        const body = yield* Effect.tryPromise({
-          try: () => response.text(),
-          catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
-        })
-        expect(body).toBe("")
-      }),
-      ({ dispose }) => Effect.promise(() => dispose())
-    )
+  it.effect(
+    "answers a failed POST with an empty 503, defect spans and one bounded outcome log",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
+      const console = yield* Console.Console
+      const previousLogs = yield* TestConsole.logLines
+      const before = A.length(previousLogs)
+      const mountedBefore = A.length(namedSpans(mountedSpans, "BetterAuth.mountRoute"))
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          HttpRouter.toWebHandler(Layer.mergeAll(mounted, structuredLogs, Layer.succeed(Console.Console, console)), {
+            disableLogger: true
+          })
+        ),
+        Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, BetterAuthError> {
+          const response = yield* Effect.tryPromise({
+            try: () =>
+              handler(
+                new Request(`${origin}/api/auth/sign-in/email?marker=private-query`, {
+                  method: "POST",
+                  body: "private-body",
+                  headers: { cookie: "secret=private-cookie" }
+                })
+              ),
+            catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
+          })
+          expect(namedSpans(mountedSpans, "BetterAuth.mountRoute")).toHaveLength(mountedBefore + 1)
+          expect(response.status).toBe(503)
+          for (const name of ["BetterAuth.route", "BetterAuth.handle"]) {
+            const trace = A.head(namedSpans(mountedSpans, name))
+            assertSome(
+              O.map(trace, (span) => span.attributes.get("app.outcome")),
+              "Defect"
+            )
+          }
+          assertSome(
+            O.map(A.head(namedSpans(mountedSpans, "BetterAuth.route")), (span) =>
+              span.attributes.get("http.response.status_code")
+            ),
+            503
+          )
+          const body = yield* Effect.tryPromise({
+            try: () => response.text(),
+            catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
+          })
+          expect(body).toBe("")
+          const recordedLogs = yield* TestConsole.logLines
+          const logs = A.drop(recordedLogs, before)
+          const diagnostics = A.filter(
+            logs,
+            (line) =>
+              P.hasProperty(line, "message") && line.message === "Better Auth could not answer an /api/auth request"
+          )
+          expect(diagnostics).toHaveLength(1)
+          expect(diagnostics[0]).toMatchObject({
+            level: "ERROR",
+            annotations: { "error.type": "BetterAuthError" }
+          })
+          const outcomes = A.filter(
+            logs,
+            (line) => P.hasProperty(line, "message") && line.message === "Auth request answered"
+          )
+          expect(outcomes).toHaveLength(1)
+          expect(outcomes[0]).toMatchObject({
+            level: "INFO",
+            annotations: {
+              "auth.endpoint": "/sign-in/email",
+              "http.request.method": "POST",
+              "http.response.status_code": 503,
+              "app.outcome": "Defect",
+              "error.type": "BetterAuthError"
+            }
+          })
+          const serialized = Formatter.format(logs)
+          expect(serialized).not.toContain("synthetic-auth-diagnostic")
+          expect(serialized).not.toContain("private-")
+        }),
+        ({ dispose }) => Effect.promise(() => dispose())
+      )
+    })
+  )
+
+  it.effect(
+    "bounds an extension method in the mounted guard's refusal log",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
+      const console = yield* Console.Console
+      const previousLogs = yield* TestConsole.logLines
+      const before = A.length(previousLogs)
+      const handledBefore = A.length(namedSpans(mountedSpans, "BetterAuth.handle"))
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          HttpRouter.toWebHandler(Layer.mergeAll(mounted, structuredLogs, Layer.succeed(Console.Console, console)), {
+            disableLogger: true
+          })
+        ),
+        Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, BetterAuthError> {
+          const response = yield* Effect.tryPromise({
+            try: () => handler(new Request(`${origin}/api/auth/sign-in/email`, { method: extensionMethod })),
+            catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
+          })
+          expect(response.status).toBe(403)
+          expect(namedSpans(mountedSpans, "BetterAuth.handle")).toHaveLength(handledBefore)
+          const recordedLogs = yield* TestConsole.logLines
+          const logs = A.drop(recordedLogs, before)
+          const outcomes = A.filter(
+            logs,
+            (line) => P.hasProperty(line, "message") && line.message === "Auth request answered"
+          )
+          expect(outcomes).toHaveLength(1)
+          expect(outcomes[0]).toMatchObject({
+            level: "INFO",
+            annotations: {
+              "auth.endpoint": "unknown",
+              "http.request.method": "OTHER",
+              "http.response.status_code": 403,
+              "app.outcome": "Refused"
+            }
+          })
+          expect(Formatter.format(outcomes)).not.toContain(extensionMethod)
+        }),
+        ({ dispose }) => Effect.promise(() => dispose())
+      )
+    })
   )
 })

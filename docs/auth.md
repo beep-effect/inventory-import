@@ -71,6 +71,20 @@ browser ── cookie inventory.session_token ──> Worker
   Lighthouse on a phone: mobile Performance 76 for a sign-in page drawn only after the answer, 97 drawn at once.
 - **`HeaderIdentity`** in `@inventory/access-host/AccessTest` (a header names the member) is for tests only. It is marked pure, the Worker never
   provides it, and `bun run build` fails if it appears in the Worker bundle (`build identity`, `apps/inventory/cli/src/commands/Build/Identity.command.ts`).
+- **Better Auth's Test Utils** (`withTestUtils` in `@inventory/access-host/AccessTest`) is for a test's own construction of Better
+  Auth only: `(await auth.$context).test` makes and saves users, organizations and members, and opens a session for a user with no
+  password (`getAuthHeaders`, `login`). `packages/access/host/test/AuthOptions.slow.test.ts` builds its user and session that way. It opens
+  a session for anyone, so `build identity` refuses a Worker bundle that carries it, by a string only the plugin's code holds
+  (`testUtilsMarker` in `apps/inventory/src/build/ProductionIdentity.rules.ts`).
+- **Better Auth's own API reference.** A development build adds Better Auth's `openAPI` plugin (`withAuthReference`,
+  `packages/access/host/src/AuthReference.config.ts`; `signIn`'s `apiReference`), so `/api/auth/open-api/generate-schema` serves
+  Better Auth's OpenAPI document, and the reference page at `/api/v1/docs` offers it as "Authentication" beside "Inventory API".
+  The two documents stay apart (both define a `Member` schema) and each keeps its own base, `/api/v1` and `/api/auth`. Better
+  Auth's own HTML page at `/api/auth/reference` stays closed (404): it would load Scalar from a CDN. The document names the
+  session cookie Better Auth really sets (`inventory.session_token`, `__Secure-` over https) as its one security scheme, in place
+  of the generator's `apiKeyCookie` and bearer schemes, which no installed plugin reads. A production build serves neither the
+  page nor the document: `/api/auth/open-api/generate-schema` answers 404 there, since publishing Better Auth's routes has not
+  been decided.
 
 ## Settings
 
@@ -176,6 +190,19 @@ admin adds others.
 A deployed test or preview stage is seeded with the same accounts and gets a password of its own for them
 (`TEST_ACCOUNT_PASSWORD`, minted by the stack). There the password above opens nothing, sign-up is closed, and the
 sign-in page offers no account in one click: whoever deployed the stage has the password and types it.
+
+## Turnstile on the integration stage
+
+Deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
+On the first apply, leave `AUTH_INTEGRATION_TURNSTILE_HOST` unset. Read the hostname from the deployed site's
+`url` output and set `AUTH_INTEGRATION_TURNSTILE_HOST` to that hostname without the scheme or path. Apply the
+same Alchemy stage again. It creates a managed widget for that hostname and binds its verification secret to the website.
+
+Set `AUTH_INTEGRATION_TURNSTILE_SITE_KEY` to the second apply's public `authTurnstileSiteKey` output. Run
+`bun run beep app auth trial` with the same hostname and the other trial settings. The command reads the widget
+and both Workers through Distilled. It checks the hostname, pre-clearance setting, public key and secret binding
+before allowing fixture preparation. Record this provider readback separately from any browser challenge or
+sign-in result. Retain the public site key so the teardown check can confirm the widget is gone.
 
 ## Checking it by hand
 
