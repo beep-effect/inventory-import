@@ -19,6 +19,7 @@ import { makeRawFolder } from "./RawFolder.task.ts"
 import type { AttachStreamTarget } from "./Streams.task.ts"
 import { writeStreams } from "./Streams.task.ts"
 import { CaptureManifest, type Target } from "./Target.schema.ts"
+import { withWorkerGuard } from "./WorkerGuard.task.ts"
 
 /**
  * Start a filtered recording in the run's private artifact directory. A failed flush fails the run.
@@ -39,18 +40,20 @@ const capture = Effect.fn("Map.captureArtifacts")(function* <E, R>(input: {
   const pending = paths.join(runFolder, "incomplete.har")
   const file = paths.join(runFolder, "requests.har")
   const pendingStreams = paths.join(runFolder, "incomplete.jsonl")
-  const streams = yield* Effect.acquireUseRelease(
-    Effect.tryPromise({
-      try: () =>
-        input.context.tracing.startHar(pending, { content: "embed", mode: "minimal", urlFilter: filter.value }),
-      catch: () => "Could not start the filtered HAR recording."
-    }),
-    () => input.during(pendingStreams),
-    () =>
+  const streams = yield* withWorkerGuard(input.context, (observe) =>
+    Effect.acquireUseRelease(
       Effect.tryPromise({
-        try: () => input.context.tracing.stopHar(),
-        catch: () => "The browser could not finish the HAR. Any partial recording remains in the raw run folder."
-      })
+        try: () =>
+          input.context.tracing.startHar(pending, { content: "embed", mode: "minimal", urlFilter: filter.value }),
+        catch: () => "Could not start the filtered HAR recording."
+      }),
+      () => observe(input.during(pendingStreams)),
+      () =>
+        Effect.tryPromise({
+          try: () => input.context.tracing.stopHar(),
+          catch: () => "The browser could not finish the HAR. Any partial recording remains in the raw run folder."
+        })
+    )
   )
   const har = yield* finishArtifact({ pending, file, target: input.target.id })
   if (!streams) return har
