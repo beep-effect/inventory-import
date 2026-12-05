@@ -23,6 +23,8 @@ const step =
 
 const dana = /^Dana Whitfield\. Theme and sign out$/
 
+const marcus = /^Marcus Oyelaran\. Theme and sign out$/
+
 const saved = "Username saved."
 const unavailable = "That username is unavailable. Choose another."
 
@@ -69,11 +71,17 @@ const changeUsername = Effect.fnUntraced(function* (input: {
   yield* step("Could not leave the username setting.")(() => dialog.press("Escape"))
 })
 
-const signOut = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, CommandFailed> {
-  yield* step("The signed-in member did not have Dana's display name.")(() =>
-    page.getByRole("button", { name: dana }).click()
+const signOut = Effect.fnUntraced(function* (input: {
+  readonly page: Page
+  readonly member: RegExp
+}): Effect.fn.Return<void, CommandFailed> {
+  const { page, member } = input
+  yield* step("The signed-in account did not have the expected display name.")(() =>
+    page.getByRole("button", { name: member }).click()
   )
-  yield* step("Dana's account could not sign out.")(() => page.getByRole("menuitem", { name: /^Sign out\b/ }).click())
+  yield* step("The account could not sign out.")(() =>
+    page.getByRole("menuitem", { name: "Sign out of all accounts on this browser", exact: true }).click()
+  )
   yield* step("The signed-out browser did not offer sign-in.")(() =>
     page.getByLabel("Email or username", { exact: true }).waitFor()
   )
@@ -95,6 +103,24 @@ const signIn = Effect.fnUntraced(function* (input: {
   )
 })
 
+const checkMarcusOrganizations = Effect.fnUntraced(function* (page: Page): Effect.fn.Return<void, CommandFailed> {
+  yield* step("Marcus could not inspect his organizations.")(() =>
+    page.getByRole("button", { name: /Choose an organization$/ }).click()
+  )
+  const organizations = page.getByRole("menu")
+  yield* step("Marcus's organization picker did not list Example Works.")(() =>
+    organizations.getByRole("menuitem", { name: /^Example Works \(test\)/ }).waitFor()
+  )
+  const memberships = yield* step("Marcus's organizations could not be counted.")(() =>
+    organizations.getByRole("menuitem").count()
+  )
+  if (memberships !== 1)
+    return yield* CommandFailed.make({
+      message: "The released username showed an organization outside Marcus's membership."
+    })
+  yield* step("Could not close Marcus's organization picker.")(() => organizations.press("Escape"))
+})
+
 const play = Effect.gen(function* () {
   const journey = yield* Journey
   const origin = yield* journey.servedCatalog
@@ -103,27 +129,34 @@ const play = Effect.gen(function* () {
   const page = yield* step("Could not open Chromium.")(() => browser.newPage())
   yield* step("Could not open the disposable Inventory site.")(() => page.goto(origin))
   yield* changeUsername({ page, username: "Dana.One", member: dana, result: saved })
-  yield* signOut(page)
+  yield* signOut({ page, member: dana })
   yield* signIn({ page, identifier: "DANA.ONE" })
   yield* changeUsername({ page, username: "Dana_Two", member: dana, result: saved })
-  yield* signOut(page)
+  yield* signOut({ page, member: dana })
   yield* signIn({ page, identifier: "dana.one" })
   yield* step("The form did not explain the refusal for the released username.")(() =>
     page.getByText("The username or password is wrong. Check both, then sign in again.", { exact: true }).waitFor()
   )
   yield* signIn({ page, identifier: "DANA_TWO" })
-  yield* signOut(page)
+  yield* signOut({ page, member: dana })
   yield* signIn({ page, identifier: "dana@example-works.test" })
-  yield* signOut(page)
+  yield* signOut({ page, member: dana })
   yield* signIn({ page, identifier: "marcus@example-works.test" })
-  yield* changeUsername({
-    page,
-    username: "dana_TWO",
-    member: /^Marcus Oyelaran\. Theme and sign out$/,
-    result: unavailable
-  })
+  yield* changeUsername({ page, username: "dAnA.oNe", member: marcus, result: saved })
+  yield* changeUsername({ page, username: "dana_TWO", member: marcus, result: unavailable })
+  yield* signOut({ page, member: marcus })
+  yield* signIn({ page, identifier: "DANA.ONE" })
+  yield* step("The released username did not open Marcus's account.")(() =>
+    page.getByRole("button", { name: marcus }).waitFor()
+  )
+  yield* checkMarcusOrganizations(page)
+  yield* signOut({ page, member: marcus })
+  yield* signIn({ page, identifier: "DANA_TWO" })
+  yield* step("The attempted replacement did not preserve Dana's account.")(() =>
+    page.getByRole("button", { name: dana }).waitFor()
+  )
   yield* Console.log(
-    "Dana signed in with each username in a different case. The released name was refused. Her email opened the same account. Marcus saw the refusal for a case-insensitive collision."
+    "Dana kept her replacement username and email sign-in. Marcus claimed the released name. A refused rename left him signed in as Marcus on his next sign-in, with only Example Works available."
   )
 })
 
