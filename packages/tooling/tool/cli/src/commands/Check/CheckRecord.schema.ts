@@ -29,6 +29,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { byteSizeText, cpuSecondsText } from "../../internal/reportFormatting.ts"
 import { CheckTier, RootRun } from "./CheckTier.schema.ts"
 import { Width, widthText } from "./HostBudget.schema.ts"
 
@@ -1591,18 +1592,6 @@ export const noteWords = (args: ReadonlyArray<string>): ReadonlyArray<string> =>
     : words
 }
 
-/** A whole number with a comma between each three digits: 1840 is "1,840". */
-const grouped = (whole: number): string => Str.replace(/\B(?=(\d{3})+(?!\d))/g, ",")(`${Math.round(whole)}`)
-
-/** Seconds as a record's sentence says them: one decimal under ten, whole and grouped above. */
-const secondsText = (time: Duration.Duration): string => {
-  const seconds = Duration.toSeconds(time)
-  return seconds < 10 ? `${Math.round(seconds * 10) / 10} s` : `${grouped(seconds)} s`
-}
-
-/** A size as a record's sentence says it: 9.4 GiB. */
-const sizeText = (size: ByteSize.ByteSize): string => ByteSize.format(size, { precision: 1 })
-
 /** A run's time on the clock as a sentence says it: whole seconds, or milliseconds under one. */
 const wallText = (input: { readonly from: DateTime.Utc; readonly to: DateTime.Utc }): string => {
   const millis = Math.max(0, DateTime.toEpochMillis(input.to) - DateTime.toEpochMillis(input.from))
@@ -1646,12 +1635,12 @@ export const runSentence = (run: {
 }): string => {
   const { started, ended } = run
   const cpu = CpuUsage.match(ended.cpu, {
-    Measured: ({ time }) => `${secondsText(time)} of CPU`,
+    Measured: ({ time }) => `${cpuSecondsText(time)} of CPU`,
     NotMeasured: ({ reason }) => `CPU not measured (${reason})`
   })
   const memory = MemoryUsage.match(ended.memory, {
     Measured: ({ peakAnon, peakResident, processesMost, samples }) => {
-      const held = `${sizeText(peakAnon)} private (${sizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`
+      const held = `${byteSizeText(peakAnon)} private (${byteSizeText(peakResident)} resident) in ${processesMost} ${processesMost === 1 ? "process" : "processes"}`
       // The first and the last sample fall before the run's children start and after they end.
       return samples < 3
         ? `memory seen only at its start and end, ${held}, since it ended before a sample fell while it ran`
@@ -1661,7 +1650,7 @@ export const runSentence = (run: {
   })
   const host = O.match(ended.host, {
     onNone: () => "",
-    onSome: (span) => `; the host had ${sizeText(span.leastAvailable)} available at least`
+    onSome: (span) => `; the host had ${byteSizeText(span.leastAvailable)} available at least`
   })
   const outcome = RunOutcome.match(ended.outcome, {
     Passed: () => "",

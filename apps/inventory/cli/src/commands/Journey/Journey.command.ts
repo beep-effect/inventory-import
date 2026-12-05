@@ -7,6 +7,7 @@
 import * as Command from "effect/cli/Command"
 
 import { example } from "../../Door.data.ts"
+import { browserAccountsCommand } from "./BrowserAccounts.command.ts"
 import { browserHandoffCommand } from "./BrowserHandoff.command.ts"
 import { gridKeysCommand } from "./GridKeys.command.ts"
 import { itemEditorCommand } from "./ItemEditor.command.ts"
@@ -21,5 +22,12 @@ import { usernameCommand } from "./Username.command.ts"
 export const journeyCommand = Command.make("journey").pipe(
   Command.withDescription("The app played in a real browser"),
   example({ words: "--help", does: "Lists the journeys played in a real browser" }),
-  Command.withSubcommands([browserHandoffCommand, gridKeysCommand, twoReviewersCommand, itemEditorCommand, usernameCommand])
+  Command.withSubcommands([
+    browserHandoffCommand,
+    browserAccountsCommand,
+    gridKeysCommand,
+    twoReviewersCommand,
+    itemEditorCommand,
+    usernameCommand
+  ])
 )

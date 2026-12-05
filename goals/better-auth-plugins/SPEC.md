@@ -34,7 +34,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | --- | --- | --- | --- | --- |
 | Email OTP | access-host, access-web | A verified account signs in with a code sent to its address | Hosted: delivery, redemption, reuse and expiry refused, unknown address makes no account | Credited: [inbox receipt](../auth-provider-foundations/history/2026-12-05-inbox-trial-receipt.md). Verification, reset and email-change flows open |
 | Have I Been Pwned | access-host | A breached password is refused wherever a password is set | Test per password-setting route added here; the live prefix test still passes | Credited for sign-up and change. New routes open |
-| Two Factor | access-host, access-web | A person enrols an authenticator, is challenged at sign-in and recovers with a single-use code | Hosted browser: enrol, challenge, recovery code used twice is refused, trusted device revoked | Open |
+| Two Factor | access-host, access-web | A person enrols an authenticator, is challenged at sign-in and recovers with a single-use code | Hosted browser: enrol, challenge, recovery code used twice is refused, trusted device revoked. An operator reset expires every session and trust grant for the recovered account. Another account on a shared browser stays signed in. The recovered member and named operators can read who performed the reset and when in account activity. The organization feed contains no reset entry. | Open |
 | Username | access-domain, access-host, access-web | A signed-in member [claims a sign-in username](../../decisions/2026-12-05-members-claim-their-own-sign-in-usernames.md) and [can change it in settings](../../decisions/2026-12-05-members-can-change-their-username.md). Its normalized value identifies the Alchemy claim aggregate. | Hosted browser: claim, sign in, rename and sign in again; a collision keeps the old name working; another member can claim the released name without gaining access to the first account. | Open |
 | Phone Number | access-host, access-web, infra | A person verifies a number and uses it as decided | Hosted: a provider test number receives a code; an expired code and a recycled number are refused | Moved out: [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
 | Passkey | access-host, access-web | A person adds a passkey and signs in with it | Hosted browser with a virtual authenticator: enrol, sign in, remove; a preview origin is refused | Open |
@@ -44,7 +44,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | CAPTCHA | access-host, access-web, infra | Sign-in, sign-up and code requests carry a Turnstile challenge | Hosted: missing, reused and valid challenges through the Worker | Open |
 | i18n | access-host, access-web | Better Auth's refusals read in the person's language | Test: a shipped locale and the fallback, with the code unchanged | Open |
 | Last Login Method | access-host, access-web | The sign-in page marks the method used last | Hosted browser: the mark follows a sign-in and survives a failed one | Open |
-| Multi Session | access-host, access-web | A person holds two accounts in one browser and switches | Hosted browser: switch across two organizations, a stale tab is refused, one session revoked | Open |
+| Multi Session | access-host, access-web | A person holds two accounts in one browser, switches accounts, and can sign out of all accounts on that browser | Hosted browser: switch across two organizations, refuse a stale tab, revoke a single session, then sign both accounts out while a separate browser keeps its session | Open |
 
 ### Enterprise access
 
@@ -125,6 +125,8 @@ Nothing is open on 2026-12-05. A question that a slice raises is asked by dialog
 - [Resend delivered the hosted inbox](../../explorations/better-auth/decisions/2026-12-04-resend-for-hosted-inbox.md).
 - [PostgreSQL serves the integration stage, then staging](../../explorations/better-auth/decisions/2026-12-05-postgresql-serves-integration-then-staging.md).
 - [Google and Microsoft open a verified account only](../../decisions/2026-12-05-google-and-microsoft-open-a-verified-account-only.md).
+- [Only the member and named operators see authenticator recovery activity](../../decisions/2026-12-05-recovery-activity-is-private-to-the-account.md).
+- [Operator recovery signs the recovered member out everywhere](../../decisions/2026-12-05-operator-recovery-ends-the-members-sessions.md).
 - [Passwordless members confirm authenticator enrollment with a fresh email sign-in code](../../decisions/2026-12-05-passwordless-members-confirm-enrollment-by-email.md).
 - [Signing out clears authenticator trust on this browser](../../decisions/2026-12-05-signing-out-clears-authenticator-trust-on-this-browser.md).
 - [A lost second factor is recovery codes, then an operator](../../decisions/2026-12-05-a-lost-second-factor-is-recovery-codes-then-an-operator.md).

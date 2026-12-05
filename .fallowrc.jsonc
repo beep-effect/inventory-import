@@ -124,6 +124,8 @@
       "packages/foundation/primitive/observability/tsconfig.test.json",
       "packages/foundation/primitive/redaction/tsconfig.json",
       "packages/foundation/primitive/redaction/tsconfig.test.json",
+      "packages/foundation/primitive/system-chrome/tsconfig.json",
+      "packages/foundation/primitive/system-chrome/tsconfig.test.json",
       "packages/foundation/primitive/types/tsconfig.json",
       "packages/foundation/primitive/types/tsconfig.test.json",
       "packages/foundation/testing/test-throw/tsconfig.json",

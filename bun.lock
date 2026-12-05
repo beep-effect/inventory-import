@@ -115,6 +115,7 @@
         "@alchemy.run/test": "2.0.0-beta.88",
         "@beep/infra": "workspace:*",
         "@beep/locale": "workspace:*",
+        "@beep/system-chrome": "workspace:*",
         "@beep/test-throw": "workspace:*",
         "@better-auth/drizzle-adapter": "catalog:",
         "@better-auth/scim": "catalog:",
@@ -143,7 +144,7 @@
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "pg": "catalog:",
-        "playwright-core": "1.65.2",
+        "playwright-core": "catalog:",
         "rollup-plugin-visualizer": "7.3.0",
         "ts-morph": "28.0.0",
         "tsrs": "catalog:",
@@ -727,6 +728,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/primitive/system-chrome": {
+      "name": "@beep/system-chrome",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/primitive/types": {
       "name": "@beep/types",
       "version": "0.0.1",
@@ -989,10 +1003,12 @@
         "@beep/cli-help": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/redaction": "workspace:*",
+        "@beep/system-chrome": "workspace:*",
         "@effect/platform-bun": "catalog:",
         "@noble/hashes": "catalog:",
         "effect": "catalog:",
         "graphql": "16.11.0",
+        "playwright-core": "catalog:",
       },
       "devDependencies": {
         "@effect/platform-node": "catalog:",
@@ -1169,6 +1185,7 @@
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
     "pg": "8.23.1",
+    "playwright-core": "1.65.2",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.2",
@@ -1260,6 +1277,8 @@
     "@beep/repo-cli": ["@beep/repo-cli@workspace:packages/tooling/tool/cli"],
 
     "@beep/schema": ["@beep/schema@workspace:packages/foundation/modeling/schema"],
+
+    "@beep/system-chrome": ["@beep/system-chrome@workspace:packages/foundation/primitive/system-chrome"],
 
     "@beep/test-throw": ["@beep/test-throw@workspace:packages/foundation/testing/test-throw"],
 

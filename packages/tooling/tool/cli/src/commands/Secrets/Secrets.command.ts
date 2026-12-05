@@ -111,7 +111,10 @@ const destinationFlags = {
  */
 export const importLocalSecret = Effect.fnUntraced(function* (
   input: PasswordDestination.Encoded &
-    ({ readonly image: string; readonly source?: never } | { readonly source: string; readonly image?: never })
+    (
+      | { readonly image: string; readonly source?: never }
+      | { readonly source: string; readonly reuseAgentProfile?: boolean; readonly image?: never }
+    )
 ): Effect.fn.Return<
   void,
   RepoError,
@@ -126,7 +129,9 @@ export const importLocalSecret = Effect.fnUntraced(function* (
   const vault = yield* SecretVault
   const value = yield* input.source === undefined
     ? decodeEnrollmentQr(input.image)
-    : withPrivateClipboard(input.source)(readSecretPaste(destination))
+    : withPrivateClipboard({ source: input.source, reuseAgentProfile: input.reuseAgentProfile ?? false })(
+        readSecretPaste(destination)
+      )
   const document = yield* Effect.suspend(() =>
     vault.store({ destination, value, kind: input.image === undefined ? undefined : "Totp" })
   ).pipe(
@@ -157,12 +162,16 @@ const paste = Command.make(
   "paste",
   {
     ...destinationFlags,
-    source: Flag.String("source").pipe(Flag.withDescription("HTTPS page to open in a private browser"))
+    source: Flag.String("source").pipe(Flag.withDescription("HTTPS page to open in a private browser")),
+    reuseAgentProfile: Flag.Boolean("reuse-agent-profile").pipe(
+      Flag.withDescription("Reuse the idle dedicated agent Chrome profile on a new private display"),
+      Flag.withDefault(false)
+    )
   },
   importLocalSecret
 ).pipe(
   Command.withDescription(
-    "Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt."
+    "Accept one copy and paste on a private display in a masked KDE dialog, then print its receipt."
   ),
   example({
     words: '--source https://example.com/ --vault Agent --title "Service token"',

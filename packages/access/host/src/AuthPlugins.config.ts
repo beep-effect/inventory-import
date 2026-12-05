@@ -23,6 +23,7 @@ import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
+import { browserAccounts } from "./internal/browserAccounts.ts"
 
 /**
  * Every plugin this app adds to the base rules, in order. A part that needs a runtime value (a delivery, a
@@ -46,6 +47,7 @@ export const authPlugins = (input: {
   authenticator,
   ...O.toArray(O.map(O.fromUndefinedOr(input.passkeySite), stagePasskeys)),
   ...O.toArray(O.map(input.usernames, memberUsernames)),
+  browserAccounts,
   browserHandoff,
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)

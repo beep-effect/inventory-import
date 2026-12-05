@@ -33,6 +33,7 @@ import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
+import { ProcessSignals } from "../src/commands/Check/ProcessSignals.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
@@ -69,6 +70,8 @@ const services = Layer.mergeAll(
   // The meter that measures nothing, and the real process table, which `check history` asks whether a run lives.
   ProcessMeter.layerNone,
   ProcessTable.layer,
+  // What `guard` signals its run through.
+  ProcessSignals.layer,
   // What `leftovers` reads the host through, over its own process table.
   LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer))
 ).pipe(
@@ -91,6 +94,7 @@ const mounted = [
   "docs",
   "effect-idioms",
   "goals",
+  "guard",
   "hook",
   "i18n",
   "infra",
@@ -156,6 +160,7 @@ layer(services)("beep, the root command", (it) => {
       | HostBudget
       | LeftoverHost
       | ProcessMeter
+      | ProcessSignals
       | ProcessTable
       | MergeCheck
       | MergeGitHub
@@ -193,6 +198,7 @@ layer(services)("beep, the root command", (it) => {
       | HostBudget
       | LeftoverHost
       | ProcessMeter
+      | ProcessSignals
       | ProcessTable
       | MergeCheck
       | MergeGitHub

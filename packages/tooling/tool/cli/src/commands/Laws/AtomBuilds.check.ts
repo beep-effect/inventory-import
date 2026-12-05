@@ -55,7 +55,14 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import {
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawCases,
+  listedPlaces,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
@@ -105,9 +112,7 @@ export const atomBuildsRead =
  */
 export const AtomBuildsFinding = S.TaggedUnion({
   Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    ),
+    ...listedPlaces,
     home: S.String.pipe(
       S.annotateKey({ description: "The folder of the package that declares perKey, where Atom.family may be called" })
     )
@@ -121,11 +126,7 @@ export const AtomBuildsFinding = S.TaggedUnion({
       S.annotateKey({ description: "The folder of the package that declares perKey, where Atom.family may be called" })
     )
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase(),
   Home: {
     said: S.String.pipe(S.annotateKey({ description: "Why the package that holds perKey could not be told" }))
@@ -197,9 +198,7 @@ export const atomBuildsSentence: (finding: AtomBuildsFinding) => Line = AtomBuil
   Unheld: () => err(`atom-builds:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place, ...at }) => err(`${place}  ${insteadOf(at)}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`),
+  ...ledgerFindingLines,
   Home: ({ said }) => err(said)
 })
 

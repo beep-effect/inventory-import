@@ -13,68 +13,10 @@ import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { preorder, syntaxNodeTypes } from "./tryCode.ts"
-
-/**
- * A node of oxc's tree.
- *
- * @category models
- */
-export type Node = Readonly<Record<string, unknown>> & {
-  readonly type: string
-  readonly start: number
-  readonly end: number
-}
-
-/**
- * Whether a parser value has a syntax kind and numeric source bounds.
- *
- * @category predicates
- */
-export const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-
-/**
- * Read one syntax-node property when its value is itself a node.
- *
- * @category getters
- */
-export const field: {
-  /**
-   * Data-last. Ignoring a scalar property when looking for a child node.
-   *
-   * **Example** (Ignoring a scalar property when looking for a child node)
-   *
-   * ```ts
-   * import { field } from "./identitySyntax.ts"
-   * import * as O from "effect/Option"
-   *
-   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
-   *
-   * O.isNone(field("name")(name)) // => true
-   * ```
-   */
-  (key: string): (node: Node) => O.Option<Node>
-  /**
-   * Data-first. Reading the callee of a call expression.
-   *
-   * **Example** (Reading the callee of a call expression)
-   *
-   * ```ts
-   * import { field } from "./identitySyntax.ts"
-   * import * as O from "effect/Option"
-   *
-   * const name = { type: "Identifier", name: "sku", start: 0, end: 3 }
-   * const call = { type: "CallExpression", start: 0, end: 5, callee: name, arguments: [] }
-   *
-   * O.map(field(call, "callee"), (node) => node.type) // => O.some("Identifier")
-   * ```
-   */
-  (node: Node, key: string): O.Option<Node>
-} = dual(2, (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode))
+import type { Node } from "./tryCode.ts"
+import { children, child as field, nodes, preorder, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * Read the child nodes in an array-valued property, ignoring non-node elements.
@@ -111,20 +53,7 @@ export const list: {
    * ```
    */
   (node: Node, key: string): ReadonlyArray<Node>
-} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
-  const value = node[key]
-  return A.isArray(value) ? A.filter(value, isNode) : []
-})
-
-/**
- * Enumerate immediate child nodes while skipping the link back to the parent.
- *
- * @category getters
- */
-export const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
+} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => nodes(node[key]))
 
 /**
  * Expression kinds that can be peeled away when following an identity through TypeScript syntax.

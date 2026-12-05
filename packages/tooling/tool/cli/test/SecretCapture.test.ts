@@ -10,6 +10,7 @@ import { expect, it } from "@effect/vitest"
 import { assertDefined, assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
@@ -106,6 +107,21 @@ const answer = ({
 
 type LocalReply = { readonly command: "zbarimg" | "kdialog"; readonly stdout: string; readonly code: number }
 
+const fixtureAgentService = ({
+  command,
+  leased
+}: {
+  readonly command: ChildProcess.StandardCommand
+  readonly leased: boolean
+}) => {
+  const [, action] = command.args
+  if (action !== "show") return answer({ stdout: "", code: 0 })
+  if (A.contains(command.args, "--property=LoadState")) return answer({ stdout: "loaded\n", code: 0 })
+  const lease =
+    "path=/usr/bin/flock ; argv[]=/usr/bin/flock --nonblock --no-fork /fixture-home/.local/share/inventory-import-agent-chrome "
+  return answer({ stdout: leased ? lease : "path=/opt/google/chrome/google-chrome", code: 0 })
+}
+
 const fixtureClipboard = ({
   command,
   planted,
@@ -201,7 +217,8 @@ const exercise = Effect.fnUntraced(function* ({
   readBack = "",
   program = mintGitHub(input),
   planted = canary,
-  local
+  local,
+  agentService
 }: {
   readonly mint: Effect.Effect<Redacted.Redacted<string>, RepoError>
   readonly output: string
@@ -220,6 +237,7 @@ const exercise = Effect.fnUntraced(function* ({
   >
   readonly planted?: string
   readonly local?: LocalReply
+  readonly agentService?: { readonly leased: boolean }
 }): Effect.fn.Return<{
   readonly exit: Exit.Exit<void, RepoError>
   readonly stdout: ReadonlyArray<string>
@@ -244,6 +262,9 @@ const exercise = Effect.fnUntraced(function* ({
       if (command.command === "op") {
         return yield* fakeVaultCommand({ command, output, planted, createCode, readBack, verifyCode, local })
       }
+      if (agentService !== undefined && command.command === "/usr/bin/systemctl")
+        return fixtureAgentService({ command, leased: agentService.leased })
+      if (agentService !== undefined && command.command === "/usr/bin/mkfifo") return answer({ stdout: "", code: 0 })
       assertDefined(local)
       return fixtureClipboard({ command, planted, local })
     })
@@ -314,6 +335,50 @@ it.effect.each([
     expect(run.stdout).toEqual([])
     expect(run.stderr).toEqual([message])
     expect(run.calls).toEqual([])
+  })
+)
+
+it.effect.each([
+  {
+    leased: false,
+    message: "Install and reload the two agent Chrome services from the agent sign-in skill before reusing the profile."
+  },
+  {
+    leased: true,
+    message: "Could not confirm that the capture browser and private display closed. The vault write was skipped."
+  }
+])(
+  "refuses profile reuse without an exclusive launcher or a clean exit",
+  Effect.fnUntraced(function* ({
+    leased,
+    message
+  }: {
+    readonly leased: boolean
+    readonly message: string
+  }): Effect.fn.Return<void> {
+    const run = yield* exercise({
+      mint: Effect.succeed(token),
+      local: { command: "kdialog", stdout: `${canary}\n`, code: 0 },
+      output: created,
+      verifyCode: 0,
+      agentService: { leased },
+      program: importLocalSecret({ ...input, source: pasteSource, reuseAgentProfile: true }).pipe(
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromUnknown({ HOME: "/fixture-home", XDG_RUNTIME_DIR: "/tmp" })
+        )
+      )
+    })
+    assertExitFailure(run.exit, Cause.fail(RepoError.make({ path: "secrets paste", message })))
+    expect(run.stdout).toEqual([])
+    expect(A.some(run.calls, A.contains("create"))).toBe(false)
+    if (leased)
+      expect(A.last(run.calls)).toEqual(
+        expect.objectContaining({
+          value: ["--user", "stop", expect.stringContaining("inventory-import-agent-capture@")]
+        })
+      )
+    else expect(run.calls).toHaveLength(1)
   })
 )
 

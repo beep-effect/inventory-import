@@ -750,6 +750,30 @@ workstationTests("infra setup: the previews' password", (it) => {
   )
 
   it.effect(
+    "the explicitly named vault supplies both the item lookup and the recorded reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const vault = "vaultbbbbbbbbbbbbbbbbbbbb2"
+      const item = "itemaaaaaaaaaaaaaaaaaaaaa7"
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        vaults: [
+          { id: "vaultaaaaaaaaaaaaaaaaaaaa1", name: "First" },
+          { id: vault, name: "Deploys" }
+        ],
+        items: [{ id: item, title: previewPasswordItem, additional_information: secret }]
+      })
+      const result = yield* run(w, options({ sizes: ["staging"], vault: O.some("Deploys") }), {})
+      expect(result.stopped).toEqual(O.none())
+      expect(A.filter(w.current.log, Str.startsWith("ask: op item list"))).toEqual([
+        `ask: op item list --vault ${vault} --format json`
+      ])
+      expect(result.env).toContain(`PREVIEW_TEST_ACCOUNT_PASSWORD=op://${vault}/${item}/password`)
+      expect(A.filter(w.current.log, Str.startsWith("quiet: op item create"))).toEqual([])
+    })
+  )
+
+  it.effect(
     "an item that is there is used, not made again; a reference that is there asks 1Password nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const there = world({
@@ -875,8 +899,37 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         yes: (question) => !Str.startsWith('Use "Production" for production')(question)
       })
       const stopped = yield* run(refused, options({ sizes: ["test-stage", "production"] }), {})
-      expect(O.getOrElse(stopped.stopped, () => "")).toContain("were not confirmed")
+      expect(stopped.stopped).toEqual(
+        O.some(
+          "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
+        )
+      )
       expect(A.some(started(refused), Str.includes("alchemy"))).toBe(false)
+    })
+  )
+
+  it.effect(
+    "declining the two explicitly named accounts stops before touching an Alchemy profile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const question = 'Use "Production" for production and "Previews" for previews and test stages?'
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        zone: O.some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"),
+        yes: (asked) => asked !== question
+      })
+      const result = yield* run(
+        w,
+        options({
+          sizes: ["test-stage", "production"],
+          previewAccount: O.some("Previews"),
+          productionAccount: O.some("Production")
+        }),
+        {}
+      )
+      expect(w.current.log).toContain(`confirm: ${question} -> no`)
+      expect(result.stopped).toEqual(O.some("Stopped: the accounts were not confirmed."))
+      expect(A.some(started(w), Str.includes("alchemy"))).toBe(false)
     })
   )
 

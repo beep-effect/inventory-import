@@ -18,6 +18,8 @@ import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 import { roleWords } from "@inventory/access-web/Access.data"
 import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
 import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
+import { browserAccountsOpen } from "@inventory/access-web/Session/BrowserAccounts.atoms"
+import { BrowserAccountsDialog } from "@inventory/access-web/Session/BrowserAccounts.component"
 import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
@@ -244,6 +246,7 @@ function UserMenu() {
   const offersAuthenticator = O.exists(features, (site) => O.contains(site.authenticator, true))
   const openPasskeys = useAtomSet(passkeysOpen)
   const offersPasskeys = O.exists(features, (site) => O.contains(site.passkey, true))
+  const openAccounts = useAtomSet(browserAccountsOpen)
   const openHandoff = useAtomSet(handoffOpen)
   const openUsername = useAtomSet(usernameSettingsOpen)
   const { isMobile } = useSidebar()
@@ -296,14 +299,16 @@ function UserMenu() {
               <DropdownMenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</DropdownMenuItem>
             ) : null}
             {offersPasskeys ? <DropdownMenuItem onSelect={() => openPasskeys(true)}>Passkeys</DropdownMenuItem> : null}
+            <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
-              Sign out
+              Sign out of all accounts on this browser
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <BrowserAccountsDialog />
         <BrowserHandoffDialog />
         <UsernameDialog />
         {offersPasskeys ? <PasskeySettings key={actor.id} member={actor.id} /> : null}
