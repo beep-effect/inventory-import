@@ -1,4 +1,4 @@
-name: Measure the plan merge driver with real Git file fixtures
+name: Measure the landed Fallow inventory and CSV, catalog and client changes
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -9,15 +9,11 @@ env:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        source: [89c5d026719d660f007cd34a4b27e7a90a3f8040, 45e321d70c71c144954199c3a38ebb44cdb128f4]
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: f5b83a78fa7b498027cb9bca30177b0690ca9101
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -27,14 +23,32 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
+      - run: bunx fallow doctor --format json --quiet > "$RUNNER_TEMP/doctor.json"
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Conflicts.test.ts test/PlanMerge.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Conflicts/Driver.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/foundation/modeling/csv
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.ts' --coverage.reportsDirectory="$RUNNER_TEMP/csv"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/csv" --format json --quiet > "$RUNNER_TEMP/csv-health.json" || test "$?" -eq 1
+      - working-directory: packages/catalog/domain
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Review/Review.rules.ts --coverage.include=src/Assistant/TableView.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/catalog"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/catalog" --format json --quiet > "$RUNNER_TEMP/catalog-health.json" || test "$?" -eq 1
+      - working-directory: packages/client
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Optimistic.atoms.ts --coverage.reportsDirectory="$RUNNER_TEMP/client"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/client" --format json --quiet > "$RUNNER_TEMP/client-health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: plan-driver-${{ matrix.source }}
+          name: main-f5b83a78-measurements
           path: |
+            ${{ runner.temp }}/doctor.json
+            ${{ runner.temp }}/dead.json
+            ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/laws/coverage-final.json
+            ${{ runner.temp }}/csv-health.json
+            ${{ runner.temp }}/csv/coverage-final.json
+            ${{ runner.temp }}/catalog-health.json
+            ${{ runner.temp }}/catalog/coverage-final.json
+            ${{ runner.temp }}/client-health.json
+            ${{ runner.temp }}/client/coverage-final.json
