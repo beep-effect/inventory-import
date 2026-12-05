@@ -1,14 +1,12 @@
 /**
- * The owner's side of a guard: started beside a child that a run must not outlive, one process of this CLI that ends
- * the child's run if this process is killed outright (`kill -9`), which runs no finalizer of its own.
+ * The owner's side of a guarded run. On Linux, the supervisor owns the work's detached group before starting the
+ * work and holds it through cleanup, even if this CLI is killed outright.
  *
  * **Details**
  *
- * The guard is its own process group, with no terminal streams and only `HOME` and `PATH` of this process's
- * variables. The owner reads the guard's standard error through a pipe for any early failure. Its
- * handle is unref'd at once: the spawner then never signals it on release or after its exit, so no signal reaches a
- * pid it has given up. When the scope it was started in closes, the guard is sent SIGTERM while it still runs, so a
- * run that ends normally leaves no guard.
+ * The supervisor inherits the work's streams. It returns the actual exit code or signal over a private descriptor,
+ * and the owner's scope can request cleanup over another descriptor. Neither operation targets a numeric PID.
+ * The legacy observer uses its own group and no terminal streams.
  *
  * When this process was started by a `bun run` (`bun run check`, `bun run beep ci preflight HEAD`, a hook step's
  * `bun run --silent beep check …`), that launcher is the process a person usually kills. Its identity is stamped once,
@@ -33,8 +31,9 @@ import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -47,6 +46,7 @@ import { ProcessIdentity, argvOf, isBunRun } from "../Check/ProcessTable.schema.
 import type { ProcessTableShape } from "../Check/ProcessTable.service.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { GuardOrder, guardWordsOf } from "./RunGuard.schema.ts"
+import { SupervisorOrder, WorkStatus, workExitStatus } from "./Supervisor.schema.ts"
 
 /**
  * What a run asks of its guard.
@@ -54,6 +54,17 @@ import { GuardOrder, guardWordsOf } from "./RunGuard.schema.ts"
  * @category services
  */
 export interface RunGuardShape {
+  /** Starts a detached owner for the group before launching the work in it. */
+  readonly spawn: (input: {
+    readonly child: ChildProcess.StandardCommand
+    readonly command: string
+    readonly signal: StopSignal
+    readonly grace: Duration.Duration
+  }) => Effect.Effect<
+    ChildProcessSpawner.ChildProcessHandle,
+    PlatformError.PlatformError | PlatformError.BadArgument,
+    Scope.Scope
+  >
   /**
    * Starts a guard over the child `target` (which leads its own group) in the scope given: one process of this CLI
    * that ends the child's run if this process is killed outright. Never fails: when the guard cannot start, or ends
@@ -163,7 +174,7 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         readonly command: string
         readonly env: Record<string, string | undefined>
       }): Effect.fn.Return<void, PlatformError.PlatformError | PlatformError.BadArgument, Scope.Scope> {
-        const entry = yield* path.fromFileUrl(new URL("../../bin.main.ts", import.meta.url))
+        const entry = yield* path.fromFileUrl(new URL("./bin.main.ts", import.meta.url))
         const handle = yield* spawner.spawn(
           ChildProcess.make(Process.execPath, ["--smol", entry, ...guardWordsOf(input.order)], {
             // Never a folder of the run's: the leftovers' check asks which processes work inside an old folder.
@@ -259,7 +270,99 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
         yield* keepWatching({ order, command: input.command, env }).pipe(Effect.forkIn(scope))
       })
 
-      return RunGuard.of({ watch })
+      const spawn: RunGuardShape["spawn"] = Effect.fn("RunGuard.spawn")(function* (
+        input: Parameters<RunGuardShape["spawn"]>[0]
+      ): Effect.fn.Return<
+        ChildProcessSpawner.ChildProcessHandle,
+        PlatformError.PlatformError | PlatformError.BadArgument,
+        Scope.Scope
+      > {
+        if (Process.platform !== "linux") return yield* spawner.spawn(input.child)
+        const self = yield* Effect.option(table.self)
+        if (O.isNone(self)) {
+          const said = yield* Ref.getAndSet(unreadSaid, true)
+          if (!said)
+            yield* Console.error(
+              unguardedLine({ command: input.command, why: "could not start: this process's own stat is unreadable" })
+            )
+          return yield* spawner.spawn(input.child)
+        }
+        const request = SupervisorOrder.make({
+          owner: ProcessIdentity.of(self.value),
+          launcher,
+          signal: input.signal,
+          grace: input.grace
+        })
+        const encoded = yield* S.encodeEffect(SupervisorOrder)(request).pipe(
+          Effect.mapError((cause) => PlatformError.badArgument({ module: "ChildProcess", method: "spawn", cause }))
+        )
+        const entry = yield* path.fromFileUrl(new URL("./bin.main.ts", import.meta.url))
+        const handle = yield* Effect.acquireRelease(
+          spawner
+            .spawn(
+              ChildProcess.make(
+                Process.execPath,
+                ["--smol", entry, encoded, input.child.command, ...input.child.args],
+                {
+                  ...input.child.options,
+                  detached: true,
+                  additionalFds: { fd3: { type: "output" }, fd4: { type: "input" } }
+                }
+              )
+            )
+            .pipe(Effect.tap((handle) => handle.unref)),
+          (handle) =>
+            Stream.make("stop\n").pipe(
+              Stream.encodeText,
+              Stream.run(handle.getInputFd(4)),
+              Effect.ignore,
+              Effect.andThen(Effect.ignore(handle.exitStatus)),
+              Effect.timeoutOption(Duration.sum(input.grace, Duration.seconds(5)))
+            )
+        )
+        const exitStatus = yield* Effect.cached(
+          Effect.all(
+            [handle.getOutputFd(3).pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead), handle.exitStatus],
+            { concurrency: "unbounded" }
+          ).pipe(
+            Effect.flatMap(([message, outcome]) => {
+              const result = message.pipe(O.flatMap(S.decodeOption(WorkStatus)), O.map(workExitStatus))
+              return Match.value(outcome).pipe(
+                Match.tag("Exited", ({ code }) =>
+                  code !== 0
+                    ? Effect.succeed(outcome)
+                    : Effect.fail(
+                        PlatformError.badArgument({
+                          module: "ChildProcess",
+                          method: "exitCode",
+                          description: "The run supervisor exited without completing group cleanup"
+                        })
+                      )
+                ),
+                Match.tag("Signaled", ({ signal }) =>
+                  Effect.succeed(signal === "SIGKILL" ? O.getOrElse(result, () => outcome) : outcome)
+                ),
+                Match.exhaustive
+              )
+            })
+          )
+        )
+        const exitCode = exitStatus.pipe(
+          Effect.flatMap(
+            Match.type<ChildProcessSpawner.ExitStatus>().pipe(
+              Match.tag("Exited", ({ code }) => Effect.succeed(code)),
+              Match.tag("Signaled", ({ signal }) =>
+                Effect.fail(
+                  PlatformError.badArgument({ module: "ChildProcess", method: "exitCode", description: signal })
+                )
+              ),
+              Match.exhaustive
+            )
+          )
+        )
+        return ChildProcessSpawner.makeHandle({ ...handle, exitStatus, exitCode })
+      })
+      return RunGuard.of({ spawn, watch })
     })
   )
 }

@@ -12,12 +12,14 @@ import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ProcessIdentity, ProcessSignal, ProcessState, StopSignal } from "../src/commands/Check/ProcessTable.schema.ts"
 import { GuardEnd, GuardOrder, guardWordsOf } from "../src/commands/Guard/RunGuard.schema.ts"
+import { SupervisorOrder, WorkStatus, workExitStatus } from "../src/commands/Guard/Supervisor.schema.ts"
 
 /** A pid, as the kernel hands them out. */
 const Pid = S.Int.check(S.isBetween({ minimum: 1, maximum: 4194304 }))
@@ -48,6 +50,21 @@ describe("the guard's schemas", () => {
   it.effect("a process's identity encodes and decodes back to itself", () =>
     new TestSchema.Asserts(ProcessIdentity).verifyRoundTripEffect()
   )
+
+  it.effect("the private supervisor launch request encodes and decodes back to itself", () =>
+    new TestSchema.Asserts(SupervisorOrder).verifyRoundTripEffect()
+  )
+
+  it("reads the actual work's exit code or signal from the private pipe", () => {
+    const read = (line: string) =>
+      Match.value(workExitStatus(S.decodeSync(WorkStatus)(line))).pipe(
+        Match.tag("Exited", ({ code }) => code),
+        Match.tag("Signaled", ({ signal }) => signal),
+        Match.exhaustive
+      )
+    strictEqual(read("23"), 23)
+    strictEqual(read('"SIGINT"'), "SIGINT")
+  })
 })
 
 describe("the words of an order", () => {

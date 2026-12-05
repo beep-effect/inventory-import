@@ -41,6 +41,7 @@ import * as Ref from "effect/Ref"
 import * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
 import type * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -1106,7 +1107,8 @@ describe("a pre-push call", () => {
       const watched = yield* Ref.make<ReadonlyArray<string>>([])
       const exit = yield* Deferred.make<number>()
       const spawner = yield* Layer.build(guardSpawner({ commands, events, exit, released: "step stop" }))
-      const withGuard = Effect.provideService(RunGuard, guardRecorded({ watched, events }))
+      const { spawn: spawnChild } = Context.get(spawner, ChildProcessSpawner.ChildProcessSpawner)
+      const withGuard = Effect.provideService(RunGuard, guardRecorded({ watched, events, spawnChild }))
       const step = yield* prePushProcess({
         cwd: "/work/repo",
         command: "bun",

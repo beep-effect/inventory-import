@@ -49,10 +49,11 @@ const watchedStatesOf = Effect.fnUntraced(function* (input: {
 })
 
 /**
- * One reading of the table for a run: every process listed, with a direct read of each recorded process the listing
- * missed, and the pids a listing proves gone. None when `/proc` cannot be listed.
+ * The table, with direct reads of any recorded processes the listing missed and the PIDs proved gone.
+ *
+ * @category getters
  */
-const readingOf = Effect.fnUntraced(function* (
+export const readingOf = Effect.fnUntraced(function* (
   recorded: ReadonlyArray<ProcessIdentity>
 ): Effect.fn.Return<
   O.Option<{ readonly stats: ReadonlyArray<ProcStat>; readonly provedGone: HashSet.HashSet<number> }>,

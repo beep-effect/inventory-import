@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -15,7 +16,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import type { PlatformError } from "effect/PlatformError"
+import type { BadArgument, PlatformError } from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
@@ -355,11 +356,12 @@ export const guardSpawner = (input: {
         yield* Ref.update(input.events, A.append("spawn"))
         const released = input.released
         if (P.isNotUndefined(released)) yield* Effect.addFinalizer(() => Ref.update(input.events, A.append(released)))
+        const Exited = Data.tagged<Extract<ChildProcessSpawner.ExitStatus, { readonly _tag: "Exited" }>>("Exited")
         const exitCode = Effect.map(Deferred.await(input.exit), ChildProcessSpawner.ExitCode)
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(900),
           exitCode,
-          exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited" as const, code })),
+          exitStatus: Effect.map(exitCode, (code) => Exited({ code })),
           isRunning: Effect.map(Deferred.isDone(input.exit), (done) => !done),
           kill: (options) => Ref.update(input.events, A.append(`kill ${options?.killSignal ?? "SIGTERM"}`)),
           stdin: Sink.drain,
@@ -375,21 +377,29 @@ export const guardSpawner = (input: {
   )
 
 /**
- * A guard that starts nothing: each `watch` is written to `watched` as one line, `SIGTERM 40000ms bun run x for 900`
+ * A guard that delegates spawning: each request is written to `watched` as one line, `SIGTERM 40000ms bun run x for 900`
  * (the signal, the grace, the command and the target), and `guard end` to `events` when the scope it was given closes.
  */
 export const guardRecorded = (input: {
   readonly watched: Ref.Ref<ReadonlyArray<string>>
   readonly events: Ref.Ref<ReadonlyArray<string>>
-}): RunGuardShape =>
-  RunGuard.of({
-    watch: Effect.fn("RunGuard.watch")((call) =>
-      Effect.andThen(
-        Ref.update(
-          input.watched,
-          A.append(`${call.signal} ${Duration.toMillis(call.grace)}ms ${call.command} for ${call.target}`)
-        ),
-        Effect.addFinalizer(() => Ref.update(input.events, A.append("guard end")))
-      )
+  readonly spawnChild: (child: ChildProcess.StandardCommand) => ReturnType<RunGuardShape["spawn"]>
+}): RunGuardShape => {
+  const watch: RunGuardShape["watch"] = Effect.fn("RunGuard.watch")((call) =>
+    Ref.update(
+      input.watched,
+      A.append(`${call.signal} ${Duration.toMillis(call.grace)}ms ${call.command} for ${call.target}`)
     )
+  )
+  const spawn: RunGuardShape["spawn"] = Effect.fn("RunGuard.spawn")(function* (call): Effect.fn.Return<
+    ChildProcessSpawner.ChildProcessHandle,
+    PlatformError | BadArgument,
+    Scope.Scope
+  > {
+    yield* Effect.addFinalizer(() => Ref.update(input.events, A.append("guard end")))
+    const handle = yield* input.spawnChild(call.child)
+    yield* watch({ target: handle.pid, command: call.command, signal: call.signal, grace: call.grace })
+    return handle
   })
+  return RunGuard.of({ spawn, watch })
+}

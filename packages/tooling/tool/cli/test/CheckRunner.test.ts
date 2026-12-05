@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -84,8 +85,9 @@ describe("the check runner", () => {
       Effect.gen(function* () {
         const watched = yield* Ref.make<ReadonlyArray<string>>([])
         const events = yield* Ref.make<ReadonlyArray<string>>([])
+        const { spawn: spawnChild } = yield* ChildProcessSpawner.ChildProcessSpawner
         yield* checkRun(["sh", "-c", "exit 0"]).pipe(
-          Effect.provideService(RunGuard, guardRecorded({ watched, events }))
+          Effect.provideService(RunGuard, guardRecorded({ watched, events, spawnChild }))
         )
         const asked = yield* Ref.get(watched)
         expect(asked).toMatchObject([expect.stringMatching(/^SIGINT 20000ms sh for \d+$/)])
