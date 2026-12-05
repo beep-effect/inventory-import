@@ -33,7 +33,7 @@ import { LedgerLaw, ledgerLawTask } from "../src/commands/Check/LedgerLaws.schem
 import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { installedTask } from "../src/commands/Patches/PatchesCheck.check.ts"
-import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
+import { compilerProfileSource, rootSources, vitestConfigGlobs, workspaceManifestGlobs } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -281,6 +281,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       expect(inputs).toContain("$TURBO_EXTENDS$")
       expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
+      expect(inputs).toEqual(expect.arrayContaining(A.map(vitestConfigGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
       // A file is covered by its own path from the root, a folder by every file under it.
       const uncovered = A.filter(
         rootSources,

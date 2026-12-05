@@ -1180,6 +1180,8 @@
         "$TURBO_ROOT$/packages/review/.oxlintrc.json",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/apps/**/vitest*.config.ts",
+        "$TURBO_ROOT$/packages/**/vitest*.config.ts",
         "$TURBO_ROOT$/.claude/settings.json",
         "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/PageHeader.component.tsx",
         "$TURBO_ROOT$/packages/access/web/src/People/AddPerson.component.tsx",
