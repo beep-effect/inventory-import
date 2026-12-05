@@ -11,46 +11,66 @@ import * as O from "effect/Option"
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
 import type { CsvEncodingFromBom } from "../CsvRead.schema.ts"
 
+/** The width advertised by a legal UTF-8 leading byte, or zero for an illegal lead. */
+const sequenceWidth = (lead: number): number => {
+  if (lead < 0x80) return 1
+  if (lead < 0xc2) return 0
+  if (lead < 0xe0) return 2
+  if (lead < 0xf0) return 3
+  if (lead < 0xf5) return 4
+  return 0
+}
+
+/** E0 and F0 need a higher second byte to rule out overlong encodings. */
+const minSecondByte = (lead: number): number => {
+  if (lead === 0xe0) return 0xa0
+  if (lead === 0xf0) return 0x90
+  return 0x80
+}
+
+/** ED stops before the surrogate range and F4 at the last Unicode scalar value. */
+const maxSecondByte = (lead: number): number => {
+  if (lead === 0xed) return 0x9f
+  if (lead === 0xf4) return 0x8f
+  return 0xbf
+}
+
 /** The offset of the first byte that breaks UTF-8, or none when all of `bytes` is valid UTF-8. */
 export const firstInvalidUtf8 = (bytes: Uint8Array): O.Option<number> => {
-  const length = bytes.length
-  let i = 0
-  while (i < length) {
-    const b = bytes[i] ?? 0
-    if (b < 0x80) {
-      i += 1
-      continue
+  // A missing byte reads as zero, which fails every continuation-byte range.
+  const byteAt = (offset: number): number => bytes[offset] ?? 0
+  const widthAt = (start: number): number => {
+    const lead = byteAt(start)
+    const width = sequenceWidth(lead)
+    if (width < 2) return width
+    const second = byteAt(start + 1)
+    if (second < minSecondByte(lead) || second > maxSecondByte(lead)) return 0
+    for (let offset = 2; offset < width; offset += 1) {
+      if ((byteAt(start + offset) & 0xc0) !== 0x80) return 0
     }
-    let need = 0
-    let min = 0
-    if (b >= 0xc2 && b <= 0xdf) {
-      need = 1
-      min = 0x80
-    } else if (b >= 0xe0 && b <= 0xef) {
-      need = 2
-      min = 0x800
-    } else if (b >= 0xf0 && b <= 0xf4) {
-      need = 3
-      min = 0x10000
-    } else return O.some(i)
-    if (i + need >= length) return O.some(i)
-    let code = b & (need === 1 ? 0x1f : need === 2 ? 0x0f : 0x07)
-    for (let k = 1; k <= need; k += 1) {
-      const c = bytes[i + k] ?? 0
-      if ((c & 0xc0) !== 0x80) return O.some(i)
-      code = (code << 6) | (c & 0x3f)
-    }
-    if (code < min || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return O.some(i)
-    i += need + 1
+    return width
+  }
+
+  let start = 0
+  while (start < bytes.length) {
+    const width = widthAt(start)
+    if (width === 0) return O.some(start)
+    start += width
   }
   return O.none()
 }
 
+const byteOrderMarks = [
+  ["utf-8", [0xef, 0xbb, 0xbf]],
+  ["utf-16le", [0xff, 0xfe]],
+  ["utf-16be", [0xfe, 0xff]]
+] as const
+
 /** Which byte-order mark the bytes start with. */
 export const bomOf = (bytes: Uint8Array): O.Option<CsvEncodingFromBom["encoding"]> => {
-  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return O.some("utf-8")
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return O.some("utf-16le")
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return O.some("utf-16be")
+  for (const [encoding, mark] of byteOrderMarks) {
+    if (mark.every((byte, index) => bytes[index] === byte)) return O.some(encoding)
+  }
   return O.none()
 }
 
