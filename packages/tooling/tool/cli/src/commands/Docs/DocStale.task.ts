@@ -202,9 +202,8 @@ const historicalBaseline = (input: {
   let staged = O.none<MutableHashMap.MutableHashMap<string, string>>()
   const fileAtHead = Effect.fn("Docs.fileAtHead")(function* (file: string): Effect.fn.Return<string, RepoError> {
     if (O.isNone(staged)) {
-      staged = O.some(
-        yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
-      )
+      const moves = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
+      staged = O.some(moves)
     }
     return staged.pipe(
       O.flatMap((paths) => MutableHashMap.get(paths, file)),

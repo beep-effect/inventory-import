@@ -754,10 +754,14 @@ describe("the check runner's widths", () => {
       const width = ConfigProvider.fromUnknown({ RAYON_NUM_THREADS: "2" })
       const argsFor = (tool: string, args: ReadonlyArray<string>) =>
         toolThreadArgs({ tool, args }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, width))
-      expect(yield* argsFor("oxlint", ["src"])).toEqual(["--threads=2", "src"])
-      expect(yield* argsFor("oxlint", ["--threads", "1", "src"])).toEqual(["--threads", "1", "src"])
-      expect(yield* argsFor("oxlint", ["--threads=1", "src"])).toEqual(["--threads=1", "src"])
-      expect(yield* argsFor("oxfmt", ["src"])).toEqual(["src"])
+      const shared = yield* argsFor("oxlint", ["src"])
+      const ownSpaced = yield* argsFor("oxlint", ["--threads", "1", "src"])
+      const ownJoined = yield* argsFor("oxlint", ["--threads=1", "src"])
+      const formatter = yield* argsFor("oxfmt", ["src"])
+      expect(shared).toEqual(["--threads=2", "src"])
+      expect(ownSpaced).toEqual(["--threads", "1", "src"])
+      expect(ownJoined).toEqual(["--threads=1", "src"])
+      expect(formatter).toEqual(["src"])
     })
   )
 

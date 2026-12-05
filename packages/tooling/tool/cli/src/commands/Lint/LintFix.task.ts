@@ -64,9 +64,10 @@ const runStep = Effect.fn("LintFix.step")(function* (
   const tool = repo.join(repo.root, "node_modules", ".bin", step.tool)
   if (!(yield* repo.exists(tool)))
     return yield* RepoError.make({ path: tool, message: `${step.tool} is not installed. Run \`bun install\`.` })
+  const threadArgs = yield* toolThreadArgs(step)
   const handle = yield* spawner
     .spawn(
-      ChildProcess.make(tool, yield* toolThreadArgs(step), {
+      ChildProcess.make(tool, threadArgs, {
         cwd: repo.root,
         stdin: "ignore",
         stdout: "inherit",
